@@ -160,6 +160,8 @@ function percentil(valores, p) {
 	return orden[Math.min(orden.length - 1, Math.max(0, Math.ceil((p / 100) * orden.length) - 1))];
 }
 
+/** Suma solo importes conocidos: null si ninguno lo es (p. ej. suscripción sin tarifa). */
+const acumular = (a, b) => (typeof b === "number" && Number.isFinite(b) ? (a ?? 0) + b : a);
 const suma = (xs) => xs.reduce((a, b) => a + (typeof b === "number" && Number.isFinite(b) ? b : 0), 0);
 const redondear = (n, d = 4) => (typeof n === "number" ? Math.round(n * 10 ** d) / 10 ** d : n);
 
@@ -223,14 +225,14 @@ function resumir(eventos, { cierreLimpio } = {}) {
 	const porSesion = new Map();
 	for (const t of turnos) {
 		const clave = t.modelo ?? "desconocido";
-		const m = porModelo.get(clave) ?? { modelo: clave, turnos: 0, coste: 0, ms: [] };
+		const m = porModelo.get(clave) ?? { modelo: clave, turnos: 0, coste: null, ms: [] };
 		m.turnos += 1;
-		m.coste += t.coste ?? 0;
+		m.coste = acumular(m.coste, t.coste);
 		m.ms.push(t.ms ?? 0);
 		porModelo.set(clave, m);
-		const s = porSesion.get(t.chatId) ?? { chatId: t.chatId, titulo: t.titulo ?? null, turnos: 0, coste: 0, errores: 0, ms: 0 };
+		const s = porSesion.get(t.chatId) ?? { chatId: t.chatId, titulo: t.titulo ?? null, turnos: 0, coste: null, errores: 0, ms: 0 };
 		s.turnos += 1;
-		s.coste += t.coste ?? 0;
+		s.coste = acumular(s.coste, t.coste);
 		s.ms += t.ms ?? 0;
 		if (t.error || t.fin === "error") s.errores += 1;
 		if (t.titulo) s.titulo = t.titulo;
@@ -241,10 +243,10 @@ function resumir(eventos, { cierreLimpio } = {}) {
 	const trabajos = validos.filter((e) => e.evento === "trabajo");
 	const porTipo = new Map();
 	for (const t of trabajos) {
-		const p = porTipo.get(t.tipo) ?? { tipo: t.tipo, total: 0, errores: 0, coste: 0, ms: [] };
+		const p = porTipo.get(t.tipo) ?? { tipo: t.tipo, total: 0, errores: 0, coste: null, ms: [] };
 		p.total += 1;
 		if (t.estado === "error") p.errores += 1;
-		p.coste += t.coste ?? 0;
+		p.coste = acumular(p.coste, t.coste);
 		p.ms.push(t.ms ?? 0);
 		porTipo.set(t.tipo, p);
 	}
@@ -315,7 +317,8 @@ function resumir(eventos, { cierreLimpio } = {}) {
 			msP95: percentil(turnos.map((t) => t.ms ?? 0), 95),
 			tokensEntrada: suma(turnos.map((t) => t.tokensEntrada)),
 			tokensSalida: suma(turnos.map((t) => t.tokensSalida)),
-			coste: redondear(suma(turnos.map((t) => t.coste))),
+			coste: redondear(turnos.reduce((a, t) => acumular(a, t.coste), null)),
+			cacheLectura: suma(turnos.map((t) => t.cacheLectura)),
 			herramientas: suma(turnos.map((t) => t.herramientas)),
 			porModelo: [...porModelo.values()].map((m) => ({ modelo: m.modelo, turnos: m.turnos, coste: redondear(m.coste), msMediana: percentil(m.ms, 50) })).sort((a, b) => b.turnos - a.turnos),
 		},
@@ -323,7 +326,7 @@ function resumir(eventos, { cierreLimpio } = {}) {
 		trabajos: {
 			total: trabajos.length,
 			conError: trabajos.filter((t) => t.estado === "error").length,
-			coste: redondear(suma(trabajos.map((t) => t.coste))),
+			coste: redondear(trabajos.reduce((a, t) => acumular(a, t.coste), null)),
 			porTipo: [...porTipo.values()].map((p) => ({ tipo: p.tipo, total: p.total, errores: p.errores, coste: redondear(p.coste), msMediana: percentil(p.ms, 50) })),
 		},
 		extracciones: { total: extracciones.length, msMediana: percentil(extracciones.map((e) => e.ms ?? 0), 50) },
@@ -349,7 +352,7 @@ function duracion(ms) {
 	return `${r} s`;
 }
 
-const usd = (n) => (typeof n === "number" ? `${n.toFixed(4)} USD` : "—");
+const usd = (n) => (typeof n === "number" ? `${n.toFixed(4)} USD` : "sin tarifa");
 const celda = (t) => String(t ?? "—").replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 function resumenMarkdown(r) {
@@ -359,7 +362,7 @@ function resumenMarkdown(r) {
 	l.push(`- Versión ${r.version ?? "?"} (${r.modo ?? "?"}) · ${r.cierreLimpio ? "cierre limpio" : "**cierre no limpio** (la app se cerró de golpe o se colgó)"}`);
 	l.push(`- Duración: ${duracion(r.duracionMs)} · ventana abierta ${duracion(r.tiempo.abiertaMs)} · en primer plano ${duracion(r.tiempo.primerPlanoMs)} · **uso activo ${duracion(r.tiempo.activoMs)}**`);
 	l.push(`- Turnos del tutor: ${r.turnos.total} (${r.turnos.conError} con error, ${r.turnos.interrumpidos} interrumpidos) · mediana ${duracion(r.turnos.msMediana)} · p95 ${duracion(r.turnos.msP95)}`);
-	l.push(`- Coste: turnos ${usd(r.turnos.coste)} · trabajos ${usd(r.trabajos.coste)} · tokens ${r.turnos.tokensEntrada} entrada / ${r.turnos.tokensSalida} salida`);
+	l.push(`- Coste: turnos ${usd(r.turnos.coste)} · trabajos ${usd(r.trabajos.coste)} · tokens ${r.turnos.tokensEntrada} entrada / ${r.turnos.cacheLectura ?? 0} leídos de caché / ${r.turnos.tokensSalida} salida`);
 	l.push(`- Errores: **${r.errores.total}** en ${r.errores.grupos.length} grupos · avisos: ${r.avisos}${r.registroLimitado ? " · ⚠ el registro alcanzó 20 MB y después solo guardó errores" : ""}`);
 	l.push("");
 
