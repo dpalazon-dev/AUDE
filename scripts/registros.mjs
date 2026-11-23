@@ -50,9 +50,11 @@ function sesiones() {
 }
 
 function resumenDe(carpeta) {
+	// Siempre desde eventos.jsonl, para que las mejoras del resumen valgan también
+	// para sesiones viejas; del resumen guardado solo se toma si el cierre fue limpio.
 	const archivo = path.join(carpeta, "resumen.json");
-	if (existsSync(archivo)) return JSON.parse(readFileSync(archivo, "utf8"));
-	return R.resumir(R.leerEventos(path.join(carpeta, "eventos.jsonl")), {});
+	const guardado = existsSync(archivo) ? JSON.parse(readFileSync(archivo, "utf8")) : null;
+	return R.resumir(R.leerEventos(path.join(carpeta, "eventos.jsonl")), guardado ? { cierreLimpio: guardado.cierreLimpio } : {});
 }
 
 const min = (ms) => `${Math.round((ms ?? 0) / 60000)} min`;
