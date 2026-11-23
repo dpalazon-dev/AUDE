@@ -1,5 +1,7 @@
 # Registro local de sesión
 
+> **Solo local.** Vive en la rama `local/registro` del worktree `work\observabilidad`, sin remoto (`pushRemote` apunta a un remoto inexistente para que un `git push` falle). No se publica en `dpalazon-dev/harness-academico`. Para probar, arranca o compila desde `work\observabilidad` (`scripts\windows\arrancar.ps1` o `compilar.ps1`); `node_modules` y los de cada plugin son uniones a los de `work\publico`. Para traer lo nuevo de `main`: `git -C work\observabilidad rebase main`.
+
 HarnessAcademico guarda, en tu equipo, un registro de cada sesión de uso: cuánto tiempo estuvo abierta y activa, qué vistas usaste, los turnos del tutor (duración, modelo, tokens, coste), el trabajo en segundo plano, las operaciones de los plugins y todos los errores con su origen. Al cerrar queda un resumen legible. Nada sale del equipo.
 
 ## Dónde
@@ -27,7 +29,7 @@ npm run registros
 
 Imprime el resumen de la última sesión (instalada o de desarrollo). Opciones: `--ultimas N` (tabla de N sesiones y errores que se repiten), `--dev`, `--instalado`, `--carpeta <ruta>`, `--json`, `--donde`.
 
-Con Claude Code abierto en el repo, la skill `revisar-registros` (`.claude/skills/revisar-registros/`) lee esos datos, sitúa cada error en el código y redacta un informe de uso, fallos y siguiente acción.
+Desde cualquier carpeta, la skill de usuario `revisar-registros` (`~/.claude/skills/revisar-registros/`, fuera de git) lee esos datos, sitúa cada error en el código y redacta un informe de uso, fallos y siguiente acción.
 
 No hay visor externo: para un usuario y sesiones de un día, Grafana+Loki o SigNoz piden Docker y varios servicios, y Seq no es open source. Si algún día hace falta consultar muchas sesiones a mano, DuckDB lee los JSONL directamente.
 

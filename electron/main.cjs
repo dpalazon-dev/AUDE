@@ -271,9 +271,15 @@ function startServer(port) {
 	subscriptionChild = attachSubscriptionChild(child, subscriptions);
 	const fwd = (buf) => buf.toString().trimEnd().split("\n").forEach((l) => l && log(`server: ${l}`));
 	// stdout line by line: session-log lines (@@registro) must arrive whole.
-	require("node:readline").createInterface({ input: child.stdout }).on("line", (l) => {
-		if (registro?.desdeServidor(l)) return;
-		if (l) log(`server: ${l}`);
+	let pending = "";
+	child.stdout.on("data", (buf) => {
+		const lines = (pending + buf.toString()).split("\n");
+		pending = lines.pop() ?? "";
+		for (const raw of lines) {
+			const l = raw.replace(/\r$/, "");
+			if (registro?.desdeServidor(l)) continue;
+			if (l) log(`server: ${l}`);
+		}
 	});
 	child.stderr.on("data", fwd);
 	child.on("exit", (code, signal) => {
@@ -291,6 +297,7 @@ function startServer(port) {
 }
 
 function killServer() {
+	saliendo = true; // the session log then records the server exit as expected
 	if (managedDevChild) {
 		const child = managedDevChild;
 		managedDevChild = undefined;
@@ -715,7 +722,6 @@ async function main() {
 	});
 
 	// The child must not outlive us — cover every quit path.
-	app.on("before-quit", () => { saliendo = true; });
 	app.on("before-quit", killServer);
 	process.on("exit", killServer);
 	process.on("SIGHUP", killServer);
