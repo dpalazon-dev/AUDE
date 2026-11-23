@@ -34,6 +34,7 @@ const { desktopAPIHeaders } = require("./desktop-api.cjs");
 const { openWebSubscriptionBrowser } = require("./web-subscription-browser.cjs");
 const { resolverRutas } = require("./rutas.cjs");
 const { tomarCerrojo } = require("./cerrojo.cjs");
+const registroSesion = require("./registro.cjs");
 const { createHash, randomBytes } = require("node:crypto");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
@@ -168,6 +169,12 @@ let subscriptionChild = null;
 let desktopAPISecret = null;
 let reopenWindow = null;
 const trustedAppWindows = new Set();
+// Fork HarnessAcademico (2026-11): local session log (registro.cjs). Null when
+// disabled (HA_REGISTRO=0 or "registro": false in rutas.json) or before main().
+let registro = null;
+let observadorVentanas = null;
+let saliendo = false;
+const inicioCarcasa = Date.now();
 
 // A GUI shell must never die to a stray exception (EPIPE dialogs, a race
 // in an event handler): the window + child server are the product, and
@@ -175,6 +182,7 @@ const trustedAppWindows = new Set();
 process.on("uncaughtException", (err) => {
 	try {
 		log(`uncaught: ${err?.stack ?? err}`);
+		registro?.evento("carcasa", "error", { mensaje: String(err?.stack ?? err) }, "error");
 	} catch {
 		/* nothing left to write to */
 	}
@@ -217,7 +225,12 @@ function log(line) {
 	try {
 		const dir = path.join(app.getPath("userData"), "logs");
 		fs.mkdirSync(dir, { recursive: true });
-		fs.appendFileSync(path.join(dir, "main.log"), `[${stamp}] ${line}\n`);
+		const file = path.join(dir, "main.log");
+		// Fork HarnessAcademico: rotate at 5 MB, keeping one previous copy.
+		try {
+			if (fs.statSync(file).size > 5 * 1024 * 1024) fs.renameSync(file, `${file}.1`);
+		} catch { /* no file yet */ }
+		fs.appendFileSync(file, `[${stamp}] ${line}\n`);
 	} catch {
 		/* best effort */
 	}
@@ -257,10 +270,15 @@ function startServer(port) {
 	chatgptChild = attachChatGPTChild(child, chatgpt);
 	subscriptionChild = attachSubscriptionChild(child, subscriptions);
 	const fwd = (buf) => buf.toString().trimEnd().split("\n").forEach((l) => l && log(`server: ${l}`));
-	child.stdout.on("data", fwd);
+	// stdout line by line: session-log lines (@@registro) must arrive whole.
+	require("node:readline").createInterface({ input: child.stdout }).on("line", (l) => {
+		if (registro?.desdeServidor(l)) return;
+		if (l) log(`server: ${l}`);
+	});
 	child.stderr.on("data", fwd);
 	child.on("exit", (code, signal) => {
 		log(`server exited (code=${code} signal=${signal})`);
+		registro?.evento("carcasa", "servidor-terminado", { codigo: code, senal: signal, mensaje: `servidor terminado (code=${code} signal=${signal})` }, saliendo ? "info" : "error");
 		serverProcess = null;
 		chatgptChild?.dispose();
 		chatgptChild = null;
@@ -423,6 +441,7 @@ function createWindow(url) {
 	});
 
 	win.once("ready-to-show", () => win.show());
+	observadorVentanas?.observar(win, allowedOrigin());
 	return win;
 }
 
@@ -637,6 +656,56 @@ function installMenu() {
 	Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+/** Starts the local session log, or leaves it off. Paths that identify David
+ *  (home, userData, the rutas.json folders, the app folder) are replaced by
+ *  labels in every event; the configured study name is masked. */
+function iniciarRegistro(dataDir) {
+	try {
+		if (!registroSesion.registroActivo({ env: process.env, archivoRutas: path.join(app.getPath("userData"), "rutas.json") })) {
+			log("session log: disabled");
+			return;
+		}
+		const rutas = rutasServidor ?? process.env;
+		const redactor = registroSesion.crearRedactor({
+			rutas: {
+				"<datos>": rutas.LH_DATA_DIR ?? dataDir,
+				"<conocimiento>": rutas.ESTUDIO_KB_DIR,
+				"<almacen>": rutas.KBOL_ALMACEN,
+				"<uv>": rutas.ESTUDIO_UV,
+				"<userData>": app.getPath("userData"),
+				"<app>": app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."),
+				"~": app.getPath("home"),
+			},
+			secretos: [rutas.ESTUDIO_NOMBRE],
+		});
+		registro = registroSesion.crearRegistro({ raiz: path.join(app.getPath("userData"), "logs", "sesiones"), redactor });
+		// The server emits its events only when asked (src/server/registro.ts).
+		process.env.HA_REGISTRO_CANAL = "1";
+		const { powerMonitor } = require("electron");
+		observadorVentanas = registroSesion.crearObservador({ registro, inactividad: () => powerMonitor.getSystemIdleTime() });
+		registro.evento("carcasa", "sesion-iniciada", {
+			formato: registroSesion.FORMATO,
+			version: app.getVersion(),
+			modo: app.isPackaged ? "instalado" : "desarrollo",
+			electron: process.versions.electron,
+			chrome: process.versions.chrome,
+			node: process.versions.node,
+			so: `${process.platform} ${require("node:os").release()} ${process.arch}`,
+		});
+		app.on("child-process-gone", (_event, details) => {
+			if (details?.reason === "clean-exit") return;
+			registro?.evento("carcasa", "proceso-caido", { mensaje: `proceso ${details?.type} terminado: ${details?.reason}`, tipo: details?.type, motivo: details?.reason, codigo: details?.exitCode }, "error");
+		});
+		app.on("will-quit", () => registro?.cerrar());
+		process.on("exit", () => registro?.cerrar());
+		log(`session log: ${path.basename(registro.carpeta)}`);
+	} catch (err) {
+		registro = null;
+		observadorVentanas = null;
+		log(`session log unavailable: ${err?.message ?? err}`);
+	}
+}
+
 async function main() {
 	app.on("window-all-closed", () => {
 		chatgpt?.pause();
@@ -646,6 +715,7 @@ async function main() {
 	});
 
 	// The child must not outlive us — cover every quit path.
+	app.on("before-quit", () => { saliendo = true; });
 	app.on("before-quit", killServer);
 	process.on("exit", killServer);
 	process.on("SIGHUP", killServer);
@@ -715,6 +785,10 @@ async function main() {
 	}
 	process.on("exit", cerrojo.liberar);
 
+	// Local session log (registro.cjs): one folder per launch under
+	// userData/logs/sesiones, summary written on quit. Never blocks startup.
+	iniciarRegistro(dataDir);
+
 	// Fork HarnessAcademico: which KBOL checkout the server will use, with its
 	// commit and versions, so the log says which revision wrote the base.
 	// Same resolution as Estudio (rutas.json/env, else ~\KBOL).
@@ -738,7 +812,8 @@ async function main() {
 	if (managedDev) {
 		try {
 			const { startManagedDev } = require("./managed-dev.cjs");
-			const { url, child } = await startManagedDev(path.join(__dirname, ".."), process.env.LH_DEV_NODE, log, (started) => { managedDevChild = started; });
+			const logDev = (line) => { if (!registro?.desdeServidor(line)) log(line); };
+			const { url, child } = await startManagedDev(path.join(__dirname, ".."), process.env.LH_DEV_NODE, logDev, (started) => { managedDevChild = started; });
 			devUrl = url;
 			child.once("exit", (code, signal) => {
 				log(`Next dev exited (code=${code}, signal=${signal})`);
@@ -797,6 +872,7 @@ async function main() {
 			return;
 		}
 		log(`server up: ${url}`);
+		registro?.evento("carcasa", "servidor-listo", { ms: Date.now() - inicioCarcasa });
 	} else {
 		log(`dev mode: ${devUrl} — waiting for server`);
 		const { waitForDevServer } = require("./dev-server-readiness.cjs");
@@ -807,6 +883,7 @@ async function main() {
 			await waitForDevServer(devUrl, { signal: startup.signal, ...(managedDev ? { timeoutMs: 180000 } : {}) });
 			if (startup.signal.aborted) return;
 			log(`dev server ready: ${devUrl}`);
+			registro?.evento("carcasa", "servidor-listo", { ms: Date.now() - inicioCarcasa });
 		} catch (error) {
 			if (!startup.signal.aborted) {
 				log(`dev server startup failed: ${error?.message ?? error}`);
