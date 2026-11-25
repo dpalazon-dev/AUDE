@@ -90,6 +90,7 @@ Con un `next dev` lanzado aparte (`LH_DEV_URL`), la carcasa no ve la salida del 
 | `compactacion` | servidor | `chatId`, `ms` |
 | `plugin-op` | servidor | `plugin`, `operacion`, `ms`, `ok`, `estado`, `mensaje`, `pila` |
 | `plugin-estado` | servidor | `plugin`, `estado`, `error` |
+| `proveedor-error` (aviso) | servidor | `proveedor` (`chatgpt`), `crudo`: el texto original del fallo, antes de traducirlo al mensaje del chat |
 | `error-peticion` | servidor | `mensaje`, `pila`, `digest`, `metodo`, `ruta`, `plantilla`, `tipoRuta` |
 | `error` / `aviso` | servidor | `mensaje` (salida de `console.error`/`console.warn`) |
 | `error`, `proceso-caido`, `carga-fallida` | renderizador | `mensaje`, `fuente`, `motivo`, `ruta` |

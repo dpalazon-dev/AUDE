@@ -219,6 +219,18 @@ describe("servidor", () => {
 		process.env.HA_REGISTRO_CANAL = "1";
 	});
 
+	it("un fallo de ChatGPT registra su texto crudo como aviso, además del mensaje traducido", async () => {
+		const { chatGPTStreamError } = await import("../src/agent/chatgpt-stream.ts");
+		const escritas: string[] = [];
+		const original = process.stdout.write.bind(process.stdout);
+		process.stdout.write = ((l: string) => { escritas.push(String(l)); return true; }) as typeof process.stdout.write;
+		let traducido: string;
+		try { traducido = chatGPTStreamError("fetch failed: ECONNRESET"); } finally { process.stdout.write = original; }
+		assert.match(traducido, /Falló la petición a ChatGPT/);
+		const lineas = escritas.filter((l) => l.startsWith(PREFIJO_CANAL)).map((l) => JSON.parse(l.slice(PREFIJO_CANAL.length)));
+		assert.deepEqual(lineas, [{ evento: "proveedor-error", nivel: "aviso", proveedor: "chatgpt", crudo: "fetch failed: ECONNRESET" }]);
+	});
+
 	it("envuelve console.error sin cambiar su salida", () => {
 		const salida: unknown[][] = [];
 		const consola = { error: (...a: unknown[]) => salida.push(a), warn: (...a: unknown[]) => salida.push(a) };
