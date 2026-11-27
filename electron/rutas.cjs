@@ -14,13 +14,16 @@ const CLAVES = {
 	conocimiento: "ESTUDIO_KB_DIR",
 	almacen: "KBOL_ALMACEN",
 	uv: "ESTUDIO_UV",
+	kbol: "ESTUDIO_KBOL_DIR",
 	nombre: "ESTUDIO_NOMBRE",
 };
-const TIPO = { datos: "carpeta", conocimiento: "carpeta", almacen: "carpeta", uv: "archivo", nombre: "texto" };
+const TIPO = { datos: "carpeta", conocimiento: "carpeta", almacen: "carpeta", uv: "archivo", kbol: "carpeta", nombre: "texto" };
 /** Sin `uv` la app arranca: solo incorporar PDF y validar la base lo necesitan
  * (con KBOL), y Estudio explica qué falta al usarlos. Si se indica, debe existir.
+ * Sin `kbol`, Estudio busca KBOL en `~\KBOL`; indicarlo deja escrito qué checkout
+ * de KBOL usa la app (estabilización 1, 27-nov-2026). Si se indica, debe existir.
  * Sin `nombre`, Estudio usa el usuario de Windows (src/estudio/identidad.ts). */
-const OPCIONALES = new Set(["uv", "nombre"]);
+const OPCIONALES = new Set(["uv", "kbol", "nombre"]);
 
 function leerArchivo(archivo) {
 	let texto;

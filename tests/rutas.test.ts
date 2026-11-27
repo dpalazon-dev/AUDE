@@ -103,6 +103,24 @@ describe("rutas.json defectuoso: nunca hay valores por defecto", () => {
 		assert.deepEqual(resultado.entorno, { LH_DATA_DIR: datos, ESTUDIO_KB_DIR: conocimiento, KBOL_ALMACEN: almacen });
 	});
 
+	it("«kbol» es opcional: si está, llega como ESTUDIO_KBOL_DIR; debe ser una carpeta que exista", () => {
+		escribir({ ...valido(), kbol: datos });
+		const bien = resolverRutas({ archivo, env: sinEntorno });
+		assert.ok(bien.ok);
+		assert.equal(bien.entorno.ESTUDIO_KBOL_DIR, datos);
+		for (const [malo, motivo] of [[path.join(raiz, "no-hay-kbol"), "no existe"], [uv, "no es una carpeta"]]) {
+			escribir({ ...valido(), kbol: malo });
+			const r = resolverRutas({ archivo, env: sinEntorno });
+			assert.ok(!r.ok);
+			assert.deepEqual(r.errores.map(e => [e.clave, e.motivo]), [["kbol", motivo]]);
+		}
+		// La variable ya definida gana a la clave del archivo, como las demás.
+		escribir({ ...valido(), kbol: path.join(raiz, "no-hay-kbol") });
+		const delEntorno = resolverRutas({ archivo, env: { ESTUDIO_KBOL_DIR: almacen } });
+		assert.ok(delEntorno.ok);
+		assert.equal(delEntorno.entorno.ESTUDIO_KBOL_DIR, almacen);
+	});
+
 	it("«nombre» es opcional: si está, llega como ESTUDIO_NOMBRE; varias líneas o más de 60 caracteres fallan", () => {
 		escribir({ ...valido(), nombre: "Lucía" });
 		const bien = resolverRutas({ archivo, env: sinEntorno });

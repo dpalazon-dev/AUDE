@@ -2,10 +2,12 @@
 # Electron toma el cerrojo de datos antes de iniciar su propio servidor Next.
 # Las carpetas de datos se pasan como parámetros o con las variables
 # LH_DATA_DIR, ESTUDIO_KB_DIR y KBOL_ALMACEN; sin ellas, la app usa sus valores por defecto.
+# -Kbol (o ESTUDIO_KBOL_DIR) dice qué checkout de KBOL se usa; sin él, ~\KBOL.
 param(
     [string]$Datos,
     [string]$Conocimiento,
-    [string]$Almacen
+    [string]$Almacen,
+    [string]$Kbol
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,6 +21,10 @@ if (!(Test-Path -LiteralPath $electron -PathType Leaf)) {
 if ($Datos) { $env:LH_DATA_DIR = $Datos }
 if ($Conocimiento) { $env:ESTUDIO_KB_DIR = $Conocimiento }
 if ($Almacen) { $env:KBOL_ALMACEN = $Almacen }
+if ($Kbol) {
+    if (!(Test-Path -LiteralPath $Kbol -PathType Container)) { throw "No existe la carpeta de KBOL: $Kbol" }
+    $env:ESTUDIO_KBOL_DIR = $Kbol
+}
 if (!$env:LH_DATA_DIR) { Write-Warning 'Sin LH_DATA_DIR: la app usará su carpeta de datos por defecto.' }
 $env:LH_DEV_NODE = $node
 Push-Location -LiteralPath $app
