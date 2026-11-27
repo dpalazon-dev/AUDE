@@ -11,9 +11,13 @@ import { ETIQUETA_SIMBOLO, SIMBOLOS, nuevoBloque, type BloqueCuaderno, type Simb
 
 export type Nota = Extract<BloqueCuaderno, { kind: "nota" }>;
 
+/** Los símbolos que son letras: «I think so» o «X es mayor que Y» perderían su primera palabra, así que teclearlos nunca
+ * crea un símbolo. Se insertan desde el menú `/` (decisión de David, 27-nov-2026). */
+export const SIMBOLOS_DE_MENU: readonly Simbolo[] = ["I", "X"];
+
 /** Un símbolo, un espacio y el resto tal cual: «? ¿Por qué?». Sin sangría ni salto de línea en lugar del espacio. */
 export function deducirNota(crudo: string): { symbol: Simbolo | null; text: string } {
-	const symbol = SIMBOLOS.find(s => crudo.startsWith(`${s} `));
+	const symbol = SIMBOLOS.find(s => !SIMBOLOS_DE_MENU.includes(s) && crudo.startsWith(`${s} `));
 	return symbol ? { symbol, text: crudo.slice(symbol.length + 1) } : { symbol: null, text: crudo };
 }
 
@@ -24,8 +28,12 @@ export function componerNota(symbol: Simbolo | null, text: string): string {
 
 export const textoDeNota = (b: Nota): string => componerNota(b.symbol, b.text);
 
-/** La nota con lo que David acaba de teclear; conserva su cita y su localizador. */
-export const conTexto = (b: Nota, crudo: string): Nota => ({ ...b, ...deducirNota(crudo) });
+/** La nota con lo que David acaba de teclear; conserva su cita y su localizador. Un símbolo de menú («I», «X») se conserva
+ * mientras el párrafo siga empezando por él y un espacio: teclear no lo crea, pero tampoco lo quita al seguir escribiendo. */
+export const conTexto = (b: Nota, crudo: string): Nota =>
+	b.symbol && SIMBOLOS_DE_MENU.includes(b.symbol) && crudo.startsWith(`${b.symbol} `)
+		? { ...b, text: crudo.slice(b.symbol.length + 1) }
+		: { ...b, ...deducirNota(crudo) };
 
 /** Qué dice un símbolo al pasar el ratón. */
 export const significado = (s: Simbolo): string => ETIQUETA_SIMBOLO[s];
@@ -50,7 +58,9 @@ export const bloquesParaGuardar = (blocks: BloqueCuaderno[]): BloqueCuaderno[] =
 export const INSERTABLES = [
 	{ kind: "error", etiqueta: "Error", pista: "Lo que creías, por qué y la corrección" },
 	{ kind: "recuperacion", etiqueta: "Pregunta de recuperación", pista: "Una pregunta con tu respuesta, para practicarla" },
-] as const satisfies readonly { kind: BloqueCuaderno["kind"]; etiqueta: string; pista: string }[];
+	{ kind: "simbolo-I", etiqueta: "Símbolo I", pista: "Idea o afirmación", simbolo: "I" },
+	{ kind: "simbolo-X", etiqueta: "Símbolo X", pista: "Error detectado", simbolo: "X" },
+] as const satisfies readonly { kind: string; etiqueta: string; pista: string; simbolo?: Simbolo }[];
 export type Insertable = typeof INSERTABLES[number];
 
 /** Dónde queda el cursor tras un cambio: en un campo del bloque, en una posición (caracteres de Markdown desde el principio) o al final. */
@@ -129,13 +139,18 @@ export function focoAlInicio(b: BloqueCuaderno): Foco {
  * vacío se convierte en el bloque elegido; si tiene texto, el bloque entra justo detrás. El cursor va a su primer campo.
  */
 export function insertarEspecial(blocks: BloqueCuaderno[], i: number, kind: Insertable["kind"], id: string): Cambio {
-	const nuevo = { ...nuevoBloque(kind), id };
+	const opcion = INSERTABLES.find(o => o.kind === kind)!;
+	// «I» y «X» solo son símbolo desde el menú: el bloque nuevo es una nota con ese símbolo y el cursor queda tras «I ».
+	const nuevo: BloqueCuaderno = "simbolo" in opcion
+		? { ...nuevoBloque("nota") as Nota, id, symbol: opcion.simbolo }
+		: { ...nuevoBloque(opcion.kind), id };
+	const foco: Foco = "simbolo" in opcion ? { id, campo: campoNota, pos: opcion.simbolo.length + 1 } : focoAlInicio(nuevo);
 	const actual = blocks[i];
 	const reemplaza = !actual || (actual.kind === "nota" && !actual.text.trim() && !actual.symbol && !actual.quote && !actual.locator);
-	if (!actual) return { blocks: [...blocks, nuevo], foco: focoAlInicio(nuevo) };
+	if (!actual) return { blocks: [...blocks, nuevo], foco };
 	return {
 		blocks: reemplaza ? blocks.map((b, j) => (j === i ? nuevo : b)) : [...blocks.slice(0, i + 1), nuevo, ...blocks.slice(i + 1)],
-		foco: focoAlInicio(nuevo),
+		foco,
 	};
 }
 

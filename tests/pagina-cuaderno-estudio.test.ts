@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { composeNote, deduceNote } from "../src/estudio/notebooks/types.ts";
 import { SIMBOLOS, type BloqueCuaderno } from "../components/estudio/cuadernos.ts";
 import {
-	INSERTABLES, anadirAlFinal, bloquesParaGuardar, componerNota, deducirNota, dividirEn, dividirNota, insertarEspecial, moverBloque, notaVacia,
+	INSERTABLES, anadirAlFinal, bloquesParaGuardar, componerNota, conTexto, deducirNota, dividirEn, dividirNota, insertarEspecial, moverBloque, notaVacia,
 	partirTexto, quitarBloque, bloqueVacio, camposDeBloque, vecinoDeCampo, retrocederNota, textoDeNota, tintaDe, type Nota,
 } from "../components/estudio/pagina.ts";
 
@@ -54,8 +54,8 @@ describe("huecos y guardado", () => {
 });
 
 describe("menú / (las entradas propias del cuaderno)", () => {
-	it("los bloques que se insertan son dos, con su nombre y su pista; el menú que los filtra es el de TipTap (editor-cuaderno-nucleo)", () => {
-		assert.deepEqual(INSERTABLES.map(o => [o.kind, o.etiqueta]), [["error", "Error"], ["recuperacion", "Pregunta de recuperación"]]);
+	it("las entradas que se insertan son cuatro (dos bloques y los símbolos «I» y «X»), con su nombre y su pista; el menú que los filtra es el de TipTap (editor-cuaderno-nucleo)", () => {
+		assert.deepEqual(INSERTABLES.map(o => [o.kind, o.etiqueta]), [["error", "Error"], ["recuperacion", "Pregunta de recuperación"], ["simbolo-I", "Símbolo I"], ["simbolo-X", "Símbolo X"]]);
 		for (const o of INSERTABLES) assert.ok(o.pista.length > 0, o.kind);
 	});
 
@@ -80,6 +80,23 @@ describe("menú / (las entradas propias del cuaderno)", () => {
 
 	it("sin párrafo (el hueco final aún no es un bloque) el bloque se añade al final", () => {
 		assert.deepEqual(insertarEspecial([nota("a", "uno")], 1, "error", "e").blocks.map(b => b.id), ["a", "e"]);
+	});
+
+	it("«I» y «X» solo son símbolo desde el menú: el párrafo vacío pasa a nota con el símbolo y el cursor queda tras él", () => {
+		const out = insertarEspecial([nota("a", "uno"), nota("b", "")], 1, "simbolo-X", "x");
+		assert.deepEqual(out.blocks[1], { id: "x", kind: "nota", symbol: "X", text: "", locator: "", quote: "" });
+		assert.deepEqual(out.foco, { id: "x", campo: "texto", pos: 2 });
+		assert.equal(textoDeNota(out.blocks[1] as Nota), "X ");
+	});
+
+	it("tecleadas, «I» y «X» se quedan como texto; elegidas, se conservan al escribir y se quitan al borrar el espacio", () => {
+		assert.deepEqual(conTexto(nota("a", ""), "I think so"), nota("a", "I think so"));
+		assert.deepEqual(conTexto(nota("a", ""), "X es mayor que Y"), nota("a", "X es mayor que Y"));
+		const elegida = nota("a", "", { symbol: "I" });
+		assert.deepEqual(conTexto(elegida, "I La idea"), nota("a", "La idea", { symbol: "I" }));
+		assert.deepEqual(conTexto(elegida, "I"), nota("a", "I"));
+		// Otro símbolo tecleado sobre una nota con «I» se deduce como siempre.
+		assert.deepEqual(conTexto(elegida, "? Duda"), nota("a", "Duda", { symbol: "?" }));
 	});
 });
 

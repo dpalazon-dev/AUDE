@@ -13,7 +13,7 @@ import {
 	aEditor, comandosDeInsertables, extensionesDeCuaderno, REGLAS_CUADERNO, deEditor, dentroDeEnvoltorio, hayTextoAntes, hayTextoDespues, offsetDePos, parrafosSueltos, partirEn, posDeOffset, serializarMd,
 	tramoDeSimbolo, tramosDeNota,
 } from "../components/estudio/editor-cuaderno-nucleo.ts";
-import { deducirNota, textoDeNota, tintaDe, type Nota } from "../components/estudio/pagina.ts";
+import { SIMBOLOS_DE_MENU, deducirNota, textoDeNota, tintaDe, type Nota } from "../components/estudio/pagina.ts";
 import { SIMBOLOS } from "../components/estudio/cuadernos.ts";
 
 const extensiones = extensionesDeCuaderno();
@@ -46,7 +46,7 @@ describe("el texto guardado y el del editor", () => {
 			assert.equal(doc(texto).firstChild!.type.name, "paragraph", s);
 			assert.equal(doc(texto).childCount, 1, s);
 			assert.equal(guardado(doc(texto)), texto, s);
-			assert.equal(deducirNota(guardado(doc(texto))).symbol, s, s);
+			assert.equal(deducirNota(guardado(doc(texto))).symbol, SIMBOLOS_DE_MENU.includes(s) ? null : s, s); // «I» y «X» solo se deducen si vienen del menú
 		}
 	});
 
@@ -200,6 +200,9 @@ describe("lo que se pinta encima del texto", () => {
 		assert.deepEqual([t!.from, t!.to, t!.attrs["data-simbolo"], t!.attrs.title], [1, 2, "→", "Relación o mecanismo"]);
 		assert.match(t!.attrs.class!, /text-\[var\(--lh-accent\)\]/);
 		assert.equal(tramoDeSimbolo(doc("Ideal")), null, "«I» pegada a una palabra no es símbolo");
+		assert.equal(tramoDeSimbolo(doc("I think so")), null, "«I» tecleada no es símbolo");
+		assert.deepEqual(tramoDeSimbolo(doc("I la idea"), "I"), { from: 1, to: 2, simbolo: "I" }, "«I» elegida en el menú sí, mientras el párrafo empiece por ella");
+		assert.equal(tramoDeSimbolo(doc("I"), "I"), null, "sin el espacio ya no");
 		assert.equal(tramoDeSimbolo(doc("hola → mundo")), null, "solo al principio");
 		assert.equal(tramoDeSimbolo(doc("## Título")), null, "un título no es un párrafo con símbolo");
 		assert.equal(tramoDeSimbolo(doc("- ? duda")), null);
@@ -239,9 +242,9 @@ describe("el menú «/»: formato primero, después los bloques de la página", 
 		assert.ok(visibles.includes("titulo-2") && visibles.includes("titulo-3") && visibles.includes("lista"));
 	});
 
-	it("«/» a secas muestra los de formato y, tras ellos, Error y Pregunta de recuperación", () => {
-		assert.deepEqual(ids(""), [...COMANDOS_BASE.map(c => c.id), "insertar-error", "insertar-recuperacion"]);
-		assert.deepEqual(extras.map(c => c.titulo), ["Error", "Pregunta de recuperación"]);
+	it("«/» a secas muestra los de formato y, tras ellos, Error, Pregunta de recuperación y los símbolos I y X", () => {
+		assert.deepEqual(ids(""), [...COMANDOS_BASE.map(c => c.id), "insertar-error", "insertar-recuperacion", "insertar-simbolo-I", "insertar-simbolo-X"]);
+		assert.deepEqual(extras.map(c => c.titulo), ["Error", "Pregunta de recuperación", "Símbolo I", "Símbolo X"]);
 		for (const c of extras) { assert.ok(c.descripcion.length > 0); assert.equal(typeof c.icono, "object"); }
 	});
 
@@ -251,12 +254,15 @@ describe("el menú «/»: formato primero, después los bloques de la página", 
 		assert.deepEqual(ids("preg"), ["insertar-recuperacion"]);
 		assert.deepEqual(ids("recuperacion"), ["insertar-recuperacion"]);
 		assert.deepEqual(ids("pregunta"), ["insertar-recuperacion"]);
+		assert.deepEqual(ids("simbolo"), ["insertar-simbolo-I", "insertar-simbolo-X"]);
 		assert.deepEqual(ids("zzz"), []);
 	});
 
 	it("elegirlos avisa de qué bloque se pidió", () => {
 		extras[0]!.ejecutar(undefined as never, undefined as never);
 		extras[1]!.ejecutar(undefined as never, undefined as never);
-		assert.deepEqual(llamadas, ["error", "recuperacion"]);
+		extras[2]!.ejecutar(undefined as never, undefined as never);
+		extras[3]!.ejecutar(undefined as never, undefined as never);
+		assert.deepEqual(llamadas, ["error", "recuperacion", "simbolo-I", "simbolo-X"]);
 	});
 });
