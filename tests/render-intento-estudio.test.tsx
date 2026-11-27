@@ -40,6 +40,21 @@ function sinFuentes(html: string) {
 }
 
 describe("PantallaIntentoEstudio", () => {
+	it("la matemática de la consigna, las pistas y la referencia se pinta con KaTeX", () => {
+		const mates = { ...ABIERTO, prompt: "Proyecta $b$ sobre $W \\subseteq \\mathbb{R}^n$.", cues: ["Piensa en $A^T A$."] };
+		const html = intento(mates);
+		assert.match(html, /class="katex"/);
+		assert.doesNotMatch(html, /\$b\$/, "sin dólares a la vista");
+	});
+
+	it("la respuesta se escribe en un editor que pinta el Markdown al instante: ya no hay vista previa aparte", () => {
+		for (const borrador of ["Sin fórmulas", "Sea $x \\in W$"]) {
+			const html = intento(ABIERTO, { borrador });
+			assert.doesNotMatch(html, /vista-previa-respuesta|Así se verá/);
+			assert.match(html, /<div id="respuesta" role="textbox" aria-multiline="true" aria-label="Tu respuesta"/);
+		}
+	});
+
 	it("las rutas de practicar e intento no pintan la barra lateral; el resto, sí", () => {
 		assert.equal(sinBarraLateral("/practicar/u1"), true);
 		assert.equal(sinBarraLateral("/intento/a1"), true);
@@ -69,7 +84,8 @@ describe("PantallaIntentoEstudio", () => {
 		assert.match(html, /Confianza declarada: 60(<!-- -->)? %/);
 		assert.match(html, /Explica por qué Dijkstra no admite pesos negativos\./);
 		assert.match(html, /Piensa en cuándo se fija una distancia\./);
-		assert.match(html, /<textarea[^>]*aria-label="Tu respuesta"[^>]*>Usa una cola<\/textarea>/);
+		assert.match(html, /<div id="respuesta" role="textbox" aria-multiline="true" aria-label="Tu respuesta"[^>]*><p>Usa una cola<\/p><\/div>/);
+		assert.doesNotMatch(html, /<textarea/);
 		for (const boton of ["Terminar y comparar", "Necesito una pista", "Me rindo: ver la referencia", "Abandonar", "Salir y seguir luego"]) assert.match(html, new RegExp(`>${boton}</button>`), boton);
 		assert.doesNotMatch(html, /Referencia|Discutir/);
 		sinFuentes(html);
@@ -86,7 +102,7 @@ describe("PantallaIntentoEstudio", () => {
 		assert.match(html, /Tu respuesta[\s\S]*Porque no revisa distancias fijadas\./);
 		assert.match(html, /Referencia[\s\S]*Porque fija distancias definitivas/);
 		assert.match(html, /Contraejemplo/);
-		assert.match(html, /Contraste del modelo[\s\S]*Incompleto · fallo de precisión\. Le falta el porqué\./);
+		assert.match(html, /Contraste del modelo[\s\S]*Incompleto · fallo de precisión\.[\s\S]*Le falta el porqué\./);
 		assert.match(html, /<option value="precision" selected="">Precisión<\/option>/);
 		for (const f of ["No lo tenía", "Errores importantes", "Incompleto", "Completo"]) assert.match(html, new RegExp(`>${f}</button>`), f);
 		assert.doesNotMatch(html, /¿Lo aplicaste\?/);
@@ -140,7 +156,7 @@ describe("PantallaIntentoEstudio", () => {
 
 	it("mientras una operación está en curso, los controles esperan y se dice qué pasa", () => {
 		const html = intento(ABIERTO, { ocupado: true, mensaje: "Respuesta terminada; ya no se puede cambiar. El modelo está preparando el contraste…" });
-		assert.match(html, /<textarea[^>]*disabled=""/);
+		assert.match(html, /role="textbox"[^>]*aria-label="Tu respuesta"[^>]*aria-disabled="true"/);
 		assert.match(html, /disabled=""[^>]*>Terminar y comparar/);
 		assert.match(html, /El modelo está preparando el contraste…/);
 	});

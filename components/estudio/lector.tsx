@@ -154,7 +154,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 
 			<div className="mt-8 grid gap-10 md:grid-cols-[13rem_minmax(0,1fr)]">
 				<nav aria-label="Índice" className="hidden text-sm md:block">
-					<h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Índice</h2>
+					<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Índice</h2>
 					{indice.length === 0 ? <p className="text-xs text-muted-foreground">{detalle ? "La extracción no encontró secciones con título." : "Cargando…"}</p> : (
 						<ol className="sticky top-4 max-h-[70vh] space-y-0.5 overflow-y-auto">
 							{indice.map(s => (
@@ -174,7 +174,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 				</nav>
 
 				<div>
-					<article ref={pagina} onMouseUp={elegir} onKeyUp={elegir} className="font-prose text-[15px]">
+					<article ref={pagina} onMouseUp={elegir} onKeyUp={elegir} className="font-prose text-base">
 						{vista.blocks.length === 0 ? <p className="text-muted-foreground">Esta página no tiene texto extraído (puede ser una imagen).</p> : bloques}
 					</article>
 

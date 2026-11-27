@@ -1,7 +1,8 @@
 /**
  * La página del cuaderno (ticket 12a), sin pantalla: lo que el editor hace con los bloques mientras David escribe
- * párrafos. Cada párrafo es un bloque `nota` cuyo símbolo se deduce de su inicio; «Error» y «Pregunta de recuperación»
- * se insertan con `/`. El formato guardado no cambia (`blocks`).
+ * párrafos. Cada párrafo es un bloque `nota` cuyo símbolo se deduce de su inicio (el texto es Markdown desde la fase 2 del
+ * editor); «Error» y «Pregunta de recuperación» se insertan con `/`, en el mismo menú que los bloques de formato. El formato
+ * guardado no cambia (`blocks`).
  *
  * `deducirNota` y `componerNota` copian `deduceNote` y `composeNote` del plugin (`plugins/estudio/src/notebooks/types.ts`),
  * que el núcleo no importa; una prueba compara las dos con los 18 símbolos.
@@ -45,27 +46,14 @@ export const notaVacia = (b: BloqueCuaderno): boolean => b.kind === "nota" && !b
 /** Lo que se guarda: los bloques sin los huecos vacíos que quedan al pulsar Intro o `/`. */
 export const bloquesParaGuardar = (blocks: BloqueCuaderno[]): BloqueCuaderno[] => blocks.filter(b => !notaVacia(b));
 
-/** Qué bloque se inserta con `/`. */
+/** Qué bloque se inserta con `/` (las entradas del menú las arma `editor-cuaderno-nucleo.ts`). */
 export const INSERTABLES = [
 	{ kind: "error", etiqueta: "Error", pista: "Lo que creías, por qué y la corrección" },
 	{ kind: "recuperacion", etiqueta: "Pregunta de recuperación", pista: "Una pregunta con tu respuesta, para practicarla" },
 ] as const satisfies readonly { kind: BloqueCuaderno["kind"]; etiqueta: string; pista: string }[];
 export type Insertable = typeof INSERTABLES[number];
 
-const plano = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
-/**
- * Las opciones del menú `/` para un párrafo: solo si el párrafo es una barra seguida de una palabra («/», «/err»);
- * null si no lo es, y un menú vacío si ninguna opción encaja.
- */
-export function opcionesDeBarra(crudo: string): readonly Insertable[] | null {
-	const m = /^\/(\S*)$/.exec(crudo);
-	if (!m) return null;
-	const q = plano(m[1]!);
-	return INSERTABLES.filter(o => plano(o.etiqueta).includes(q) || plano(o.kind).startsWith(q));
-}
-
-/** Dónde queda el cursor tras un cambio: en un campo del bloque, en una posición o al final. */
+/** Dónde queda el cursor tras un cambio: en un campo del bloque, en una posición (caracteres de Markdown desde el principio) o al final. */
 export interface Foco { id: string; campo: string; pos: number | "fin" }
 
 export interface Cambio { blocks: BloqueCuaderno[]; foco: Foco | null }
@@ -77,9 +65,16 @@ export function dividirNota(blocks: BloqueCuaderno[], i: number, pos: number, id
 	const b = blocks[i];
 	if (!b || b.kind !== "nota") return { blocks, foco: null };
 	const crudo = textoDeNota(b);
-	const nueva: Nota = { ...nuevoBloque("nota") as Nota, id, ...deducirNota(crudo.slice(pos)) };
+	return dividirEn(blocks, i, crudo.slice(0, pos), crudo.slice(pos), id);
+}
+
+/** Lo mismo con las dos mitades ya hechas (el editor las saca del documento, no de un desplazamiento en el texto). */
+export function dividirEn(blocks: BloqueCuaderno[], i: number, antes: string, despues: string, id: string): Cambio {
+	const b = blocks[i];
+	if (!b || b.kind !== "nota") return { blocks, foco: null };
+	const nueva: Nota = { ...nuevoBloque("nota") as Nota, id, ...deducirNota(despues) };
 	return {
-		blocks: [...blocks.slice(0, i), conTexto(b, crudo.slice(0, pos)), nueva, ...blocks.slice(i + 1)],
+		blocks: [...blocks.slice(0, i), conTexto(b, antes), nueva, ...blocks.slice(i + 1)],
 		foco: { id, campo: campoNota, pos: 0 },
 	};
 }
@@ -129,10 +124,30 @@ export function focoAlInicio(b: BloqueCuaderno): Foco {
 	return { id: b.id, campo: b.kind === "nota" ? campoNota : b.kind === "error" ? "wrong" : "question", pos: 0 };
 }
 
-/** Elegir una opción del menú `/`: el párrafo de la barra se convierte en el bloque elegido. */
+/**
+ * Elegir «Error» o «Pregunta de recuperación» en el menú `/` de un párrafo (la barra ya se quitó del texto). Si el párrafo quedó
+ * vacío se convierte en el bloque elegido; si tiene texto, el bloque entra justo detrás. El cursor va a su primer campo.
+ */
 export function insertarEspecial(blocks: BloqueCuaderno[], i: number, kind: Insertable["kind"], id: string): Cambio {
 	const nuevo = { ...nuevoBloque(kind), id };
-	return { blocks: blocks.map((b, j) => (j === i ? nuevo : b)), foco: focoAlInicio(nuevo) };
+	const actual = blocks[i];
+	const reemplaza = !actual || (actual.kind === "nota" && !actual.text.trim() && !actual.symbol && !actual.quote && !actual.locator);
+	if (!actual) return { blocks: [...blocks, nuevo], foco: focoAlInicio(nuevo) };
+	return {
+		blocks: reemplaza ? blocks.map((b, j) => (j === i ? nuevo : b)) : [...blocks.slice(0, i + 1), nuevo, ...blocks.slice(i + 1)],
+		foco: focoAlInicio(nuevo),
+	};
+}
+
+/**
+ * «Nueva nota» / «Nueva pregunta» desde la unidad: deja un bloque vacío al final de la página y el cursor en él. Si el último
+ * ya es de ese tipo y está vacío, lo reutiliza. Un bloque vacío no se guarda hasta que se escribe en él.
+ */
+export function anadirAlFinal(blocks: BloqueCuaderno[], que: "nota" | "recuperacion", id: string): Cambio {
+	const ultimo = blocks[blocks.length - 1];
+	if (ultimo && ultimo.kind === que && (que === "nota" ? notaVacia(ultimo) : bloqueVacio(ultimo))) return { blocks, foco: focoAlInicio(ultimo) };
+	const nuevo = { ...nuevoBloque(que), id };
+	return { blocks: [...blocks, nuevo], foco: focoAlInicio(nuevo) };
 }
 
 export function moverBloque(blocks: BloqueCuaderno[], i: number, d: number): BloqueCuaderno[] {

@@ -20,6 +20,9 @@ const KIND_BRIEF: Record<TaskKind, string> = {
   transferencia: 'Transferencia: un caso en otro contexto o con otra representación distinta de la habitual, donde la capacidad siga aplicando.',
 };
 
+/** Cómo escribir la matemática: la pantalla de práctica la pinta con KaTeX, con la misma convención del chat. */
+export const NOTACION = `Escribe la notación matemática en LaTeX: entre $…$ dentro de una frase (por ejemplo $\\mathbb{R}^n$ o $Ax = b$) y entre $$…$$ para una fórmula aparte. Dentro del JSON, escapa cada barra invertida (\\\\mathbb).`;
+
 export const TASK_SYSTEM = `Eres el generador de tareas de recuperación de un sistema de estudio personal. El alumno produce primero su respuesta sin ayuda; solo después ve la referencia.
 Escribe en español de España. Devuelve exclusivamente un objeto JSON, sin texto alrededor, con esta forma:
 {"prompt": string, "cues": [string, string, string, string, string], "reference": string, "rubric": [string, ...]}
@@ -27,7 +30,8 @@ Escribe en español de España. Devuelve exclusivamente un objeto JSON, sin text
 - "cues": exactamente cinco pistas en orden creciente de ayuda: 1 una pregunta general que oriente, 2 la estructura de la respuesta, 3 una clave semántica, 4 información parcial, 5 un reconocimiento (por ejemplo, opciones entre las que está la correcta). Ninguna pista contiene la respuesta completa.
 - "reference": la respuesta de referencia, completa y precisa, con las condiciones que importan.
 - "rubric": de 2 a 8 criterios observables para contrastar la respuesta con la referencia.
-No repitas ninguna de las consignas anteriores que se te den.`;
+No repitas ninguna de las consignas anteriores que se te den.
+${NOTACION}`;
 
 /** Sources stored as `documento:<id>` are incorporated papers; their text arrives as the excerpt instead. */
 export const DOCUMENT_PREFIX = 'documento:';
@@ -54,7 +58,8 @@ Escribe en español de España. Devuelve exclusivamente un objeto JSON, sin text
 {"fidelity": 0|1|2|3, "failureType": null|"acceso"|"precision"|"estructural"|"discriminacion"|"aplicacion"|"transferencia", "rationale": string}
 - fidelity: 0 no la tenía, 1 errores importantes, 2 correcta pero incompleta, 3 completa.
 - failureType: el cuello de botella principal, o null si la respuesta es completa. acceso = apenas pudo producir algo; precision = recuerda con errores; estructural = piezas sin relaciones; discriminacion = confunde con otra idea; aplicacion = sabe la teoría pero no la usa en el caso; transferencia = solo funciona en el contexto conocido.
-- rationale: dos o tres frases que señalen qué criterios de la rúbrica cumple y cuáles no.`;
+- rationale: dos o tres frases que señalen qué criterios de la rúbrica cumple y cuáles no.
+${NOTACION}`;
 
 export function judgeRequest(task: PracticeTask, answer: string, excerpt: string | null = null): string {
   return [
@@ -71,7 +76,8 @@ export const SCAFFOLD_SYSTEM = `Preparas la escalera de pistas y la rúbrica de 
 Escribe en español de España. Devuelve exclusivamente un objeto JSON, sin texto alrededor, con esta forma:
 {"cues": [string, string, string, string, string], "rubric": [string, ...]}
 - "cues": exactamente cinco pistas en orden creciente de ayuda: 1 una pregunta general que oriente, 2 la estructura de la respuesta, 3 una clave semántica, 4 información parcial, 5 un reconocimiento. Ninguna pista contiene la respuesta completa. Sácalas solo de la respuesta dada.
-- "rubric": de 1 a 6 criterios observables, sacados de la respuesta dada, para contrastar lo que el alumno recupere. No añadas exigencias que la respuesta no contiene.`;
+- "rubric": de 1 a 6 criterios observables, sacados de la respuesta dada, para contrastar lo que el alumno recupere. No añadas exigencias que la respuesta no contiene.
+${NOTACION}`;
 
 export function scaffoldRequest(question: string, answer: string): string {
   return `Pregunta del alumno:\n${question}\n\nSu respuesta esperada:\n${answer}`;

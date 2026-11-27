@@ -11,6 +11,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SetupDialog } from "@/components/setup-dialog";
 import { openModelPicker, selectedModelUnavailable, useModelSetup } from "@/components/setup-cta";
+import { stashOpeningPrompt } from "@/components/opening-prompt";
 
 export type ContextoEstudio =
 	| { tipo: "unidad"; unitId: string }
@@ -30,6 +31,13 @@ export async function crearConversacion(titulo: string, contexto: ContextoEstudi
 	return body.id;
 }
 
+/** El prompt corto que «Estudiar con el tutor» deja escrito en el chat para que David lo retoque y lo envíe.
+ * Solo en las conversaciones de una unidad; las de un pasaje o un intento ya llevan su propio arranque. */
+export function plantillaDe(titulo: string, contexto: ContextoEstudio): string | null {
+	if (contexto.tipo !== "unidad") return null;
+	return `Quiero estudiar «${titulo}». Pregúntame primero qué sé y después explícame lo esencial paso a paso.`;
+}
+
 /** Con las mismas guardas que el inicio: sin modelos o sin clave no se crea
  * una conversación que no podría responder; se ofrece configurarlos. */
 export function useAbrirConversacion(initialConfigured: boolean) {
@@ -46,7 +54,12 @@ export function useAbrirConversacion(initialConfigured: boolean) {
 		setAbriendo(true);
 		setError(null);
 		try {
-			router.push(`/chat/${await crearConversacion(titulo, contexto)}`);
+			const id = await crearConversacion(titulo, contexto);
+			// La plantilla queda escrita en la caja del chat, sin enviar: `attempted` hace que el chat la ponga en el
+			// compositor en vez de mandarla (components/chat.tsx, apertura interrumpida).
+			const texto = plantillaDe(titulo, contexto);
+			if (texto) stashOpeningPrompt(id, texto, true);
+			router.push(`/chat/${id}`);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : "No se pudo abrir la conversación.");
 			setAbriendo(false);

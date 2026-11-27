@@ -52,7 +52,7 @@ export function PersonajeCuaderno({ lista, actual, elegir, guardar, borrar }: Pe
 								<span aria-hidden="true" className="mt-1 size-2.5 shrink-0 rounded-full" style={{ backgroundColor: punto(p) }} />
 								<span className="min-w-0">
 									<span className="block">{p.nombre}</span>
-									<span className="block text-[11px] leading-4 text-muted-foreground">{p.descripcion}</span>
+									<span className="block text-xs leading-4 text-muted-foreground">{p.descripcion}</span>
 								</span>
 							</DropdownMenuRadioItem>
 						))}

@@ -184,6 +184,13 @@ export function projectView(messages: readonly LhMessage[], live?: LiveTurnState
 	// user (full history is never hidden); only the MODEL's context jumps.
 	const compaction = activeCompactionOf(messages);
 
+	// HarnessAcademico (27-nov-2026): once a turn has DELIVERED prose through
+	// send_to_user, ordinary text in a LATER step of that same turn is the model
+	// restating it (Opus via the CLI sends the answer, then writes it again).
+	// It folds into a reasoning part (collapsed, still readable) instead of
+	// rendering as a second answer. The record and the model context keep it.
+	let delivered = false;
+
 	for (const m of messages) {
 		const role = (m as { role?: string }).role;
 
@@ -202,6 +209,7 @@ export function projectView(messages: readonly LhMessage[], live?: LiveTurnState
 		}
 
 		if (role === "user") {
+			delivered = false;
 			const content = m.content as string | Array<{ type: string; text?: string }>;
 			const parts = typeof content === "string" ? [textPart(content)] : content.flatMap((block): LhViewPart[] => {
 				if (block.type === "text") return [textPart(block.text as string)];
@@ -243,8 +251,14 @@ export function projectView(messages: readonly LhMessage[], live?: LiveTurnState
 			// back to a spinner mid-transcript; live cards belong at the
 			// bottom, and this gate is what puts them there by construction).
 			const streamingMessage = live?.streamingIds.has(m.id) === true;
+			// Text beside the call in its own message stays prose (in place).
+			const restates = delivered;
 			for (const [contentIndex, block] of assistant.content.entries()) {
 				if (block.type === "text") {
+					if (restates && block.text.trim()) {
+						reasoning.push({ type: "reasoning", id: `${m.id}-r${reasoningN++}`, text: block.text, state: "done" });
+						continue;
+					}
 					rest.push({ type: "text", id: `${m.id}-t${textN++}`, text: block.text, state: "done" });
 				} else if (block.type === "thinking") {
 					reasoning.push({ type: "reasoning", id: `${m.id}-r${reasoningN++}`, text: block.thinking, state: "done" });
@@ -276,6 +290,7 @@ export function projectView(messages: readonly LhMessage[], live?: LiveTurnState
 							const text = sendToUserText(block);
 							if (text !== undefined) {
 								rest.push({ type: "text", id: `${m.id}-t${textN++}`, text, state: "done" });
+								delivered = true;
 							}
 						}
 						// No live tool card or acknowledgement: this channel is

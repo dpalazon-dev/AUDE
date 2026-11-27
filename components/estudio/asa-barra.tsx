@@ -3,7 +3,7 @@
 /**
  * El asa del borde derecho de la barra lateral (petición de David del 23-nov-2026): arrastrarla cambia el ancho
  * entre 200 y 480 px y lo recuerda; un clic pliega o despliega la barra, como el raíl de shadcn; doble clic
- * vuelve a 256 px. Con el asa enfocada, ← y → mueven 16 px. Solo se ve con la barra desplegada.
+ * vuelve a 294 px. Con el asa enfocada, ← y → mueven 16 px. Solo se ve con la barra desplegada.
  *
  * `ProveedorBarraLateral` guarda el ancho y lo pone en `--sidebar-width`; mientras se arrastra quita las
  * transiciones para que la barra siga al puntero sin retraso.

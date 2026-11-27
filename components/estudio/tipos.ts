@@ -68,6 +68,8 @@ export interface LecturaUnidad {
 	/** Con lo que dejó su resumen; `resumenAntiguo` si es anterior a los últimos mensajes. */
 	conversaciones: {
 		id: string; title: string; updatedAt: string;
+		/** Cuándo se abrió; la lectura de la unidad aún no lo envía, y la fecha de la sesión es entonces `updatedAt`. */
+		createdAt?: string;
 		resumen: { tema: string; abierto: string[]; siguiente: string } | null; resumenAntiguo: boolean; resumenError: string | null;
 	}[];
 	/** El paso propuesto de la unidad (ADR 0004), o null si no hay ninguno. */

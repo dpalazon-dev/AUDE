@@ -27,7 +27,7 @@ export interface AccionesPropuestas {
 
 export const rutaDestino = (d: Extract<Propuesta, { tipo: "conexion" }>["destino"]): string => (d.tipo === "unidad" ? `/unidad/${encodeURIComponent(d.id)}` : rutaCuaderno(d.id));
 
-const ETIQUETA = "font-sans text-[10px] uppercase tracking-[0.08em] text-muted-foreground";
+const ETIQUETA = "font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground";
 const BOTON = "inline-flex h-6 items-center gap-1 rounded-md px-2 font-sans text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
 function Acciones({ etiquetaAceptar, aceptar, descartar, enviando }: { etiquetaAceptar?: string; aceptar?(): void; descartar(): void; enviando?: boolean }) {
