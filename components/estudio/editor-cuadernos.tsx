@@ -38,6 +38,7 @@ import { RUTA_CUADERNOS, crearCuaderno, pasajesDe, descargar, nuevoBloque, pract
 import { ModoProactivo, TopeDiario } from "./modo-proactivo";
 import { EstadoNota, type AccionesEstadoNota } from "./estado-nota";
 import { AvisoEscuchar, OpcionEscuchar } from "./escuchar-cuaderno";
+import { DictadoCuaderno } from "./dictado-cuaderno";
 import { useEscuchar, type VozVista } from "./escuchar";
 import { PropositoCuaderno, TintaCuaderno, type CambioProposito } from "./proposito-cuaderno";
 import { PersonajeCuaderno, type CambioPersonaje } from "./personaje-cuaderno";
@@ -267,7 +268,7 @@ export function PropiedadesCuaderno({ cuaderno: c, unidades, documentos, ocupado
 	);
 }
 
-export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guardado, ocupado, enfocarTitulo = false, insertar, truncado, nota, peticiones = [], hilos = SIN_HILOS, proactivo, personajes, voz, pasajes = null, acciones }: {
+export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guardado, ocupado, enfocarTitulo = false, insertar, truncado, nota, peticiones = [], hilos = SIN_HILOS, proactivo, personajes, voz, dictar = false, pasajes = null, acciones }: {
 	cuaderno: Cuaderno;
 	/** Las unidades activas del espacio; la vinculada se añade aunque no lo esté. */
 	unidades: Vinculable[];
@@ -295,6 +296,8 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	voz?: VozVista;
 	/** Los pasajes de las notas de fuente del espacio, para «Contrasta con…»; null mientras cargan. */
 	pasajes?: readonly Pasaje[] | null;
+	/** Dictar con la voz (ticket 12i): el micrófono de la cabecera y el atajo con el cursor en la página; sin esto no se pinta. */
+	dictar?: boolean;
 	acciones: AccionesEditor;
 }) {
 	const lista = useRef<HTMLOListElement>(null);
@@ -526,6 +529,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 					</ModoProactivo>
 				)}
 				{voz && <AvisoEscuchar voz={voz} />}
+				{dictar && <DictadoCuaderno raiz={raiz} />}
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
 						<Button size="icon-sm" variant="ghost" aria-label="Más acciones" title="Más acciones" data-mas-acciones className="text-muted-foreground"><MoreHorizontalIcon /></Button>
@@ -1289,6 +1293,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 				personajes={personajes}
 				voz={voz}
 				pasajes={pasajes}
+				dictar
 				acciones={{
 					resolverNota: (bloqueId, resolucion) => operarNota("resolver-nota", bloqueId, { resolucion }),
 					reabrirNota: (bloqueId) => operarNota("reabrir-nota", bloqueId),
