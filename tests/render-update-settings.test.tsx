@@ -11,7 +11,7 @@ import { InteractionLayersProvider } from "../components/interaction-layers.tsx"
 import { installModalDom } from "./modal-dom.ts";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
-import { UpdateSettings, updateStatusText, MANUAL_UPDATE_HINT, AUTO_UPDATE_HINT, type UpdateState } from "../components/settings/update-settings.tsx";
+import { UpdateSettings, updateStatusText, UPDATE_DISABLED, MANUAL_UPDATE_HINT, AUTO_UPDATE_HINT, type UpdateState } from "../components/settings/update-settings.tsx";
 import UpdateBanner from "../components/update-banner.tsx";
 import { SettingsDialogBody, SettingsDialogProvider } from "../components/settings/settings-dialog.tsx";
 import nextConfig from "../next.config.ts";
@@ -86,7 +86,7 @@ describe("version and contextual copy", () => {
 	it("never claims live/latest information and keeps updater errors generic", () => {
 		assert.equal(updateStatusText(null), null);
 		assert.equal(updateStatusText(state()), null);
-		assert.equal(updateStatusText(state({ status: "disabled" })), null);
+		assert.equal(updateStatusText(state({ status: "disabled" })), UPDATE_DISABLED);
 		assert.equal(updateStatusText(state({ status: "checking" })), "Buscando actualizaciones…");
 		assert.equal(updateStatusText(state({ status: "downloading", version: "0.3.8" })), "Descargando la versión 0.3.8…");
 		assert.equal(updateStatusText(state({ status: "up-to-date" })), "En la última búsqueda no había ninguna versión más reciente.");
@@ -110,6 +110,8 @@ describe("General update rows", () => {
 		const b = bridge(state({ status: "disabled" })); const host = await mount(<UpdateSettings {...props} />);
 		assert.ok(q(host, "row-version")); assert.equal(q(host, "update-check"), null);
 		assert.equal(q(host, "row-auto-update"), null); assert.equal(b.calls.check, 0);
+		// Disabled is not silence: the row says how this app is updated.
+		assert.equal(q(host, "update-status")?.textContent, UPDATE_DISABLED);
 	});
 
 	it("idle shows two rows and clear consequences; opening Settings never checks", async () => {

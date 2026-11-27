@@ -588,8 +588,10 @@ function installMenu() {
 			label: app.name,
 			submenu: [
 				{ role: "about" },
-				// Manual checks report their result in Settings → General.
-				{ label: "Check for Updates…", click: () => checkForUpdatesFromMenu() },
+				// Fork HarnessAcademico: the updater is disabled (setupAutoUpdater), so a
+				// "Check for Updates…" item would only open Settings and do nothing. It is
+				// offered only when an updater exists. Settings → General explains how to update.
+				...(autoUpdater ? [{ label: "Check for Updates…", click: () => checkForUpdatesFromMenu() }] : []),
 				{ type: "separator" },
 				{ role: "hide" },
 				{ role: "hideOthers" },

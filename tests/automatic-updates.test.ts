@@ -90,7 +90,9 @@ function fixture({ packaged = true } = {}) {
 		run, windows, intervals, handles, settingsReads, requested,
 		window: () => new FakeWindow(),
 		state: () => JSON.parse(JSON.stringify(run("updateState"))),
-		menuCheck: () => menu[0]!.submenu!.find(item => item.label === "Check for Updates…")!.click!(),
+		menuLabels: () => menu[0]!.submenu!.map(item => item.label),
+		// The menu item only exists with an updater; its handler is kept for upstream merges.
+		menuCheck: () => run("checkForUpdatesFromMenu()"),
 	};
 }
 
@@ -149,7 +151,12 @@ describe("trusted IPC and menu wiring around the disabled updater", () => {
 		assert.throws(() => check(event), /Untrusted/);
 	});
 
-	it("menu restores/focuses a minimized window and opens General, where the update shows as disabled", async () => {
+	it("the app menu offers no «Check for Updates…» while the updater is disabled", async () => {
+		const f = fixture(); await f.run("main()");
+		assert.ok(!f.menuLabels().includes("Check for Updates…"));
+	});
+
+	it("menu handler restores/focuses a minimized window and opens General, where the update shows as disabled", async () => {
 		const f = fixture(); await f.run("main()");
 		const win = f.windows[0]!; win.webContents.loading = false; win.minimized = true;
 		f.menuCheck();
