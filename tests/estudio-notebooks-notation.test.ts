@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SYMBOLS, composeNote, deduceNote } from '../src/estudio/notebooks/types.ts';
+import { MENU_ONLY_SYMBOLS, SYMBOLS, composeNote, deduceNote } from '../src/estudio/notebooks/types.ts';
 import { createNotebookService } from '../src/estudio/notebooks/service.ts';
 import { tempStore, NOW } from './estudio-study-fixtures.ts';
 
@@ -13,8 +13,14 @@ test('un símbolo de la notación al inicio del párrafo, seguido de un espacio,
   assert.deepEqual(deduceNote('− Cuesta memoria'), { symbol: '−', text: 'Cuesta memoria' });
 });
 
-test('los 18 símbolos se reconocen y ninguno falla por ser prefijo de otro', () => {
-  for (const s of SYMBOLS) assert.deepEqual(deduceNote(`${s} algo`), { symbol: s, text: 'algo' }, s);
+test('los 16 símbolos que no son letras se reconocen y ninguno falla por ser prefijo de otro', () => {
+  for (const s of SYMBOLS.filter(x => !MENU_ONLY_SYMBOLS.includes(x))) assert.deepEqual(deduceNote(`${s} algo`), { symbol: s, text: 'algo' }, s);
+});
+
+test('«I» y «X» son letras: teclearlas al inicio no crea un símbolo (se insertan desde el menú)', () => {
+  assert.deepEqual([...MENU_ONLY_SYMBOLS], ['I', 'X']);
+  assert.deepEqual(deduceNote('I think so'), { symbol: null, text: 'I think so' });
+  assert.deepEqual(deduceNote('X es mayor que Y'), { symbol: null, text: 'X es mayor que Y' });
 });
 
 test('sin símbolo, o con el símbolo pegado a otra cosa, el párrafo queda como se escribió', () => {
@@ -46,8 +52,8 @@ test('guardar deduce el símbolo de una nota nueva o cambiada, y no toca una not
     id: nb.id, expectedRevision: 1, title: 'Prueba', kind: 'libre', unitId: null, documentId: null,
     blocks: [nota('a', null, '? ¿Seguro?'), nota('b', null, 'I think so'), nota('c', null, 'Sin símbolo')],
   });
-  // `I think so` también empieza por un símbolo: es la regla, se deduce.
-  assert.deepEqual(primero.blocks.map(b => b.kind === 'nota' && [b.symbol, b.text]), [['?', '¿Seguro?'], ['I', 'think so'], [null, 'Sin símbolo']]);
+  // `I think so` empieza por una letra que también es símbolo: tecleada no se deduce.
+  assert.deepEqual(primero.blocks.map(b => b.kind === 'nota' && [b.symbol, b.text]), [['?', '¿Seguro?'], [null, 'I think so'], [null, 'Sin símbolo']]);
   // Un símbolo ya guardado no se vuelve a tocar y una nota sin símbolo que no cambió se queda sin él.
   const guardada = s.save({ id: nb.id, expectedRevision: primero.revision, title: 'Prueba', kind: 'libre', unitId: null, documentId: null, blocks: primero.blocks });
   assert.deepEqual(guardada.blocks, primero.blocks);

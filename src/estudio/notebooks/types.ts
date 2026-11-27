@@ -14,8 +14,12 @@ export const SYMBOL_LABEL: Record<NoteSymbol, string> = {
 /** A paragraph of the page starts with a symbol of the notation followed by one space: «? ¿Por qué?». What follows the
  * space is kept as written, so `composeNote(deduceNote(raw))` gives back exactly `raw`. The symbol must open the
  * paragraph: no indentation, no newline in place of the space, nothing stuck to it. */
+/** Symbols that are plain letters: «I think so» or «X es mayor que Y» would lose their first word, so typing them never
+ * makes a symbol. They are inserted from the `/` menu instead (David, 27-nov-2026). */
+export const MENU_ONLY_SYMBOLS: readonly NoteSymbol[] = ['I', 'X'];
+
 export function deduceNote(raw: string): { symbol: NoteSymbol | null; text: string } {
-  const symbol = SYMBOLS.find(s => raw.startsWith(`${s} `));
+  const symbol = SYMBOLS.find(s => !MENU_ONLY_SYMBOLS.includes(s) && raw.startsWith(`${s} `));
   return symbol ? { symbol, text: raw.slice(symbol.length + 1) } : { symbol: null, text: raw };
 }
 

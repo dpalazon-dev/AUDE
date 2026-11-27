@@ -489,7 +489,7 @@ describe("el teclado de la página", () => {
 		assert.equal(editorDe(p.parrafos()[1]!).state.selection.from, 1);
 	});
 
-	it("«/» abre un solo menú, el del editor: con el formato primero y, tras él, Error y Pregunta de recuperación", async () => {
+	it("«/» abre un solo menú, el del editor: con el formato primero y, tras él, Error, Pregunta de recuperación y los símbolos I y X", async () => {
 		const p = await montar(servidor(CUADERNO));
 		const area = () => p.parrafos()[0]!;
 		assert.equal(area().getAttribute("aria-expanded"), "false", "sin barra no hay menú abierto");
@@ -500,7 +500,7 @@ describe("el teclado de la página", () => {
 		assert.equal(area().getAttribute("aria-expanded"), "true");
 		assert.equal(area().getAttribute("aria-controls"), lista.id);
 		const titulos = [...lista.querySelectorAll('[role="option"]')].map(o => o.querySelector("span span")?.textContent);
-		assert.deepEqual(titulos.slice(-2), ["Error", "Pregunta de recuperación"]);
+		assert.deepEqual(titulos.slice(-4), ["Error", "Pregunta de recuperación", "Símbolo I", "Símbolo X"]);
 		assert.equal(titulos[0], "Texto");
 		assert.ok(area().getAttribute("aria-activedescendant"));
 		assert.equal(p.doc.getElementById("menu-insertar"), null, "el menú propio de antes ya no existe");

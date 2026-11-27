@@ -33,7 +33,7 @@ import { llamarEstudio } from "./llamar";
 import { camposDe, useRecorridoCampos } from "./recorrido-campos";
 import { rutaPracticar } from "./intento";
 import { rutaLector, type DetalleDocumento, type DocumentoEstudio } from "./documentos";
-import { RUTA_CUADERNOS, crearCuaderno, descargar, nuevoBloque, practicable, recuento, rutaCuaderno, type AnclaComentario, type BloqueCuaderno, type Cuaderno, type EstadoProactivo, type InsertarAlAbrir, type LecturaProactiva, type ModoCuaderno, type Tinta, type TipoComentario } from "./cuadernos";
+import { RUTA_CUADERNOS, crearCuaderno, descargar, nuevoBloque, practicable, recuento, rutaCuaderno, type AnclaComentario, type BloqueCuaderno, type Cuaderno, type EstadoProactivo, type InsertarAlAbrir, type LecturaProactiva, type ModoCuaderno, type Simbolo, type Tinta, type TipoComentario } from "./cuadernos";
 import { ModoProactivo, TopeDiario } from "./modo-proactivo";
 import { AvisoEscuchar, OpcionEscuchar } from "./escuchar-cuaderno";
 import { useEscuchar, type VozVista } from "./escuchar";
@@ -47,7 +47,7 @@ import type { AccionesPropuestas } from "./ofertas-margen";
 import { BarraSeleccion, COLUMNAS_PAGINA, COLUMNA_TEXTO, Margen, claseMarca, type AccionesDibujos, type AccionesHilo, type ItemMargen, type PeticionMargen } from "./margen-cuaderno";
 import { DibujoDelTutorEnElMargen } from "./dibujos-margen";
 import {
-	anadirAlFinal, bloquesParaGuardar, bloqueVacio, conTexto, deducirNota, dividirEn, focoAlFinal, focoAlInicio, insertarEspecial, moverBloque, partirTexto, quitarBloque, retrocederNota, significado,
+	SIMBOLOS_DE_MENU, anadirAlFinal, bloquesParaGuardar, bloqueVacio, conTexto, deducirNota, dividirEn, focoAlFinal, focoAlInicio, insertarEspecial, moverBloque, partirTexto, quitarBloque, retrocederNota, significado,
 	textoDeNota, tintaDe, vecinoDeCampo, type Cambio, type Foco, type Insertable, type Nota,
 } from "./pagina";
 import { EditorMarkdown } from "./editor-markdown";
@@ -417,7 +417,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	const insertarBloque = (id: string, kind: Insertable["kind"]) => {
 		const { c: cu, vista: v } = vivo.current;
 		const i = v.findIndex(x => x.id === id);
-		if (i >= 0) aplicar(insertarEspecial(cu.blocks, i, kind, nuevoBloque(kind).id));
+		if (i >= 0) aplicar(insertarEspecial(cu.blocks, i, kind, nuevoBloque("nota").id));
 	};
 
 	const quitar = (i: number) => aplicar(quitarBloque(c.blocks, i));
@@ -624,8 +624,9 @@ function Tarjeta({ nombre, tinta, children }: { nombre: string; tinta: string; c
 
 /** El párrafo antes de que monte el editor (servidor y primer pintado): el símbolo coloreado, con su significado al pasar el ratón, y
  * cada frase comentada subrayada en tinta. Cuando el editor monta, lo mismo lo pintan las marcas del propio editor. */
-function ParrafoPrevio({ valor, marcas, resaltado }: { valor: string; marcas: readonly { id: string; start: number; end: number; tinta?: string }[]; resaltado: string | null }) {
-	const { symbol } = deducirNota(valor);
+function ParrafoPrevio({ valor, guardado, marcas, resaltado }: { valor: string; guardado: Simbolo | null; marcas: readonly { id: string; start: number; end: number; tinta?: string }[]; resaltado: string | null }) {
+	// «I» y «X» solo cuentan si la nota ya los guarda (los puso el menú «/») y el párrafo sigue empezando por ellos.
+	const symbol = guardado && SIMBOLOS_DE_MENU.includes(guardado) && valor.startsWith(`${guardado} `) ? guardado : deducirNota(valor).symbol;
 	const largo = symbol?.length ?? 0;
 	return (
 		<>
@@ -704,8 +705,8 @@ function Parrafo({ nota: b, primera, escribir, tecla, marcas, resaltado, pedir, 
 					placeholder={primera ? "Escribe aquí. «/» abre los bloques (formato, error, pregunta). Selecciona texto para pedirle algo al tutor." : undefined}
 					ayudaSiempre={primera} sinNodoFinal className={primera ? undefined : "editor-md-ayuda-foco"}
 					comandosExtra={comandos} editorRef={ref} alTecla={(ed, e) => tecla("texto", ed, e)}
-					aEditor={aEditor} deEditor={deEditor} reglasMarkdown={REGLAS_CUADERNO} previo={(v) => <ParrafoPrevio valor={v} marcas={marcas} resaltado={resaltado} />}
-					decorar={(doc) => tramosDeNota(doc, serializarMd, { tinta: tintaDe, marcas, claseMarca, resaltado })} claveDecoracion={claveDecoracion}
+					aEditor={aEditor} deEditor={deEditor} reglasMarkdown={REGLAS_CUADERNO} previo={(v) => <ParrafoPrevio valor={v} guardado={b.symbol} marcas={marcas} resaltado={resaltado} />}
+					decorar={(doc) => tramosDeNota(doc, serializarMd, { guardado: b.symbol, tinta: tintaDe, marcas, claseMarca, resaltado })} claveDecoracion={claveDecoracion}
 					alSeleccionar={alSeleccionar}
 					alEnfocar={(dentro, relacionado) => {
 						// Con Tab el foco pasa a la barra de este párrafo: la selección y la barra se quedan.

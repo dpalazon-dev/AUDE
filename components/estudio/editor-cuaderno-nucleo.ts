@@ -7,13 +7,13 @@
  * El texto de un párrafo guardado (`symbol` + `text`) es Markdown. Todo lo que el cuaderno guarda con desplazamientos (las
  * anclas de los comentarios, el cursor tras unir o mover un párrafo) se mide en ese Markdown, no en el texto visible.
  */
-import { CircleXIcon, MessageCircleQuestionIcon, type LucideIcon } from "lucide-react";
+import { CircleXIcon, LightbulbIcon, MessageCircleQuestionIcon, type LucideIcon } from "lucide-react";
 import type { Node as NodoPM } from "@tiptap/pm/model";
 import type { Extensions, JSONContent } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
 import { extensionesDeContenido, sinParrafosVaciosFinales, type ComandoBarra, type ReglasMarkdown } from "./editor-markdown-nucleo";
 import { SIMBOLOS, type Simbolo } from "./cuadernos";
-import { INSERTABLES, deducirNota, significado, type Insertable } from "./pagina";
+import { INSERTABLES, SIMBOLOS_DE_MENU, deducirNota, significado, type Insertable } from "./pagina";
 
 /** Serializa un documento (o un trozo) de ProseMirror a Markdown, sin saltos de línea finales. */
 export type Serializar = (json: JSONContent) => string;
@@ -128,23 +128,27 @@ export const hayTextoDespues = (doc: NodoPM, pos: number): boolean => {
 /** Un trozo del documento con atributos de pintado (clase, estilo, tooltip). */
 export interface Tramo { from: number; to: number; attrs: Record<string, string> }
 
-/** El símbolo con que empieza el documento (en su primer párrafo, como texto sin formato) y dónde está, o null. */
-export function tramoDeSimbolo(doc: NodoPM): { from: number; to: number; simbolo: Simbolo } | null {
+/**
+ * El símbolo con que empieza el documento (en su primer párrafo, como texto sin formato) y dónde está, o null. «I» y «X» no se
+ * deducen del texto: solo cuentan si la nota ya los guarda (`guardado`, los insertó el menú «/») y el párrafo sigue empezando por ellos.
+ */
+export function tramoDeSimbolo(doc: NodoPM, guardado: Simbolo | null = null): { from: number; to: number; simbolo: Simbolo } | null {
 	const primero = doc.firstChild;
 	if (!primero || primero.type.name !== "paragraph") return null;
 	const texto = primero.firstChild;
 	if (!texto?.isText) return null;
-	const { symbol } = deducirNota(texto.text ?? "");
+	const crudo = texto.text ?? "";
+	const symbol = guardado && SIMBOLOS_DE_MENU.includes(guardado) && crudo.startsWith(`${guardado} `) ? guardado : deducirNota(crudo).symbol;
 	return symbol && SIMBOLOS.includes(symbol) ? { from: 1, to: 1 + symbol.length, simbolo: symbol } : null;
 }
 
 /** Los trozos del párrafo que hay que pintar: el símbolo con su tinta y su significado, y cada frase comentada. */
 export function tramosDeNota(
 	doc: NodoPM, ser: Serializar,
-	opciones: { tinta(s: Simbolo): string; marcas: readonly { id: string; start: number; end: number; tinta?: string }[]; claseMarca(resaltada: boolean): string; resaltado: string | null },
+	opciones: { guardado?: Simbolo | null; tinta(s: Simbolo): string; marcas: readonly { id: string; start: number; end: number; tinta?: string }[]; claseMarca(resaltada: boolean): string; resaltado: string | null },
 ): Tramo[] {
 	const tramos: Tramo[] = [];
-	const s = tramoDeSimbolo(doc);
+	const s = tramoDeSimbolo(doc, opciones.guardado);
 	if (s) tramos.push({ from: s.from, to: s.to, attrs: { class: `cursor-help ${opciones.tinta(s.simbolo)}`, "data-simbolo": s.simbolo, title: significado(s.simbolo) } });
 	for (const m of opciones.marcas) {
 		const from = posDeOffset(doc, m.start, ser), to = posDeOffset(doc, m.end, ser);
@@ -159,8 +163,11 @@ export function tramosDeNota(
 
 /* ---------- El menú «/» ---------- */
 
-const ICONO: Record<Insertable["kind"], LucideIcon> = { error: CircleXIcon, recuperacion: MessageCircleQuestionIcon };
-const ALIAS: Record<Insertable["kind"], string[]> = { error: ["equivocacion", "fallo"], recuperacion: ["pregunta", "recuperar", "practicar", "tarjeta"] };
+const ICONO: Record<Insertable["kind"], LucideIcon> = { error: CircleXIcon, recuperacion: MessageCircleQuestionIcon, "simbolo-I": LightbulbIcon, "simbolo-X": CircleXIcon };
+const ALIAS: Record<Insertable["kind"], string[]> = {
+	error: ["equivocacion", "fallo"], recuperacion: ["pregunta", "recuperar", "practicar", "tarjeta"],
+	"simbolo-I": ["simbolo", "idea", "afirmacion"], "simbolo-X": ["simbolo", "detectado"],
+};
 
 /** Las entradas propias del cuaderno para el menú «/», tras los bloques de formato: lo que se inserta como bloque de la página. */
 export function comandosDeInsertables(insertar: (kind: Insertable["kind"]) => void): ComandoBarra[] {
