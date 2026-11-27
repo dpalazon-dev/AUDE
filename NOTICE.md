@@ -21,6 +21,6 @@ HarnessAcademico reúne en una sola aplicación ideas de varios proyectos. Esta 
 
 ## Material de terceros
 
-- **Dentro del original:** los avisos que LearnHarness ya incluía se conservan en su sitio (`plugins/*/THIRD-PARTY.md`, `plugins/flashcards/FSRS-LICENSE.txt`, `docs/compaction-accounting.md`, `public/fonts/OFL.txt` y las cabeceras de `src/agent/image-processing/`).
+- **Dentro del original:** los avisos que LearnHarness ya incluía se conservan en su sitio (`plugins/*/THIRD-PARTY.md`, `docs/compaction-accounting.md`, `public/fonts/OFL.txt` y las cabeceras de `src/agent/image-processing/`).
 - **Añadido por esta versión:** `plugins/estudio/THIRD-PARTY.md` (StudyHarness, MIT; DeepTutor como referencia sin código).
 - **Herramientas de desarrollo:** `.agents/matt-pocock-LICENSE` (MIT); no forman parte de la aplicación distribuida.

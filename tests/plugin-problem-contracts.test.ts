@@ -5,7 +5,7 @@ import { preparePluginProblemType, createPluginProblemParameters, validatePlugin
 import { validatePluginSchema } from "../src/core/plugin-validation.ts";
 
 const definition = () => preparePluginProblemType({ id: "code", label: "Coding problem", contractVersion: 1,
-  tool: { toolName: "coding_problem", description: "Pose a coding practice problem." },
+  tool: { toolName: "practice_problem", description: "Pose a coding practice problem." },
   problemSchema: Type.Object({ starter: Type.String() }), submissionSchema: Type.String(),
 });
 const input = { statement: "Write a function.", mode: "composition", modelSolution: "function f() { return 1; }", payload: { starter: "function f() {}" } };

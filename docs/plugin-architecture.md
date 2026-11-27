@@ -14,8 +14,8 @@ plugin API is not a filesystem/network sandbox or resource-isolation guarantee.
 The host owns package identity/compatibility, enable state, lifetimes, native session
 contracts, persistence/admission and credential transport. Plugins own feature data,
 prompts, tools, presentation, algorithms and product policy. Official and externally
-installed plugins use the same host/APIs. No special Flashcards, Coding Questions or
-Drawing Pad domain logic belongs in host infrastructure.
+installed plugins use the same host/APIs. No special Drawing Pad
+domain logic belongs in host infrastructure.
 
 Backend learning APIs share native record interpretation and are read-only, not mandatory
 filesystem access control. Cross-file reads are not transactional. Native user-driven
@@ -62,9 +62,9 @@ Code/data locations are explicit:
 | Community code | `<learning data>/plugins/<id>/dist/manifest.json` and built assets |
 | Community writable records | `<learning data>/plugins/<id>/data/` |
 
-`core-plugins.json` selects Flashcards, Coding Questions, Drawing Pad and Rich Code Blocks.
+`core-plugins.json` selects Drawing Pad and Estudio.
 `plugins:build-core` builds/stages those packages, assets and licenses before supported
-web/desktop dev and production builds. UI Showcase stays a developer example. Staging
+web/desktop dev and production builds. Staging
 validates before replacing old generated output; failed builds preserve the previous
 staged tree. `build-server.mjs` requires the exact catalog, copies built core packages
 and removes the exact traced standalone-root `plugins/` authoring tree. It never removes

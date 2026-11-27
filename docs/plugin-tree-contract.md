@@ -23,7 +23,7 @@ knowledge selection, dialogs and session surfaces remain separate APIs.
 The caller owns hierarchy/data, search, sorting, actions, domain rename/move rules,
 selection policy, storage, scroll containers, loading and empty-state UI. This is not a
 file manager, deck/library domain API or new declarative UI framework. No column-resize
-or sticky-header system is added. No Flashcards or other product plugin is migrated here.
+or sticky-header system is added. No product plugin is migrated here.
 
 ## Controlled configuration
 
