@@ -1,5 +1,6 @@
 ---
 status: accepted
+superseded-in-part-by: 0009
 ---
 
 # Armazón propio de estudio; se deja de fusionar LearnHarness
@@ -10,6 +11,7 @@ Estudio vivía como una página de plugin dentro del armazón de LearnHarness, y
 
 - El objetivo O1 del diseño queda relajado: ya no se fusionan versiones del original; lo útil se trae a mano con cherry-pick.
 - Las restricciones de la API de plugins dejan de limitar la interfaz: el armazón puede, por ejemplo, abrir una conversación nueva con contexto, como ya hace el inicio del núcleo con el contexto del grafo.
+- Sustituido en parte por la ADR 0009 (27 de noviembre de 2026): el motor ya no sigue en el plugin. El sistema de plugins se retira y Estudio pasa a `src/estudio/`.
 
 ## Opciones consideradas
 
