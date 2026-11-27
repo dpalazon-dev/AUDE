@@ -10,7 +10,7 @@ function fixture(run: (root: string, calls: string[]) => void) {
 	try {
 		fs.writeFileSync(path.join(root, "core-plugins.json"), JSON.stringify(["one", "two"]));
 		fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ version: "0.4.1" }));
-		for (const id of ["one", "two", "ui-showcase"]) {
+		for (const id of ["one", "two", "extra-plugin"]) {
 			const code = path.join(root, "plugins", id, "dist"); fs.mkdirSync(path.join(code, "assets"), { recursive: true });
 			fs.writeFileSync(path.join(code, "manifest.json"), JSON.stringify({ apiVersion: 1, id, name: id, version: "1.0.0", minAppVersion: "0.4.1", main: "main.js" }));
 			fs.writeFileSync(path.join(code, "main.js"), "export const bundled = true;");
@@ -59,8 +59,8 @@ test("staging rejects data, credentials, source/tooling and symlinks instead of 
 
 test("payload validation requires the exact catalog and compatible manifests", () => fixture(root => {
 	buildCorePlugins(root, { run() {} }); const out = path.join(root, "core-plugins");
-	fs.mkdirSync(path.join(out, "ui-showcase")); assert.throws(() => validateCorePackages(root, out), /catalog/);
-	fs.rmSync(path.join(out, "ui-showcase"), { recursive: true });
+	fs.mkdirSync(path.join(out, "extra-plugin")); assert.throws(() => validateCorePackages(root, out), /catalog/);
+	fs.rmSync(path.join(out, "extra-plugin"), { recursive: true });
 	fs.rmSync(path.join(out, "one", "manifest.json")); assert.throws(() => validateCorePackages(root, out), /manifest/);
 }));
 

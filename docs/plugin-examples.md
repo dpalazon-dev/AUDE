@@ -10,22 +10,16 @@ building or exercising it: plugins are trusted local code, not sandboxed extensi
 | Start here | Role | What to learn |
 | --- | --- | --- |
 | [Hello plugin](../examples/plugins/hello-plugin/README.md) | Minimal starter; no build | Frontend activation, a view, explicit action placements, a host button/dialog and per-mount cleanup |
-| [UI Showcase](../plugins/ui-showcase/README.md) | Runnable Community developer gallery | All 15 public UI methods, controlled values, family-local Reset and overlay ownership |
-| [Flashcards](../plugins/flashcards/README.md) | Core source reference | A complete feature: knowledge/document input, durable worker outcomes, plugin-owned storage, tree, review surfaces and settings |
-| [Coding questions](../plugins/coding-questions/README.md) | Core source reference | Teaching questions and repeated practice submissions, controlled editors, processing observations and saved-result rendering |
 | [Drawing Pad](../plugins/drawing-pad/README.md) | Core source reference | Session-context actions, shortcuts, surfaces, learner-submission image attachment and acknowledgment-aware draft consumption |
-| [Rich code blocks](../plugins/rich-code-blocks/README.md) | Core source reference | Conditional fence renderers, additive instructions, settings synchronization, local assets and bounded rendering |
 
-Hello is the smallest place to begin. The official source projects are the primary
-substantial examples; read a route below for the extension point you need rather than
-copying a whole feature. UI Showcase is a developer gallery, **not** a shipped Core
-plugin. The [focused recipes](#focused-recipes-for-gaps) fill remaining gaps instead
-of replacing these primary examples.
+Hello is the smallest place to begin. The official source project, Drawing Pad, is the
+primary substantial example; read the route below for the extension point you need rather
+than copying a whole feature. The [focused recipes](#focused-recipes-for-gaps) fill
+remaining gaps instead of replacing it.
 
 ## Core references are not Community packages
 
-The four IDs **`flashcards`**, **`coding-questions`**, **`drawing-pad`** and
-**`rich-code-blocks`** are reserved for app-shipped Core plugins, even when a Core
+The ID **`drawing-pad`** is reserved for an app-shipped Core plugin, even when its Core
 package is disabled, broken or missing. Their sources are included for study and
 adaptation, not installation as Community duplicates. Enable the app-supplied features
 in **Settings → Core plugins**. App updates supply Core code; writable records live
@@ -33,13 +27,11 @@ under `<learning data>/core-plugin-data/<id>/`, separate from that code.
 
 A Community fork needs its **own manifest ID and matching folder name**. Also review
 contribution/type identifiers, native tool names and code-fence names: changing a
-plugin ID alone does not resolve every collision. In particular, do not assume a fork
-can register `coding_question` / `coding_problem` or `smiles` / `abc` / `tikz` alongside
-the originals. Follow the relevant public contract's ownership/admission rules.
+plugin ID alone does not resolve every collision. Follow the relevant public contract's ownership/admission rules.
 Always use `ctx.directory` for code and `ctx.dataDirectory` for writable records;
 do not infer one from the other.
 
-UI Showcase uses the ordinary Community workflow in its README. Hello and the focused
+Hello and the focused
 recipes contain ready-to-load `dist/` files. Nothing in this reference is installed,
 enabled or run automatically.
 
@@ -56,11 +48,7 @@ The downloaded authoring kit preserves the repository layout:
     managed-agent/
     teaching-extension/
   plugins/
-    flashcards/
-    coding-questions/
     drawing-pad/
-    rich-code-blocks/
-    ui-showcase/
 ```
 
 Each `plugins/<id>/` project is exported **byte-for-byte from its canonical source
@@ -73,7 +61,7 @@ install the whole kit as a plugin.
 
 ### TypeScript projects
 
-For Coding questions, Drawing Pad, Rich code blocks and UI Showcase, copy the extracted
+For Drawing Pad, copy the extracted
 kit's `types/` **contents** into that project's `.sdk/` **before npm dependency setup**.
 From the project's `plugins/<id>/` directory in the extracted kit:
 
@@ -92,11 +80,11 @@ A copied SDK by itself is not sufficient for typechecking without those prerequi
 `npm run sdk` is **checkout-only**: it invokes
 `../../scripts/build-plugin-types.mjs` from a LearnHarness source checkout with its
 dependencies. That host generator is not supplied in the downloaded kit; use the
-copy step above there. Flashcards is JavaScript and does not need `.sdk/` at all.
+copy step above there.
 
 ### Build separately from installation and tests
 
-Once dependencies are available, every official source project has the build-only
+Once dependencies are available, the official source project has the build-only
 command, run in its own directory:
 
 ```sh
@@ -107,71 +95,10 @@ Its script writes directly to that project's `dist/`, bundles runtime dependenci
 and copies required assets/notices. Build cleanup refuses symlinked `dist/` and
 misplaced `dist/data/` and preserves sibling `data/`. It does not start/build the host,
 install/enable a plugin, call a model or update Core code. For a newly identified
-Community fork or UI Showcase, follow the [Community installation guide](plugin-authoring.md#package-and-installation);
-do not install the four reserved-ID references.
+Community fork, follow the [Community installation guide](plugin-authoring.md#package-and-installation);
+do not install the reserved-ID reference.
 
 ## Reading routes
-
-### Flashcards: a complete frontend/backend feature
-
-Start with the [README](../plugins/flashcards/README.md) for generation, deck membership,
-review/practice distinctions and the data lifecycle.
-
-1. [`src/main.js`](../plugins/flashcards/src/main.js): view/action/settings
-   registrations, controlled host widgets, explicit graph/file confirmation,
-   `ctx.documents.toMarkdown` and frontend/backend calls.
-2. [`src/library-tree.js`](../plugins/flashcards/src/library-tree.js): logical items
-   versus tree occurrences, selection, stable rich content and local editing state.
-   Then [`src/review.js`](../plugins/flashcards/src/review.js) for surface/content
-   lifetime separation and keyboard-aware review controls.
-3. [`src/backend.cjs`](../plugins/flashcards/src/backend.cjs): public learning reads,
-   worker registration/start/subscribe/wait, validation, cancellation and durable
-   outcome application. [`src/file-generation.cjs`](../plugins/flashcards/src/file-generation.cjs)
-   and [`src/generation-prompts.cjs`](../plugins/flashcards/src/generation-prompts.cjs)
-   separate chunking/protocol mechanics from model instructions.
-4. [`src/store.cjs`](../plugins/flashcards/src/store.cjs) for plugin-owned persistence;
-   [`src/scheduler.cjs`](../plugins/flashcards/src/scheduler.cjs),
-   [`src/statistics.cjs`](../plugins/flashcards/src/statistics.cjs),
-   [`src/dashboard.js`](../plugins/flashcards/src/dashboard.js) and
-   [`src/practice-queue.js`](../plugins/flashcards/src/practice-queue.js) for product
-   algorithms and presentation. Those algorithms are example policy, not host APIs.
-5. [`tests/`](../plugins/flashcards/tests/) and
-   [`scripts/build.mjs`](../plugins/flashcards/scripts/build.mjs): mocked host seams,
-   domain regressions and packaging.
-
-Generation can incur configured-model cost when explicitly confirmed. Reviewing,
-manual writing and extra practice do not make model calls. Do not start generation
-merely to inspect these sources.
-
-### Coding questions: native teaching and practice contracts
-
-Read the [README](../plugins/coding-questions/README.md),
-[question contract](plugin-question-contract.md) and [problem contract](plugin-problem-contract.md).
-
-1. [`src/contract.ts`](../plugins/coding-questions/src/contract.ts): separate
-   teaching/practice definitions, payload schemas and model-facing execution policy.
-2. [`src/backend.ts`](../plugins/coding-questions/src/backend.ts): `gradeAnswer`
-   and `processSubmission` registrations. Follow into
-   [`src/runner.ts`](../plugins/coding-questions/src/runner.ts) for literal program
-   arguments, working directories, output caps, cancellation and cleanup.
-3. [`src/main.ts`](../plugins/coding-questions/src/main.ts) and
-   [`src/editor.ts`](../plugins/coding-questions/src/editor.ts): renderer registration,
-   controlled editor values, readiness and editing-key integration.
-   [`src/diagnostics.ts`](../plugins/coding-questions/src/diagnostics.ts) provides
-   advisory syntax feedback, not a submission gate.
-4. [`src/question-view.ts`](../plugins/coding-questions/src/question-view.ts),
-   [`src/result-view.ts`](../plugins/coding-questions/src/result-view.ts),
-   [`src/solution-view.ts`](../plugins/coding-questions/src/solution-view.ts) and
-   [`src/disclosure.ts`](../plugins/coding-questions/src/disclosure.ts): saved prompts,
-   output badges, teaching solutions and bounded mount cleanup.
-5. [`tests/`](../plugins/coding-questions/tests/) and
-   [`scripts/build.mjs`](../plugins/coding-questions/scripts/build.mjs): real local
-   process tests, isolated browser fixture, bundles and dependency-license collection.
-
-**Code execution is not sandboxed.** Learner and teacher test programs run with user
-permissions and inherited environment. Timeouts and temporary directories are not
-security isolation. Passing tests are observations, not automatic correctness or
-practice conclusion; the host's native lifecycle remains authoritative.
 
 ### Drawing Pad: contextual actions and learner input preparation
 
@@ -201,59 +128,6 @@ Read the [README](../plugins/drawing-pad/README.md),
 Drawing state is per-window memory, not a durable editable answer store. The host
 still owns submission acceptance, image processing and model image-capability rules.
 
-### Rich code blocks: conditional rendering and bundled assets
-
-Read the [README](../plugins/rich-code-blocks/README.md) for notation examples, limits,
-transparent appearance and the distinction between static drawing and simulation.
-
-1. [`src/main.ts`](../plugins/rich-code-blocks/src/main.ts) and
-   [`src/backend.ts`](../plugins/rich-code-blocks/src/backend.ts): conditional
-   `registerCodeBlock`, additive instructions, accepted settings and reconnect reads.
-2. [`src/contract.ts`](../plugins/rich-code-blocks/src/contract.ts): family choices,
-   validated settings, prompts and input/output/cache limits.
-3. [`src/render.ts`](../plugins/rich-code-blocks/src/render.ts),
-   [`src/tex-runner.ts`](../plugins/rich-code-blocks/src/tex-runner.ts) and
-   [`src/tex-worker.ts`](../plugins/rich-code-blocks/src/tex-worker.ts): lazy assets,
-   serial browser Worker jobs, cancellation and volatile cache lifetimes.
-4. [`src/svg.ts`](../plugins/rich-code-blocks/src/svg.ts) and
-   [`src/appearance.ts`](../plugins/rich-code-blocks/src/appearance.ts): rebuild vetted
-   static SVG, constrain references and apply theme-aware paint without trusting raw HTML.
-5. [`scripts/build.mjs`](../plugins/rich-code-blocks/scripts/build.mjs),
-   [`THIRD-PARTY.md`](../plugins/rich-code-blocks/THIRD-PARTY.md),
-   [`licenses/`](../plugins/rich-code-blocks/licenses/) and
-   [`tests/`](../plugins/rich-code-blocks/tests/): local engine assets, upstream
-   adaptations, licensing and real-library browser fixtures.
-
-Rendering makes no model request. TeX Worker bounds and SVG sanitization are local
-feature safeguards, not a sandbox for arbitrary plugin JavaScript.
-
-### UI Showcase: all 15 UI methods
-
-The [README gallery map](../plugins/ui-showcase/README.md#gallery-map) groups all methods
-into 12 families. Start in [`src/gallery.ts`](../plugins/ui-showcase/src/gallery.ts):
-
-| Area | Methods |
-| --- | --- |
-| Pickers | `mountModelPicker`, `mountThinkingPicker`, `mountKnowledgePicker` |
-| Writing | `mountComposer`, `mountDictation`, `mountStandardComposer` |
-| Controls/content | `mountButton`, `mountBadge`, `mountSettingsRows`, `mountMarkdown`, `mountTree`, `mountWorkerResult` |
-| Overlays | `openMenu`, `openDialog`, `openSurface` |
-
-Then read [`src/main.ts`](../plugins/ui-showcase/src/main.ts) for capability checks and
-placements, [`src/tree.ts`](../plugins/ui-showcase/src/tree.ts) for occurrence-local
-state and drafts, [`src/surfaces.ts`](../plugins/ui-showcase/src/surfaces.ts) for
-page-body/native-target and nested ownership, and
-[`src/dom.ts`](../plugins/ui-showcase/src/dom.ts) for scoped cleanup. Compare
-[`tests/fixture.ts`](../plugins/ui-showcase/tests/fixture.ts) with
-[`tests/native.mjs`](../plugins/ui-showcase/tests/native.mjs) to distinguish simulated
-callbacks from actual host UI checks.
-
-The gallery's Send/Stop controls simulate work locally. **Dictation is real when
-explicitly started**, may send audio to the configured speech provider and can incur
-cost. The knowledge picker is the actual host control: explicit source-management
-actions affect real sources, even though gallery selection stays local. Use synthetic
-data; do not start dictation to inspect the gallery.
-
 ## Focused recipes for gaps
 
 These small no-build examples are secondary recipes for mechanisms not demonstrated
@@ -270,8 +144,7 @@ as directly by the primary sources:
   `createBackgroundTool` dispatch/result delivery. Read
   [`dist/backend.cjs`](../examples/plugins/teaching-extension/dist/backend.cjs) and
   [`dist/main.js`](../examples/plugins/teaching-extension/dist/main.js). It is a focused
-  existing-agent recipe, not a replacement for Flashcards, coding practice or custom
-  learner-input contracts.
+  existing-agent recipe, not a replacement for custom learner-input contracts.
 
 Explicitly running their agents/workers may incur configured-provider costs. Reading,
 copying or enabling examples is not permission to make model requests. For APIs not
@@ -282,18 +155,11 @@ behavior.
 
 | Project | Plugin-only checks after prerequisite setup | Extra environment / boundary |
 | --- | --- | --- |
-| Flashcards | `npm run build`; `npm test` with its additional DOM-test prerequisite | `linkedom` is used by tests but not declared locally; the checkout supplies it. Native harness needs `puppeteer-core`, Chrome, Electron Node and a matching standalone host/digest. |
-| Coding questions | `npm run typecheck`, `npm test`, `npm run build`; `npm run test:browser` with Chrome | Unit tests launch real local Node processes. Browser host/Markdown are mocked. Native teaching harness needs a matching standalone host, Chrome and checkout macOS Electron; it is not a practice-turn check. |
 | Drawing Pad | `npm run typecheck`, `npm test`, `npm run build` | `test:browser` imports private checkout host components/assets and dependencies; the exported kit alone cannot run it. No `test:native` script. |
-| Rich code blocks | `npm run typecheck`, `npm test`, `npm run build`; `npm run test:browser` with Chrome | Browser fixture uses built bundles and real rendering libraries with a mocked host. No `test:native` script. |
-| UI Showcase | `npm run typecheck`, `npm test`, `npm run build` | Native harness needs a matching standalone host/digest, readiness flag, Chrome and Electron Node; unit UI recorders do not establish real native layout/focus. |
 
 The source export preserves tests for study; it does **not** promise all tests are
 standalone. Read the project's README and harness for environment variables and
-platform assumptions. The Flashcards and Coding questions native harnesses install
-Community-ID fixtures, which are not admitted unchanged by a Core-packaged host with
-reserved IDs; do not use them as installation instructions or portable Core smokes.
-Host-only integration tests and private host modules are not exported with these
+platform assumptions. Host-only integration tests and private host modules are not exported with these
 projects. Native packaged-host checks require an independently supplied matching host,
 not just the public declaration SDK or a built plugin.
 
