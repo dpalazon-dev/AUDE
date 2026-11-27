@@ -52,7 +52,7 @@ npm run desktop:dist:win                             # instalador de Windows en 
 
 Sin `LH_DATA_DIR`, los datos de desarrollo van a `data/` dentro del repositorio.
 
-La mayor parte del estudio vive en el plugin `estudio` ([plugins/estudio](plugins/estudio)). El vocabulario está en [GLOSSARY.md](GLOSSARY.md) y las diferencias con LearnHarness en [docs/sistema-comun/divergencias.md](docs/sistema-comun/divergencias.md).
+La mayor parte del estudio vive en [src/estudio](src/estudio). El vocabulario está en [GLOSSARY.md](GLOSSARY.md) y las diferencias con LearnHarness en [docs/sistema-comun/divergencias.md](docs/sistema-comun/divergencias.md).
 
 ## Ayuda
 

@@ -76,6 +76,7 @@
 		"electron-updater": "^6.8.9",
 		"embla-carousel-react": "^8.6.0",
 		"jose": "^6.2.12",
+		"js-yaml": "4.3.2",
 		"katex": "0.18.2",
 		"linkedom": "^0.18.13",
 		"lucide-react": "^1.33.0",
@@ -111,6 +112,7 @@
 	"devDependencies": {
 		"@next/eslint-plugin-next": "^16.4.6",
 		"@tailwindcss/postcss": "^4.3.3",
+		"@types/js-yaml": "4.0.9",
 		"@types/node": "^24.0.0",
 		"@types/react": "^19.2.18",
 		"@types/react-dom": "^19.2.4",

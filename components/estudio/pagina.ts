@@ -4,7 +4,7 @@
  * editor); «Error» y «Pregunta de recuperación» se insertan con `/`, en el mismo menú que los bloques de formato. El formato
  * guardado no cambia (`blocks`).
  *
- * `deducirNota` y `componerNota` copian `deduceNote` y `composeNote` del plugin (`plugins/estudio/src/notebooks/types.ts`),
+ * `deducirNota` y `componerNota` copian `deduceNote` y `composeNote` del plugin (`src/estudio/notebooks/types.ts`),
  * que el núcleo no importa; una prueba compara las dos con los 18 símbolos.
  */
 import { ETIQUETA_SIMBOLO, SIMBOLOS, nuevoBloque, type BloqueCuaderno, type Simbolo } from "./cuadernos";

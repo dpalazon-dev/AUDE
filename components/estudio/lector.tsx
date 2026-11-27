@@ -246,7 +246,7 @@ function CapturaHecho({ ocupado, capturar }: { ocupado: boolean; capturar(datos:
 
 /** Registra en la unidad la fuente trabajada; `keepalive` deja que salga aunque se cierre la ventana. */
 function registrarFuenteTrabajada(unitId: string, documentId: string, capturas: number): Promise<unknown> {
-	return fetch("/api/plugins/estudio/call", {
+	return fetch("/api/estudio", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ operation: "registrar-fuente-trabajada", input: { unitId, documentId, capturas } }),

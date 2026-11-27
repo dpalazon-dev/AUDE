@@ -1,6 +1,6 @@
 /**
  * Lo que el armazón lee de las operaciones de cuadernos del plugin Estudio
- * (`plugins/estudio/src/notebooks/`) y lo que antes hacía su vista de
+ * (`src/estudio/notebooks/`) y lo que antes hacía su vista de
  * cuadernos (`notebooks-view.ts`) fuera de la pantalla: la notación, las
  * rutas, crear un cuaderno y descargar una exportación. El núcleo no importa
  * el código del plugin: estos tipos copian la forma que devuelven sus

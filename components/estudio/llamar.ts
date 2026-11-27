@@ -1,6 +1,6 @@
-/** Llama a una operación del plugin Estudio por la misma ruta que usan sus vistas. */
+/** Llama a una operación de Estudio por su ruta RPC, `/api/estudio`. */
 export async function llamarEstudio<T = unknown>(operation: string, input?: unknown): Promise<T> {
-	const res = await fetch("/api/plugins/estudio/call", {
+	const res = await fetch("/api/estudio", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ operation, input }),

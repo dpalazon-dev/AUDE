@@ -37,11 +37,11 @@ npm test
 npm run lint
 ```
 
-and, if you touched the `estudio` plugin, `npm test` inside `plugins/estudio`. After changing plugin code, `npm run plugins:build-core` refreshes the copy the server loads.
+After changing `src/estudio`, `npm run plugins:build-core` refreshes the copy the plugin host still loads.
 
 Where things are:
 
-- `plugins/estudio`: spaces, plans, units, practice, library, notebooks and knowledge base.
+- `src/estudio`: spaces, plans, units, practice, library, notebooks and knowledge base.
 - `electron/`: the desktop shell (startup, paths, first run, data lock).
 - `app/`, `components/`: the Next.js interface.
 - `GLOSSARY.md`: the domain vocabulary (Spanish). Use these terms in code and interface text.

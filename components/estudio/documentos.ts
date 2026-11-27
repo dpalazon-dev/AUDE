@@ -1,6 +1,6 @@
 /**
  * Lo que el armazón lee de las operaciones de documentos del plugin Estudio
- * (`plugins/estudio/src/documents/`) y la subida por trozos que antes hacía su
+ * (`src/estudio/documents/`) y la subida por trozos que antes hacía su
  * vista de Biblioteca (`library-view.ts`). El núcleo no importa el código del
  * plugin: estos tipos copian la forma que devuelven sus operaciones.
  */
