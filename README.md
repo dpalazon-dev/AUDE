@@ -52,7 +52,7 @@ npm run desktop:dist:win                             # Windows installer in dist
 
 Without `LH_DATA_DIR`, development data goes to `data/` in the checkout.
 
-See [development](docs/development.md), [architecture](docs/architecture.md) and the [plugin authoring guide](docs/plugin-authoring.md). Most of the study features live in the `estudio` plugin ([plugins/estudio](plugins/estudio)). Domain vocabulary (in Spanish) is in [GLOSSARY.md](GLOSSARY.md); differences from LearnHarness are listed in [docs/sistema-comun/divergencias.md](docs/sistema-comun/divergencias.md).
+See [development](docs/development.md), [architecture](docs/architecture.md) and the [plugin authoring guide](docs/plugin-authoring.md). Most of the study features live in [src/estudio](src/estudio). Domain vocabulary (in Spanish) is in [GLOSSARY.md](GLOSSARY.md); differences from LearnHarness are listed in [docs/sistema-comun/divergencias.md](docs/sistema-comun/divergencias.md).
 
 ## Support
 

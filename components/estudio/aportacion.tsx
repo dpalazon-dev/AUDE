@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { llamarEstudio } from "./llamar";
 
-/** Lo que devuelve la operación `aporta` del plugin Estudio (plugins/estudio/src/aporta.ts). */
+/** Lo que devuelve la operación `aporta` del plugin Estudio (src/estudio/aporta.ts). */
 export interface Aportacion {
 	instrucciones: { id: string; nombre: string; proposito: string; agentes: ("prober" | "teacher")[] }[];
 	herramientas: { nombre: string; descripcion: string }[];

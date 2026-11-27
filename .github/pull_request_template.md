@@ -13,7 +13,6 @@
 - [ ] `npm run typecheck`
 - [ ] `npm test` (note any failure that also fails on `main`)
 - [ ] `npm run lint`
-- [ ] `npm test` inside `plugins/estudio`, if the plugin changed
 - [ ] Checked in the running app, if the interface changed
 
 ## Checklist

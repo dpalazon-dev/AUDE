@@ -15,7 +15,8 @@ fs.mkdirSync(output, { recursive: true });
 const common = { absWorkingDir: root, bundle: true, target: "es2022", minify: true, legalComments: "eof", metafile: true };
 const backend = await build({ ...common, entryPoints: ["src/backend.ts"], outfile: path.join(output, "backend.cjs"), format: "cjs", platform: "node" });
 for (const result of [backend]) for (const input of Object.keys(result.metafile.inputs)) {
-  if (!input.startsWith("src/") && !input.startsWith("node_modules/")) throw new Error(`Unexpected runtime input: ${input}`);
+  if (!["src/", "../../src/estudio/", "../../node_modules/"].some(prefix => input.startsWith(prefix))) throw new Error(`Unexpected runtime input: ${input}`);
 }
-for (const file of ["manifest.json", "README.md", "LICENSE", "THIRD-PARTY.md"]) fs.copyFileSync(path.join(root, file), path.join(output, file));
+for (const file of ["manifest.json", "README.md", "LICENSE"]) fs.copyFileSync(path.join(root, file), path.join(output, file));
+fs.copyFileSync(path.join(root, "../../src/estudio/THIRD-PARTY.md"), path.join(output, "THIRD-PARTY.md"));
 console.log(`Built Estudio plugin: ${output}`);

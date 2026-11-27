@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { composeNote, deduceNote } from "../plugins/estudio/src/notebooks/types.ts";
+import { composeNote, deduceNote } from "../src/estudio/notebooks/types.ts";
 import { SIMBOLOS, type BloqueCuaderno } from "../components/estudio/cuadernos.ts";
 import {
 	INSERTABLES, anadirAlFinal, bloquesParaGuardar, componerNota, deducirNota, dividirEn, dividirNota, insertarEspecial, moverBloque, notaVacia,
@@ -24,7 +24,7 @@ describe("deducción del símbolo", () => {
 	});
 
 	it("la lista de símbolos del cliente es la del plugin", async () => {
-		const { SYMBOLS } = await import("../plugins/estudio/src/notebooks/types.ts");
+		const { SYMBOLS } = await import("../src/estudio/notebooks/types.ts");
 		assert.deepEqual([...SIMBOLOS], [...SYMBOLS]);
 	});
 

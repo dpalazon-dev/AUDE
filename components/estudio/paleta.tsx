@@ -39,7 +39,7 @@ import { unidadesEnOrden } from "./planes";
 import type { DocumentoEstudio } from "./documentos";
 import type { ConversacionLista } from "./conversaciones";
 
-/** `BusquedaPaleta` de `plugins/estudio/src/paleta.ts`. */
+/** `BusquedaPaleta` de `src/estudio/paleta.ts`. */
 export type TipoResultado = "conocimiento" | "documento" | "nota" | "conversacion";
 export type DestinoPaleta =
 	| { tipo: "documento"; documentId: string; pagina: number | null }
