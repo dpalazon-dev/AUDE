@@ -712,6 +712,17 @@ async function main() {
 	}
 	process.on("exit", cerrojo.liberar);
 
+	// Fork HarnessAcademico: which KBOL checkout the server will use, with its
+	// commit and versions, so the log says which revision wrote the base.
+	// Same resolution as Estudio (rutas.json/env, else ~\KBOL).
+	try {
+		const { describirKbol, lineaKbol } = require("./kbol-version.cjs");
+		const kbolDir = rutasServidor?.ESTUDIO_KBOL_DIR ?? process.env.ESTUDIO_KBOL_DIR ?? path.join(app.getPath("home"), "KBOL");
+		log(lineaKbol(describirKbol(kbolDir)));
+	} catch (err) {
+		log(`kbol: not described (${err?.message ?? err})`);
+	}
+
 	// Read the same record/custom theme the server uses before constructing
 	// any native window, including the external development shell.
 	appearance = readAppearance(dataDir);

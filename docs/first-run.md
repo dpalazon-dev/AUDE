@@ -46,6 +46,7 @@ Create a space for a subject, state what you want to be able to do, and let the 
   "conocimiento": "C:\\Users\\you\\Documents\\HarnessAcademico\\conocimiento",
   "almacen": "C:\\Users\\you\\Documents\\HarnessAcademico\\almacen",
   "uv": "C:\\Users\\you\\.local\\bin\\uv.exe",
+  "kbol": "C:\\Users\\you\\KBOL",
   "nombre": "Lucía"
 }
 ```
@@ -56,6 +57,7 @@ Create a space for a subject, state what you want to be able to do, and let the 
 | `conocimiento` | yes | Knowledge base folder (must exist) | `ESTUDIO_KB_DIR` |
 | `almacen` | yes | Imported PDFs folder (must exist) | `KBOL_ALMACEN` |
 | `uv` | no | Path to `uv.exe`. If given, it must exist. The first run fills it in when it finds `uv.exe` in `PATH` or `~\.local\bin`; if absent, the app runs `uv` from `PATH` | `ESTUDIO_UV` |
+| `kbol` | no | KBOL checkout used for PDF import and knowledge base validation. If given, it must be an existing folder. Default: `%USERPROFILE%\KBOL`. At every launch the log records its folder, commit and versions | `ESTUDIO_KBOL_DIR` |
 | `nombre` | no | How the tutor and the knowledge base call you (one line, 60 characters at most). Default: your Windows user name with a capital first letter | `ESTUDIO_NOMBRE` |
 
 - Paths must be absolute; in JSON, backslashes are doubled.
@@ -64,7 +66,7 @@ Create a space for a subject, state what you want to be able to do, and let the 
 
 ## Optional: PDF import and knowledge base validation
 
-Importing PDFs (Docling) and validating the knowledge base use the KBOL tools through [uv](https://docs.astral.sh/uv/). The app expects KBOL in `%USERPROFILE%\KBOL`, or in the folder named by the `ESTUDIO_KBOL_DIR` environment variable. Without them the rest of the app works, and these two actions explain what is missing.
+Importing PDFs (Docling) and validating the knowledge base use the KBOL tools through [uv](https://docs.astral.sh/uv/). The app expects KBOL in `%USERPROFILE%\KBOL`, or in the folder named by the `kbol` key of `rutas.json` or the `ESTUDIO_KBOL_DIR` environment variable. Each launch writes the KBOL folder, commit and versions to `main.log` (line starting with `kbol:`). Without them the rest of the app works, and these two actions explain what is missing.
 
 ## Only one copy at a time
 
