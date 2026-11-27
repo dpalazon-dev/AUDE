@@ -1,54 +1,62 @@
 #!/bin/sh
 # Gancho pre-commit del repositorio de conocimiento (la base KBOL de la app).
 #
-# La app valida cada lote con `kbol validar --modo propuesta` antes de hacer
-# su commit (src/estudio/kb/repo.ts). Este gancho pone la misma puerta
-# a los commits hechos a mano: valida el contenido PREPARADO de cada registro
-# de kb/ que se añade o cambia y, si alguno falla, rechaza el commit.
+# Dos puertas, solo si el commit toca registros de kb/:
 #
-# Los commits de la app (committer estudio@learning.local) ya están validados
-# y se dejan pasar sin repetir el trabajo.
+# 1. Commits hechos a mano: valida con `kbol validar --modo propuesta` el
+#    contenido PREPARADO de cada registro que se añade o cambia. Los commits de
+#    la app (committer estudio@learning.local) se saltan este paso: la app ya
+#    los valida antes de escribir (src/estudio/kb/repo.ts).
+# 2. Todos los commits, también los de la app: reconstruye el árbol preparado y
+#    pasa `kbol citas` (cada cita existe, su hash es el del original y el
+#    literal está en su página) y `kbol integridad` (cada fuente coincide con su
+#    objeto del almacén y las referencias entre registros se resuelven). Es la
+#    garantía de KBOL, no la copia en TypeScript de la app: si esa copia se
+#    desalinea de citas.py, el commit se rechaza aquí. Cuesta alrededor de 1 s.
 #
-# KBOL: ESTUDIO_KBOL_DIR o, si no está, ~/KBOL. uv: ESTUDIO_UV o `uv` del PATH.
+# KBOL: ESTUDIO_KBOL_DIR o ~/KBOL. uv: ESTUDIO_UV o `uv` del PATH.
+# Almacén: KBOL_ALMACEN o, si no está, la carpeta `almacen` junto al repositorio.
 # Instalación: copiar este archivo a <conocimiento>/.git/hooks/pre-commit.
 # Saltarlo en un caso concreto: git commit --no-verify (bajo tu responsabilidad).
 
-committer=$(git var GIT_COMMITTER_IDENT 2>/dev/null)
-case "$committer" in
-	*"<estudio@learning.local>"*) exit 0 ;;
-esac
-
-archivos=$(git diff --cached --name-only --diff-filter=ACMR -- 'kb/*.md' 'kb/**/*.md')
+archivos=$(git diff --cached --name-only --diff-filter=ACMRD -- 'kb/*.md' 'kb/**/*.md')
 [ -z "$archivos" ] && exit 0
 
 kbol="${ESTUDIO_KBOL_DIR:-${USERPROFILE:-$HOME}/KBOL}"
 uv="${ESTUDIO_UV:-uv}"
-if [ ! -d "$kbol" ]; then
-	echo "pre-commit: no encuentro KBOL en $kbol (define ESTUDIO_KBOL_DIR). Commit rechazado." >&2
-	exit 1
-fi
+raiz=$(git rev-parse --show-toplevel)
+almacen="${KBOL_ALMACEN:-$raiz/../almacen}"
+rechazar() { echo "pre-commit: $1" >&2; echo "pre-commit: commit rechazado. Corrige los registros o hazlo desde la app." >&2; exit 1; }
+[ -d "$kbol" ] || rechazar "no encuentro KBOL en $kbol (define ESTUDIO_KBOL_DIR)."
+[ -d "$almacen" ] || rechazar "no encuentro el almacén en $almacen (define KBOL_ALMACEN)."
 
 temporal=$(mktemp -d)
 trap 'rm -rf "$temporal"' EXIT
 # Una ruta que entienda Python en Windows (Git for Windows trae cygpath).
 nativa() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+kbolcli() { (cd "$kbol" && PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1 "$uv" run --no-sync kbol "$@" 2>&1); }
+informar() { echo "pre-commit: KBOL rechaza $1" >&2; printf '%s\n' "$2" | head -c 2000 >&2; echo >&2; }
 
-fallos=0
-echo "$archivos" | {
-	while IFS= read -r archivo; do
-		[ -z "$archivo" ] && continue
-		copia="$temporal/$(basename "$archivo")"
-		git show ":$archivo" > "$copia" || { echo "pre-commit: no puedo leer $archivo del índice" >&2; fallos=1; continue; }
-		salida=$(cd "$kbol" && PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1 "$uv" run --no-sync kbol validar --modo propuesta "$(nativa "$copia")" 2>&1)
-		if [ $? -ne 0 ]; then
-			echo "pre-commit: KBOL rechaza $archivo" >&2
-			printf '%s\n' "$salida" | head -c 1500 >&2
-			echo >&2
-			fallos=1
-		fi
-	done
-	exit $fallos
-}
-estado=$?
-[ $estado -ne 0 ] && echo "pre-commit: commit rechazado. Corrige los registros o hazlo desde la app." >&2
-exit $estado
+# 1. validar, solo para los commits hechos a mano.
+committer=$(git var GIT_COMMITTER_IDENT 2>/dev/null)
+case "$committer" in
+	*"<estudio@learning.local>"*) ;;
+	*)
+		cambiados=$(git diff --cached --name-only --diff-filter=ACMR -- 'kb/*.md' 'kb/**/*.md')
+		fallos=0
+		for archivo in $cambiados; do
+			copia="$temporal/$(basename "$archivo")"
+			git show ":$archivo" > "$copia" || rechazar "no puedo leer $archivo del índice."
+			salida=$(kbolcli validar --modo propuesta "$(nativa "$copia")") || { informar "$archivo" "$salida"; fallos=1; }
+		done
+		[ $fallos -eq 0 ] || rechazar "hay registros que KBOL no valida."
+		;;
+esac
+
+# 2. citas e integridad sobre el árbol preparado (el índice que va a quedar en el commit).
+arbol="$temporal/arbol"
+git checkout-index -a --prefix="$arbol/" || rechazar "no puedo reconstruir el árbol preparado."
+for operacion in citas integridad; do
+	salida=$(kbolcli "$operacion" "$(nativa "$arbol")" --carpeta kb --almacen "$(nativa "$almacen")") || { informar "la comprobación de $operacion" "$salida"; rechazar "kbol $operacion no termina limpio."; }
+done
+exit 0
