@@ -27,3 +27,6 @@ xai-credentials.json*
 .scratch/
 docs/superpowers/
 .claude/worktrees/
+
+# Local dictation engine and model (scripts/stt-fetch.mjs): downloaded, never committed
+/vendor/
