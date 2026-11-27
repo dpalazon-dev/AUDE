@@ -82,6 +82,10 @@ _Avoid_: sesión, chat (en la interfaz)
 La siguiente acción que la aplicación sugiere para una unidad o para el día, con su motivo en una frase. Nunca bloquea otras acciones.
 _Avoid_: tarea obligatoria, siguiente fase
 
+**Recomendación del tutor**:
+Un aviso breve que el tutor da por su cuenta, fuera de una conversación, sobre cómo estudiar o planificar algo, con su motivo. Nunca repite el paso propuesto: este dice qué toca y la recomendación, cómo hacerlo mejor. Puede traer una Propuesta, que no se aplica hasta que David la confirma.
+_Avoid_: notificación, sugerencia, paso propuesto, consejo
+
 **Propuesta**:
 Un plan entero, un cambio de un plan activo o la capacidad y el criterio de una unidad que sugiere el tutor, y que no se aplica hasta que David lo confirma.
 
