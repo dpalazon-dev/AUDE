@@ -201,10 +201,10 @@ export const BUILTIN_THEMES: readonly Theme[] = [
 	// HarnessAcademico (guía de diseño, estilo «papel tranquilo» elegido por David
 	// el 23-nov-2026): el tema por defecto de la app. Venía como archivo
 	// importable en docs/sistema-comun/temas/papel.json.
-	// HarnessAcademico (24-nov-2026): «Limpio», el tema de fábrica: fondo casi blanco, tarjetas blancas, bordes muy
+	// HarnessAcademico (24-nov-2026, fondo blanco desde el 27-nov como la referencia): «Limpio», el tema de fábrica: fondo blanco, tarjetas blancas, bordes muy
 	// suaves y acento violeta, como la referencia que eligió David.
 	builtin("Limpio", "light", {
-		background: "#f7f7f9", surface: "#ffffff", border: "#ebebef", text: "#18181b", textMuted: "#6b6b76",
+		background: "#ffffff", surface: "#ffffff", border: "#ebebef", text: "#18181b", textMuted: "#6b6b76",
 		accent: "#7c5cff", bold: "#18181b", italic: "#18181b", code: "#c2410c",
 		error: "#dc2626", success: "#16a34a", warning: "#ea7a1a",
 	}),

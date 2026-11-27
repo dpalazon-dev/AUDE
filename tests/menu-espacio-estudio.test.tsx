@@ -64,18 +64,16 @@ async function abrirMenu(datos: Partial<DatosBarraLateral> = {}) {
 	const llamadas: string[] = [];
 	const nada = () => {};
 	const acciones = {
-		elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, abrirAjustes: nada, navegar: nada, abrirPaleta: nada,
-		renombrarConversacion: nada, exportarConversacion: nada, resumirConversacion: nada, borrarConversacion: nada, alternarSeccion: nada, abrirPorDecidir: nada, cambiarFiltros: nada,
+		elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, abrirAjustes: nada, navegar: nada, abrirPaleta: nada, alternarSeccion: nada, abrirPorDecidir: nada,
 		archivarEspacio: (id: string) => { llamadas.push(`archivar ${id}`); },
 		recuperarEspacio: (id: string) => { llamadas.push(`recuperar ${id}`); },
 		traerSinEspacio: () => { llamadas.push("traer"); },
-		crearPlan: (objetivo: string) => { llamadas.push(`plan ${objetivo}`); },
 	};
 	root = createRoot(dom.document.querySelector("#root")!);
 	await act(async () => {
 		root!.render(
 			<SidebarProvider open onOpenChange={() => {}}>
-				<BarraLateralEstudio espacios={ESPACIOS} conversaciones={[]} planes={PLANES} ruta="/" acciones={acciones} {...datos} />
+				<BarraLateralEstudio espacios={ESPACIOS} planes={PLANES} ruta="/" acciones={acciones} {...datos} />
 			</SidebarProvider>,
 		);
 	});

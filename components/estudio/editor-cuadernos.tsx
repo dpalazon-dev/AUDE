@@ -1,23 +1,29 @@
 "use client";
 
 /**
- * Cuadernos (ticket 09, historia 9; página limpia en el 12a de la segunda ronda): los cuadernos del espacio activo y
- * el editor de uno. El cuaderno es una página: el título y el texto de David, por párrafos. Un símbolo de la notación
- * al principio de un párrafo se reconoce y se colorea, con su significado al pasar el ratón; `/` inserta un bloque
- * de error o una pregunta de recuperación (que se practica en la pantalla de intento). La unidad y la fuente viven en
- * un panel de propiedades; exportar a Markdown y Anki y la papelera, en el menú «⋯». Traslada al armazón la vista de
- * cuadernos del plugin con las mismas operaciones: `cuadernos`, `crear-cuaderno`, `guardar-cuaderno`,
+ * Cuadernos (ticket 09, historia 9; página limpia en el 12a de la segunda ronda; Markdown en vivo en la fase 2 del editor): los
+ * cuadernos del espacio activo y el editor de uno. El cuaderno es una página: el título y el texto de David, por párrafos. Cada
+ * párrafo (y cada campo de un error o una pregunta) es un `EditorMarkdown`: el Markdown se ve pintado al escribirlo y `/` abre un
+ * solo menú con los bloques de formato y, tras ellos, «Error» y «Pregunta de recuperación» (que se practica en la pantalla de
+ * intento). Un símbolo de la notación al principio de un párrafo se reconoce y se colorea, con su significado al pasar el ratón. La
+ * unidad y la fuente viven en un panel de propiedades; exportar a Markdown y Anki y la papelera, en el menú «⋯». Traslada al armazón
+ * la vista de cuadernos del plugin con las mismas operaciones: `cuadernos`, `crear-cuaderno`, `guardar-cuaderno`,
  * `borrar-cuaderno`, `exportar-markdown`, `exportar-anki` y, al practicar, `practicar-pregunta`.
  *
- * El editor guarda mientras se escribe, sin volver a pintar lo que se teclea. Se guarda en el formato de siempre
- * (`blocks`): cada párrafo es un bloque `nota` con el símbolo deducido de su inicio (`pagina.ts`).
+ * El editor guarda mientras se escribe, sin volver a pintar lo que se teclea. Se guarda en el formato de siempre (`blocks`): cada
+ * párrafo es un bloque `nota` con el símbolo deducido de su inicio (`pagina.ts`); lo que cambia es que su texto es Markdown.
+ * Las teclas de la página (Intro, Retroceso, flechas, Alt+flechas…) las atiende `teclaCaja` antes que TipTap; los cálculos que no
+ * necesitan el navegador están en `editor-cuaderno-nucleo.ts`.
  *
  * `ListaCuadernosEstudio` y `EditorCuadernoEstudio` son puras; `Cuadernos` y `EditorCuaderno` las conectan con el plugin.
  */
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { Editor } from "@tiptap/core";
+import { Selection, TextSelection } from "@tiptap/pm/state";
 import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, MoreHorizontalIcon, NotebookPenIcon, PlusIcon, SlidersHorizontalIcon, Trash2Icon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BandaSuperior, CabeceraPagina, MARCO_LISTA } from "./marco";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useServerEvent, useServerResync } from "@/components/server-events";
@@ -26,7 +32,7 @@ import { llamarEstudio } from "./llamar";
 import { camposDe, useRecorridoCampos } from "./recorrido-campos";
 import { rutaPracticar } from "./intento";
 import { rutaLector, type DetalleDocumento, type DocumentoEstudio } from "./documentos";
-import { RUTA_CUADERNOS, crearCuaderno, descargar, nuevoBloque, practicable, recuento, rutaCuaderno, type AnclaComentario, type BloqueCuaderno, type Cuaderno, type EstadoProactivo, type LecturaProactiva, type ModoCuaderno, type Tinta, type TipoComentario } from "./cuadernos";
+import { RUTA_CUADERNOS, crearCuaderno, descargar, nuevoBloque, practicable, recuento, rutaCuaderno, type AnclaComentario, type BloqueCuaderno, type Cuaderno, type EstadoProactivo, type InsertarAlAbrir, type LecturaProactiva, type ModoCuaderno, type Tinta, type TipoComentario } from "./cuadernos";
 import { ModoProactivo, TopeDiario } from "./modo-proactivo";
 import { AvisoEscuchar, OpcionEscuchar } from "./escuchar-cuaderno";
 import { useEscuchar, type VozVista } from "./escuchar";
@@ -40,15 +46,20 @@ import type { AccionesPropuestas, EstadoDecision } from "./propuestas-margen";
 import { BarraSeleccion, COLUMNAS_PAGINA, COLUMNA_TEXTO, Margen, claseMarca, type AccionesDibujos, type AccionesHilo, type ItemMargen, type PeticionMargen } from "./margen-cuaderno";
 import { DibujoMermaid } from "./dibujo-mermaid";
 import {
-	bloquesParaGuardar, conTexto, dividirNota, focoAlFinal, focoAlInicio, insertarEspecial, moverBloque, opcionesDeBarra, partirTexto, quitarBloque, bloqueVacio, vecinoDeCampo, retrocederNota, significado,
-	textoDeNota, tintaDe, type Foco, type Insertable, type Nota,
+	anadirAlFinal, bloquesParaGuardar, bloqueVacio, conTexto, deducirNota, dividirEn, focoAlFinal, focoAlInicio, insertarEspecial, moverBloque, partirTexto, quitarBloque, retrocederNota, significado,
+	textoDeNota, tintaDe, vecinoDeCampo, type Cambio, type Foco, type Insertable, type Nota,
 } from "./pagina";
+import { EditorMarkdown } from "./editor-markdown";
+import type { ComandoBarra } from "./editor-markdown-nucleo";
+import {
+	aEditor, comandosDeInsertables, dentroDeEnvoltorio, deEditor, hayTextoAntes, hayTextoDespues, offsetDePos, parrafosSueltos, partirEn, posDeOffset, REGLAS_CUADERNO, serializarMd, tramosDeNota,
+} from "./editor-cuaderno-nucleo";
 
 /** Una unidad o un documento con el que se puede vincular un cuaderno. */
 export interface Vinculable { id: string; titulo: string }
 
 const campo = "lh-input rounded-md border border-border bg-background px-2.5 text-sm text-foreground";
-const etiqueta = "text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground";
+const etiqueta = "text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground";
 
 export interface AccionesLista {
 	nuevo(): void;
@@ -69,15 +80,15 @@ export function ListaCuadernosEstudio({ cuadernos, unidades, documentos, ocupado
 	const documento = new Map(documentos.map(d => [d.id, d.titulo]));
 	const conPreguntas = cuadernos?.some(c => c.blocks.some(b => b.kind === "recuperacion")) ?? false;
 	return (
-		<div className="mx-auto w-full max-w-2xl px-6 pb-24 pt-14">
-			<h1 className="font-title text-4xl tracking-tight">Cuadernos</h1>
-			<p className="mt-2 text-muted-foreground">
-				Tus notas, en tus palabras y con tu notación. Las preguntas de recuperación que escribas se practican como cualquier tarea y cuentan como evidencia.
-			</p>
-			<div className="mt-6 flex flex-wrap gap-2">
-				<Button size="sm" disabled={ocupado} onClick={acciones.nuevo}><PlusIcon />Nuevo cuaderno</Button>
-				{conPreguntas && <Button size="sm" variant="ghost" disabled={ocupado} onClick={acciones.exportarAnki}>Exportar todas las preguntas a Anki</Button>}
-			</div>
+		<div className={MARCO_LISTA}>
+			<CabeceraPagina
+				titulo="Cuadernos"
+				descripcion="Tus notas, en tus palabras y con tu notación. Las preguntas de recuperación que escribas se practican como cualquier tarea y cuentan como evidencia."
+				acciones={<>
+					{conPreguntas && <Button variant="ghost" disabled={ocupado} onClick={acciones.exportarAnki}>Exportar preguntas a Anki</Button>}
+					<Button disabled={ocupado} onClick={acciones.nuevo}><PlusIcon />Nuevo cuaderno</Button>
+				</>}
+			/>
 			{error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
 
 			<section className="mt-10" aria-label="Cuadernos del espacio">
@@ -176,33 +187,39 @@ function tintaDeMarca(marcas: readonly { id: string; tinta?: string }[], ids: re
 	return tinta ? ({ "--tinta-margen": tinta } as React.CSSProperties) : undefined;
 }
 
-/** El tipo de letra, el tamaño y la interlínea de un párrafo: el campo y su copia pintada han de coincidir al píxel. */
-const PARRAFO = "font-prose text-[1.0625rem] leading-8";
+/** El tamaño y la interlínea de un párrafo del cuaderno (con la fuente de prosa): la caja del editor los toma de aquí. */
+const VARS_PARRAFO = "[--lh-prose-size:1.0625rem] [--lh-prose-leading:2rem]";
 
-export const ID_MENU_INSERTAR = "menu-insertar";
-export const idOpcionInsertar = (kind: Insertable["kind"]) => `${ID_MENU_INSERTAR}-${kind}`;
+/** Un campo de texto de la página se identifica por su bloque y su nombre. */
+const claveDeCampo = (id: string, campo: string) => `${id}::${campo}`;
 
-/** El menú que abre `/`: dónde elegir qué insertar. Se opera con el teclado desde el párrafo; el ratón también vale. */
-export function MenuInsertar({ opciones, seleccion, elegir }: {
-	opciones: readonly Insertable[];
-	seleccion: number;
-	elegir(o: Insertable): void;
-}) {
-	return (
-		<div id={ID_MENU_INSERTAR} role="listbox" aria-label="Insertar" className="absolute left-0 top-full z-20 mt-1 w-72 rounded-lg border border-border bg-popover p-1 font-sans text-popover-foreground shadow-md">
-			{opciones.map((o, k) => (
-				<button
-					key={o.kind} id={idOpcionInsertar(o.kind)} type="button" role="option" tabIndex={-1} aria-selected={k === seleccion} data-insertar={o.kind}
-					// Con el ratón, el campo no pierde el foco ni el menú se cierra antes de elegir.
-					onMouseDown={(e) => { e.preventDefault(); elegir(o); }}
-					className={cn("flex w-full flex-col rounded-md px-2 py-1.5 text-left text-sm", k === seleccion && "bg-accent text-accent-foreground")}
-				>
-					<span>{o.etiqueta}</span>
-					<span className="text-xs text-muted-foreground">{o.pista}</span>
-				</button>
-			))}
-		</div>
-	);
+/** Avisa a la página de que el editor de un campo está montado (`null`: ya no), para poder llevar el cursor a él desde fuera. */
+type Registrar = (clave: string, editor: Editor | null) => void;
+const useRegistro = (registrar: Registrar, clave: string) => useCallback((e: Editor | null) => registrar(clave, e), [registrar, clave]);
+
+const entre = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+/** Pone el cursor en un campo y le da el foco, sin esperar un fotograma (lo que hace `commands.focus` de TipTap). */
+function enfocarEditor(ed: Editor, pos: Foco["pos"]) {
+	const doc = ed.state.doc;
+	const sel = pos === "fin" ? Selection.atEnd(doc) : pos === 0 ? Selection.atStart(doc)
+		: TextSelection.near(doc.resolve(entre(posDeOffset(doc, pos, serializarMd), 0, doc.content.size)));
+	ed.view.dispatch(ed.state.tr.setSelection(sel));
+	ed.view.focus();
+	// En desarrollo (Strict Mode) React monta dos veces y el editor cambia de sitio en el DOM justo después de montarse: el foco se
+	// pierde y se recupera aquí, cuando ya terminó el montaje. Si el foco está en otro campo, no se toca.
+	queueMicrotask(() => {
+		try { if (!ed.isDestroyed && !ed.view.hasFocus() && (!document.activeElement || document.activeElement === document.body)) ed.view.focus(); } catch { /* sin vista */ }
+	});
+}
+
+/** ¿El cursor está en la primera (o última) línea del campo y no hay más texto en esa dirección? */
+function enBorde(ed: Editor, abajo: boolean): boolean {
+	const { doc, selection: sel } = ed.state;
+	if (!sel.empty || sel.$from.depth < 1) return false;
+	if (abajo ? hayTextoDespues(doc, sel.$from.after()) : hayTextoAntes(doc, sel.$from.before())) return false;
+	if (abajo ? sel.from === Selection.atEnd(doc).to : sel.from === Selection.atStart(doc).from) return true;
+	try { return ed.view.endOfTextblock(abajo ? "down" : "up"); } catch { return false; }
 }
 
 /** Unidad y fuente: lo que ya no está a la vista en la página. */
@@ -247,7 +264,7 @@ export function PropiedadesCuaderno({ cuaderno: c, unidades, documentos, ocupado
 	);
 }
 
-export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guardado, ocupado, enfocarTitulo = false, peticiones = [], hilos = SIN_HILOS, decisiones = {}, proactivo, personajes, voz, acciones }: {
+export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guardado, ocupado, enfocarTitulo = false, insertar, peticiones = [], hilos = SIN_HILOS, decisiones = {}, proactivo, personajes, voz, acciones }: {
 	cuaderno: Cuaderno;
 	/** Las unidades activas del espacio; la vinculada se añade aunque no lo esté. */
 	unidades: Vinculable[];
@@ -257,6 +274,8 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	ocupado: boolean;
 	/** Recién creado: el título se enfoca y se selecciona para nombrarlo. */
 	enfocarTitulo?: boolean;
+	/** Al abrir, deja una nota o una pregunta de recuperación nueva al final y el cursor en ella (`?insertar=`). */
+	insertar?: InsertarAlAbrir;
 	/** Lo que se ha pedido al tutor y aún no es un comentario: pensando o fallido (ticket 12b). */
 	peticiones?: PeticionMargen[];
 	/** Qué hilo está abierto, lo escrito sin enviar y lo que se espera de cada uno (ticket 12c). */
@@ -278,7 +297,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	// El núcleo reserva Tab para recorrer los campos de texto de la superficie activa: aquí, título y bloques en orden
 	// (Mayús+Tab, hacia atrás).
 	// También el margen: «Responder», las marcas de los atendidos y el hilo abierto, para llegar a ellos sin ratón.
-	useRecorridoCampos(useCallback(() => camposDe(raiz.current, 'input[name="titulo"], textarea, [data-recorrido]'), []));
+	useRecorridoCampos(useCallback(() => camposDe(raiz.current, 'input[name="titulo"], textarea, .ProseMirror[contenteditable="true"], [data-recorrido]'), []));
 	const [tituloVisto, setTituloVisto] = useState(c.title);
 	const [propiedades, setPropiedades] = useState(false);
 	useEffect(() => { if (enfocarTitulo) { titulo.current?.focus(); titulo.current?.select(); } }, [enfocarTitulo]);
@@ -290,92 +309,120 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	const ultimo = c.blocks[c.blocks.length - 1];
 	const vista: BloqueCuaderno[] = !ultimo || ultimo.kind !== "nota" ? [...c.blocks, hueco.current] : c.blocks;
 
-	const [enfocado, setEnfocado] = useState<string | null>(null);
-	const [seleccion, setSeleccion] = useState(0);
-	const [menuCerrado, setMenuCerrado] = useState(false);
+	/** Los bloques y su hueco tal como están ahora mismo. Las teclas y el menú «/» corren dentro de un editor, a veces dos pasos en el
+	 * mismo instante (quitar la barra del texto y luego insertar el bloque): leen de aquí, no de lo que se pintó la última vez. */
+	const vistaDe = (blocks: BloqueCuaderno[]): BloqueCuaderno[] => { const u = blocks[blocks.length - 1]; return !u || u.kind !== "nota" ? [...blocks, hueco.current] : blocks; };
+	const vivo = useRef({ c, vista });
+	vivo.current = { c, vista };
 
-	/** Dónde dejar el cursor tras el siguiente cambio de la página. */
+	/** Los editores montados, por campo, y dónde dejar el cursor cuando el campo esté listo (el de un bloque nuevo tarda un repintado). */
+	const editores = useRef(new Map<string, Editor>());
 	const foco = useRef<Foco | null>(null);
-	const aplicarFoco = (f: Foco) => {
-		const el = [...(raiz.current?.querySelectorAll<HTMLElement>("[data-block-id]") ?? [])].find(x => x.dataset.blockId === f.id)
-			?.querySelector<HTMLTextAreaElement>(`[data-campo="${f.campo}"]`);
-		if (!el) return;
-		el.focus();
-		const pos = f.pos === "fin" ? el.value.length : f.pos;
-		el.setSelectionRange(pos, pos);
-	};
-	useEffect(() => { if (foco.current) { const f = foco.current; foco.current = null; aplicarFoco(f); } });
+	const aplicarFoco = useCallback((f: Foco): boolean => {
+		const ed = editores.current.get(claveDeCampo(f.id, f.campo));
+		if (!ed || ed.isDestroyed) return false;
+		enfocarEditor(ed, f.pos);
+		return true;
+	}, []);
+	const registrar = useCallback<Registrar>((clave, ed) => {
+		if (!ed) { editores.current.delete(clave); return; }
+		editores.current.set(clave, ed);
+		const f = foco.current;
+		if (f && claveDeCampo(f.id, f.campo) === clave && aplicarFoco(f)) foco.current = null;
+	}, [aplicarFoco]);
+	useEffect(() => { const f = foco.current; if (f && aplicarFoco(f)) foco.current = null; });
 
-	const cambiar = (parcial: Partial<Cuaderno>) => acciones.cambiar({ ...c, ...parcial });
-	const aplicar = (r: { blocks: BloqueCuaderno[]; foco: Foco | null }) => { foco.current = r.foco; cambiar({ blocks: r.blocks }); };
-	const bloque = (i: number, b: BloqueCuaderno) => cambiar({ blocks: c.blocks.map((x, j) => (j === i ? b : x)) });
-	const textoCambiado = (i: number, b: Nota, crudo: string, pos: number) => {
-		setSeleccion(0);
-		setMenuCerrado(false);
-		// Un pegado con saltos de línea (o Mayús+Intro) se reparte en párrafos: un bloque por línea.
-		if (crudo.includes("\n")) { aplicar(partirTexto(c.blocks, i, b, crudo, pos, () => nuevoBloque("nota").id)); return; }
-		if (i < c.blocks.length) bloque(i, conTexto(b, crudo));
-		else if (crudo) cambiar({ blocks: [...c.blocks, conTexto(b, crudo)] });
+	// `?insertar=`: una vez, al abrir. Si el campo aún no está montado, el cursor espera a que lo esté.
+	const insertado = useRef(false);
+	useEffect(() => {
+		if (!insertar || insertado.current) return;
+		insertado.current = true;
+		const r = anadirAlFinal(c.blocks, insertar === "pregunta" ? "recuperacion" : "nota", nuevoBloque("nota").id);
+		if (r.foco && !aplicarFoco(r.foco)) foco.current = r.foco;
+		if (r.blocks !== c.blocks) cambiar({ blocks: r.blocks });
+	});
+
+	const cambiar = (parcial: Partial<Cuaderno>) => {
+		const nuevo = { ...vivo.current.c, ...parcial };
+		vivo.current = { c: nuevo, vista: vistaDe(nuevo.blocks) };
+		acciones.cambiar(nuevo);
+	};
+	const aplicar = (r: Cambio) => { foco.current = r.foco; cambiar({ blocks: r.blocks }); };
+	const bloque = (i: number, b: BloqueCuaderno) => cambiar({ blocks: vivo.current.c.blocks.map((x, j) => (j === i ? b : x)) });
+
+	/** David escribió en un párrafo. Un pegado de varios párrafos (sin listas ni títulos) se reparte en un bloque por párrafo. */
+	const escribirNota = (id: string, md: string, ed: Editor) => {
+		const { c: cu, vista: v } = vivo.current;
+		const i = v.findIndex(x => x.id === id), b = v[i];
+		if (!b || b.kind !== "nota") return;
+		const partes = parrafosSueltos(ed.state.doc, serializarMd);
+		if (partes) {
+			const crudo = partes.join("\n");
+			aplicar(partirTexto(cu.blocks, i, b, crudo, crudo.length, () => nuevoBloque("nota").id));
+		} else if (i < cu.blocks.length) bloque(i, conTexto(b, md));
+		else if (md) cambiar({ blocks: [...cu.blocks, conTexto(b, md)] });
+	};
+	/** David escribió en un campo de un bloque de error o de pregunta. */
+	const escribirCampo = (id: string, campo: string, md: string) => {
+		const { c: cu } = vivo.current;
+		const i = cu.blocks.findIndex(x => x.id === id), b = cu.blocks[i];
+		if (b && b.kind !== "nota") bloque(i, { ...b, [campo]: md });
 	};
 
-	const teclaParrafo = (e: React.KeyboardEvent<HTMLTextAreaElement>, i: number, b: Nota, opciones: readonly Insertable[] | null) => {
-		if (e.nativeEvent.isComposing) return;
-		const real = i < c.blocks.length;
-		const area = e.currentTarget;
-		const alInicio = area.selectionStart === 0 && area.selectionEnd === 0;
-		const alFinal = area.selectionStart === area.value.length && area.selectionEnd === area.value.length;
-		const sel = Math.min(seleccion, Math.max(0, (opciones?.length ?? 1) - 1));
-		if (opciones && !menuCerrado) {
-			if (e.key === "ArrowDown" && opciones.length) { e.preventDefault(); setSeleccion((sel + 1) % opciones.length); return; }
-			if (e.key === "ArrowUp" && opciones.length) { e.preventDefault(); setSeleccion((sel + opciones.length - 1) % opciones.length); return; }
-			if (e.key === "Enter" && opciones[sel]) { e.preventDefault(); elegir(i, opciones[sel]!); return; }
-			if (e.key === "Escape") { e.preventDefault(); setMenuCerrado(true); return; }
+	/**
+	 * Las teclas de un campo (párrafo o campo de error o de pregunta), antes que las de TipTap. Intro parte el párrafo (en una lista,
+	 * una cita o un bloque de código es de TipTap), Retroceso al principio lo une al anterior o lo quita si está vacío, las flechas
+	 * salen del campo desde su primera o última línea, Alt con ↑ ↓ mueve el bloque y Ctrl+Mayús+Retroceso lo quita.
+	 */
+	const teclaCaja = (id: string, campo: string, ed: Editor, e: KeyboardEvent): boolean => {
+		if (e.isComposing) return false;
+		const { c: cu, vista: v } = vivo.current;
+		const i = v.findIndex(x => x.id === id), b = v[i];
+		if (!b) return false;
+		const real = i < cu.blocks.length, esNota = b.kind === "nota", mod = e.ctrlKey || e.metaKey;
+		const { doc, selection: sel } = ed.state;
+		if (e.key === "Backspace" && e.shiftKey && mod && real) { aplicar(quitarBloque(cu.blocks, i)); return true; }
+		if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && real) {
+			foco.current = { id, campo, pos: offsetDePos(doc, sel.from, serializarMd) };
+			cambiar({ blocks: moverBloque(cu.blocks, i, e.key === "ArrowUp" ? -1 : 1) });
+			return true;
 		}
-		if (e.key === "Backspace" && e.shiftKey && (e.ctrlKey || e.metaKey) && real) {
-			// Quitar el párrafo entero, con su texto, sin pasar por el ratón.
-			e.preventDefault();
-			aplicar(quitarBloque(c.blocks, i));
-		} else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && real) {
-			e.preventDefault();
-			const d = e.key === "ArrowUp" ? -1 : 1;
-			foco.current = { id: b.id, campo: "texto", pos: area.selectionStart };
-			cambiar({ blocks: moverBloque(c.blocks, i, d) });
-		} else if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-			e.preventDefault();
-			if (real) aplicar(dividirNota(c.blocks, i, area.selectionStart, nuevoBloque("nota").id));
-		} else if (e.key === "Backspace" && alInicio && !e.ctrlKey && !e.metaKey) {
-			const r = real ? retrocederNota(c.blocks, i) : null;
-			if (r) { e.preventDefault(); aplicar(r); }
-			else if (!real && !b.text && i > 0) { e.preventDefault(); aplicarFoco(focoAlFinal(vista[i - 1]!)); }
-		} else if (e.key === "ArrowUp" && alInicio && i > 0 && !e.altKey) {
-			e.preventDefault();
-			aplicarFoco(focoAlFinal(vista[i - 1]!));
-		} else if (e.key === "ArrowDown" && alFinal && i < vista.length - 1 && !e.altKey) {
-			e.preventDefault();
-			aplicarFoco(focoAlInicio(vista[i + 1]!));
+		if (esNota && e.key === "Enter" && !mod && !e.altKey) {
+			if (dentroDeEnvoltorio(doc, sel.from)) return false;
+			if (!real) return true;
+			const { antes, despues } = partirEn(doc, sel.from, sel.to, serializarMd);
+			aplicar(dividirEn(cu.blocks, i, antes, despues, nuevoBloque("nota").id));
+			return true;
 		}
+		if (e.key === "Backspace" && !mod && !e.altKey) {
+			if (!esNota) {
+				if (!bloqueVacio(b)) return false;
+				aplicar(quitarBloque(cu.blocks, i));
+				return true;
+			}
+			if (!sel.empty || sel.from !== Selection.atStart(doc).from) return false;
+			// Un título, una lista o una cita al principio pasan primero a párrafo; el siguiente Retroceso une o quita.
+			if (doc.firstChild && doc.firstChild.type.name !== "paragraph") return ed.commands.clearNodes();
+			const r = real ? retrocederNota(cu.blocks, i) : null;
+			if (r) { aplicar(r); return true; }
+			if (!real && !b.text && i > 0) { aplicarFoco(focoAlFinal(v[i - 1]!)); return true; }
+			return false;
+		}
+		if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.altKey && !e.shiftKey && !mod && enBorde(ed, e.key === "ArrowDown")) {
+			const f = vecinoDeCampo(v, i, campo, e.key === "ArrowDown" ? 1 : -1);
+			if (!f) return false;
+			aplicarFoco(f);
+			return true;
+		}
+		return false;
 	};
 
-	/** Las teclas de un campo de un bloque de error o de pregunta: las flechas salen del campo hacia el vecino, Retroceso quita el
-	 * bloque si no tiene nada escrito, Ctrl+Mayús+Retroceso lo quita siempre y Alt con las flechas lo mueve. */
-	const teclaTarjeta = (e: React.KeyboardEvent<HTMLTextAreaElement>, i: number, b: BloqueCuaderno, campo: string) => {
-		if (e.nativeEvent.isComposing) return;
-		const area = e.currentTarget;
-		const sinSeleccion = area.selectionStart === area.selectionEnd;
-		const ir = (f: Foco | null) => { if (f) { e.preventDefault(); aplicarFoco(f); } };
-		if (e.key === "Backspace" && e.shiftKey && (e.ctrlKey || e.metaKey)) { e.preventDefault(); aplicar(quitarBloque(c.blocks, i)); }
-		else if (e.key === "Backspace" && !e.ctrlKey && !e.metaKey && !e.altKey && bloqueVacio(b)) { e.preventDefault(); aplicar(quitarBloque(c.blocks, i)); }
-		else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
-			e.preventDefault();
-			foco.current = { id: b.id, campo, pos: area.selectionStart };
-			cambiar({ blocks: moverBloque(c.blocks, i, e.key === "ArrowUp" ? -1 : 1) });
-		}
-		else if (e.key === "ArrowUp" && sinSeleccion && area.selectionStart === 0 && !e.shiftKey) ir(vecinoDeCampo(vista, i, campo, -1));
-		else if (e.key === "ArrowDown" && sinSeleccion && area.selectionStart === area.value.length && !e.shiftKey) ir(vecinoDeCampo(vista, i, campo, 1));
+	/** Elegir «Error» o «Pregunta de recuperación» en el menú «/» (la barra ya se quitó del texto). */
+	const insertarBloque = (id: string, kind: Insertable["kind"]) => {
+		const { c: cu, vista: v } = vivo.current;
+		const i = v.findIndex(x => x.id === id);
+		if (i >= 0) aplicar(insertarEspecial(cu.blocks, i, kind, nuevoBloque(kind).id));
 	};
-
-	// El hueco se vuelve bloque al teclear la barra, así que el párrafo de la barra siempre es un bloque.
-	const elegir = (i: number, o: Insertable) => aplicar(insertarEspecial(c.blocks, i, o.kind, nuevoBloque(o.kind).id));
 
 	const quitar = (i: number) => aplicar(quitarBloque(c.blocks, i));
 	const textoGuardado = guardado.tipo === "error" ? `No se pudo guardar: ${guardado.motivo}` : guardado.tipo === "aviso" ? guardado.texto : TEXTO_GUARDADO[guardado.tipo];
@@ -479,58 +526,47 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 				value={tituloVisto}
 				onChange={(e) => { setTituloVisto(e.target.value); if (e.target.value.trim()) cambiar({ title: e.target.value }); }}
 				onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); aplicarFoco(focoAlInicio(vista[0]!)); } }}
-				className="mt-12 w-full text-ellipsis bg-transparent font-title text-4xl tracking-tight outline-none placeholder:text-muted-foreground"
+				className="mt-12 w-full text-ellipsis bg-transparent font-title text-3xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground"
 				placeholder="Título del cuaderno"
 			/>
 
 			<ol ref={lista} className="mt-10 space-y-1" aria-label="Página">
-				{vista.map((b, i) => {
-					const opciones = b.kind === "nota" && enfocado === b.id ? opcionesDeBarra(textoDeNota(b)) : null;
-					return (
-						<li key={b.id} data-kind={b.kind} data-block-id={b.id} data-hueco={i >= c.blocks.length ? "" : undefined} className="group relative">
-							{i < c.blocks.length && (
-								<DropdownMenu>
-									<DropdownMenuTrigger asChild>
-										<button
-											type="button" aria-label="Acciones del bloque" title="Acciones del bloque. Alt con ↑ ↓ lo mueve; Ctrl+Mayús+Retroceso lo quita"
-											className="absolute -left-9 top-1 flex size-7 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none hover:bg-accent focus-visible:opacity-100 group-focus-within:opacity-60 group-hover:opacity-60 data-[state=open]:opacity-100"
-										><GripVerticalIcon className="size-4" /></button>
-									</DropdownMenuTrigger>
-									<DropdownMenuContent align="start" className="font-sans">
-										<DropdownMenuItem disabled={i === 0} onSelect={() => cambiar({ blocks: moverBloque(c.blocks, i, -1) })}><ArrowUpIcon />Subir</DropdownMenuItem>
-										<DropdownMenuItem disabled={i === c.blocks.length - 1} onSelect={() => cambiar({ blocks: moverBloque(c.blocks, i, 1) })}><ArrowDownIcon />Bajar</DropdownMenuItem>
-										<DropdownMenuItem variant="destructive" onSelect={() => quitar(i)}><XIcon />Quitar</DropdownMenuItem>
-									</DropdownMenuContent>
-								</DropdownMenu>
-							)}
-							<Bloque
-								bloque={b} cuaderno={c} ocupado={ocupado} primera={vacia && i === 0}
-								marcas={marcasDe(b.id)} resaltado={resaltado} pedir={acciones.comentar && !ocupado ? acciones.comentar : undefined} personajes={personajes ? todos(personajes) : undefined}
-								cambiar={(nuevo) => bloque(i, nuevo)}
-								practicar={() => acciones.practicar(b.id)}
-								enfocar={(dentro) => setEnfocado(actual => (dentro ? b.id : actual === b.id ? null : actual))}
-								escribir={(crudo, pos) => textoCambiado(i, b as Nota, crudo, pos)}
-								tecla={(e) => teclaParrafo(e, i, b as Nota, opciones)}
-								teclaCampo={(e, campo) => teclaTarjeta(e, i, b, campo)}
-								menu={opciones && opciones.length > 0 && !menuCerrado ? { opcionActiva: idOpcionInsertar(opciones[Math.min(seleccion, opciones.length - 1)]!.kind) } : undefined}
-							/>
-							{opciones && opciones.length > 0 && !menuCerrado && (
-								<MenuInsertar
-									opciones={opciones} seleccion={Math.min(seleccion, Math.max(0, opciones.length - 1))}
-									elegir={(o) => elegir(i, o)}
+				{vista.map((b, i) => (
+					<li key={b.id} data-kind={b.kind} data-block-id={b.id} data-hueco={i >= c.blocks.length ? "" : undefined} className="group relative">
+						{i < c.blocks.length && (
+							<DropdownMenu>
+								<DropdownMenuTrigger asChild>
+									<button
+										type="button" aria-label="Acciones del bloque" title="Acciones del bloque. Alt con ↑ ↓ lo mueve; Ctrl+Mayús+Retroceso lo quita"
+										className="absolute -left-9 top-1 flex size-7 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none hover:bg-accent focus-visible:opacity-100 group-focus-within:opacity-60 group-hover:opacity-60 data-[state=open]:opacity-100"
+									><GripVerticalIcon className="size-4" /></button>
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align="start" className="font-sans">
+									<DropdownMenuItem disabled={i === 0} onSelect={() => cambiar({ blocks: moverBloque(c.blocks, i, -1) })}><ArrowUpIcon />Subir</DropdownMenuItem>
+									<DropdownMenuItem disabled={i === c.blocks.length - 1} onSelect={() => cambiar({ blocks: moverBloque(c.blocks, i, 1) })}><ArrowDownIcon />Bajar</DropdownMenuItem>
+									<DropdownMenuItem variant="destructive" onSelect={() => quitar(i)}><XIcon />Quitar</DropdownMenuItem>
+								</DropdownMenuContent>
+							</DropdownMenu>
+						)}
+						<Bloque
+							bloque={b} cuaderno={c} ocupado={ocupado} primera={vacia && i === 0}
+							marcas={marcasDe(b.id)} resaltado={resaltado} pedir={acciones.comentar && !ocupado ? acciones.comentar : undefined} personajes={personajes ? todos(personajes) : undefined}
+							practicar={() => acciones.practicar(b.id)}
+							registrar={registrar}
+							escribir={(campo, md, ed) => (b.kind === "nota" ? escribirNota(b.id, md, ed) : escribirCampo(b.id, campo, md))}
+							tecla={(campo, ed, e) => teclaCaja(b.id, campo, ed, e)}
+							comandos={b.kind === "nota" ? comandosDeInsertables((kind) => insertarBloque(b.id, kind)) : undefined}
+						/>
+						{dibujosDe(b.id).map(({ d, comentario, item }) => (
+							<div key={d.id} style={item.tinta ? ({ "--tinta-margen": item.tinta } as React.CSSProperties) : undefined}>
+								<DibujoMermaid
+									id={d.id} codigo={d.mermaid} firma={item.firma ?? firmaDe(comentario)} clave={`${accionesDibujos.clave}|${item.tinta ?? ""}`}
+									quitar={acciones.quitarDibujo && (() => acciones.quitarDibujo!(comentario.id, d.id))}
 								/>
-							)}
-							{dibujosDe(b.id).map(({ d, comentario, item }) => (
-								<div key={d.id} style={item.tinta ? ({ "--tinta-margen": item.tinta } as React.CSSProperties) : undefined}>
-									<DibujoMermaid
-										id={d.id} codigo={d.mermaid} firma={item.firma ?? firmaDe(comentario)} clave={`${accionesDibujos.clave}|${item.tinta ?? ""}`}
-										quitar={acciones.quitarDibujo && (() => acciones.quitarDibujo!(comentario.id, d.id))}
-									/>
-								</div>
-							))}
-						</li>
-					);
-				})}
+							</div>
+						))}
+					</li>
+				))}
 			</ol>
 			<div aria-hidden="true" className="h-40 cursor-text" onClick={() => aplicarFoco(focoAlFinal(vista[vista.length - 1]!))} />
 			</div>
@@ -566,17 +602,21 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	);
 }
 
-/** Una línea de campo que crece con su texto, para los bloques de error y de pregunta. */
-function Campo({ name, etiqueta: pie, texto, valor, cambiar, tecla }: { name: string; etiqueta: string; texto: string; valor: string; cambiar(v: string): void; tecla?(e: React.KeyboardEvent<HTMLTextAreaElement>): void }) {
+/** Un campo de los bloques de error y de pregunta: un editor de Markdown que crece con su texto. */
+function Campo({ id, name, etiqueta: pie, texto, valor, escribir, tecla, registrar }: {
+	id: string; name: string; etiqueta: string; texto: string; valor: string;
+	escribir(campo: string, md: string, ed: Editor): void; tecla(campo: string, ed: Editor, e: KeyboardEvent): boolean; registrar: Registrar;
+}) {
+	const ref = useRegistro(registrar, claveDeCampo(id, name));
 	return (
-		<label className="grid gap-0.5">
-			<span className="text-[11px] text-muted-foreground">{pie}</span>
-			<textarea
-				name={name} data-campo={name} aria-label={texto} placeholder="…" rows={1} value={valor}
-				onChange={(e) => cambiar(e.target.value)} onKeyDown={tecla}
-				className={cn(PARRAFO, "field-sizing-content block w-full resize-none bg-transparent p-0 outline-none placeholder:text-muted-foreground/50")}
+		<div className="grid gap-0.5" data-campo={name}>
+			<span className="text-xs text-muted-foreground">{pie}</span>
+			<EditorMarkdown
+				valor={valor} alCambiar={(md, ed) => escribir(name, md, ed)} etiqueta={texto} placeholder="…" ayudaSiempre sinNodoFinal
+				editorRef={ref} alTecla={(ed, e) => tecla(name, ed, e)}
+				claseContenido={cn("p-0 text-foreground", VARS_PARRAFO)}
 			/>
-		</label>
+		</div>
 	);
 }
 
@@ -590,47 +630,72 @@ function Tarjeta({ nombre, tinta, children }: { nombre: string; tinta: string; c
 	);
 }
 
-/** El párrafo: un campo de texto sin ver (texto transparente) y, encima, su copia con el símbolo coloreado. La copia da la
- * altura, así el campo crece sin medirlo, y deja pasar el ratón salvo en el símbolo, que dice qué significa. */
-function Parrafo({ nota: b, primera, escribir, enfocar, tecla, marcas, resaltado, pedir, personajes, menu }: {
-	nota: Nota; primera: boolean; escribir(crudo: string, pos: number): void; enfocar(dentro: boolean): void; tecla(e: React.KeyboardEvent<HTMLTextAreaElement>): void;
-	/** Las frases comentadas de este párrafo, con sus límites en el texto que se ve. */
+/** El párrafo antes de que monte el editor (servidor y primer pintado): el símbolo coloreado, con su significado al pasar el ratón, y
+ * cada frase comentada subrayada en tinta. Cuando el editor monta, lo mismo lo pintan las marcas del propio editor. */
+function ParrafoPrevio({ valor, marcas, resaltado }: { valor: string; marcas: readonly { id: string; start: number; end: number; tinta?: string }[]; resaltado: string | null }) {
+	const { symbol } = deducirNota(valor);
+	const largo = symbol?.length ?? 0;
+	return (
+		<>
+			{segmentos(valor, marcas, symbol ? [largo, largo + 1] : []).map(s => {
+				const base = symbol && s.inicio < largo
+					? <span data-simbolo={symbol} title={significado(symbol)} className={cn("cursor-help", tintaDe(symbol))}>{s.texto}</span>
+					: s.texto;
+				if (s.ids.length === 0) return <Fragment key={s.inicio}>{base}</Fragment>;
+				return (
+					<span key={s.inicio} data-comentario={s.ids.join(" ")} style={tintaDeMarca(marcas, s.ids)} className={claseMarca(s.ids.includes(resaltado ?? ""))}>{base}</span>
+				);
+			})}
+		</>
+	);
+}
+
+/**
+ * El párrafo: un editor de Markdown (se ve ya pintado: títulos, listas, negritas, fórmulas) cuyo texto guardado es ese Markdown.
+ * El símbolo de la notación al principio se colorea con una marca sobre el propio texto (con su significado al pasar el ratón),
+ * y lo mismo las frases comentadas por el tutor; las dos se miden en el Markdown guardado, que es donde viven las anclas.
+ */
+function Parrafo({ nota: b, primera, escribir, tecla, marcas, resaltado, pedir, personajes, comandos, registrar }: {
+	nota: Nota; primera: boolean; escribir(campo: string, md: string, ed: Editor): void; tecla(campo: string, ed: Editor, e: KeyboardEvent): boolean; registrar: Registrar;
+	/** Las frases comentadas de este párrafo, con sus límites en el Markdown guardado. */
 	marcas: readonly { id: string; start: number; end: number; tinta?: string }[];
 	resaltado: string | null;
 	/** Pedir al tutor un comentario del texto seleccionado; sin ella no se ofrece. */
 	pedir?(ancla: AnclaComentario, tipo: TipoComentario, persona?: string): void;
 	/** A quién se puede preguntar (ticket 12g). */
 	personajes?: readonly Personaje[];
-	/** El menú `/` de este párrafo mientras está abierto: lo que el campo dice de él a los lectores de pantalla. */
-	menu?: { opcionActiva: string };
+	/** Lo que «/» ofrece además del formato: insertar un error o una pregunta de recuperación. */
+	comandos?: ComandoBarra[];
 }) {
-	const area = useRef<HTMLTextAreaElement>(null);
 	const caja = useRef<HTMLDivElement>(null);
-	const marcaSeleccion = useRef<HTMLSpanElement>(null);
-	// Lo que David tiene seleccionado en este párrafo, para ofrecerle la barra junto a la selección.
-	const [seleccion, setSeleccion] = useState<{ inicio: number; fin: number } | null>(null);
+	const editor = useRef<Editor | null>(null);
+	const registro = useRegistro(registrar, claveDeCampo(b.id, "texto"));
+	const ref = useCallback((e: Editor | null) => { editor.current = e; registro(e); }, [registro]);
+	// Lo que David tiene seleccionado en este párrafo (en el documento y en el Markdown), para ofrecerle la barra junto a la selección.
+	const [seleccion, setSeleccion] = useState<{ inicio: number; fin: number; from: number; to: number } | null>(null);
 	const [barra, setBarra] = useState<{ top: number; left: number } | null>(null);
 	useLayoutEffect(() => {
-		const marca = marcaSeleccion.current, dentro = caja.current;
-		if (!seleccion || !marca || !dentro) { setBarra(null); return; }
-		const r = marca.getClientRects()[0] ?? marca.getBoundingClientRect();
-		const o = dentro.getBoundingClientRect();
-		setBarra({ top: r.top - o.top - 38, left: Math.max(0, Math.min(r.left - o.left, o.width - 340)) });
+		const ed = editor.current, dentro = caja.current;
+		if (!seleccion || !ed || !dentro) { setBarra(null); return; }
+		try {
+			const r = ed.view.coordsAtPos(seleccion.from), o = dentro.getBoundingClientRect();
+			setBarra({ top: r.top - o.top - 38, left: Math.max(0, Math.min(r.left - o.left, o.width - 340)) });
+		} catch { setBarra(null); }
 	}, [seleccion]);
+	const alSeleccionar = (ed: Editor) => {
+		const { from, to, empty } = ed.state.selection;
+		if (!pedir || empty || !ed.state.doc.textBetween(from, to, " ").trim()) { setSeleccion(null); return; }
+		setSeleccion({ inicio: offsetDePos(ed.state.doc, from, serializarMd), fin: offsetDePos(ed.state.doc, to, serializarMd), from, to });
+	};
 	const pedirAlTutor = (tipo: TipoComentario, persona?: string) => {
 		const ancla = seleccion && anclaDeSeleccion(b, seleccion.inicio, seleccion.fin);
 		// El foco vuelve al párrafo (con el teclado estaba en la barra) y el cursor, al final de lo seleccionado.
-		area.current?.focus();
-		if (seleccion) area.current?.setSelectionRange(seleccion.fin, seleccion.fin);
+		const ed = editor.current;
+		if (ed && seleccion) { ed.view.dispatch(ed.state.tr.setSelection(TextSelection.create(ed.state.doc, Math.min(seleccion.to, ed.state.doc.content.size)))); ed.view.focus(); }
 		setSeleccion(null);
 		if (ancla && pedir) pedir(ancla, tipo, persona);
 	};
-	const ponerCursor = (e: React.MouseEvent) => {
-		e.preventDefault();
-		area.current?.focus();
-		const fin = (b.symbol?.length ?? 0) + 1;
-		area.current?.setSelectionRange(fin, fin);
-	};
+	const claveDecoracion = `${b.symbol ?? ""}|${resaltado ?? ""}|${marcas.map(m => `${m.id}:${m.start}-${m.end}:${m.tinta ?? ""}`).join(",")}`;
 	return (
 		<div className="relative">
 			{b.quote && (
@@ -640,90 +705,43 @@ function Parrafo({ nota: b, primera, escribir, enfocar, tecla, marcas, resaltado
 				</blockquote>
 			)}
 			{!b.quote && b.locator && <p className="mb-1 text-xs text-muted-foreground">{b.locator}</p>}
-			<div ref={caja} className="relative">
-				<textarea
-					ref={area} name="text" data-campo="texto" rows={1} value={textoDeNota(b)}
-					{...(menu ? { role: "combobox", "aria-haspopup": "listbox", "aria-expanded": true, "aria-controls": ID_MENU_INSERTAR, "aria-activedescendant": menu.opcionActiva } : {})}
-					aria-label={b.symbol ? `Párrafo (${significado(b.symbol)})` : "Párrafo"}
-					placeholder={primera ? "Escribe aquí. «/» inserta un error o una pregunta. Selecciona texto para pedirle algo al tutor." : ""}
-					onChange={(e) => { setSeleccion(null); escribir(e.target.value, e.target.selectionStart); }}
-					onKeyDown={tecla}
-					onSelect={(e) => {
-						const t = e.currentTarget;
-						setSeleccion(pedir && t.selectionStart !== t.selectionEnd && t.value.slice(t.selectionStart, t.selectionEnd).trim() ? { inicio: t.selectionStart, fin: t.selectionEnd } : null);
+			<div ref={caja} className="relative" data-campo="texto">
+				<EditorMarkdown
+					valor={textoDeNota(b)} alCambiar={(md, ed) => escribir("texto", md, ed)}
+					etiqueta={b.symbol ? `Párrafo (${significado(b.symbol)})` : "Párrafo"}
+					placeholder={primera ? "Escribe aquí. «/» abre los bloques (formato, error, pregunta). Selecciona texto para pedirle algo al tutor." : undefined}
+					ayudaSiempre={primera} sinNodoFinal className={primera ? undefined : "editor-md-ayuda-foco"}
+					comandosExtra={comandos} editorRef={ref} alTecla={(ed, e) => tecla("texto", ed, e)}
+					aEditor={aEditor} deEditor={deEditor} reglasMarkdown={REGLAS_CUADERNO} previo={(v) => <ParrafoPrevio valor={v} marcas={marcas} resaltado={resaltado} />}
+					decorar={(doc) => tramosDeNota(doc, serializarMd, { tinta: tintaDe, marcas, claseMarca, resaltado })} claveDecoracion={claveDecoracion}
+					alSeleccionar={alSeleccionar}
+					alEnfocar={(dentro, relacionado) => {
+						// Con Tab el foco pasa a la barra de este párrafo: la selección y la barra se quedan.
+						if (!dentro && !caja.current?.contains(relacionado as Node | null)) setSeleccion(null);
 					}}
-					onFocus={() => enfocar(true)}
-						onBlur={(e) => {
-							// Con Tab el foco pasa a la barra de este párrafo: la selección y la barra se quedan.
-							if (!caja.current?.contains(e.relatedTarget as Node | null)) setSeleccion(null);
-							enfocar(false);
-						}}
-					className={cn(PARRAFO, "absolute inset-0 size-full resize-none overflow-hidden border-0 bg-transparent p-0 text-transparent caret-foreground outline-none placeholder:text-muted-foreground/50")}
+					claseContenido={cn("p-0 text-foreground", VARS_PARRAFO)}
 				/>
-				<div aria-hidden="true" data-copia className={cn(PARRAFO, "pointer-events-none relative whitespace-pre-wrap break-words")}>
-					{marcas.length === 0 && !seleccion ? (
-						<>
-							{b.symbol && <><span data-simbolo={b.symbol} title={significado(b.symbol)} onMouseDown={ponerCursor} className={cn("pointer-events-auto cursor-help", tintaDe(b.symbol))}>{b.symbol}</span>{" "}</>}
-							{b.text}
-						</>
-					) : (
-						<TextoMarcado b={b} marcas={marcas} seleccion={seleccion} resaltado={resaltado} ponerCursor={ponerCursor} marcaSeleccion={marcaSeleccion} />
-					)}
-					{"​"}
-				</div>
-				{seleccion && pedir && <BarraSeleccion top={barra?.top} left={barra?.left} pedir={pedirAlTutor} personajes={personajes} alSalir={(volver) => { setSeleccion(null); if (volver) area.current?.focus(); }} />}
+				{seleccion && pedir && <BarraSeleccion top={barra?.top} left={barra?.left} pedir={pedirAlTutor} personajes={personajes} alSalir={(volver) => { setSeleccion(null); if (volver) editor.current?.view.focus(); }} />}
 			</div>
 		</div>
 	);
 }
 
-/** La copia pintada de un párrafo con frases comentadas y, si la hay, la selección que espera la barra: el texto partido
- * en trozos, el símbolo con su color y su significado, y cada frase comentada subrayada en tinta. */
-function TextoMarcado({ b, marcas, seleccion, resaltado, ponerCursor, marcaSeleccion }: {
-	b: Nota; marcas: readonly { id: string; start: number; end: number; tinta?: string }[]; seleccion: { inicio: number; fin: number } | null; resaltado: string | null;
-	ponerCursor(e: React.MouseEvent): void; marcaSeleccion: React.RefObject<HTMLSpanElement | null>;
-}) {
-	const SEL = "__seleccion";
-	const rangos = [...marcas, ...(seleccion ? [{ id: SEL, start: seleccion.inicio, end: seleccion.fin }] : [])];
-	const largo = b.symbol?.length ?? 0;
-	let primera = true;
-	return (
-		<>
-			{segmentos(textoDeNota(b), rangos, b.symbol ? [largo, largo + 1] : []).map(s => {
-				const base = b.symbol && s.inicio < largo
-					? <span data-simbolo={b.symbol} title={significado(b.symbol)} onMouseDown={ponerCursor} className={cn("pointer-events-auto cursor-help", tintaDe(b.symbol))}>{s.texto}</span>
-					: s.texto;
-				const comentarios = s.ids.filter(id => id !== SEL);
-				const elegido = s.ids.includes(SEL);
-				if (comentarios.length === 0 && !elegido) return <Fragment key={s.inicio}>{base}</Fragment>;
-				const ref = elegido && primera ? marcaSeleccion : undefined;
-				if (elegido) primera = false;
-				return (
-					<span
-						key={s.inicio} ref={ref} data-comentario={comentarios.length ? comentarios.join(" ") : undefined}
-						style={comentarios.length ? tintaDeMarca(marcas, comentarios) : undefined}
-						className={comentarios.length ? claseMarca(comentarios.includes(resaltado ?? "")) : undefined}
-					>{base}</span>
-				);
-			})}
-		</>
-	);
-}
-
-function Bloque({ bloque: b, cuaderno, ocupado, primera, cambiar, practicar, enfocar, escribir, tecla, teclaCampo, menu, marcas, resaltado, pedir, personajes }: {
-	bloque: BloqueCuaderno; cuaderno: Cuaderno; ocupado: boolean; primera: boolean; cambiar(b: BloqueCuaderno): void; practicar(): void;
-	enfocar(dentro: boolean): void; escribir(crudo: string, pos: number): void; tecla(e: React.KeyboardEvent<HTMLTextAreaElement>): void;
-	/** Las teclas de un campo de un bloque de error o de pregunta. */
-	teclaCampo(e: React.KeyboardEvent<HTMLTextAreaElement>, campo: string): void; menu?: { opcionActiva: string };
+function Bloque({ bloque: b, cuaderno, ocupado, primera, practicar, registrar, escribir, tecla, comandos, marcas, resaltado, pedir, personajes }: {
+	bloque: BloqueCuaderno; cuaderno: Cuaderno; ocupado: boolean; primera: boolean; practicar(): void; registrar: Registrar;
+	/** Lo escrito en un campo del bloque, y las teclas de ese campo (antes que las del editor; `true` las da por atendidas). */
+	escribir(campo: string, md: string, ed: Editor): void; tecla(campo: string, ed: Editor, e: KeyboardEvent): boolean;
+	comandos?: ComandoBarra[];
 	marcas: readonly { id: string; start: number; end: number; tinta?: string }[]; resaltado: string | null; pedir?(ancla: AnclaComentario, tipo: TipoComentario, persona?: string): void; personajes?: readonly Personaje[];
 }) {
-	if (b.kind === "nota") return <Parrafo nota={b} primera={primera} escribir={escribir} enfocar={enfocar} tecla={tecla} marcas={marcas} resaltado={resaltado} pedir={pedir} personajes={personajes} menu={menu} />;
+	if (b.kind === "nota") return <Parrafo nota={b} primera={primera} escribir={escribir} tecla={tecla} registrar={registrar} marcas={marcas} resaltado={resaltado} pedir={pedir} personajes={personajes} comandos={comandos} />;
+	const campo = { id: b.id, escribir, tecla, registrar };
 	if (b.kind === "error") {
 		return (
 			<Tarjeta nombre="Error" tinta="var(--lh-error)">
-				<Campo name="wrong" etiqueta="Lo que creías" texto="Lo que creía (la representación incorrecta)" valor={b.wrong} cambiar={(wrong) => cambiar({ ...b, wrong })} tecla={(e) => teclaCampo(e, "wrong")} />
-				<Campo name="cause" etiqueta="Por qué lo creías" texto="Por qué lo creía (causa probable)" valor={b.cause} cambiar={(cause) => cambiar({ ...b, cause })} tecla={(e) => teclaCampo(e, "cause")} />
-				<Campo name="fix" etiqueta="Corrección" texto="Corrección" valor={b.fix} cambiar={(fix) => cambiar({ ...b, fix })} tecla={(e) => teclaCampo(e, "fix")} />
+				<Campo {...campo} name="wrong" etiqueta="Lo que creías" texto="Lo que creía (la representación incorrecta)" valor={b.wrong} />
+				<Campo {...campo} name="cause" etiqueta="Por qué lo creías" texto="Por qué lo creía (causa probable)" valor={b.cause} />
+				<Campo {...campo} name="fix" etiqueta="Corrección" texto="Corrección" valor={b.fix} />
 			</Tarjeta>
 		);
 	}
@@ -731,8 +749,8 @@ function Bloque({ bloque: b, cuaderno, ocupado, primera, cambiar, practicar, enf
 		: !b.question.trim() || !b.answer.trim() ? "Escribe la pregunta y tu respuesta para practicarla." : null;
 	return (
 		<Tarjeta nombre="Pregunta de recuperación" tinta="var(--lh-accent)">
-			<Campo name="question" etiqueta="Pregunta" texto="Pregunta que te harás sin mirar" valor={b.question} cambiar={(question) => cambiar({ ...b, question })} tecla={(e) => teclaCampo(e, "question")} />
-			<Campo name="answer" etiqueta="Tu respuesta" texto="Tu respuesta esperada, completa y con sus condiciones" valor={b.answer} cambiar={(answer) => cambiar({ ...b, answer })} tecla={(e) => teclaCampo(e, "answer")} />
+			<Campo {...campo} name="question" etiqueta="Pregunta" texto="Pregunta que te harás sin mirar" valor={b.question} />
+			<Campo {...campo} name="answer" etiqueta="Tu respuesta" texto="Tu respuesta esperada, completa y con sus condiciones" valor={b.answer} />
 			<div className="flex items-center gap-3">
 				<Button size="sm" variant="secondary" data-recorrido disabled={ocupado || !practicable(cuaderno, b)} onClick={practicar}>Practicar</Button>
 				{motivo && <span className="text-sm text-muted-foreground">{motivo}</span>}
@@ -796,7 +814,7 @@ export function Cuadernos() {
 
 	return (
 		<div className="relative h-dvh overflow-y-auto font-prose">
-			<div className="lh-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
+			<BandaSuperior />
 			<ListaCuadernosEstudio
 				cuadernos={cuadernos}
 				unidades={vinculables.unidades}
@@ -819,7 +837,7 @@ export function Cuadernos() {
 const RETARDO_GUARDADO = 700;
 
 /** El editor conectado: guarda poco después de cada cambio, en orden, con la revisión que devolvió el último guardado. */
-export function EditorCuaderno({ id, nuevo = false }: { id: string; nuevo?: boolean }) {
+export function EditorCuaderno({ id, nuevo = false, insertar }: { id: string; nuevo?: boolean; insertar?: InsertarAlAbrir }) {
 	const router = useRouter();
 	const [cuaderno, setCuaderno] = useState<Cuaderno | null>(null);
 	/** Escuchar al tutor (ticket 12j): cada comentario o respuesta nueva se lee si David lo encendió; escribir y Escape la cortan. */
@@ -1188,7 +1206,7 @@ export function EditorCuaderno({ id, nuevo = false }: { id: string; nuevo?: bool
 	if (!cuaderno) {
 		return (
 			<div className="relative h-dvh overflow-y-auto font-prose">
-				<div className="lh-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
+				<BandaSuperior />
 				<div className="mx-auto w-full max-w-2xl px-6 pt-14">
 					<p className={cn("text-sm", falta ? "text-destructive" : "text-muted-foreground")} role={falta ? "alert" : undefined}>{falta ?? "Cargando…"}</p>
 					{falta && <Button className="mt-4" size="sm" variant="outline" onClick={() => router.push(RUTA_CUADERNOS)}>Ir a Cuadernos</Button>}
@@ -1206,6 +1224,7 @@ export function EditorCuaderno({ id, nuevo = false }: { id: string; nuevo?: bool
 				guardado={guardado}
 				ocupado={ocupado}
 				enfocarTitulo={nuevo}
+				insertar={insertar}
 				peticiones={peticiones}
 				hilos={hilos}
 				decisiones={decisiones}

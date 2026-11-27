@@ -111,7 +111,7 @@ export function DibujoMarco({ id, estado, codigo, firma, quitar, compacto = fals
 			style={{ backgroundColor: `color-mix(in oklab, ${TINTA} 8%, var(--card))`, ...(estado && "error" in estado ? { outline: "1px solid var(--lh-error)" } : {}) }}
 			className={cn("group/dibujo relative rounded-lg px-3 py-2 font-prose", compacto ? "my-2" : "my-3")}
 		>
-			<figcaption className="flex items-center gap-1.5 font-sans text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+			<figcaption className="flex items-center gap-1.5 font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">
 				<span>Dibujo</span>
 				<span aria-hidden="true">·</span>
 				<span data-firma>{firma}</span>
@@ -137,7 +137,7 @@ export function DibujoMarco({ id, estado, codigo, firma, quitar, compacto = fals
 			{estado && "error" in estado && (
 				<div data-dibujo-error className="mt-1 text-xs">
 					<p role="alert" className="whitespace-pre-wrap text-destructive">No se pudo dibujar: {estado.error}</p>
-					<pre data-dibujo-codigo className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 p-2 font-mono text-[11px] leading-4 text-muted-foreground">{codigo}</pre>
+					<pre data-dibujo-codigo className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 p-2 font-mono text-xs leading-4 text-muted-foreground">{codigo}</pre>
 				</div>
 			)}
 		</figure>

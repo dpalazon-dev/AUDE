@@ -63,7 +63,7 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 				{c.thread.map(m => (
 					<li key={m.id} data-rol={m.role} className={cn(m.role === "david" && "rounded-md bg-muted/60 px-2.5 py-1.5")}>
 						<div className="flex items-center gap-1.5">
-							<p className="font-sans text-[10px] uppercase tracking-[0.08em] text-muted-foreground">{m.role === "david" ? "Tú" : firma ?? firmaDe(c)}</p>
+							<p className="font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">{m.role === "david" ? "Tú" : firma ?? firmaDe(c)}</p>
 							{voz && m.role === "tutor" && <BotonEscuchar mensajeId={m.id} texto={m.text} firma={firma ?? firmaDe(c)} voz={voz} className="ml-auto" />}
 						</div>
 						<p className="mt-0.5 whitespace-pre-wrap">{m.text}</p>
@@ -74,7 +74,7 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 				))}
 				{espera?.pendiente && (
 					<li data-rol="david" data-pendiente="" className="rounded-md bg-muted/60 px-2.5 py-1.5 opacity-70">
-						<p className="font-sans text-[10px] uppercase tracking-[0.08em] text-muted-foreground">Tú</p>
+						<p className="font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">Tú</p>
 						<p className="mt-0.5 whitespace-pre-wrap">{espera.pendiente}</p>
 					</li>
 				)}

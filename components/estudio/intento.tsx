@@ -19,6 +19,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { llamarEstudio } from "./llamar";
 import { useAbrirConversacion } from "./abrir-conversacion";
+import { TextoConMates } from "./texto-con-mates";
+import { EditorMarkdown } from "./editor-markdown";
 import type { IntentoPublico, LecturaIntento, LecturaUnidad, Tarea, TipoFallo } from "./tipos";
 
 export const TAREA: Record<Tarea, string> = {
@@ -201,6 +203,32 @@ export interface AccionesIntento {
 	salir(): void;
 }
 
+/** Lo que admite la respuesta (plugin: `LIMITS.answer`). */
+const RESPUESTA_MAX = 20000;
+
+/** La caja de la respuesta: se escribe en Markdown y se ve ya pintado (fórmulas incluidas), sin vista previa aparte. */
+function CajaRespuesta({ borrador, ocupado, escribir }: { borrador: string; ocupado: boolean; escribir(texto: string): void }) {
+	const [pasado, setPasado] = useState(false);
+	return (
+		<>
+			<EditorMarkdown
+				id="respuesta"
+				etiqueta="Tu respuesta"
+				valor={borrador}
+				alCambiar={(md) => { setPasado(false); escribir(md); }}
+				deshabilitado={ocupado}
+				autoFocus
+				maxCaracteres={RESPUESTA_MAX}
+				alSuperarLimite={() => setPasado(true)}
+				placeholder="Escribe tu respuesta sin mirar ninguna fuente."
+				className="mt-6 min-h-[18rem] overflow-y-auto rounded-xl border border-border bg-background focus-within:ring-2 focus-within:ring-ring"
+				claseContenido="min-h-[18rem] px-4 py-3 text-foreground [--lh-prose-leading:1.6]"
+			/>
+			{pasado && <p role="alert" className="mt-1.5 text-xs text-destructive">La respuesta no puede pasar de {RESPUESTA_MAX} caracteres.</p>}
+		</>
+	);
+}
+
 /** Pasos 2 a 4: respuesta sin fuente, contraste y valoración, o el intento ya cerrado. */
 export function PantallaIntentoEstudio({ intento, borrador, guardado = null, aviso, ocupado, mensaje, error, volver = null, acciones }: {
 	intento: LecturaIntento;
@@ -231,10 +259,10 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 				<span className="rounded-md border border-border px-1.5 py-0.5 text-xs">{TAREA[a.taskKind]}</span>
 				<span>Confianza declarada: {a.confidence} %</span>
 			</div>
-			<p className="mt-4 whitespace-pre-wrap text-lg leading-relaxed">{intento.prompt}</p>
+			<TextoConMates className="mt-4 [--lh-prose-size:18px]">{intento.prompt}</TextoConMates>
 			{intento.cues.length > 0 && a.status === "open" && (
 				<ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-muted-foreground" aria-label="Pistas">
-					{intento.cues.map((c, i) => <li key={i}>{c}</li>)}
+					{intento.cues.map((c, i) => <li key={i}><TextoConMates className="[--lh-prose-size:14px] [&_p]:inline">{c}</TextoConMates></li>)}
 				</ol>
 			)}
 		</section>
@@ -255,17 +283,7 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 		return (
 			<Marco titulo={intento.titulo} paso={paso} salir={acciones.salir} salirTexto="Salir y seguir luego" ocupado={ocupado}>
 				{enunciado}
-				<textarea
-					aria-label="Tu respuesta"
-					value={borrador}
-					maxLength={20000}
-					rows={12}
-					disabled={ocupado}
-					autoFocus
-					onChange={(e) => acciones.escribir(e.target.value)}
-					placeholder="Escribe tu respuesta sin mirar ninguna fuente."
-					className="lh-input mt-6 w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-base leading-relaxed text-foreground"
-				/>
+				<CajaRespuesta borrador={borrador} ocupado={ocupado} escribir={acciones.escribir} />
 				<div className="mt-3 flex flex-wrap items-center gap-2">
 					<Button disabled={ocupado} onClick={acciones.congelar} aria-describedby="terminar-fija">Terminar y comparar</Button>
 					<Button variant="outline" disabled={ocupado || a.cueLevel >= PISTAS} onClick={acciones.pista}>Necesito una pista</Button>
@@ -290,16 +308,16 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 			{enunciado}
 			<div className="mt-8 grid gap-6 sm:grid-cols-2">
 				<section>
-					<h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Tu respuesta</h2>
-					<p className="whitespace-pre-wrap rounded-xl border border-border px-4 py-3 text-sm leading-relaxed">{a.answer || "(vacía)"}</p>
+					<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Tu respuesta</h2>
+					<div className="rounded-xl border border-border px-4 py-3">{a.answer ? <TextoConMates className="[--lh-prose-size:14px]">{a.answer}</TextoConMates> : <p className="text-sm">(vacía)</p>}</div>
 					{a.cueLevel === FUENTE_ABIERTA && <p className="mt-1.5 text-xs text-muted-foreground">Viste la referencia antes de terminar: cuenta como no recuperado.</p>}
 				</section>
 				<section>
-					<h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Referencia</h2>
-					<p className="whitespace-pre-wrap text-sm leading-relaxed">{intento.reference}</p>
+					<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Referencia</h2>
+					<TextoConMates className="[--lh-prose-size:14px]">{intento.reference ?? ""}</TextoConMates>
 					{(intento.rubric?.length ?? 0) > 0 && (
 						<ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground" aria-label="Rúbrica">
-							{intento.rubric!.map((r, i) => <li key={i}>{r}</li>)}
+							{intento.rubric!.map((r, i) => <li key={i}><TextoConMates className="[--lh-prose-size:14px] [&_p]:inline">{r}</TextoConMates></li>)}
 						</ul>
 					)}
 				</section>
@@ -307,8 +325,9 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 			{aviso && <p role="alert" className="mt-4 text-sm text-destructive">{aviso}</p>}
 			{juicio && (
 				<section className="mt-8">
-					<h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Contraste del modelo</h2>
-					<p className="text-sm leading-relaxed">{FIDELIDAD[juicio.fidelity]}{juicio.failureType && ` · fallo de ${FALLO[juicio.failureType].toLowerCase()}`}. {juicio.rationale}</p>
+					<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Contraste del modelo</h2>
+					<p className="text-sm font-medium">{FIDELIDAD[juicio.fidelity]}{juicio.failureType && ` · fallo de ${FALLO[juicio.failureType].toLowerCase()}`}.</p>
+					<TextoConMates className="mt-1 [--lh-prose-size:14px]">{juicio.rationale}</TextoConMates>
 				</section>
 			)}
 			{a.status === "frozen" ? (
@@ -336,7 +355,7 @@ function Valorar({ intento, ocupado, autoevaluar }: { intento: IntentoPublico; o
 	const aplicada = a.taskKind === "aplicada";
 	return (
 		<section className="mt-8 space-y-4" aria-label="Valoración">
-			<h2 className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Tu valoración</h2>
+			<h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Tu valoración</h2>
 			<label className="grid max-w-xs gap-1 text-xs text-muted-foreground">
 				Tipo de fallo
 				<select aria-label="Tipo de fallo" value={fallo} disabled={ocupado} onChange={(e) => setFallo(e.target.value as TipoFallo | "")}
@@ -430,7 +449,7 @@ export function PantallaPracticar({ unitId, volver: pedido, pregunta }: { unitId
 function useEscape(salir: () => void, ocupado: boolean) {
 	useEffect(() => {
 		const tecla = (e: KeyboardEvent) => {
-			const campo = e.target instanceof Element && e.target.closest("textarea, input, select");
+			const campo = e.target instanceof Element && e.target.closest("textarea, input, select, [contenteditable='true']");
 			if (e.key === "Escape" && !e.defaultPrevented && !ocupado && !campo) salir();
 		};
 		window.addEventListener("keydown", tecla);

@@ -8,9 +8,8 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { EditorCuadernoEstudio, ListaCuadernosEstudio, MenuInsertar, PropiedadesCuaderno } from "../components/estudio/editor-cuadernos.tsx";
+import { EditorCuadernoEstudio, ListaCuadernosEstudio, PropiedadesCuaderno } from "../components/estudio/editor-cuadernos.tsx";
 import { practicable, recuento, rutaCuaderno, type Cuaderno, type Simbolo } from "../components/estudio/cuadernos.ts";
-import { INSERTABLES, type Insertable } from "../components/estudio/pagina.ts";
 import { rutaPracticar, textoVolver } from "../components/estudio/intento.tsx";
 import { BarraSeleccion } from "../components/estudio/margen-cuaderno.tsx";
 
@@ -49,8 +48,8 @@ describe("ListaCuadernosEstudio", () => {
 
 	it("ofrece crear un cuaderno y exportar a Anki solo si hay preguntas", () => {
 		assert.match(lista(), /Nuevo cuaderno<\/button>/);
-		assert.match(lista(), /Exportar todas las preguntas a Anki/);
-		assert.doesNotMatch(lista({ cuadernos: [SUELTO] }), /Exportar todas las preguntas a Anki/);
+		assert.match(lista(), /Exportar preguntas a Anki/);
+		assert.doesNotMatch(lista({ cuadernos: [SUELTO] }), /Exportar preguntas a Anki/);
 	});
 
 	it("un espacio sin cuadernos dice qué hacer, y avisa mientras carga y si falla", () => {
@@ -87,8 +86,9 @@ describe("EditorCuadernoEstudio", () => {
 	it("un cuaderno nuevo muestra el título y la página vacía con una indicación discreta, con un solo hueco donde escribir", () => {
 		const html = editor({ cuaderno: SUELTO, enfocarTitulo: true });
 		assert.match(html, /placeholder="Título del cuaderno"/);
-		assert.match(html, /placeholder="Escribe aquí\. «\/» inserta un error o una pregunta\. Selecciona texto para pedirle algo al tutor\."/);
-		assert.equal((html.match(/<textarea/g) ?? []).length, 1);
+		assert.match(html, /<p class="text-muted-foreground">Escribe aquí\. «\/» abre los bloques \(formato, error, pregunta\)\. Selecciona texto para pedirle algo al tutor\.<\/p>/);
+		assert.equal((html.match(/data-campo="texto"/g) ?? []).length, 1);
+		assert.doesNotMatch(html, /<textarea/);
 		assert.match(html, /data-hueco=""/);
 		assert.doesNotMatch(html, /aria-label="Acciones del bloque"/);
 	});
@@ -96,8 +96,7 @@ describe("EditorCuadernoEstudio", () => {
 	it("cada nota es un párrafo con su símbolo coloreado y su significado al pasar el ratón, y el texto se ve sin símbolo duplicado", () => {
 		const html = editor();
 		assert.match(html, /<span data-simbolo="→" title="Relación o mecanismo"[^>]*text-\[var\(--lh-accent\)\][^>]*>→<\/span>/);
-		assert.match(html, /<textarea[^>]*name="text"[^>]*aria-label="Párrafo \(Relación o mecanismo\)"[^>]*>→ Relaja aristas en orden de distancia<\/textarea>/);
-		assert.match(html, /<div aria-hidden="true" data-copia[^>]*>.*?→<\/span> Relaja aristas en orden de distancia/);
+		assert.match(html, /<div[^>]*role="textbox"[^>]*aria-label="Párrafo \(Relación o mecanismo\)"[^>]*data-editor-markdown="ssr"[^>]*><p><span data-simbolo="→"[^>]*>→<\/span> Relaja aristas en orden de distancia<\/p><\/div>/);
 	});
 
 	it("cada familia de símbolos se pinta con su tinta, y un párrafo sin símbolo no lleva color", () => {
@@ -107,7 +106,7 @@ describe("EditorCuadernoEstudio", () => {
 		assert.match(html, /data-simbolo="X"[^>]*--lh-error/);
 		assert.match(html, /data-simbolo="Δ"[^>]*--lh-success/);
 		assert.equal((html.match(/data-simbolo=/g) ?? []).length, 3);
-		assert.match(html, /aria-label="Párrafo"[^>]*>libre<\/textarea>/);
+		assert.match(html, /aria-label="Párrafo"[^>]*><p>libre<\/p>/);
 	});
 
 	it("la cita del lector se pinta sobre su párrafo, con el localizador, y se conserva aunque el párrafo esté vacío", () => {
@@ -115,12 +114,12 @@ describe("EditorCuadernoEstudio", () => {
 		assert.match(html, /<blockquote[^>]*>Dijkstra relaja cada arista una vez\.<cite[^>]*>p\. 3<\/cite><\/blockquote>/);
 		const soloCita = editor({ cuaderno: { ...SUELTO, blocks: [{ id: "c", kind: "nota", symbol: null, text: "", locator: "p. 1", quote: "Una frase." }] } });
 		assert.match(soloCita, /<blockquote[^>]*>Una frase\.<cite[^>]*>p\. 1<\/cite><\/blockquote>/);
-		assert.match(soloCita, /<textarea[^>]*name="text"[^>]*><\/textarea>/);
+		assert.match(soloCita, /aria-label="Párrafo"[^>]*><p class="text-muted-foreground">Escribe «\/» para ver los bloques<\/p>/);
 	});
 
 	it("«Error» se pinta como bloque discreto de tres campos dentro de la página", () => {
 		const html = editor();
-		assert.match(html, /data-kind="error"[\s\S]*?>Error<\/p>[\s\S]*?Funciona con pesos negativos<\/textarea>[\s\S]*?Lo confundí con Bellman-Ford<\/textarea>[\s\S]*?Exige pesos no negativos<\/textarea>/);
+		assert.match(html, /data-kind="error"[\s\S]*?>Error<\/p>[\s\S]*?<p>Funciona con pesos negativos<\/p>[\s\S]*?<p>Lo confundí con Bellman-Ford<\/p>[\s\S]*?<p>Exige pesos no negativos<\/p>/);
 		assert.match(html, /aria-label="Lo que creía \(la representación incorrecta\)"/);
 		assert.match(html, /aria-label="Por qué lo creía \(causa probable\)"/);
 		assert.match(html, /aria-label="Corrección"/);
@@ -128,7 +127,7 @@ describe("EditorCuadernoEstudio", () => {
 
 	it("«Pregunta de recuperación» lleva pregunta, respuesta y «Practicar», que se activa como antes", () => {
 		const html = editor();
-		assert.match(html, /data-kind="recuperacion"[\s\S]*?¿Por qué falla con pesos negativos\?<\/textarea>[\s\S]*?Porque fija la distancia al extraer el vértice\.<\/textarea>/);
+		assert.match(html, /data-kind="recuperacion"[\s\S]*?<p>¿Por qué falla con pesos negativos\?<\/p>[\s\S]*?<p>Porque fija la distancia al extraer el vértice\.<\/p>/);
 		assert.match(html, /<button[^>]*>Practicar<\/button>/);
 		assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*>Practicar/);
 	});
@@ -190,25 +189,21 @@ describe("PropiedadesCuaderno", () => {
 	});
 });
 
-describe("MenuInsertar", () => {
-	const menu = (opciones: readonly Insertable[] = INSERTABLES, seleccion = 0) => renderToStaticMarkup(
-		<MenuInsertar opciones={opciones} seleccion={seleccion} elegir={nada} />,
-	);
-
-	it("ofrece «Error» y «Pregunta de recuperación», con la elegida marcada", () => {
-		const html = menu();
-		assert.match(html, /id="menu-insertar" role="listbox" aria-label="Insertar"/);
-		assert.match(html, /id="menu-insertar-error" type="button" role="option" tabindex="-1" aria-selected="true" data-insertar="error"[^>]*><span>Error<\/span>/);
-		assert.match(html, /role="option" tabindex="-1" aria-selected="false" data-insertar="recuperacion"[^>]*><span>Pregunta de recuperación<\/span>/);
-		assert.match(menu(INSERTABLES, 1), /aria-selected="true" data-insertar="recuperacion"/);
+describe("el menú «/»", () => {
+	it("es el de TipTap (en el propio editor, con el formato y los bloques de la página): el menú propio de antes ya no se pinta", () => {
+		const html = editor();
+		assert.doesNotMatch(html, /menu-insertar|data-insertar|aria-label="Insertar"/);
+		// Cada párrafo y cada campo anuncian que tienen menú de bloques.
+		assert.match(html, /role="textbox"[^>]*aria-label="Párrafo[^"]*"/);
 	});
-
 });
 
 describe("rutas y recuento", () => {
 	it("el editor tiene su ruta; recién creado, la marca para nombrarlo", () => {
 		assert.equal(rutaCuaderno("nb1"), "/cuadernos/nb1");
 		assert.equal(rutaCuaderno("nb1", { nuevo: true }), "/cuadernos/nb1?nuevo=1");
+		assert.equal(rutaCuaderno("nb1", { insertar: "nota" }), "/cuadernos/nb1?insertar=nota");
+		assert.equal(rutaCuaderno("nb1", { insertar: "pregunta" }), "/cuadernos/nb1?insertar=pregunta");
 	});
 
 	it("practicar una pregunta pasa por la pantalla de intento y vuelve al cuaderno", () => {
@@ -274,7 +269,7 @@ describe("el margen del cuaderno (ticket 12b)", () => {
 	it("el texto de David no cambia por un comentario: el párrafo sigue siendo el suyo, completo", () => {
 		const sin = editor({ cuaderno: PAGINA });
 		const con = conComentarios([comentario("c1", anclaDe("n1", NOTA, "vector denso")), comentario("c2", anclaDe("n2", "? ¿Por qué no basta el one-hot?", "one-hot"), { kind: "explicacion" })]);
-		const campos = (html: string) => [...html.matchAll(/<textarea[^>]*>([^<]*)<\/textarea>/g)].map(m => m[1]);
+		const campos = (html: string) => [...html.matchAll(/data-editor-markdown="ssr"[^>]*>(.*?)<\/div>/g)].map(m => m[1]!.replace(/<[^>]+>/g, ""));
 		assert.deepEqual(campos(con), campos(sin));
 		assert.ok(campos(con).includes(NOTA));
 		assert.match(con, /<span>Explicación<\/span>/);
@@ -362,9 +357,9 @@ describe("los hilos del margen (ticket 12c)", () => {
 	});
 
 	it("el hilo abierto no cambia el texto de David: el párrafo es el mismo con y sin hilo", () => {
-		const parrafo = (html: string) => html.match(/<textarea[^>]*name="text"[^>]*>[^<]*<\/textarea>/)![0];
+		const parrafo = (html: string) => html.match(/data-editor-markdown="ssr"[^>]*>(.*?)<\/div>/)![1]!.replace(/<[^>]+>/g, "");
 		assert.equal(parrafo(vista(con(), ABIERTO)), parrafo(vista(PAGINA)));
-		assert.match(parrafo(vista(con(), ABIERTO)), new RegExp(`>${NOTA}</textarea>`));
+		assert.equal(parrafo(vista(con(), ABIERTO)), `${NOTA}`);
 	});
 
 	it("mientras el tutor piensa se ve lo que David acaba de decir y «Pensando…»; si falla, el motivo y «Reintentar»", () => {

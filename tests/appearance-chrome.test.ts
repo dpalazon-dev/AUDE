@@ -46,12 +46,12 @@ it("selected custom files resolve before a renderer; missing or malformed files 
 
 it("absent and corrupt records fall back; renderer reports are normalized", () => {
 	// HarnessAcademico: la vuelta atrás es el tema de fábrica, Limpio.
-	assert.deepEqual(readAppearance(data), { mode: "light", background: "#f7f7f9" });
+	assert.deepEqual(readAppearance(data), { mode: "light", background: "#ffffff" });
 	fs.writeFileSync(path.join(data, "settings.json"), "{");
-	assert.deepEqual(readAppearance(data), { mode: "light", background: "#f7f7f9" });
+	assert.deepEqual(readAppearance(data), { mode: "light", background: "#ffffff" });
 	for (const theme of [null, [], {}, { toString: null }, 123, true]) {
 		record({ theme });
-		assert.deepEqual(readAppearance(data), { mode: "light", background: "#f7f7f9" });
+		assert.deepEqual(readAppearance(data), { mode: "light", background: "#ffffff" });
 	}
 	assert.deepEqual(normalizeAppearance({ mode: "light", background: "#fff" }), { mode: "light", background: "#fff" });
 	assert.deepEqual(normalizeAppearance({ mode: "system", background: "white" }), { mode: "dark", background: null });

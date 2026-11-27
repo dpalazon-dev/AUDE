@@ -560,7 +560,7 @@ export const FACTORY_SETTINGS: FactorySettings = {
 		background: null, // null = the active theme's background
 		colors: {}, // no overrides: every color is the theme's
 		fontFamily: null, // Atkinson Hyperlegible Next (HarnessAcademico)
-		proseFontSize: 17, // HarnessAcademico: 17 px (chat estilo assistant-ui, variante B de David)
+		proseFontSize: 15, // HarnessAcademico: 15 px (27-nov-2026: 17 se veía grande junto a la interfaz de 14 px)
 		codeLigatures: false,
 		sessionNameSerif: true,
 		titleFont: null, // Computer Modern (or the reading font, toggle off)

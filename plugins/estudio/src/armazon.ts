@@ -42,6 +42,8 @@ export interface IntentoUnidad { id: string; fecha: string; tarea: TaskKind; est
 export interface ConversacionUnidad {
   id: string;
   title: string;
+  /** Cuándo se abrió la sesión: la fecha que enseña la lista. */
+  createdAt: string;
   updatedAt: string;
   resumen: { tema: string; abierto: string[]; siguiente: string } | null;
   /** El resumen es anterior a los últimos mensajes. */
@@ -263,7 +265,7 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
       proximoRepaso,
       conversaciones: completa
         ? options.conversaciones(filter).filter(c => c.links.some(l => l.kind === 'unidad' && l.id === unit.id)).map(c => ({
-          id: c.id, title: c.title, updatedAt: c.updatedAt,
+          id: c.id, title: c.title, createdAt: c.createdAt, updatedAt: c.updatedAt,
           resumen: c.summary && { tema: c.summary.tema, abierto: c.summary.abierto, siguiente: c.summary.siguiente },
           resumenAntiguo: c.summaryStale, resumenError: c.summaryError,
         }))

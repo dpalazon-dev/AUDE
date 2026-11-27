@@ -11,19 +11,33 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SidebarProvider } from "../components/ui/sidebar.tsx";
-import { BarraLateralEstudio, RUTA_PROGRESO, type DatosBarraLateral } from "../components/estudio/barra-lateral.tsx";
-import { recordarPlegadas, seccionesPlegadas } from "../components/estudio/secciones.ts";
-import { fechaCorta, fechaDeHoy, InicioEstudio, mejorRacha } from "../components/estudio/inicio.tsx";
-import { agruparPorFecha } from "../components/estudio/conversaciones.ts";
+import { BarraLateralEstudio, MAXIMO_TEMAS_ARBOL, RUTA_PROGRESO, temasDelArbol, type DatosBarraLateral } from "../components/estudio/barra-lateral.tsx";
+import { planesDesplegados, recordarPlanesDesplegados, recordarPlegadas, seccionesPlegadas } from "../components/estudio/secciones.ts";
+import { InicioEstudio } from "../components/estudio/inicio.tsx";
 import { ActivitySection } from "../components/activity-dock.tsx";
-import type { LecturaInicio } from "../components/estudio/tipos.ts";
+import type { ElementoPlan, LecturaInicio, LecturaPlanes } from "../components/estudio/tipos.ts";
 
 const AHORA = new Date("2026-11-12T18:00:00");
 const nada = () => {};
 const acciones = {
-	elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, archivarEspacio: nada, recuperarEspacio: nada, traerSinEspacio: nada, crearPlan: nada,
-	abrirAjustes: nada, navegar: nada, abrirPaleta: nada,
-	renombrarConversacion: nada, exportarConversacion: nada, resumirConversacion: nada, borrarConversacion: nada, alternarSeccion: nada, abrirPorDecidir: nada, cambiarFiltros: nada,
+	elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, archivarEspacio: nada, recuperarEspacio: nada, traerSinEspacio: nada,
+	abrirAjustes: nada, navegar: nada, abrirPaleta: nada, alternarSeccion: nada, abrirPorDecidir: nada, alternarPlan: nada,
+};
+const ciclo = { orientar: "hecho", exponer: "pendiente", reconstruir: "vacio", mantener: "vacio" } as const;
+/** Un tema de un plan; con `unidad`, ya trabajado en esa unidad. */
+const tema = (id: string, titulo: string, unidad: string | null = null): ElementoPlan =>
+	({ id: `e-${id}`, tipo: "tema", titulo, hecho: false, fecha: null, unidad: unidad ? { id: unidad, titulo, estado: "activa", ciclo } : null });
+const PLANES: LecturaPlanes = {
+	planes: [
+		{ id: "p1", revision: 2, objetivo: "Dominar grafos", estado: "activo", origen: "manual", hechos: 1, total: 8, cambios: [], elementos: [
+			tema("1", "Recorridos", "u1"), tema("2", "Caminos mínimos", "u2"), tema("3", "Árboles", "u3"), tema("4", "Flujos"),
+			tema("5", "Emparejamientos", "u5"), tema("6", "Planaridad", "u6"),
+			{ id: "t1", tipo: "tarea", titulo: "Leer el Cormen", hecho: true, fecha: null, unidad: null },
+			{ id: "h1", tipo: "hito", titulo: "Parcial", hecho: false, fecha: "2027-01-20", unidad: null },
+		] },
+		{ id: "p2", revision: 1, objetivo: "Probabilidad", estado: "propuesto", origen: "tutor", hechos: 0, total: 1, cambios: [], elementos: [tema("k1", "Kolmogórov")] },
+	],
+	sinPlan: [{ id: "u9", titulo: "Flujo máximo", propuesta: true, ciclo }],
 };
 
 function barra(datos: Partial<DatosBarraLateral> = {}, abierta = true) {
@@ -34,24 +48,8 @@ function barra(datos: Partial<DatosBarraLateral> = {}, abierta = true) {
 					{ id: "a1", name: "Grafos", archived: false },
 					{ id: "a2", name: "Viejo", archived: true },
 				], activeAreaId: "a1" }}
-				conversaciones={[
-					{ id: "c1", title: "Qué es un grafo", updatedAt: "2026-11-12T10:00:00", origen: "libre", unidad: null, plan: null },
-					{ id: "c2", title: "Caminos mínimos", updatedAt: "2026-11-11T10:00:00", origen: "libre", unidad: null, plan: null },
-				]}
-				planes={{ planes: [
-					{ id: "p1", revision: 2, objetivo: "Dominar grafos", estado: "activo", origen: "manual", hechos: 1, total: 3, cambios: [], elementos: [
-						{ id: "e1", tipo: "tema", titulo: "Recorridos", hecho: false, fecha: null, unidad: { id: "u1", titulo: "Recorridos", estado: "activa", ciclo: { orientar: "hecho", exponer: "pendiente", reconstruir: "vacio", mantener: "vacio" } } },
-						{ id: "e2", tipo: "tarea", titulo: "Leer el Cormen", hecho: true, fecha: null, unidad: null },
-						{ id: "e3", tipo: "hito", titulo: "Parcial", hecho: false, fecha: "2027-01-20", unidad: null },
-					] },
-					{ id: "p2", revision: 1, objetivo: "Planaridad", estado: "propuesto", origen: "tutor", hechos: 0, total: 1, cambios: [], elementos: [
-						{ id: "k1", tipo: "tema", titulo: "Kuratowski", hecho: false, fecha: null, unidad: null },
-					] },
-				], sinPlan: [
-					{ id: "u2", titulo: "Flujo máximo", propuesta: true, ciclo: { orientar: "pendiente", exponer: "vacio", reconstruir: "vacio", mantener: "vacio" } },
-				] }}
+				planes={PLANES}
 				ruta="/"
-				ahora={AHORA}
 				acciones={acciones}
 				{...datos}
 			/>
@@ -59,63 +57,86 @@ function barra(datos: Partial<DatosBarraLateral> = {}, abierta = true) {
 	);
 }
 
-describe("agruparPorFecha", () => {
-	it("agrupa en Hoy, Ayer, Últimos 7 días y Antes, de la más reciente a la más antigua", () => {
-		const grupos = agruparPorFecha([
-			{ id: "viejo", title: "v", updatedAt: "2026-10-01T09:00:00", origen: "libre", unidad: null, plan: null },
-			{ id: "hoy-temprano", title: "h1", updatedAt: "2026-11-12T08:00:00", origen: "libre", unidad: null, plan: null },
-			{ id: "ayer", title: "a", updatedAt: "2026-11-11T23:30:00", origen: "libre", unidad: null, plan: null },
-			{ id: "hoy-tarde", title: "h2", updatedAt: "2026-11-12T17:00:00", origen: "libre", unidad: null, plan: null },
-			{ id: "semana", title: "s", updatedAt: "2026-11-07T12:00:00", origen: "libre", unidad: null, plan: null },
-		], AHORA);
-		assert.deepEqual(grupos.map(g => [g.etiqueta, g.conversaciones.map(c => c.id)]), [
-			["Hoy", ["hoy-tarde", "hoy-temprano"]],
-			["Ayer", ["ayer"]],
-			["Últimos 7 días", ["semana"]],
-			["Antes", ["viejo"]],
-		]);
-	});
-
-	it("omite los grupos vacíos", () => {
-		const grupos = agruparPorFecha([{ id: "x", title: "x", updatedAt: "2026-11-12T08:00:00", origen: "libre", unidad: null, plan: null }], AHORA);
-		assert.deepEqual(grupos.map(g => g.etiqueta), ["Hoy"]);
-	});
-});
+/** La etiqueta de apertura del botón con ese data-testid. */
+const boton = (html: string, testid: string) => html.match(new RegExp(`<button[^>]*data-testid="${testid}"[^>]*>`))?.[0] ?? "";
+/** El botón con ese texto está marcado como activo. */
+const activo = (html: string, texto: string) => new RegExp(`data-active="true"[^>]*>(?:(?!<\\/button>)[\\s\\S])*${texto}`).test(html);
 
 describe("BarraLateralEstudio", () => {
-	it("muestra el espacio activo como menú, Inicio, las conversaciones por fecha, Progreso y Ajustes", () => {
+	it("la cabecera lleva el espacio activo como menú, con su inicial y su nombre, y la campana de «Por decidir»", () => {
 		const html = barra();
-		assert.match(html, /data-testid="menu-espacio"/);
-		assert.match(html, /Grafos/);
-		assert.match(html, /Inicio/);
-		assert.match(html, /Conversaciones/);
-		assert.match(html, /Hoy/);
-		assert.match(html, /Qué es un grafo/);
-		assert.match(html, /Ayer/);
-		assert.match(html, /Caminos mínimos/);
-		assert.match(html, /Progreso/);
-		assert.match(html, /Ajustes/);
+		assert.match(html, /<button[^>]*data-testid="menu-espacio"[^>]*>[\s\S]*?>G<\/span><span[^>]*>Grafos<\/span><svg[^>]*lucide-chevron-down/);
+		assert.match(boton(html, "menu-espacio"), /\btext-base\b/);
+		assert.match(boton(html, "menu-espacio"), /font-semibold/);
+		assert.match(html, /data-testid="campana"/);
+		assert.match(html, /lucide-bell/);
+		// La inicial va en un cuadrado redondeado de 32 px.
+		assert.match(html, /size-8[^"]*rounded-\[10px\][^"]*bg-primary[^"]*text-primary-foreground[^"]*">G</);
 	});
 
-	it("cada conversación lleva su botón de «más» para el menú (ticket 12)", () => {
-		const html = barra();
-		assert.match(html, /aria-label="Más acciones de «Qué es un grafo»"/);
-		assert.match(html, /aria-label="Más acciones de «Caminos mínimos»"/);
-		assert.equal(html.match(/data-testid="conversacion-mas"/g)?.length, 2);
-		// El menú solo existe abierto: cerrado no se pinta.
-		assert.doesNotMatch(html, /data-testid="menu-conversacion"/);
+	it("con «Todos» activo lo dice en la cabecera, y mientras cargan los espacios, «Estudio»", () => {
+		assert.match(barra({ espacios: { areas: [{ id: "a1", name: "Grafos", archived: false }], activeAreaId: null } }), /Todos los espacios/);
+		assert.match(barra({ espacios: null }), />Estudio</);
 	});
 
-	it("la actividad en segundo plano va abajo, encima de Progreso y Ajustes, y se oculta con la barra plegada (ticket 12)", () => {
+	it("lleva botón de plegar junto a la campana (también ⌘B o el asa del borde), y plegada sigue a iconos", () => {
+		assert.match(barra(), /data-testid="campana"[\s\S]*?data-sidebar="trigger"[^>]*aria-label="Plegar o desplegar la barra lateral"|data-testid="campana"[\s\S]*?aria-label="Plegar o desplegar la barra lateral"[^>]*data-sidebar="trigger"/);
+		assert.match(barra({}, false), /data-collapsible="icon"/);
+	});
+
+	it("el buscador abre la paleta: lupa, «Buscar...» y el atajo, con borde y radio de 10 px", () => {
+		const html = barra({ atajoPaleta: "Ctrl+K" });
+		const b = boton(html, "abrir-paleta");
+		assert.match(b, /rounded-\[10px\]/);
+		assert.match(b, /border/);
+		assert.match(html, /data-testid="abrir-paleta"[^>]*>[\s\S]*?lucide-search[\s\S]*?>Buscar\.\.\.<\/span><kbd[^>]*>Ctrl\+K<\/kbd>/);
+		assert.match(barra({ atajoPaleta: "⌘K" }), /<kbd[^>]*>⌘K<\/kbd>/);
+	});
+
+	it("la navegación va en orden: Inicio, Planes con su árbol, Biblioteca, Cuadernos, Conversaciones, Progreso; después Favoritos y, abajo, Ajustes", () => {
 		const html = barra();
+		const orden = [
+			'data-testid="inicio"', 'data-testid="planes"', 'data-testid="arbol-planes"', 'data-testid="biblioteca"', 'data-testid="cuadernos"',
+			'data-testid="conversaciones-nav"', 'data-testid="progreso"', 'data-seccion="favoritos"', 'data-testid="settings-entry"',
+		].map(m => html.indexOf(m));
+		assert.ok(orden.every(n => n > 0), "todas las entradas están");
+		assert.deepEqual(orden, [...orden].sort((a, b) => a - b), "orden de la barra");
+		for (const [testid, icono] of [["inicio", "house"], ["planes", "layers"], ["biblioteca", "library-big"], ["cuadernos", "calendar"], ["conversaciones-nav", "message-circle"], ["progreso", "chart-line"], ["settings-entry", "settings"]]) {
+			assert.match(html, new RegExp(`data-testid="${testid}"[^>]*>(?:(?!</button>)[\\s\\S])*?lucide-${icono}`), testid);
+		}
+		assert.doesNotMatch(html, /data-seccion="plan"|data-seccion="conversaciones"|data-seccion="materiales"|>Materiales</);
+		const pie = html.slice(html.indexOf('data-slot="sidebar-footer"'));
+		assert.doesNotMatch(pie, /Progreso/);
+		assert.match(pie, /Ajustes/);
+	});
+
+	it("las filas de navegación son las de la referencia (32 px, texto de 14 px, iconos de 16 px) y el activo, un fondo gris redondeado", () => {
+		const html = barra();
+		for (const testid of ["inicio", "planes", "biblioteca", "cuadernos", "conversaciones-nav", "progreso", "settings-entry"]) {
+			const b = boton(html, testid);
+			assert.match(b, /\bh-8\b/, testid);
+			assert.match(b, /\btext-base\b/, testid);
+			assert.match(b, /\[&amp;&gt;svg\]:size-4\b/, testid);
+			assert.match(b, /\brounded-md\b/, testid);
+			assert.match(b, /data-\[active=true\]:bg-foreground\/\[0\.06\]/, testid);
+		}
+	});
+
+	it("ya no lista conversaciones, ni «Por decidir» como fila, ni el «+» de planes, ni las unidades sin plan", () => {
+		const html = barra({ porDecidir: 3 });
+		assert.doesNotMatch(html, /data-testid="conversacion"|data-testid="por-decidir"|nuevo-plan-barra|Más acciones de «/);
+		assert.doesNotMatch(html, /Unidades sin plan|Flujo máximo/);
+	});
+
+	it("la actividad en segundo plano solo aparece mientras hay procesos, encima de Ajustes, y se oculta con la barra plegada", () => {
+		assert.doesNotMatch(barra(), /data-testid="activity-section"/);
+		const feed = { jobs: [], pluginWorkers: [], extractions: [{ id: "x1", chatId: "c1", title: "Qué es un grafo", phase: "extracting", startedAt: Date.now() - 5000 }] };
+		const html = barra({ actividad: feed });
 		const actividad = html.indexOf('data-testid="activity-section"');
-		assert.ok(actividad > 0, "la sección del núcleo está en la barra");
-		assert.ok(actividad > html.indexOf("Conversaciones") && actividad < html.indexOf("Progreso"), "entre las conversaciones y Progreso");
-		assert.ok(html.indexOf("Progreso") < html.indexOf("Ajustes"));
-		// Vacía, solo su cabecera; plegada a iconos, su contenedor se oculta.
-		assert.match(html, /<div class="-mx-2 group-data-\[collapsible=icon\]:hidden"><section data-testid="activity-section"/);
-		assert.doesNotMatch(html, /data-testid="activity-blob-/);
-		assert.match(barra({}, false), /group-data-\[collapsible=icon\]:hidden"><section data-testid="activity-section"/);
+		assert.ok(actividad > html.indexOf('data-testid="progreso"') && actividad < html.indexOf('data-testid="settings-entry"'), "entre la navegación y Ajustes");
+		assert.match(html, /<div class="-mx-5 group-data-\[collapsible=icon\]:hidden"><section data-testid="activity-section"/);
+		assert.match(html, /data-testid="activity-blob-extraction"/);
+		assert.match(barra({ actividad: feed }, false), /group-data-\[collapsible=icon\]:hidden"><section data-testid="activity-section"/);
 	});
 
 	it("la actividad se llena con los procesos en marcha", () => {
@@ -129,19 +150,6 @@ describe("BarraLateralEstudio", () => {
 		assert.match(html, /Qué es un grafo/);
 	});
 
-	it("con «Todos» activo lo dice en la cabecera", () => {
-		const html = barra({ espacios: { areas: [{ id: "a1", name: "Grafos", archived: false }], activeAreaId: null } });
-		assert.match(html, /Todos los espacios/);
-	});
-
-	it("sin conversaciones en el espacio lo dice", () => {
-		assert.match(barra({ conversaciones: [] }), /Aún no hay conversaciones en este espacio/);
-	});
-
-	it("marca la conversación abierta", () => {
-		assert.match(barra({ ruta: "/chat/c2" }), /data-active="true"[^>]*>[\s\S]*?Caminos mínimos/);
-	});
-
 	it("no ofrece las puertas del núcleo: ni grafo, ni enseñar ni practicar", () => {
 		const html = barra();
 		for (const fuera of ["new-session-practice", "Practice", "Teaching", "session-kind-filter", "Graph", "Chains"]) {
@@ -149,148 +157,205 @@ describe("BarraLateralEstudio", () => {
 		}
 	});
 
-	it("se pliega a iconos y ofrece el botón para hacerlo", () => {
-		assert.match(barra({}, false), /data-collapsible="icon"/);
-		assert.match(barra(), /data-sidebar="trigger"/);
-	});
-
-	it("pinta cada plan con su objetivo, su progreso y, desplegados, sus temas, tareas e hitos; el tema con unidad lleva su ciclo", () => {
-		const html = barra();
-		assert.match(html, />Planes</);
-		assert.match(html, /Dominar grafos[\s\S]*1\/3[\s\S]*Recorridos[\s\S]*Leer el Cormen[\s\S]*Parcial[\s\S]*20 de enero de 2027/);
-		assert.match(html, /Planaridad[\s\S]*propuesto[\s\S]*Kuratowski/);
-		assert.match(html, /aria-label="Orientar: Hecho, Exponer y capturar: Pendiente, Reconstruir y contrastar: Sin empezar, Mantener y usar: Sin empezar"/);
-		assert.match(html, /line-through[^>]*>Leer el Cormen</, "una tarea hecha se tacha");
-		assert.match(html, /aria-expanded="true" aria-label="Plegar «Dominar grafos»"/);
-		assert.equal(html.match(/data-ciclo="barra"/g)?.length, 1, "solo el tema con unidad; la propuesta sin plan, no");
-	});
-
-	it("lista aparte las unidades sin plan, marcando las propuestas", () => {
-		const html = barra();
-		assert.match(html, /Unidades sin plan[\s\S]*Flujo máximo[\s\S]*?propuesta/);
+	it("«Planes» lleva a /planes y se marca ahí; «Inicio», «Conversaciones» y «Progreso» también se marcan en su ruta", () => {
+		assert.equal(activo(barra(), "Planes"), false);
+		assert.ok(activo(barra({ ruta: "/planes" }), "Planes"));
+		assert.ok(activo(barra({ ruta: "/" }), "Inicio"));
+		assert.equal(activo(barra({ ruta: "/planes" }), "Inicio"), false);
+		for (const ruta of ["/conversaciones", "/chat/c2"]) assert.ok(activo(barra({ ruta }), "Conversaciones"), ruta);
+		assert.equal(activo(barra(), "Conversaciones"), false);
+		assert.equal(RUTA_PROGRESO, "/progreso");
+		assert.equal(activo(barra(), "Progreso"), false);
+		assert.ok(activo(barra({ ruta: "/progreso" }), "Progreso"));
 	});
 
 	it("lleva a Biblioteca y la marca también con el lector abierto (ticket 05)", () => {
 		assert.match(barra(), />Biblioteca</);
-		assert.doesNotMatch(barra(), /data-active="true"[^>]*>(?:(?!<\/button>)[\s\S])*Biblioteca/);
-		for (const ruta of ["/biblioteca", "/biblioteca/d1?unidad=u1"]) {
-			assert.match(barra({ ruta }), /data-active="true"[^>]*>(?:(?!<\/button>)[\s\S])*Biblioteca/);
-		}
+		assert.equal(activo(barra(), "Biblioteca"), false);
+		for (const ruta of ["/biblioteca", "/biblioteca/d1?unidad=u1"]) assert.ok(activo(barra({ ruta }), "Biblioteca"), ruta);
 	});
 
 	it("lleva a Cuadernos y la marca también con un cuaderno abierto (ticket 09)", () => {
 		assert.match(barra(), />Cuadernos</);
-		assert.doesNotMatch(barra(), /data-active="true"[^>]*>(?:(?!<\/button>)[\s\S])*Cuadernos/);
-		for (const ruta of ["/cuadernos", "/cuadernos/nb1?nuevo=1"]) {
-			assert.match(barra({ ruta }), /data-active="true"[^>]*>(?:(?!<\/button>)[\s\S])*Cuadernos/);
-		}
+		assert.equal(activo(barra(), "Cuadernos"), false);
+		for (const ruta of ["/cuadernos", "/cuadernos/nb1?nuevo=1"]) assert.ok(activo(barra({ ruta }), "Cuadernos"), ruta);
 	});
 
-	it("Progreso es la página del armazón, no la vista antigua de Estudio (ticket 10)", () => {
-		assert.equal(RUTA_PROGRESO, "/progreso");
-		assert.doesNotMatch(barra(), /data-active="true"[^>]*>(?:(?!<\/button>)[\s\S])*Progreso/);
-		assert.match(barra({ ruta: "/progreso" }), /data-active="true"[^>]*>(?:(?!<\/button>)[\s\S])*Progreso/);
-	});
-
-	it("marca la unidad abierta", () => {
-		assert.match(barra({ ruta: "/unidad/u1" }), /data-active="true"[^>]*>[\s\S]*?Recorridos/);
-	});
-
-	it("un espacio sin plan dice qué hacer a continuación", () => {
-		const html = barra({ planes: { planes: [], sinPlan: [] } });
-		assert.match(html, /Este espacio aún no tiene plan/);
-		assert.match(html, /Inicio/);
-	});
-
-	it("el «+» de la sección abre el campo del objetivo de un plan nuevo", () => {
-		assert.match(barra(), /<button[^>]*aria-label="Nuevo plan"[^>]*data-testid="nuevo-plan-barra"/);
-	});
-
-	it("el objetivo de un plan lleva a su página", () => {
-		assert.match(barra({ ruta: "/plan/p1" }), /data-active="true"[^>]*>[\s\S]*?Dominar grafos/);
-	});
-
-	it("usa la letra de lectura", () => {
-		assert.match(barra(), /font-prose/);
+	it("usa la letra de lectura, el fondo de la barra y un borde derecho fino", () => {
+		const html = barra();
+		assert.match(html, /font-prose/);
+		assert.match(html, /border-r border-sidebar-border/);
+		assert.match(html, /data-slot=sidebar-inner\]\]:bg-\[color-mix\(in_oklab,var\(--foreground\)_2\.5%,var\(--background\)\)\]/);
 	});
 });
 
-describe("BarraLateralEstudio: jerarquía (ticket 01 de la segunda ronda)", () => {
-	/** La etiqueta de apertura de la cabecera de una sección. */
-	const cabecera = (html: string, seccion: string) => html.match(new RegExp(`<button[^>]*data-seccion="${seccion}"[^>]*>`))?.[0] ?? "";
-	/** La etiqueta de apertura del contenedor de los elementos de una sección. */
-	const contenedor = (html: string, seccion: string) => html.match(new RegExp(`<div[^>]*data-elementos="${seccion}"[^>]*>`))?.[0] ?? "";
+describe("BarraLateralEstudio: árbol de planes", () => {
+	/** El `li` de un plan del árbol, hasta el siguiente plan o el final del árbol. */
+	const plan = (html: string, id: string) => html.match(new RegExp(`<li[^>]*data-plan="${id}"[\\s\\S]*?(?=<li[^>]*data-plan=|</ul></li></ul>|$)`))?.[0] ?? "";
 
-	it("Planes, Materiales y Conversaciones son cabeceras: botón en negrita al tamaño del cuerpo, con chevrón", () => {
+	it("bajo «Planes», cada plan es un subelemento plegable: el primero (el más reciente) desplegado y el resto plegados", () => {
 		const html = barra();
-		for (const [seccion, titulo] of [["plan", "Planes"], ["materiales", "Materiales"], ["conversaciones", "Conversaciones"]] as const) {
-			const etiqueta = cabecera(html, seccion);
-			assert.ok(etiqueta, `cabecera de ${titulo}`);
-			assert.match(etiqueta, /type="button"/);
-			assert.match(etiqueta, /aria-expanded="true"/);
-			assert.match(etiqueta, /\bfont-bold\b/);
-			assert.match(etiqueta, /\btext-sm\b/);
-			assert.match(html, new RegExp(`data-seccion="${seccion}"[^>]*><svg[^>]*lucide-chevron-right[\\s\\S]*?</svg>${titulo}</button>`));
-		}
+		const p1 = plan(html, "p1");
+		const p2 = plan(html, "p2");
+		assert.match(p1, /aria-expanded="true"/);
+		assert.match(p1, /aria-controls="arbol-p1"/);
+		assert.match(p2, /aria-expanded="false"/);
+		assert.match(p1, /aria-label="Plegar los temas de «Dominar grafos»"/);
+		assert.match(p2, /aria-label="Desplegar los temas de «Probabilidad»"/);
+		assert.match(p1, /lucide-chevron-down/);
+		assert.match(p2, /-rotate-90/);
+		assert.doesNotMatch(p2, /Kolmogórov/, "un plan plegado no pinta sus temas");
+		assert.match(p2, /italic/, "el plan propuesto va en cursiva");
 	});
 
-	it("sus elementos van a 11,5 px, un punto menos que el cuerpo de la barra (12,5 px), y con sangría, que desaparece plegada la barra a iconos", () => {
+	it("el plan abre su página al pulsar su título (y se marca ahí); el chevrón es lo que pliega", () => {
+		const html = barra({ ruta: "/plan/p1" });
+		assert.ok(activo(html, "Dominar grafos"));
+		assert.match(plan(html, "p1"), /aria-current="page"/);
+		assert.match(plan(html, "p1"), /data-testid="plan-arbol-alternar"/);
+	});
+
+	it("muestra los temas en orden con icono de documento de 14 px, no las tareas ni los hitos", () => {
+		const p1 = plan(barra(), "p1");
+		assert.deepEqual([...p1.matchAll(/data-tema="([^"]+)"/g)].map(m => m[1]), ["e-1", "e-2", "e-3", "e-4"]);
+		assert.match(p1, /Recorridos[\s\S]*Caminos mínimos[\s\S]*Árboles[\s\S]*Flujos/);
+		assert.doesNotMatch(p1, /Leer el Cormen|Parcial/);
+		assert.equal(p1.match(/lucide-file-text/g)?.length, MAXIMO_TEMAS_ARBOL);
+		assert.match(p1, /\[&amp;&gt;svg\]:size-3\.5/);
+		assert.match(p1, /\bh-8\b/);
+	});
+
+	it("con más de cuatro temas, «Ver todo» lleva a la página del plan; con cuatro o menos, no aparece", () => {
 		const html = barra();
-		for (const [seccion, elemento] of [["plan", "Recorridos"], ["materiales", "Biblioteca"], ["conversaciones", "Qué es un grafo"]] as const) {
-			const elementos = contenedor(html, seccion);
-			assert.match(elementos, /\bpl-3\b/, seccion);
-			assert.match(elementos, /group-data-\[collapsible=icon\]:pl-0/, seccion);
-			assert.match(elementos, /\[&amp;_\[data-sidebar=menu-button\]\]:text-\[11\.5px\]/, seccion);
-			assert.ok(html.indexOf(elementos) < html.indexOf(elemento), `${elemento} dentro de ${seccion}`);
-		}
+		assert.match(plan(html, "p1"), /data-testid="ver-todo"[^>]*>(?:(?!<\/button>)[\s\S])*lucide-ellipsis[\s\S]*?>Ver todo</);
+		const corto = barra({ planes: { planes: [{ ...PLANES.planes[0]!, elementos: PLANES.planes[0]!.elementos.slice(0, 4) }], sinPlan: [] } });
+		assert.doesNotMatch(corto, /Ver todo/);
+		assert.equal(temasDelArbol(PLANES.planes[0]!, "/").masTemas, true);
 	});
 
-	it("una sección plegada oculta sus elementos y la cabecera lo dice; las demás siguen desplegadas", () => {
-		const html = barra({ plegadas: ["plan"] });
-		assert.match(cabecera(html, "plan"), /aria-expanded="false"/);
-		assert.match(cabecera(html, "materiales"), /aria-expanded="true"/);
-		assert.match(cabecera(html, "conversaciones"), /aria-expanded="true"/);
-		const elementos = (seccion: string) => contenedor(html, seccion);
-		assert.match(elementos("plan"), /(?<![:\w-])hidden\b/);
-		assert.doesNotMatch(elementos("materiales"), /(?<![:\w-])hidden\b/);
-		// La cabecera dice qué pliega.
-		assert.match(cabecera(html, "plan"), /aria-controls="seccion-plan"/);
-		assert.match(elementos("plan"), /id="seccion-plan"/);
+	it("marca la unidad abierta con el fondo gris", () => {
+		const html = barra({ ruta: "/unidad/u2" });
+		assert.ok(activo(html, "Caminos mínimos"));
+		assert.equal(activo(html, "Recorridos"), false);
 	});
 
-	it("plegada la barra a iconos, todo como antes: los elementos de una sección plegada siguen a la vista y no hay cabeceras", () => {
-		const html = barra({ plegadas: ["plan", "materiales", "conversaciones"] }, false);
-		assert.match(contenedor(html, "plan"), /group-data-\[collapsible=icon\]:block/);
-		assert.match(html, /Recorridos/);
-		assert.match(html, />Biblioteca</);
-		for (const seccion of ["plan", "materiales", "conversaciones"]) assert.match(cabecera(html, seccion), /group-data-\[collapsible=icon\]:hidden/);
+	it("si la unidad abierta es posterior al cuarto tema, ocupa el último sitio; el plan que la contiene se despliega aunque no sea el primero", () => {
+		assert.deepEqual(temasDelArbol(PLANES.planes[0]!, "/unidad/u6").visibles.map(t => t.titulo), ["Recorridos", "Caminos mínimos", "Árboles", "Planaridad"]);
+		assert.deepEqual(temasDelArbol(PLANES.planes[0]!, "/unidad/u1").visibles.map(t => t.titulo), ["Recorridos", "Caminos mínimos", "Árboles", "Flujos"]);
+		const html = barra({ ruta: "/unidad/k", planes: { planes: [PLANES.planes[1]!, { ...PLANES.planes[0]!, elementos: [tema("k", "Abierto", "k")] }], sinPlan: [] } });
+		assert.match(plan(html, "p1"), /aria-expanded="true"/);
+	});
+
+	it("un tema sin unidad lleva a la página del plan, donde se trabaja", () => {
+		assert.deepEqual(temasDelArbol(PLANES.planes[0]!, "/").visibles.map(t => t.unidad?.id ?? null), ["u1", "u2", "u3", null]);
+	});
+
+	it("lo que David desplegó o plegó a mano manda sobre el valor por defecto", () => {
+		const html = barra({ desplegados: { p1: false, p2: true } });
+		assert.match(plan(html, "p1"), /aria-expanded="false"/);
+		assert.match(plan(html, "p2"), /aria-expanded="true"/);
+		assert.match(plan(html, "p2"), /Kolmogórov/);
+	});
+
+	it("un plan sin temas lo dice", () => {
+		const html = barra({ planes: { planes: [{ ...PLANES.planes[0]!, elementos: [] }], sinPlan: [] } });
+		assert.match(html, /Sin temas todavía/);
+	});
+
+	it("sin planes, o mientras se leen, no hay árbol; sin planes dice que no hay", () => {
+		assert.match(barra({ planes: { planes: [], sinPlan: [] } }), /data-testid="sin-planes"[^>]*>Aún no hay planes\./);
+		assert.doesNotMatch(barra({ planes: null }), /data-testid="arbol-planes"|data-testid="sin-planes"/);
+	});
+
+	it("plegada la barra a iconos, el árbol no se ve y quedan los iconos con su etiqueta oculta", () => {
+		const html = barra({}, false);
+		assert.match(html, /<ul[^>]*data-testid="arbol-planes"[^>]*group-data-\[collapsible=icon\]:hidden|<ul[^>]*group-data-\[collapsible=icon\]:hidden[^>]*data-testid="arbol-planes"/);
+		assert.match(html, /data-testid="inicio"[^>]*>(?:(?!<\/button>)[\s\S])*<span class="truncate group-data-\[collapsible=icon\]:hidden">Inicio<\/span>/);
+		assert.match(boton(html, "inicio"), /group-data-\[collapsible=icon\]:justify-center/);
 	});
 });
 
-describe("BarraLateralEstudio: «Por decidir» (ticket 02 de la segunda ronda)", () => {
-	const elemento = (html: string) => html.match(/<li[^>]*>(?:(?!<\/li>)[\s\S])*data-testid="por-decidir"[\s\S]*?<\/li>/)?.[0] ?? "";
+describe("BarraLateralEstudio: Favoritos", () => {
+	const seccion = (html: string) => html.match(/<div[^>]*data-elementos="favoritos"[\s\S]*?<\/div>/)?.[0] ?? "";
+	const cabecera = (html: string) => html.match(/<button[^>]*data-seccion="favoritos"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
+	const FAVORITOS = [
+		{ tipo: "plan", id: "p1", titulo: "Dominar grafos" },
+		{ tipo: "cuaderno", id: "nb1", titulo: "Tesis – WP1" },
+		{ tipo: "documento", id: "d1", titulo: "Cormen, cap. 22" },
+	] as const;
 
-	it("con decisiones pendientes, va bajo Inicio con el total en una insignia de acento", () => {
+	it("va tras la navegación, bajo un filete fino, con la etiqueta gris de 14 px y su chevrón arriba si está desplegada", () => {
+		const html = barra();
+		const grupo = html.match(/<div[^>]*data-testid="favoritos"[^>]*>/)?.[0] ?? "";
+		assert.match(grupo, /border-t border-sidebar-border/);
+		const c = cabecera(html);
+		assert.match(c, /type="button"/);
+		assert.match(c, /aria-expanded="true"/);
+		assert.match(c, /aria-controls="seccion-favoritos"/);
+		assert.match(c, /\btext-base\b/);
+		assert.match(c, /\btext-muted-foreground\b/);
+		assert.doesNotMatch(c, /font-bold|font-medium|font-semibold/);
+		assert.match(c, />Favoritos<svg[^>]*lucide-chevron-up/);
+	});
+
+	it("sin favoritos, una línea gris breve dice cómo marcarlos", () => {
+		const s = seccion(barra());
+		assert.match(s, /Marca planes con la estrella para tenerlos aquí\./);
+		assert.doesNotMatch(s, /data-favorito=/);
+	});
+
+	it("cada favorito, con su icono: estrella para los planes, documento para documentos y cuadernos", () => {
+		const html = barra({ favoritos: FAVORITOS });
+		assert.deepEqual([...html.matchAll(/data-favorito="([^"]+)"/g)].map(m => m[1]), ["plan:p1", "cuaderno:nb1", "documento:d1"]);
+		assert.match(html, /data-favorito="plan:p1"[\s\S]*?lucide-star[\s\S]*?Dominar grafos/);
+		assert.match(html, /data-favorito="cuaderno:nb1"[\s\S]*?lucide-file-text[\s\S]*?Tesis – WP1/);
+		assert.match(html, /data-favorito="documento:d1"[\s\S]*?lucide-file-text[\s\S]*?Cormen, cap\. 22/);
+		assert.doesNotMatch(html, /Marca planes con la estrella/);
+	});
+
+	it("marca el favorito de la página abierta", () => {
+		assert.match(barra({ favoritos: FAVORITOS, ruta: "/plan/p1" }), /data-favorito="plan:p1"[\s\S]*?data-active="true"/);
+		assert.match(barra({ favoritos: FAVORITOS, ruta: "/cuadernos/nb1" }), /data-favorito="cuaderno:nb1"[\s\S]*?data-active="true"/);
+		assert.match(barra({ favoritos: FAVORITOS, ruta: "/biblioteca/d1" }), /data-favorito="documento:d1"[\s\S]*?data-active="true"/);
+	});
+
+	it("plegada la sección, oculta sus elementos, lo dice en aria-expanded y cambia el chevrón", () => {
+		const html = barra({ favoritos: FAVORITOS, plegadas: ["favoritos"] });
+		assert.match(cabecera(html), /aria-expanded="false"/);
+		assert.match(cabecera(html), /lucide-chevron-down/);
+		assert.match(html, /<div id="seccion-favoritos"[^>]*class="[^"]*(?<![:\w-])hidden\b/);
+	});
+
+	it("plegada la barra a iconos, no hay cabecera y los favoritos siguen a la vista con su tooltip", () => {
+		const html = barra({ favoritos: FAVORITOS, plegadas: ["favoritos"] }, false);
+		assert.match(cabecera(html), /group-data-\[collapsible=icon\]:hidden/);
+		assert.match(html, /<div id="seccion-favoritos"[^>]*class="[^"]*group-data-\[collapsible=icon\]:block/);
+		assert.match(html, /Dominar grafos/);
+	});
+});
+
+describe("BarraLateralEstudio: campana de «Por decidir» (ticket 02 de la segunda ronda)", () => {
+	it("con decisiones pendientes, la campana lo dice y lleva el total en una insignia de acento", () => {
 		const html = barra({ porDecidir: 3 });
-		assert.match(html, />Inicio<[\s\S]*data-testid="por-decidir"[\s\S]*data-seccion="plan"/, "entre Inicio y los planes");
-		const li = elemento(html);
-		assert.match(li, />Por decidir</);
-		assert.match(li, /data-sidebar="menu-badge"[^>]*class="[^"]*bg-primary[^"]*text-primary-foreground[^"]*"[^>]*>3</, "insignia de acento con el total");
-		assert.match(li, /aria-label="Por decidir: 3 pendientes"/);
+		assert.match(boton(html, "campana"), /aria-label="Por decidir: 3 pendientes"/);
+		assert.match(html, /data-testid="campana-insignia"[^>]*>3</);
+		assert.match(html, /<span[^>]*class="[^"]*bg-primary[^"]*text-primary-foreground[^"]*"[^>]*data-testid="campana-insignia"|data-testid="campana-insignia"[^>]*class="[^"]*bg-primary/);
 	});
 
-	it("una sola decisión lo dice en singular", () => {
+	it("una sola decisión lo dice en singular; más de nueve, «9+»", () => {
 		assert.match(barra({ porDecidir: 1 }), /aria-label="Por decidir: 1 pendiente"/);
+		assert.match(barra({ porDecidir: 12 }), /data-testid="campana-insignia"[^>]*>9\+</);
 	});
 
-	it("sin decisiones pendientes, o mientras se leen, no aparece", () => {
-		assert.doesNotMatch(barra({ porDecidir: 0 }), /data-testid="por-decidir"|Por decidir/);
-		assert.doesNotMatch(barra(), /data-testid="por-decidir"|Por decidir/);
+	it("sin decisiones pendientes, o mientras se leen, la campana sigue ahí pero sin insignia ni fila de «Por decidir»", () => {
+		for (const html of [barra({ porDecidir: 0 }), barra()]) {
+			assert.match(boton(html, "campana"), /aria-label="Por decidir"/);
+			assert.doesNotMatch(html, /campana-insignia|data-testid="por-decidir"|>Por decidir</);
+		}
 	});
 
-	it("plegada la barra a iconos, el total va sobre el icono", () => {
-		const li = elemento(barra({ porDecidir: 12 }, false));
-		assert.match(li, /data-icono-por-decidir[^>]*group-data-\[collapsible=icon\]:flex[^>]*>9\+</);
+	it("plegada la barra a iconos, la campana sigue a la vista", () => {
+		assert.match(barra({ porDecidir: 2 }, false), /data-testid="campana-insignia"/);
 	});
 });
 
@@ -314,14 +379,14 @@ describe("secciones plegadas recordadas entre sesiones (ticket 01 de la segunda 
 
 	it("lo que se recuerda se lee al volver", () => {
 		const almacen = enMemoria();
-		conAlmacen(almacen, () => recordarPlegadas(["materiales", "conversaciones"]));
-		assert.deepEqual(conAlmacen(almacen, seccionesPlegadas), ["materiales", "conversaciones"]);
+		conAlmacen(almacen, () => recordarPlegadas(["favoritos"]));
+		assert.deepEqual(conAlmacen(almacen, seccionesPlegadas), ["favoritos"]);
 		conAlmacen(almacen, () => recordarPlegadas([]));
 		assert.deepEqual(conAlmacen(almacen, seccionesPlegadas), []);
 	});
 
-	it("ignora lo guardado que no son secciones", () => {
-		const casos: [string, string[]][] = [["no es json", []], ['{"plan":true}', []], ['["plan","grafo",3]', ["plan"]]];
+	it("ignora lo guardado que no son secciones, también las que ya no lo son (planes, conversaciones, materiales)", () => {
+		const casos: [string, string[]][] = [["no es json", []], ['{"favoritos":true}', []], ['["favoritos","grafo",3]', ["favoritos"]], ['["materiales","conversaciones","plan"]', []]];
 		for (const [guardado, esperado] of casos) {
 			const almacen = enMemoria();
 			almacen.setItem("estudio:barra:plegadas", guardado);
@@ -329,17 +394,30 @@ describe("secciones plegadas recordadas entre sesiones (ticket 01 de la segunda 
 		}
 	});
 
+	it("los planes del árbol, desplegados o plegados a mano, se recuerdan; lo roto o ausente, sin decisiones", () => {
+		const almacen = enMemoria();
+		assert.deepEqual(conAlmacen(almacen, planesDesplegados), {});
+		conAlmacen(almacen, () => recordarPlanesDesplegados({ p1: false, p2: true }));
+		assert.deepEqual(conAlmacen(almacen, planesDesplegados), { p1: false, p2: true });
+		for (const roto of ["no es json", "[true]", '{"p1":"si","p2":true}']) {
+			almacen.setItem("estudio:barra:planes", roto);
+			assert.deepEqual(conAlmacen(almacen, planesDesplegados), roto.includes("p2") ? { p2: true } : {}, roto);
+		}
+	});
+
 	it("sin almacenamiento disponible, no recuerda pero no falla", () => {
 		const roto = { getItem: () => { throw new Error("bloqueado"); }, setItem: () => { throw new Error("bloqueado"); } };
 		assert.deepEqual(conAlmacen(roto, seccionesPlegadas), []);
-		assert.doesNotThrow(() => conAlmacen(roto, () => recordarPlegadas(["plan"])));
+		assert.doesNotThrow(() => conAlmacen(roto, () => recordarPlegadas(["favoritos"])));
+		assert.deepEqual(conAlmacen(roto, planesDesplegados), {});
+		assert.doesNotThrow(() => conAlmacen(roto, () => recordarPlanesDesplegados({ p1: true })));
 	});
 });
 
 describe("InicioEstudio", () => {
 	const accionesInicio = {
 		enviar: nada, paso: nada, repasar: nada, retomar: nada, abrirUnidad: nada, crearPlan: nada,
-		ponerAPrueba: nada, anadirMaterial: nada, abrirVolcado: nada,
+		ponerAPrueba: nada, anadirMaterial: nada, abrirVolcado: nada, preguntarTutor: nada,
 	};
 	const VACIA: LecturaInicio = { paso: null, pasos: [], repasos: [], proximos: [], abierto: null };
 	const COMPLETA: LecturaInicio = {
@@ -355,146 +433,27 @@ describe("InicioEstudio", () => {
 	const AGENDA = { datos: { hoy: "2026-11-12", dias: {} }, onRangos: () => {} };
 	const RITMO = { hoy: "2026-11-12", diasEstudiados: 4, racha: 2, repasos: { total: 2, aTiempo: 1 }, intentosPorSemana: [1, 0, 2, 3], tendencia: "sube" as const, actividad: [] };
 	const inicio = (props: Partial<React.ComponentProps<typeof InicioEstudio>> = {}) =>
-		renderToStaticMarkup(<InicioEstudio espacio="Grafos" lectura={COMPLETA} unidades={[]} agenda={AGENDA} ritmo={null} ahora={AHORA} ocupado={false} error={null} acciones={accionesInicio} {...props} />);
+		renderToStaticMarkup(<InicioEstudio espacio="Grafos" lectura={COMPLETA} unidades={[]} agenda={AGENDA} ahora={AHORA} ocupado={false} error={null} acciones={accionesInicio} {...props} />);
 
-	// HarnessAcademico (Inicio, variante B): «Hoy en <espacio>», en la letra de títulos.
-	it("titula el panel de hoy con el espacio y ofrece el cuadro de mensaje", () => {
+	it("cabecera con saludo en la letra de títulos y acciones rápidas, sin cuadro de mensaje", () => {
 		const html = inicio();
 		assert.match(html, /<h1[^>]*font-title[^>]*>(Buenos días|Buenas tardes|Buenas noches)<\/h1>/);
-		assert.match(html, /<textarea/);
-		assert.match(html, /aria-label="Empezar conversación"/);
+		assert.doesNotMatch(html, /<textarea|Empezar conversación/);
+		assert.match(html, /data-ficha="tutor"[^>]*>.*Preguntar al tutor<\/button>/);
 	});
 
-	it("el cuadro lleva como contexto la unidad del paso propuesto, que se puede quitar", () => {
-		assert.match(inicio(), /data-contexto="u2"[^>]*><span[^>]*>Árboles de expansión<\/span><button[^>]*aria-label="Quitar la unidad de contexto"/);
-		assert.match(inicio({ lectura: VACIA }), /sin unidad de contexto/);
-	});
-
-	// Variante B: el paso propuesto tiene su tarjeta «Siguiente paso», con el motivo a la vista y un botón principal.
-	it("«Siguiente paso» lleva la acción y la unidad del paso propuesto, su motivo y el botón destacado", () => {
-		const html = inicio();
-		assert.match(html, /<section aria-label="Siguiente paso"[\s\S]*Árboles de expansión[\s\S]*Escribe lo que ya sabes[\s\S]*Sin volcado inicial no podrás ver después qué cambió\.[\s\S]*<button[^>]*data-ficha="continuar"[^>]*data-destacada="true"/);
-		assert.doesNotMatch(html, /data-paso=/, "el paso ya no se pinta como botón aparte");
-		assert.doesNotMatch(inicio({ lectura: VACIA }), /data-ficha="continuar"/, "sin paso, no se ofrece");
-	});
-
-	// Panel B fiel a la maqueta: «Esta semana» es una tira de siete días con «Ver el mes»; el ritmo y el calendario del
-	// mes solo aparecen al desplegar, para que todo quepa sin desplazarse.
-	// Referencia 2 «Centro de aprendizaje» (David, 24-nov-2026), con los datos que la app tiene.
-	it("cabecera con saludo y fecha; caja con Notas y Material; cuatro sugerencias", () => {
-		const html = inicio();
-		assert.match(html, /<h1[^>]*font-title[^>]*>(Buenos días|Buenas tardes|Buenas noches)<\/h1>/);
-		assert.doesNotMatch(html, /Tu cabina de estudio|Centro de aprendizaje/, "sin frase de folleto ni rótulo genérico");
-		assert.match(html, />Material<\/button>/);
-		assert.equal([...html.matchAll(/data-sugerencia/g)].length, 4);
-		assert.equal(fechaDeHoy(new Date(2026, 10, 24)), "Martes, 24 de noviembre de 2026");
-		assert.equal(fechaCorta(new Date(2026, 10, 24)), "Martes 24 de noviembre");
-	});
-
-	it("«Sesión de hoy», «Actividad de hoy» y, a la derecha, «Tu progreso»", () => {
-		const html = inicio({ ritmo: RITMO, enfoque: ["Dominar grafos"] });
-		assert.match(html, /<section aria-label="Sesión de hoy"[\s\S]*hechas/);
-		assert.match(html, /<section aria-label="Actividad de hoy"/);
-		assert.match(html, /<aside aria-label="Tu progreso"[\s\S]*Progreso semanal[\s\S]*Racha[\s\S]*Repasos[\s\S]*Esta semana[\s\S]*Próximos repasos[\s\S]*Enfoque de la semana[\s\S]*Dominar grafos/);
-		assert.equal([...html.matchAll(/data-dia="/g)].length, 7);
-		assert.doesNotMatch(inicio({ lectura: null }), /Tu progreso/, "mientras se lee el inicio, no hay panel");
-	});
-
-	it("la mejor racha sale de la actividad del año", () => {
-		assert.equal(mejorRacha([{ dia: "2026-11-01", n: 1 }, { dia: "2026-11-02", n: 2 }, { dia: "2026-11-03", n: 0 }, { dia: "2026-11-04", n: 1 }]), 2);
-		assert.equal(mejorRacha([{ dia: "2026-11-01", n: 1 }, { dia: "2026-11-03", n: 1 }]), 1, "un hueco corta la racha");
-	});
-
-	it("bajo las acciones, la agenda sustituye a las listas «Hoy» y «Próximos 7 días» (ticket 05 de la segunda ronda)", () => {
-		const html = inicio();
-		assert.match(html, /data-ficha="[^"]+"[\s\S]*<section aria-label="Actividad de hoy"/, "acciones y actividad, en ese orden");
-		assert.doesNotMatch(html, /Repasar · |Retomar el intento · |Reconstruye sin mirar · /, "sin el formato «acción · unidad»");
-		assert.doesNotMatch(html, />Hoy<\/h2>|>Próximos 7 días<\/h2>/, "sin las listas fijas (los próximos repasos, con su día, van en su tarjeta)");
-		assert.doesNotMatch(inicio({ lectura: null }), /aria-label="Agenda"/, "mientras se lee el inicio, no hay agenda");
-	});
-
-	it("«Retomar» nombra la conversación con algo abierto y lleva lo pendiente como descripción emergente; ya no hay «Quedó abierto»", () => {
-		const html = inicio();
-		// Panel B: fila compacta con el estado «abierta» a la derecha.
-		assert.match(html, /<button(?=[^>]*title="¿Por qué falla con pesos negativos\?\nProbar Bellman-Ford")[^>]*data-ficha="retomar"[^>]*>.*Retomar «Dudas de Dijkstra».*abierta.*<\/button>/s);
-		assert.doesNotMatch(html, /Quedó abierto/);
-		assert.doesNotMatch(inicio({ lectura: VACIA }), /data-ficha="retomar"/);
-	});
-
-	it("ya no pinta la bandeja «Por decidir»: va en la barra lateral (ticket 02 de la segunda ronda)", () => {
+	it("no pinta la bandeja «Por decidir» sin datos: va en la barra lateral", () => {
 		for (const html of [inicio(), inicio({ lectura: VACIA })]) {
-			assert.doesNotMatch(html, /Por decidir|Nada pendiente de tu decisión|aria-label="Pendiente"/);
+			assert.doesNotMatch(html, /Por decidir|Nada pendiente de tu decisión/);
 			assert.doesNotMatch(html, />(Confirmar|Descartar|Aplicar|Rechazar)</);
 		}
 	});
 
-	it("vacío, la agenda dice qué hacer a continuación", () => {
-		const html = inicio({ lectura: VACIA });
-		assert.match(html, /Nada pendiente para hoy\./);
-		assert.doesNotMatch(html, /data-paso=/);
-	});
-
-	/** Las fichas de acción rápida, en el orden en que se pintan (ticket 04 de la segunda ronda). */
-	const fichas = (html: string) => [...html.matchAll(/data-ficha="([^"]+)"/g)].map(m => m[1]);
-
-	it("sin planes, la primera ficha es «Crear plan», sin texto explicativo ni formulario fijo", () => {
+	it("sin planes, «Crear plan» sin formulario fijo; con planes, otro se crea desde la barra", () => {
 		const html = inicio({ lectura: VACIA, sinPlanes: true });
-		assert.equal(fichas(html)[0], "crear-plan");
 		assert.match(html, /<button[^>]*data-ficha="crear-plan"[^>]*>.*Crear plan.*<\/button>/);
-		assert.doesNotMatch(html, /Este espacio aún no tiene plan/);
 		assert.doesNotMatch(html, /nuevo-plan/, "el campo del objetivo solo aparece al pulsar la ficha");
-		assert.doesNotMatch(inicio(), /data-ficha="crear-plan"/, "con planes, otro se crea desde la barra");
-	});
-
-	it("«Repasar» cuenta los repasos de hoy y los vencidos, sin los intentos a medias, y solo aparece si hay alguno", () => {
-		// Panel B: una fila por repaso, con su estado a la derecha.
-		assert.match(inicio(), /<button[^>]*data-ficha="repasar"[^>]*>.*Repasar Recorridos BFS y DFS.*vencido.*<\/button>/);
-		assert.equal([...inicio().matchAll(/data-ficha="repasar"/g)].length, 1);
-		assert.doesNotMatch(inicio({ lectura: VACIA }), /data-ficha="repasar"/);
-		const soloIntento = { ...COMPLETA, repasos: COMPLETA.repasos.filter(r => r.intentoId) };
-		assert.doesNotMatch(inicio({ lectura: soloIntento }), /data-ficha="repasar"/, "un intento a medias no es un repaso");
-	});
-
-	it("«Ponerme a prueba» se ofrece con unidades activas en el plan, como menú", () => {
-		const html = inicio({ unidades: [{ id: "u1", titulo: "Recorridos BFS y DFS" }] });
-		assert.match(html, /<button(?=[^>]*aria-haspopup="menu")[^>]*data-ficha="prueba"[^>]*>.*Ponerme a prueba<\/button>/);
-		assert.doesNotMatch(inicio({ unidades: [] }), /data-ficha="prueba"/);
-	});
-
-	// Panel B: siguiente paso, «Para hoy» (crear plan, repasos, retomar) y, al pie, los enlaces discretos.
-	it("solo las acciones que tocan, en su sitio y en orden", () => {
-		assert.deepEqual(fichas(inicio({ lectura: VACIA, sinPlanes: true })), ["crear-plan", "material", "contexto"]);
-		assert.deepEqual(fichas(inicio({ unidades: [] })), ["continuar", "repasar", "retomar", "material", "contexto"]);
-		assert.deepEqual(fichas(inicio({ unidades: [{ id: "u1", titulo: "Recorridos BFS y DFS" }] })), ["continuar", "repasar", "retomar", "prueba", "material", "contexto"]);
-		const todas = inicio({ sinPlanes: true, unidades: [{ id: "u1", titulo: "Recorridos BFS y DFS" }] });
-		// Con paso propuesto, «Crear plan» se hace desde la barra; sin paso, va en «Siguiente paso».
-		assert.deepEqual(fichas(todas), ["continuar", "repasar", "retomar", "prueba", "material", "contexto"]);
-	});
-
-	it("«Añadir material» y «Añadir contexto» se nombran tal cual", () => {
-		const html = inicio({ lectura: VACIA });
-		// Panel B: enlaces discretos al pie de «Para hoy» (decisión de David).
-		assert.match(html, /data-ficha="material"[^>]*>.*Añadir material<\/button>/);
-		assert.match(html, /data-ficha="contexto"[^>]*>.*Añadir contexto<\/button>/);
-	});
-
-	// Decisiones de David del 24-nov-2026 sobre el panel de hoy.
-	it("sin paso propuesto, «Siguiente paso» invita a empezar: crear plan sin planes o pedir un paso al tutor", () => {
-		const sinPlan = inicio({ lectura: VACIA, sinPlanes: true });
-		assert.match(sinPlan, /<section aria-label="Siguiente paso"[\s\S]*No hay nada propuesto ahora[\s\S]*<button[^>]*data-ficha="crear-plan"[^>]*>.*Crear plan<\/button>/);
-		assert.equal([...sinPlan.matchAll(/data-ficha="crear-plan"/g)].length, 1, "«Crear plan» una sola vez");
-		const conPlan = inicio({ lectura: VACIA });
-		assert.match(conPlan, /<section aria-label="Siguiente paso"[\s\S]*<button[^>]*data-pedir-paso[^>]*>.*Pedir un siguiente paso<\/button>/);
-	});
-
-	it("con unidades y sin unidad de contexto, la caja ofrece «+ Unidad» como menú", () => {
-		const html = inicio({ lectura: VACIA, unidades: [{ id: "u1", titulo: "Recorridos BFS y DFS" }] });
-		assert.match(html, /<button(?=[^>]*aria-haspopup="menu")[^>]*data-elegir-unidad[^>]*>[\s\S]*Unidad<\/button>/);
-		assert.doesNotMatch(inicio({ unidades: [{ id: "u1", titulo: "x" }] }), /data-elegir-unidad/, "con la unidad del paso, se ve esa");
-	});
-
-	it("los títulos de las tarjetas van en seminegrita", () => {
-		assert.match(inicio(), /<h2 class="[^"]*font-(semibold|bold)[^"]*">Siguiente paso<\/h2>/);
+		assert.doesNotMatch(inicio(), /data-ficha="crear-plan"/);
 	});
 
 	it("enseña el error cuando lo hay", () => {
@@ -506,12 +465,5 @@ describe("InicioEstudio", () => {
 		for (const fuera of ["home-mode-switch", "home-mode-practice", "open-chain-table", "knowledge-summary", "Import", "Chains", "graph"]) {
 			assert.doesNotMatch(html, new RegExp(fuera), fuera);
 		}
-	});
-
-	it("si la agenda no se pudo leer, lo dice dentro de la agenda con «Reintentar», no arriba del inicio", () => {
-		const html = inicio({ agenda: { datos: null, error: "Estudio no respondió (500)", refrescar: () => {}, onRangos: () => {} } });
-		assert.match(html, /<section aria-label="Actividad de hoy"[\s\S]*data-error-lectura[^>]*>No se pudo leer la agenda\.[\s\S]*>Reintentar<\/button>/);
-		assert.doesNotMatch(html, /Leyendo la agenda…/);
-		assert.doesNotMatch(html, /Estudio no respondió/);
 	});
 });

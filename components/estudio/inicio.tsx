@@ -1,50 +1,58 @@
 "use client";
 
 /**
- * El inicio del armazón de estudio (tickets 01 y 07; ticket 04 de la segunda
- * ronda): pregunta qué quiere poder hacer David, con el cuadro de mensaje en el
- * centro y la unidad del paso propuesto como contexto, que se puede quitar.
- * Debajo, las acciones rápidas según el momento (crear plan, continuar,
- * repasar, retomar, ponerse a prueba, añadir material o contexto), como mucho
- * cinco; después, la línea de ritmo (ticket 06: cuatro cifras) y la agenda
- * (ticket 05: semana o mes con la lista de la selección). Lo pendiente de
- * decidir está en la barra lateral (ticket 02).
- * Sin grafo, sin cadenas, sin coste, sin importación de notas y sin el
- * conmutador entre enseñar y practicar (ADR 0005).
+ * El inicio del armazón de estudio: responde a «¿qué debo hacer ahora?». Es el centro de operaciones del día, no un
+ * panel de análisis (ese está en /progreso).
  *
- * `InicioEstudio` es pura; `Inicio` la conecta con el plugin, con la
- * configuración de modelos y con la creación de conversaciones del núcleo.
+ * Columna principal: cabecera con el saludo y el día consultado, «Continuar aprendiendo» (la única acción primaria: el
+ * paso que propone el plugin según la fase del ciclo de la unidad o, sin paso, la continuación del plan; su menú «…»
+ * guarda los repasos de hoy, la conversación por retomar y «Añadir contexto»), «Acciones rápidas», «Plan en curso» y
+ * «Actividad reciente». A la derecha, tarjetas de seguimiento (`inicio-seguimiento.tsx`); bajo 1280 px van debajo.
+ * Sin grafo, sin cadenas, sin coste, sin importación de notas y sin el conmutador entre enseñar y practicar (ADR 0005).
+ *
+ * `InicioEstudio` es pura; `Inicio` la conecta con el plugin, con la configuración de modelos y con la creación de
+ * conversaciones del núcleo.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ActivityIcon, ArrowRightIcon, BarChart3Icon, BookOpenIcon, CalendarDaysIcon, CheckIcon, FileTextIcon, FlameIcon, GoalIcon, InboxIcon, LayersIcon, MessageCircleIcon, NotebookPenIcon, PlayIcon, PlusIcon, RotateCwIcon, SendIcon, SparklesIcon, SproutIcon, SquareCheckIcon, TargetIcon, Undo2Icon, XIcon, ZapIcon } from "lucide-react";
+import {
+	ArrowRightIcon, BoxIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, ClockIcon, FileTextIcon, FlaskConicalIcon, LinkIcon,
+	MessageCircleIcon, NotebookPenIcon, PlayIcon, PlusIcon, RotateCwIcon, SparklesIcon, TargetIcon, Undo2Icon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SetupDialog } from "@/components/setup-dialog";
 import { openModelPicker, selectedModelUnavailable, useModelSetup } from "@/components/setup-cta";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { SessionStarter } from "@/components/start-session";
 import { useServerEvent, useServerResync } from "@/components/server-events";
-import { llamarEstudio } from "./llamar";
+import { cambiarPlan, llamarEstudio } from "./llamar";
 import { useAbrirConversacion } from "./abrir-conversacion";
 import { rutaIntento, rutaPracticar } from "./intento";
-import { ListaPorDecidirHoy } from "./panel-hoy";
 import { usePorDecidir } from "./por-decidir";
-import { isoLocal, lunesDe, sumar, TARJETA_PANEL, useDatosAgenda, type DatosAgenda, type Rango } from "./agenda";
+import { isoLocal, lunesDe, sumar, useDatosAgenda, type DatosAgenda, type Rango } from "./agenda";
 import { RUTA_CUADERNOS } from "./cuadernos";
 import { destinoDelPaso, rutaVolcado } from "./paso";
 import { ANCLA_SUBIR, RUTA_BIBLIOTECA } from "./documentos";
-import type { DiaAgenda, HechoAgenda, LecturaInicio, LecturaPlanes, LecturaPorDecidir, LecturaRitmo, PasoDeUnidad } from "./tipos";
+import type { CicloUnidad, HechoAgenda, LecturaInicio, LecturaPlanes, LecturaPorDecidir, PasoDeUnidad, PlanLeido } from "./tipos";
 import { unidadesEnOrden } from "./planes";
-import { rutaPlan } from "./plan";
+import { continuacionDelPlan, lineaDeEstado, rutaPlan, TIPO_ELEMENTO } from "./plan";
+import { GRUPOS, TEXTO_ESTADO } from "./ciclo";
+import { BandaSuperior, BarraProgreso, MenuMas } from "./marco";
+import { partirTitulo, pestanaInicial } from "./unidad";
+import { Enlace, PanelSeguimiento, planEnCurso, TARJETA, TITULO_TARJETA } from "./inicio-seguimiento";
 
 /** Un repaso de hoy: el intento a medias, si lo hay, o la unidad. */
 type Repaso = { unitId: string; intentoId: string | null };
+/** La unidad sobre la que se pregunta, se practica o se añade contexto. */
+export interface UnidadDeContexto { unitId: string; titulo: string }
 
 export interface AccionesInicio {
-	/** Abre una conversación nueva; con unidad, la lleva como contexto. */
+	/** Abre una conversación nueva con un mensaje ya enviado; con unidad, la lleva como contexto. */
 	enviar(texto: string, unitId: string | null): void;
+	/** «Preguntar al tutor»: abre una conversación nueva sin enviar nada; con unidad, la lleva como contexto. */
+	preguntarTutor(unidad: UnidadDeContexto | null): void;
 	paso(paso: PasoDeUnidad): void;
 	repasar(repaso: Repaso): void;
 	retomar(chatId: string): void;
@@ -57,232 +65,116 @@ export interface AccionesInicio {
 	anadirMaterial(): void;
 	/** El campo del volcado inicial en la página de la unidad. */
 	abrirVolcado(unitId: string): void;
-	/** Cuadernos, desde el botón «Notas» de la caja. */
+	/** Cuadernos, desde el botón «Nueva nota». Sin esta acción no se ofrece. */
 	abrirNotas?(): void;
+	/** Navega a una ruta de la app (el plan, el progreso). Sin ella, los enlaces son enlaces normales. */
+	navegar?(ruta: string): void;
+	/** Decide trabajar un tema del plan sin unidad y abre la unidad que sale. Sin ella, lleva al plan. */
+	trabajarTema?(planId: string, elementoId: string): void;
+	/** Marca un hito del plan como hecho (la operación «cambiar-plan»). Sin ella, las casillas son de solo lectura. */
+	marcarHito?(planId: string, elementoId: string): void;
 }
 
-export function InicioEstudio({ espacio, lectura, unidades, sinPlanes = false, agenda, ritmo, ahora = new Date(), ocupado, error, acciones, porDecidir, enfoque = [] }: {
-	/** Nombre del espacio activo; null con «Todos». */
-	espacio: string | null;
+/** Los elementos del plan desde el actual, en el orden del plan: el actual es el primero sin marcar. */
+function proximosDelPlan(plan: PlanLeido, max = 5) {
+	const i = plan.elementos.findIndex(e => !e.hecho);
+	const desde = Math.max(0, i);
+	return { actual: i >= 0 ? plan.elementos[i]! : null, lista: plan.elementos.slice(desde, desde + max) };
+}
+
+export function InicioEstudio({ lectura, unidades, sinPlanes = false, planes = null, agenda, ahora = new Date(), ocupado, error, acciones, porDecidir }: {
+	/** Nombre del espacio activo; null con «Todos». Lo reciben todas las vistas del armazón; el inicio no lo pinta. */
+	espacio?: string | null;
 	/** null mientras se lee. */
 	lectura: LecturaInicio | null;
 	/** Las unidades activas de los planes, en su orden. */
 	unidades: UnidadActiva[];
 	/** El espacio activo no tiene ningún plan vivo: el inicio ofrece crear uno. */
 	sinPlanes?: boolean;
+	/** La lectura `planes`; null mientras se lee. De ella salen el plan en curso, el ciclo y los hitos. */
+	planes?: LecturaPlanes | null;
 	/** Lo leído de la agenda y a quién avisar de los rangos que pide. */
 	agenda: { datos: DatosAgenda | null; error?: string | null; refrescar?(): void; onRangos(r: { visible: Rango; seleccion: Rango }): void };
-	/** La lectura `ritmo`; null mientras se lee. */
-	ritmo: LecturaRitmo | null;
 	ahora?: Date;
 	ocupado: boolean;
 	error: string | null;
 	acciones: AccionesInicio;
-	/** Lo que espera una decisión de David y cómo abrir su panel; sin ello no se enseña la tarjeta. */
+	/** Lo que espera una decisión de David y cómo abrir su panel; sin ello no se enseña la sección. */
 	porDecidir?: { total: number; abrir(): void; lectura: LecturaPorDecidir | null };
-	/** «Enfoque de la semana»: los objetivos de los planes del espacio; vacío o ausente, sin tarjeta. */
-	enfoque?: string[];
 }) {
-	const [texto, setTexto] = useState("");
-	const [sinContexto, setSinContexto] = useState(false);
-	/** «Añadir contexto» sin volcado pendiente: la caja invita a contar lo que David ya sabe o busca. */
-	const [indicacion, setIndicacion] = useState(false);
-	const caja = useRef<HTMLTextAreaElement>(null);
 	const paso = lectura?.paso ?? null;
-	/** La unidad elegida con «+ Unidad»; manda sobre la del paso propuesto. */
-	const [elegida, setElegida] = useState<{ unitId: string; titulo: string } | null>(null);
-	const contexto = elegida ?? (sinContexto || !paso ? null : { unitId: paso.unitId, titulo: paso.titulo });
-	// El paso de volcado solo se propone a una unidad sin volcado (`pasoDe` en el plugin): es la señal que trae el inicio.
-	const volcadoPendiente = contexto && paso?.tipo === "volcado" ? contexto.unitId : null;
-	const enviar = () => {
-		const t = texto.trim();
-		if (t && !ocupado) acciones.enviar(t, contexto?.unitId ?? null);
-	};
-	/** Una sugerencia rellena la caja con su comienzo y deja el cursor al final para completarla. */
-	const sugerir = (comienzo: string) => {
-		setTexto(comienzo);
-		requestAnimationFrame(() => { const c = caja.current; if (c) { c.focus(); c.setSelectionRange(comienzo.length, comienzo.length); } });
-	};
-	// La semana de hoy, para «Esta semana», «Sesión de hoy» y «Actividad de hoy»: se pide a la agenda al montar.
+	const plan = planEnCurso(planes);
+	const continuacion = !paso && plan ? continuacionDelPlan(plan) : null;
+	// La unidad sobre la que se actúa: la del paso propuesto o, sin paso, la que abriría la continuación del plan.
+	const contexto: UnidadDeContexto | null = paso ? { unitId: paso.unitId, titulo: paso.titulo }
+		: continuacion?.tipo === "abrir" && continuacion.elemento.unidad ? { unitId: continuacion.unidadId, titulo: continuacion.elemento.unidad.titulo } : null;
+
+	// El día consultado: hoy, o uno anterior con las flechas. La agenda trae las dos últimas semanas hasta ese día.
 	const hoy = agenda.datos?.hoy ?? isoLocal(ahora);
+	const [consultado, setConsultado] = useState<string | null>(null);
+	const dia = consultado && consultado < hoy ? consultado : hoy;
 	const lunes = lunesDe(hoy);
-	const pedirSemana = useRef(agenda.onRangos);
-	pedirSemana.current = agenda.onRangos;
-	useEffect(() => { const semana = { desde: lunes, hasta: sumar(lunes, 6) }; pedirSemana.current({ visible: semana, seleccion: semana }); }, [lunes]);
+	const pedirRangos = useRef(agenda.onRangos);
+	pedirRangos.current = agenda.onRangos;
+	useEffect(() => {
+		const desde = sumar(dia, -13);
+		const semana = { desde: desde < lunes ? desde : lunes, hasta: sumar(lunes, 6) };
+		pedirRangos.current({ visible: semana, seleccion: semana });
+	}, [lunes, dia]);
 
-	const diaHoy = agenda.datos?.dias[hoy];
 	return (
-		<div className="relative flex h-dvh overflow-hidden font-prose">
-			{/* Franja para arrastrar la ventana en Electron; primera en el DOM (ver home del núcleo). */}
-			<div className="lh-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
-			{/* HarnessAcademico (Inicio, referencia 2 «Centro de aprendizaje», elegida por David el 24-nov-2026): réplica del
-			    diseño con los datos que la app tiene. */}
-			<main className="min-w-0 flex-1 overflow-y-auto px-10 pb-16 pt-14">
-				<div className="mx-auto max-w-[76rem]">
-					<div className="flex items-start gap-4">
-						<div className="min-w-0 flex-1">
-							{espacio && <p className="text-base text-muted-foreground">{espacio}</p>}
-							<h1 className="mt-1 font-title text-4xl leading-tight tracking-tight" suppressHydrationWarning>{saludo(ahora)}</h1>
-						</div>
-						<p className="mt-6 inline-flex shrink-0 items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm" suppressHydrationWarning>
-							<CalendarDaysIcon className="size-4" aria-hidden />{fechaCorta(ahora)}
-						</p>
-					</div>
-					{error && <p role="alert" className="mt-6 text-sm text-destructive">{error}</p>}
-
-					<form
-						className="mt-8 rounded-2xl border border-[color-mix(in_oklab,var(--lh-accent)_45%,var(--border))] bg-card shadow-[0_0_0_4px_color-mix(in_oklab,var(--lh-accent)_10%,transparent),0_8px_24px_-12px_rgba(0,0,0,0.12)]"
-						onSubmit={(e) => { e.preventDefault(); enviar(); }}
-					>
-						<div className="flex items-start gap-3 px-5 pt-5">
-							<SparklesIcon className="mt-0.5 size-5 shrink-0 text-[var(--lh-accent)]" aria-hidden />
-							<textarea
-								value={texto}
-								onChange={(e) => setTexto(e.target.value)}
-								onKeyDown={(e) => {
-									if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-										e.preventDefault();
-										enviar();
-									}
-								}}
-								ref={caja}
-								rows={2}
-								autoFocus
-								aria-label="Mensaje al tutor"
-								placeholder={indicacion ? "Cuéntale al tutor lo que ya sabes del tema o lo que buscas…" : "Pregúntale a tu tutor o captura algo para trabajar…"}
-								className="lh-input min-w-0 flex-1 resize-none bg-transparent outline-none placeholder:text-muted-foreground"
-							/>
-						</div>
-						<div className="flex flex-wrap items-center justify-end gap-2 px-4 pb-4">
-							{contexto ? (
-								<span className="mr-auto inline-flex max-w-[50%] items-center gap-1 rounded-full bg-secondary py-1 pl-3 pr-1.5 text-sm text-secondary-foreground" data-contexto={contexto.unitId}>
-									<span className="truncate">{contexto.titulo}</span>
-									<button type="button" aria-label="Quitar la unidad de contexto" onClick={() => { setElegida(null); setSinContexto(true); }} className="anillo-foco rounded-full p-0.5 hover:bg-background">
-										<XIcon className="size-3" />
-									</button>
-								</span>
-							) : unidades.length > 0 ? (
-								<DropdownMenu>
-									<DropdownMenuTrigger asChild disabled={ocupado}>
-										<button type="button" data-elegir-unidad="" className={BOTON_CAJA}><PlusIcon className="size-4" aria-hidden />Unidad</button>
-									</DropdownMenuTrigger>
-									<DropdownMenuContent align="end" className="max-h-72 max-w-xs font-prose">
-										<DropdownMenuLabel className="text-xs text-muted-foreground">Unidad de contexto</DropdownMenuLabel>
-										{unidades.map(u => (
-											<DropdownMenuItem key={u.id} onSelect={() => setElegida({ unitId: u.id, titulo: u.titulo })}><span className="truncate">{u.titulo}</span></DropdownMenuItem>
-										))}
-									</DropdownMenuContent>
-								</DropdownMenu>
-							) : <span className="mr-auto text-xs text-muted-foreground">Conversación nueva, sin unidad de contexto</span>}
-							{acciones.abrirNotas && <button type="button" onClick={acciones.abrirNotas} className={BOTON_CAJA}><NotebookPenIcon className="size-4" aria-hidden />Notas</button>}
-							<button type="button" onClick={acciones.anadirMaterial} className={BOTON_CAJA}><LayersIcon className="size-4" aria-hidden />Material</button>
-							<span className="mx-1 h-6 w-px bg-border" aria-hidden />
-							<Button type="submit" size="icon" className="size-10 rounded-full bg-[var(--lh-accent)] text-background hover:opacity-90 disabled:opacity-60" disabled={!texto.trim() || ocupado} aria-label="Empezar conversación">
-								<SendIcon className="size-4" />
-							</Button>
-						</div>
-					</form>
-					<div className="mt-4 flex flex-wrap justify-center gap-2.5" role="group" aria-label="Sugerencias">
-						{SUGERENCIAS.map(({ etiqueta, comienzo, Icono, color }) => (
-							<button key={etiqueta} type="button" data-sugerencia="" onClick={() => sugerir(comienzo)} disabled={ocupado} className="anillo-foco inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm hover:bg-accent">
-								<Icono className={cn("size-4", color)} aria-hidden />{etiqueta}
-							</button>
-						))}
-					</div>
-
-					{lectura && (
-						<div className="mt-8 grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]">
-							<div className="flex min-w-0 flex-col gap-6">
-								<SiguientePaso lectura={lectura} sinPlanes={sinPlanes} ocupado={ocupado} acciones={acciones} />
-								<SesionDeHoy lectura={lectura} unidades={unidades} hecho={diaHoy?.hecho.length ?? 0} volcadoPendiente={volcadoPendiente} enfocarCaja={() => { setIndicacion(true); caja.current?.focus(); }} ocupado={ocupado} acciones={acciones} hoy={hoy} />
+		<div className="relative flex h-dvh flex-col font-prose">
+			<BandaSuperior />
+			<main className="min-w-0 flex-1 overflow-y-auto px-6 pb-16 pt-4 sm:px-10">
+				<div className="mx-auto grid max-w-[1320px] gap-8 xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-10">
+					<div className="flex min-w-0 flex-col gap-8">
+						<header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+							<div className="min-w-0">
+								<h1 className="font-title text-3xl font-semibold leading-tight tracking-tight" suppressHydrationWarning>{saludo(ahora)}</h1>
+								<p className="mt-1 text-lg text-muted-foreground">¿Qué vas a aprender hoy?</p>
 							</div>
-							<ActividadDeHoy dia={diaHoy} error={agenda.error} reintentar={agenda.refrescar} acciones={acciones} />
-						</div>
-					)}
+							<SelectorDeDia dia={dia} hoy={hoy} cambiar={(d) => setConsultado(d === hoy ? null : d)} />
+						</header>
+						{error && <p role="alert" className="-mt-4 text-sm text-destructive">{error}</p>}
+
+						{lectura && <Continuar lectura={lectura} planes={planes} plan={plan} sinPlanes={sinPlanes} ocupado={ocupado} acciones={acciones} contexto={contexto} />}
+						<AccionesRapidas unidades={unidades} contexto={contexto} ocupado={ocupado} acciones={acciones} />
+						{lectura && plan && <PlanEnCurso plan={plan} acciones={acciones} />}
+						<ActividadReciente datos={agenda.datos} dia={dia} hoy={hoy} error={agenda.error} reintentar={agenda.refrescar} acciones={acciones} />
+					</div>
+					<PanelSeguimiento
+						lectura={lectura}
+						planes={planes}
+						agenda={agenda.datos}
+						lunes={lunes}
+						hoy={hoy}
+						porDecidir={porDecidir}
+						navegar={acciones.navegar}
+						abrirUnidad={acciones.abrirUnidad}
+						marcarHito={acciones.marcarHito}
+					/>
 				</div>
 			</main>
-			{lectura && (
-				<aside aria-label="Tu progreso" className="hidden w-[24rem] shrink-0 overflow-y-auto border-l border-border bg-[color-mix(in_oklab,var(--card),var(--background)_40%)] px-6 pb-10 pt-14 lg:block">
-					<h2 className="text-xl font-bold">Tu progreso</h2>
-					<div className="mt-5 flex flex-col gap-4">
-						<ProgresoSemanal agenda={agenda.datos} lunes={lunes} hoy={hoy} />
-						<div className="grid grid-cols-2 gap-4">
-							<section aria-label="Racha" className={TARJETA_PANEL}>
-								<h3 className="flex items-center gap-2 text-sm font-semibold"><FlameIcon className="size-4 text-warning" aria-hidden />Racha</h3>
-								<p className="mt-2 text-2xl font-bold">{ritmo ? `${ritmo.racha} ${ritmo.racha === 1 ? "día" : "días"}` : "—"}</p>
-								{ritmo && <p className="mt-1 text-sm text-muted-foreground">Récord de {mejorRacha(ritmo.actividad)} {mejorRacha(ritmo.actividad) === 1 ? "día" : "días"}</p>}
-							</section>
-							<section aria-label="Repasos" className={TARJETA_PANEL}>
-								<h3 className="flex items-center gap-2 text-sm font-semibold"><RotateCwIcon className="size-4 text-warning" aria-hidden />Repasos</h3>
-								<p className="mt-2 text-2xl font-bold">{repasosFijados(lectura).length}</p>
-								<p className="mt-1 text-sm text-muted-foreground">para hoy</p>
-							</section>
-						</div>
-						<EstaSemana agenda={agenda.datos} lunes={lunes} hoy={hoy} />
-						<PendientesClave lectura={lectura} hoy={hoy} abrirUnidad={acciones.abrirUnidad} />
-						{porDecidir && porDecidir.total > 0 && (
-							<section aria-label="Por decidir" className={TARJETA_PANEL}>
-								<h3 className="mb-2 flex items-center gap-2 text-base font-semibold"><InboxIcon className="size-4" aria-hidden />Por decidir ({porDecidir.total})</h3>
-								<ListaPorDecidirHoy compacta lectura={porDecidir.lectura} abrir={porDecidir.abrir} />
-							</section>
-						)}
-						{enfoque.length > 0 && (
-							<section aria-label="Enfoque de la semana" className="rounded-2xl border border-[color-mix(in_oklab,var(--lh-success)_30%,var(--border))] bg-success/10 p-4">
-								<h3 className="flex items-center gap-2 text-base font-semibold"><SproutIcon className="size-4 text-success" aria-hidden />Enfoque de la semana</h3>
-								<ul className="mt-2 flex flex-col gap-1 text-sm">
-									{enfoque.slice(0, 3).map(o => <li key={o} className="truncate" title={o}>{o}</li>)}
-									{enfoque.length > 3 && <li className="text-muted-foreground">y {enfoque.length - 3} planes más</li>}
-								</ul>
-							</section>
-						)}
-					</div>
-				</aside>
-			)}
 		</div>
 	);
 }
 
-const BOTON_CAJA = "anillo-foco inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-3 py-1.5 text-sm hover:bg-accent";
-
-/** Las sugerencias bajo la caja: cada una deja en la caja el comienzo de la petición; no envían nada. */
-const SUGERENCIAS = [
-	{ etiqueta: "Explica un concepto", comienzo: "Explícame ", Icono: ZapIcon, color: "text-warning" },
-	{ etiqueta: "Crea un plan de estudio", comienzo: "Crea un plan de estudio para ", Icono: SquareCheckIcon, color: "text-warning" },
-	{ etiqueta: "Resume este material", comienzo: "Resume este material: ", Icono: FileTextIcon, color: "text-muted-foreground" },
-	{ etiqueta: "Prepárame un ejercicio", comienzo: "Prepárame un ejercicio sobre ", Icono: SparklesIcon, color: "text-warning" },
-] as const;
-
-const FECHA_LARGA = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-const DIA_SEMANA = new Intl.DateTimeFormat("es-ES", { weekday: "long" });
-const MES = new Intl.DateTimeFormat("es-ES", { month: "long" });
+const DIA_SEMANA = new Intl.DateTimeFormat("es-ES", { weekday: "short" });
+const DIA_MES = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" });
+const DIA_MES_CORTO = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
 export const fechaDe = (dia: string) => { const [a, m, d] = dia.split("-").map(Number); return new Date(a!, m! - 1, d!); };
-/** «Martes, 24 de noviembre de 2026». */
-export function fechaDeHoy(ahora: Date): string {
-	const t = FECHA_LARGA.format(ahora);
-	return t.charAt(0).toUpperCase() + t.slice(1);
-}
-/** «Martes 24 de noviembre», la píldora de la cabecera. */
-export function fechaCorta(ahora: Date): string {
-	const dia = DIA_SEMANA.format(ahora);
-	return `${dia.charAt(0).toUpperCase() + dia.slice(1)} ${ahora.getDate()} de ${MES.format(ahora)}`;
+/** «Vie, 27 de noviembre». */
+export function fechaDelSelector(dia: string): string {
+	const f = fechaDe(dia);
+	const semana = DIA_SEMANA.format(f).replace(".", "");
+	return `${semana.charAt(0).toLocaleUpperCase("es-ES")}${semana.slice(1)}, ${DIA_MES.format(f)}`;
 }
 /** El saludo según la hora. */
 export function saludo(ahora: Date): string {
 	const h = ahora.getHours();
 	return h >= 6 && h < 14 ? "Buenos días" : h >= 14 && h < 21 ? "Buenas tardes" : "Buenas noches";
 }
-/** La racha más larga de días seguidos con actividad. */
-export function mejorRacha(actividad: readonly { dia: string; n: number }[]): number {
-	let mejor = 0, actual = 0, anterior: string | null = null;
-	for (const { dia, n } of actividad) {
-		if (n > 0) { actual = anterior !== null && sumar(anterior, 1) === dia ? actual + 1 : 1; anterior = dia; }
-		else { actual = 0; anterior = null; }
-		mejor = Math.max(mejor, actual);
-	}
-	return mejor;
-}
-
-/** Una unidad activa de un plan, para «Ponerme a prueba». */
+/** Una unidad activa de un plan, para «Crear ejercicio». */
 export interface UnidadActiva { id: string; titulo: string }
 
 /** Los repasos fijados por el regulador (de hoy o vencidos); los intentos a medias, sin fecha, no cuentan. */
@@ -291,121 +183,194 @@ const repasosFijados = (lectura: LecturaInicio) => lectura.repasos.filter(r => r
 /** El mensaje que «Pedir un siguiente paso» manda al tutor en una conversación nueva. */
 export const PEDIR_PASO = "¿Qué me propones hacer ahora?";
 
-/** «Siguiente paso» (referencia 2): el paso propuesto con su motivo, un botón principal y «Otra cosa»; sin paso, invita a
- * pedirlo (o a crear un plan). Lleva la marca «Prioridad alta» si hay repasos vencidos. */
-function SiguientePaso({ lectura, sinPlanes, ocupado, acciones }: { lectura: LecturaInicio; sinPlanes: boolean; ocupado: boolean; acciones: AccionesInicio }) {
-	const [otros, setOtros] = useState(false);
+/** El día consultado, con flechas: no se puede pasar de hoy. */
+function SelectorDeDia({ dia, hoy, cambiar }: { dia: string; hoy: string; cambiar(dia: string): void }) {
+	const flecha = "anillo-foco grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-40";
+	return (
+		<div role="group" aria-label="Día consultado" data-selector-dia="" className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-border pl-4 pr-1.5 text-base">
+			<CalendarIcon className="size-4" aria-hidden />
+			<span className="ml-2 mr-3 tabular-nums" aria-live="polite" suppressHydrationWarning>{fechaDelSelector(dia)}</span>
+			<button type="button" aria-label="Día anterior" className={flecha} onClick={() => cambiar(sumar(dia, -1))}><ChevronLeftIcon className="size-4" aria-hidden /></button>
+			<button type="button" aria-label="Día siguiente" className={flecha} disabled={dia >= hoy} onClick={() => cambiar(sumar(dia, 1))}><ChevronRightIcon className="size-4" aria-hidden /></button>
+		</div>
+	);
+}
+
+/** El plan y el ciclo de una unidad, buscada en los elementos de los planes (los activos primero). */
+function ubicarUnidad(planes: LecturaPlanes | null, unitId: string): { plan: PlanLeido; ciclo: CicloUnidad } | null {
+	const orden = [...(planes?.planes ?? [])].sort((a, b) => Number(b.estado === "activo") - Number(a.estado === "activo"));
+	for (const plan of orden) {
+		const e = plan.elementos.find(x => x.unidad?.id === unitId);
+		if (e?.unidad) return { plan, ciclo: e.unidad.ciclo };
+	}
+	return null;
+}
+
+const CICLO_VACIO: CicloUnidad = { orientar: "vacio", exponer: "vacio", reconstruir: "vacio", mantener: "vacio" };
+/** «Exponer y capturar» se dice «Exponer»: el nombre corto cabe en el stepper; el entero va en el título. */
+const nombreCorto = (nombre: string) => nombre.split(" ")[0]!;
+const nombreDeFase = (id: keyof CicloUnidad) => nombreCorto(GRUPOS.find(g => g.id === id)!.nombre);
+
+/** Las cuatro fases numeradas y unidas por líneas finas. La actual (la que abriría la unidad) lleva el círculo relleno.
+ * El número no impone un orden: el ciclo no es lineal (ADR 0002). */
+function Stepper({ ciclo, actual }: { ciclo: CicloUnidad; actual: keyof CicloUnidad }) {
+	return (
+		<ol aria-label="Fases del ciclo de la unidad" data-ciclo="fases" className="mt-5 flex items-center">
+			{GRUPOS.map((g, i) => {
+				const e = ciclo[g.id];
+				const esActual = g.id === actual;
+				return (
+					<li key={g.id} data-estado={e} data-fase={g.id} aria-current={esActual ? "step" : undefined} title={g.nombre} className={cn("flex items-center", i > 0 && "min-w-0 flex-1")}>
+						{i > 0 && <span aria-hidden className="mx-3 h-px min-w-3 flex-1 bg-border" />}
+						<span className={cn("inline-flex shrink-0 items-center gap-2.5 rounded-full py-1 text-base", esActual ? "bg-foreground/[0.06] pl-1 pr-4" : "pr-1")}>
+							<span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-sm font-medium", esActual ? "bg-foreground text-background" : "border border-foreground/30 bg-background")}>{i + 1}</span>
+							<span className={cn(esActual ? "font-medium" : e === "vacio" && "text-muted-foreground")}>{nombreCorto(g.nombre)}</span>
+							<span className="sr-only">: {TEXTO_ESTADO[e]}</span>
+						</span>
+					</li>
+				);
+			})}
+		</ol>
+	);
+}
+
+/** El menú «…» de «Continuar aprendiendo»: lo demás que se puede hacer ahora. */
+function MenuContinuar({ lectura, paso, contexto, ocupado, acciones }: {
+	lectura: LecturaInicio; paso: PasoDeUnidad | null; contexto: UnidadDeContexto | null; ocupado: boolean; acciones: AccionesInicio;
+}) {
+	const demas = paso ? lectura.pasos.filter(p => !(p.unitId === paso.unitId && p.tipo === paso.tipo)) : lectura.pasos;
+	const repasos = repasosFijados(lectura);
+	const abierto = lectura.abierto;
+	const queQuedo = abierto ? [...abierto.abierto, abierto.siguiente].filter(Boolean) : [];
+	// El paso de volcado solo se propone a una unidad sin volcado (`pasoDe` en el plugin): es la señal que trae el inicio.
+	const volcadoPendiente = paso?.tipo === "volcado" ? paso.unitId : null;
+	return (
+		<MenuMas etiqueta="Más acciones" disabled={ocupado} variante="contorno" className="size-10 rounded-xl bg-background">
+			{demas.length > 0 && <>
+				<DropdownMenuLabel className="text-xs text-muted-foreground">Otra cosa</DropdownMenuLabel>
+				{demas.map(p => (
+					<DropdownMenuItem key={`${p.unitId}-${p.tipo}`} onSelect={() => acciones.paso(p)} className="flex-col items-start gap-0">
+						<span className="max-w-full truncate font-medium">{p.accion}</span>
+						<span className="max-w-full truncate text-xs text-muted-foreground">{p.titulo}</span>
+					</DropdownMenuItem>
+				))}
+				<DropdownMenuSeparator />
+			</>}
+			{(repasos.length > 0 || abierto) && <>
+				<DropdownMenuLabel className="text-xs text-muted-foreground">Para hoy</DropdownMenuLabel>
+				{repasos.map(r => (
+					<DropdownMenuItem key={`${r.unitId}-${r.fecha}`} data-ficha="repasar" onSelect={() => acciones.repasar(r)}>
+						<RotateCwIcon aria-hidden /><span className="min-w-0 flex-1 truncate">Repasar {r.titulo}</span>
+					</DropdownMenuItem>
+				))}
+				{abierto && (
+					<DropdownMenuItem data-ficha="retomar" title={queQuedo.join("\n") || undefined} onSelect={() => acciones.retomar(abierto.chatId)} className="items-start">
+						<Undo2Icon aria-hidden />
+						<span className="min-w-0 flex-1">
+							<span className="block truncate">Retomar «{abierto.titulo}»</span>
+							{queQuedo[0] && <span className="block truncate text-xs text-muted-foreground">Quedó abierto: {queQuedo[0]}</span>}
+						</span>
+					</DropdownMenuItem>
+				)}
+				<DropdownMenuSeparator />
+			</>}
+			<DropdownMenuItem data-ficha="contexto" onSelect={() => volcadoPendiente ? acciones.abrirVolcado(volcadoPendiente) : acciones.preguntarTutor(contexto)}>
+				<SparklesIcon aria-hidden />Añadir contexto
+			</DropdownMenuItem>
+		</MenuMas>
+	);
+}
+
+/** «Continuar aprendiendo»: la única acción primaria. El paso propuesto; sin paso, la continuación del plan; sin plan,
+ * crear uno o pedirle un paso al tutor. */
+function Continuar({ lectura, planes, plan, sinPlanes, ocupado, acciones, contexto }: {
+	lectura: LecturaInicio; planes: LecturaPlanes | null; plan: PlanLeido | null; sinPlanes: boolean; ocupado: boolean; acciones: AccionesInicio; contexto: UnidadDeContexto | null;
+}) {
 	const [creandoPlan, setCreandoPlan] = useState(false);
 	const paso = lectura.paso;
-	const demas = paso ? lectura.pasos.filter(p => !(p.unitId === paso.unitId && p.tipo === paso.tipo)) : [];
-	const urgente = paso?.tipo === "repasar";
+	const continuacion = !paso && plan ? continuacionDelPlan(plan) : null;
+	const menu = <MenuContinuar lectura={lectura} paso={paso} contexto={contexto} ocupado={ocupado} acciones={acciones} />;
+	const BOTON = "h-9 gap-2.5 rounded-xl px-7 text-base font-medium";
+
+	let titulo: React.ReactNode;
+	let linea: React.ReactNode = null;
+	let stepper: React.ReactNode = null;
+	let boton: React.ReactNode;
+	let extra: React.ReactNode = null;
+	/** El título de la tarjeta: el título corto de la unidad. El plan sale justo debajo, en «Plan en curso»; aquí solo en
+	 * el `title`, para no recortar dos nombres en una línea. */
+	const tituloDe = (objetivo: string | null, unidad: string) => (
+		<h3 id="inicio-continuar-titulo" title={objetivo ? `${unidad}, de «${objetivo}»` : unidad} className={cn(TITULO_TARJETA, "mt-0.5 truncate text-xl leading-snug")}>
+			{partirTitulo(unidad).titulo}
+		</h3>
+	);
+
+	if (paso) {
+		const ubicada = ubicarUnidad(planes, paso.unitId);
+		const ciclo = ubicada?.ciclo ?? CICLO_VACIO;
+		const fase = pestanaInicial({ paso, ciclo });
+		titulo = tituloDe(ubicada?.plan.objetivo ?? null, paso.titulo);
+		linea = <p className="mt-1.5 truncate text-base"><span className="font-medium">Fase actual: {nombreDeFase(fase)}.</span> <span className="text-muted-foreground">{paso.accion}</span></p>;
+		stepper = <Stepper ciclo={ciclo} actual={fase} />;
+		boton = <Button data-ficha="continuar" data-origen="paso" data-destacada="true" title={paso.motivo} onClick={() => acciones.paso(paso)} disabled={ocupado} className={BOTON}><PlayIcon aria-hidden />Continuar</Button>;
+	} else if (plan && continuacion) {
+		const e = continuacion.elemento;
+		const estado = lineaDeEstado(e) ?? TIPO_ELEMENTO[e.tipo].nombre;
+		const etiqueta = continuacion.tipo === "abrir" ? "Continuar" : continuacion.tipo === "trabajar" ? "Trabajar este tema" : "Abrir el plan";
+		const hacer = () => {
+			if (continuacion.tipo === "abrir") acciones.abrirUnidad(continuacion.unidadId);
+			else if (continuacion.tipo === "trabajar" && acciones.trabajarTema) acciones.trabajarTema(plan.id, e.id);
+			else acciones.navegar?.(rutaPlan(plan.id));
+		};
+		const ciclo = e.unidad && e.unidad.estado === "activa" ? e.unidad.ciclo : null;
+		const fase = ciclo ? pestanaInicial({ paso: null, ciclo }) : null;
+		titulo = tituloDe(plan.objetivo, e.titulo);
+		linea = <p className="mt-1.5 truncate text-base">{fase && <><span className="font-medium">Fase actual: {nombreDeFase(fase)}.</span> </>}<span className="text-muted-foreground">{estado}</span></p>;
+		stepper = ciclo && fase ? <Stepper ciclo={ciclo} actual={fase} /> : null;
+		boton = <Button data-ficha="continuar" data-origen="plan" data-destacada="true" onClick={hacer} disabled={ocupado} className={BOTON}><PlayIcon aria-hidden />{etiqueta}</Button>;
+	} else {
+		titulo = <h3 id="inicio-continuar-titulo" className={cn(TITULO_TARJETA, "mt-0.5 text-xl leading-snug")}>No hay nada propuesto ahora</h3>;
+		linea = <p className="mt-1.5 text-base text-muted-foreground">{sinPlanes ? "Crea un plan con tu objetivo y el tutor te propondrá por dónde empezar." : "Pídele al tutor que te proponga qué hacer."}</p>;
+		boton = sinPlanes ? (
+			<Button data-ficha="crear-plan" aria-expanded={creandoPlan} onClick={() => setCreandoPlan(v => !v)} disabled={ocupado} className={BOTON}><PlusIcon aria-hidden />Crear plan</Button>
+		) : (
+			<Button data-pedir-paso="" onClick={() => acciones.enviar(PEDIR_PASO, null)} disabled={ocupado} className={BOTON}>Pedir un siguiente paso</Button>
+		);
+		extra = creandoPlan && sinPlanes ? <NuevoPlan ocupado={ocupado} crear={acciones.crearPlan} /> : null;
+	}
 	return (
-		<section aria-label="Siguiente paso" className={cn(TARJETA_PANEL, "px-6 py-5")}>
-			<div className="flex items-center gap-2.5">
-				<GoalIcon className="size-5" aria-hidden />
-				<h2 className="flex-1 text-lg font-bold">Siguiente paso</h2>
-				{urgente && <span className="inline-flex items-center gap-1 rounded-md bg-warning/15 px-2.5 py-1 text-sm text-warning"><FlameIcon className="size-3.5" aria-hidden />Prioridad alta</span>}
-			</div>
-			<div className="mt-3 flex items-center gap-4">
-				<div className="min-w-0 flex-1 pl-1">
-					{paso ? <>
-						<p className="text-sm text-muted-foreground">{paso.titulo}</p>
-						<p className="text-xl font-bold leading-snug">{paso.accion}</p>
-						<p className="mt-1 text-muted-foreground">{paso.motivo}</p>
-						<div className="mt-4 flex flex-wrap gap-2">
-							<Button className="h-10 rounded-xl px-5" data-ficha="continuar" data-destacada="true" title={paso.motivo} onClick={() => acciones.paso(paso)} disabled={ocupado}>
-								<PlayIcon className="size-4" aria-hidden />Empezar
-							</Button>
-							{demas.length > 0 && <Button variant="outline" className="h-10 rounded-xl px-5" aria-expanded={otros} onClick={() => setOtros(v => !v)}>Otra cosa</Button>}
-						</div>
-						{otros && (
-							<ul className="mt-3 flex flex-col" aria-label="Otros pasos propuestos">
-								{demas.map(p => (
-									<li key={`${p.unitId}-${p.tipo}`}>
-										<button type="button" onClick={() => acciones.paso(p)} disabled={ocupado} className="anillo-foco flex w-full min-w-0 flex-col items-start rounded-lg px-2 py-1.5 text-left hover:bg-accent">
-											<span className="truncate font-medium">{p.accion}</span>
-											<span className="truncate text-sm text-muted-foreground">{p.titulo}</span>
-										</button>
-									</li>
-								))}
-							</ul>
-						)}
-					</> : <>
-						<p className="text-xl font-bold leading-snug">No hay nada propuesto ahora</p>
-						<p className="mt-1 text-muted-foreground">{sinPlanes ? "Crea un plan con tu objetivo y el tutor te propondrá por dónde empezar." : "Pídele al tutor que te proponga qué hacer, o escribe arriba lo que quieres lograr."}</p>
-						<div className="mt-4 flex flex-wrap gap-2">
-							{sinPlanes ? (
-								<Button className="h-10 rounded-xl px-5" data-ficha="crear-plan" aria-expanded={creandoPlan} onClick={() => setCreandoPlan(v => !v)} disabled={ocupado}><PlusIcon className="size-4" aria-hidden />Crear plan</Button>
-							) : (
-								<Button className="h-10 rounded-xl px-5" data-pedir-paso="" onClick={() => acciones.enviar(PEDIR_PASO, null)} disabled={ocupado}><PlayIcon className="size-4" aria-hidden />Pedir un siguiente paso</Button>
-							)}
-						</div>
-						{creandoPlan && sinPlanes && <NuevoPlan ocupado={ocupado} crear={acciones.crearPlan} />}
-					</>}
+		<section aria-labelledby="inicio-continuar-titulo" data-continuar="" className="rounded-2xl border border-border bg-foreground/[0.03] p-6">
+			<div className="flex flex-wrap items-center gap-x-5 gap-y-4">
+				<span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-xl border border-border bg-background"><BoxIcon className="size-6" /></span>
+				<div className="min-w-0 flex-1 basis-72">
+					<p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">Continuar aprendiendo</p>
+					{titulo}
+					{linea}
 				</div>
-				<IlustracionDiana />
+				<div className="flex shrink-0 items-center gap-3">{boton}{menu}</div>
 			</div>
+			{stepper}
+			{extra}
 		</section>
 	);
 }
 
-/** La diana de «Siguiente paso» (referencia 2). Decorativa. */
-function IlustracionDiana() {
+/** «Acciones rápidas»: cinco botones con contorno. */
+function AccionesRapidas({ unidades, contexto, ocupado, acciones }: { unidades: UnidadActiva[]; contexto: UnidadDeContexto | null; ocupado: boolean; acciones: AccionesInicio }) {
+	const BOTON = "h-9 gap-2.5 rounded-xl px-4 text-base font-normal";
+	const practicable = contexto?.unitId ?? unidades[0]?.id ?? null;
 	return (
-		<svg viewBox="0 0 120 110" className="hidden h-24 w-28 shrink-0 text-[var(--lh-accent)] sm:block" aria-hidden="true">
-			<circle cx="58" cy="60" r="38" fill="currentColor" opacity="0.08" stroke="currentColor" strokeOpacity="0.4" strokeWidth="2" />
-			<circle cx="58" cy="60" r="25" fill="none" stroke="currentColor" strokeOpacity="0.55" strokeWidth="2.5" />
-			<circle cx="58" cy="60" r="12" fill="currentColor" opacity="0.5" />
-			<path d="M58 60 L96 22" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
-			<path d="M96 22 L104 14 M96 22 L100 28 M96 22 L90 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-			<path d="M18 30 l6 4 M14 52 h7 M22 92 l5 -4 M104 70 h7" stroke="var(--lh-warning)" strokeWidth="2.5" strokeLinecap="round" />
-		</svg>
-	);
-}
-
-/** «Sesión de hoy» (referencia 2) con lo que la app sabe de hoy: crear plan, repasos, retomar; al pie, las acciones. */
-function SesionDeHoy({ lectura, unidades, hecho, volcadoPendiente, enfocarCaja, ocupado, acciones, hoy }: {
-	lectura: LecturaInicio; unidades: UnidadActiva[]; hecho: number; ocupado: boolean; acciones: AccionesInicio; hoy: string;
-	/** La unidad de contexto, si aún no tiene volcado; null si no hay contexto o ya lo tiene. */
-	volcadoPendiente: string | null;
-	enfocarCaja(): void;
-}) {
-	const repasos = repasosFijados(lectura);
-	const abierto = lectura.abierto;
-	const pendientes = repasos.length + (abierto ? 1 : 0);
-	const total = pendientes + hecho;
-	return (
-		<section aria-label="Sesión de hoy" className={cn(TARJETA_PANEL, "px-6 py-5")}>
-			<div className="flex items-center gap-2.5">
-				<SquareCheckIcon className="size-5" aria-hidden />
-				<h2 className="flex-1 text-lg font-bold">Sesión de hoy</h2>
-				<div className="w-40 text-right text-sm text-muted-foreground">
-					{hecho} de {total} hechas
-					<div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-success" style={{ width: total ? `${(hecho / total) * 100}%` : "0%" }} /></div>
-				</div>
-			</div>
-			<div className="mt-3 flex flex-col" role="group" aria-label="Acciones rápidas">
-				{repasos.map(r => (
-					<FilaSesion key={`${r.unitId}-${r.fecha}`} data-ficha="repasar" Icono={RotateCwIcon} texto={`Repasar ${r.titulo}`} estado={r.fecha !== null && r.fecha < hoy ? "vencido" : "hoy"} onClick={() => acciones.repasar(r)} disabled={ocupado} />
-				))}
-				{abierto && (
-					<FilaSesion
-						data-ficha="retomar"
-						Icono={Undo2Icon}
-						texto={`Retomar «${abierto.titulo}»`}
-						estado="abierta"
-						title={[...abierto.abierto, ...(abierto.siguiente ? [abierto.siguiente] : [])].join("\n") || undefined}
-						onClick={() => acciones.retomar(abierto.chatId)}
-						disabled={ocupado}
-					/>
-				)}
-				{pendientes === 0 && <p className="px-2 py-2 text-[15px] text-muted-foreground">Nada pendiente para hoy.</p>}
-			</div>
-			<div className="mt-4 flex flex-wrap items-center gap-2">
+		<section aria-labelledby="inicio-acciones">
+			<h2 id="inicio-acciones" className="font-title text-xl font-semibold leading-tight tracking-tight">Acciones rápidas</h2>
+			<div className="mt-4 flex flex-wrap gap-3">
+				<Button variant="outline" data-ficha="tutor" className={BOTON} onClick={() => acciones.preguntarTutor(contexto)} disabled={ocupado}><MessageCircleIcon aria-hidden />Preguntar al tutor</Button>
+				<Button variant="outline" data-ficha="material" className={BOTON} onClick={acciones.anadirMaterial} disabled={ocupado}><PlusIcon aria-hidden />Añadir material</Button>
+				{acciones.abrirNotas && <Button variant="outline" data-ficha="nota" className={BOTON} onClick={acciones.abrirNotas} disabled={ocupado}><NotebookPenIcon aria-hidden />Nueva nota</Button>}
+				{practicable && <Button variant="outline" data-ficha="practicar" className={BOTON} onClick={() => acciones.ponerAPrueba(practicable)} disabled={ocupado}><FlaskConicalIcon aria-hidden />Practicar</Button>}
 				{unidades.length > 0 && (
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild disabled={ocupado}>
-							<button type="button" data-ficha="prueba" className={BOTON_CAJA}><TargetIcon className="size-4" aria-hidden />Ponerme a prueba</button>
+							<Button variant="outline" data-ficha="prueba" className={BOTON}><TargetIcon aria-hidden />Crear ejercicio</Button>
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="start" className="max-h-72 max-w-xs font-prose">
 							<DropdownMenuLabel className="text-xs text-muted-foreground">Practicar una unidad</DropdownMenuLabel>
@@ -415,158 +380,103 @@ function SesionDeHoy({ lectura, unidades, hecho, volcadoPendiente, enfocarCaja, 
 						</DropdownMenuContent>
 					</DropdownMenu>
 				)}
-				<button type="button" data-ficha="material" onClick={acciones.anadirMaterial} disabled={ocupado} className={BOTON_CAJA}><PlusIcon className="size-4" aria-hidden />Añadir material</button>
-				<button type="button" data-ficha="contexto" onClick={() => volcadoPendiente ? acciones.abrirVolcado(volcadoPendiente) : enfocarCaja()} disabled={ocupado} className={BOTON_CAJA}><SparklesIcon className="size-4" aria-hidden />Añadir contexto</button>
 			</div>
 		</section>
 	);
 }
 
-function FilaSesion({ Icono, texto, estado, onClick, disabled, ...datos }: {
-	Icono: React.ComponentType<{ className?: string }>; texto: string; estado: string; onClick(): void; disabled?: boolean; title?: string; "data-ficha"?: string;
-}) {
+const FILA_PLAN = "anillo-foco flex w-full min-w-0 items-center gap-4 rounded-lg px-3 py-2.5 text-left text-base hover:bg-foreground/[0.04]";
+const PILDORA = "shrink-0 rounded-md px-2.5 py-0.5 text-sm";
+
+/** «Plan en curso»: el primer plan activo con su avance (marcas, no dominio) y los siguientes cinco elementos desde el actual. */
+function PlanEnCurso({ plan, acciones }: { plan: PlanLeido; acciones: AccionesInicio }) {
+	const { actual, lista } = proximosDelPlan(plan);
+	const verPlan = rutaPlan(plan.id);
+	const pct = plan.total > 0 ? Math.round((plan.hechos / plan.total) * 100) : 0;
 	return (
-		<button type="button" onClick={onClick} disabled={disabled} {...datos} className="anillo-foco flex w-full min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-accent disabled:opacity-60">
-			<span className="grid size-5 shrink-0 place-items-center rounded-[5px] border border-border text-muted-foreground"><Icono className="size-3" aria-hidden /></span>
-			<span className="min-w-0 flex-1 truncate text-[15px]">{texto}</span>
-			<span className="shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">{estado}</span>
-		</button>
+		<section aria-labelledby="inicio-plan" className={TARJETA}>
+			<div className="flex items-start justify-between gap-4">
+				<div className="min-w-0">
+					<h2 id="inicio-plan" className={TITULO_TARJETA}>Plan en curso</h2>
+					<p className="mt-1 truncate text-base text-muted-foreground" title={plan.objetivo}>{plan.objetivo}</p>
+				</div>
+				<Enlace ruta={verPlan} navegar={acciones.navegar} className="inline-flex shrink-0 items-center gap-1.5 text-base font-medium underline-offset-2 hover:underline">Ver plan<ArrowRightIcon className="size-4" aria-hidden /></Enlace>
+			</div>
+			<div className="mt-2 flex items-center justify-end gap-3 text-sm text-muted-foreground">
+				<span className="tabular-nums">{plan.hechos} de {plan.total}{" · "}{pct}{" "}%</span>
+				<BarraProgreso valor={plan.hechos} total={plan.total} etiqueta="Elementos del plan hechos" className="h-2 w-32" />
+			</div>
+			{lista.length > 0 ? (
+				<ul className="mt-3 flex flex-col divide-y divide-border" aria-label="Siguientes elementos del plan">
+					{lista.map(e => {
+						const esActual = e === actual;
+						const Icono = esActual ? PlayIcon : TIPO_ELEMENTO[e.tipo].icono;
+						return (
+							<li key={e.id} data-estado={esActual ? "en-curso" : e.hecho ? "hecho" : "pendiente"} className={cn(esActual && "rounded-lg bg-foreground/[0.04]")}>
+								<Enlace ruta={e.unidad ? `/unidad/${e.unidad.id}` : verPlan} navegar={acciones.navegar} className={FILA_PLAN}>
+									<Icono className="size-4 shrink-0" aria-hidden />
+									<span className="min-w-0 flex-1 truncate" title={e.titulo}>{e.titulo}</span>
+									<span className={cn(PILDORA, esActual ? "bg-foreground/[0.1] font-medium text-foreground" : e.hecho ? "bg-foreground/[0.05] text-foreground" : "bg-foreground/[0.05] text-muted-foreground")}>{esActual ? "En curso" : e.hecho ? "Hecho" : "Pendiente"}</span>
+									<ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+								</Enlace>
+							</li>
+						);
+					})}
+				</ul>
+			) : <p className="mt-3 text-muted-foreground">El plan aún no tiene elementos.</p>}
+		</section>
 	);
 }
 
-const HECHO: Record<HechoAgenda["tipo"], { nombre: string; Icono: React.ComponentType<{ className?: string }> }> = {
-	conversacion: { nombre: "Conversación con el tutor", Icono: MessageCircleIcon },
-	"fuente-trabajada": { nombre: "Lectura", Icono: BookOpenIcon },
-	intento: { nombre: "Práctica", Icono: TargetIcon },
-	volcado: { nombre: "Volcado", Icono: NotebookPenIcon },
-	"cierre-bloque": { nombre: "Bloque cerrado", Icono: LayersIcon },
+const HECHO: Record<HechoAgenda["tipo"], { Icono: React.ComponentType<{ className?: string }>; texto(titulo: string): string }> = {
+	intento: { Icono: CircleCheckIcon, texto: t => `Completaste una práctica: ${t}` },
+	"cierre-bloque": { Icono: CircleCheckIcon, texto: t => `Cerraste un bloque: ${t}` },
+	volcado: { Icono: FileTextIcon, texto: t => `Escribiste tu volcado en ${t}` },
+	"fuente-trabajada": { Icono: LinkIcon, texto: t => `Trabajaste una fuente: ${t}` },
+	conversacion: { Icono: MessageCircleIcon, texto: t => `Conversaste con el tutor: ${t}` },
 };
 
-/** «Actividad de hoy» (referencia 2): lo hecho hoy, con tick, y lo que queda, en una línea de tiempo (sin horas: la app
- * no las guarda). */
-function ActividadDeHoy({ dia, error, reintentar, acciones }: { dia: DiaAgenda | undefined; error?: string | null; reintentar?(): void; acciones: AccionesInicio }) {
-	const hecho = dia?.hecho ?? [];
-	const todos = dia?.pendientes ?? [];
-	// Como mucho cuatro por delante: la tarjeta no debe crecer sin fin (comprobado en la app real con datos).
-	const pendientes = todos.slice(0, 4);
+/** El día de un hecho: «Hoy», «Ayer» o la fecha corta. La app no guarda horas: no se inventan. */
+function diaDicho(dia: string, hoy: string): string {
+	if (dia === hoy) return "Hoy";
+	if (dia === sumar(hoy, -1)) return "Ayer";
+	return DIA_MES_CORTO.format(fechaDe(dia)).replace(".", "");
+}
+
+/** «Actividad reciente»: lo hecho hasta el día consultado, lo más reciente primero. */
+function ActividadReciente({ datos, dia, hoy, error, reintentar, acciones }: {
+	datos: DatosAgenda | null; dia: string; hoy: string; error?: string | null; reintentar?(): void; acciones: AccionesInicio;
+}) {
+	const lista = Object.values(datos?.dias ?? {})
+		.filter(d => d.dia <= dia)
+		.sort((a, b) => b.dia.localeCompare(a.dia))
+		.flatMap(d => [...d.hecho].reverse().map(h => ({ dia: d.dia, h })))
+		.slice(0, 5);
 	return (
-		<section aria-label="Actividad de hoy" className={cn(TARJETA_PANEL, "px-6 py-5")}>
-			<h2 className="flex items-center gap-2.5 text-lg font-bold"><ActivityIcon className="size-5" aria-hidden />Actividad de hoy</h2>
-			{error ? (
-				<p role="alert" data-error-lectura="" className="mt-3 text-sm text-error">No se pudo leer la agenda. {reintentar && <button type="button" onClick={reintentar} className="anillo-foco rounded-sm underline underline-offset-2">Reintentar</button>}</p>
-			) : hecho.length + pendientes.length === 0 ? (
-				<p className="mt-3 text-muted-foreground">Aún no has hecho nada hoy. Lo que hagas aparecerá aquí.</p>
-			) : (
-				<ol className="relative mt-4 flex flex-col gap-3 before:absolute before:bottom-4 before:left-[11px] before:top-4 before:w-px before:bg-border">
-					{hecho.map((h, i) => {
-						const { nombre, Icono } = HECHO[h.tipo];
-						const ir = h.tipo === "conversacion" ? () => acciones.retomar(h.chatId) : () => h.unitId && acciones.abrirUnidad(h.unitId);
+		<section aria-labelledby="inicio-actividad" className={TARJETA}>
+			<div className="flex items-center justify-between gap-4">
+				<h2 id="inicio-actividad" className={cn(TITULO_TARJETA, "flex items-center gap-2.5")}><ClockIcon className="size-5" aria-hidden />Actividad reciente</h2>
+				<Enlace ruta="/progreso#actividad" navegar={acciones.navegar} className="inline-flex shrink-0 items-center gap-1.5 text-base underline-offset-2 hover:underline">Ver toda la actividad<ArrowRightIcon className="size-4" aria-hidden /></Enlace>
+			</div>
+			{lista.length > 0 ? (
+				<ul className="mt-3 flex flex-col divide-y divide-border">
+					{lista.map(({ dia: d, h }, i) => {
+						const { Icono, texto } = HECHO[h.tipo];
+						const ir = h.tipo === "conversacion" ? () => acciones.retomar(h.chatId) : () => acciones.abrirUnidad(h.unitId);
 						return (
-							<li key={`h-${i}`} className="relative flex items-center gap-3">
-								<span className="z-10 grid size-6 shrink-0 place-items-center rounded-full bg-success text-background"><CheckIcon className="size-3.5" aria-hidden /></span>
-								<button type="button" onClick={ir} className="anillo-foco flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-border px-3 py-2.5 text-left hover:bg-accent">
-									<Icono className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-									<span className="min-w-0"><b className="block text-sm font-semibold">{nombre}</b><span className="block truncate text-sm text-muted-foreground">{h.titulo}</span></span>
+							<li key={`${d}-${i}`} data-hecho="">
+								<button type="button" onClick={ir} className="anillo-foco flex w-full min-w-0 items-center gap-4 rounded-lg px-1 py-2.5 text-left text-base hover:bg-foreground/[0.04]">
+									<Icono className="size-4 shrink-0" aria-hidden />
+									<span className="min-w-0 flex-1 truncate" title={texto(h.titulo)}>{texto(h.titulo)}</span>
+									<span className="shrink-0 text-sm text-muted-foreground">{diaDicho(d, hoy)}</span>
 								</button>
 							</li>
 						);
 					})}
-					{pendientes.map((p, i) => (
-						<li key={`p-${i}`} className="relative flex items-center gap-3">
-							<span className="z-10 size-6 shrink-0 rounded-full border-2 border-border bg-background" aria-hidden />
-							<button type="button" onClick={() => p.tipo === "paso" ? acciones.paso(p.paso) : acciones.repasar(p)} className={cn("anillo-foco flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-border px-3 py-2.5 text-left hover:bg-accent", i === 0 && "bg-[color-mix(in_oklab,var(--lh-accent)_10%,transparent)]")}>
-								<PlayIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-								<span className="min-w-0"><b className="block truncate text-sm font-semibold">{p.titulo}</b><span className="block truncate text-sm text-muted-foreground">{p.tipo === "repaso" ? "Repaso pendiente" : p.paso.accion}</span></span>
-							</button>
-						</li>
-					))}
-					{todos.length > pendientes.length && <li className="pl-9 text-sm text-muted-foreground">y {todos.length - pendientes.length} más</li>}
-				</ol>
-			)}
-		</section>
-	);
-}
-
-/** «Progreso semanal»: días con actividad esta semana, de siete. */
-function ProgresoSemanal({ agenda, lunes, hoy }: { agenda: DatosAgenda | null; lunes: string; hoy: string }) {
-	const dias = Array.from({ length: 7 }, (_, i) => sumar(lunes, i));
-	const estudiados = dias.filter(d => (agenda?.dias[d]?.hecho.length ?? 0) > 0).length;
-	const pct = Math.round((estudiados / 7) * 100);
-	return (
-		<section aria-label="Progreso semanal" className={TARJETA_PANEL}>
-			<div className="flex items-center gap-2">
-				<BarChart3Icon className="size-4" aria-hidden />
-				<h3 className="flex-1 text-base font-semibold">Progreso semanal</h3>
-				<a href="/progreso" className="anillo-foco inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground">Ver detalles <ArrowRightIcon className="size-3" aria-hidden /></a>
-			</div>
-			<div className="mt-3 flex items-baseline justify-between">
-				<b className="text-3xl font-bold">{agenda ? `${pct} %` : "—"}</b>
-				<span className="text-sm text-muted-foreground">{estudiados} de 7 días</span>
-			</div>
-			<div className="mt-3 h-2.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Días estudiados esta semana">
-				<div className="h-full rounded-full bg-success" style={{ width: `${pct}%` }} />
-			</div>
-			<span className="sr-only">Hoy es {hoy}</span>
-		</section>
-	);
-}
-
-const LETRAS = ["L", "M", "X", "J", "V", "S", "D"] as const;
-
-/** «Esta semana» (referencia 2): siete días con un tick si se estudió, punto en hoy y círculo vacío en lo que viene. */
-function EstaSemana({ agenda, lunes, hoy }: { agenda: DatosAgenda | null; lunes: string; hoy: string }) {
-	return (
-		<section aria-label="Esta semana" className={TARJETA_PANEL}>
-			<h3 className="flex items-center gap-2 text-base font-semibold"><CalendarDaysIcon className="size-4" aria-hidden />Esta semana</h3>
-			<ol className="mt-3 flex justify-between" data-tira-semana="">
-				{LETRAS.map((letra, i) => {
-					const dia = sumar(lunes, i);
-					const hecho = (agenda?.dias[dia]?.hecho.length ?? 0) > 0;
-					const esHoy = dia === hoy;
-					return (
-						<li key={dia} data-dia={dia} data-hoy={esHoy || undefined} aria-current={esHoy ? "date" : undefined} className="flex w-10 flex-col items-center gap-0.5 py-1.5 text-sm">
-							<span className="text-xs text-muted-foreground">{letra}</span>
-							<b className={cn("font-semibold", esHoy && "text-[var(--lh-accent)]")}>{Number(dia.slice(8))}</b>
-							{hecho ? <span className="mt-1 grid size-4 place-items-center rounded-full bg-success text-background"><CheckIcon className="size-2.5" aria-label="Estudiado" /></span>
-								: esHoy ? <span className="mt-1 size-4 rounded-full bg-[var(--lh-accent)]" aria-hidden />
-								: <span className="mt-1 size-4 rounded-full border-2 border-border" aria-hidden />}
-						</li>
-					);
-				})}
-			</ol>
-		</section>
-	);
-}
-
-const DIA_CORTO = new Intl.DateTimeFormat("es-ES", { weekday: "short", day: "numeric" });
-function etiquetaDia(dia: string, hoy: string): string {
-	if (dia === hoy) return "Hoy";
-	if (dia === sumar(hoy, 1)) return "Mañana";
-	const t = DIA_CORTO.format(fechaDe(dia)).replace(".", "");
-	return t.charAt(0).toUpperCase() + t.slice(1);
-}
-
-/** «Pendientes clave» (referencia 2): los repasos de hoy y los próximos, con su día. */
-function PendientesClave({ lectura, hoy, abrirUnidad }: { lectura: LecturaInicio; hoy: string; abrirUnidad(id: string): void }) {
-	const filas = [
-		...repasosFijados(lectura).map(r => ({ unitId: r.unitId, titulo: r.titulo, dia: hoy })),
-		...lectura.proximos.flatMap(p => p.unidades.map(u => ({ unitId: u.unitId, titulo: u.titulo, dia: p.dia }))),
-	];
-	if (filas.length === 0) return null;
-	return (
-		<section aria-label="Próximos repasos" className={TARJETA_PANEL}>
-			<h3 className="mb-2 flex items-center gap-2 text-base font-semibold"><LayersIcon className="size-4" aria-hidden />Próximos repasos</h3>
-			<ul className="flex flex-col">
-				{filas.slice(0, 5).map(f => (
-					<li key={`${f.dia}-${f.unitId}`}>
-						<button type="button" onClick={() => abrirUnidad(f.unitId)} className="anillo-foco flex w-full min-w-0 items-center gap-3 rounded-lg px-1 py-1.5 text-left hover:bg-accent">
-							<span className="size-4 shrink-0 rounded-full border-2 border-border" aria-hidden />
-							<span className="min-w-0 flex-1 truncate text-sm">{f.titulo}</span>
-							<span className={cn("shrink-0 rounded-md px-2 py-0.5 text-xs", f.dia <= hoy ? "bg-warning/15 text-warning" : "bg-secondary text-secondary-foreground")}>{etiquetaDia(f.dia, hoy)}</span>
-						</button>
-					</li>
-				))}
-			</ul>
+				</ul>
+			) : error ? (
+				<p role="alert" data-error-lectura="" className="mt-3 text-sm text-error">No se pudo leer la agenda. {reintentar && <button type="button" onClick={reintentar} className="anillo-foco rounded-sm underline underline-offset-2">Reintentar</button>}</p>
+			) : <p className="mt-3 text-sm text-muted-foreground">{datos ? "Sin actividad registrada hasta este día." : "Leyendo la agenda…"}</p>}
 		</section>
 	);
 }
@@ -578,7 +488,7 @@ function NuevoPlan({ ocupado, crear }: { ocupado: boolean; crear(objetivo: strin
 	const valido = objetivo.trim() !== "";
 	return (
 		<form
-			className="mx-auto mt-3 flex max-w-xl gap-2"
+			className="mt-4 flex max-w-xl gap-2"
 			data-testid="nuevo-plan"
 			onSubmit={(e) => { e.preventDefault(); if (valido && !ocupado) crear(objetivo.trim()); }}
 		>
@@ -601,10 +511,9 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 	const conversacion = useAbrirConversacion(initialConfigured);
 	const [espacio, setEspacio] = useState<string | null>(null);
 	const [lectura, setLectura] = useState<LecturaInicio | null>(null);
+	const [planes, setPlanes] = useState<LecturaPlanes | null>(null);
 	const [unidades, setUnidades] = useState<UnidadActiva[]>([]);
 	const [sinPlanes, setSinPlanes] = useState(false);
-	const [enfoque, setEnfoque] = useState<string[]>([]);
-	const [ritmo, setRitmo] = useState<LecturaRitmo | null>(null);
 	const [ocupado, setOcupado] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [configurar, setConfigurar] = useState(false);
@@ -621,19 +530,15 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 		llamarEstudio<{ areas: { id: string; name: string }[]; activeAreaId: string | null }>("espacios")
 			.then(v => { if (esta === ultima.current) setEspacio(v.areas.find(a => a.id === v.activeAreaId)?.name ?? null); })
 			.catch(() => { if (esta === ultima.current) setEspacio(null); });
-		// Las unidades activas de los planes, para «Ponerme a prueba»; si su lectura falla, la ficha no se ofrece.
+		// Los planes dan el plan en curso, el ciclo, los hitos y las unidades de «Crear ejercicio»; si su lectura falla, esas piezas no se ofrecen.
 		llamarEstudio<LecturaPlanes>("planes")
 			.then(p => {
 				if (esta !== ultima.current) return;
+				setPlanes(p);
 				setUnidades(unidadesEnOrden(p).filter(u => !u.propuesta && u.enPlan).map(u => ({ id: u.id, titulo: u.titulo })));
 				setSinPlanes(p.planes.length === 0);
-				setEnfoque(p.planes.map(x => x.objetivo));
 			})
-			.catch(() => { if (esta === ultima.current) { setUnidades([]); setSinPlanes(false); setEnfoque([]); } });
-		// Si el ritmo no se puede leer, la línea queda vacía: no tapa el inicio con un error.
-		llamarEstudio<LecturaRitmo>("ritmo")
-			.then(r => { if (esta === ultima.current) setRitmo(r); })
-			.catch(() => { if (esta === ultima.current) setRitmo(null); });
+			.catch(() => { if (esta === ultima.current) { setPlanes(null); setUnidades([]); setSinPlanes(false); } });
 		llamarEstudio<LecturaInicio>("inicio")
 			.then(l => { if (esta === ultima.current) setLectura(l); })
 			.catch((e: unknown) => { if (esta === ultima.current) setError(e instanceof Error ? e.message : "No se pudo leer el inicio."); });
@@ -644,12 +549,16 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 	useServerEvent("plugin-message", (m) => { if (m.pluginId === "estudio") leer(); });
 	useServerResync(leer);
 
-	const enviar = async (texto: string, unitId: string | null) => {
-		// Las mismas guardas que el inicio del núcleo: sin modelos o sin clave no
-		// se crea la conversación (quedaría huérfana); el borrador se conserva.
-		if (!configured || zeroKeys) { setConfigurar(true); return; }
+	/** Las mismas guardas que el inicio del núcleo: sin modelos o sin clave no se crea la conversación (quedaría huérfana). */
+	const puedeAbrir = (): boolean => {
+		if (!configured || zeroKeys) { setConfigurar(true); return false; }
 		const strong = catalog?.slots.strong?.model;
-		if (selectedModelUnavailable(catalog, strong ? `${strong.provider}:${strong.id}` : undefined)) { openModelPicker(); return; }
+		if (selectedModelUnavailable(catalog, strong ? `${strong.provider}:${strong.id}` : undefined)) { openModelPicker(); return false; }
+		return true;
+	};
+
+	const enviar = async (texto: string, unitId: string | null) => {
+		if (!puedeAbrir()) return;
 		setOcupado(true);
 		setError(null);
 		try {
@@ -658,6 +567,24 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 		} catch {
 			setOcupado(false);
 			setError(OPENING_PROMPT_FAILURE);
+		}
+	};
+
+	/** «Preguntar al tutor»: una conversación nueva que no envía nada. Con unidad, la de «Estudiar con el tutor» (deja
+	 * la plantilla escrita sin enviar); sin ella, una conversación vacía. */
+	const preguntarTutor = async (unidad: UnidadDeContexto | null) => {
+		if (unidad) { void conversacion.abrir(unidad.titulo, { tipo: "unidad", unitId: unidad.unitId }); return; }
+		if (!puedeAbrir()) return;
+		setOcupado(true);
+		setError(null);
+		try {
+			const res = await fetch("/api/chats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Conversación nueva" }) });
+			const cuerpo = await res.json().catch(() => null) as { id?: unknown } | null;
+			if (!res.ok || typeof cuerpo?.id !== "string" || !/^[A-Za-z0-9_-]+$/.test(cuerpo.id)) throw new Error("No se pudo abrir la conversación.");
+			router.push(`/chat/${cuerpo.id}`);
+		} catch {
+			setOcupado(false);
+			setError("No se pudo abrir la conversación.");
 		}
 	};
 
@@ -675,6 +602,33 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 		setOcupado(false);
 	};
 
+	/** Trabajar un tema del plan sin unidad: la misma operación que la página del plan; abre la unidad que sale. */
+	const trabajarTema = async (planId: string, elementoId: string) => {
+		setOcupado(true);
+		setError(null);
+		try {
+			const unidad = await llamarEstudio<{ id: string }>("trabajar-tema", { planId, elementoId });
+			router.push(`/unidad/${unidad.id}`);
+		} catch (e) {
+			setError(e instanceof Error ? e.message : "No se pudo preparar el tema.");
+			leer();
+		}
+		setOcupado(false);
+	};
+
+	/** Marcar un hito como hecho: la misma operación que la página del plan, con la revisión que se leyó. */
+	const marcarHito = async (planId: string, elementoId: string) => {
+		const plan = planes?.planes.find(p => p.id === planId);
+		if (!plan) return;
+		setError(null);
+		try {
+			await cambiarPlan(plan, { op: "edit", elementoId, hecho: true });
+		} catch (e) {
+			setError(e instanceof Error ? e.message : "No se pudo marcar el hito.");
+		}
+		leer();
+	};
+
 	return (
 		<>
 			<InicioEstudio
@@ -682,14 +636,14 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 				lectura={lectura}
 				unidades={unidades}
 				sinPlanes={sinPlanes}
+				planes={planes}
 				agenda={agenda}
-				ritmo={ritmo}
 				ocupado={ocupado || conversacion.abriendo}
 				error={error ?? conversacion.error}
 				porDecidir={{ total: porDecidir.total, abrir: porDecidir.abrir, lectura: porDecidir.lectura }}
-				enfoque={enfoque}
 				acciones={{
 					enviar: (t, u) => void enviar(t, u),
+					preguntarTutor: (u) => void preguntarTutor(u),
 					paso: (p) => {
 						const destino = destinoDelPaso(p, p.unitId, "inicio");
 						if (destino.tipo === "tutor") void conversacion.abrir(p.titulo, { tipo: "unidad", unitId: p.unitId });
@@ -703,6 +657,9 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 					anadirMaterial: () => router.push(`${RUTA_BIBLIOTECA}#${ANCLA_SUBIR}`),
 					abrirVolcado: (unitId) => router.push(rutaVolcado(unitId)),
 					abrirNotas: () => router.push(RUTA_CUADERNOS),
+					navegar: (ruta) => router.push(ruta),
+					trabajarTema: (planId, elementoId) => void trabajarTema(planId, elementoId),
+					marcarHito: (planId, elementoId) => void marcarHito(planId, elementoId),
 				}}
 			/>
 			{porDecidir.panel}

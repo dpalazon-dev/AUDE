@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { composeNote, deduceNote } from "../plugins/estudio/src/notebooks/types.ts";
 import { SIMBOLOS, type BloqueCuaderno } from "../components/estudio/cuadernos.ts";
 import {
-	INSERTABLES, bloquesParaGuardar, componerNota, deducirNota, dividirNota, insertarEspecial, moverBloque, notaVacia, opcionesDeBarra,
+	INSERTABLES, anadirAlFinal, bloquesParaGuardar, componerNota, deducirNota, dividirEn, dividirNota, insertarEspecial, moverBloque, notaVacia,
 	partirTexto, quitarBloque, bloqueVacio, camposDeBloque, vecinoDeCampo, retrocederNota, textoDeNota, tintaDe, type Nota,
 } from "../components/estudio/pagina.ts";
 
@@ -53,27 +53,33 @@ describe("huecos y guardado", () => {
 	});
 });
 
-describe("menú /", () => {
-	it("solo se abre con una barra seguida de una palabra y filtra sin importar tildes ni mayúsculas", () => {
-		assert.equal(opcionesDeBarra("hola"), null);
-		assert.equal(opcionesDeBarra("/ dos palabras"), null);
-		assert.equal(opcionesDeBarra("a /"), null);
-		assert.deepEqual(opcionesDeBarra("/")?.map(o => o.kind), ["error", "recuperacion"]);
-		assert.deepEqual(opcionesDeBarra("/err")?.map(o => o.kind), ["error"]);
-		assert.deepEqual(opcionesDeBarra("/ERR")?.map(o => o.kind), ["error"]);
-		assert.deepEqual(opcionesDeBarra("/pregunta")?.map(o => o.kind), ["recuperacion"]);
-		assert.deepEqual(opcionesDeBarra("/recuperacion")?.map(o => o.kind), ["recuperacion"]);
-		assert.deepEqual(opcionesDeBarra("/zzz"), []);
-		assert.equal(INSERTABLES.length, 2);
+describe("menú / (las entradas propias del cuaderno)", () => {
+	it("los bloques que se insertan son dos, con su nombre y su pista; el menú que los filtra es el de TipTap (editor-cuaderno-nucleo)", () => {
+		assert.deepEqual(INSERTABLES.map(o => [o.kind, o.etiqueta]), [["error", "Error"], ["recuperacion", "Pregunta de recuperación"]]);
+		for (const o of INSERTABLES) assert.ok(o.pista.length > 0, o.kind);
 	});
 
-	it("elegir una opción convierte el párrafo de la barra en el bloque, con su id, y enfoca su primer campo", () => {
-		const out = insertarEspecial([nota("a", "uno"), nota("b", "/er")], 1, "error", "nuevo");
+	it("elegir una opción con el párrafo de la barra ya vacío lo convierte en el bloque, con su id, y enfoca su primer campo", () => {
+		const out = insertarEspecial([nota("a", "uno"), nota("b", "")], 1, "error", "nuevo");
+		assert.deepEqual(out.blocks.map(b => b.id), ["a", "nuevo"]);
 		assert.deepEqual(out.blocks[1], { id: "nuevo", kind: "error", wrong: "", cause: "", fix: "" });
 		assert.deepEqual(out.foco, { id: "nuevo", campo: "wrong", pos: 0 });
-		const q = insertarEspecial([nota("a", "/")], 0, "recuperacion", "q");
+		const q = insertarEspecial([nota("a", "")], 0, "recuperacion", "q");
 		assert.deepEqual(q.blocks[0], { id: "q", kind: "recuperacion", question: "", answer: "" });
 		assert.equal(q.foco?.campo, "question");
+	});
+
+	it("con texto en el párrafo (la barra se escribió a mitad de frase), el bloque entra justo detrás y el párrafo se queda", () => {
+		const out = insertarEspecial([nota("a", "uno"), nota("b", "dos"), nota("c", "tres")], 1, "recuperacion", "q");
+		assert.deepEqual(out.blocks.map(b => b.id), ["a", "b", "q", "c"]);
+		assert.deepEqual(out.foco, { id: "q", campo: "question", pos: 0 });
+		// Un párrafo vacío pero con cita o con símbolo no se sustituye: tampoco se pierde la cita.
+		assert.deepEqual(insertarEspecial([nota("a", "", { quote: "cita" })], 0, "error", "e").blocks.map(b => b.id), ["a", "e"]);
+		assert.deepEqual(insertarEspecial([nota("a", "", { symbol: "?" })], 0, "error", "e").blocks.map(b => b.id), ["a", "e"]);
+	});
+
+	it("sin párrafo (el hueco final aún no es un bloque) el bloque se añade al final", () => {
+		assert.deepEqual(insertarEspecial([nota("a", "uno")], 1, "error", "e").blocks.map(b => b.id), ["a", "e"]);
 	});
 });
 
@@ -87,6 +93,13 @@ describe("ediciones de párrafos", () => {
 		assert.deepEqual(sim.blocks.map(b => b.kind === "nota" && [b.symbol, b.text]), [[null, "idea "], ["→", "relación"]]);
 		const alFinal = dividirNota([nota("a", "dato", { symbol: "#" })], 0, 6, "b");
 		assert.deepEqual(alFinal.blocks.map(b => b.kind === "nota" && [b.symbol, b.text]), [["#", "dato"], [null, ""]]);
+	});
+
+	it("dividirEn parte con las mitades ya hechas (el editor las saca del documento) y deduce el símbolo de la segunda", () => {
+		const out = dividirEn([nota("a", "uno")], 0, "# Título", "? ¿Por qué?", "b");
+		assert.deepEqual(out.blocks.map(b => b.kind === "nota" && [b.id, b.symbol, b.text]), [["a", "#", "Título"], ["b", "?", "¿Por qué?"]]);
+		assert.deepEqual(out.foco, { id: "b", campo: "texto", pos: 0 });
+		assert.equal(dividirEn([{ id: "e", kind: "error", wrong: "", cause: "", fix: "" }], 0, "x", "y", "b").foco, null);
 	});
 
 	it("Intro conserva la cita y el localizador en la primera mitad", () => {
@@ -200,5 +213,18 @@ describe("salir de los bloques con el teclado (limitación del 12a)", () => {
 		const primero = quitarBloque([err, nota("b", "dos")], 0);
 		assert.deepEqual(primero.foco, { id: "b", campo: "texto", pos: 0 });
 		assert.equal(quitarBloque([err], 0).foco, null);
+	});
+
+	it("«Nueva nota» y «Nueva pregunta» añaden un bloque vacío al final con el cursor en él, y reutilizan el vacío que ya hay", () => {
+		const a = anadirAlFinal([nota("a", "uno")], "nota", "n");
+		assert.deepEqual(a.blocks.map(b => b.id), ["a", "n"]);
+		assert.deepEqual(a.foco, { id: "n", campo: "texto", pos: 0 });
+		const q = anadirAlFinal([nota("a", "uno")], "recuperacion", "q");
+		assert.equal(q.blocks[1]!.kind, "recuperacion");
+		assert.deepEqual(q.foco, { id: "q", campo: "question", pos: 0 });
+		const vacio = [nota("a", "uno"), nota("v", "")];
+		assert.equal(anadirAlFinal(vacio, "nota", "n").blocks, vacio);
+		assert.deepEqual(anadirAlFinal(vacio, "nota", "n").foco, { id: "v", campo: "texto", pos: 0 });
+		assert.equal(anadirAlFinal([], "nota", "n").blocks.length, 1);
 	});
 });

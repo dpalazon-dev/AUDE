@@ -129,9 +129,14 @@ export interface LecturaProactiva {
 
 export const RUTA_CUADERNOS = "/cuadernos";
 
-/** El editor de un cuaderno; recién creado, enfoca el título para nombrarlo. */
-export function rutaCuaderno(id: string, opciones: { nuevo?: boolean } = {}): string {
-	return `${RUTA_CUADERNOS}/${encodeURIComponent(id)}${opciones.nuevo ? "?nuevo=1" : ""}`;
+/** Lo que `?insertar=` deja listo al abrir el editor: una nota o una pregunta de recuperación nueva al final. */
+export type InsertarAlAbrir = "nota" | "pregunta";
+export const esInsertarAlAbrir = (v: unknown): v is InsertarAlAbrir => v === "nota" || v === "pregunta";
+
+/** El editor de un cuaderno; recién creado, enfoca el título para nombrarlo; con `insertar`, deja un bloque nuevo al final. */
+export function rutaCuaderno(id: string, opciones: { nuevo?: boolean; insertar?: InsertarAlAbrir } = {}): string {
+	const query = opciones.nuevo ? "?nuevo=1" : opciones.insertar ? `?insertar=${opciones.insertar}` : "";
+	return `${RUTA_CUADERNOS}/${encodeURIComponent(id)}${query}`;
 }
 
 export const TITULO_NUEVO = "Cuaderno sin título";

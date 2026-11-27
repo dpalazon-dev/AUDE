@@ -2,6 +2,12 @@
  * El editor conectado de Cuadernos montado sobre linkedom, con un servidor de mentira detrás de `fetch`: lo que pasa cuando
  * el guardado, el margen y David escriben a la vez (las carreras de revisión del 12b), y el teclado de la página (pegado,
  * salida de las tarjetas, menú `/`).
+ *
+ * Cada párrafo y cada campo es un editor de TipTap (ProseMirror) y linkedom no tiene teclado ni selección reales
+ * (`helpers/prosemirror-dom.ts` pone lo mínimo para que monte). Aquí se escribe cambiando el contenido del editor (que es lo que
+ * llega a `onUpdate` cuando David teclea), se mueve el cursor con su selección y las teclas se mandan al manejador de teclas del
+ * editor, que es por donde entran en el navegador. Lo que de verdad depende del navegador (input rules al teclear, pintado, caret,
+ * última línea con `endOfTextblock`) se comprobó a mano en el navegador.
  */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
@@ -12,6 +18,9 @@ import { parseHTML } from "linkedom";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { EditorCuaderno } from "../components/estudio/editor-cuadernos.tsx";
 import type { Cuaderno } from "../components/estudio/cuadernos.ts";
+import { TextSelection, Selection } from "@tiptap/pm/state";
+import { posDeOffset, serializarMd } from "../components/estudio/editor-cuaderno-nucleo.ts";
+import { editorDe, instalarProseMirror, pulsar as pulsarEditor } from "./helpers/prosemirror-dom.ts";
 
 const T = "2026-11-17T10:00:00.000Z";
 const NL = String.fromCharCode(10);
@@ -47,14 +56,14 @@ let restore: (() => void) | null = null;
 /** El almacenamiento del navegador de la prueba: sobrevive a desmontar y volver a montar, como el de la aplicación al recargar. */
 const almacenLocal = new Map<string, string>();
 
-async function montar(s: Servidor) {
+async function montar(s: Servidor, insertar?: "nota" | "pregunta") {
 	const dom = parseHTML("<html><head></head><body><div id='root'></div></body></html>");
 	const w = dom.window as unknown as Record<string, unknown> & { HTMLElement: typeof HTMLElement; Element: typeof Element };
 	class Observador { observe() {} disconnect() {} unobserve() {} }
 	w.localStorage = { getItem: (k: string) => almacenLocal.get(k) ?? null, setItem: (k: string, v: string) => { almacenLocal.set(k, v); }, removeItem: (k: string) => { almacenLocal.delete(k); } };
 	const globals: Record<string, unknown> = {
 		window: dom.window, document: dom.document, HTMLElement: w.HTMLElement, Element: w.Element, Node: w.Node, SVGElement: w.SVGElement,
-		IS_REACT_ACT_ENVIRONMENT: true, ResizeObserver: Observador, HTMLIFrameElement: class {},
+		IS_REACT_ACT_ENVIRONMENT: true, ResizeObserver: Observador, HTMLIFrameElement: class {}, ...instalarProseMirror(dom),
 		fetch: async (_url: string, init: { body: string }) => {
 			const { operation, input } = JSON.parse(init.body) as { operation: string; input?: Record<string, unknown> };
 			s.llamadas.push({ op: operation, input: input ?? {} });
@@ -71,7 +80,7 @@ async function montar(s: Servidor) {
 	const enfocado: { el: Element | null } = { el: null };
 	Object.assign(w.HTMLElement.prototype, {
 		focus(this: HTMLElement) { enfocado.el = this; }, attachEvent() {}, detachEvent() {},
-		getBoundingClientRect() { return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; }, getClientRects() { return []; },
+		getBoundingClientRect() { return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; }, getClientRects() { return []; }, scrollIntoView() {},
 		checkVisibility() { return true; },
 		setSelectionRange(this: HTMLTextAreaElement, inicio: number, fin: number) {
 			Object.defineProperty(this, "selectionStart", { value: inicio, configurable: true, writable: true });
@@ -83,53 +92,119 @@ async function montar(s: Servidor) {
 	root = createRoot(dom.document.querySelector("#root")!);
 	restore = () => { for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); } };
 	const router = { bfcacheId: "x", back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push(ruta: string) { s.llamadas.push({ op: "push", input: { ruta } }); }, replace() {}, async prefetch() {} };
-	await act(async () => { root!.render(<AppRouterContext.Provider value={router}><EditorCuaderno id={s.nb.id} /></AppRouterContext.Provider>); });
+	await act(async () => { root!.render(<AppRouterContext.Provider value={router}><EditorCuaderno id={s.nb.id} insertar={insertar} /></AppRouterContext.Provider>); });
 	await act(async () => { await espera(20); });
 
 	const doc = dom.document;
 	const evento = (tipo: string, extra: Record<string, unknown> = {}) =>
 		Object.assign(new (dom.window as unknown as { Event: typeof Event }).Event(tipo, { bubbles: true, cancelable: true }), { key: "", detail: 1, button: 0, ...extra });
-	const parrafos = () => [...doc.querySelectorAll<HTMLTextAreaElement>('li[data-kind="nota"] textarea[data-campo="texto"]')];
-	/** Lo que se ve de cada párrafo: linkedom no pinta el `value` de los campos nuevos, pero sí su copia con el símbolo. */
-	const vistos = () => [...doc.querySelectorAll('li[data-kind="nota"] [data-copia]')].map(x => (x.textContent ?? "").split(String.fromCharCode(0x200b)).join(""));
-	const campo = (nombre: string) => doc.querySelector<HTMLTextAreaElement>(`textarea[data-campo="${nombre}"]`)!;
+	const esEditor = (el: Element) => el.classList.contains("ProseMirror");
+	/** El elemento editable de cada párrafo (los bloques de nota, con su hueco final). */
+	const parrafos = () => [...doc.querySelectorAll<HTMLElement>('li[data-kind="nota"] [data-campo="texto"] .ProseMirror')];
+	const mdDe = (el: Element) => editorDe(el).getMarkdown().replace(/\n+$/, "");
+	/** Lo que hay en cada párrafo: su Markdown (símbolo incluido). */
+	const vistos = () => parrafos().map(mdDe);
+	/** El campo de un bloque de error o de pregunta (o el del hilo, que sigue siendo un `textarea`). */
+	const campo = (nombre: string): HTMLElement => {
+		const c = doc.querySelector<HTMLElement>(`[data-campo="${nombre}"]`)!;
+		return c.tagName === "TEXTAREA" ? c : c.querySelector<HTMLElement>(".ProseMirror")!;
+	};
 	const colocarCursor = (el: HTMLTextAreaElement, pos: number) => {
 		Object.defineProperty(el, "selectionStart", { value: pos, configurable: true, writable: true });
 		Object.defineProperty(el, "selectionEnd", { value: pos, configurable: true, writable: true });
 	};
-	/** David escribe (o pega) `valor` en un campo y deja el cursor en `pos`. */
-	const escribir = async (el: HTMLTextAreaElement, valor: string, pos = valor.length) => {
+	/** El cursor de un editor, en caracteres de Markdown desde el principio. */
+	const cursorEn = (el: HTMLElement, md: number) => {
+		const ed = editorDe(el);
+		ed.view.dispatch(ed.state.tr.setSelection(TextSelection.near(ed.state.doc.resolve(posDeOffset(ed.state.doc, md, serializarMd)))));
+	};
+	/** David escribe (o pega) `valor` en un campo y deja el cursor al final. En un editor, el Markdown es el contenido. */
+	const escribir = async (el: HTMLElement, valor: string, pos = valor.length) => {
+		if (esEditor(el)) {
+			const ed = editorDe(el);
+			await act(async () => {
+				enfocado.el = el;
+				ed.commands.setContent(valor, { contentType: "markdown", emitUpdate: true });
+				ed.view.dispatch(ed.state.tr.setSelection(Selection.atEnd(ed.state.doc)));
+			});
+			return;
+		}
+		const area = el as HTMLTextAreaElement;
 		const colocar = Object.getOwnPropertyDescriptor((dom.window as unknown as { HTMLTextAreaElement: { prototype: object } }).HTMLTextAreaElement.prototype, "value")!.set!;
 		// React se carga antes que el DOM de la prueba y cree que no hay evento `input`: usa el camino de IE (`focusin` y luego `keyup`).
-		await act(async () => { enfocado.el = el; el.dispatchEvent(evento("focusin")); colocar.call(el, valor); colocarCursor(el, pos); el.dispatchEvent(evento("keyup")); });
+		await act(async () => { enfocado.el = area; area.dispatchEvent(evento("focusin")); colocar.call(area, valor); colocarCursor(area, pos); area.dispatchEvent(evento("keyup")); });
 	};
-	/** linkedom no vuelca el valor de React en los campos nuevos: se lo ponemos para que el cursor tenga un final. */
-	const fijar = (el: HTMLTextAreaElement, valor: string) => Object.getOwnPropertyDescriptor((dom.window as unknown as { HTMLTextAreaElement: { prototype: object } }).HTMLTextAreaElement.prototype, "value")!.set!.call(el, valor);
-	const tecla = async (el: HTMLTextAreaElement, key: string, extra: Record<string, unknown> = {}, cursor?: number) => {
+	/** linkedom no vuelca el valor de React en los `textarea` nuevos: se lo ponemos para que el cursor tenga un final. */
+	const fijar = (el: HTMLElement, valor: string) => { if (!esEditor(el)) Object.getOwnPropertyDescriptor((dom.window as unknown as { HTMLTextAreaElement: { prototype: object } }).HTMLTextAreaElement.prototype, "value")!.set!.call(el, valor); };
+	/** Una tecla en un campo, con el cursor donde se diga (en un editor, caracteres de Markdown). `defaultPrevented`: alguien la atendió. */
+	const tecla = async (el: HTMLElement, key: string, extra: Record<string, unknown> = {}, cursor?: number) => {
+		if (esEditor(el)) {
+			let atendida = false;
+			await act(async () => {
+				enfocado.el = el;
+				if (cursor !== undefined) cursorEn(el, cursor);
+				atendida = pulsarEditor(editorDe(el), key, extra).atendida;
+			});
+			return { defaultPrevented: atendida };
+		}
 		const e = evento("keydown", { key, ...extra });
 		await act(async () => {
 			enfocado.el = el;
 			el.dispatchEvent(evento("focusin"));
-			if (cursor !== undefined) colocarCursor(el, cursor);
+			if (cursor !== undefined) colocarCursor(el as HTMLTextAreaElement, cursor);
 			el.dispatchEvent(e);
 		});
 		return e;
 	};
+	/** Selecciona del carácter `desde` al `hasta` (posiciones del documento) de un párrafo, como lo haría el ratón. */
+	const seleccionar = async (el: HTMLElement, desde: number, hasta: number) => {
+		const ed = editorDe(el);
+		await act(async () => { enfocado.el = el; ed.commands.setTextSelection({ from: desde, to: hasta }); });
+	};
 	const estadoGuardado = () => doc.querySelector('[role="status"][data-estado]')?.getAttribute("data-estado");
-	return { dom, doc, evento, parrafos, vistos, campo, fijar, escribir, tecla, estadoGuardado, enfocado, esperar: (ms: number) => act(async () => { await espera(ms); }) };
+	return { dom, doc, evento, parrafos, vistos, mdDe, campo, fijar, escribir, tecla, seleccionar, cursorEn, estadoGuardado, enfocado, esperar: (ms: number) => act(async () => { await espera(ms); }) };
 }
 
-afterEach(async () => {
+async function desmontar() {
 	await act(async () => { root?.unmount(); });
+	// TipTap destruye sus editores tras un instante; si los globales ya no están, ProseMirror se queja a destiempo.
+	await espera(30);
 	root = null;
 	restore?.();
 	restore = null;
-});
+}
+afterEach(desmontar);
 
 const CUADERNO: Cuaderno = { id: "nb1", revision: 1, title: "Dijkstra", kind: "libre", unitId: null, documentId: null, areaId: null, createdAt: T, updatedAt: T, blocks: [] };
 const CON_NOTA: Cuaderno = { ...CUADERNO, blocks: [{ id: "n1", kind: "nota", symbol: null, text: "uno", locator: "", quote: "" }] };
 const guardados = (s: Servidor) => s.llamadas.filter(l => l.op === "guardar-cuaderno");
 const textos = (s: Servidor) => s.nb.blocks.map(b => (b.kind === "nota" ? `${b.symbol ?? ""}|${b.text}` : b.kind));
+
+describe("?insertar= al abrir el editor", () => {
+	it("«pregunta» deja una pregunta de recuperación nueva al final, con el cursor en ella, sin tocar lo escrito", async () => {
+		const s = servidor(CON_NOTA);
+		const p = await montar(s, "pregunta");
+		assert.equal(p.doc.querySelectorAll('li[data-kind="recuperacion"]').length, 1);
+		assert.equal(p.enfocado.el, p.campo("question"));
+		assert.equal(p.vistos()[0], "uno");
+	});
+
+	it("«nota» deja un párrafo vacío al final con el cursor en él, y sin el parámetro no cambia nada", async () => {
+		const s = servidor(CON_NOTA);
+		const p = await montar(s, "nota");
+		assert.equal(p.parrafos().length, 2);
+		assert.equal(p.enfocado.el, p.parrafos()[1]);
+		await p.esperar(900);
+		assert.deepEqual(textos(s), ["|uno"], "el párrafo vacío no se guarda hasta escribir");
+	});
+
+	it("sin el parámetro no se toca la página ni se enfoca nada", async () => {
+		const s = servidor(CON_NOTA);
+		const p = await montar(s);
+		assert.equal(p.parrafos().length, 1);
+		assert.equal(p.doc.querySelectorAll('li[data-kind="recuperacion"]').length, 0);
+	});
+});
 
 describe("el guardado del editor", () => {
 	it("guarda lo escrito poco después y deja el indicador en «Guardado»", async () => {
@@ -199,21 +274,11 @@ describe("carreras de revisión del editor (12b)", () => {
 	});
 
 	/** Selecciona «uno» en el primer párrafo y pulsa «Pregúntame»; la llamada espera en la puerta del servidor. */
-	// React recuerda la última selección entre pruebas y no avisa de una igual: se alterna para que cada prueba sea una selección nueva.
-	let vez = 0;
 	async function preguntar(p: Awaited<ReturnType<typeof montar>>) {
-		const area = p.parrafos()[0]!;
-		p.fijar(area, "uno");
-		await act(async () => {
-			p.enfocado.el = area;
-			area.dispatchEvent(p.evento("focusin"));
-			Object.defineProperty(area, "selectionStart", { value: 0, configurable: true, writable: true });
-			Object.defineProperty(area, "selectionEnd", { value: (vez++ % 2 === 0) ? 3 : 2, configurable: true, writable: true });
-			area.dispatchEvent(p.evento("keyup"));
-		});
+		await p.seleccionar(p.parrafos()[0]!, 1, 4);
 		const boton = p.doc.querySelector('[data-pedir="pregunta"]');
 		assert.ok(boton, "con texto seleccionado aparece la barra");
-		// El `mouseup` es para React: si no, recuerda el ratón pulsado en las pruebas siguientes y no avisa de selecciones.
+		// El `mouseup` es para React: si no, recuerda el ratón pulsado en las pruebas siguientes.
 		await act(async () => { boton.dispatchEvent(p.evento("mousedown")); boton.dispatchEvent(p.evento("mouseup")); });
 	}
 	const respuesta = (srv: Servidor) => { srv.nb = { ...srv.nb, revision: srv.nb.revision + 1, comments: [COMENTARIO] } as Cuaderno; return srv.nb; };
@@ -227,7 +292,7 @@ describe("carreras de revisión del editor (12b)", () => {
 		await p.escribir(p.parrafos()[0]!, "uno dos");
 		g.soltar();
 		await p.esperar(50);
-		assert.equal(p.parrafos()[0]!.value, "uno dos", "la respuesta no deshace lo que David acaba de escribir");
+		assert.equal(p.vistos()[0], "uno dos", "la respuesta no deshace lo que David acaba de escribir");
 		assert.ok(p.doc.querySelector('[data-margen-id="c1"]'), "el comentario llega al margen");
 		assert.equal(p.doc.querySelector('[data-estado="pensando"]'), null);
 		await p.esperar(900);
@@ -248,7 +313,7 @@ describe("carreras de revisión del editor (12b)", () => {
 		g.soltar();
 		await p.esperar(50);
 		assert.equal(p.doc.querySelector('[data-margen-id="c1"]'), null, "una respuesta más vieja que la revisión conocida se ignora");
-		assert.equal(p.parrafos()[0]!.value, "uno dos");
+		assert.equal(p.vistos()[0], "uno dos");
 	});
 
 	it("si el tutor falla, la página sigue usable y la tarjeta dice por qué", async () => {
@@ -264,14 +329,23 @@ describe("carreras de revisión del editor (12b)", () => {
 });
 
 describe("el teclado de la página", () => {
-	it("un texto pegado con saltos de línea queda en varios párrafos y el cursor en el último", async () => {
+	it("un texto pegado con varios párrafos queda en varios bloques y el cursor en el último", async () => {
 		const s = servidor(CUADERNO);
 		const p = await montar(s);
-		await p.escribir(p.parrafos()[0]!, ["→ uno", "? dos", "tres"].join(NL));
+		await p.escribir(p.parrafos()[0]!, ["→ uno", "? dos", "tres"].join(NL + NL));
 		assert.deepEqual(p.vistos(), ["→ uno", "? dos", "tres"]);
 		assert.ok(p.enfocado.el === p.parrafos()[2]);
 		await p.esperar(900);
 		assert.deepEqual(textos(s), ["→|uno", "?|dos", "|tres"]);
+	});
+
+	it("una lista pegada o escrita se queda en un solo bloque, con su Markdown", async () => {
+		const s = servidor(CUADERNO);
+		const p = await montar(s);
+		await p.escribir(p.parrafos()[0]!, ["- uno", "- dos"].join(NL));
+		assert.equal(p.parrafos().length, 1);
+		await p.esperar(900);
+		assert.deepEqual(textos(s), ["|- uno" + NL + "- dos"]);
 	});
 
 	const CON_ERROR: Cuaderno = { ...CUADERNO, blocks: [
@@ -284,17 +358,22 @@ describe("el teclado de la página", () => {
 		const e = await p.tecla(p.campo("wrong"), "ArrowUp", {}, 0);
 		assert.equal(e.defaultPrevented, true);
 		assert.ok(p.enfocado.el === p.parrafos()[0]);
-		p.fijar(p.campo("wrong"), "creía");
 		await p.tecla(p.campo("wrong"), "ArrowDown", {}, "creía".length);
 		assert.ok(p.enfocado.el === p.campo("cause"), "dentro de la tarjeta, al campo siguiente");
-		p.fijar(p.campo("fix"), "corrijo");
 		await p.tecla(p.campo("fix"), "ArrowDown", {}, "corrijo".length);
 		assert.ok(p.enfocado.el === p.parrafos()[1], "desde el último campo, al hueco de debajo");
 	});
 
-	it("una flecha con el cursor en mitad del texto no sale de la tarjeta", async () => {
+	it("con Mayús la flecha no sale del campo: selecciona", async () => {
 		const p = await montar(servidor(CON_ERROR));
-		const e = await p.tecla(p.campo("wrong"), "ArrowUp", {}, 2);
+		assert.equal((await p.tecla(p.campo("wrong"), "ArrowUp", { shiftKey: true }, 0)).defaultPrevented, false);
+	});
+
+	it("una flecha con texto encima del cursor no sale de la tarjeta", async () => {
+		const s = servidor({ ...CON_ERROR, blocks: [CON_ERROR.blocks[0]!, { id: "e1", kind: "error", wrong: "uno" + NL + NL + "dos", cause: "", fix: "" }] });
+		const p = await montar(s);
+		// El cursor en el segundo párrafo del campo: hay texto encima, la flecha de arriba es del editor.
+		const e = await p.tecla(p.campo("wrong"), "ArrowUp", {}, "uno".length + 2 + 1);
 		assert.equal(e.defaultPrevented, false);
 		assert.ok(p.enfocado.el !== p.parrafos()[0]);
 	});
@@ -315,11 +394,13 @@ describe("el teclado de la página", () => {
 		assert.deepEqual(textos(s), ["|uno"]);
 	});
 
+	const DOS: Cuaderno = { ...CUADERNO, blocks: [
+		{ id: "n1", kind: "nota", symbol: null, text: "uno", locator: "", quote: "" },
+		{ id: "n2", kind: "nota", symbol: null, text: "dos", locator: "", quote: "" },
+	] };
+
 	it("Ctrl+Mayús+Retroceso quita también un párrafo con texto", async () => {
-		const s = servidor({ ...CUADERNO, blocks: [
-			{ id: "n1", kind: "nota", symbol: null, text: "uno", locator: "", quote: "" },
-			{ id: "n2", kind: "nota", symbol: null, text: "dos", locator: "", quote: "" },
-		] });
+		const s = servidor(DOS);
 		const p = await montar(s);
 		await p.tecla(p.parrafos()[1]!, "Backspace", { ctrlKey: true, shiftKey: true }, 1);
 		assert.deepEqual(p.vistos(), ["uno"]);
@@ -327,29 +408,238 @@ describe("el teclado de la página", () => {
 		assert.deepEqual(textos(s), ["|uno"]);
 	});
 
-	it("el menú de la barra dice a los lectores de pantalla que está abierto, qué opción está activa y a qué lista apunta; Escape lo cierra", async () => {
-		const p = await montar(servidor(CUADERNO));
-		const area = () => p.parrafos()[0]!;
-		assert.equal(area().getAttribute("aria-expanded"), null, "sin barra no hay menú");
-		await p.escribir(area(), "/");
-		assert.equal(area().getAttribute("role"), "combobox");
-		assert.equal(area().getAttribute("aria-expanded"), "true");
-		assert.equal(area().getAttribute("aria-controls"), "menu-insertar");
-		assert.equal(area().getAttribute("aria-activedescendant"), "menu-insertar-error");
-		assert.ok(p.doc.getElementById("menu-insertar-error"), "la opción activa existe con ese id");
-		await p.tecla(area(), "ArrowDown");
-		assert.equal(area().getAttribute("aria-activedescendant"), "menu-insertar-recuperacion");
-		await p.tecla(area(), "Escape");
-		assert.equal(area().getAttribute("aria-expanded"), null);
-		assert.equal(p.doc.getElementById("menu-insertar"), null);
+	it("Intro parte el párrafo en el cursor: lo de antes se queda, lo de después pasa a un párrafo nuevo con el cursor al principio", async () => {
+		const s = servidor({ ...CUADERNO, blocks: [{ id: "n1", kind: "nota", symbol: null, text: "uno dos", locator: "", quote: "" }] });
+		const p = await montar(s);
+		const e = await p.tecla(p.parrafos()[0]!, "Enter", {}, 3);
+		assert.equal(e.defaultPrevented, true);
+		assert.equal(p.parrafos().length, 2, "dos párrafos");
+		assert.equal(p.mdDe(p.parrafos()[0]!), "uno");
+		assert.equal(p.mdDe(p.parrafos()[1]!).trim(), "dos");
+		assert.equal(editorDe(p.parrafos()[1]!).state.selection.from, 1, "el cursor, al principio del párrafo nuevo");
+		assert.ok(p.enfocado.el === p.parrafos()[1]);
+		await p.esperar(900);
+		assert.deepEqual(textos(s), ["|uno", "| dos"]);
 	});
 
-	it("Intro en el menú de la barra inserta el bloque elegido y el cursor entra en su primer campo", async () => {
+	it("Mayús+Intro hace lo mismo que Intro; dentro de una lista, Intro es de la lista", async () => {
+		const s = servidor({ ...CUADERNO, blocks: [{ id: "n1", kind: "nota", symbol: null, text: "uno dos", locator: "", quote: "" }] });
+		const p = await montar(s);
+		assert.equal((await p.tecla(p.parrafos()[0]!, "Enter", { shiftKey: true }, 3)).defaultPrevented, true);
+		await desmontar();
+		const l = await montar(servidor({ ...CUADERNO, blocks: [{ id: "n1", kind: "nota", symbol: null, text: "- uno", locator: "", quote: "" }] }));
+		await l.tecla(l.parrafos()[0]!, "Enter", {}, 5);
+		assert.equal(l.parrafos().length, 1, "el cuaderno no parte el bloque");
+		assert.equal(editorDe(l.parrafos()[0]!).state.doc.firstChild!.childCount, 2, "TipTap abre otro elemento de la lista");
+	});
+
+	it("Retroceso al principio de un párrafo con texto lo une al anterior y deja el cursor en la unión", async () => {
+		const s = servidor(DOS);
+		const p = await montar(s);
+		const e = await p.tecla(p.parrafos()[1]!, "Backspace", {}, 0);
+		assert.equal(e.defaultPrevented, true);
+		assert.deepEqual(p.vistos(), ["unodos"]);
+		assert.equal(editorDe(p.parrafos()[0]!).state.selection.from, 4, "entre «uno» y «dos»");
+		await p.esperar(900);
+		assert.deepEqual(textos(s), ["|unodos"]);
+	});
+
+	it("Retroceso en un párrafo vacío lo quita; con el cursor en mitad del texto no hace nada", async () => {
+		const s = servidor({ ...DOS, blocks: [DOS.blocks[0]!, { id: "n2", kind: "nota", symbol: null, text: "", locator: "", quote: "" }, { id: "n3", kind: "nota", symbol: null, text: "tres", locator: "", quote: "" }] });
+		const p = await montar(s);
+		await p.tecla(p.parrafos()[1]!, "Backspace", {}, 0);
+		assert.deepEqual(p.vistos(), ["uno", "tres"]);
+		assert.equal((await p.tecla(p.parrafos()[1]!, "Backspace", {}, 2)).defaultPrevented, false);
+	});
+
+	it("Retroceso al principio de un título lo pasa a párrafo antes de unirlo o quitarlo", async () => {
+		const s = servidor({ ...DOS, blocks: [DOS.blocks[0]!, { id: "n2", kind: "nota", symbol: null, text: "## Título", locator: "", quote: "" }] });
+		const p = await montar(s);
+		assert.equal(editorDe(p.parrafos()[1]!).state.doc.firstChild!.type.name, "heading");
+		const e = await p.tecla(p.parrafos()[1]!, "Backspace", {}, 0);
+		assert.equal(e.defaultPrevented, true);
+		assert.equal(editorDe(p.parrafos()[1]!).state.doc.firstChild!.type.name, "paragraph");
+		assert.equal(p.parrafos().length, 2, "no se unió todavía");
+	});
+
+	it("Alt con las flechas mueve el bloque y el cursor se queda en el mismo sitio de su texto", async () => {
+		const s = servidor(DOS);
+		const p = await montar(s);
+		await p.tecla(p.parrafos()[1]!, "ArrowUp", { altKey: true }, 2);
+		assert.deepEqual(p.vistos(), ["dos", "uno"]);
+		assert.ok(p.enfocado.el === p.parrafos()[0]);
+		assert.equal(editorDe(p.parrafos()[0]!).state.selection.from, 3);
+		await p.esperar(900);
+		assert.deepEqual(textos(s), ["|dos", "|uno"]);
+	});
+
+	it("la flecha de arriba al principio de un párrafo pasa al final del anterior, y la de abajo al final lo lleva al siguiente", async () => {
+		const p = await montar(servidor(DOS));
+		assert.equal((await p.tecla(p.parrafos()[1]!, "ArrowUp", {}, 0)).defaultPrevented, true);
+		assert.ok(p.enfocado.el === p.parrafos()[0]);
+		assert.equal(editorDe(p.parrafos()[0]!).state.selection.from, 4, "al final de «uno»");
+		assert.equal((await p.tecla(p.parrafos()[0]!, "ArrowDown", {}, 3)).defaultPrevented, true);
+		assert.ok(p.enfocado.el === p.parrafos()[1]);
+		assert.equal(editorDe(p.parrafos()[1]!).state.selection.from, 1);
+	});
+
+	it("«/» abre un solo menú, el del editor: con el formato primero y, tras él, Error y Pregunta de recuperación", async () => {
 		const p = await montar(servidor(CUADERNO));
-		await p.escribir(p.parrafos()[0]!, "/");
+		const area = () => p.parrafos()[0]!;
+		assert.equal(area().getAttribute("aria-expanded"), "false", "sin barra no hay menú abierto");
+		await p.escribir(area(), "/");
+		const lista = p.doc.querySelector('[role="listbox"]');
+		assert.ok(lista, "se abre la lista");
+		assert.equal(p.doc.querySelectorAll('[role="listbox"]').length, 1, "y es la única");
+		assert.equal(area().getAttribute("aria-expanded"), "true");
+		assert.equal(area().getAttribute("aria-controls"), lista.id);
+		const titulos = [...lista.querySelectorAll('[role="option"]')].map(o => o.querySelector("span span")?.textContent);
+		assert.deepEqual(titulos.slice(-2), ["Error", "Pregunta de recuperación"]);
+		assert.equal(titulos[0], "Texto");
+		assert.ok(area().getAttribute("aria-activedescendant"));
+		assert.equal(p.doc.getElementById("menu-insertar"), null, "el menú propio de antes ya no existe");
+	});
+
+	it("al seguir escribiendo tras «/» la lista se filtra: «/err» solo deja Error", async () => {
+		const p = await montar(servidor(CUADERNO));
+		await p.escribir(p.parrafos()[0]!, "/err");
+		const lista = p.doc.querySelector('[role="listbox"]')!;
+		assert.deepEqual([...lista.querySelectorAll('[role="option"]')].map(o => o.querySelector("span span")?.textContent), ["Error"]);
+	});
+
+	it("Intro en el menú inserta «Error» (el párrafo de la barra se convierte en el bloque) y el cursor entra en su primer campo", async () => {
+		const s = servidor(CUADERNO);
+		const p = await montar(s);
+		await p.escribir(p.parrafos()[0]!, "/err");
 		await p.tecla(p.parrafos()[0]!, "Enter");
 		assert.ok(p.doc.querySelector('[data-kind="error"]'));
 		assert.ok(p.enfocado.el === p.campo("wrong"));
+		assert.equal(p.doc.querySelector('[role="listbox"]'), null, "el menú se cierra");
+		await p.esperar(900);
+		assert.deepEqual(textos(s), ["error"], "el párrafo de la barra no queda como texto: «/err» desapareció");
+	});
+
+	it("Intro con «/» a secas elige el primer bloque de formato, no Error", async () => {
+		const p = await montar(servidor(CUADERNO));
+		await p.escribir(p.parrafos()[0]!, "/");
+		await p.tecla(p.parrafos()[0]!, "Enter");
+		assert.equal(p.doc.querySelector('[data-kind="error"]'), null);
+		assert.equal(p.parrafos().length, 1);
+	});
+
+	it("elegir «Pregunta de recuperación» a mitad de un párrafo deja el texto y mete la pregunta detrás", async () => {
+		const s = servidor(CUADERNO);
+		const p = await montar(s);
+		await p.escribir(p.parrafos()[0]!, "hola /pregunta");
+		await p.tecla(p.parrafos()[0]!, "Enter");
+		assert.ok(p.enfocado.el === p.campo("question"));
+		await p.esperar(900);
+		assert.deepEqual(textos(s), ["|hola ", "recuperacion"]);
+	});
+
+	it("Escape cierra el menú sin insertar nada y el texto queda", async () => {
+		const p = await montar(servidor(CUADERNO));
+		await p.escribir(p.parrafos()[0]!, "/");
+		assert.ok(p.doc.querySelector('[role="listbox"]'));
+		await p.tecla(p.parrafos()[0]!, "Escape");
+		assert.equal(p.doc.querySelector('[role="listbox"]'), null);
+		assert.equal(p.vistos()[0], "/");
+	});
+});
+
+describe("Markdown al escribir (reglas de entrada) y símbolos pintados", () => {
+	/** Escribe el último carácter como lo haría el navegador: ProseMirror lo pasa a las reglas de entrada antes de insertarlo. */
+	const teclear = async (p: Awaited<ReturnType<typeof montar>>, el: HTMLElement, previo: string, ultimo: string) => {
+		const ed = editorDe(el);
+		await act(async () => {
+			enfocar(el);
+			ed.commands.clearContent();
+			ed.view.dispatch(ed.state.tr.insertText(previo));
+		});
+		const pos = ed.state.selection.from;
+		await act(async () => {
+			const manejado = ed.view.someProp("handleTextInput", f => f(ed.view, pos, pos, ultimo, () => ed.state.tr.insertText(ultimo, pos, pos)));
+			if (!manejado) ed.view.dispatch(ed.state.tr.insertText(ultimo, pos, pos));
+		});
+	};
+	const enfocar = (el: HTMLElement) => { el.focus(); };
+	/** El tipo del primer bloque del editor. */
+	const tipo = (el: HTMLElement) => editorDe(el).state.doc.firstChild!.type.name;
+
+	it("«## » y «### » se vuelven título y «- », «* » y «1. » lista; «# » y «+ » son símbolos y siguen siendo párrafo", async () => {
+		const s = servidor(CUADERNO);
+		const p = await montar(s);
+		await teclear(p, p.parrafos()[0]!, "##", " ");
+		assert.equal(tipo(p.parrafos()[0]!), "heading");
+		await teclear(p, p.parrafos()[0]!, "###", " ");
+		assert.equal(editorDe(p.parrafos()[0]!).state.doc.firstChild!.attrs.level, 3);
+		for (const [previo, esperado] of [["-", "bulletList"], ["*", "bulletList"], ["1.", "orderedList"]] as const) {
+			await teclear(p, p.parrafos()[0]!, previo, " ");
+			assert.equal(tipo(p.parrafos()[0]!), esperado, previo);
+		}
+		for (const simbolo of ["#", "+"]) {
+			await teclear(p, p.parrafos()[0]!, simbolo, " ");
+			assert.equal(tipo(p.parrafos()[0]!), "paragraph", simbolo);
+			assert.equal(editorDe(p.parrafos()[0]!).state.doc.textContent, `${simbolo} `, simbolo);
+		}
+	});
+
+	it("tecleado el texto tras «# » o «+ », se pinta el símbolo (Dato, Ventaja) y se guarda tal cual", async () => {
+		const s = servidor(CUADERNO);
+		const p = await montar(s);
+		await teclear(p, p.parrafos()[0]!, "# 42 ", "%");
+		assert.equal(p.parrafos()[0]!.querySelector('[data-simbolo="#"]')?.getAttribute("title"), "Dato o cifra");
+		await p.esperar(900);
+		assert.deepEqual(textos(s), ["#|42 %"]);
+		await teclear(p, p.parrafos()[0]!, "+ rápid", "o");
+		assert.equal(p.parrafos()[0]!.querySelector('[data-simbolo="+"]')?.getAttribute("title"), "Ventaja");
+		await p.esperar(900);
+		assert.deepEqual(textos(s), ["+|rápido"]);
+	});
+
+	it("abrir notas guardadas con «# dato» y «+ ventaja» da párrafos con su símbolo, nunca título ni lista, y guardar no las cambia", async () => {
+		const s = servidor({ ...CON_NOTA, blocks: [
+			{ id: "n1", kind: "nota", symbol: "#", text: "dato", locator: "", quote: "" },
+			{ id: "n2", kind: "nota", symbol: "+", text: "ventaja", locator: "", quote: "" },
+		] } as Cuaderno);
+		const p = await montar(s);
+		const ps = p.parrafos();
+		for (const [i, simbolo] of ["#", "+"].entries()) {
+			assert.equal(tipo(ps[i]!), "paragraph", simbolo);
+			assert.ok(ps[i]!.querySelector(`[data-simbolo="${simbolo}"]`), simbolo);
+		}
+		const ed = editorDe(ps[0]!);
+		await act(async () => { ed.view.dispatch(ed.state.tr.insertText("!", ed.state.doc.content.size - 1)); });
+		await p.esperar(900);
+		assert.deepEqual(textos(s), ["#|dato!", "+|ventaja"]);
+	});
+
+	it("«**x**» y «$x^2$» se pintan al cerrar la marca", async () => {
+		const p = await montar(servidor(CUADERNO));
+		await teclear(p, p.parrafos()[0]!, "**x*", "*");
+		assert.ok(JSON.stringify(editorDe(p.parrafos()[0]!).getJSON()).includes('"bold"'), "negrita");
+		await teclear(p, p.parrafos()[0]!, "$x^2", "$");
+		assert.ok(JSON.stringify(editorDe(p.parrafos()[0]!).getJSON()).includes('"inlineMath"'), "fórmula en línea");
+	});
+
+	it("el símbolo del principio se pinta con su tinta y su significado dentro del editor, y se deduce al guardar", async () => {
+		const s = servidor(CUADERNO);
+		const p = await montar(s);
+		await p.escribir(p.parrafos()[0]!, "? ¿Por qué?");
+		const marca = p.parrafos()[0]!.querySelector('[data-simbolo="?"]');
+		assert.ok(marca, "el símbolo lleva su marca");
+		assert.equal(marca.textContent, "?");
+		assert.equal(marca.getAttribute("title"), "Duda");
+		assert.match(marca.getAttribute("class")!, /--lh-warning/);
+		await p.esperar(900);
+		assert.deepEqual(textos(s), ["?|¿Por qué?"]);
+	});
+
+	it("una frase comentada se subraya dentro del editor, con la tinta del comentario", async () => {
+		const p = await montar(servidor({ ...CON_NOTA, revision: 2, comments: [COMENTARIO] } as Cuaderno));
+		const marca = p.parrafos()[0]!.querySelector('[data-comentario="c1"]');
+		assert.ok(marca, "la frase «uno» lleva su marca");
+		assert.equal(marca.textContent, "uno");
 	});
 });
 
@@ -500,15 +790,7 @@ describe("dibujos del tutor (12h)", () => {
 	it("«Dibújalo» pide al servidor un comentario de tipo dibujo sobre la selección y el dibujo llega bajo el párrafo", async () => {
 		const s = servidor(CON_NOTA, { "comentar-cuaderno": (_i, srv) => { srv.nb = { ...srv.nb, revision: srv.nb.revision + 1, comments: [CON_DIBUJO] } as Cuaderno; return srv.nb; } });
 		const p = await montar(s);
-		const area = p.parrafos()[0]!;
-		p.fijar(area, "uno");
-		await act(async () => {
-			p.enfocado.el = area;
-			area.dispatchEvent(p.evento("focusin"));
-			Object.defineProperty(area, "selectionStart", { value: 0, configurable: true, writable: true });
-			Object.defineProperty(area, "selectionEnd", { value: 3, configurable: true, writable: true });
-			area.dispatchEvent(p.evento("keyup"));
-		});
+		await p.seleccionar(p.parrafos()[0]!, 1, 4);
 		const boton = p.doc.querySelector('[data-pedir="dibujo"]');
 		assert.ok(boton, "la barra ofrece «Dibújalo»");
 		await act(async () => { boton.dispatchEvent(p.evento("mousedown")); boton.dispatchEvent(p.evento("mouseup")); });
@@ -568,17 +850,8 @@ describe("escuchar al tutor (12j)", () => {
 	});
 	afterEach(() => { Reflect.deleteProperty(globalThis, "speechSynthesis"); Reflect.deleteProperty(globalThis, "SpeechSynthesisUtterance"); });
 
-	let vez = 0;
 	async function preguntar(p: Awaited<ReturnType<typeof montar>>) {
-		const area = p.parrafos()[0]!;
-		p.fijar(area, "uno");
-		await act(async () => {
-			p.enfocado.el = area;
-			area.dispatchEvent(p.evento("focusin"));
-			Object.defineProperty(area, "selectionStart", { value: 0, configurable: true, writable: true });
-			Object.defineProperty(area, "selectionEnd", { value: (vez++ % 2 === 0) ? 3 : 2, configurable: true, writable: true });
-			area.dispatchEvent(p.evento("keyup"));
-		});
+		await p.seleccionar(p.parrafos()[0]!, 1, 4);
 		const boton = p.doc.querySelector('[data-pedir="pregunta"]');
 		assert.ok(boton, "con texto seleccionado aparece la barra");
 		await act(async () => { boton.dispatchEvent(p.evento("mousedown")); boton.dispatchEvent(p.evento("mouseup")); });

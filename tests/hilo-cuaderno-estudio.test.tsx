@@ -21,6 +21,7 @@ const { BarraSeleccion } = await import("../components/estudio/margen-cuaderno.t
 for (const [key, descriptor] of bootstrapGlobals) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); }
 import type { Cuaderno } from "../components/estudio/cuadernos.ts";
 import { SIN_HILOS, type EstadoHilos } from "../components/estudio/margen.ts";
+import { cajaDe, editorDe, instalarProseMirror } from "./helpers/prosemirror-dom.ts";
 
 const NOTA = "Un embedding es un vector denso aprendido.";
 const T = "2026-11-17T10:00:00.000Z";
@@ -47,11 +48,13 @@ function montar() {
 		window: dom.window, document: dom.document, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
 		SVGElement: dom.window.SVGElement, ShadowRoot: dom.window.ShadowRoot, IS_REACT_ACT_ENVIRONMENT: true,
 		ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+		...instalarProseMirror(dom),
 	};
 	const saved = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 	Object.assign(globalThis, globals);
-	Object.assign(dom.window, { getSelection: () => ({ anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0 }), matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
-	const nombre = (el: Element) => el.getAttribute("name") ?? (el.hasAttribute("data-abrir-hilo") ? "abrir-hilo" : el.getAttribute("data-block-id") ?? el.tagName.toLowerCase());
+	Object.assign(dom.window, { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
+	// Un campo de la página (el editor de un párrafo) se nombra por su `data-campo`: «texto».
+	const nombre = (el: Element) => el.getAttribute("name") ?? (el.hasAttribute("data-abrir-hilo") ? "abrir-hilo" : el.closest("[data-campo]")?.getAttribute("data-campo") ?? el.getAttribute("data-block-id") ?? el.tagName.toLowerCase());
 	Object.assign(dom.window.HTMLElement.prototype, {
 		focus(this: HTMLElement) { registro.focos.push(nombre(this)); },
 		// El seguimiento de cambios de React para navegadores sin `input` los pide al campo enfocado.
@@ -126,7 +129,7 @@ it("abrir un hilo lleva el foco a su campo; la tarjeta cerrada ofrece «Responde
 	assert.deepEqual(cerrado.registro.llamadas, ["abrir c1"]);
 	const abierto = await pintar(CUADERNO, ABIERTO);
 	assert.ok(abierto.registro.focos.includes("respuesta-hilo"), `el foco fue a ${abierto.registro.focos.join(", ")}`);
-	assert.equal(abierto.q<HTMLTextAreaElement>('textarea[name="text"]')!.value, NOTA, "el texto de David no cambia");
+	assert.equal(editorDe(cajaDe(abierto.dom.document, "n1")).getMarkdown(), NOTA, "el texto de David no cambia");
 });
 
 it("Intro envía lo escrito; Mayús+Intro, no; vacío o esperando, tampoco", async () => {
@@ -157,8 +160,9 @@ it("«Volver a la nota» lo da por atendido, cierra el hilo y deja el cursor al 
 	f.registro.focos.length = 0;
 	await f.clic(f.q("[data-hilo-volver]")!);
 	assert.deepEqual(f.registro.llamadas, ["atender c1", "cerrar c1"]);
-	assert.equal(f.registro.focos.at(-1), "text", "el foco va al campo del párrafo");
-	assert.equal(f.registro.seleccion.at(-1), `${NOTA.length}-${NOTA.length}`, "con el cursor al final");
+	assert.equal(f.registro.focos.at(-1), "texto", "el foco va al campo del párrafo");
+	const sel = editorDe(cajaDe(f.dom.document, "n1")).state.selection;
+	assert.deepEqual([sel.from, sel.to], [NOTA.length + 1, NOTA.length + 1], "con el cursor al final");
 	const g = await pintar(CUADERNO, ABIERTO);
 	await g.tecla(g.q('textarea[name="respuesta-hilo"]')!, "Enter", { ctrlKey: true });
 	assert.deepEqual(g.registro.llamadas, ["atender c1", "cerrar c1"], "Ctrl+Intro también vuelve a la nota");
