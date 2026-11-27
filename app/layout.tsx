@@ -17,7 +17,15 @@ import { readThemeBoot } from "@/src/server";
 // HarnessAcademico (24-nov-2026): Inter pasa a ser la letra de la app (aspecto «limpio» elegido por David);
 // Atkinson y Source Sans 3 quedan como fuentes elegibles en Ajustes.
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin"], variable: "--font-atkinson" });
+// Optional face: no preload (Inter is the default), and Next has no fallback
+// metrics for it, so declare the fallback stack explicitly.
+const atkinson = Atkinson_Hyperlegible_Next({
+	subsets: ["latin"],
+	variable: "--font-atkinson",
+	preload: false,
+	adjustFontFallback: false,
+	fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
+});
 const ui = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
 const prose = Source_Sans_3({ subsets: ["latin"], variable: "--font-sans3" });
 
