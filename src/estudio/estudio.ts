@@ -121,8 +121,8 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   invalidateSearch = () => kbSearch.invalidate();
   const personajes = createPersonajes(deps.dataDirectory);
   const margen = createMargen(study, { inference: deps.inference, signal: deps.signal, now, newId: randomUUID, buscar: q => kbSearch.search(q, { k: 8 }), libro: createLibro(deps.dataDirectory, { now, timeZone: TIME_ZONE }), personajes });
-  // Las propuestas del margen (ticket 12d): aceptar crea el bloque o el borrador, descartar no deja rastro.
   const preguntas = createGeneradorPreguntas(study, { inference: deps.inference, documents, signal: deps.signal, now, newId: randomUUID });
+  // Las propuestas del margen (ticket 12d): aceptar crea el bloque o el borrador, descartar no deja rastro.
   const aceptacion = createAceptacion(study, { kb, now, newId: randomUUID });
   const paleta = createPaleta({
     search: (q, o) => kbSearch.search(q, o), store: study, conversaciones: f => sessions.list(f),

@@ -111,6 +111,14 @@ describe("PaginaUnidadEstudio", () => {
 		assert.doesNotMatch(en("mantener"), /Generar preguntas/);
 	});
 
+	it("exponer: un documento con varias fuentes (localizadores) tiene un solo botón, y un solo Generando…", () => {
+		const fuentes = [BASE.fuentes[0]!, { ...BASE.fuentes[0]!, localizador: "cap. 25" }];
+		assert.equal((en("exponer", { fuentes }).match(/>Generar preguntas</g) ?? []).length, 1);
+		const html = en("exponer", { fuentes }, { ocupado: true, generando: "d1" });
+		assert.equal((html.match(/Generando…/g) ?? []).length, 1);
+		assert.match(html, /aria-busy="true"/);
+	});
+
 	it("exponer: mientras genera, su botón dice Generando… y todo espera", () => {
 		const html = en("exponer", {}, { ocupado: true, generando: "d1" });
 		assert.match(html, /<button[^>]*disabled=""[^>]*aria-label="Generar preguntas de Cormen"[^>]*>(?:<svg[^>]*animate-spin[^>]*>[\s\S]*?<\/svg>)Generando…<\/button>/);

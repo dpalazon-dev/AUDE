@@ -588,7 +588,9 @@ function ListaFuentes({ unidad: u, acciones, soloPendientes = false, ocupado = f
 	const fuentes = soloPendientes ? u.fuentes.filter(f => f.capturas > 0 && !f.reconstruida) : u.fuentes;
 	return (
 		<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-			{fuentes.map(f => {
+			{fuentes.map((f, i) => {
+				// La acción es por documento: con varios localizadores del mismo, un solo botón, en su primera fila.
+				const ofrece = puedeGenerar && !!f.documentoId && fuentes.findIndex(x => x.documentoId === f.documentoId) === i;
 				const datos = (
 					<>
 						<BookOpenIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -602,17 +604,17 @@ function ListaFuentes({ unidad: u, acciones, soloPendientes = false, ocupado = f
 					</>
 				);
 				return (
-					<li key={`${f.path}#${f.localizador ?? ""}`} className={f.documentoId && puedeGenerar ? "flex items-center" : undefined}>
+					<li key={`${f.path}#${f.localizador ?? ""}`} className={ofrece ? "flex items-center" : undefined}>
 						{f.documentoId ? (
 							<a
 								href={rutaLector(f.documentoId, { unidad: u.id })}
 								onClick={(e) => { e.preventDefault(); acciones.navegar(rutaLector(f.documentoId!, { unidad: u.id })); }}
-								className={`anillo-foco flex items-center gap-3 px-4 py-3 hover:bg-accent/40${puedeGenerar ? " min-w-0 flex-1" : ""}`}
+								className={`anillo-foco flex items-center gap-3 px-4 py-3 hover:bg-accent/40${ofrece ? " min-w-0 flex-1" : ""}`}
 							>{datos}</a>
 						) : <div className="flex items-center gap-3 px-4 py-3">{datos}</div>}
-						{f.documentoId && puedeGenerar && (
+						{ofrece && (
 							<Button
-								size="sm" variant="ghost" className="mr-2 shrink-0" disabled={ocupado} aria-label={`Generar preguntas de ${f.titulo}`}
+								size="sm" variant="ghost" className="mr-2 shrink-0" disabled={ocupado} aria-busy={generando === f.documentoId} aria-label={`Generar preguntas de ${f.titulo}`}
 								onClick={() => acciones.generarPreguntas(f.documentoId!, f.titulo)}
 							>
 								{generando === f.documentoId ? <><Loader2Icon aria-hidden="true" className="size-4 animate-spin" />Generando…</> : "Generar preguntas"}
