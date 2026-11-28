@@ -39,6 +39,7 @@ Escribe en español de España. Devuelve exclusivamente un objeto JSON, sin text
 Cómo elegir qué preguntar:
 - Pregunta sobre lo que señalan las notas del alumno, no sobre todo el documento. El documento es el respaldo de las respuestas.
 - La respuesta sigue siempre a la fuente: si una nota la contradice, la pregunta se queda con lo que dice el documento.
+- Las notas pueden incluir errores que el alumno cometió y corrigió: son buen material para preguntar por la trampa, y la respuesta sigue siendo la de la fuente.
 - Cada pregunta apunta a un único conocimiento coherente: un hecho, una relación causal, una distinción, una condición, una regla. Si dos conocimientos se olvidan por separado, son dos preguntas.
 - Prefiere lo que ayuda a entender, distinguir, explicar o usar el material frente a detalles incidentales o cifras sueltas. Conserva el significado, los supuestos y las salvedades de la fuente.
 - No hay cupo: pocas preguntas buenas y distintas mejor que muchas parecidas. Como mucho ${PREGUNTAS_MAX}. Dos formulaciones de lo mismo no son dos preguntas.
@@ -123,7 +124,12 @@ export function createGeneradorPreguntas(store: StudyStore, { inference, documen
 
         // Las notas de fuente de David deciden qué se pregunta.
         const notas = store.listNotebooks().filter(n => n.kind === 'fuente' && n.unitId === unitId && n.documentId === documentId)
-          .flatMap(n => n.blocks.flatMap(b => (b.kind === 'nota' && b.text.trim() ? [composeNote(b.symbol, b.text.trim())] : [])));
+          .flatMap(n => n.blocks.flatMap(b => {
+            if (b.kind === 'nota') return b.text.trim() ? [composeNote(b.symbol, b.text.trim())] : [];
+            if (b.kind !== 'error') return [];
+            const partes = [['Error', b.wrong], ['Causa', b.cause], ['Corrección', b.fix]].flatMap(([etiqueta, texto]) => (texto!.trim() ? [`${etiqueta}: ${texto!.trim()}`] : []));
+            return partes.length > 0 ? [partes.join('. ')] : [];
+          }));
 
         const model = await strongModel(inference, 'generar preguntas');
         const preguntas = leerPreguntas(await ask(inference, model, PREGUNTAS_SYSTEM, preguntasRequest(unit, doc.title, notas, unido.slice(0, TEXTO_MAX), anteriores), signal, 'El modelo no devolvió preguntas válidas'));
