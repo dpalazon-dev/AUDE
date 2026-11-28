@@ -3,7 +3,7 @@
  *
  *   node scripts/medir-proactivo.mjs <carpeta de datos de Estudio> [días]
  *
- * La carpeta es la de `lecturas-proactivas.jsonl` (en la aplicación, `<datos>/core-plugin-data/estudio`). Una «hora de
+ * La carpeta es la de `lecturas-proactivas.jsonl` (en la aplicación, `<datos>/estudio`). Una «hora de
  * escritura» es una hora natural, en hora de Madrid, con al menos una lectura del tutor: no se mide tiempo de estudio, así que
  * es la mejor aproximación sin añadir nada. Con `días`, solo cuenta los últimos. */
 import fs from 'node:fs';

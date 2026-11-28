@@ -85,7 +85,7 @@ test("borrar una conversación en el núcleo la saca del registro de Estudio", a
 	const unidad = (await operacion<{ plans: unknown[]; units: { id: string }[] }>("estado")).units[0]!;
 	const chat = chatStore.createChat("Para borrar");
 	await operacion("contexto-conversacion", { chatId: chat.id, tipo: "unidad", unitId: unidad.id });
-	const store = openStudyStore(path.join(data, "core-plugin-data", "estudio", "study"));
+	const store = openStudyStore(path.join(data, "estudio", "study"));
 	assert.equal(store.getConversation(chat.id)?.unitId, unidad.id);
 	assert.ok(chatStore.deleteChat(chat.id));
 	assert.equal(store.getConversation(chat.id), null);
