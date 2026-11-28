@@ -356,7 +356,7 @@ export interface StudyContextDetails {
 /** A conversation opened from a unit, a passage or an attempt
  *  (HarnessAcademico, ADR 0003): like the graph-context marker, a
  *  SEPARATE custom message BEFORE the learner's first user message. Estudio
- *  Estudio composes `content` (model-facing, bracketed as injected
+ *  composes `content` (model-facing, bracketed as injected
  *  context) and `details`; the core only writes them. */
 export function newStudyContextMessage(content: string, details: StudyContextDetails): LhMarkerMessage {
 	return {
@@ -907,7 +907,47 @@ export function answeredCallIds(messages: readonly LhMessage[]): Set<string> {
 function isDismissedResult(m: LhMessage): boolean {
 	if ((m as { role?: string }).role !== "toolResult") return false;
 	const details = (m as { details?: unknown }).details as { dismissed?: unknown } | undefined;
-	return details?.dismissed === true;
+	return details?.dismissed === true || isRetiredQuestionCancellation(details);
+}
+
+/* LEGACY READS of the retired plugin system (ADR 0009). Conversations saved while plugins existed keep
+ * these shapes forever; nothing writes them any more. They are recognised only to keep the old pause and
+ * continuation laws on those records (no phantom turn on reload), never to render or answer them. */
+
+/** A cancelled plugin question (Esc or an incompatible one) — formerly a dismissal. */
+function isRetiredQuestionCancellation(details: unknown): boolean {
+	const d = details as { kind?: unknown; reason?: unknown } | null | undefined;
+	return !!d && typeof d === "object" && d.kind === "plugin-question-cancelled" &&
+		(d.reason === "dismissed" || d.reason === "incompatible" || d.reason === "unreadable-protocol");
+}
+
+/** The acknowledgment of a plugin practice problem pose — formerly owed nothing, like the native pose. */
+function isRetiredProblemPose(m: LhMessage): boolean {
+	const r = m as { role?: string; isError?: boolean; details?: { pluginProblem?: unknown } | null };
+	const snapshot = r.details?.pluginProblem;
+	return r.role === "toolResult" && !r.isError && !!snapshot && typeof snapshot === "object" && !Array.isArray(snapshot);
+}
+
+/** A plugin question still waiting for its answer: an annotated call (`lhQuestions`) with no answer or
+ *  cancellation result after it. The dock never existed for it any more; it must not wake a turn. */
+function hasRetiredPendingQuestion(messages: readonly LhMessage[]): boolean {
+	for (let mi = 0; mi < messages.length; mi++) {
+		const message = messages[mi] as { role?: string; content?: unknown; lhQuestions?: unknown };
+		if (message.role !== "assistant" || !Array.isArray(message.content)) continue;
+		const map = message.lhQuestions;
+		if (map === undefined || map === null || typeof map !== "object") continue;
+		for (const [index, block] of message.content.entries()) {
+			const call = block as { type?: string; id?: string };
+			if (call.type !== "toolCall" || !Object.prototype.hasOwnProperty.call(map, String(index))) continue;
+			const resolved = messages.slice(mi + 1).some(result => {
+				const r = result as { role?: string; toolCallId?: string; details?: { kind?: unknown } | null };
+				return r.role === "toolResult" && r.toolCallId === call.id &&
+					(r.details?.kind === "plugin-question" || isRetiredQuestionCancellation(r.details));
+			});
+			if (!resolved) return true;
+		}
+	}
+	return false;
 }
 
 /** The dismissal pause (owner design 2026-10-03, "A2"): the record ends
@@ -988,6 +1028,7 @@ export function reconstructRequestCause(messages: readonly LhMessage[]): Reconst
 
 export function needsContinuation(record: readonly LhMessage[]): boolean {
 	const messages = tailIgnoringSideQuestions(record);
+	if (hasRetiredPendingQuestion(messages)) return false;
 	const last = messages[messages.length - 1];
 	if (!last || (last as { role?: string }).role !== "toolResult") return false;
 	// The trailing results batch (contiguous by construction — the agent
@@ -1021,7 +1062,7 @@ export function needsContinuation(record: readonly LhMessage[]): boolean {
 	// question's placeholder this ack PERSISTS (the model reads its own
 	// "Problem posed" result later). Without this fold a reload after a
 	// pose would wake a phantom continuation turn.
-	const posedProblem = results.some((m) => !m.isError && m.toolName === PRACTICE_PROBLEM_TOOL && m.details == null);
+	const posedProblem = results.some((m) => (!m.isError && m.toolName === PRACTICE_PROBLEM_TOOL && m.details == null) || isRetiredProblemPose(m as LhMessage));
 	if (posedProblem) return false;
 	const answered = new Set(results.map((m) => m.toolCallId));
 	const calls = (content as Array<{ type?: string; id?: string; name?: string }>).filter(

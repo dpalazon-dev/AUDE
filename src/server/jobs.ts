@@ -680,12 +680,26 @@ function normalizeLegacyResult(job: JobRecord): JobRecord {
 	}) ?? job;
 }
 
+/** Jobs of the retired plugin system (ADR 0009) still sit in old data folders. Their session surface no
+ *  longer exists, so a pending delivery of theirs must not wake any turn: it is closed as delivered, never
+ *  delivered. Recognised by the saved kind alone. Returns true when the job is one of them. */
+function closeRetiredJob(job: JobRecord): boolean {
+	if ((job.kind as string) !== "plugin") return false;
+	if (job.delivery?.status === "pending") finalizeJob(job.id);
+	if (job.status === "running" && !isJobLive(job.id)) {
+		try { stores.jobStore.updateJob(job.id, { status: "error", error: "Retired task type", activity: "failed" }); }
+		catch (error) { console.error(`[job ${job.id}] could not close a retired job:`, error); }
+	}
+	return true;
+}
+
 /** Restore known obligations only; old terminal records are never replayed. */
 function restorePendingDeliveries(chatId: string): void {
 	const record = stores.chatStore.getChat(chatId);
 	if (!record) return;
 	noteSteersDurable(chatId, record.messages);
 	for (const stored of stores.jobStore.listJobs(chatId)) {
+		if (closeRetiredJob(stored)) continue;
 		const live = isJobLive(stored.id);
 		const job = live ? stored : normalizeLegacyResult(stored);
 		if (job.delivery?.status !== "pending") continue;
@@ -753,6 +767,7 @@ export function recoverStaleJobs(): void {
 		for (const chat of stores.chatStore.listChats()) {
 			for (const job of stores.jobStore.listJobs(chat.id)) {
 				if (isJobLive(job.id)) continue; // never re-run beside live computation
+				if (closeRetiredJob(job)) continue;
 				if (!stores.chatStore.getChat(job.chatId)) continue;
 				if (isTurnRunning(job.chatId)) continue;
 				const recovered = normalizeLegacyResult(job);
