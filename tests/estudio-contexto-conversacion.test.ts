@@ -2,15 +2,14 @@
  * Conversaciones con contexto (ticket 03, ADR 0003): la creación de conversaciones del núcleo pide a Estudio el
  * texto del contexto con el id de la conversación nueva. Estudio lo compone para una unidad, un pasaje o un intento,
  * y registra la conversación en su espacio y con su unidad, de modo que aparece en la lista del espacio y en la
- * página de la unidad. Se prueba con el plugin activado y sus operaciones llamadas por nombre.
+ * página de la unidad. Se prueba con Estudio construido y sus operaciones llamadas por nombre.
  */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PluginBackendContext } from '../src/core/plugins.ts';
-import { activate } from '../plugins/estudio/src/backend.ts';
+import { crearEstudio } from '../src/estudio/estudio.ts';
 import { openStudyStore } from '../src/estudio/study/store.ts';
 import { answerHash } from '../src/estudio/practice/schema.ts';
 
@@ -19,16 +18,11 @@ interface Contexto { content: string; details: { tipo: string; titulo: string; l
 
 async function fixture(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-contexto-'));
-  const handlers = new Map<string, (input: unknown) => unknown>();
-  const instructions: { text: unknown }[] = [];
   const chats = new Map<string, Chat>();
-  const listeners: ((event: { type: string }) => void)[] = [];
   const emitted: string[] = [];
-  const ctx = {
-    dataDirectory: path.join(root, 'data'), signal: new AbortController().signal,
-    cleanup() {},
-    handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => handlers.delete(name); },
-    events: { emit(topic: string) { emitted.push(topic); }, on(l: (event: { type: string }) => void) { listeners.push(l); return () => {}; } },
+  const dataDirectory = path.join(root, 'data');
+  const deps = {
+    dataDirectory, signal: new AbortController().signal, avisar: (topic: string) => { emitted.push(topic); },
     learning: {
       getSession: (id: string) => {
         const c = chats.get(id);
@@ -36,26 +30,24 @@ async function fixture(t: TestContext) {
       },
       listSessions: () => [...chats.values()].map(c => ({ id: c.id, title: c.title, createdAt: c.updatedAt, updatedAt: c.updatedAt, kind: 'teach', messageCount: c.messages, busy: false })),
     },
-    registerInstructions(i: { text: unknown }) { instructions.push(i); return () => {}; },
-    registerTools() { return () => {}; },
     inference: { async catalog() { return { slots: {} }; }, async complete() { throw new Error('sin modelo en estas pruebas'); } },
-  } as unknown as PluginBackendContext;
-  const stop = await activate(ctx);
-  const store = openStudyStore(path.join(ctx.dataDirectory, 'study'));
-  t.after(async () => { await stop(); fs.rmSync(root, { recursive: true, force: true }); });
-  const call = async <T>(name: string, input?: unknown) => await handlers.get(name)!(input) as T;
+  } as unknown as Parameters<typeof crearEstudio>[0];
+  const estudio = crearEstudio(deps);
+  const store = openStudyStore(path.join(dataDirectory, 'study'));
+  t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
+  const call = async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
   /** Lo que hace el núcleo: crea la conversación (con el mensaje de contexto, que cuenta como mensaje) y pide el contexto. */
   const abrir = async (chatId: string, studyContext: Record<string, unknown>) => {
     const contexto = await call<Contexto>('contexto-conversacion', { chatId, ...studyContext });
     chats.set(chatId, { id: chatId, title: contexto.details.titulo, updatedAt: new Date().toISOString(), messages: 1 });
     return contexto;
   };
-  const briefing = instructions.find(i => typeof i.text === 'function')!.text as (c: { chatId: string; agent: string }) => string;
+  const briefing = (c: { chatId: string; agent: 'teacher' }) => estudio.instruccionesPara(c).join('\n\n');
   /** Lo que hace el núcleo al borrar: la conversación desaparece y avisa de que la lista cambió. */
-  const borrar = (chatId: string) => { chats.delete(chatId); listeners.forEach(l => l({ type: 'chats-changed' })); };
+  const borrar = (chatId: string) => { chats.delete(chatId); estudio.alCambiarChats(); };
   /** Una conversación que el núcleo crea sin contexto de estudio, con su primer mensaje de David. */
   const chatsSinContexto = (chatId: string) => { chats.set(chatId, { id: chatId, title: chatId, updatedAt: new Date().toISOString(), messages: 1 }); };
-  return { call, store, abrir, briefing, borrar, chatsSinContexto, emitted, ctx };
+  return { call, store, abrir, briefing, borrar, chatsSinContexto, emitted, deps, dataDirectory };
 }
 
 async function espacioConUnidad(f: Awaited<ReturnType<typeof fixture>>) {
@@ -175,7 +167,7 @@ test('borrar la conversación manda su registro a la papelera: ni la unidad ni e
   f.borrar('chat-u');
   assert.equal(f.store.getConversation('chat-u'), null, 'sin registro, nada queda vinculado a la unidad');
   assert.equal(f.store.getConversation('chat-otra')?.unitId, unidad.id, 'las demás no se tocan');
-  const papelera = path.join(f.ctx.dataDirectory, 'study', 'conversations', '.papelera');
+  const papelera = path.join(f.dataDirectory, 'study', 'conversations', '.papelera');
   assert.deepEqual(fs.readdirSync(papelera).map(n => n.replace(/-\d+\.json$/, '')), ['chat-u']);
   const lectura = await f.call<{ conversaciones: { id: string }[] }>('unidad', { id: unidad.id });
   assert.deepEqual(lectura.conversaciones.map(x => x.id), ['chat-otra']);
@@ -188,14 +180,14 @@ test('borrar la conversación manda su registro a la papelera: ni la unidad ni e
   assert.equal(f.emitted.length, 0);
 });
 
-test('al activarse, Estudio olvida las conversaciones borradas mientras no estaba activo', async t => {
+test('al arrancar, Estudio olvida las conversaciones borradas mientras estaba parado', async t => {
   const f = await fixture(t);
   const { unidad } = await espacioConUnidad(f);
   await f.abrir('chat-u', { tipo: 'unidad', unitId: unidad.id });
   // Un registro cuya conversación ya no existe, como si se hubiera borrado con Estudio parado.
   f.store.saveConversation({ ...f.store.getConversation('chat-u')!, id: 'chat-huerfana', revision: 1 }, null);
-  const stop = await activate(f.ctx);
-  t.after(async () => { await stop(); });
+  const reiniciado = crearEstudio(f.deps);
+  t.after(() => { reiniciado.detener(); });
   assert.equal(f.store.getConversation('chat-huerfana'), null);
   assert.equal(f.store.getConversation('chat-u')?.unitId, unidad.id);
 });
@@ -236,7 +228,7 @@ test('cada conversación nueva guarda su origen: unidad, pasaje, intento o libre
 test('una conversación antigua sin origen se lee como de unidad si tiene unidad y como libre si no, sin reescribirla', async t => {
   const f = await fixture(t);
   const { fis, unidad } = await espacioConUnidad(f);
-  const dir = path.join(f.ctx.dataDirectory, 'study', 'conversations');
+  const dir = path.join(f.dataDirectory, 'study', 'conversations');
   fs.mkdirSync(dir, { recursive: true });
   const antiguo = (id: string, unitId: string | null) => {
     fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({

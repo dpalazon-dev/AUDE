@@ -15,7 +15,7 @@ function runNpm(args, cwd) {
 
 export function setupPlugins(root, { run = runNpm } = {}) {
 	const source = path.join(root, "plugins");
-	const packages = readdirSync(source, { withFileTypes: true })
+	const packages = (existsSync(source) ? readdirSync(source, { withFileTypes: true }) : [])
 		.filter(entry => entry.isDirectory())
 		.map(entry => path.join(source, entry.name))
 		.filter(directory => existsSync(path.join(directory, "package.json")))

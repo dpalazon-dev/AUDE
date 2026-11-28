@@ -1,37 +1,21 @@
 /**
  * La ruta RPC `/api/estudio`: la interfaz llama a las operaciones de Estudio por ella (components/estudio/llamar.ts).
- * Se monta sobre una instancia real de Estudio, con datos aislados y el host de plugins sustituido en su frontera
- * (el runtime global que lee `initializePlugins`), que hasta el ticket 03 es quien carga Estudio.
+ * Se monta sobre la composición real de Estudio (`estudio()`), con los datos aislados en un LH_DATA_DIR temporal.
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { after, afterEach, before, describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 
 const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-estudio-ruta-"));
 process.env.LH_DATA_DIR = TMP_DATA;
 
-const { crearEstudio } = await import("../src/estudio/estudio.ts");
-const { estudioActivo, publicarEstudio, retirarEstudio } = await import("../src/estudio/registro.ts");
 const { POST } = await import("../app/api/estudio/route.ts");
 const { llamarEstudio, cambiarPlan } = await import("../components/estudio/llamar.ts");
-
-(globalThis as { __lhPlugins?: unknown }).__lhPlugins = { host: {}, ready: Promise.resolve() };
-const abort = new AbortController();
-const estudio = crearEstudio({
-	dataDirectory: path.join(TMP_DATA, "estudio"), signal: abort.signal,
-	learning: { directory: TMP_DATA, getSession: () => null, listSessions: () => [] } as never,
-	inference: { async catalog() { return { slots: {} }; }, async complete() { throw new Error("sin modelo en estas pruebas"); } } as never,
-	avisar() {},
-});
 const realFetch = globalThis.fetch;
 
 after(() => {
-	retirarEstudio(estudio);
-	estudio.detener();
-	abort.abort();
-	delete (globalThis as { __lhPlugins?: unknown }).__lhPlugins;
 	globalThis.fetch = realFetch;
 	fs.rmSync(TMP_DATA, { recursive: true, force: true });
 });
@@ -42,9 +26,6 @@ const peticion = (cuerpo: unknown) => new Request("http://test/api/estudio", {
 const llamar = async (cuerpo: unknown) => { const res = await POST(peticion(cuerpo)); return { status: res.status, cuerpo: await res.json() as Record<string, unknown> }; };
 
 describe("/api/estudio", () => {
-	before(() => publicarEstudio(estudio));
-	afterEach(() => publicarEstudio(estudio));
-
 	it("lleva cada operación de Estudio a su resultado", async () => {
 		const espacios = await llamar({ operation: "espacios" });
 		assert.equal(espacios.status, 200);
@@ -74,12 +55,6 @@ describe("/api/estudio", () => {
 		const res = await llamar({ operation: "crear-plan", input: { goal: "" } });
 		assert.equal(res.status, 500);
 		assert.match(String(res.cuerpo.error), /must not be empty/);
-	});
-
-	it("sin Estudio activo responde 409", async () => {
-		retirarEstudio(estudio);
-		assert.equal(estudioActivo(), null);
-		assert.equal((await llamar({ operation: "espacios" })).status, 409);
 	});
 
 	it("la interfaz llama por /api/estudio y entiende sus respuestas", async () => {

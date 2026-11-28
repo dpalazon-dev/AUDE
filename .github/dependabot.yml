@@ -9,7 +9,6 @@ updates:
   - package-ecosystem: npm
     directories:
       - "/"
-      - "/plugins/estudio"
     schedule:
       interval: weekly
       day: monday

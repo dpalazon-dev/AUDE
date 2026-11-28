@@ -48,7 +48,8 @@ export interface EstudioDeps {
   /** Se aborta cuando Estudio deja de estar activo. */
   signal: AbortSignal;
   inference: PluginInference;
-  learning: PluginLearningData;
+  /** Las conversaciones del núcleo: Estudio solo las lee. */
+  learning: Pick<PluginLearningData, 'listSessions' | 'getSession'>;
   /** Avisa a las pantallas abiertas de que algo cambió. */
   avisar(tema: string): void;
 }
@@ -56,13 +57,13 @@ export interface EstudioDeps {
 export interface Estudio {
   /** Las operaciones de la interfaz (`/api/estudio`), por nombre. */
   operaciones: Record<string, Operacion>;
-  /** Lo que Estudio añade a las instrucciones del tutor. */
-  instrucciones: PluginInstructions[];
-  /** Herramientas del tutor para un turno. */
+  /** Lo que Estudio añade a las instrucciones del agente en este turno (vacío si no es el sondeador ni el tutor). */
+  instruccionesPara(context: PluginToolContext): string[];
+  /** Herramientas del sondeador y del tutor para un turno (ninguna para otros agentes). */
   herramientas(context: PluginToolContext): ReturnType<PluginTools['create']>;
-  /** El núcleo avisa de que la lista de conversaciones cambió. */
+  /** La lista de conversaciones cambió (se creó, renombró, borró…). */
   alCambiarChats(): void;
-  /** El núcleo avisa de que terminó un turno de la conversación. */
+  /** Terminó un turno de la conversación. */
   alTerminarTurno(chatId: string): void;
   detener(): void;
 }
@@ -297,8 +298,14 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
 
   return {
     operaciones,
-    instrucciones,
-    herramientas: context => herramientas(context).map(tool => {
+    instruccionesPara(context) {
+      return instrucciones.filter(i => i.agents.includes(context.agent)).flatMap(i => {
+        if (typeof i.text === 'string') return [i.text];
+        // Un texto que falla o sale vacío solo se pierde a sí mismo, no el resto de las instrucciones.
+        try { const text = i.text(context); return text.trim() ? [text] : []; } catch { return []; }
+      });
+    },
+    herramientas: context => context.agent === 'practice' ? [] : herramientas(context).map(tool => {
       const execute = tool.execute;
       return { ...tool, execute: async (...args: Parameters<typeof execute>) => { const result = await execute(...args); changed(); return result; } };
     }),

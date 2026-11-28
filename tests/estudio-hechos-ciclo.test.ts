@@ -1,8 +1,8 @@
 /**
  * Hechos del ciclo (ticket 04, ADR 0004): volcado inicial, fuente trabajada y
  * cierre de bloque, y el estado de los cuatro grupos que sale de ellos y de la
- * evidencia de práctica. Todo por las operaciones del plugin activado, como lo
- * llama el armazón; el volcado del sondeo y el cierre del tutor, por el evento
+ * evidencia de práctica. Todo por las operaciones de Estudio, como lo
+ * llama el armazón; el volcado del sondeo y el cierre del tutor, por el aviso
  * de turno asentado y la herramienta que ve el tutor.
  */
 import assert from 'node:assert/strict';
@@ -10,8 +10,7 @@ import { test, type TestContext } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PluginBackendContext } from '../src/core/plugins.ts';
-import { activate } from '../plugins/estudio/src/backend.ts';
+import { crearEstudio } from '../src/estudio/estudio.ts';
 import { openStudyStore, type StudyStore } from '../src/estudio/study/store.ts';
 import { answerHash } from '../src/estudio/practice/schema.ts';
 
@@ -20,15 +19,10 @@ type Tool = { name: string; execute: (id: string, input: unknown, signal?: Abort
 async function fixture(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-hechos-'));
   const controller = new AbortController();
-  const handlers = new Map<string, (input: unknown) => unknown>();
-  const listeners: ((event: unknown) => void)[] = [];
-  const toolFactories: ((context: unknown) => Tool[])[] = [];
   const sessions = new Map<string, { id: string; messages: unknown[] }>();
-  const ctx = {
-    dataDirectory: path.join(root, 'data'), signal: controller.signal,
-    cleanup() {},
-    handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => handlers.delete(name); },
-    events: { emit() {}, on(listener: (event: unknown) => void) { listeners.push(listener); return () => {}; } },
+  const dataDirectory = path.join(root, 'data');
+  const estudio = crearEstudio({
+    dataDirectory, signal: controller.signal, avisar() {},
     learning: {
       getSession: (id: string) => {
         const s = sessions.get(id);
@@ -36,20 +30,17 @@ async function fixture(t: TestContext) {
       },
       listSessions: () => [],
     },
-    registerInstructions() { return () => {}; },
-    registerTools(spec: { create: (context: unknown) => Tool[] }) { toolFactories.push(spec.create); return () => {}; },
     inference: { async catalog() { return { slots: {} }; }, async complete() { throw new Error('sin modelo en estas pruebas'); } },
-  } as unknown as PluginBackendContext;
-  const stop = await activate(ctx);
-  const store = openStudyStore(path.join(ctx.dataDirectory, 'study'));
-  t.after(async () => { await stop(); fs.rmSync(root, { recursive: true, force: true }); });
-  const call = async <T>(name: string, input?: unknown) => await handlers.get(name)!(input) as T;
+  } as unknown as Parameters<typeof crearEstudio>[0]);
+  const store = openStudyStore(path.join(dataDirectory, 'study'));
+  t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
+  const call = async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
   /** Una conversación del núcleo con sus mensajes y el aviso de turno asentado que la acompaña. */
   const turno = (chatId: string, messages: unknown[]) => {
     sessions.set(chatId, { id: chatId, messages });
-    for (const listener of listeners) listener({ type: 'turn-settled', chatId });
+    estudio.alTerminarTurno(chatId);
   };
-  const herramienta = (chatId: string, name: string) => toolFactories.flatMap(c => c({ chatId, agent: 'teacher' })).find(x => x.name === name)!;
+  const herramienta = (chatId: string, name: string) => (estudio.herramientas({ chatId, agent: 'teacher' }) as unknown as Tool[]).find(x => x.name === name)!;
   return { call, store, turno, herramienta };
 }
 

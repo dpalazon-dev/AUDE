@@ -10,8 +10,7 @@ import { test, type TestContext } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PluginBackendContext } from '../src/core/plugins.ts';
-import { activate } from '../plugins/estudio/src/backend.ts';
+import { crearEstudio } from '../src/estudio/estudio.ts';
 import { addDays, localDate } from '../src/estudio/assessment/calendar.ts';
 import { openStudyStore, type StudyStore } from '../src/estudio/study/store.ts';
 import { answerHash } from '../src/estudio/practice/schema.ts';
@@ -22,15 +21,12 @@ interface Chat { id: string; title: string; mensajes: { role: 'user' | 'assistan
 async function fixture(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-agenda-'));
   const controller = new AbortController();
-  const handlers = new Map<string, (input: unknown) => unknown>();
   const chats = new Map<string, Chat>();
   const lecturas: string[] = [];
   const ultimo = (c: Chat) => c.mensajes.map(m => m.at).sort().at(-1) ?? new Date().toISOString();
-  const ctx = {
-    dataDirectory: path.join(root, 'data'), signal: controller.signal,
-    cleanup() {},
-    handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => handlers.delete(name); },
-    events: { emit() {}, on() { return () => {}; } },
+  const dataDirectory = path.join(root, 'data');
+  const estudio = crearEstudio({
+    dataDirectory, signal: controller.signal, avisar() {},
     learning: {
       getSession: (id: string) => {
         lecturas.push(id);
@@ -42,14 +38,11 @@ async function fixture(t: TestContext) {
       },
       listSessions: () => [...chats.values()].map(c => ({ id: c.id, title: c.title, createdAt: c.mensajes[0]?.at, updatedAt: ultimo(c), kind: 'teach', messageCount: c.mensajes.length, busy: false })),
     },
-    registerInstructions() { return () => {}; },
-    registerTools() { return () => {}; },
     inference: { async catalog() { return { slots: {} }; }, async complete() { throw new Error('sin modelo en estas pruebas'); } },
-  } as unknown as PluginBackendContext;
-  const stop = await activate(ctx);
-  const store = openStudyStore(path.join(ctx.dataDirectory, 'study'));
-  t.after(async () => { await stop(); fs.rmSync(root, { recursive: true, force: true }); });
-  const call = async <T>(name: string, input?: unknown) => await handlers.get(name)!(input) as T;
+  } as unknown as Parameters<typeof crearEstudio>[0]);
+  const store = openStudyStore(path.join(dataDirectory, 'study'));
+  t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
+  const call = async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
   return { call, store, chats, lecturas };
 }
 type F = Awaited<ReturnType<typeof fixture>>;
