@@ -1,0 +1,149 @@
+/**
+ * Plantilla del componente `Pregunta` del catálogo `nucleo`, en modo comprobar
+ * (`quiz`). Pura y determinista, sin React ni zod: la usan el servidor (la
+ * superficie resuelta del resultado de la respuesta y la calificación de la
+ * acción) y el cliente (la superficie pendiente, derivada de los argumentos de
+ * la llamada, porque el resultado de plantear una pregunta nunca se guarda en
+ * la transcripción; ADR 0008).
+ */
+
+import {
+	buildAnswer,
+	normalizeOptions,
+	normalizeQuizType,
+	resolveCorrect,
+	seededRandom,
+	shuffleOptions,
+	type QuestionAnswerData,
+	type QuestionData,
+} from "../question-core.ts";
+import { parseQuizInput } from "../tool-parts.ts";
+import { A2uiActionError, NUCLEO_CATALOG_ID, type A2uiActionMessage, type A2uiCreateSurface } from "./protocolo.ts";
+
+/** El nombre de la acción de `Pregunta` que abre turno con el tutor. */
+export const PREGUNTA_RESPONDER = "responder";
+
+/** `details` del resultado de una respuesta que se pintó como superficie: el registro de siempre, la superficie
+ *  resuelta (mismo `surfaceId`) y la acción tal cual. */
+export type PreguntaAnswerDetails = QuestionAnswerData & { a2ui: A2uiCreateSurface; a2uiAction: A2uiActionMessage };
+
+/** QuestionData canónica de un `quiz`: el mismo barajado sembrado por el id de la llamada que el dock, para que la
+ *  calificación del servidor y lo que ve el cliente coincidan. `undefined` si la llamada no se puede calificar. */
+export function quizQuestionData(toolCallId: string, rawInput: unknown): QuestionData | undefined {
+	const input = parseQuizInput(rawInput);
+	if (!input) return undefined;
+	try {
+		const options = shuffleOptions(normalizeOptions(input.options), seededRandom(toolCallId));
+		const resolved = resolveCorrect(input.correctAnswer, options);
+		if (resolved.error) return undefined;
+		return {
+			id: toolCallId,
+			kind: "quiz",
+			questionType: normalizeQuizType((rawInput as { type?: unknown }).type),
+			question: input.question,
+			context: input.details,
+			mode: input.multiSelect ? "multi-select" : "single-select",
+			options,
+			correctIndices: resolved.indices,
+			explanation: input.explanation,
+			createdAt: new Date().toISOString(),
+		};
+	} catch {
+		return undefined; // valores de opción duplicados: no se puede calificar
+	}
+}
+
+function contenido(qd: QuestionData) {
+	return {
+		id: "root",
+		component: "Pregunta",
+		modo: "comprobar",
+		etiqueta: qd.questionType === "predict" ? "Predicción" : "Comprobación",
+		enunciado: qd.question,
+		...(qd.context ? { detalles: qd.context } : {}),
+		opciones: qd.options.map((o) => ({ label: o.label, value: o.value })),
+		multiple: qd.mode === "multi-select",
+	};
+}
+
+/** Superficie PENDIENTE: el contenido y la acción `responder`. La solución (respuesta correcta, explicación) nunca
+ *  viaja en ella. */
+export function preguntaPendiente(toolCallId: string, rawInput: unknown): A2uiCreateSurface | undefined {
+	const qd = quizQuestionData(toolCallId, rawInput);
+	if (!qd) return undefined;
+	return {
+		version: "1.0",
+		createSurface: {
+			surfaceId: toolCallId,
+			catalogId: NUCLEO_CATALOG_ID,
+			components: [
+				{
+					...contenido(qd),
+					estado: "pendiente",
+					seleccion: { "@path": "/seleccion" },
+					noLoSe: { "@path": "/noLoSe" },
+					legible: { "@path": "/legible" },
+					responder: {
+						event: {
+							name: PREGUNTA_RESPONDER,
+							userMessage: { "@path": "/legible" },
+							context: { seleccion: { "@path": "/seleccion" }, noLoSe: { "@path": "/noLoSe" } },
+						},
+					},
+				},
+			],
+			dataModel: { seleccion: [], noLoSe: false, legible: "" },
+		},
+	};
+}
+
+/** Superficie RESUELTA: mismo `surfaceId`, con el resultado calificado por el servidor en línea. */
+export function preguntaResuelta(toolCallId: string, rawInput: unknown, answer: QuestionAnswerData): A2uiCreateSurface | undefined {
+	const qd = quizQuestionData(toolCallId, rawInput);
+	if (!qd) return undefined;
+	const valueAt = (i: number) => qd.options[i - 1]?.value ?? "";
+	return {
+		version: "1.0",
+		createSurface: {
+			surfaceId: toolCallId,
+			catalogId: NUCLEO_CATALOG_ID,
+			components: [
+				{
+					...contenido(qd),
+					estado: "resuelta",
+					resultado: {
+						elegidas: answer.answers.map((a) => a.value),
+						correctas: (answer.correctIndices ?? qd.correctIndices ?? []).map(valueAt),
+						correcta: answer.correct === true,
+						noLoSe: answer.dontKnow,
+						...(answer.explanation ? { explicacion: answer.explanation } : {}),
+					},
+				},
+			],
+			dataModel: {},
+		},
+	};
+}
+
+/** La acción `responder` → el registro de respuesta calificado en el servidor (la misma `buildAnswer` del dock), con
+ *  la superficie resuelta y la acción tal cual. Rechaza sin escribir nada una acción desconocida, una respuesta vacía,
+ *  una opción desconocida o repetida y, en selección única, más de una opción. */
+export function resolverPreguntaDesdeAccion(toolCallId: string, rawInput: unknown, action: A2uiActionMessage): PreguntaAnswerDetails {
+	if (action.name !== PREGUNTA_RESPONDER) throw new A2uiActionError(`acción desconocida: ${action.name}`);
+	const qd = quizQuestionData(toolCallId, rawInput);
+	if (!qd) throw new A2uiActionError("la pregunta no se puede calificar");
+	const noLoSe = action.context.noLoSe === true;
+	const raw = action.context.seleccion;
+	const values = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+	if (!noLoSe) {
+		const known = new Set(qd.options.map((o) => o.value));
+		if (values.length === 0) throw new A2uiActionError("respuesta vacía");
+		if (values.some((v) => !known.has(v))) throw new A2uiActionError("opción desconocida");
+		if (new Set(values).size !== values.length) throw new A2uiActionError("opción repetida");
+		if (qd.mode === "single-select" && values.length !== 1) throw new A2uiActionError("una sola opción");
+	}
+	const answer = buildAnswer(qd, { dontKnow: noLoSe, values: noLoSe ? [] : values }, "quiz");
+	const a2ui = preguntaResuelta(toolCallId, rawInput, answer);
+	if (!a2ui) throw new A2uiActionError("la pregunta no se puede calificar");
+	return { ...answer, a2ui, a2uiAction: action };
+}

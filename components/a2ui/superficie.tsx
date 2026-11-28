@@ -1,0 +1,56 @@
+"use client";
+
+/**
+ * Una superficie A2UI montada: un `MessageProcessor` propio (un segundo `createSurface` con el mismo id en un mismo
+ * procesador es un error de integridad; ADR 0008), el catálogo `nucleo`, el Markdown de la app y el
+ * `outboundListener`. Solo cliente: `<A2uiSurface>` rompe el SSR (`Missing getServerSnapshot`), así que este módulo
+ * se carga con `next/dynamic({ ssr: false })` desde `anfitrion-de-superficies.tsx`.
+ */
+
+import { useMemo, useRef, useState } from "react";
+import { A2uiSurface, MarkdownComponentContext } from "@a2ui/react";
+import type { A2uiActionMessage, A2uiCreateSurface } from "@/src/core";
+import { SuperficieContext } from "./contexto";
+import { Markdown } from "./markdown";
+import { crearProcesador } from "./procesador";
+
+export interface SuperficieProps {
+	mensaje: A2uiCreateSurface;
+	/** El `toolCallId` de la parte del cliente: manda sobre el del mensaje, porque los ids de llamada pueden remapearse en el cable. */
+	surfaceId: string;
+	activa: boolean;
+	/** Entrega la acción al servidor; `false` si no se aceptó, para que la superficie no se quede esperando. */
+	onAction: (action: A2uiActionMessage) => Promise<boolean>;
+}
+
+export default function Superficie({ mensaje, surfaceId, activa, onAction }: SuperficieProps) {
+	const onActionRef = useRef(onAction);
+	onActionRef.current = onAction;
+	const [enviando, setEnviando] = useState(false);
+
+	// La misma superficie vuelve a llegar con otra identidad en cada render del padre: el procesador solo se rehace
+	// cuando cambia su contenido (por ejemplo, de pendiente a resuelta), para no perder la selección en cada render.
+	const contenido = JSON.stringify(mensaje);
+	const processor = useMemo(
+		() => crearProcesador(mensaje, surfaceId, (action) => {
+			setEnviando(true);
+			onActionRef.current(action).then(
+				(aceptada) => { if (!aceptada) setEnviando(false); },
+				() => setEnviando(false),
+			);
+		}),
+		[contenido, surfaceId],
+	);
+
+	const surface = processor.model.surfacesMap.get(surfaceId);
+	if (!surface) return null;
+	return (
+		<SuperficieContext.Provider value={{ activa, enviando }}>
+			<MarkdownComponentContext.Provider value={Markdown}>
+				<div className="my-3" data-a2ui-surface={surfaceId}>
+					<A2uiSurface surface={surface} />
+				</div>
+			</MarkdownComponentContext.Provider>
+		</SuperficieContext.Provider>
+	);
+}

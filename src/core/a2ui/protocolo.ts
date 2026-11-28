@@ -1,0 +1,58 @@
+/**
+ * A2UI v1.0 en el núcleo (ADR 0008): los tipos del mensaje `createSurface` que
+ * produce una plantilla y del mensaje `action` que devuelve el renderer, y su
+ * lectura estricta en el servidor. Código puro: lo importan el servidor y el
+ * cliente.
+ */
+
+/** Identificador del catálogo `nucleo` (versionado). El catálogo `estudio` tendrá el suyo propio. */
+export const NUCLEO_CATALOG_ID = "harnessacademico.app:nucleo/v1";
+
+/** v1.0 `createSurface` autocontenido: componentes y modelo de datos en línea. */
+export interface A2uiCreateSurface {
+	version: "1.0";
+	createSurface: {
+		surfaceId: string;
+		catalogId: string;
+		components: Array<Record<string, unknown> & { id: string; component: string }>;
+		dataModel?: Record<string, unknown>;
+	};
+}
+
+/** El mensaje `action` de la v1.0, tal cual lo emite el renderer. */
+export interface A2uiActionMessage {
+	name: string;
+	surfaceId: string;
+	sourceComponentId: string;
+	timestamp: string;
+	context: Record<string, unknown>;
+	/** Solo la línea legible de la transcripción, compuesta por el cliente. Nunca la lee el modelo. */
+	userMessage?: string;
+}
+
+/** La superficie que lleva el `details` del resultado de una respuesta, si la hay. */
+export function surfaceOfDetails(details: unknown): A2uiCreateSurface | undefined {
+	const surface = (details as { a2ui?: A2uiCreateSurface } | null | undefined)?.a2ui;
+	return surface && surface.version === "1.0" && typeof surface.createSurface?.surfaceId === "string" ? surface : undefined;
+}
+
+/** Lee el `action` de una entrada `a2ui-action`; `undefined` si no es un mensaje `action` v1.0 completo. */
+export function parseA2uiAction(raw: unknown): A2uiActionMessage | undefined {
+	if (typeof raw !== "object" || raw === null) return undefined;
+	const a = raw as Partial<A2uiActionMessage>;
+	if (typeof a.name !== "string" || a.name.length === 0) return undefined;
+	if (typeof a.surfaceId !== "string" || a.surfaceId.length === 0) return undefined;
+	if (typeof a.sourceComponentId !== "string" || typeof a.timestamp !== "string") return undefined;
+	if (typeof a.context !== "object" || a.context === null || Array.isArray(a.context)) return undefined;
+	return {
+		name: a.name,
+		surfaceId: a.surfaceId,
+		sourceComponentId: a.sourceComponentId,
+		timestamp: a.timestamp,
+		context: a.context as Record<string, unknown>,
+		...(typeof a.userMessage === "string" ? { userMessage: a.userMessage } : {}),
+	};
+}
+
+/** La acción no se puede aplicar (superficie desconocida, respuesta inválida…): un 400 honesto, sin escribir nada. */
+export class A2uiActionError extends Error {}
