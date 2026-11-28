@@ -55,7 +55,7 @@ before(async () => {
 	espacio = await estudio("crear-espacio", { name: "Teoría de grafos" });
 	unidad = await estudio("crear-unidad", { title: "Caminos mínimos", capability: "Calcular caminos mínimos con Dijkstra", criterion: "Sin mirar" });
 	const { answerHash } = await import("../src/estudio/practice/schema.ts");
-	const store = (await import("../src/estudio/study/store.ts")).openStudyStore(path.join(TMP_DATA, "core-plugin-data", "estudio", "study"));
+	const store = (await import("../src/estudio/study/store.ts")).openStudyStore(path.join(TMP_DATA, "estudio", "study"));
 	store.saveDocument({
 		id: "doc-1", revision: 1, title: "Introduction to Algorithms", path: "C:/clrs.pdf", status: "listo", error: null,
 		startedAt: "2026-11-01T10:00:00.000Z", finishedAt: "2026-11-01T10:01:00.000Z", original: { sha256: "a".repeat(64), bytes: 10 },
