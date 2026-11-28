@@ -36,7 +36,7 @@ export function firstJsonObject(raw: string): unknown {
   return undefined;
 }
 
-async function ask(inference: PluginInference, model: PluginModelSpec, system: string, user: string, signal: AbortSignal, failure: string): Promise<unknown> {
+export async function ask(inference: PluginInference, model: PluginModelSpec, system: string, user: string, signal: AbortSignal, failure: string): Promise<unknown> {
   const message = await inference.complete({
     model, purpose: 'user', signal,
     context: { systemPrompt: system, messages: [{ role: 'user', content: user, timestamp: Date.now() }] },

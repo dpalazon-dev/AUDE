@@ -111,6 +111,9 @@ export interface DocumentService {
   /** Text of the cited sections, or of the abstract, introduction and conclusions, capped for a model prompt.
    * Throws when the document is unavailable or the locator matches nothing: a task must never silently lose its grounding. */
   excerpt(documentId: string, locator: string | undefined, max: number): string;
+  /** All the text of the document, or of the sections a locator names, without references or acknowledgements, capped for a
+   * model prompt; says whether the cap cut something. Throws like `excerpt`. */
+  fullText(documentId: string, locator: string | undefined, max: number): { text: string; truncated: boolean };
   /** Throws when a locator (section number or key, or a page as "p. N") matches no section of a readable document.
    * An unreadable document is not judged here: practising reports it. */
   checkLocator(documentId: string, locator: string): void;
@@ -124,6 +127,7 @@ export interface DocumentOptions {
   area?: () => string | null;
 }
 
+const NOT_TEACHING = new Set<PartType>(['referencias', 'agradecimientos']);
 const SUMMARY_TYPES = new Set<PartType>(['resumen', 'introduccion', 'conclusiones']);
 
 export function createDocumentService(store: StudyStore, options: DocumentOptions): DocumentService {
@@ -241,6 +245,16 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
       const picked = chosen.length > 0 ? chosen : sections.slice(0, 3);
       const joined = picked.map(u => u.texto).join('\n\n');
       return joined.length > max ? `${joined.slice(0, max)}\n[…]` : joined;
+    },
+
+    fullText(documentId, locator, max) {
+      let estructura: EstructuraV1;
+      try { estructura = ready(documentId).estructura; }
+      catch (error) { throw new StudyError('INVALID_TRANSITION', `El documento vinculado no está disponible (${(error as Error).message}); vuelve a incorporarlo o quítalo de la unidad.`); }
+      const sections = estructura.unidades.filter(u => unitKind(u.clave) === 'seccion');
+      const chosen = locator ? located(sections, locator) : sections.filter(u => !NOT_TEACHING.has(u.tipo ?? null));
+      const joined = chosen.map(u => u.texto).join('\n\n');
+      return joined.length > max ? { text: joined.slice(0, max), truncated: true } : { text: joined, truncated: false };
     },
 
     checkLocator(documentId, locator) {

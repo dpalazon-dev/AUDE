@@ -307,3 +307,11 @@ test('los mensajes que pueden llegar a David salen en español, no en inglés', 
   // Una unidad que no existe, desde las lecturas del armazón.
   assert.throws(() => f.call('unidad', { id: 'nada' }), /La unidad nada no existe/);
 });
+
+test('generating questions goes through the operation of the route and validates its input', async t => {
+  const f = await fixture(t);
+  const created = f.call('crear-unidad', { title: 'GNN' }) as { id: string };
+  await assert.rejects(f.call('generar-preguntas', { unitId: created.id }) as Promise<unknown>, /documentId/);
+  await assert.rejects(f.call('generar-preguntas', { unitId: created.id, documentId: '00000000-0000-4000-8000-000000000001' }) as Promise<unknown>, /documento no existe/);
+  assert.deepEqual(f.call('cuadernos'), []);
+});
