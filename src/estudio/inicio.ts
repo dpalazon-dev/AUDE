@@ -9,7 +9,7 @@ import type { AreaFilter } from './study/areas.ts';
 import type { PlanProposal, StudyPlan } from './study/types.ts';
 import { describirOp } from './study/proposals.ts';
 
-/** Lo que el inicio del armazón lee del plugin (spec, historias 15 y 17 a 22; ADR 0004): el paso propuesto principal
+/** Lo que el inicio del armazón lee de Estudio (spec, historias 15 y 17 a 22; ADR 0004): el paso propuesto principal
  * y los demás, lo de hoy, lo fijado para la semana y lo que quedó abierto, del espacio activo. Lo pendiente de decidir
  * se lee aparte (`leerPorDecidir`), porque lo pinta la barra lateral en cualquier pantalla (ticket 02 de la segunda
  * ronda). */

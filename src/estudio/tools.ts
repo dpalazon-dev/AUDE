@@ -1,10 +1,10 @@
-import type { PluginToolContext, PluginTools } from '../core/plugins.ts';
+import type { ContextoHerramientas, Herramientas } from './entorno.ts';
 import type { StudyOperations } from './operations.ts';
 import type { KbService } from './kb/service.ts';
 import type { SearchResult } from './kb/search.ts';
 import { StudyError } from './study/types.ts';
 
-type AgentTool = ReturnType<PluginTools['create']>[number];
+type AgentTool = ReturnType<Herramientas['create']>[number];
 type ToolResult = Awaited<ReturnType<AgentTool['execute']>>;
 
 const ELEMENT_TYPE = { type: 'string', enum: ['tema', 'tarea', 'hito'], description: 'tema: something to learn; tarea: something to do (read chapter 3, solve exercise X); hito: a checkpoint or deadline.' };
@@ -68,7 +68,7 @@ export function describeState(ops: StudyOperations, filter: string | null = null
 export interface CierreBloque { registrar(unitId: string, chatId: string): void; unidad(): string | null }
 
 /** `area` is the conversation's space (or the active one): the plan the tutor reads and what it proposes belong to it. */
-export function createStudyTools(ops: StudyOperations, context: PluginToolContext, active: () => void, kb?: KbService, searchKb?: (input: unknown) => SearchResult,
+export function createStudyTools(ops: StudyOperations, context: ContextoHerramientas, active: () => void, kb?: KbService, searchKb?: (input: unknown) => SearchResult,
   area: () => string | null = () => null, cierre?: CierreBloque): AgentTool[] {
   const guard = (signal?: AbortSignal) => { if (signal?.aborted) throw new Error('Cancelled'); active(); };
   const searchTools: AgentTool[] = searchKb ? [{

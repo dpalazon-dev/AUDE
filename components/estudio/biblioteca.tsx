@@ -5,10 +5,10 @@
  * subida por arrastre o desde una ruta del disco y el estado de cada
  * incorporación. Desde aquí se abre el lector y, en «Estructura y vínculos»,
  * se ve lo extraído y se vincula el documento a una unidad. Traslada al
- * armazón la vista de Biblioteca del plugin (`library-view.ts` y
+ * armazón la vista de Biblioteca de Estudio (`library-view.ts` y
  * `documents-view.ts`) con las mismas operaciones.
  *
- * `BibliotecaEstudio` es pura; `Biblioteca` la conecta con el plugin.
+ * `BibliotecaEstudio` es pura; `Biblioteca` la conecta con Estudio.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -299,7 +299,7 @@ async function confirmarBorrado(d: DocumentoEstudio): Promise<boolean> {
 	return window.confirm(`¿Borrar «${d.title}» de la Biblioteca?${usos ? `\n\n${usos}` : ""}\n\nEl registro y el PDF subido van a la papelera de los datos de Estudio. Los hechos ya confirmados en tu base no cambian.`);
 }
 
-/** La página conectada: lee los documentos del espacio activo y se refresca con los avisos del plugin. */
+/** La página conectada: lee los documentos del espacio activo y se refresca con los avisos de Estudio. */
 export function Biblioteca() {
 	const router = useRouter();
 	const [documentos, setDocumentos] = useState<DocumentoEstudio[] | null>(null);
@@ -329,7 +329,7 @@ export function Biblioteca() {
 		}
 	}, []);
 	useEffect(() => { void leer(); }, [leer]);
-	useServerEvent("plugin-message", (m) => { if (m.pluginId === "estudio") void leer(); });
+	useServerEvent("estudio-changed", () => { void leer(); });
 	useServerResync(() => void leer());
 
 	useEffect(() => {

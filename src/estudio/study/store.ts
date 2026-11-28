@@ -48,7 +48,7 @@ export interface StudyStore {
   getDraft(id: string): KbDraft | null;
   listDrafts(): KbDraft[];
   saveDraft(draft: KbDraft, expectedRevision: number | null): KbDraft;
-  /** The plugin's record of a native conversation, keyed by its chat id. */
+  /** Estudio's record of a native conversation, keyed by its chat id. */
   getConversation(chatId: string): ConversationRecord | null;
   listConversations(): ConversationRecord[];
   saveConversation(conversation: ConversationRecord, expectedRevision: number | null): ConversationRecord;

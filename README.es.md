@@ -43,7 +43,6 @@ Necesitas Node 26, npm y Git. En PowerShell:
 
 ```powershell
 npm ci
-npm run plugins:setup
 npm run dev                                          # terminal 1: servidor en http://localhost:3000
 $env:LH_DEV_URL="http://localhost:3000"; npx electron .   # terminal 2: ventana de escritorio
 npm test

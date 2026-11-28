@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PluginInference } from '../src/core/plugins.ts';
+import type { Inferencia } from '../src/estudio/entorno.ts';
 import { createAreaService } from '../src/estudio/study/areas.ts';
 import { createOperations } from '../src/estudio/operations.ts';
 import { createPracticeService } from '../src/estudio/practice/service.ts';
@@ -66,7 +66,7 @@ test('Hoy, Ruta and Progreso read only the units of the active space', t => {
   const store = tempStore(t);
   store.saveUnit(unit({ id: 'u-fis', title: 'Newton', areaId: 'fis' }), null);
   store.saveUnit(unit({ id: 'u-mat', title: 'Cadena', areaId: 'mat' }), null);
-  const practice = createPracticeService(store, { inference: {} as PluginInference, now, newId, timeZone: 'Europe/Madrid', signal: new AbortController().signal });
+  const practice = createPracticeService(store, { inference: {} as Inferencia, now, newId, timeZone: 'Europe/Madrid', signal: new AbortController().signal });
   assert.deepEqual(practice.overview('fis').map(r => r.title), ['Newton']);
   assert.deepEqual(practice.progress('mat').units.map(r => r.title), ['Cadena']);
   assert.deepEqual(practice.today('fis').queue.map(r => r.title), ['Newton']);

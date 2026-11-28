@@ -3,7 +3,7 @@
  * la prioridad de la spec, y la lectura del inicio del espacio activo (paso
  * principal y demás, repasos de hoy, próximos 7 días y lo que quedó abierto)
  * y lo pendiente de decidir (`por-decidir`, ticket 02 de la segunda ronda),
- * llamadas por nombre con el plugin activado, como las llama el armazón.
+ * llamadas por nombre con Estudio activado, como las llama el armazón.
  */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';

@@ -1,7 +1,7 @@
 /**
  * Lecturas del armazón de estudio (ticket 02): el plan del espacio activo para
  * la barra lateral y la lectura completa de una unidad para su página, ambas
- * llamadas por nombre como las vistas, con el plugin activado. Las reglas del
+ * llamadas por nombre como las vistas, con Estudio activado. Las reglas del
  * ciclo sobre hechos están en `hechos-ciclo.test.ts`.
  */
 import assert from 'node:assert/strict';
@@ -31,7 +31,7 @@ async function fixture(t: TestContext) {
     },
     inference: { async catalog() { return { slots: {} }; }, async complete() { throw new Error('sin modelo en estas pruebas'); } },
   } as unknown as Parameters<typeof crearEstudio>[0]);
-  // El mismo directorio que abre el plugin: sirve para sembrar documentos, cuadernos e intentos.
+  // El mismo directorio que abre Estudio: sirve para sembrar documentos, cuadernos e intentos.
   const store = openStudyStore(path.join(dataDirectory, 'study'));
   t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
   const call = async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;

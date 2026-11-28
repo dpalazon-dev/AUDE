@@ -2,7 +2,7 @@ import { PATHS } from "../../config.ts";
 import { emit, subscribe } from "../core/events.ts";
 import { crearEstudio, type Estudio } from "../estudio/estudio.ts";
 import { compactionInFlight } from "./compaction.ts";
-import { createPluginInference } from "./plugin-inference.ts";
+import { crearInferenciaEstudio } from "./estudio-inferencia.ts";
 import { migrarDatosDeEstudio } from "./migrar-datos-estudio.ts";
 import { stores } from "./stores.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
@@ -22,7 +22,7 @@ export function estudio(): Estudio {
 	const DATA_DIRECTORY = migrarDatosDeEstudio(PATHS.data);
 	const instance = crearEstudio({
 		dataDirectory: DATA_DIRECTORY, signal,
-		inference: createPluginInference({ signal, dataDirectory: DATA_DIRECTORY }).inference,
+		inference: crearInferenciaEstudio({ signal, dataDirectory: DATA_DIRECTORY }).inference,
 		learning: {
 			listSessions: () => stores.chatStore.listChats().map((s) => ({ ...s, busy: isTurnRunning(s.id), compacting: compactionInFlight(s.id) })),
 			getSession(id) {
@@ -30,7 +30,7 @@ export function estudio(): Estudio {
 				return stores.chatStore.getChat(id);
 			},
 		},
-		avisar: (topic) => emit("plugin-message", { pluginId: "estudio", topic }),
+		avisar: (topic) => emit("estudio-changed", { topic }),
 	});
 	// Lo que el núcleo anuncia por el bus de eventos: cambios en la lista de conversaciones y turnos terminados.
 	subscribe((event) => {

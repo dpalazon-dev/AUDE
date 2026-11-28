@@ -61,10 +61,8 @@ describe("SettingsDialog (the designed surface, SSR)", () => {
 			["graph", "Grafo", "waypoints"],
 			["keyboard", "Teclado", "keyboard"],
 			["general", "General", "settings"],
-			["core-plugins", "Plugins de núcleo", "plug"],
-			["plugins", "Plugins de la comunidad", "puzzle"],
 		];
-		assert.ok(document.querySelector('[data-testid="settings-nav"]')!.classList.contains("w-48"), "approved 192px sidebar leaves room for the icon and Community plugins label");
+		assert.ok(document.querySelector('[data-testid="settings-nav"]')!.classList.contains("w-48"), "approved 192px sidebar leaves room for the icon and its label");
 		assert.ok(document.querySelector('[data-testid="settings-dialog"]')!.classList.contains("w-[920px]"), "overall dialog width is unchanged");
 		const buttons = [...document.querySelectorAll('[data-testid="settings-nav"] button')];
 		assert.deepEqual(buttons.map(button => button.textContent), expected.map(([, label]) => label));

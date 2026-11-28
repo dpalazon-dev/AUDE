@@ -1,4 +1,4 @@
-import type { PluginInference, PluginLearningData, PluginToolContext } from '../../core/plugins.ts';
+import type { Inferencia, Aprendizaje, ContextoHerramientas } from '../entorno.ts';
 import type { StoredRecord } from '../kb/repo.ts';
 import type { SearchDoc } from '../kb/search.ts';
 import type { Today } from '../practice/service.ts';
@@ -27,8 +27,8 @@ const CHAT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 export interface SessionDeps {
   store: StudyStore;
-  learning: Pick<PluginLearningData, 'listSessions' | 'getSession'>;
-  inference: PluginInference;
+  learning: Pick<Aprendizaje, 'listSessions' | 'getSession'>;
+  inference: Inferencia;
   today: (filter: AreaFilter) => Today;
   /** The active space, or null for «Todos»: the briefing is scoped to it and the conversation keeps it. */
   area: () => StudyArea | null;
@@ -40,7 +40,7 @@ export interface SessionDeps {
 
 export interface SessionService {
   /** The frozen briefing of a conversation, composed on its first turn. */
-  briefingFor(context: PluginToolContext): string;
+  briefingFor(context: ContextoHerramientas): string;
   onTurnSettled(chatId: string): void;
   catchUp(): void;
   summarizeNow(chatId: string): Promise<ConversationView>;
@@ -184,7 +184,7 @@ export function createSessionService(deps: SessionDeps): SessionService {
       if (existing?.briefedAt) { frozen.set(context.chatId, existing.briefing ?? ''); return existing.briefing ?? ''; }
 
       // A briefing belongs at the start. A conversation that already has tutor turns (older than this feature, or
-      // whose first turn ran before the plugin was ready) is frozen without one, so its prompt never changes midway.
+      // whose first turn ran before Estudio was ready) is frozen without one, so its prompt never changes midway.
       let started = false;
       try { started = (learning.getSession(context.chatId)?.messages ?? []).some(m => m.role === 'assistant'); } catch { started = true; }
       if (started) {

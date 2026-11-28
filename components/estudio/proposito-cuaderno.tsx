@@ -21,7 +21,7 @@ export interface PropositoCuadernoProps {
 	fijar(cambio: CambioProposito): void;
 }
 
-/** Una línea: sin saltos y con los espacios colapsados, como la guarda el plugin. */
+/** Una línea: sin saltos y con los espacios colapsados, como la guarda Estudio. */
 const enUnaLinea = (s: string) => s.replace(/\s+/g, " ").trim();
 
 const etiqueta = "text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground";

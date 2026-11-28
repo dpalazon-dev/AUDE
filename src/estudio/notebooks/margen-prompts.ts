@@ -1,7 +1,7 @@
 import { ROLES } from '../instructions.ts';
 import { nombreEstudiante } from '../identidad.ts';
 
-/* Prompts for the margin of a notebook (tickets 12b and 12c). English like every prompt of the plugin; the comment itself
+/* Prompts for the margin of a notebook (tickets 12b and 12c). English like every prompt of Estudio; the comment itself
  * is written in Spanish because David reads it. They extend the roles of the tutor: he produces, the tutor critiques.
  * The rules about his page are shared by the comment and the thread, so they cannot drift apart. */
 

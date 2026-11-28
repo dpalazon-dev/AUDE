@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { PluginInference } from '../src/core/plugins.ts';
+import type { Inferencia } from '../src/estudio/entorno.ts';
 import { firstJsonObject, generateTask, judgeAttempt } from '../src/estudio/practice/model.ts';
 import { task } from './estudio-practice-fixtures.ts';
 import { NOW, unit } from './estudio-study-fixtures.ts';
@@ -16,7 +16,7 @@ function inference(reply: string | { stopReason: string; errorMessage?: string }
       if (typeof reply !== 'string') return { role: 'assistant', content: [], ...reply };
       return { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: reply }] };
     },
-  } as unknown as PluginInference;
+  } as unknown as Inferencia;
   return { service, requests };
 }
 

@@ -10,7 +10,7 @@
  * contraste como contexto (ADR 0003).
  *
  * `PantallaConfianzaEstudio` y `PantallaIntentoEstudio` son puras;
- * `PantallaPracticar` y `PantallaIntento` las conectan con el plugin.
+ * `PantallaPracticar` y `PantallaIntento` las conectan con Estudio.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -33,7 +33,7 @@ export const FALLO: Record<TipoFallo, string> = {
 };
 const USO = ["No lo apliqué", "Con pistas", "Sin pistas"];
 const PASOS = ["Confianza", "Respuesta", "Contraste", "Valoración"];
-/** Escalera de pistas del plugin: cinco; el nivel 6 es «fuente abierta». */
+/** Escalera de pistas de Estudio: cinco; el nivel 6 es «fuente abierta». */
 const PISTAS = 5;
 const FUENTE_ABIERTA = 6;
 
@@ -154,7 +154,7 @@ export async function salirGuardando(guardar: () => Promise<void>, confirmar: (t
  */
 export function useGuardarRespuesta(id: string, abierto: boolean) {
 	const [guardado, setGuardado] = useState<EstadoGuardadoRespuesta | null>(null);
-	/** La última respuesta guardada en el plugin, para no guardar dos veces lo mismo. */
+	/** La última respuesta guardada en Estudio, para no guardar dos veces lo mismo. */
 	const guardada = useRef("");
 	const actual = useRef("");
 	const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -177,7 +177,7 @@ export function useGuardarRespuesta(id: string, abierto: boolean) {
 	return {
 		guardado,
 		guardar,
-		/** Lo leído del plugin: ya está guardado. */
+		/** Lo leído de Estudio: ya está guardado. */
 		cargar,
 		/** Lo que David escribe: se guarda solo al rato. El fallo queda en `guardado`. */
 		escribir: (texto: string) => {
@@ -203,7 +203,7 @@ export interface AccionesIntento {
 	salir(): void;
 }
 
-/** Lo que admite la respuesta (plugin: `LIMITS.answer`). */
+/** Lo que admite la respuesta (Estudio: `LIMITS.answer`). */
 const RESPUESTA_MAX = 20000;
 
 /** La caja de la respuesta: se escribe en Markdown y se ve ya pintado (fórmulas incluidas), sin vista previa aparte. */

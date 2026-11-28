@@ -20,7 +20,7 @@
  * propuesta se confirma o se archiva, y la capacidad y el criterio que sugirió el tutor se aceptan o se descartan.
  * «Estudiar con el tutor» abre una conversación nueva con la unidad como contexto (ticket 03, ADR 0003).
  *
- * `PaginaUnidadEstudio` es pura; `PaginaUnidad` la conecta con el plugin, la barra lateral y el modo concentración.
+ * `PaginaUnidadEstudio` es pura; `PaginaUnidad` la conecta con Estudio, la barra lateral y el modo concentración.
  */
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Editor } from "@tiptap/core";
@@ -456,7 +456,7 @@ function escribirBorrador(unitId: string, texto: string) {
 }
 
 const TITULO_ORIENTAR = "1. Lo que sabía antes";
-/** Lo que admite el volcado (plugin: `VOLCADO_MAX`); el editor rechaza lo que lo supere. */
+/** Lo que admite el volcado (Estudio: `VOLCADO_MAX`); el editor rechaza lo que lo supere. */
 const VOLCADO_MAX = 20000;
 function BotonFormato({ etiqueta, onClick, disabled, activo, children }: { etiqueta: string; onClick(): void; disabled: boolean; activo?: boolean; children: ReactNode }) {
 	return (
@@ -891,7 +891,7 @@ function panelGuardado(): boolean {
 	try { return window.localStorage.getItem(CLAVE_PANEL) !== "cerrado"; } catch { return true; }
 }
 
-/** La página conectada: lee la unidad del espacio activo y se refresca con los avisos del plugin. */
+/** La página conectada: lee la unidad del espacio activo y se refresca con los avisos de Estudio. */
 export function PaginaUnidad({ id, initialConfigured }: { id: string; initialConfigured: boolean }) {
 	const router = useRouter();
 	const conversacion = useAbrirConversacion(initialConfigured);
@@ -924,7 +924,7 @@ export function PaginaUnidad({ id, initialConfigured }: { id: string; initialCon
 		}
 	};
 
-	/** Solo pinta la lectura más reciente: los avisos del plugin y las operaciones leen a la vez. */
+	/** Solo pinta la lectura más reciente: los avisos de Estudio y las operaciones leen a la vez. */
 	const ultima = useRef(0);
 	const leer = useCallback(async () => {
 		const esta = ++ultima.current;
@@ -947,7 +947,7 @@ export function PaginaUnidad({ id, initialConfigured }: { id: string; initialCon
 	const cargada = unidad !== null;
 	const conAncla = typeof window !== "undefined" && window.location.hash === `#${ANCLA_VOLCADO}`;
 	useEffect(() => { if (cargada && window.location.hash === `#${ANCLA_VOLCADO}`) requestAnimationFrame(enfocarVolcado); }, [cargada]);
-	useServerEvent("plugin-message", (m) => { if (m.pluginId === "estudio") void leer(); });
+	useServerEvent("estudio-changed", () => { void leer(); });
 	// Renombrar o borrar una conversación desde otra ventana cambia el grupo «Conversaciones» (ticket 12).
 	useServerEvent("chats-changed", () => void leer());
 	useServerResync(() => void leer());

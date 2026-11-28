@@ -3,7 +3,7 @@
  * `desde` y `hasta` en días locales, devuelve por día lo pendiente (repasos
  * fijados, con los vencidos en hoy, y los pasos propuestos de hoy) y lo hecho
  * (intentos, hechos del ciclo y conversaciones con algún mensaje de David), del
- * espacio activo. Se llama por nombre con el plugin activado, como el armazón.
+ * espacio activo. Se llama por nombre con Estudio activado, como el armazón.
  */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';

@@ -48,9 +48,8 @@
  *     pending notices independently. Registry entries survive in-flight
  *     wakes, so duplicates share one promise. Failed starts remain pending
  *     without worker errors. Recovery restores known pending deliveries and
- *     re-spawns unfinished BUILTIN workers only. Plugin recovery reads
- *     canonical task records through an injected seam, never replaying
- *     plugin code. Legacy terminal jobs without delivery metadata are not replayed.
+ *     re-spawns unfinished workers. Legacy terminal jobs without delivery
+ *     metadata are not replayed.
  *
  * All mutable state lives on globalThis (the turn-liveness lesson: Next dev
  * gives each route entry its own module instances — a module-level Map would
@@ -84,10 +83,6 @@ export type TurnRunner = (chatId: string, input: TurnInput) => Promise<number>;
 
 /** Re-runs a job's sub-agent loop (crash recovery for orphaned jobs). */
 export type JobRespawn = (jobId: string) => void;
-export type PluginJobRecovery = (job: JobRecord) => Promise<void>;
-export function setPluginJobRecovery(recover: PluginJobRecovery): void {
-	state().recoverPlugin = recover;
-}
 
 interface QueuedSteer {
 	steer: SteerMessage;
@@ -111,7 +106,6 @@ interface QueuedSteer {
 interface WakeState {
 	turnRunner?: TurnRunner;
 	respawn?: JobRespawn;
-	recoverPlugin?: PluginJobRecovery;
 	/** chatId → steers awaiting delivery, in arrival order. The single
 	 *  delivery registry (Wave C: the agent's own follow-up queue is a
 	 *  per-run VEHICLE, not the registry — settlement reconciles here). */
@@ -693,11 +687,6 @@ function restorePendingDeliveries(chatId: string): void {
 	noteSteersDurable(chatId, record.messages);
 	for (const stored of stores.jobStore.listJobs(chatId)) {
 		const live = isJobLive(stored.id);
-		// Plugin result preparation persists an honest generic fallback before
-		// awaiting the author formatter. Do not deliver that fallback early
-		// while the live formatter still owns preparation; a restart has no
-		// registration and can restore it without replaying author code.
-		if (stored.kind === "plugin" && live && !(state().queues.get(chatId) ?? []).some((entry) => jobIdOf(entry.steer) === stored.id)) continue;
 		const job = live ? stored : normalizeLegacyResult(stored);
 		if (job.delivery?.status !== "pending") continue;
 		const steer = job.delivery.kind === "abort" ? buildAbortSteer(job)
@@ -771,16 +760,6 @@ export function recoverStaleJobs(): void {
 					restorePendingDeliveries(job.chatId);
 					void pump(job.chatId);
 				} else if (job.status === "running" && !job.result) {
-					if (job.kind === "plugin") {
-						// Canonical task reads only; never respawn plugin tools/code.
-						if (s.recoverPlugin) void s.recoverPlugin(job).catch((error: unknown) => {
-							if (stores.jobStore.getJob(job.id)?.status !== "running") return;
-							const failure = `Plugin job recovery failed: ${String(error)}`;
-							stores.jobStore.updateJob(job.id, { status: "error", error: failure, activity: "recovery failed", delivery: { kind: "failure", status: "pending" } });
-							void deliverJobResult(buildJobFailureSteer(job, failure));
-						});
-						continue;
-					}
 					// The sub-agent loop itself died with the process: re-spawn.
 					if (!s.respawn) continue;
 					stores.jobStore.updateJob(job.id, { activity: "recovering: re-running" });

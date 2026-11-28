@@ -11,8 +11,8 @@
  * al cerrar el lector con capturas nuevas, la unidad registra la fuente
  * trabajada (ADR 0004), que queda pendiente de reconstruir.
  *
- * `LectorEstudio` es pura; `Lector` la conecta con el plugin. Sustituye al
- * lector de la vista antigua del plugin, retirada en el ticket 11.
+ * `LectorEstudio` es pura; `Lector` la conecta con Estudio. Sustituye al
+ * lector de la vista antigua de Estudio, retirada en el ticket 11.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -227,7 +227,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 	);
 }
 
-/** La afirmación de la fuente en tus palabras, para la base de conocimiento (`renderCapture` del plugin). */
+/** La afirmación de la fuente en tus palabras, para la base de conocimiento (`renderCapture` de Estudio). */
 function CapturaHecho({ ocupado, capturar }: { ocupado: boolean; capturar(datos: DatosHecho): Promise<void> }) {
 	const [datos, setDatos] = useState<DatosHecho>({ afirmacion: "", titulo: "", fecha: "", entidades: "" });
 	const campo = "lh-input rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground";

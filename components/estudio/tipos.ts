@@ -1,5 +1,5 @@
-/** Lo que el armazón lee de las operaciones `planes` y `unidad` del plugin Estudio
- * (`src/estudio/armazon.ts`); el núcleo no importa el código del plugin. */
+/** Lo que el armazón lee de las operaciones `planes` y `unidad` del Estudio
+ * (`src/estudio/armazon.ts`); el núcleo no importa el código de Estudio. */
 
 export type EstadoGrupo = "hecho" | "pendiente" | "vacio";
 export interface CicloUnidad { orientar: EstadoGrupo; exponer: EstadoGrupo; reconstruir: EstadoGrupo; mantener: EstadoGrupo }

@@ -6,7 +6,7 @@
  * con su objetivo, igual que lo hacía el «+» de la barra lateral, y la estrella lo marca como favorito (la barra
  * lateral lista los favoritos, `favoritos.ts`).
  *
- * `PlanesEstudio` es pura (datos dentro, marcado fuera); `PaginaPlanes` la conecta con el plugin y el router.
+ * `PlanesEstudio` es pura (datos dentro, marcado fuera); `PaginaPlanes` la conecta con Estudio y el router.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -160,7 +160,7 @@ function CampoObjetivo({ onAceptar, onCancelar }: { onAceptar(objetivo: string):
 	);
 }
 
-/** La página conectada: lee los planes del espacio activo y se refresca con los avisos del plugin. */
+/** La página conectada: lee los planes del espacio activo y se refresca con los avisos de Estudio. */
 export function PaginaPlanes() {
 	const router = useRouter();
 	const [planes, setPlanes] = useState<LecturaPlanes | null>(null);
@@ -176,7 +176,7 @@ export function PaginaPlanes() {
 		}
 	}, []);
 	useEffect(() => { void leer(); }, [leer]);
-	useServerEvent("plugin-message", (m) => { if (m.pluginId === "estudio") void leer(); });
+	useServerEvent("estudio-changed", () => { void leer(); });
 	useServerResync(() => void leer());
 
 	return (

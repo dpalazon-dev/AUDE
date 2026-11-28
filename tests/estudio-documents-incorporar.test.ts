@@ -132,7 +132,7 @@ test('only absolute paths to existing PDF files are accepted', async t => {
   await s.idle();
 });
 
-test('nothing is spawned once the plugin has been deactivated', async t => {
+test('nothing is spawned once Estudio has been deactivated', async t => {
   const f = setup(t, sha => ({ stdout: OUTPUT(sha) }));
   const controller = new AbortController();
   controller.abort();

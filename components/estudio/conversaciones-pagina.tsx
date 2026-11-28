@@ -9,7 +9,7 @@
  * `DeleteSessionDialog`, la ruta de Markdown y el evento `lh:chat-renamed`.
  *
  * `ConversacionesEstudio` es pura (datos dentro, marcado fuera) para que el render estático la fije;
- * `PaginaConversaciones` la conecta con el plugin y el router.
+ * `PaginaConversaciones` la conecta con Estudio y el router.
  */
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -418,7 +418,7 @@ export function ConversacionesEstudio({
 	);
 }
 
-/** La página conectada: lee conversaciones, planes y el espacio activo del plugin y se refresca con los avisos del
+/** La página conectada: lee conversaciones, planes y el espacio activo de Estudio y se refresca con los avisos del
  * servidor; renombrar, exportar, resumir, fijar, archivar y borrar son las operaciones de siempre. */
 export function PaginaConversaciones() {
 	const router = useRouter();
@@ -452,7 +452,7 @@ export function PaginaConversaciones() {
 	useEffect(() => { void leer(); }, [leer]);
 	useServerEvent("chats-changed", leerPronto);
 	useServerEvent("turn-settled", leerPronto);
-	useServerEvent("plugin-message", (m) => { if (m.pluginId === "estudio") leerPronto(); });
+	useServerEvent("estudio-changed", () => { leerPronto(); });
 	useServerResync(() => void leer());
 	// Renombrar desde la cabecera del chat, desde esta lista o desde otra pieza: el título cambia al momento.
 	useEffect(() => {

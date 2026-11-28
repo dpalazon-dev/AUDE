@@ -7,7 +7,7 @@
  * solo menú con los bloques de formato y, tras ellos, «Error» y «Pregunta de recuperación» (que se practica en la pantalla de
  * intento). Un símbolo de la notación al principio de un párrafo se reconoce y se colorea, con su significado al pasar el ratón. La
  * unidad y la fuente viven en un panel de propiedades; exportar a Markdown y Anki y la papelera, en el menú «⋯». Traslada al armazón
- * la vista de cuadernos del plugin con las mismas operaciones: `cuadernos`, `crear-cuaderno`, `guardar-cuaderno`,
+ * la vista de cuadernos de Estudio con las mismas operaciones: `cuadernos`, `crear-cuaderno`, `guardar-cuaderno`,
  * `borrar-cuaderno`, `exportar-markdown`, `exportar-anki` y, al practicar, `practicar-pregunta`.
  *
  * El editor guarda mientras se escribe, sin volver a pintar lo que se teclea. Se guarda en el formato de siempre (`blocks`): cada
@@ -15,7 +15,7 @@
  * Las teclas de la página (Intro, Retroceso, flechas, Alt+flechas…) las atiende `teclaCaja` antes que TipTap; los cálculos que no
  * necesitan el navegador están en `editor-cuaderno-nucleo.ts`.
  *
- * `ListaCuadernosEstudio` y `EditorCuadernoEstudio` son puras; `Cuadernos` y `EditorCuaderno` las conectan con el plugin.
+ * `ListaCuadernosEstudio` y `EditorCuadernoEstudio` son puras; `Cuadernos` y `EditorCuaderno` las conectan con Estudio.
  */
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -784,7 +784,7 @@ const huellaDePagina = (c: Cuaderno) => JSON.stringify([c.title, c.unitId, c.doc
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** La lista conectada: los cuadernos del espacio activo; se refresca con los avisos del plugin. */
+/** La lista conectada: los cuadernos del espacio activo; se refresca con los avisos de Estudio. */
 export function Cuadernos() {
 	const router = useRouter();
 	const [cuadernos, setCuadernos] = useState<Cuaderno[] | null>(null);
@@ -806,7 +806,7 @@ export function Cuadernos() {
 		}
 	}, []);
 	useEffect(() => { void leer(); }, [leer]);
-	useServerEvent("plugin-message", (m) => { if (m.pluginId === "estudio") void leer(); });
+	useServerEvent("estudio-changed", () => { void leer(); });
 	useServerResync(() => void leer());
 
 	const operar = async (accion: () => Promise<void>) => {
@@ -1110,7 +1110,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 		enCola(async () => { adoptar(await llamarEstudio<Cuaderno>("atender-comentario", { id, commentId: comentarioId })); return true; })
 			.catch((e: unknown) => { setGuardado({ tipo: "error", motivo: mensaje(e) }); return false; });
 
-	/* El modo proactivo (ticket 12e). La regla (`decidirLectura`) dice cuándo; el plugin impone los límites que protegen el
+	/* El modo proactivo (ticket 12e). La regla (`decidirLectura`) dice cuándo; Estudio impone los límites que protegen el
 	 * gasto. Una lectura nunca mueve el foco ni abre un hilo: el comentario llega cerrado al margen. */
 	useEffect(() => {
 		let vivo = true;
@@ -1125,7 +1125,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 		leyendoRef.current = true;
 		setLeyendo(true);
 		try {
-			// El plugin lee el cuaderno guardado: lo que el tutor lee es lo que David ve.
+			// El Estudio lee el cuaderno guardado: lo que el tutor lee es lo que David ve.
 			await guardar();
 			// Si David volvió a escribir mientras se guardaba, no es momento: la regla esperará a la siguiente pausa.
 			if (Date.now() - (ultimaEdicion.current ?? 0) < CONFIG_PROACTIVA.pausaMs) return;
@@ -1152,7 +1152,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 			ahora: Date.now(), ultimaEdicion: ultimaEdicion.current, ultimaLlamadaFin: ultimaLectura.current,
 			parrafos: parrafosParaLeer(cuaderno.blocks), leidos: leidos.current, comentados: comentadosPorElTutor(cuaderno.comments),
 			abiertos: abiertosSinAtender(cuaderno.comments), enVuelo: leyendo, fallo: falloProactivo,
-			// El tope no entra aquí: lo comprueba el plugin, que además pasa el cuaderno a «Cuando se lo pido» con su aviso. Si lo bajara
+			// El tope no entra aquí: lo comprueba Estudio, que además pasa el cuaderno a «Cuando se lo pido» con su aviso. Si lo bajara
 			// el cliente solo, el cuaderno seguiría en «Lee y comenta solo» sin comentar y sin decir por qué.
 			activo: (cuaderno.modo ?? "proactivo") === "proactivo" && estadoProactivo.modeloEconomico,
 		});

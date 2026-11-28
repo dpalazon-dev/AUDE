@@ -5,12 +5,12 @@
  * panel de análisis (ese está en /progreso).
  *
  * Columna principal: cabecera con el saludo y el día consultado, «Continuar aprendiendo» (la única acción primaria: el
- * paso que propone el plugin según la fase del ciclo de la unidad o, sin paso, la continuación del plan; su menú «…»
+ * paso que propone Estudio según la fase del ciclo de la unidad o, sin paso, la continuación del plan; su menú «…»
  * guarda los repasos de hoy, la conversación por retomar y «Añadir contexto»), «Acciones rápidas», «Plan en curso» y
  * «Actividad reciente». A la derecha, tarjetas de seguimiento (`inicio-seguimiento.tsx`); bajo 1280 px van debajo.
  * Sin grafo, sin cadenas, sin coste, sin importación de notas y sin el conmutador entre enseñar y practicar (ADR 0005).
  *
- * `InicioEstudio` es pura; `Inicio` la conecta con el plugin, con la configuración de modelos y con la creación de
+ * `InicioEstudio` es pura; `Inicio` la conecta con Estudio, con la configuración de modelos y con la creación de
  * conversaciones del núcleo.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -242,7 +242,7 @@ function MenuContinuar({ lectura, paso, contexto, ocupado, acciones }: {
 	const repasos = repasosFijados(lectura);
 	const abierto = lectura.abierto;
 	const queQuedo = abierto ? [...abierto.abierto, abierto.siguiente].filter(Boolean) : [];
-	// El paso de volcado solo se propone a una unidad sin volcado (`pasoDe` en el plugin): es la señal que trae el inicio.
+	// El paso de volcado solo se propone a una unidad sin volcado (`pasoDe` en Estudio): es la señal que trae el inicio.
 	const volcadoPendiente = paso?.tipo === "volcado" ? paso.unitId : null;
 	return (
 		<MenuMas etiqueta="Más acciones" disabled={ocupado} variante="contorno" className="size-10 rounded-xl bg-background">
@@ -523,7 +523,7 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 	const refrescarAgenda = agenda.refrescar;
 	const { catalog, configured, zeroKeys } = useModelSetup(initialConfigured);
 
-	/** Solo pinta la lectura más reciente: los avisos del plugin y las operaciones leen a la vez. */
+	/** Solo pinta la lectura más reciente: los avisos de Estudio y las operaciones leen a la vez. */
 	const ultima = useRef(0);
 	const leer = useCallback(() => {
 		const esta = ++ultima.current;
@@ -545,8 +545,8 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 		refrescarAgenda();
 	}, [refrescarAgenda]);
 	useEffect(leer, [leer]);
-	// Cambiar de espacio en la barra lateral, o cualquier cambio en Estudio, avisa por el canal del plugin.
-	useServerEvent("plugin-message", (m) => { if (m.pluginId === "estudio") leer(); });
+	// Cambiar de espacio en la barra lateral, o cualquier cambio en Estudio, avisa por el canal de Estudio.
+	useServerEvent("estudio-changed", () => { leer(); });
 	useServerResync(leer);
 
 	/** Las mismas guardas que el inicio del núcleo: sin modelos o sin clave no se crea la conversación (quedaría huérfana). */
@@ -588,7 +588,7 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 		}
 	};
 
-	/** Crear un plan: la operación del plugin y, después, su página para llenarlo. */
+	/** Crear un plan: la operación de Estudio y, después, su página para llenarlo. */
 	const crearPlan = async (objetivo: string) => {
 		setOcupado(true);
 		setError(null);

@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/* El libro del modo proactivo (ticket 12e): lo único que el plugin guarda del gasto del tutor cuando comenta solo.
+/* El libro del modo proactivo (ticket 12e): lo único que Estudio guarda del gasto del tutor cuando comenta solo.
  * Es el que corta el gasto (el tope diario) y el que mide (llamadas y tokens por hora), porque `usage.jsonl` del host
  * no distingue estas llamadas de las demás en segundo plano (los resúmenes de conversación también lo son).
  *
- * Tres archivos en la carpeta de datos del plugin: `lecturas-proactivas.jsonl`, una línea por llamada terminada,
+ * Tres archivos en la carpeta de datos de Estudio: `lecturas-proactivas.jsonl`, una línea por llamada terminada,
  * `proactivo.json`, el tope configurado, y `proactivo-fallos.json`, los fallos seguidos de cada cuaderno (para que la cuenta
  * de tres no se reinicie con la aplicación). El recuento de hoy sale de las líneas, no de un contador aparte, para que no
  * haya dos fuentes que se puedan contradecir. */

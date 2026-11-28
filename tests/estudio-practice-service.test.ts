@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import type { PluginInference } from '../src/core/plugins.ts';
+import type { Inferencia } from '../src/estudio/entorno.ts';
 import { createPracticeService } from '../src/estudio/practice/service.ts';
 import { tempStore, unit } from './estudio-study-fixtures.ts';
 
@@ -21,7 +21,7 @@ function fixture(t: TestContext, { judge = JSON.stringify(JUDGE) as string | nul
       if (isJudge && judge === null) return { role: 'assistant', stopReason: 'error', errorMessage: 'caído', content: [] };
       return { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: isJudge ? judge : task }] };
     },
-  } as unknown as PluginInference;
+  } as unknown as Inferencia;
   const service = createPracticeService(store, {
     inference, now: () => new Date(clock += 60_000).toISOString(), newId: () => `id${++n}`, timeZone: 'Europe/Madrid', signal: new AbortController().signal,
   });

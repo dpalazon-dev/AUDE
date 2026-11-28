@@ -1,5 +1,5 @@
 /**
- * A dónde lleva un paso propuesto (ADR 0004). El plugin dice qué toca y por
+ * A dónde lleva un paso propuesto (ADR 0004). El Estudio dice qué toca y por
  * qué; el armazón decide la pantalla. Los repasos y reconstrucciones lanzados
  * desde el inicio vuelven al inicio al terminar; desde la unidad, a la unidad.
  */

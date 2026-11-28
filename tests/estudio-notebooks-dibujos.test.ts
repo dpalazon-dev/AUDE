@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
-import type { PluginInference } from '../src/core/plugins.ts';
+import type { Inferencia } from '../src/estudio/entorno.ts';
 import type { SearchResult } from '../src/estudio/kb/search.ts';
 import { createLibro } from '../src/estudio/notebooks/libro-proactivo.ts';
 import { createMargen } from '../src/estudio/notebooks/margen.ts';
@@ -38,7 +38,7 @@ function fixture(t: TestContext, respuesta = `Los pasos, de forma esquemática.\
       llamadas.push({ model: r.model, purpose: r.purpose, system: r.context.systemPrompt, user: r.context.messages.map(m => m.content).join('\n') });
       return { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: texto }], usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } };
     },
-  } as unknown as PluginInference;
+  } as unknown as Inferencia;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-dib-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const libro = createLibro(dir, { now: () => NOW, timeZone: 'Europe/Madrid' });

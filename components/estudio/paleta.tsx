@@ -2,7 +2,7 @@
 
 /**
  * ⌘K (ticket 08, historias 12, 13 y 47): una paleta que busca en todo lo
- * estudiado con la operación `paleta` del plugin (conocimiento confirmado,
+ * estudiado con la operación `paleta` de Estudio (conocimiento confirmado,
  * texto de los documentos con su página, notas y conversaciones) y lanza
  * acciones: el paso propuesto, abrir una unidad o una fuente, preguntar al
  * tutor, crear una unidad y crear un cuaderno. ⌘⇧F la abre limitada a conversaciones. No existe
@@ -15,7 +15,7 @@
  * cuaderno nuevo por `crearCuaderno`, como el botón «Nuevo cuaderno» (ticket 09).
  *
  * `ContenidoPaleta` y `FormularioUnidad` son puras; `Paleta` las conecta con
- * el plugin, el router y los atajos del núcleo.
+ * Estudio, el router y los atajos del núcleo.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";

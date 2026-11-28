@@ -43,7 +43,6 @@ Requires Node 26, npm and Git. In PowerShell:
 
 ```powershell
 npm ci
-npm run plugins:setup
 npm run dev                                          # terminal 1: dev server on http://localhost:3000
 $env:LH_DEV_URL="http://localhost:3000"; npx electron .   # terminal 2: desktop window
 npm test
@@ -52,7 +51,7 @@ npm run desktop:dist:win                             # Windows installer in dist
 
 Without `LH_DATA_DIR`, development data goes to `data/` in the checkout.
 
-See [development](docs/development.md), [architecture](docs/architecture.md) and the [plugin authoring guide](docs/plugin-authoring.md). Most of the study features live in [src/estudio](src/estudio). Domain vocabulary (in Spanish) is in [GLOSSARY.md](GLOSSARY.md); differences from LearnHarness are listed in [docs/sistema-comun/divergencias.md](docs/sistema-comun/divergencias.md).
+See [development](docs/development.md) and [architecture](docs/architecture.md). Most of the study features live in [src/estudio](src/estudio). Domain vocabulary (in Spanish) is in [GLOSSARY.md](GLOSSARY.md); differences from LearnHarness are listed in [docs/sistema-comun/divergencias.md](docs/sistema-comun/divergencias.md).
 
 ## Support
 
