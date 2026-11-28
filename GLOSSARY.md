@@ -44,7 +44,7 @@ _Avoid_: paper (como término general)
 Lo que David captura de una fuente concreta, en sus palabras y con su localizador.
 
 **Pregunta de recuperación**:
-Una pregunta que David escribe con su respuesta y que se practica como un intento.
+Una pregunta con su respuesta que David escribe, o que acepta del generador tras revisarla, y que se practica como un intento. El generador solo trabaja sobre fuentes que David ya ha reconstruido.
 _Avoid_: tarjeta, flashcard
 
 ## Actividad

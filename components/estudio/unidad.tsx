@@ -613,12 +613,16 @@ function ListaFuentes({ unidad: u, acciones, soloPendientes = false, ocupado = f
 							>{datos}</a>
 						) : <div className="flex items-center gap-3 px-4 py-3">{datos}</div>}
 						{ofrece && (
-							<Button
-								size="sm" variant="ghost" className="mr-2 shrink-0" disabled={ocupado} aria-busy={generando === f.documentoId} aria-label={`Generar preguntas de ${f.titulo}`}
-								onClick={() => acciones.generarPreguntas(f.documentoId!, f.titulo)}
-							>
-								{generando === f.documentoId ? <><Loader2Icon aria-hidden="true" className="size-4 animate-spin" />Generando…</> : "Generar preguntas"}
-							</Button>
+							<div className="mr-2 flex max-w-48 shrink-0 flex-col items-end gap-1">
+								<Button
+									size="sm" variant="ghost" disabled={ocupado || !f.reconstruida} aria-busy={generando === f.documentoId} aria-label={`Generar preguntas de ${f.titulo}`}
+									aria-describedby={f.reconstruida ? undefined : `motivo-${f.documentoId}`}
+									onClick={() => acciones.generarPreguntas(f.documentoId!, f.titulo)}
+								>
+									{generando === f.documentoId ? <><Loader2Icon aria-hidden="true" className="size-4 animate-spin" />Generando…</> : "Generar preguntas"}
+								</Button>
+								{!f.reconstruida && <span id={`motivo-${f.documentoId}`} className="text-right text-xs text-muted-foreground">Reconstruye sin mirar antes de generar preguntas</span>}
+							</div>
 						)}
 					</li>
 				);
