@@ -17,10 +17,20 @@ export function migrarDatosDeEstudio(dataRoot: string): string {
 	if (fs.existsSync(vieja) && !fs.existsSync(nueva)) {
 		try { fs.renameSync(vieja, nueva); }
 		catch (error) {
+			// Otro proceso pudo ganar la carrera: si la vieja ya no está y la nueva sí, los datos están donde toca.
+			if (!fs.existsSync(vieja) && fs.existsSync(nueva)) return limpiar(dataRoot, nueva);
 			console.error(`[estudio] No se pudo mover ${vieja} a ${nueva}; se sigue leyendo de la ruta vieja:`, error);
 			usar = vieja;
 		}
+	} else if (fs.existsSync(vieja)) {
+		console.warn(`[estudio] Existen ${vieja} y ${nueva}: no se mueve ni se borra nada. Si los datos buenos están en la vieja, revisa ${nueva} y muévelos a mano.`);
 	}
+	return limpiar(dataRoot, usar);
+}
+
+/** Borra los restos del sistema de plugins y devuelve `usar` tal cual. */
+function limpiar(dataRoot: string, usar: string): string {
+	const dirViejoPlugins = path.join(dataRoot, "core-plugin-data");
 	const quitar = (target: string) => {
 		try { fs.rmSync(target, { recursive: true, force: true }); }
 		catch (error) { console.error(`[estudio] No se pudo borrar el resto de plugins ${target}:`, error); }
