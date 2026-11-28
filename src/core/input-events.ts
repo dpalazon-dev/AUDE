@@ -29,6 +29,7 @@
  */
 
 import type { QuestionAnswerData } from "./question-core.ts";
+import { parseA2uiAction, type A2uiActionMessage } from "./a2ui/protocolo.ts";
 import type { ImageContent } from "@earendil-works/pi-ai";
 import { validateAnswerImages, validateImageArray, type AnswerImages, type ToolCallOccurrence } from "./answer-images.ts";
 import type { LhMessage } from "./native-messages.ts";
@@ -67,7 +68,12 @@ export type ChatInput =
 	 *  explicit go-ahead during the between-problems pause — the Next
 	 *  chip or Enter on an empty composer. Practice sessions only, and
 	 *  only with nothing active (mid-problem input rides the dock). */
-	| { type: "next" };
+	| { type: "next" }
+	/** A2UI v1.0 (ADR 0008): the renderer's `action` message, wrapped as is. The server dispatches it to the
+	 *  tool that owns the surface (despacharAccionA2ui — it validates and grades) BEFORE composing the turn, so
+	 *  it never reaches inputAppends: the turn sees the owner's `answer`. `action.userMessage` is only the
+	 *  transcript's readable line; the model reads the server-built result. */
+	| { type: "a2ui-action"; action: A2uiActionMessage };
 
 /** A wake-pipeline steer delivery — same turn composition, server-origin.
  *  Wave C (2026-09-26): the idle wake carries EVERY queued marker as its
@@ -239,6 +245,11 @@ export function parseChatInput(input: unknown): ChatInput {
 		}
 		case "next":
 			return { type: "next" };
+		case "a2ui-action": {
+			const action = parseA2uiAction(i.action);
+			if (!action) throw new ChatInputError("a2ui-action input requires a complete v1.0 action message");
+			return { type: "a2ui-action", action };
+		}
 		default:
 			throw new ChatInputError(`unknown input type: ${String(i.type)}`);
 	}
@@ -283,6 +294,8 @@ export function inputAppends(
 			}
 			return [...dismissalConclusion(record), newThinkingMessage(input.problemCallId, input.text, input.images)];
 		}
+		case "a2ui-action":
+			throw new ChatInputError("a2ui-action input must be dispatched to its owner tool first");
 		case "next": {
 			// Honest 400s, the thinking gate's discipline: the signal is a
 			// between-problems affordance — practice sessions only, nothing

@@ -1,0 +1,41 @@
+/**
+ * API del catálogo `nucleo` (ADR 0008, spec «Contratos»): los esquemas zod 3 de
+ * sus componentes, sin React. Zod 3 llega por el alias `zod3` (con `zod/v3` de
+ * zod 4 falla el tipado, TS2589; ver .scratch/a2ui/research/convivencia-zod.md).
+ *
+ * Solo contenido y acciones: ninguna propiedad de color, tamaño, variante ni
+ * estilo. Las propiedades salen del esquema de entrada de la herramienta más su
+ * estado. Para añadir un componente: su API aquí, su plantilla en `src/core/a2ui/`
+ * y su implementación React en `components/a2ui/catalogo-nucleo.ts`.
+ */
+import { z } from "zod3";
+import { CommonSchemas } from "@a2ui/web_core/v1_0";
+
+export const PreguntaApi = {
+	name: "Pregunta",
+	schema: z.object({
+		/** comprobar = `quiz`, con revelado. `sondear` y `preguntar` llegan con sus herramientas. */
+		modo: z.enum(["comprobar"]),
+		estado: z.enum(["pendiente", "resuelta"]),
+		etiqueta: z.string(),
+		enunciado: z.string(),
+		detalles: z.string().optional(),
+		opciones: z.array(z.object({ label: z.string(), value: z.string() })),
+		multiple: z.boolean(),
+		// Estado de la interacción, en el modelo de datos de la superficie (solo pendiente).
+		seleccion: CommonSchemas.DynamicStringList.optional(),
+		noLoSe: CommonSchemas.DynamicBoolean.optional(),
+		legible: CommonSchemas.DynamicString.optional(),
+		responder: CommonSchemas.Action.optional(),
+		// Solo resuelta: la respuesta calificada por el servidor.
+		resultado: z
+			.object({
+				elegidas: z.array(z.string()),
+				correctas: z.array(z.string()),
+				correcta: z.boolean(),
+				noLoSe: z.boolean(),
+				explicacion: z.string().optional(),
+			})
+			.optional(),
+	}),
+};

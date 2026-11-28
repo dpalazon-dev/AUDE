@@ -61,6 +61,8 @@ import { emit } from "../core/events.ts";
 import { settledTurnResponse } from "./turn-runs.ts";
 import { asAgentMessages, type LhMessage } from "../core/native-messages.ts";
 import { QUESTION_TOOLS } from "../core/pending.ts";
+import { A2uiActionError } from "../core/a2ui/protocolo.ts";
+import { despacharAccionA2ui } from "../core/a2ui/propietarios.ts";
 import {
 	ChatInputError,
 	assertNativeSubmissionTarget,
@@ -198,6 +200,20 @@ export async function handleChatRequest(
 			return Response.json({ error: err.message }, { status: 400 });
 		}
 		throw err;
+	}
+	if (input.type === "a2ui-action") {
+		// The owner dispatch (ADR 0008): against the SAVED record, the action goes to the tool that owns its
+		// surface, which validates and grades it. The turn then composes as that tool's native `answer`.
+		const saved = stores.chatStore.getChat(chatId);
+		if (!saved) return Response.json({ error: "Conversación desconocida" }, { status: 404 });
+		try {
+			input = despacharAccionA2ui(saved.messages, input.action);
+		} catch (err) {
+			if (err instanceof A2uiActionError || err instanceof ChatInputError) {
+				return Response.json({ error: err.message }, { status: 400 });
+			}
+			throw err;
+		}
 	}
 	return handleChatInput(chatId, input, buildAgent, sideContext);
 }

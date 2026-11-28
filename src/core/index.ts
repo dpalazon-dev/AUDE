@@ -25,6 +25,11 @@ export * from "./source-label.ts";
 export * from "./render-settings.ts";
 
 export * from "./question-core.ts";
+// A2UI (ADR 0008): protocolo, plantillas y dueñas de superficie. La API del catálogo (`a2ui/nucleo.api.ts`, zod 3 y
+// web_core) NO sale por el barril: solo la carga el chunk diferido del renderer.
+export * from "./a2ui/protocolo.ts";
+export * from "./a2ui/pregunta.ts";
+export * from "./a2ui/propietarios.ts";
 // The event bus (push architecture, 2026-10-02): vocabulary + emit/subscribe
 // for every layer; the browser shell consumes the types + the runtime names
 // through this barrel (shell law: pure core via @/src/core only).

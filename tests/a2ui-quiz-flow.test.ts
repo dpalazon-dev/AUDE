@@ -1,0 +1,294 @@
+/**
+ * `quiz` como superficie A2UI, de punta a punta (ADR 0008, ticket 16), con el modelo falso guionizado y el
+ * manejador del chat real (como chat-flow.test.ts):
+ *
+ *   el tutor plantea el quiz → el turno termina, la transcripción guarda la llamada y ninguna superficie
+ *   → `a2ui-action` se despacha a la herramienta dueña, que valida y califica
+ *   → el `details` del resultado lleva la superficie resuelta (mismo `surfaceId`) y la acción tal cual
+ *   → el modelo recibe el resultado estructurado del servidor, nunca `userMessage`.
+ */
+
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { after, describe, it } from "node:test";
+import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall, type FauxResponseStep } from "@earendil-works/pi-ai";
+import { createTeacherAgent } from "../src/agent/teacher-agent.ts";
+import { handleChatRequest } from "../src/server/chat-handler.ts";
+import { runningTurn } from "../src/server/turn-runs.ts";
+import { chatStore } from "../src/store/chats.ts";
+import { projectView } from "../src/core/view.ts";
+import { danglingQuestionOf } from "../src/core/native-messages.ts";
+import { superficieDeParte } from "../src/core/a2ui/propietarios.ts";
+import { surfaceOfDetails, type A2uiActionMessage } from "../src/core/a2ui/protocolo.ts";
+import type { PiEngine } from "../src/agent/models.ts";
+import { PATHS } from "../config.ts";
+
+process.env.OPENROUTER_API_KEY ??= "test-key-presence-gate";
+
+const QUIZ_INPUT = {
+	question: "Which planet is closest to the sun?",
+	options: [{ label: "Venus" }, { label: "Mercury" }, { label: "Mars" }],
+	correctAnswer: "Mercury",
+	explanation: "Mercury is the innermost planet.",
+	type: "check",
+	nodeId: "planet-order",
+};
+
+const MULTI_INPUT = {
+	question: "Which of these are rocky planets?",
+	options: [{ label: "Mercury" }, { label: "Jupiter" }, { label: "Mars" }],
+	correctAnswer: ["Mercury", "Mars"],
+	explanation: "Mercury and Mars are rocky.",
+	type: "check",
+	nodeId: "planet-order",
+	multiSelect: true,
+};
+
+type ModelContext = { messages: Array<Record<string, any>> };
+
+/** Turno 1: el quiz. Turno 2: reacciona. Cada paso registra el contexto crudo que vio el modelo. */
+function scripted(input: Record<string, unknown>): { engine: PiEngine; seen: ModelContext[] } {
+	const seen: ModelContext[] = [];
+	const faux = createFauxCore({});
+	const steps: FauxResponseStep[] = [
+		(context) => {
+			seen.push(structuredClone(context) as ModelContext);
+			return fauxAssistantMessage([fauxToolCall("quiz", input as never, { id: "call-1" })], { stopReason: "toolUse" });
+		},
+		(context) => {
+			seen.push(structuredClone(context) as ModelContext);
+			return fauxAssistantMessage([fauxText("Anotado.")]);
+		},
+	];
+	faux.setResponses(steps);
+	return { engine: { model: faux.getModel(), streamFn: faux.streamSimple }, seen };
+}
+
+function factory(engine: PiEngine): Parameters<typeof handleChatRequest>[1] {
+	return (opts) => createTeacherAgent(undefined, { engine, messages: opts.messages });
+}
+
+function post(chatId: string, input: unknown): Request {
+	return new Request("http://test/api/chat", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ chatId, input }),
+	});
+}
+
+async function drainTurn(req: Request, engine: PiEngine): Promise<string> {
+	const cloned = req.clone();
+	const ack = await handleChatRequest(req, factory(engine));
+	assert.equal(ack.status, 200, `expected the 200 ack: ${ack.status}`);
+	const { chatId } = (await cloned.json()) as { chatId: string };
+	const handle = runningTurn(chatId);
+	return handle ? new Response(handle.subscribe()).text() : "";
+}
+
+function eventsOf(body: string): Array<Record<string, any>> {
+	return body
+		.split("\n")
+		.filter((l) => l.startsWith("data: ") && l !== "data: [DONE]")
+		.map((l) => JSON.parse(l.slice(6)));
+}
+
+const created: string[] = [];
+function newChat(title: string) {
+	const chat = chatStore.createChat(title);
+	chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+	chatStore.saveTree(chat.id, { nodes: [{ id: "planet-order", title: "Planet order" }], edges: [], version: 1 });
+	created.push(chat.id);
+	return chat;
+}
+after(() => {
+	for (const id of created) {
+		try {
+			fs.unlinkSync(path.join(PATHS.chats, `${id}.json`));
+		} catch {
+			/* ya no está */
+		}
+	}
+});
+
+/** La acción tal como la emite el renderer para `responder`. */
+function responder(surfaceId: string, seleccion: string[], opts: { noLoSe?: boolean; userMessage?: string } = {}): A2uiActionMessage {
+	return {
+		name: "responder",
+		surfaceId,
+		sourceComponentId: "root",
+		timestamp: "2026-11-28T10:00:00.000Z",
+		context: { seleccion, noLoSe: opts.noLoSe === true },
+		userMessage: opts.userMessage ?? `Respondo: «${seleccion.join("», «")}»`,
+	};
+}
+
+function viewPartOf(chatId: string) {
+	const view = projectView(chatStore.getChat(chatId)!.messages);
+	return view.flatMap((m) => m.parts).find((p) => p.type === "tool-quiz") as
+		| { type: string; toolCallId: string; state?: string; input?: unknown; output?: unknown }
+		| undefined;
+}
+
+/** El valor de la opción con esa etiqueta (los valores son las etiquetas cuando no se dan). */
+const valor = (label: string) => label;
+
+describe("quiz como superficie A2UI", () => {
+	it("plantear: el turno termina, la transcripción no guarda superficie y el cable no gana eventos", async () => {
+		const { engine } = scripted(QUIZ_INPUT);
+		const chat = newChat("a2ui: plantear");
+		const body = await drainTurn(post(chat.id, { type: "text", text: "teach me" }), engine);
+
+		const saved = chatStore.getChat(chat.id)!;
+		assert.equal(saved.messages.length, 2, "usuario + asistente: el resultado de plantear no se guarda");
+		assert.equal(JSON.stringify(saved.messages).includes("createSurface"), false, "la transcripción no lleva ninguna superficie");
+
+		// El cable es el nativo de Pi: ni un evento nuevo ni superficie alguna en el SSE.
+		const events = eventsOf(body);
+		assert.ok(events.length > 0);
+		const allowed = new Set([
+			"agent_start", "agent_end", "turn_start", "turn_end", "message_start", "message_update", "message_end",
+			"tool_execution_start", "tool_execution_update", "tool_execution_end", "error", "turn-settled",
+		]);
+		for (const e of events) assert.ok(allowed.has(e.type), `evento fuera del cable nativo: ${e.type}`);
+		assert.equal(body.includes("createSurface") || body.includes("a2ui"), false, "el SSE no transporta superficies");
+		const end = events.find((e) => e.type === "tool_execution_end" && e.toolCallId === "call-1");
+		assert.equal(end?.result?.details, null, "el resultado de plantear sigue siendo el placeholder nativo");
+
+		// La pendiente la deriva el cliente de los argumentos de la llamada (parte `input-available`).
+		const part = viewPartOf(chat.id)!;
+		assert.equal(part.state, "input-available");
+		const surface = superficieDeParte(part)!;
+		assert.ok(surface, "la parte pendiente se pinta con la plantilla");
+		assert.equal(surface.createSurface.surfaceId, "call-1", "surfaceId = toolCallId");
+		const root = surface.createSurface.components[0] as Record<string, any>;
+		assert.equal(root.estado, "pendiente");
+		assert.equal(root.modo, "comprobar");
+		assert.equal(root.etiqueta, "Comprobación");
+		assert.equal(root.opciones.length, 3);
+		// La solución nunca viaja en la pendiente.
+		const text = JSON.stringify(surface);
+		assert.equal(text.includes("innermost"), false, "la explicación no está en la pendiente");
+		assert.equal("resultado" in root, false);
+		assert.equal(danglingQuestionOf(saved.messages)?.toolCallId, "call-1");
+	});
+
+	it("responder: se despacha a la herramienta dueña, se califica en el servidor y el modelo recibe el resultado estructurado", async () => {
+		const { engine, seen } = scripted(QUIZ_INPUT);
+		const chat = newChat("a2ui: responder");
+		await drainTurn(post(chat.id, { type: "text", text: "teach me" }), engine);
+
+		const action = responder("call-1", [valor("Mercury")], { userMessage: "LINEA-DEL-CLIENTE-NO-LA-LEE-EL-MODELO" });
+		await drainTurn(post(chat.id, { type: "a2ui-action", action }), engine);
+
+		const saved = chatStore.getChat(chat.id)!;
+		assert.equal(saved.messages.length, 4, "usuario, asistente, resultado de la respuesta, reacción");
+		const result = saved.messages[2] as Record<string, any>;
+		assert.equal(result.role, "toolResult");
+		assert.equal(result.toolCallId, "call-1");
+		assert.equal(result.toolName, "quiz");
+
+		// details: el registro de siempre, calificado por el servidor, más la superficie resuelta y la acción tal cual.
+		const details = result.details as Record<string, any>;
+		assert.equal(details.kind, "quiz");
+		assert.equal(details.tool, "quiz");
+		assert.equal(details.correct, true);
+		assert.deepEqual(details.a2uiAction, action, "la acción viaja tal cual");
+		const resolved = surfaceOfDetails(details)!;
+		assert.equal(resolved.createSurface.surfaceId, "call-1", "mismo surfaceId que la pendiente");
+		const root = resolved.createSurface.components[0] as Record<string, any>;
+		assert.equal(root.estado, "resuelta");
+		assert.deepEqual(root.resultado, {
+			elegidas: ["Mercury"],
+			correctas: ["Mercury"],
+			correcta: true,
+			noLoSe: false,
+			explicacion: "Mercury is the innermost planet.",
+		});
+
+		// El modelo lee el resultado estructurado (respuesta y veredicto), nunca la línea del cliente ni la superficie.
+		const toolResult = seen[1]!.messages.find((m) => m.role === "toolResult")!;
+		const sent = JSON.stringify(toolResult.content);
+		assert.match(sent, /correct\\?":true/);
+		assert.match(sent, /Mercury/);
+		// Lo que llega al proveedor es el `content`; `details` es solo de UI.
+		const modelFacing = JSON.stringify(seen[1]!.messages.map((m) => m.content));
+		assert.equal(modelFacing.includes("LINEA-DEL-CLIENTE"), false, "el modelo nunca ve userMessage");
+		assert.equal(modelFacing.includes("createSurface"), false, "el modelo nunca ve JSON de superficies");
+
+		assert.equal(danglingQuestionOf(saved.messages), null);
+	});
+
+	it("tras recargar: la respondida sale resuelta (la última versión de su surfaceId) y la pendiente sigue pendiente", async () => {
+		const { engine } = scripted(QUIZ_INPUT);
+		const chat = newChat("a2ui: recargar");
+		await drainTurn(post(chat.id, { type: "text", text: "teach me" }), engine);
+		const pending = superficieDeParte(viewPartOf(chat.id)!)!;
+		assert.equal((pending.createSurface.components[0] as Record<string, any>).estado, "pendiente");
+
+		await drainTurn(post(chat.id, { type: "a2ui-action", action: responder("call-1", ["Venus"]) }), engine);
+		const part = viewPartOf(chat.id)!;
+		assert.equal(part.state, "output-available");
+		const after = superficieDeParte(part)!;
+		const root = after.createSurface.components[0] as Record<string, any>;
+		assert.equal(root.estado, "resuelta", "gana la resuelta del resultado de la respuesta");
+		assert.equal(after.createSurface.surfaceId, "call-1");
+		assert.equal(root.resultado.correcta, false);
+		assert.deepEqual(root.resultado.elegidas, ["Venus"]);
+		assert.deepEqual(root.resultado.correctas, ["Mercury"]);
+	});
+
+	it("«No lo sé» y selección múltiple se califican en el servidor", async () => {
+		const dk = scripted(QUIZ_INPUT);
+		const chatA = newChat("a2ui: no lo sé");
+		await drainTurn(post(chatA.id, { type: "text", text: "go" }), dk.engine);
+		await drainTurn(post(chatA.id, { type: "a2ui-action", action: responder("call-1", [], { noLoSe: true, userMessage: "No lo sé" }) }), dk.engine);
+		const dkRoot = superficieDeParte(viewPartOf(chatA.id)!)!.createSurface.components[0] as Record<string, any>;
+		assert.equal(dkRoot.resultado.noLoSe, true);
+		assert.equal(dkRoot.resultado.correcta, false);
+		assert.deepEqual(dkRoot.resultado.elegidas, []);
+
+		const multi = scripted(MULTI_INPUT);
+		const chatB = newChat("a2ui: múltiple");
+		await drainTurn(post(chatB.id, { type: "text", text: "go" }), multi.engine);
+		await drainTurn(post(chatB.id, { type: "a2ui-action", action: responder("call-1", ["Mercury", "Mars"]) }), multi.engine);
+		const mRoot = superficieDeParte(viewPartOf(chatB.id)!)!.createSurface.components[0] as Record<string, any>;
+		assert.equal(mRoot.resultado.correcta, true);
+		assert.deepEqual([...mRoot.resultado.elegidas].sort(), ["Mars", "Mercury"]);
+	});
+
+	it("rechaza sin escribir nada una opción desconocida, una respuesta vacía, una repetida y varias en selección única", async () => {
+		const { engine } = scripted(QUIZ_INPUT);
+		const chat = newChat("a2ui: rechazos");
+		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
+		const before = JSON.stringify(chatStore.getChat(chat.id)!.messages);
+
+		const rechazadas: Array<[string, A2uiActionMessage]> = [
+			["opción desconocida", responder("call-1", ["Pluto"])],
+			["respuesta vacía", responder("call-1", [])],
+			["una sola opción", responder("call-1", ["Mercury", "Mars"])],
+			["opción repetida", { ...responder("call-1", ["Mercury", "Mercury"]) }],
+			["acción desconocida", { ...responder("call-1", ["Mercury"]), name: "borrar" }],
+			["superficie pendiente", responder("call-otra", ["Mercury"])],
+		];
+		for (const [que, action] of rechazadas) {
+			const res = await handleChatRequest(post(chat.id, { type: "a2ui-action", action }), factory(engine));
+			assert.equal(res.status, 400, `${que}: 400`);
+			await res.text();
+		}
+		assert.equal(JSON.stringify(chatStore.getChat(chat.id)!.messages), before, "no se escribió nada");
+		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages)?.toolCallId, "call-1", "la pregunta sigue pendiente");
+		assert.equal(runningTurn(chat.id), undefined, "ningún turno arrancó");
+	});
+
+	it("un mensaje action incompleto se rechaza al leerlo, y sin pregunta pendiente no hay a quién despachar", async () => {
+		const { engine } = scripted(QUIZ_INPUT);
+		const chat = newChat("a2ui: sin pendiente");
+		const incompleto = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: { name: "responder" } }), factory(engine));
+		assert.equal(incompleto.status, 400);
+		const sinPendiente = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: responder("call-1", ["Mercury"]) }), factory(engine));
+		assert.equal(sinPendiente.status, 400);
+		const desconocida = await handleChatRequest(post("chat_inexistente", { type: "a2ui-action", action: responder("call-1", ["Mercury"]) }), factory(engine));
+		assert.equal(desconocida.status, 404);
+	});
+});

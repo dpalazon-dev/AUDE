@@ -115,7 +115,10 @@ import {
 	teachStepIndex,
 	toolQuestionKind,
 	questionNeedsReveal,
+	superficieDeParte,
+	superficiePendienteDe,
 } from "@/src/core";
+import { AnfitrionDeSuperficies } from "@/components/a2ui/anfitrion-de-superficies";
 import { ReadingThinkingField } from "@/components/reading-thinking";
 import { currentUserThinkingOpen, setAllUserThinkingOpen } from "@/components/thinking-block";
 
@@ -615,7 +618,10 @@ export function Chat({
 	// A pending question can never precede its phase's seam in the transcript (the teacher's turn
 	// ends at the question call), so the session's current phase IS the
 	// question's phase.
-	const requiresReveal = pending !== null && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages));
+	// A pending question that paints as an A2UI surface owns its own reveal-free flow (the reading-thinking
+	// field and the fold return with the later Pregunta tickets).
+	const pendingIsSurface = pending !== null && superficiePendienteDe(pending.tool, pending.toolCallId, pending.input) !== undefined;
+	const requiresReveal = pending !== null && !pendingIsSurface && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages));
 
 	/* The READING-THINKING channel (owner 2026-10-03): a draft field for
 	 * thinking while reading the teaching prose, mounted while a check waits
@@ -1904,6 +1910,19 @@ ${m.texto}` : m.texto);
 																draftRef.current = null;
 																void send({ type: "retry-question", messageId: malformed.messageId, contentIndex: malformed.contentIndex, toolCallId: malformed.toolCallId });
 															}} />;
+														// A2UI surfaces (ADR 0008): the pending one is derived from
+														// the call's arguments, the answered one rides the result's
+														// details; the last version wins.
+														const surface = superficieDeParte(part as never);
+														if (surface) return (
+															<AnfitrionDeSuperficies
+																key={pi}
+																mensaje={surface}
+																surfaceId={part.toolCallId as string}
+																activa={pending?.toolCallId === part.toolCallId}
+																onAction={(action) => send({ type: "a2ui-action", action })}
+															/>
+														);
 														// Pending/streaming questions live in the dock, not the
 														// transcript; answered ones render as graded records.
 														if (part.state === "output-available") {
@@ -2809,7 +2828,9 @@ export function DockOverlay({
 							key={mode}
 							className={mode === initialModeRef.current ? "flow-root" : "flow-root dock-variant"}
 						>
-							{pending ? (
+							{pending && superficiePendienteDe(pending.tool, pending.toolCallId, pending.input) ? (
+								<p role="status" className="px-5 py-3 text-sm text-muted-foreground">Responde a la pregunta de arriba para seguir.</p>
+							) : pending ? (
 								<QuestionDock
 									toolName={pending.tool as "quiz" | "probe" | "ask_user_question" | "explain" | "recall"}
 									toolCallId={pending.toolCallId}

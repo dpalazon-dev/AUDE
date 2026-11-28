@@ -104,6 +104,16 @@ While a select question is expanded and active:
 Text-only questions have no answer-row machine; their answer field uses the
 submission conventions above.
 
+## Pregunta in the transcript (A2UI `quiz`)
+
+A pending `quiz` is painted in the transcript, not in the dock, and only the question
+that is waiting for an answer listens:
+
+- **1**–**9** pick the numbered option (they toggle options in a multi-select question).
+- **Enter** checks the selection. **0** answers "No lo sé".
+- The keys never act while a text field, an open dialog or menu, an IME composition or an
+  Alt/Ctrl/⌘ combination owns the keyboard. Everything also works with the mouse.
+
 ## Chains view
 
 - **Mod+F** focuses the chains search while the view is open, rather than the
