@@ -164,8 +164,9 @@ const vigente = (a: PracticeAttempt) => (a.status === 'frozen' || a.status === '
 const sinMirar = (a: PracticeAttempt) => vigente(a) && (a.cueLevelAtFreeze ?? a.cueLevel) < SOURCE_OPENED;
 const valorado = (a: PracticeAttempt) => a.status === 'graded' && a.grades.length > 0;
 
-/** Lo trabajado de cada documento: capturas, fecha de la última y si se reconstruyó después. */
-function trabajoPorFuente(hechos: readonly HechoCiclo[], attempts: readonly PracticeAttempt[]) {
+/** Lo trabajado de cada documento: capturas, fecha de la última y si se reconstruyó después. Es el único criterio de
+ * «reconstruida»: lo usan el armazón y el generador de preguntas. Un documento sin capturas no aparece. */
+export function trabajoPorFuente(hechos: readonly HechoCiclo[], attempts: readonly PracticeAttempt[]) {
   const reconstrucciones = [
     ...hechos.filter(h => h.tipo === 'cierre-bloque').map(h => h.fecha),
     ...attempts.filter(sinMirar).map(a => a.frozenAt!),

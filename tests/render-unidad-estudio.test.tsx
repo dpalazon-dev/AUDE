@@ -102,13 +102,21 @@ describe("PaginaUnidadEstudio", () => {
 	});
 
 	it("exponer: cada fuente que es un documento ofrece generar sus preguntas, en un botón aparte del enlace al lector", () => {
-		const html = en("exponer");
-		assert.match(html, /<li[^>]*class="flex items-center"[^>]*><a href="\/biblioteca\/d1\?unidad=u1"[^>]*>[\s\S]*?<\/a><button[^>]*aria-label="Generar preguntas de Cormen"[^>]*>Generar preguntas<\/button><\/li>/);
+		const html = en("exponer", { fuentes: [{ ...BASE.fuentes[0]!, reconstruida: true }] });
+		assert.match(html, /<li[^>]*class="flex items-center"[^>]*><a href="\/biblioteca\/d1\?unidad=u1"[^>]*>[\s\S]*?<\/a><div[^>]*><button[^>]*aria-label="Generar preguntas de Cormen"[^>]*>Generar preguntas<\/button><\/div><\/li>/);
+		assert.doesNotMatch(html, /disabled=""|Reconstruye sin mirar/);
 		assert.doesNotMatch(html, /<a (?:(?!<\/a>)[\s\S])*<button/, "ningún botón dentro de un enlace");
 		assert.doesNotMatch(en("exponer", { estado: "archivada" }), /Generar preguntas/);
 		assert.doesNotMatch(en("exponer", { fuentes: [{ ...BASE.fuentes[0]!, documentoId: null, path: "libro.pdf" }] }), /Generar preguntas/);
 		assert.doesNotMatch(en("reconstruir"), /Generar preguntas/);
 		assert.doesNotMatch(en("mantener"), /Generar preguntas/);
+	});
+
+	it("exponer: sin reconstruir, el botón sigue visible pero desactivado y con el motivo a la vista", () => {
+		const html = en("exponer");
+		assert.match(html, /<button[^>]*disabled=""[^>]*aria-describedby="motivo-d1"[^>]*>Generar preguntas<\/button><span id="motivo-d1"[^>]*>Reconstruye sin mirar antes de generar preguntas<\/span>/);
+		const sinCapturas = en("exponer", { fuentes: [{ ...BASE.fuentes[0]!, capturas: 0, ultimaCaptura: null }] });
+		assert.match(sinCapturas, /disabled=""[^>]*aria-describedby="motivo-d1"/);
 	});
 
 	it("exponer: un documento con varias fuentes (localizadores) tiene un solo botón, y un solo Generando…", () => {
@@ -120,7 +128,7 @@ describe("PaginaUnidadEstudio", () => {
 	});
 
 	it("exponer: mientras genera, su botón dice Generando… y todo espera", () => {
-		const html = en("exponer", {}, { ocupado: true, generando: "d1" });
+		const html = en("exponer", { fuentes: [{ ...BASE.fuentes[0]!, reconstruida: true }] }, { ocupado: true, generando: "d1" });
 		assert.match(html, /<button[^>]*disabled=""[^>]*aria-label="Generar preguntas de Cormen"[^>]*>(?:<svg[^>]*animate-spin[^>]*>[\s\S]*?<\/svg>)Generando…<\/button>/);
 		assert.doesNotMatch(html, />Generar preguntas</);
 	});
