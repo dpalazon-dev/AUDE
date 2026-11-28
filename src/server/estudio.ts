@@ -1,14 +1,12 @@
-import * as path from "node:path";
 import { PATHS } from "../../config.ts";
 import { emit, subscribe } from "../core/events.ts";
 import { crearEstudio, type Estudio } from "../estudio/estudio.ts";
 import { compactionInFlight } from "./compaction.ts";
 import { createPluginInference } from "./plugin-inference.ts";
+import { migrarDatosDeEstudio } from "./migrar-datos-estudio.ts";
 import { stores } from "./stores.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
 
-/** Datos de Estudio. Conservan el nombre de cuando era un plugin; se mueven en el ticket siguiente. */
-const DATA_DIRECTORY = path.join(/* turbopackIgnore: true */ PATHS.data, "core-plugin-data", "estudio");
 
 /** Estudio es estado vivo (caché de búsqueda, resúmenes pendientes): una sola instancia por proceso. Va en
  * `globalThis` como el resto del estado del servidor, porque Next compila cada ruta con su propia copia del módulo. */
@@ -20,6 +18,8 @@ export function estudio(): Estudio {
 	if (global.__lhEstudio) return global.__lhEstudio;
 	// Estudio no se apaga mientras el servidor vive.
 	const signal = new AbortController().signal;
+	// Una vez por proceso, antes de abrir nada: lleva los datos de cuando era un plugin a `datos/estudio`.
+	const DATA_DIRECTORY = migrarDatosDeEstudio(PATHS.data);
 	const instance = crearEstudio({
 		dataDirectory: DATA_DIRECTORY, signal,
 		inference: createPluginInference({ signal, dataDirectory: DATA_DIRECTORY }).inference,
