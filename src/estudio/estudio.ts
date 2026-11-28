@@ -32,6 +32,7 @@ import { createAceptacion } from './notebooks/aceptar.ts';
 import { createMargen } from './notebooks/margen.ts';
 import { createLibro } from './notebooks/libro-proactivo.ts';
 import { createPersonajes } from './notebooks/personajes.ts';
+import { createGeneradorPreguntas } from './notebooks/generar-preguntas.ts';
 import { documentLinks, removeDocument } from './documents/borrar.ts';
 
 import { CHANGED_TOPIC } from './topics.ts';
@@ -121,6 +122,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const personajes = createPersonajes(deps.dataDirectory);
   const margen = createMargen(study, { inference: deps.inference, signal: deps.signal, now, newId: randomUUID, buscar: q => kbSearch.search(q, { k: 8 }), libro: createLibro(deps.dataDirectory, { now, timeZone: TIME_ZONE }), personajes });
   // Las propuestas del margen (ticket 12d): aceptar crea el bloque o el borrador, descartar no deja rastro.
+  const preguntas = createGeneradorPreguntas(study, { inference: deps.inference, documents, signal: deps.signal, now, newId: randomUUID });
   const aceptacion = createAceptacion(study, { kb, now, newId: randomUUID });
   const paleta = createPaleta({
     search: (q, o) => kbSearch.search(q, o), store: study, conversaciones: f => sessions.list(f),
@@ -233,6 +235,8 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
       const q = notebooks.question({ notebookId: r.notebookId, blockId: r.blockId });
       return practice.startOwn({ unitId: q.unitId, confidence: r.confidence, question: q.question, answer: q.answer });
     }),
+    // Preguntas de recuperación de un documento de la unidad: quedan como bloques de un cuaderno nuevo, y se practican con `practicar-pregunta`.
+    'generar-preguntas': writeAsync(preguntas.generar),
     'subir-inicio': input => { assertActive(); return uploads.start(input); },
     'subir-trozo': input => { assertActive(); return uploads.chunk(input); },
     'subir-fin': write(uploads.finish),
