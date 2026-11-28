@@ -23,6 +23,7 @@ import { createReadTool, readTool } from "./tools/read.ts";
 import { quizInputObject, quizInputProblems } from "../core/question-core.ts";
 import { QUESTION_TOOLS, TOGGLEABLE_TOOLS, type EnabledTools } from "../core/pending.ts";
 import type { PluginToolContext } from "../core/plugins.ts";
+import type { Estudio } from "../estudio/estudio.ts";
 import { toLlmMessages, nativeInputCause, PRACTICE_PROBLEM_TOOL } from "../core/native-messages.ts";
 import type { ChatGPTRequestCycle } from "./chatgpt-request-cycle.ts";
 import { usageWasAdmitted } from "./subscription-request-cycle.ts";
@@ -128,6 +129,9 @@ export interface AgentBuildOptions {
 	/** Tests may pass a bare tool registry to drive deterministic flows.
 	 *  An explicit registry is NEVER toggle-filtered — the caller owns it. */
 	tools?: Record<string, AgentTool<any>>;
+	/** Estudio: sus herramientas e instrucciones se suman a las del sondeador y el tutor. Como los plugins,
+	 *  no se aplica con un registro explícito de herramientas ni sin identidad de conversación. */
+	estudio?: Pick<Estudio, "herramientas" | "instruccionesPara">;
 	/** Server-owned per-turn resolver. Additive only; explicit tools test overrides
 	 * bypass contributions entirely. No conversation identity means no factory call. */
 	pluginContributions?: (context: PluginToolContext, reservedToolNames: readonly string[]) => {
@@ -225,16 +229,20 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 			? [withArgumentHeal(sendToUserTool)]
 			: []),
 	];
+	const estudioTurn = opts.tools === undefined && opts.chatId && opts.estudio
+		? { tools: opts.estudio.herramientas({ chatId: opts.chatId, agent: kind }), instructions: opts.estudio.instruccionesPara({ chatId: opts.chatId, agent: kind }) }
+		: undefined;
 	const contributions = opts.tools === undefined && opts.chatId && opts.pluginContributions
-		? opts.pluginContributions({ chatId: opts.chatId, agent: kind }, [...CONVERSATION_TOOL_NAMES, ...builtinTools.map(tool => tool.name)])
+		? opts.pluginContributions({ chatId: opts.chatId, agent: kind }, [...CONVERSATION_TOOL_NAMES, ...builtinTools.map(tool => tool.name), ...(estudioTurn?.tools.map(tool => tool.name) ?? [])])
 		: undefined;
 	const questionLedger = contributions?.questionTypes?.length && opts.chatId
 		? new PluginQuestionLedger(contributions.questionTypes, opts.chatId, nodeExists) : undefined;
 	const problemTools = kind === "practice" && practice && opts.chatId
 		? pluginProblemTools(contributions?.problemTypes ?? [], opts.chatId, practice.gate, practice.graphNodes) : [];
 	// Never replace the builtin prompt or tools, or mutate an already-running Agent.
-	const systemPrompt = contributions?.instructions.length
-		? [builtinPrompt, ...contributions.instructions].join("\n\n---\n\n")
+	const addedInstructions = [...(estudioTurn?.instructions ?? []), ...(contributions?.instructions ?? [])];
+	const systemPrompt = addedInstructions.length
+		? [builtinPrompt, ...addedInstructions].join("\n\n---\n\n")
 		: builtinPrompt;
 	// Debug recorder (owner, 2026-10-04): raw provider events when
 	// LH_PROVIDER_EVENTS=1 and the caller handed a chatId; undefined is
@@ -248,7 +256,9 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 			systemPrompt,
 			model: engine.model,
 			thinkingLevel: engine.level,
-			tools: contributions ? [...builtinTools, ...contributions.tools, ...(questionLedger?.tools ?? []), ...problemTools] : builtinTools,
+			tools: contributions || estudioTurn
+				? [...builtinTools, ...(estudioTurn?.tools ?? []), ...(contributions?.tools ?? []), ...(questionLedger?.tools ?? []), ...problemTools]
+				: builtinTools,
 			messages: opts.messages ?? [],
 		},
 		streamFn: engine.streamFn,

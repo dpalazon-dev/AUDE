@@ -9,8 +9,7 @@ import { test, type TestContext } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PluginBackendContext } from '../src/core/plugins.ts';
-import { activate } from '../plugins/estudio/src/backend.ts';
+import { crearEstudio } from '../src/estudio/estudio.ts';
 import { openStudyStore, type StudyStore } from '../src/estudio/study/store.ts';
 import { answerHash } from '../src/estudio/practice/schema.ts';
 
@@ -19,13 +18,10 @@ interface Chat { id: string; title: string; updatedAt: string; messages: number 
 async function fixture(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-armazon-'));
   const controller = new AbortController();
-  const handlers = new Map<string, (input: unknown) => unknown>();
   const chats = new Map<string, Chat>();
-  const ctx = {
-    dataDirectory: path.join(root, 'data'), signal: controller.signal,
-    cleanup() {},
-    handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => handlers.delete(name); },
-    events: { emit() {}, on() { return () => {}; } },
+  const dataDirectory = path.join(root, 'data');
+  const estudio = crearEstudio({
+    dataDirectory, signal: controller.signal, avisar() {},
     learning: {
       getSession: (id: string) => {
         const c = chats.get(id);
@@ -33,15 +29,12 @@ async function fixture(t: TestContext) {
       },
       listSessions: () => [...chats.values()].map(c => ({ id: c.id, title: c.title, createdAt: c.updatedAt, updatedAt: c.updatedAt, kind: 'teach', messageCount: c.messages, busy: false })),
     },
-    registerInstructions() { return () => {}; },
-    registerTools() { return () => {}; },
     inference: { async catalog() { return { slots: {} }; }, async complete() { throw new Error('sin modelo en estas pruebas'); } },
-  } as unknown as PluginBackendContext;
-  const stop = await activate(ctx);
+  } as unknown as Parameters<typeof crearEstudio>[0]);
   // El mismo directorio que abre el plugin: sirve para sembrar documentos, cuadernos e intentos.
-  const store = openStudyStore(path.join(ctx.dataDirectory, 'study'));
-  t.after(async () => { await stop(); fs.rmSync(root, { recursive: true, force: true }); });
-  const call = async <T>(name: string, input?: unknown) => await handlers.get(name)!(input) as T;
+  const store = openStudyStore(path.join(dataDirectory, 'study'));
+  t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
+  const call = async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
   return { call, store, chats };
 }
 

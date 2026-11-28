@@ -6,8 +6,8 @@ import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { readCoreCatalog } from "./build-core-plugins.mjs";
 
-// Must match `enabledByDefault` in src/server/plugins.ts (HarnessAcademico).
-const ENABLED_BY_DEFAULT = ["estudio"];
+// Ningún paquete de núcleo arranca activado (src/server/plugins.ts no define `enabledByDefault`).
+const ENABLED_BY_DEFAULT = [];
 
 function hashes(root) {
 	const result = {};
@@ -22,7 +22,9 @@ function hashes(root) {
 	walk(root); return result;
 }
 export async function verifyCorePlugins({ root, standalone, dataDirectory, url }) {
-	const ids = readCoreCatalog(root), code = path.join(standalone, "core-plugins"), before = hashes(code);
+	const ids = readCoreCatalog(root);
+	if (!ids.length) { console.log("[smoke-core-plugins] sin paquetes de núcleo: nada que comprobar"); return; }
+	const code = path.join(standalone, "core-plugins"), before = hashes(code);
 	const request = async (route, body) => {
 		const response = await fetch(`${url}${route}`, body === undefined ? undefined : { method: route === "/api/plugins" ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 		const value = await response.json(); assert.equal(response.status, 200, JSON.stringify(value)); return value;

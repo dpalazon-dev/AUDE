@@ -3,14 +3,13 @@
  * conversación abierta desde una unidad, un pasaje o un intento nace con
  * un mensaje de contexto ANTES del primer mensaje de David, como el
  * contexto del grafo (tests/graph-context.test.ts). El contexto viaja en
- * la CREACIÓN como ids; el plugin Estudio compone el texto y registra la
+ * la CREACIÓN como ids; Estudio compone el texto y registra la
  * conversación en su espacio y con su unidad.
  *
- * La ruta POST /api/chats se ejercita bajo un LH_DATA_DIR aislado. El
- * anfitrión de plugins se sustituye en su frontera (el runtime global que
- * lee getPluginHost) por uno que activa el backend real de Estudio con el
- * almacén de conversaciones del núcleo como `learning`: así se comprueba
- * de punta a punta que la conversación queda en el espacio y en la unidad.
+ * La ruta POST /api/chats se ejercita bajo un LH_DATA_DIR aislado. Estudio
+ * es la composición real del servidor (`estudio()`) con el almacén de
+ * conversaciones del núcleo: así se comprueba de punta a punta que la
+ * conversación queda en el espacio y en la unidad.
  */
 
 import assert from "node:assert/strict";
@@ -27,35 +26,9 @@ const { newStudyContextMessage, toLlmMessages } = await import("../src/core/nati
 import type { LhMessage } from "../src/core/native-messages.ts";
 const { projectView } = await import("../src/core/view.ts");
 const { chatStore } = await import("../src/store/chats.ts");
-const { activate } = await import("../plugins/estudio/src/backend.ts");
+const { estudio: crearInstancia } = await import("../src/server/estudio.ts");
 
-const handlers = new Map<string, (input: unknown) => unknown>();
-const calls: { operation: string; input: unknown }[] = [];
-const learning = {
-	getSession: (id: string) => {
-		const c = chatStore.getChat(id);
-		return c ? { id: c.id, title: c.title, createdAt: c.createdAt, updatedAt: c.updatedAt, messages: c.messages } : null;
-	},
-	listSessions: () => chatStore.listChats().map((c) => ({ id: c.id, title: c.title, createdAt: c.createdAt, updatedAt: c.updatedAt, kind: c.kind, messageCount: c.messageCount, busy: false })),
-};
-const stop = await activate({
-	dataDirectory: path.join(TMP_DATA, "estudio"), signal: new AbortController().signal,
-	handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => handlers.delete(name); },
-	events: { emit() {}, on() { return () => {}; } },
-	learning,
-	registerInstructions() { return () => {}; },
-	registerTools() { return () => {}; },
-	inference: { async catalog() { return { slots: {} }; }, async complete() { throw new Error("sin modelo en estas pruebas"); } },
-} as never);
-const host = {
-	async call(id: string, operation: string, input: unknown) {
-		calls.push({ operation, input });
-		if (id !== "estudio" || !handlers.has(operation)) throw Object.assign(new Error(`Unknown plugin operation: ${operation}`), { name: "PluginHostError", status: 404 });
-		return handlers.get(operation)!(input);
-	},
-};
-(globalThis as { __lhPlugins?: unknown }).__lhPlugins = { host, ready: Promise.resolve() };
-
+const instancia = crearInstancia();
 const { POST } = await import("../app/api/chats/route.ts");
 const { initialPromptOwed } = await import("../components/chat.tsx");
 const { StudyContextCard } = await import("../components/estudio/contexto-card.tsx");
@@ -63,12 +36,10 @@ const React = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 
 after(async () => {
-	await stop();
-	delete (globalThis as { __lhPlugins?: unknown }).__lhPlugins;
 	fs.rmSync(TMP_DATA, { recursive: true, force: true });
 });
 
-const estudio = async <T>(operation: string, input?: unknown) => (await handlers.get(operation)!(input)) as T;
+const estudio = async <T>(operation: string, input?: unknown) => (await instancia.operaciones[operation]!(input)) as T;
 const crear = (body: unknown) => POST(new Request("http://test/api/chats", {
 	method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 }));
@@ -84,7 +55,7 @@ before(async () => {
 	espacio = await estudio("crear-espacio", { name: "Teoría de grafos" });
 	unidad = await estudio("crear-unidad", { title: "Caminos mínimos", capability: "Calcular caminos mínimos con Dijkstra", criterion: "Sin mirar" });
 	const { answerHash } = await import("../src/estudio/practice/schema.ts");
-	const store = (await import("../src/estudio/study/store.ts")).openStudyStore(path.join(TMP_DATA, "estudio", "study"));
+	const store = (await import("../src/estudio/study/store.ts")).openStudyStore(path.join(TMP_DATA, "core-plugin-data", "estudio", "study"));
 	store.saveDocument({
 		id: "doc-1", revision: 1, title: "Introduction to Algorithms", path: "C:/clrs.pdf", status: "listo", error: null,
 		startedAt: "2026-11-01T10:00:00.000Z", finishedAt: "2026-11-01T10:01:00.000Z", original: { sha256: "a".repeat(64), bytes: 10 },
@@ -150,8 +121,6 @@ describe("POST /api/chats: studyContext se convierte en message[0]", () => {
 		assert.equal(m.customType, "study-context");
 		assert.match(m.content, /from the unit «Caminos mínimos»[\s\S]*What he wants to be able to do: Calcular caminos mínimos con Dijkstra[\s\S]*How he will know he can: Sin mirar[\s\S]*Stage: /);
 		assert.deepEqual([m.details.tipo, m.details.unidadId], ["unidad", unidad.id]);
-		// El plugin recibe el id de la conversación nueva.
-		assert.deepEqual(calls.at(-1), { operation: "contexto-conversacion", input: { tipo: "unidad", unitId: unidad.id, chatId: id } });
 
 		const lista = await estudio<{ id: string; areaId: string | null; links: { id: string }[] }[]>("conversaciones");
 		const enLista = lista.find((c) => c.id === id);
@@ -183,7 +152,7 @@ describe("POST /api/chats: studyContext se convierte en message[0]", () => {
 		assert.ok(lectura.conversaciones.some((c) => c.id === id));
 	});
 
-	it("un contexto que el plugin rechaza no deja conversación huérfana", async () => {
+	it("un contexto que Estudio rechaza no deja conversación huérfana", async () => {
 		const antes = chatStore.listChats().length;
 		const res = await crear({ title: "t", studyContext: { tipo: "unidad", unitId: "no-existe" } });
 		assert.equal(res.status, 400);

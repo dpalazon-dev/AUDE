@@ -3,46 +3,16 @@ import { test, type TestContext } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PluginBackendContext, PluginTools } from '../src/core/plugins.ts';
-import { activate } from '../plugins/estudio/src/backend.ts';
+import { crearEstudio } from '../src/estudio/estudio.ts';
 
-type Listener = (event: { type: string; chatId?: string }) => void;
+type Agente = 'prober' | 'teacher' | 'practice';
 
-function context(root: string, controller = new AbortController()) {
-  const cleanups: (() => unknown)[] = [];
-  const handlers = new Map<string, (input: unknown) => unknown>();
-  const listeners: Listener[] = [];
-  const sessions = new Map<string, unknown>();
-  const ctx = {
-    dataDirectory: path.join(root, 'data'), signal: controller.signal,
-    cleanup(fn: () => unknown) { cleanups.push(fn); },
-    handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => handlers.delete(name); },
-    events: { emit() {}, on(listener: Listener) { listeners.push(listener); return () => {}; } },
-    learning: { getSession: (id: string) => sessions.get(id) ?? null, listSessions: () => [] },
-    registerInstructions() { return () => {}; },
-    registerTools() { return () => {}; },
-  } as unknown as PluginBackendContext;
-  return { ctx, controller, cleanups, handlers, listeners, sessions,
-    async teardown(stop?: () => Promise<void>) { await stop?.(); for (const fn of cleanups.splice(0).reverse()) await fn(); } };
-}
-
-async function fixture(t: TestContext) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-backend-'));
-  const controller = new AbortController();
-  const cleanups: (() => unknown)[] = [];
-  const handlers = new Map<string, (input: unknown) => unknown>();
+function dependencias(root: string, controller = new AbortController()) {
   const emitted: string[] = [];
   const sessions = new Map<string, unknown>();
-  const listeners: Listener[] = [];
-  const tools: PluginTools[] = [];
-  const instructions: { agents: string[]; text: string }[] = [];
-  const ctx = {
-    dataDirectory: path.join(root, 'data'), signal: controller.signal,
-    cleanup(fn: () => unknown) { cleanups.push(fn); },
-    handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => handlers.delete(name); },
-    events: { emit(topic: string) { emitted.push(topic); }, on(listener: Listener) { listeners.push(listener); return () => {}; } },
+  const deps = {
+    dataDirectory: path.join(root, 'data'), signal: controller.signal, avisar: (topic: string) => { emitted.push(topic); },
     learning: { getSession: (id: string) => sessions.get(id) ?? null, listSessions: () => [] },
-    registerInstructions(c: { agents: string[]; text: string }) { instructions.push(c); return () => {}; },
     inference: {
       async catalog() { return { slots: { strong: { model: { provider: 'test', id: 'strong' } } } }; },
       async complete(request: { context: { systemPrompt: string } }) {
@@ -51,15 +21,26 @@ async function fixture(t: TestContext) {
         return { stopReason: 'stop', content: [{ type: 'text', text: JSON.stringify(json) }] };
       },
     },
-    registerTools(c: PluginTools) { tools.push(c); return () => {}; },
-  } as unknown as PluginBackendContext;
-  const stop = await activate(ctx);
-  t.after(async () => { await stop(); for (const fn of cleanups.splice(0).reverse()) await fn(); fs.rmSync(root, { recursive: true, force: true }); });
+  } as unknown as Parameters<typeof crearEstudio>[0];
+  return { deps, controller, emitted, sessions };
+}
+
+async function fixture(t: TestContext) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-backend-'));
+  const { deps, controller, emitted, sessions } = dependencias(root);
+  const estudio = crearEstudio(deps);
+  t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
+  /** Lo que el agente le añade a las instrucciones en un turno de ese agente, en orden. */
+  const instrucciones = (agent: Agente, chatId = 'chat-1') => estudio.instruccionesPara({ chatId, agent });
   return {
-    controller, emitted, sessions, instructions,
-    call: (name: string, input?: unknown) => handlers.get(name)!(input),
-    settle: (chatId: string) => listeners.forEach(l => l({ type: 'turn-settled', chatId })),
-    tools: (agent = 'teacher') => tools.flatMap(c => c.create({ chatId: 'chat-1', agent } as never)),
+    controller, emitted, sessions,
+    call: (name: string, input?: unknown) => estudio.operaciones[name]!(input),
+    settle: (chatId: string) => estudio.alTerminarTurno(chatId),
+    tools: (agent: Agente = 'teacher') => estudio.herramientas({ chatId: 'chat-1', agent }),
+    instrucciones,
+    /** Las instrucciones fijas: la del estudio, la del sondeador y la del tutor (la última de cada lista es el informe de la conversación). */
+    study: () => instrucciones('teacher')[0]!, probe: () => instrucciones('prober')[1]!, teach: () => instrucciones('teacher')[1]!,
+    briefing: (c: { chatId: string; agent: Agente }) => instrucciones(c.agent, c.chatId).at(-1)!,
   };
 }
 
@@ -131,21 +112,24 @@ test('a refused tool call reports an error result instead of throwing', async t 
 
 test('instructions and tools go to the prober and teacher only', async t => {
   const f = await fixture(t);
-  assert.deepEqual(f.instructions.map(i => i.agents), [['prober', 'teacher'], ['prober'], ['teacher'], ['prober', 'teacher']]);
-  assert.match(f.instructions[0]!.text, /estudio_estado/);
+  assert.equal(f.instrucciones('prober').length, 3);
+  assert.equal(f.instrucciones('teacher').length, 3);
+  assert.deepEqual(f.instrucciones('practice'), []);
+  assert.deepEqual(f.tools('practice'), []);
+  assert.match(f.study(), /estudio_estado/);
   // The interaction contract: the learner produces, the tutor critiques (design, 6 septies).
-  for (const i of f.instructions.slice(1, 3)) assert.match(i.text, /he recalls → he builds → he explains → you critique/);
-  assert.match(f.instructions[1]!.text, /what he already knows about it, what he believes/);
-  assert.match(f.instructions[2]!.text, /Closing a block[\s\S]*reconstruct the block without scrolling back/);
-  assert.match(f.instructions[0]!.text, /ask him to state it in his own words/);
-  assert.doesNotMatch(f.instructions[0]!.text, /paper/i);
+  for (const text of [f.probe(), f.teach()]) assert.match(text, /he recalls → he builds → he explains → you critique/);
+  assert.match(f.probe(), /what he already knows about it, what he believes/);
+  assert.match(f.teach(), /Closing a block[\s\S]*reconstruct the block without scrolling back/);
+  assert.match(f.study(), /ask him to state it in his own words/);
+  assert.doesNotMatch(f.study(), /paper/i);
 });
 
 // Ticket 07 of the second UX round (story 22): the prober takes every new conversation's first turn (the core builds the teacher only after probe_done),
 // so the framing lives in its prompt alone.
 test('the prober opens a new conversation by asking once what he wants from it and how much time he has', async t => {
   const f = await fixture(t);
-  const probe = f.instructions[1]!.text;
+  const probe = f.probe();
   const framing = /## Framing the conversation[\s\S]*?(?=\n## |$)/.exec(probe)?.[0] ?? '';
   assert.match(framing, /ask_user_question/);
   for (const intent of [/learn something new/, /reconstruct or review/, /resolve a specific doubt/, /apply it to a problem of his own/]) assert.match(framing, intent);
@@ -161,13 +145,13 @@ test('the prober opens a new conversation by asking once what he wants from it a
   assert.match(framing, /specific doubt[^\n]*no time question/);
   // His answer goes where the teacher reads it: probe_done's summary.
   assert.match(framing, /probe_done[^\n]*summary/);
-  assert.doesNotMatch(f.instructions[2]!.text, /Framing the conversation/);
+  assert.doesNotMatch(f.teach(), /Framing the conversation/);
 });
 
 // Presentación del tutor (23-nov-2026, punto 3): a free conversation opens as brief chat; «Empezar» or his own words start it.
 test('a free conversation chats briefly until he asks to start, then frames it', async t => {
   const f = await fixture(t);
-  const probe = f.instructions[1]!.text;
+  const probe = f.probe();
   const chat = /## Chat before starting[\s\S]*?(?=\n## |$)/.exec(probe)?.[0] ?? '';
   assert.match(chat, /without a unit, a passage of the reader or a retrieval attempt/);
   assert.match(chat, /briefly/);
@@ -175,21 +159,21 @@ test('a free conversation chats briefly until he asks to start, then frames it',
   assert.match(chat, /«Empezar»[^\n]*in his own words/);
   assert.match(chat, /opened with a context skips this chat/);
   assert.ok(probe.indexOf('## Chat before starting') < probe.indexOf('## Framing the conversation'));
-  assert.doesNotMatch(f.instructions[2]!.text, /Chat before starting/);
+  assert.doesNotMatch(f.teach(), /Chat before starting/);
 });
 
-// Punto 4: Ajustes › Estudio shows what the plugin gives the tutor; the catalog follows the registrations.
+// Punto 4: Ajustes › Estudio shows what Estudio gives the tutor; the catalog follows the real tools.
 test('aporta lists every instruction it registers and a Spanish line for every tool it gives', async t => {
   const f = await fixture(t);
   const aporta = await f.call('aporta') as { instrucciones: { agentes: string[] }[]; herramientas: { nombre: string; descripcion: string }[] };
-  assert.deepEqual(aporta.instrucciones.map(i => i.agentes), f.instructions.map(i => i.agents));
+  assert.deepEqual(aporta.instrucciones.map(i => i.agentes), [['prober', 'teacher'], ['prober'], ['teacher'], ['prober', 'teacher']]);
   assert.deepEqual(aporta.herramientas.map(h => h.nombre), f.tools().map(tool => tool.name));
   for (const h of aporta.herramientas) assert.doesNotMatch(h.descripcion, /\b(the|learner)\b/i, h.nombre);
 });
 
 test('the briefing is composed on a conversation\'s first turn and stays the same for the rest of it', async t => {
   const f = await fixture(t);
-  const briefing = f.instructions[3]!.text as unknown as (c: { chatId: string; agent: string }) => string;
+  const briefing = f.briefing;
   const first = briefing({ chatId: 'chat-9', agent: 'teacher' });
   assert.match(first, /No study plan yet/);
   f.call('crear-plan', { goal: 'Entender GDN' });
@@ -199,7 +183,7 @@ test('the briefing is composed on a conversation\'s first turn and stays the sam
 
 test('the route reports the stage of a new unit, and the focus operations are gone', async t => {
   const f = await fixture(t);
-  const briefing = f.instructions[3]!.text as unknown as (c: { chatId: string; agent: string }) => string;
+  const briefing = f.briefing;
   const created = f.call('crear-unidad', { title: 'Regla de la cadena', capability: 'Derivar composiciones' }) as { id: string; status: string };
   assert.equal(created.status, 'activa');
   const route = await f.call('ruta') as { unitId: string; stage: { kind: string } }[];
@@ -210,23 +194,21 @@ test('the route reports the stage of a new unit, and the focus operations are go
   assert.doesNotMatch(briefing({ chatId: 'chat-20', agent: 'teacher' }), /work on the unit/);
 });
 
-test('after deactivation every operation refuses', async t => {
+test('after being stopped every operation refuses', async t => {
   const f = await fixture(t);
   f.controller.abort();
   assert.throws(() => f.call('estado'), /Estudio está desactivado/);
   assert.throws(() => f.call('crear-plan', { goal: 'X' }), /Estudio está desactivado/);
 });
 
-test('an aborted activation fails and a later activation over the same data works', async t => {
+test('an aborted start fails and a later start over the same data works', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-backend-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const first = context(root);
+  const first = dependencias(root);
   first.controller.abort();
-  await assert.rejects(activate(first.ctx), /desactivó/);
-  await first.teardown();
-  const second = context(root);
-  const stop = await activate(second.ctx);
-  await second.teardown(stop);
+  assert.throws(() => crearEstudio(first.deps), /desactivó/);
+  const second = crearEstudio(dependencias(root).deps);
+  second.detener();
 });
 
 test('a unit can only be linked to a document that has been incorporated', async t => {

@@ -15,7 +15,7 @@ export function readCoreCatalog(root) {
 	const filename = path.join(root, "core-plugins.json");
 	if (!fs.lstatSync(filename).isFile() || fs.lstatSync(filename).isSymbolicLink()) throw new Error("Unsafe Core plugin catalog");
 	const ids = JSON.parse(fs.readFileSync(filename, "utf8"));
-	if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== "string" || !PLUGIN_ID_PATTERN.test(id)) || new Set(ids).size !== ids.length) throw new Error("Invalid Core plugin catalog");
+	if (!Array.isArray(ids) || ids.some(id => typeof id !== "string" || !PLUGIN_ID_PATTERN.test(id)) || new Set(ids).size !== ids.length) throw new Error("Invalid Core plugin catalog");
 	return ids;
 }
 function safeTree(root) {
@@ -64,7 +64,7 @@ function runNpm(args, cwd) {
 }
 export function buildCorePlugins(root, { run = runNpm } = {}) {
 	const ids = readCoreCatalog(root), source = path.join(root, "plugins"), out = path.join(root, "core-plugins");
-	directory(source);
+	if (ids.length) directory(source); // sin paquetes, no hace falta la carpeta de fuentes
 	if (exists(out)) safeTree(out); // Never clean away accidentally misplaced data or linked files.
 	const staged = fs.mkdtempSync(path.join(root, ".core-plugins-build-"));
 	const previous = path.join(root, `.core-plugins-backup-${randomUUID()}`);

@@ -34,6 +34,7 @@ import { collectToolCallIds } from "./pi/call-ids.ts";
 import { providerEventNote } from "../agent/provider-events.ts";
 import { effectiveSettings, stores } from "./stores.ts";
 import { getPluginAgentContributions, getPluginHost } from "./plugins.ts";
+import { estudio } from "./estudio.ts";
 import { preparePluginQuestionSubmission, reconcilePluginQuestionCompatibility, type QuestionTypeResolver } from "./plugin-questions.ts";
 import { searchAvailable, searchProvider } from "./search.ts";
 import { prepareSubmissionImages, prepareSubmissionImageChannels, prepareProblemSubmissionImageChannels, submissionImagePolicyKey } from "./submission-images.ts";
@@ -428,8 +429,12 @@ export async function handleChatInput(
 		},
 		chatId,
 	);
+	let estudioDelTurno: ReturnType<typeof estudio> | undefined;
 	let pluginContributions: AgentBuildOptions["pluginContributions"];
 	if (!buildAgent) {
+		// Si Estudio no arranca, la lección nativa sigue funcionando sin sus herramientas.
+		try { estudioDelTurno = estudio(); }
+		catch (error) { console.error("[estudio] Unavailable for this turn:", error); }
 		try { pluginContributions = await getPluginAgentContributions(); }
 		catch (error) {
 			// Plugin startup failures must not make the native lesson unusable.
@@ -674,6 +679,7 @@ export async function handleChatInput(
 	});
 	let pendingSideBudgetError: Error | undefined;
 	const agentOpts: AgentBuildOptions = {
+		...(estudioDelTurno ? { estudio: estudioDelTurno } : {}),
 		pluginContributions,
 		engine,
 		callPurpose,

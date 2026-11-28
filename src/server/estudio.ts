@@ -1,5 +1,45 @@
-import { estudioActivo } from "../estudio/registro.ts";
-import { initializePlugins } from "./plugins.ts";
+import * as path from "node:path";
+import { PATHS } from "../../config.ts";
+import { emit, subscribe } from "../core/events.ts";
+import { crearEstudio, type Estudio } from "../estudio/estudio.ts";
+import { compactionInFlight } from "./compaction.ts";
+import { createPluginInference } from "./plugin-inference.ts";
+import { stores } from "./stores.ts";
+import { isTurnRunning } from "./turn-liveness.ts";
+
+/** Datos de Estudio. Conservan el nombre de cuando era un plugin; se mueven en el ticket siguiente. */
+const DATA_DIRECTORY = path.join(/* turbopackIgnore: true */ PATHS.data, "core-plugin-data", "estudio");
+
+/** Estudio es estado vivo (caché de búsqueda, resúmenes pendientes): una sola instancia por proceso. Va en
+ * `globalThis` como el resto del estado del servidor, porque Next compila cada ruta con su propia copia del módulo. */
+interface EstudioGlobal { __lhEstudio?: Estudio }
+
+/** La instancia de Estudio, creada la primera vez. Si falla al crearse no se recuerda el fallo: el siguiente uso reintenta. */
+export function estudio(): Estudio {
+	const global = globalThis as typeof globalThis & EstudioGlobal;
+	if (global.__lhEstudio) return global.__lhEstudio;
+	// Estudio no se apaga mientras el servidor vive.
+	const signal = new AbortController().signal;
+	const instance = crearEstudio({
+		dataDirectory: DATA_DIRECTORY, signal,
+		inference: createPluginInference({ signal, dataDirectory: DATA_DIRECTORY }).inference,
+		learning: {
+			listSessions: () => stores.chatStore.listChats().map((s) => ({ ...s, busy: isTurnRunning(s.id), compacting: compactionInFlight(s.id) })),
+			getSession(id) {
+				if (typeof id !== "string" || !/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("Invalid learning session id");
+				return stores.chatStore.getChat(id);
+			},
+		},
+		avisar: (topic) => emit("plugin-message", { pluginId: "estudio", topic }),
+	});
+	// Lo que el núcleo anuncia por el bus de eventos: cambios en la lista de conversaciones y turnos terminados.
+	subscribe((event) => {
+		if (event.type === "chats-changed") instance.alCambiarChats();
+		else if (event.type === "turn-settled") instance.alTerminarTurno(event.chatId);
+	});
+	global.__lhEstudio = instance;
+	return instance;
+}
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -10,11 +50,10 @@ export async function llamarEstudio(request: Request): Promise<Response> {
 	if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Expected a JSON object" }, 400);
 	const { operation, input } = body as { operation?: unknown; input?: unknown };
 	if (typeof operation !== "string" || !operation.trim()) return json({ error: "operation must be a nonempty string" }, 400);
-	// Hasta el ticket 03 el host de plugins carga Estudio y publica su instancia; esperar a que arranque.
-	await initializePlugins();
-	const estudio = estudioActivo();
-	if (!estudio) return json({ error: "Estudio no está activo" }, 409);
-	if (!Object.hasOwn(estudio.operaciones, operation)) return json({ error: `Unknown Estudio operation: ${operation}` }, 404);
-	try { return json({ result: (await estudio.operaciones[operation]!(input)) ?? null }); }
+	try {
+		const { operaciones } = estudio();
+		if (!Object.hasOwn(operaciones, operation)) return json({ error: `Unknown Estudio operation: ${operation}` }, 404);
+		return json({ result: (await operaciones[operation]!(input)) ?? null });
+	}
 	catch (error) { return json({ error: error instanceof Error ? error.message : "Estudio request failed" }, 500); }
 }

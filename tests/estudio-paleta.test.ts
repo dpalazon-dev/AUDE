@@ -8,8 +8,7 @@ import { test, type TestContext } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PluginBackendContext } from '../src/core/plugins.ts';
-import { activate } from '../plugins/estudio/src/backend.ts';
+import { crearEstudio } from '../src/estudio/estudio.ts';
 import { createKbSearch } from '../src/estudio/kb/corpus.ts';
 import { createPaleta, type BusquedaPaleta } from '../src/estudio/paleta.ts';
 import type { StoredRecord } from '../src/estudio/kb/repo.ts';
@@ -103,29 +102,24 @@ test('limitada a conversaciones (⌘⇧F), solo devuelve conversaciones; sin con
   assert.throws(() => buscar({ consulta: 'x', otra: 1 }, 'a'), /not allowed/);
 });
 
-test('la operación paleta del plugin busca notas y conversaciones del espacio activo', async t => {
+test('la operación paleta de Estudio busca notas y conversaciones del espacio activo', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-paleta-op-'));
   const kbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-paleta-kb-'));
   const previo = process.env.ESTUDIO_KB_DIR;
   process.env.ESTUDIO_KB_DIR = kbDir;
-  const handlers = new Map<string, (input: unknown) => unknown>();
   const chats = [{ id: 'chat-grafos', title: 'Dijkstra paso a paso', createdAt: AT, updatedAt: AT, kind: 'teach', messageCount: 2, busy: false }];
-  const ctx = {
-    dataDirectory: path.join(root, 'data'), signal: new AbortController().signal, cleanup() {},
-    handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => handlers.delete(name); },
-    events: { emit() {}, on() { return () => {}; } },
+  const estudio = crearEstudio({
+    dataDirectory: path.join(root, 'data'), signal: new AbortController().signal, avisar() {},
     learning: { getSession: (id: string) => (id === 'chat-grafos' ? { ...chats[0], messages: [] } : null), listSessions: () => chats },
-    registerInstructions() { return () => {}; }, registerTools() { return () => {}; },
     inference: { async catalog() { return { slots: {} }; }, async complete() { throw new Error('sin modelo'); } },
-  } as unknown as PluginBackendContext;
-  const stop = await activate(ctx);
-  t.after(async () => {
-    await stop();
+  } as unknown as Parameters<typeof crearEstudio>[0]);
+  t.after(() => {
+    estudio.detener();
     if (previo === undefined) delete process.env.ESTUDIO_KB_DIR; else process.env.ESTUDIO_KB_DIR = previo;
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(kbDir, { recursive: true, force: true });
   });
-  const call = async <T>(name: string, input?: unknown) => await handlers.get(name)!(input) as T;
+  const call = async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
 
   const grafos = await call<{ id: string }>('crear-espacio', { name: 'Grafos' });
   const otro = await call<{ id: string }>('crear-espacio', { name: 'Otro' });

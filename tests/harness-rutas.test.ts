@@ -1,8 +1,7 @@
 /**
  * Harness conversacional (diseño aprobado por David el 23-nov-2026): fijar,
  * archivar y bifurcar por las rutas del núcleo, bajo un LH_DATA_DIR aislado y
- * con el backend real de Estudio tras el anfitrión de plugins (mismo montaje
- * que tests/study-context.test.ts).
+ * con la composición real de Estudio (mismo montaje que tests/study-context.test.ts).
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -14,47 +13,20 @@ const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-harness-rutas-"));
 process.env.LH_DATA_DIR = TMP_DATA;
 
 const { chatStore } = await import("../src/store/chats.ts");
-const { activate } = await import("../plugins/estudio/src/backend.ts");
+const { estudio: crearInstancia } = await import("../src/server/estudio.ts");
 import type { LhMessage } from "../src/core/native-messages.ts";
 
-const handlers = new Map<string, (input: unknown) => unknown>();
-const learning = {
-	getSession: (id: string) => {
-		const c = chatStore.getChat(id);
-		return c ? { id: c.id, title: c.title, createdAt: c.createdAt, updatedAt: c.updatedAt, messages: c.messages } : null;
-	},
-	listSessions: () => chatStore.listChats().map((c) => ({ id: c.id, title: c.title, createdAt: c.createdAt, updatedAt: c.updatedAt, kind: c.kind, messageCount: c.messageCount, busy: false })),
-};
-const stop = await activate({
-	dataDirectory: path.join(TMP_DATA, "estudio"), signal: new AbortController().signal,
-	handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => handlers.delete(name); },
-	events: { emit() {}, on() { return () => {}; } },
-	learning,
-	registerInstructions() { return () => {}; },
-	registerTools() { return () => {}; },
-	inference: { async catalog() { return { slots: {} }; }, async complete() { throw new Error("sin modelo en estas pruebas"); } },
-} as never);
-(globalThis as { __lhPlugins?: unknown }).__lhPlugins = {
-	host: {
-		async call(id: string, operation: string, input: unknown) {
-			if (id !== "estudio" || !handlers.has(operation)) throw Object.assign(new Error(`Unknown plugin operation: ${operation}`), { name: "PluginHostError", status: 404 });
-			return handlers.get(operation)!(input);
-		},
-	},
-	ready: Promise.resolve(),
-};
+const instancia = crearInstancia();
 
 const crearRuta = await import("../app/api/chats/route.ts");
 const registroRuta = await import("../app/api/chats/[id]/route.ts");
 const bifurcarRuta = await import("../app/api/chats/[id]/fork/route.ts");
 
 after(async () => {
-	await stop();
-	delete (globalThis as { __lhPlugins?: unknown }).__lhPlugins;
 	fs.rmSync(TMP_DATA, { recursive: true, force: true });
 });
 
-const estudio = async <T>(operation: string, input?: unknown) => (await handlers.get(operation)!(input)) as T;
+const estudio = async <T>(operation: string, input?: unknown) => (await instancia.operaciones[operation]!(input)) as T;
 const json = (body: unknown) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 const msg = (id: string, role: string) => ({ id, role, content: role === "assistant" ? [{ type: "text", text: id }] : id, timestamp: 0 }) as unknown as LhMessage;

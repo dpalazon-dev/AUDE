@@ -4,7 +4,7 @@
 // mismos ajustes de modelo y la marca `forkedFrom`; Estudio la registra en el
 // mismo espacio y unidad que el original. Cuerpo: { messageId }.
 import { corteParaBifurcar } from "@/src/core";
-import { getChat, getPluginHost, isTurnRunning, stores } from "@/src/server";
+import { estudio, getChat, isTurnRunning, stores } from "@/src/server";
 
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
 	const { id } = await ctx.params;
@@ -22,8 +22,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
 	}
 	const rama = stores.chatStore.forkChat(id, corte.mensajes, body.messageId);
 	try {
-		const host = await getPluginHost();
-		await host.call("estudio", "rama-conversacion", { chatId: rama.id, origenId: id });
+		await estudio().operaciones["rama-conversacion"]!({ chatId: rama.id, origenId: id });
 	} catch {
 		// Sin Estudio la rama sigue siendo una conversación válida, fuera de cualquier espacio.
 	}

@@ -27,7 +27,7 @@ const CHAT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 export interface SessionDeps {
   store: StudyStore;
-  learning: PluginLearningData;
+  learning: Pick<PluginLearningData, 'listSessions' | 'getSession'>;
   inference: PluginInference;
   today: (filter: AreaFilter) => Today;
   /** The active space, or null for «Todos»: the briefing is scoped to it and the conversation keeps it. */

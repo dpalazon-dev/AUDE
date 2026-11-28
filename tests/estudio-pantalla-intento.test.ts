@@ -10,23 +10,17 @@ import { test, type TestContext } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PluginBackendContext } from '../src/core/plugins.ts';
-import { activate } from '../plugins/estudio/src/backend.ts';
+import { crearEstudio } from '../src/estudio/estudio.ts';
 
 const TAREA = { prompt: 'Explica por qué Dijkstra no admite pesos negativos.', cues: ['c1', 'c2', 'c3', 'c4', 'c5'], reference: 'Porque fija distancias definitivas.', rubric: ['Distancias definitivas'] };
 
 async function fixture(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-intento-'));
   const controller = new AbortController();
-  const handlers = new Map<string, (input: unknown) => unknown>();
-  const ctx = {
-    dataDirectory: path.join(root, 'data'), signal: controller.signal,
-    cleanup() {},
-    handle(name: string, handler: (input: unknown) => unknown) { handlers.set(name, handler); return () => handlers.delete(name); },
-    events: { emit() {}, on() { return () => {}; } },
+  const dataDirectory = path.join(root, 'data');
+  const estudio = crearEstudio({
+    dataDirectory, signal: controller.signal, avisar() {},
     learning: { getSession: () => null, listSessions: () => [] },
-    registerInstructions() { return () => {}; },
-    registerTools() { return () => {}; },
     inference: {
       async catalog() { return { slots: { strong: { model: { provider: 'test', id: 'strong' } } } }; },
       async complete(request: { context: { systemPrompt: string } }) {
@@ -34,10 +28,9 @@ async function fixture(t: TestContext) {
         return { stopReason: 'stop', content: [{ type: 'text', text: JSON.stringify(json) }] };
       },
     },
-  } as unknown as PluginBackendContext;
-  const stop = await activate(ctx);
-  t.after(async () => { await stop(); fs.rmSync(root, { recursive: true, force: true }); });
-  return async <T>(name: string, input?: unknown) => await handlers.get(name)!(input) as T;
+  } as unknown as Parameters<typeof crearEstudio>[0]);
+  t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
+  return async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
 }
 
 interface Publico { attempt: { id: string; unitId: string; status: string; answer: string; confidence: number }; prompt: string; reference: string | null; rubric: string[] | null; titulo?: string }
