@@ -130,7 +130,7 @@ describe("BarraLateralEstudio", () => {
 
 	it("la actividad en segundo plano solo aparece mientras hay procesos, encima de Ajustes, y se oculta con la barra plegada", () => {
 		assert.doesNotMatch(barra(), /data-testid="activity-section"/);
-		const feed = { jobs: [], pluginWorkers: [], extractions: [{ id: "x1", chatId: "c1", title: "Qué es un grafo", phase: "extracting", startedAt: Date.now() - 5000 }] };
+		const feed = { jobs: [], extractions: [{ id: "x1", chatId: "c1", title: "Qué es un grafo", phase: "extracting", startedAt: Date.now() - 5000 }] };
 		const html = barra({ actividad: feed });
 		const actividad = html.indexOf('data-testid="activity-section"');
 		assert.ok(actividad > html.indexOf('data-testid="progreso"') && actividad < html.indexOf('data-testid="settings-entry"'), "entre la navegación y Ajustes");
@@ -142,7 +142,7 @@ describe("BarraLateralEstudio", () => {
 	it("la actividad se llena con los procesos en marcha", () => {
 		const html = renderToStaticMarkup(
 			<ActivitySection feed={{
-				jobs: [], pluginWorkers: [],
+				jobs: [],
 				extractions: [{ id: "x1", chatId: "c1", title: "Qué es un grafo", phase: "extracting", startedAt: Date.now() - 5000 }],
 			}} />,
 		);

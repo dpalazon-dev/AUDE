@@ -124,22 +124,12 @@ try {
         $step = 'Comprobar las dependencias'
         $manifest = Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json
         if (-not $manifest.scripts.'desktop:dist:win') { throw 'Este commit no incluye desktop:dist:win.' }
-        $plugins = @(Get-ChildItem -LiteralPath plugins -Directory | Where-Object {
-            Test-Path -LiteralPath (Join-Path $_.FullName 'package.json')
-        } | Sort-Object Name)
-        $lockfiles = @('package-lock.json') + @($plugins | ForEach-Object {
-            Join-Path $_.FullName 'package-lock.json'
-        })
-        $signature = (@($lockfiles | ForEach-Object { (Get-FileHash -LiteralPath $_).Hash }) -join ' ')
+        $signature = (Get-FileHash -LiteralPath 'package-lock.json').Hash
         $stamp = Join-Path $build 'node_modules\.harnessacademico-locks'
         $existing = if (Test-Path -LiteralPath $stamp) { (Get-Content -LiteralPath $stamp -Raw).Trim() }
-        $missing = @($plugins | Where-Object {
-            -not (Test-Path -LiteralPath (Join-Path $_.FullName 'node_modules'))
-        }).Count -gt 0
-        if ($signature -ne $existing -or $missing -or -not (Test-Path -LiteralPath 'node_modules\electron\package.json')) {
-            $step = 'Instalar las dependencias fijadas en los lockfiles'
+        if ($signature -ne $existing -or -not (Test-Path -LiteralPath 'node_modules\electron\package.json')) {
+            $step = 'Instalar las dependencias fijadas en el lockfile'
             Invoke-Npm ci
-            Invoke-Npm run plugins:setup
             Set-Content -LiteralPath $stamp -Value $signature -Encoding ascii
         }
 

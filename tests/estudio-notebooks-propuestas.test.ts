@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
-import type { PluginInference } from '../src/core/plugins.ts';
+import type { Inferencia } from '../src/estudio/entorno.ts';
 import { createDocumentService, documentConfig } from '../src/estudio/documents/incorporar.ts';
 import { createKbService } from '../src/estudio/kb/service.ts';
 import { leerPorDecidir } from '../src/estudio/inicio.ts';
@@ -55,7 +55,7 @@ async function fixture(t: TestContext, respuesta = `¿Difícil respecto a qué?\
       llamadas.push({ system: r.context.systemPrompt, user: r.context.messages.map(m => m.content).join('\n') });
       return { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: texto }], usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } };
     },
-  } as unknown as PluginInference;
+  } as unknown as Inferencia;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-prop-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const cuadernos = createNotebookService(store, { now: () => NOW, newId: ids });

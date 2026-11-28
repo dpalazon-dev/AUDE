@@ -4,7 +4,7 @@
  * actual, los repasos hechos a tiempo (reconstruidos rehaciendo la traza del
  * regulador), los intentos valorados por semana con su tendencia y la actividad
  * diaria de 365 días. Día estudiado es el de la agenda. Se llama por nombre con el
- * plugin activado, como la agenda.
+ * Estudio activado, como la agenda.
  */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';

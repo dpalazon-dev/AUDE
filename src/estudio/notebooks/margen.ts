@@ -1,5 +1,4 @@
-import type { PluginInference } from '../../core/plugins.ts';
-import type { PluginModelSpec } from '../../core/plugin-agents.ts';
+import type { Inferencia, ModeloSpec } from '../entorno.ts';
 import type { SearchResult } from '../kb/search.ts';
 import { firstJsonObject, strongModel } from '../practice/model.ts';
 import { cheapModel } from '../sessions/summary.ts';
@@ -25,11 +24,11 @@ const MAX_PROPOSALS_RAW = 4000;
 const CONTEXT = 32;
 
 export interface MargenOptions {
-  inference: PluginInference;
+  inference: Inferencia;
   signal: AbortSignal;
   now: () => string;
   newId: () => string;
-  /** The study search of the plugin, over the knowledge base, the sources, past conversations and notebooks. */
+  /** The study search of Estudio, over the knowledge base, the sources, past conversations and notebooks. */
   buscar: (consulta: string) => SearchResult;
   /** What the tutor spends when it comments on its own (ticket 12e): the daily limit and the measurement. */
   libro: Libro;
@@ -162,7 +161,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
   }
 
   /** One call to a model: the terminal message, which can be an error (the caller decides what that means). */
-  function completar(model: PluginModelSpec, purpose: 'user' | 'background', system: string, user: string) {
+  function completar(model: ModeloSpec, purpose: 'user' | 'background', system: string, user: string) {
     return inference.complete({
       model, purpose, signal,
       context: { systemPrompt: system, messages: [{ role: 'user', content: user, timestamp: Date.now() }] },

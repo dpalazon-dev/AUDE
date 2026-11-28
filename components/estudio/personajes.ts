@@ -1,6 +1,6 @@
 /**
  * Los personajes del tutor vistos desde el armazón (ticket 12g): lo que devuelven las operaciones `personajes`,
- * `guardar-personaje`, `borrar-personaje` y `persona-cuaderno` del plugin Estudio, y las reglas de a quién se firma cada
+ * `guardar-personaje`, `borrar-personaje` y `persona-cuaderno` del Estudio, y las reglas de a quién se firma cada
  * comentario y con qué tinta. Sin pantalla: la cabecera, la barra y el margen leen de aquí.
  */
 import type { Comentario, Cuaderno, Tinta } from "./cuadernos";

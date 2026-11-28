@@ -4,7 +4,7 @@
  * (8 s de pausa, tres abiertos sin atender) son parámetros, porque se ajustan tras medir el uso.
  *
  * Lo que garantiza, y lo que no: aquí se decide *cuándo*. Lo que protege el gasto (el tope diario, una sola llamada por
- * cuaderno, los tres fallos seguidos) lo impone además el plugin, así que un fallo de esta regla no puede desbocarlo.
+ * cuaderno, los tres fallos seguidos) lo impone además Estudio, así que un fallo de esta regla no puede desbocarlo.
  */
 import type { BloqueCuaderno, Comentario, ModoCuaderno } from "./cuadernos";
 import { deducirNota, textoDeNota, type Nota } from "./pagina";

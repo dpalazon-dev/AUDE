@@ -6,7 +6,7 @@ import { INKS, type Ink } from './types.ts';
 import { nombreEstudiante } from '../identidad.ts';
 
 /* Los personajes del tutor (ticket 12g): cada uno es un criterio distinto sobre la misma frase. Cuatro vienen hechos; David
- * crea los suyos con un nombre y una descripción en sus palabras. Se guardan en un archivo del plugin, no en el cuaderno, y
+ * crea los suyos con un nombre y una descripción en sus palabras. Se guardan en un archivo de Estudio, no en el cuaderno, y
  * valen para todos. Lo que un personaje escribe en un cuaderno lleva su id y su nombre (la firma), así que borrar el
  * personaje no borra sus comentarios. */
 
@@ -26,7 +26,7 @@ export const MAX_PERSONAJES = 12, MAX_NOMBRE = 40, MAX_DESCRIPCION = 400;
 /** La tinta de un personaje propio al que David no eligió ninguna: la neutra, que se lee en cualquier tema. */
 export const TINTA_NEUTRA: Ink = 'texto';
 
-/** Lo que cada predefinido pide al modelo. Va en inglés como todo prompt del plugin. Cada uno está escrito para valer también
+/** Lo que cada predefinido pide al modelo. Va en inglés como todo prompt de Estudio. Cada uno está escrito para valer también
  * cuando el tutor comenta por su cuenta, que solo pregunta y señala: pide, no explica. */
 const INSTRUCCION: Record<string, string> = {
   profesor: 'You are the Teacher. You look for the why and the mechanism behind what he wrote: the reason that is missing, the step between cause and effect that he skipped. You ask for them, or you point to where they are missing.',

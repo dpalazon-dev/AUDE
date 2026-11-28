@@ -62,7 +62,7 @@ function rango(input: unknown): { desde: string; hasta: string } {
 }
 
 /** Los instantes de los mensajes de David en una conversación, leídos una vez por versión (`updatedAt`): la agenda se
- * relee con cada aviso del plugin y no debe abrir cada vez todas las transcripciones. */
+ * relee con cada aviso de Estudio y no debe abrir cada vez todas las transcripciones. */
 type MensajesDeDavid = (sesion: { id: string; updatedAt: string }) => string[];
 
 function mensajesDeDavid(sesion: FuentesAgenda['sesion']): MensajesDeDavid {

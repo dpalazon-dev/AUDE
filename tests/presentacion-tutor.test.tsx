@@ -42,7 +42,7 @@ describe("la charla antes de empezar", () => {
 		for (const tipo of ["tool-ask_user_question", "tool-quiz", "tool-explain", "tool-probe_done"]) {
 			assert.equal(charlaEnCurso([usuario("enséñame derivadas"), tutor(tipo)]), false, tipo);
 		}
-		assert.equal(charlaEnCurso([usuario("x"), { role: "assistant", parts: [{ type: "tool-plugin", pluginQuestion: {} }] }]), false);
+		assert.equal(charlaEnCurso([usuario("x"), { role: "assistant", parts: [{ type: "tool-quiz" }] }]), false);
 	});
 	it("no aplica a conversaciones con contexto ni a la práctica", () => {
 		assert.equal(charlaEnCurso([{ role: "user", parts: [{ type: "data-study-context" }] }, usuario("hola"), tutor()]), false);

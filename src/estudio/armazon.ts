@@ -11,7 +11,7 @@ import { describirOp } from './study/proposals.ts';
 import type { ConversationView } from './sessions/types.ts';
 import { volcadoDe, type HechoCiclo } from './study/hechos.ts';
 
-/** Lo que el armazón de estudio lee del plugin: el plan del espacio para la barra lateral y la unidad para su
+/** Lo que el armazón de estudio lee de Estudio: el plan del espacio para la barra lateral y la unidad para su
  * página (spec del armazón, ADR 0002). El ciclo se deriva, sin modelo, de los hechos del ciclo (ADR 0004) y de la
  * evidencia de práctica; nada se guarda aquí. */
 

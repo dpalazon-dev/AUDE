@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { PluginInference, PluginInstructions, PluginLearningData, PluginToolContext, PluginTools } from '../core/plugins.ts';
+import type { Inferencia, Instrucciones, Aprendizaje, ContextoHerramientas, Herramientas } from './entorno.ts';
 import { aportacion } from './aporta.ts';
 import { PROBE_INSTRUCTIONS, STUDY_INSTRUCTIONS, TEACH_INSTRUCTIONS } from './instructions.ts';
 import { createOperations } from './operations.ts';
@@ -48,9 +48,9 @@ export interface EstudioDeps {
   dataDirectory: string;
   /** Se aborta cuando Estudio deja de estar activo. */
   signal: AbortSignal;
-  inference: PluginInference;
+  inference: Inferencia;
   /** Las conversaciones del núcleo: Estudio solo las lee. */
-  learning: Pick<PluginLearningData, 'listSessions' | 'getSession'>;
+  learning: Pick<Aprendizaje, 'listSessions' | 'getSession'>;
   /** Avisa a las pantallas abiertas de que algo cambió. */
   avisar(tema: string): void;
 }
@@ -59,9 +59,9 @@ export interface Estudio {
   /** Las operaciones de la interfaz (`/api/estudio`), por nombre. */
   operaciones: Record<string, Operacion>;
   /** Lo que Estudio añade a las instrucciones del agente en este turno (vacío si no es el sondeador ni el tutor). */
-  instruccionesPara(context: PluginToolContext): string[];
+  instruccionesPara(context: ContextoHerramientas): string[];
   /** Herramientas del sondeador y del tutor para un turno (ninguna para otros agentes). */
-  herramientas(context: PluginToolContext): ReturnType<PluginTools['create']>;
+  herramientas(context: ContextoHerramientas): ReturnType<Herramientas['create']>;
   /** La lista de conversaciones cambió (se creó, renombró, borró…). */
   alCambiarChats(): void;
   /** Terminó un turno de la conversación. */
@@ -144,7 +144,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     });
   };
 
-  const herramientas = (context: PluginToolContext) => createStudyTools(ops, context, assertActive, kb, searchInput, () => areas.forChat(context.chatId), {
+  const herramientas = (context: ContextoHerramientas) => createStudyTools(ops, context, assertActive, kb, searchInput, () => areas.forChat(context.chatId), {
     registrar: (unitId, chatId) => ciclo.registrarCierreBloque({ unitId }, chatId),
     unidad: () => study.getConversation(context.chatId)?.unitId ?? null,
   });
@@ -285,11 +285,11 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     }),
     'conversaciones': () => { assertActive(); return filasConversaciones(sessions.list(filter()), study, () => ops.plans(null)); },
     'resumir-conversacion': writeAsync(input => sessions.summarizeNow(id(fields(input, ['chatId'], 'input').chatId, 'input.chatId'))),
-    // Ajustes › Estudio: lo que el plugin aporta al tutor, en español (aporta.ts).
+    // Ajustes › Estudio: lo que Estudio aporta al tutor, en español (aporta.ts).
     'aporta': () => aportacion(herramientas({ chatId: '', agent: 'teacher' })),
   };
 
-  const instrucciones: PluginInstructions[] = [
+  const instrucciones: Instrucciones[] = [
     { agents: ['prober', 'teacher'], text: STUDY_INSTRUCTIONS },
     { agents: ['prober'], text: PROBE_INSTRUCTIONS },
     { agents: ['teacher'], text: TEACH_INSTRUCTIONS },

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
-import type { PluginInference } from '../src/core/plugins.ts';
+import type { Inferencia } from '../src/estudio/entorno.ts';
 import { createNotebookService } from '../src/estudio/notebooks/service.ts';
 import { createMargen } from '../src/estudio/notebooks/margen.ts';
 import { createPersonajes, lineasDePersona } from '../src/estudio/notebooks/personajes.ts';
@@ -42,7 +42,7 @@ function fixture(t: TestContext, { fuerte = true, respuesta = 'Pregunta tutor: Â
       if (parada === 'error') return { role: 'assistant', stopReason: 'error', errorMessage: 'caÃ­do', content: [] };
       return { role: 'assistant', stopReason: parada, content: [{ type: 'text', text: texto }] };
     },
-  } as unknown as PluginInference;
+  } as unknown as Inferencia;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-libro-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const personajes = createPersonajes(dir);

@@ -52,7 +52,7 @@ SOFTWARE.
 - Commit consultado: `60fb3bdfddb30b7740c7ce3bd9b28d908f2af6db` (versión 1.7.2)
 - Licencia: Apache-2.0
 
-DeepTutor sirvió de referencia para reglas de evaluación y para la organización de la interfaz. No se ha copiado ni adaptado código, texto ni recursos gráficos suyos, por lo que su licencia no impone obligaciones sobre este plugin. Comprobado el 14 de noviembre de 2026 comparando las líneas del fork con su código fuente.
+DeepTutor sirvió de referencia para reglas de evaluación y para la organización de la interfaz. No se ha copiado ni adaptado código, texto ni recursos gráficos suyos, por lo que su licencia no impone obligaciones sobre este módulo. Comprobado el 14 de noviembre de 2026 comparando las líneas del fork con su código fuente.
 
 ## js-yaml 4.3.2
 

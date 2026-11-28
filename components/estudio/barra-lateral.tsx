@@ -16,7 +16,7 @@
  * de su borde derecho, que también cambia el ancho (asa-barra.tsx), o con su botón junto a la campana.
  *
  * `BarraLateralEstudio` es pura (datos dentro, marcado fuera) para que el render estático la fije; `BarraLateral` la
- * conecta con el plugin y el router.
+ * conecta con Estudio y el router.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -529,7 +529,7 @@ export function ProveedorBarraLateral({ open, onToggle, children }: { open: bool
 	);
 }
 
-/** La barra conectada: lee espacios y planes del plugin y se refresca con los avisos del servidor; lo pendiente de
+/** La barra conectada: lee espacios y planes de Estudio y se refresca con los avisos del servidor; lo pendiente de
  * decidir y su panel, con `usePorDecidir`; los favoritos, de `useFavoritos`. */
 export function BarraLateral() {
 	const ruta = usePathname();
@@ -575,7 +575,7 @@ export function BarraLateral() {
 	useEffect(() => { void leer(); }, [leer, ruta]);
 	useServerEvent("chats-changed", leerPronto);
 	useServerEvent("turn-settled", leerPronto);
-	useServerEvent("plugin-message", (m) => { if (m.pluginId === "estudio") leerPronto(); });
+	useServerEvent("estudio-changed", () => { leerPronto(); });
 	useServerResync(() => void leer());
 
 	const operar = useCallback(async (operation: string, input: unknown) => {

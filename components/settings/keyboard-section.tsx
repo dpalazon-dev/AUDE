@@ -10,31 +10,36 @@
  * normalizes it, saveOverrides persists. Escape cancels. displayOnly
  * actions (a surface owns those keys — the question dock's row machine)
  * are listed for reading but never rebindable.
- *
- * Plugin actions share this editor/store. Plugin assignments protect core
- * bindings, override competing plugin defaults, and refuse user collisions.
- * Existing core-to-core rebinding behavior is unchanged.
  */
 
 import { useEffect, useRef, useState } from "react";
 import { useOptionalInteractionLayers } from "../interaction-layers";
-import { isInteractionScopeEligible } from "../plugin-input-focus";
+import { isInteractionScopeEligible } from "../interaction-scope";
 import {
 	KEYBOARD_ACTIONS,
 	eventBinding,
 	formatBinding,
-	IS_MAC,
 	loadOverrides,
 	saveOverrides,
 	type KeyAction,
 	type KeymapAction,
 	type KeymapOverrides,
 	type KeyScope,
-	isPluginShortcutBinding,
-	resolvePluginShortcuts,
+	KEYMAP_CHANGED_EVENT,
 } from "@/src/core";
 import { SettingsRow } from "./controls.tsx";
-import { coreShortcutBindings, pluginShortcutScopeLabel, useKeymapRevision, usePluginShortcutRows } from "../plugin-shortcuts";
+
+/** Cambia cada vez que otra pestaña o el propio editor modifica los atajos guardados. */
+function useKeymapRevision() {
+	const [revision, setRevision] = useState(0);
+	useEffect(() => {
+		const changed = () => setRevision(value => value + 1);
+		window.addEventListener(KEYMAP_CHANGED_EVENT, changed);
+		window.addEventListener("storage", changed);
+		return () => { window.removeEventListener(KEYMAP_CHANGED_EVENT, changed); window.removeEventListener("storage", changed); };
+	}, []);
+	return revision;
+}
 
 const SCOPES: { scope: KeyScope; label: string }[] = [
 	{ scope: "global", label: "Global" },
@@ -60,11 +65,9 @@ export function KeyboardSection() {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const [overrides, setOverrides] = useState<KeymapOverrides>({});
 	const [rebinding, setRebinding] = useState<KeymapAction | null>(null);
-	const [rebindError, setRebindError] = useState<string | null>(null);
 	const [nonce, setNonce] = useState(0);
 	const revision = useKeymapRevision();
-	const { candidates, rows: pluginRows } = usePluginShortcutRows();
-	const beginRebind = (id: KeymapAction) => { setRebindError(null); setRebinding(id); };
+	const beginRebind = (id: KeymapAction) => setRebinding(id);
 
 	// localStorage is read post-mount (SSR-safe); `nonce` re-reads after writes.
 	useEffect(() => {
@@ -76,12 +79,11 @@ export function KeyboardSection() {
 		if (!rebinding) return;
 		const onKey = (e: KeyboardEvent) => {
 			if (!isInteractionScopeEligible(rootRef.current, controller)) return;
-			if (rebinding.startsWith("plugin:") && (e.repeat || e.isComposing || e.keyCode === 229)) return;
 			if (e.key === "Escape") controller?.claimEscape(e);
 			e.preventDefault();
 			e.stopPropagation();
 			if (e.key === "Escape") {
-				setRebinding(null); setRebindError(null);
+				setRebinding(null);
 				return;
 			}
 			// Modifier keydowns arrive one by one (⌘ down, then ⇧, then the
@@ -91,19 +93,13 @@ export function KeyboardSection() {
 			const binding = eventBinding(e);
 			if (!binding) return;
 			const next = nextOverrides(loadOverrides(), rebinding, binding);
-			if (rebinding.startsWith("plugin:")) {
-				if (!isPluginShortcutBinding(binding)) { setRebindError(`Usa una combinación con ${IS_MAC ? "⌘" : "Ctrl"} o Alt, o una tecla de función. Esc, Tab e Intro están reservadas.`); return; }
-				const row = resolvePluginShortcuts(candidates, next, coreShortcutBindings(next)).find(row => row.id === rebinding);
-				if (!row || row.status !== "active") { setRebindError(row?.reason ?? "Esta acción del plugin ya no está disponible."); return; }
-			}
-			setRebindError(null);
 			saveOverrides(next);
 			setRebinding(null);
 			setNonce((n) => n + 1);
 		};
 		window.addEventListener("keydown", onKey, true);
 		return () => window.removeEventListener("keydown", onKey, true);
-	}, [rebinding, controller, candidates]);
+	}, [rebinding, controller]);
 
 	function resetOne(id: KeyAction) {
 		saveOverrides(nextOverrides(loadOverrides(), id, null));
@@ -119,7 +115,6 @@ export function KeyboardSection() {
 
 	return (
 		<>
-			{rebindError && rebinding && <p role="alert" className="text-xs text-destructive">{rebindError}</p>}
 			{SCOPES.map(({ scope, label }) => {
 				const actions = KEYBOARD_ACTIONS.filter((a) => a.scope === scope);
 				if (!actions.length) return null;
@@ -178,20 +173,6 @@ export function KeyboardSection() {
 					</div>
 				);
 			})}
-			{[...new Set(pluginRows.map(row => row.pluginId))].map(pluginId => <div key={pluginId} data-testid={`kbd-plugin-${pluginId}`}>
-				<p className="mb-1 text-xs uppercase tracking-widest text-muted-foreground/70">{pluginRows.find(row => row.pluginId === pluginId)!.pluginName}</p>
-				<div className="flex flex-col gap-2">{pluginRows.filter(row => row.pluginId === pluginId).map(row => <SettingsRow key={row.id} label={row.name}
-					hint={`${pluginShortcutScopeLabel(row)}${row.reason ? ` · Inactivo: ${row.reason}` : ""}`} testid={`kbd-row-${row.id}`}>
-					<span className="flex items-center gap-2">
-						<kbd className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-ui text-xs">{rebinding === row.id ? "Pulsa las teclas…" : row.binding ? formatBinding(row.binding) : "Sin atajo"}</kbd>
-						{rebinding === row.id ? <button type="button" onClick={() => { setRebinding(null); setRebindError(null); }} className="anillo-foco text-xs text-muted-foreground">Cancelar</button> : <>
-							<button type="button" data-testid={`kbd-rebind-${row.id}`} onClick={() => beginRebind(row.id)} className="anillo-foco text-xs text-muted-foreground hover:underline">Cambiar</button>
-							{row.binding && <button type="button" data-testid={`kbd-clear-${row.id}`} onClick={() => { saveOverrides(nextOverrides(loadOverrides(), row.id, "")); setNonce(n => n + 1); }} className="anillo-foco text-xs text-muted-foreground hover:underline">Quitar</button>}
-							{overrides[row.id] !== undefined && <button type="button" data-testid={`kbd-reset-${row.id}`} onClick={() => { saveOverrides(nextOverrides(loadOverrides(), row.id, null)); setNonce(n => n + 1); }} className="anillo-foco text-xs text-muted-foreground hover:underline">Restablecer</button>}
-						</>}
-					</span>
-				</SettingsRow>)}</div>
-			</div>)}
 			<div className="mt-1 flex items-center justify-between">
 				<span className="text-xs text-muted-foreground/70">Guardado en este equipo (lh:keymap); solo los cambios.</span>
 				<button

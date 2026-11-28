@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import type { PluginInference } from '../src/core/plugins.ts';
+import type { Inferencia } from '../src/estudio/entorno.ts';
 import { createDocumentService, documentConfig } from '../src/estudio/documents/incorporar.ts';
 import { createGeneradorPreguntas, PREGUNTAS_MAX, TEXTO_MAX } from '../src/estudio/notebooks/generar-preguntas.ts';
 import { createNotebookService } from '../src/estudio/notebooks/service.ts';
@@ -48,7 +48,7 @@ function fixture(t: TestContext, { hechos = [hechoCaptura(), hechoCierre('2026-1
       if (respuesta === null) return { role: 'assistant', stopReason: 'error', errorMessage: 'caído', content: [] };
       return texto(respuesta);
     },
-  } as unknown as PluginInference;
+  } as unknown as Inferencia;
   const documents = createDocumentService(store, { config: { ...documentConfig({} as NodeJS.ProcessEnv), almacen }, now: () => NOW, newId: () => 'x', signal: new AbortController().signal, onChange: () => {} });
   let n = 0;
   const newId = () => `id${++n}`;

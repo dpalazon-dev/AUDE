@@ -1,4 +1,4 @@
-import type { PluginInference } from '../../core/plugins.ts';
+import type { Inferencia } from '../entorno.ts';
 import type { DocumentService } from '../documents/incorporar.ts';
 import { ask, strongModel } from '../practice/model.ts';
 import { DOCUMENT_PREFIX, NOTACION } from '../practice/prompts.ts';
@@ -22,7 +22,7 @@ export interface GeneradorPreguntas {
 }
 
 export interface GeneradorOptions {
-  inference: PluginInference;
+  inference: Inferencia;
   documents: Pick<DocumentService, 'fullText'>;
   signal: AbortSignal;
   now: () => string;

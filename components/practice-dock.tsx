@@ -1,16 +1,15 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { ViewReaderRef } from "./session-view-readers";
+import { useCallback, useRef, useState } from "react";
 import { ChevronRightIcon } from "lucide-react";
 import { ToolContentResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
 import { joinDictation, useDictationTarget } from "@/components/dictation";
 import { useEnterSubmits } from "@/components/enter-submits";
 import { useOptionalInteractionLayers } from "./interaction-layers";
-import { isInteractionScopeEligible } from "./plugin-input-focus";
+import { isInteractionScopeEligible } from "./interaction-scope";
 import { PathInput } from "@/components/path-input";
-import type { PrepareThinkingSubmission } from "./plugin-submission-adapters";
+import type { PrepareThinkingSubmission } from "./submission-adapters";
 import { cn } from "@/lib/utils";
 import { BotonDibujar, PanelDibujo } from "./dibujar/lienzo";
 import type { Dibujo } from "./dibujar/use-dibujo";
@@ -36,7 +35,6 @@ import type { Dibujo } from "./dibujar/use-dibujo";
  */
 
 export interface PracticeDockProps {
-	viewReader?: ViewReaderRef<string>;
 	/** The active problem's tool-call id (submissions target it). */
 	problemCallId: string;
 	/** The pose's arguments — only the statement is the learner's (the
@@ -48,14 +46,6 @@ export interface PracticeDockProps {
 	/** text — POST {type:"thinking"} (one lane; the register is read from the text). */
 	onSubmit: (text: string) => void;
 	onPrepareSubmission?: PrepareThinkingSubmission;
-	/** Host-owned alternative editor. The native statement/thinking/controls stay shared. */
-	customInput?: {
-		editor: ReactNode;
-		thinking: string;
-		onThinkingChange(value: string): void;
-		ready: boolean;
-		prepare: PrepareThinkingSubmission;
-	};
 	hasPendingInput?: boolean;
 	preparing?: boolean;
 	/** Escape in the thinking field stops dictation (threaded from the page). */
@@ -69,25 +59,15 @@ export interface PracticeDockProps {
 	dibujo?: Dibujo;
 }
 
-export function PracticeDock({ viewReader, problemCallId, input, expanded, onExpand, onSubmit, onPrepareSubmission, customInput, hasPendingInput = false, preparing = false, onEscape, compactionRunning = false, dibujo }: PracticeDockProps) {
+export function PracticeDock({ problemCallId, input, expanded, onExpand, onSubmit, onPrepareSubmission, hasPendingInput = false, preparing = false, onEscape, compactionRunning = false, dibujo }: PracticeDockProps) {
 	const controller = useOptionalInteractionLayers();
 	const rootRef = useRef<HTMLElement>(null);
-	const [nativeThinking, setNativeThinking] = useState("");
-	const custom = useRef(customInput); custom.current = customInput;
-	const thinking = customInput ? customInput.thinking : nativeThinking;
-	const setThinking = (value: string) => { if (custom.current) custom.current.onThinkingChange(value); else setNativeThinking(value); };
+	const [thinking, setThinking] = useState("");
 	// Ref MIRRORS the field ("nothing gets lost", the question-dock
 	// discipline): a submit resuming after `await finishDictation()` reads
 	// the tail, never a stale closure.
 	const thinkingRef = useRef(thinking); thinkingRef.current = thinking;
 	const editRevision = useRef(0);
-	useLayoutEffect(() => {
-		if (!viewReader) return;
-		const read = () => thinkingRef.current;
-		viewReader.current = read;
-		return () => { if (viewReader.current === read) viewReader.current = null; };
-	}, [viewReader]);
-
 	useDictationTarget(
 		useCallback(
 			(t: string) => {
@@ -100,15 +80,14 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 		true,
 	);
 
-	useLayoutEffect(() => { viewReader?.changed?.(); }, [viewReader, thinking]);
 	const submit = () => {
 		if (compactionRunning || preparing) return;
-		const prepare = customInput?.prepare ?? onPrepareSubmission;
+		const prepare = onPrepareSubmission;
 		if (prepare) {
-			if (customInput ? !customInput.ready : (!thinkingRef.current.trim() && !hasPendingInput)) return;
+			if (!thinkingRef.current.trim() && !hasPendingInput) return;
 			let capturedRevision = editRevision.current;
-			prepare(() => { capturedRevision = editRevision.current; return customInput ? thinkingRef.current : thinkingRef.current.trim(); }, captured => {
-				if (editRevision.current === capturedRevision && (customInput ? thinkingRef.current : thinkingRef.current.trim()) === captured) { thinkingRef.current = ""; setThinking(""); }
+			prepare(() => { capturedRevision = editRevision.current; return thinkingRef.current.trim(); }, captured => {
+				if (editRevision.current === capturedRevision && thinkingRef.current.trim() === captured) { thinkingRef.current = ""; setThinking(""); }
 			});
 			return;
 		}
@@ -128,7 +107,7 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 	/* ── the collapsed bar ── */
 	const bar = (
 			<button
-				ref={element => { if (!customInput) rootRef.current = element; }}
+				ref={element => { rootRef.current = element; }}
 				type="button"
 				data-testid="practice-dock-bar"
 				onClick={onExpand}
@@ -139,7 +118,7 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 				<span className="min-w-0 flex-1 truncate">{input.statement}</span>
 			</button>
 		);
-	if (!expanded && !customInput) return bar;
+	if (!expanded) return bar;
 
 	/* ── the expanded form ── */
 	return (
@@ -156,8 +135,6 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 					<ToolContentResponse>{input.statement}</ToolContentResponse>
 				</div>
 			</div>
-
-			{customInput?.editor}
 
 			{dibujo?.abierto && <div className="mx-1.5"><PanelDibujo dibujo={dibujo} /></div>}
 
@@ -211,11 +188,11 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 					<Button
 						type="button"
 						data-testid="practice-send"
-						disabled={(customInput ? !customInput.ready : (!thinking.trim() && !hasPendingInput)) || compactionRunning || preparing}
+						disabled={(!thinking.trim() && !hasPendingInput) || compactionRunning || preparing}
 						onClick={() => submit()}
 						className="ml-auto h-9 rounded-[6px] px-3.5 text-sm font-medium"
 					>
-						{customInput ? "Submit" : "Submit thinking"}
+						Submit thinking
 					</Button>
 				</div>
 			</div>

@@ -88,7 +88,7 @@ export interface StudyArea {
   updatedAt: string;
 }
 
-/** The plugin's own settings, one record. `activeAreaId` null means «Todos». */
+/** Estudio's own settings, one record. `activeAreaId` null means «Todos». */
 export interface StudyPreferences {
   id: 'estudio';
   revision: number;

@@ -12,7 +12,7 @@
  *
  * Cada cifra dice qué cuenta y lleva a su sección. Nada aquí dice que algo se sepa: una etapa describe la evidencia.
  *
- * `ProgresoEstudio` es pura; `Progreso` la conecta con el plugin.
+ * `ProgresoEstudio` es pura; `Progreso` la conecta con Estudio.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -456,7 +456,7 @@ export function Progreso() {
 		}
 	}, []);
 	useEffect(() => { void leer(); }, [leer]);
-	useServerEvent("plugin-message", (m) => { if (m.pluginId === "estudio") void leer(); });
+	useServerEvent("estudio-changed", () => { void leer(); });
 	useServerResync(() => void leer());
 
 	return (

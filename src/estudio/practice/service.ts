@@ -1,4 +1,4 @@
-import type { PluginInference } from '../../core/plugins.ts';
+import type { Inferencia } from '../entorno.ts';
 import { localDate } from '../assessment/calendar.ts';
 import { fields, id, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
@@ -47,7 +47,7 @@ export interface PracticeService {
 }
 
 export interface PracticeOptions {
-  inference: PluginInference;
+  inference: Inferencia;
   now: () => string;
   newId: () => string;
   timeZone: string;

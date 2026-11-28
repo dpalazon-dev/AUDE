@@ -112,7 +112,7 @@ export function createAreaService(store: StudyStore, now: () => string, newId: (
       for (const p of store.listPlans()) if (p.areaId === null) { store.savePlan({ ...p, areaId, revision: p.revision + 1, updatedAt: at }, p.revision); moved++; }
       for (const d of store.listDocuments()) if (d.areaId === null) { store.saveDocument({ ...d, areaId, revision: d.revision + 1 }, d.revision); moved++; }
       for (const n of store.listNotebooks()) if (n.areaId === null) { store.saveNotebook({ ...n, areaId, revision: n.revision + 1 }, n.revision); moved++; }
-      // Conversations older than the plugin's record of them get one now, holding only their space.
+      // Conversations older than Estudio's record of them get one now, holding only their space.
       for (const chatId of chatIds) {
         const c = store.getConversation(chatId);
         if (c && c.areaId !== null) continue;

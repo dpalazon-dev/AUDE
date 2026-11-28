@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
-import type { PluginInference } from '../src/core/plugins.ts';
+import type { Inferencia } from '../src/estudio/entorno.ts';
 import { createNotebookService } from '../src/estudio/notebooks/service.ts';
 import { createMargen } from '../src/estudio/notebooks/margen.ts';
 import { createPersonajes } from '../src/estudio/notebooks/personajes.ts';
@@ -50,7 +50,7 @@ function fixture(t: TestContext, { barato = true, parada = 'stop', respuesta = C
       if (estado === 'error') return { role: 'assistant', stopReason: 'error', errorMessage: 'caído', content: [], usage };
       return { role: 'assistant', stopReason: estado, content: [{ type: 'text', text: texto }], usage };
     },
-  } as unknown as PluginInference;
+  } as unknown as Inferencia;
   const libro = createLibro(dir, { now: () => reloj, timeZone: 'Europe/Madrid' });
   const cuadernos = createNotebookService(store, { now: () => reloj, newId: ids });
   const margen = createMargen(store, { inference, signal: new AbortController().signal, now: () => reloj, newId: ids, buscar: () => SIN_HITS, libro, personajes: createPersonajes(dir) });
@@ -470,7 +470,7 @@ function reiniciar(f: ReturnType<typeof fixture>, reloj: () => string = () => NO
   const inference = {
     async catalog() { return { slots: { strong: { model: FUERTE }, cheap: { model: BARATO, thinkingLevel: 'off' } } }; },
     async complete() { return { role: 'assistant', stopReason: 'error', errorMessage: 'caído', content: [], usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } }; },
-  } as unknown as PluginInference;
+  } as unknown as Inferencia;
   let n = 1000;
   return createMargen(f.store, { inference, signal: new AbortController().signal, now: reloj, newId: () => `r${++n}`, buscar: () => SIN_HITS, libro, personajes: createPersonajes(f.dir) });
 }

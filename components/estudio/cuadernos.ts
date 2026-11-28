@@ -1,9 +1,9 @@
 /**
- * Lo que el armazón lee de las operaciones de cuadernos del plugin Estudio
+ * Lo que el armazón lee de las operaciones de cuadernos del Estudio
  * (`src/estudio/notebooks/`) y lo que antes hacía su vista de
  * cuadernos (`notebooks-view.ts`) fuera de la pantalla: la notación, las
  * rutas, crear un cuaderno y descargar una exportación. El núcleo no importa
- * el código del plugin: estos tipos copian la forma que devuelven sus
+ * el código de Estudio: estos tipos copian la forma que devuelven sus
  * operaciones.
  */
 import { llamarEstudio } from "./llamar";
@@ -108,7 +108,7 @@ export interface Cuaderno {
 	persona?: string;
 }
 
-/** Lo que el plugin cuenta del gasto del modo proactivo (operación `estado-proactivo`). */
+/** Lo que Estudio cuenta del gasto del modo proactivo (operación `estado-proactivo`). */
 export interface EstadoProactivo {
 	/** Tope diario de lecturas del tutor por su cuenta, entre todos los cuadernos. */
 	tope: number;

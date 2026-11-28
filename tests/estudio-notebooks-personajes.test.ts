@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
-import type { PluginInference } from '../src/core/plugins.ts';
+import type { Inferencia } from '../src/estudio/entorno.ts';
 import { createNotebookService } from '../src/estudio/notebooks/service.ts';
 import { createMargen } from '../src/estudio/notebooks/margen.ts';
 import { createLibro } from '../src/estudio/notebooks/libro-proactivo.ts';
@@ -44,7 +44,7 @@ function fixture(t: TestContext) {
       const usage = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
       return { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: texto }], usage };
     },
-  } as unknown as PluginInference;
+  } as unknown as Inferencia;
   const libro = createLibro(dir, { now: () => NOW, timeZone: 'Europe/Madrid' });
   const personajes = createPersonajes(dir);
   const cuadernos = createNotebookService(store, { now: () => NOW, newId: ids });
@@ -64,7 +64,7 @@ test('hay cuatro predefinidos con nombre, descripción y tinta propios, tomados 
   assert.deepEqual(propios, []);
 });
 
-test('un personaje propio se crea, se lista, se edita y se borra; vale para todos los cuadernos porque vive en el plugin', t => {
+test('un personaje propio se crea, se lista, se edita y se borra; vale para todos los cuadernos porque vive en Estudio', t => {
   const f = fixture(t);
   const a = f.personajes.guardar({ nombre: ' Abogado   del diablo ', descripcion: 'Defiende lo contrario de lo que escribo.', tinta: 'rojo' });
   assert.equal(a.nombre, 'Abogado del diablo');

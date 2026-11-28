@@ -3,11 +3,11 @@
 /**
  * «Por decidir» (ticket 02 de la segunda ronda; spec, historia 17): lo que espera la decisión de David, fuera del
  * inicio. La barra lateral lo cuenta y abre este panel desde cualquier pantalla del armazón; sus tarjetas son las que
- * pintaba la bandeja del inicio, con las mismas operaciones del plugin, que ejecuta `BarraLateral`.
+ * pintaba la bandeja del inicio, con las mismas operaciones de Estudio, que ejecuta `BarraLateral`.
  *
  * `ListaPorDecidir` es pura, para el render estático; `PanelPorDecidir` la pone en el panel lateral del núcleo
  * (`Sheet`, sobre el diálogo de Radix), que se cierra con Escape, con su botón o pulsando fuera. `usePorDecidir`
- * conecta ambos con el plugin para la barra.
+ * conecta ambos con Estudio para la barra.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -154,7 +154,7 @@ export function PanelPorDecidir({ abierto, onAbierto, ...lista }: React.Componen
 	);
 }
 
-/** Lo pendiente conectado con el plugin: lo lee al montar, al cambiar de pantalla y con cada aviso de Estudio,
+/** Lo pendiente conectado con Estudio: lo lee al montar, al cambiar de pantalla y con cada aviso de Estudio,
  * descarta las lecturas que llegan tarde y ejecuta cada decisión con su operación de siempre, de una en una. */
 export function usePorDecidir() {
 	const ruta = usePathname();
@@ -181,10 +181,10 @@ export function usePorDecidir() {
 	}, []);
 	const reintentar = () => { setErrorLectura(false); void leer(); };
 	useEffect(() => { void leer(); }, [leer, ruta]);
-	useServerEvent("plugin-message", (m) => { if (m.pluginId === "estudio") void leer(); });
+	useServerEvent("estudio-changed", () => { void leer(); });
 	useServerResync(() => void leer());
 
-	/** Una decisión: la operación del plugin y, después, la lectura de nuevo; el error queda en el panel. */
+	/** Una decisión: la operación de Estudio y, después, la lectura de nuevo; el error queda en el panel. */
 	const decidir = (operar: () => Promise<unknown>) => {
 		if (enCurso.current) return;
 		enCurso.current = true;

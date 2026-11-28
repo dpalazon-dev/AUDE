@@ -24,7 +24,7 @@ export interface PersonajeCuadernoProps {
 	/** El que comenta solo en este cuaderno. */
 	actual: Personaje;
 	elegir(id: string): void;
-	/** Rechaza con el mensaje del plugin si no se pudo (nombre repetido, tope...). */
+	/** Rechaza con el mensaje de Estudio si no se pudo (nombre repetido, tope...). */
 	guardar(cambio: CambioPersonaje): Promise<void>;
 	borrar(id: string): Promise<void>;
 }

@@ -16,7 +16,7 @@ import { rutaCuaderno, type Comentario, type Propuesta } from "./cuadernos";
 /** Lo que pasa con una propuesta fuera de lo guardado: se está aceptando, o falló y el mensaje dice por qué. */
 export interface EstadoDecision { enviando?: boolean; error?: string }
 
-/** Lo que David puede hacer con una propuesta; el editor conectado llama al plugin. */
+/** Lo que David puede hacer con una propuesta; el editor conectado llama a Estudio. */
 export interface AccionesPropuestas {
 	aceptar(comentarioId: string, propuestaId: string): void;
 	descartar(comentarioId: string, propuestaId: string): void;

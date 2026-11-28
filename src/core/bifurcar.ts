@@ -7,7 +7,7 @@
 import type { LhMessage } from "./native-messages.ts";
 
 /** Marcadores que abren un turno del estudiante, igual que un mensaje `user`. */
-const TURNOS_DEL_ESTUDIANTE = new Set(["plugin-problem-submission", "practice-thinking", "practice-next"]);
+const TURNOS_DEL_ESTUDIANTE = new Set(["practice-thinking", "practice-next"]);
 
 function abreTurno(m: LhMessage): boolean {
 	if (m.role === "user") return true;

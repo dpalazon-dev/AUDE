@@ -1,7 +1,7 @@
 /**
  * La búsqueda de ⌘K (ticket 08): sobre el índice que ya existe, resultados agrupados por tipo (conocimiento,
  * documento, nota, conversación) con su destino, del espacio activo. Primero la operación con el índice real sobre
- * registros, un documento incorporado, notas y conversaciones; después, llamada por nombre con el plugin activado.
+ * registros, un documento incorporado, notas y conversaciones; después, llamada por nombre con Estudio activado.
  */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';

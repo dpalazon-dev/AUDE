@@ -11,7 +11,7 @@ export type OrigenConversacion = "unidad" | "pasaje" | "intento" | "libre";
 export interface ConversacionLista {
 	id: string;
 	title: string;
-	/** Cuándo se abrió la sesión (el plugin lo envía). La fecha de la sesión es esta y, si falta, `updatedAt`. */
+	/** Cuándo se abrió la sesión (Estudio lo envía). La fecha de la sesión es esta y, si falta, `updatedAt`. */
 	createdAt?: string;
 	updatedAt: string;
 	origen: OrigenConversacion;

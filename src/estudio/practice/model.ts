@@ -1,5 +1,4 @@
-import type { PluginInference } from '../../core/plugins.ts';
-import type { PluginModelSpec } from '../../core/plugin-agents.ts';
+import type { Inferencia, ModeloSpec } from '../entorno.ts';
 import { fields, text } from '../study/schema.ts';
 import { StudyError, type StudyUnit } from '../study/types.ts';
 import { JUDGE_SYSTEM, judgeRequest, SCAFFOLD_SYSTEM, scaffoldRequest, TASK_SYSTEM, taskRequest } from './prompts.ts';
@@ -12,7 +11,7 @@ const INVALID_TASK = 'El modelo no devolvió una tarea válida';
 const INVALID_JUDGMENT = 'El modelo no devolvió un contraste válido';
 
 /** The strong slot: task quality matters more than cost here. */
-export async function strongModel(inference: PluginInference, para = 'generar tareas'): Promise<PluginModelSpec> {
+export async function strongModel(inference: Inferencia, para = 'generar tareas'): Promise<ModeloSpec> {
   const catalog = await inference.catalog();
   const pin = catalog.slots?.strong;
   if (!pin?.model) throw new StudyError('INVALID_INPUT', `Configura el modelo fuerte en Ajustes para ${para}.`);
@@ -36,7 +35,7 @@ export function firstJsonObject(raw: string): unknown {
   return undefined;
 }
 
-export async function ask(inference: PluginInference, model: PluginModelSpec, system: string, user: string, signal: AbortSignal, failure: string): Promise<unknown> {
+export async function ask(inference: Inferencia, model: ModeloSpec, system: string, user: string, signal: AbortSignal, failure: string): Promise<unknown> {
   const message = await inference.complete({
     model, purpose: 'user', signal,
     context: { systemPrompt: system, messages: [{ role: 'user', content: user, timestamp: Date.now() }] },
@@ -50,11 +49,11 @@ export async function ask(inference: PluginInference, model: PluginModelSpec, sy
   return parsed;
 }
 
-function modelRef(spec: PluginModelSpec): ModelRef {
+function modelRef(spec: ModeloSpec): ModelRef {
   return { provider: spec.provider, id: spec.id };
 }
 
-export async function generateTask(inference: PluginInference, unit: StudyUnit, kind: TaskKind, previousPrompts: readonly string[], signal: AbortSignal, excerpt: string | null = null): Promise<GeneratedTask> {
+export async function generateTask(inference: Inferencia, unit: StudyUnit, kind: TaskKind, previousPrompts: readonly string[], signal: AbortSignal, excerpt: string | null = null): Promise<GeneratedTask> {
   const model = await strongModel(inference);
   const value = await ask(inference, model, TASK_SYSTEM, taskRequest(unit, kind, previousPrompts, excerpt), signal, INVALID_TASK);
   try {
@@ -72,7 +71,7 @@ export async function generateTask(inference: PluginInference, unit: StudyUnit, 
   } catch { throw new StudyError('INVALID_INPUT', INVALID_TASK); }
 }
 
-export async function judgeAttempt(inference: PluginInference, task: PracticeTask, answer: string, now: string, signal: AbortSignal, excerpt: string | null = null): Promise<ModelJudgment> {
+export async function judgeAttempt(inference: Inferencia, task: PracticeTask, answer: string, now: string, signal: AbortSignal, excerpt: string | null = null): Promise<ModelJudgment> {
   const model = await strongModel(inference);
   const value = await ask(inference, model, JUDGE_SYSTEM, judgeRequest(task, answer, excerpt), signal, INVALID_JUDGMENT);
   try {
@@ -88,7 +87,7 @@ export async function judgeAttempt(inference: PluginInference, task: PracticeTas
 }
 
 /** Cues and rubric for a question David wrote: his question and answer go into the task verbatim. */
-export async function scaffoldOwnTask(inference: PluginInference, question: string, answer: string, signal: AbortSignal): Promise<GeneratedTask> {
+export async function scaffoldOwnTask(inference: Inferencia, question: string, answer: string, signal: AbortSignal): Promise<GeneratedTask> {
   const model = await strongModel(inference);
   const value = await ask(inference, model, SCAFFOLD_SYSTEM, scaffoldRequest(question, answer), signal, INVALID_TASK);
   try {

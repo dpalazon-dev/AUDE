@@ -7,7 +7,7 @@ import type { ElementoPlan, PlanOp, StudyUnit } from './types.ts';
 /** Planes de antes de los elementos ligeros (spec `.scratch/planes`, decisión 6, «convertir y retirar»): cada unidad del
  * plan pasa a ser un tema enlazado a ella, los cambios del plan pendientes caducan y las unidades propuestas que no
  * quedan enlazadas a ningún tema se archivan. Lee y escribe los ficheros en bruto, porque el esquema nuevo ya no lee
- * los viejos. Solo actúa si queda algún plan o cambio del formato viejo; se ejecuta al arrancar el plugin. Los planes
+ * los viejos. Solo actúa si queda algún plan o cambio del formato viejo; se ejecuta al arrancar Estudio. Los planes
  * se reescriben los últimos: si algo falla a medias, el siguiente arranque lo repite. */
 
 const RECORD_FILE = /^[A-Za-z0-9_-]{1,128}\.json$/;

@@ -14,7 +14,7 @@ export interface ConversationSummary {
 export const ORIGENES = ['unidad', 'pasaje', 'intento', 'libre'] as const;
 export type Origen = typeof ORIGENES[number];
 
-/** The plugin's own record of a native conversation, keyed by its chat id. */
+/** Estudio's own record of a native conversation, keyed by its chat id. */
 export interface ConversationRecord {
   id: string;
   revision: number;

@@ -15,7 +15,7 @@
  * de un tema que la tiene, trabaja el tema que aún no la tiene y, en una tarea o un hito, lo señala en el itinerario.
  * El progreso es la marca de David; el ciclo de una unidad no la pone (ADR 0007).
  *
- * `PaginaPlanEstudio` es pura; `PaginaPlan` la conecta con el plugin.
+ * `PaginaPlanEstudio` es pura; `PaginaPlan` la conecta con Estudio.
  */
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -1003,7 +1003,7 @@ function Configuracion({ plan: p, propuesto, favorito, espacios, ocupado, accion
 	);
 }
 
-/** La página conectada: lee el plan entre los del espacio activo y se refresca con los avisos del plugin. */
+/** La página conectada: lee el plan entre los del espacio activo y se refresca con los avisos de Estudio. */
 export function PaginaPlan({ id }: { id: string }) {
 	const router = useRouter();
 	const [plan, setPlan] = useState<PlanLeido | null>(null);
@@ -1047,7 +1047,7 @@ export function PaginaPlan({ id }: { id: string }) {
 		}
 	}, [id]);
 	useEffect(() => { void leer(); }, [leer]);
-	useServerEvent("plugin-message", (m) => { if (m.pluginId === "estudio") void leer(); });
+	useServerEvent("estudio-changed", () => { void leer(); });
 	useServerResync(() => void leer());
 
 	const operar = async (fn: (p: PlanLeido) => Promise<unknown>, despues?: (r: unknown) => void) => {

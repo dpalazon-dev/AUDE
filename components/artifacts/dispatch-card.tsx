@@ -24,13 +24,12 @@ const KIND_LABEL: Record<JobKind, string> = {
 	demo: "Constructor de demos",
 	visual: "Creador de figuras",
 	pdf: "Lector de PDF",
-	plugin: "Tarea de plugin",
 };
 
 export function DispatchCard({ toolCallId, kind }: { toolCallId: string; kind: JobKind }) {
 	const jobs = useContext(JobsContext);
 	const job = jobs.find((j) => j.toolCallId === toolCallId) ?? null;
-	const label = kind === "plugin" ? job?.plugin?.label || job?.plugin?.toolName || KIND_LABEL.plugin : KIND_LABEL[kind];
+	const label = KIND_LABEL[kind];
 
 	if (!job || job.status === "running") {
 		return <DispatchActivityCard job={job} label={label} />;

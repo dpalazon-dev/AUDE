@@ -24,7 +24,7 @@ const PREGUNTAS = new Set(["tool-ask_user_question", "tool-quiz", "tool-explain"
 
 interface MensajeVista {
 	role: string;
-	parts: ReadonlyArray<{ type: string; text?: unknown; pluginQuestion?: unknown }>;
+	parts: ReadonlyArray<{ type: string; text?: unknown }>;
 }
 
 /** Si la conversación sigue en charla: de enseñanza, sin contexto de estudio, con alguna respuesta del tutor, sin
@@ -34,7 +34,7 @@ export function charlaEnCurso(mensajes: readonly MensajeVista[], kind?: "teach" 
 	let respondio = false;
 	for (const m of mensajes) {
 		for (const p of m.parts) {
-			if (p.type === "data-study-context" || PREGUNTAS.has(p.type) || p.pluginQuestion !== undefined) return false;
+			if (p.type === "data-study-context" || PREGUNTAS.has(p.type)) return false;
 		}
 		if (m.role === "assistant") respondio = true;
 		if (m.role === "user") {

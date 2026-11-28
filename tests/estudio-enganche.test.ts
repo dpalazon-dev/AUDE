@@ -1,5 +1,5 @@
 /**
- * Estudio enganchado al núcleo, sin host de plugins: la composición real (`estudio()` de src/server/estudio.ts) bajo
+ * Estudio enganchado al núcleo, sin ningún otro host: la composición real (`estudio()` de src/server/estudio.ts) bajo
  * un LH_DATA_DIR aislado, con el modelo falso guionizado del SDK y el almacén de conversaciones del núcleo.
  * Comprueba que el agente usa las herramientas e instrucciones de Estudio, que el núcleo le avisa de los turnos
  * terminados y de los borrados por su bus de eventos, y que las operaciones que llaman al modelo lo alcanzan.

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fields, id, text } from '../study/schema.ts';
 import { StudyError } from '../study/types.ts';
 
-/** Plugin calls are JSON through a proxy capped at 26 MiB, so a PDF travels in base64 chunks well under that. */
+/** Estudio calls are JSON bodies with a size cap, so a PDF travels in base64 chunks well under it. */
 export const CHUNK_BYTES = 4 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
 /** Unfinished uploads older than this are removed on activation. */

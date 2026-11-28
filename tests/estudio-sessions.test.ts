@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import type { PluginInference, PluginLearningData } from '../src/core/plugins.ts';
+import type { Inferencia, Aprendizaje } from '../src/estudio/entorno.ts';
 import { buildIndex, search } from '../src/estudio/kb/search.ts';
 import { BRIEFING_MAX, composeBriefing } from '../src/estudio/sessions/briefing.ts';
 import { CATCH_UP_MAX, createSessionService, IDLE_MS } from '../src/estudio/sessions/service.ts';
@@ -33,7 +33,7 @@ function setup(t: TestContext, options: { chats?: ChatRecord[]; cheap?: boolean;
   const learning = {
     listSessions: () => [...chats.values()].map(c => ({ id: c.id, title: c.title, createdAt: c.createdAt, updatedAt: c.updatedAt, kind: 'teach', messageCount: c.messages.length, busy: false })),
     getSession: (id: string) => chats.get(id) ?? null,
-  } as unknown as PluginLearningData;
+  } as unknown as Aprendizaje;
   const inference = {
     async catalog() { return { slots: { strong: { model: { provider: 'p', id: 'fuerte' } }, cheap: options.cheap === false ? null : { model: { provider: 'p', id: 'barato' } } } }; },
     async complete(request: { purpose: string; model: { id: string } }) {
@@ -41,7 +41,7 @@ function setup(t: TestContext, options: { chats?: ChatRecord[]; cheap?: boolean;
       if (options.error) return { stopReason: 'error', errorMessage: options.error, content: [] };
       return { stopReason: 'stop', content: [{ type: 'text', text: options.reply ?? JSON.stringify(SUMMARY) }] };
     },
-  } as unknown as PluginInference;
+  } as unknown as Inferencia;
   let changes = 0;
   const sessions = createSessionService({
     store, learning, inference, today: () => ({ queue: [], open: [] }), area: options.area ?? (() => null), kbRecords: () => [], now: () => NOW,

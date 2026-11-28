@@ -1,6 +1,6 @@
-import type { PluginLearningData } from '../core/plugins.ts';
+import type { Aprendizaje } from './entorno.ts';
 
-export type ChatRecord = NonNullable<ReturnType<PluginLearningData['getSession']>>;
+export type ChatRecord = NonNullable<ReturnType<Aprendizaje['getSession']>>;
 type Message = ChatRecord['messages'][number];
 
 /** El volcado que pidió el sondeador (spec, historia 27): en una conversación abierta desde una unidad, la primera

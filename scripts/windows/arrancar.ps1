@@ -13,7 +13,7 @@ $app = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $node = (Get-Command node.exe -ErrorAction Stop).Source
 $electron = Join-Path $app 'node_modules\electron\dist\electron.exe'
 if (!(Test-Path -LiteralPath $electron -PathType Leaf)) {
-    throw "Faltan las dependencias de desarrollo en $app (ejecuta npm ci y npm run plugins:setup)."
+    throw "Faltan las dependencias de desarrollo en $app (ejecuta npm ci)."
 }
 
 if ($Datos) { $env:LH_DATA_DIR = $Datos }
@@ -23,10 +23,6 @@ if (!$env:LH_DATA_DIR) { Write-Warning 'Sin LH_DATA_DIR: la app usará su carpet
 $env:LH_DEV_NODE = $node
 Push-Location -LiteralPath $app
 try {
-    npm.cmd run plugins:build-core
-    if ($LASTEXITCODE) { throw 'No se pudieron compilar los plugins.' }
-    npm.cmd run plugins:build-authoring
-    if ($LASTEXITCODE) { throw 'No se pudo preparar el kit de plugins.' }
     $shell = Start-Process -FilePath $electron -ArgumentList "`"$app`" --lh-managed-dev" -WorkingDirectory $app -Wait -PassThru
     if ($shell.ExitCode) {
         throw "HarnessAcademico terminó con código $($shell.ExitCode). Consulta %APPDATA%\HarnessAcademico-dev\logs\main.log."
