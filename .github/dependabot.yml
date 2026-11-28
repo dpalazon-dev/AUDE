@@ -9,7 +9,6 @@ updates:
   - package-ecosystem: npm
     directories:
       - "/"
-      - "/plugins/drawing-pad"
       - "/plugins/estudio"
     schedule:
       interval: weekly

@@ -10,7 +10,6 @@ building or exercising it: plugins are trusted local code, not sandboxed extensi
 | Start here | Role | What to learn |
 | --- | --- | --- |
 | [Hello plugin](../examples/plugins/hello-plugin/README.md) | Minimal starter; no build | Frontend activation, a view, explicit action placements, a host button/dialog and per-mount cleanup |
-| [Drawing Pad](../plugins/drawing-pad/README.md) | Core source reference | Session-context actions, shortcuts, surfaces, learner-submission image attachment and acknowledgment-aware draft consumption |
 
 Hello is the smallest place to begin. The official source project, Drawing Pad, is the
 primary substantial example; read the route below for the extension point you need rather
@@ -99,34 +98,6 @@ Community fork, follow the [Community installation guide](plugin-authoring.md#pa
 do not install the reserved-ID reference.
 
 ## Reading routes
-
-### Drawing Pad: contextual actions and learner input preparation
-
-Read the [README](../plugins/drawing-pad/README.md),
-[view context](plugin-view-context.md) and [session-extension contract](plugin-session-extension-contract.md).
-
-1. [`src/main.ts`](../plugins/drawing-pad/src/main.ts): contextual actions and scoped
-   shortcuts, captured native surface target, settings and submission interception.
-2. [`src/reference.ts`](../plugins/drawing-pad/src/reference.ts) and
-   [`src/poses.ts`](../plugins/drawing-pad/src/poses.ts): respect host-selected input,
-   reveal/availability and accepted-pose occurrences rather than reconstructing them.
-3. [`src/state.ts`](../plugins/drawing-pad/src/state.ts) and
-   [`src/submission.ts`](../plugins/drawing-pad/src/submission.ts): captured revisions,
-   acknowledgment-aware consumption and additive native image attachment.
-4. [`src/sheet.ts`](../plugins/drawing-pad/src/sheet.ts),
-   [`src/strokes.ts`](../plugins/drawing-pad/src/strokes.ts) and
-   [`src/geometry.ts`](../plugins/drawing-pad/src/geometry.ts): plugin-owned drawing,
-   gestures, camera and bounded export geometry. Then
-   [`src/capture.ts`](../plugins/drawing-pad/src/capture.ts) and
-   [`src/fonts.ts`](../plugins/drawing-pad/src/fonts.ts) for cancellation-aware capture.
-5. [`src/backend.ts`](../plugins/drawing-pad/src/backend.ts),
-   [`src/settings.ts`](../plugins/drawing-pad/src/settings.ts),
-   [`tests/`](../plugins/drawing-pad/tests/) and
-   [`scripts/build.mjs`](../plugins/drawing-pad/scripts/build.mjs): preferences,
-   public learning reads, validation, fixtures and notices.
-
-Drawing state is per-window memory, not a durable editable answer store. The host
-still owns submission acceptance, image processing and model image-capability rules.
 
 ## Focused recipes for gaps
 

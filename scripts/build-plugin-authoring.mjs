@@ -12,7 +12,7 @@ export const AUTHORING_DOCS = [
 	"plugin-view-context.md", "dialog-overlay-contract.md", "plugin-examples.md",
 ];
 export const AUTHORING_EXAMPLES = ["hello-plugin", "managed-agent", "teaching-extension"];
-export const AUTHORING_PROJECTS = ["drawing-pad"];
+export const AUTHORING_PROJECTS = [];
 const PROJECT_FILES = [".gitignore", "README.md", "LICENSE", "THIRD-PARTY.md", "manifest.json", "package.json", "package-lock.json", "tsconfig.json"];
 const PROJECT_DIRECTORIES = ["src", "scripts", "tests", "licenses"];
 export const AUTHORING_ZIP = "learnharness-plugins.zip";
