@@ -3,7 +3,7 @@ import type { DocumentService } from '../documents/incorporar.ts';
 import { ask, strongModel } from '../practice/model.ts';
 import { DOCUMENT_PREFIX, NOTACION } from '../practice/prompts.ts';
 import { LIMITS } from '../practice/schema.ts';
-import { fields, id, text } from '../study/schema.ts';
+import { fields, id } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { StudyError, type StudyUnit } from '../study/types.ts';
 import { MAX_BLOCKS, MAX_TEXT, type Block, type Notebook } from './types.ts';
@@ -55,32 +55,30 @@ export function preguntasRequest(unit: StudyUnit, titulo: string, documento: str
     unit.criterion && `Criterio: ${unit.criterion}`,
     `Documento: ${titulo}`,
     anteriores.length > 0 && `Preguntas que la unidad ya tiene, que no debes repetir:\n${anteriores.map(q => `- ${q}`).join('\n')}`,
-    `<documento>\n${documento}\n</documento>`,
+    `<documento>\n${documento.replace(/<\/documento/gi, '< /documento')}\n</documento>`,
   ].filter(Boolean).join('\n\n');
 }
 
 type Pregunta = { pregunta: string; respuesta: string };
 
-/** The model's list as questions with an answer; blank or repeated ones are dropped, so the notebook never holds them. */
+/** The questions of the model's list that are usable; anything else in the list or around it is skipped, so one bad item does
+ * not cost David the call. Only `pregunta` and `respuesta` are read from an item: extra keys are ignored, never copied. */
 function leerPreguntas(value: unknown): Pregunta[] {
-  const invalid = new StudyError('INVALID_INPUT', 'El modelo no devolvió preguntas válidas');
-  let r;
-  try { r = fields(value, ['preguntas'], 'result'); } catch { throw invalid; }
-  if (!Array.isArray(r.preguntas)) throw invalid;
+  const lista = (value as { preguntas?: unknown } | null)?.preguntas;
+  if (!Array.isArray(lista)) throw new StudyError('INVALID_INPUT', 'El modelo no devolvió preguntas válidas');
   const vistas = new Set<string>();
   const out: Pregunta[] = [];
-  for (const item of r.preguntas) {
-    let pregunta: string, respuesta: string;
-    try {
-      const p = fields(item, ['pregunta', 'respuesta'], 'pregunta');
-      pregunta = text(p.pregunta, LIMITS.prompt, 'pregunta').trim();
-      respuesta = text(p.respuesta, MAX_TEXT, 'respuesta').trim();
-    } catch { throw invalid; }
+  for (const item of lista) {
+    const { pregunta: p, respuesta: r } = (item ?? {}) as { pregunta?: unknown; respuesta?: unknown };
+    if (typeof p !== 'string' || typeof r !== 'string') continue;
+    const pregunta = p.trim(), respuesta = r.trim();
+    if (!pregunta || !respuesta || pregunta.length > LIMITS.prompt || respuesta.length > MAX_TEXT) continue;
     const clave = pregunta.toLowerCase().replace(/\s+/g, ' ');
-    if (!pregunta || !respuesta || vistas.has(clave)) continue;
+    if (vistas.has(clave)) continue;
     vistas.add(clave);
     out.push({ pregunta, respuesta });
   }
+  if (lista.length > 0 && out.length === 0) throw new StudyError('INVALID_INPUT', 'El modelo no devolvió preguntas válidas');
   return out.slice(0, PREGUNTAS_MAX);
 }
 
@@ -110,7 +108,7 @@ export function createGeneradorPreguntas(store: StudyStore, { inference, documen
         if (!unido.trim()) throw new StudyError('INVALID_INPUT', 'El documento no tiene texto del que sacar preguntas');
         const truncado = partes.some(p => p.truncated) || unido.length > TEXTO_MAX;
         const anteriores = store.listNotebooks().filter(n => n.unitId === unitId)
-          .flatMap(n => n.blocks.flatMap(b => (b.kind === 'recuperacion' && b.question.trim() ? [b.question.trim()] : []))).slice(-50);
+          .flatMap(n => n.blocks.flatMap(b => (b.kind === 'recuperacion' && b.question.trim() ? [b.question.trim().slice(0, 300)] : []))).slice(-50);
 
         const model = await strongModel(inference, 'generar preguntas');
         const preguntas = leerPreguntas(await ask(inference, model, PREGUNTAS_SYSTEM, preguntasRequest(unit, doc.title, unido.slice(0, TEXTO_MAX), anteriores), signal, 'El modelo no devolvió preguntas válidas'));
