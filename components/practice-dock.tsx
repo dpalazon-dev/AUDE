@@ -12,6 +12,8 @@ import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { PathInput } from "@/components/path-input";
 import type { PrepareThinkingSubmission } from "./plugin-submission-adapters";
 import { cn } from "@/lib/utils";
+import { BotonDibujar, PanelDibujo } from "./dibujar/lienzo";
+import type { Dibujo } from "./dibujar/use-dibujo";
 
 /**
  * The practice dock (practice sessions, owner design 2026-10-04): an
@@ -63,9 +65,11 @@ export interface PracticeDockProps {
 	 *  and say so in the hint row. The server registry is the real gate;
 	 *  this is the affordance. */
 	compactionRunning?: boolean;
+	/** El lienzo «Dibujar»: su PNG viaja como imagen del razonamiento. */
+	dibujo?: Dibujo;
 }
 
-export function PracticeDock({ viewReader, problemCallId, input, expanded, onExpand, onSubmit, onPrepareSubmission, customInput, hasPendingInput = false, preparing = false, onEscape, compactionRunning = false }: PracticeDockProps) {
+export function PracticeDock({ viewReader, problemCallId, input, expanded, onExpand, onSubmit, onPrepareSubmission, customInput, hasPendingInput = false, preparing = false, onEscape, compactionRunning = false, dibujo }: PracticeDockProps) {
 	const controller = useOptionalInteractionLayers();
 	const rootRef = useRef<HTMLElement>(null);
 	const [nativeThinking, setNativeThinking] = useState("");
@@ -155,6 +159,8 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 
 			{customInput?.editor}
 
+			{dibujo?.abierto && <div className="mx-1.5"><PanelDibujo dibujo={dibujo} /></div>}
+
 			{/* The learner's half: Enter SENDS (owner round 2, 2026-10-05);
 			    Shift+Enter makes a newline — less to decide about. */}
 			<div
@@ -198,6 +204,7 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 				    one p-1 row. Corner radii concentric: shell 16 − m-1.5 (6) =
 				    field 10 − p-1 (4) = button 6. */}
 				<div className="flex items-center justify-between gap-2 p-1">
+					{dibujo && <BotonDibujar dibujo={dibujo} className="size-9" />}
 					<span aria-hidden className="pl-1.5 text-xs text-muted-foreground">
 						{compactionRunning ? "compacting session…" : "↵ submits · ⇧↵ newline"}
 					</span>

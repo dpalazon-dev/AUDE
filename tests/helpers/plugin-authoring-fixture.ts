@@ -27,14 +27,6 @@ export function markdownAnchors(text: string): Set<string> {
 
 export function seedAuthoringReferenceFixture(root: string) {
 	const source = path.resolve(import.meta.dirname, "../..");
-	for (const id of ["drawing-pad"]) {
-		for (const name of [".gitignore", "README.md", "LICENSE", "THIRD-PARTY.md", "manifest.json", "package.json", "package-lock.json", "tsconfig.json", "src", "scripts", "tests", "licenses"]) {
-			const from = path.join(source, "plugins", id, name);
-			if (!fs.existsSync(from)) continue;
-			const to = path.join(root, "plugins", id, name);
-			fs.mkdirSync(path.dirname(to), { recursive: true }); fs.cpSync(from, to, { recursive: true });
-		}
-	}
 	for (const id of ["hello-plugin", "managed-agent", "teaching-extension"]) fs.cpSync(path.join(source, "examples/plugins", id, "dist"), path.join(root, "examples/plugins", id, "dist"), { recursive: true });
 	fs.cpSync(path.join(source, "docs/plugin-api"), path.join(root, "docs/plugin-api"), { recursive: true });
 	fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
