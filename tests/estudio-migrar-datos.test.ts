@@ -1,14 +1,21 @@
 /** Migración de los datos de Estudio de `core-plugin-data/estudio` a `estudio` y limpieza de los restos de plugins. */
 import assert from "node:assert/strict";
-import * as fs from "node:fs";
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, beforeEach, test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 import { migrarDatosDeEstudio } from "../src/server/migrar-datos-estudio.ts";
 
 let raiz: string;
 beforeEach(() => { raiz = fs.mkdtempSync(path.join(os.tmpdir(), "lh-migrar-estudio-")); });
-afterEach(() => fs.rmSync(raiz, { recursive: true, force: true }));
+afterEach(() => { mock.restoreAll(); syncBuiltinESMExports(); fs.rmSync(raiz, { recursive: true, force: true }); });
+
+/** Sustituye `fs.renameSync` (simula el fallo del sistema de ficheros; el código bajo prueba no cambia). */
+const simularRename = (impl: (de: fs.PathLike, a: fs.PathLike) => void) => {
+	mock.method(fs, "renameSync", impl);
+	syncBuiltinESMExports();
+};
 
 const escribir = (...partes: string[]) => {
 	const ultimo = partes.pop()!;
@@ -63,4 +70,52 @@ test("si ya existe datos/estudio no se toca la carpeta vieja", () => {
 test("sin carpetas de datos no hace nada y no crea nada", () => {
 	assert.equal(migrarDatosDeEstudio(raiz), path.join(raiz, "estudio"));
 	assert.deepEqual(fs.readdirSync(raiz), []);
+});
+
+test("si el renombrado falla y la vieja sigue, se lee de la vieja sin perder ni borrar nada, y se registra", () => {
+	escribir("core-plugin-data", "estudio", "datos.json");
+	escribir("core-plugin-data", "otro", "x.json");
+	const error = mock.method(console, "error", () => {});
+	simularRename(() => { throw Object.assign(new Error("busy"), { code: "EPERM" }); });
+
+	const vieja = path.join(raiz, "core-plugin-data", "estudio");
+	assert.equal(migrarDatosDeEstudio(raiz), vieja);
+
+	assert.equal(error.mock.callCount(), 1);
+	assert.equal(fs.readFileSync(path.join(vieja, "datos.json"), "utf8"), "datos.json");
+	assert.equal(fs.existsSync(path.join(raiz, "estudio")), false);
+	assert.equal(fs.existsSync(path.join(raiz, "core-plugin-data", "otro")), false, "los restos de otros plugins sí se limpian");
+});
+
+test("carrera entre procesos: si otro ya renombró cuando falla el nuestro, se usa la nueva y no se recrea la vieja", () => {
+	escribir("core-plugin-data", "estudio", "datos.json");
+	const error = mock.method(console, "error", () => {});
+	// Otro proceso gana: hace el renombrado justo antes que el nuestro, que entonces falla con ENOENT.
+	const real = fs.renameSync;
+	simularRename((de, a) => {
+		real(de, a);
+		throw Object.assign(new Error("gone"), { code: "ENOENT" });
+	});
+
+	const nueva = path.join(raiz, "estudio");
+	assert.equal(migrarDatosDeEstudio(raiz), nueva);
+
+	assert.equal(error.mock.callCount(), 0, "no es un fallo: los datos están donde toca");
+	assert.equal(fs.readFileSync(path.join(nueva, "datos.json"), "utf8"), "datos.json");
+	assert.equal(fs.existsSync(path.join(raiz, "core-plugin-data")), false);
+});
+
+test("con una datos/estudio vacía preexistente no se toca la vieja (con datos) y se avisa", () => {
+	// Es la decisión del ticket: la nueva manda aunque esté vacía. Los datos de la vieja no se pierden, pero
+	// quedan varados: de ahí el aviso, para que quede rastro en los registros.
+	fs.mkdirSync(path.join(raiz, "estudio"));
+	escribir("core-plugin-data", "estudio", "datos.json");
+	const aviso = mock.method(console, "warn", () => {});
+
+	assert.equal(migrarDatosDeEstudio(raiz), path.join(raiz, "estudio"));
+
+	assert.equal(aviso.mock.callCount(), 1);
+	assert.match(String(aviso.mock.calls[0]!.arguments[0]), /no se mueve ni se borra nada/);
+	assert.deepEqual(fs.readdirSync(path.join(raiz, "estudio")), []);
+	assert.equal(fs.readFileSync(path.join(raiz, "core-plugin-data", "estudio", "datos.json"), "utf8"), "datos.json");
 });

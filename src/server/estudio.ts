@@ -18,7 +18,7 @@ export function estudio(): Estudio {
 	if (global.__lhEstudio) return global.__lhEstudio;
 	// Estudio no se apaga mientras el servidor vive.
 	const signal = new AbortController().signal;
-	// Una vez por proceso, antes de abrir nada: lleva los datos de cuando era un plugin a `datos/estudio`.
+	// Cada vez que se crea la instancia (también al reintentar tras un fallo; es idempotente), antes de abrir nada: lleva los datos de cuando era un plugin a `datos/estudio`.
 	const DATA_DIRECTORY = migrarDatosDeEstudio(PATHS.data);
 	const instance = crearEstudio({
 		dataDirectory: DATA_DIRECTORY, signal,
