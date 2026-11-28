@@ -57,8 +57,8 @@ function fixture(t: TestContext, { respuesta = JSON.stringify(PREGUNTAS) as stri
 
 test('from a unit with a source, the questions become the retrieval blocks of a new notebook of the unit', async t => {
   const f = fixture(t);
-  const { cuaderno, truncado } = await f.generador.generar({ unitId: 'u1', documentId: 'd1' });
-  assert.equal(truncado, false);
+  const { cuaderno, truncado, limite } = await f.generador.generar({ unitId: 'u1', documentId: 'd1' });
+  assert.deepEqual([truncado, limite], [false, 40000]);
   assert.deepEqual([cuaderno.title, cuaderno.kind, cuaderno.unitId, cuaderno.documentId, cuaderno.areaId], ['Preguntas: GDN paper', 'libre', 'u1', 'd1', 'espacio-1']);
   assert.deepEqual(cuaderno.blocks.map(b => b.kind === 'recuperacion' && [b.question, b.answer]), PREGUNTAS.preguntas.map(p => [p.pregunta, p.respuesta]));
   assert.deepEqual(f.store.getNotebook(cuaderno.id), cuaderno);

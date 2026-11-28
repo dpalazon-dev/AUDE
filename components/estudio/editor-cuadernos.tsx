@@ -264,7 +264,7 @@ export function PropiedadesCuaderno({ cuaderno: c, unidades, documentos, ocupado
 	);
 }
 
-export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guardado, ocupado, enfocarTitulo = false, insertar, peticiones = [], hilos = SIN_HILOS, decisiones = {}, proactivo, personajes, voz, acciones }: {
+export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guardado, ocupado, enfocarTitulo = false, insertar, truncado, peticiones = [], hilos = SIN_HILOS, decisiones = {}, proactivo, personajes, voz, acciones }: {
 	cuaderno: Cuaderno;
 	/** Las unidades activas del espacio; la vinculada se añade aunque no lo esté. */
 	unidades: Vinculable[];
@@ -276,6 +276,8 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	enfocarTitulo?: boolean;
 	/** Al abrir, deja una nota o una pregunta de recuperación nueva al final y el cursor en ella (`?insertar=`). */
 	insertar?: InsertarAlAbrir;
+	/** Preguntas generadas de un documento más largo de lo que se leyó: cuántos caracteres leyó el modelo (`?truncado=`). */
+	truncado?: number;
 	/** Lo que se ha pedido al tutor y aún no es un comentario: pensando o fallido (ticket 12b). */
 	peticiones?: PeticionMargen[];
 	/** Qué hilo está abierto, lo escrito sin enviar y lo que se espera de cada uno (ticket 12c). */
@@ -529,6 +531,8 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 				className="mt-12 w-full text-ellipsis bg-transparent font-title text-3xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground"
 				placeholder="Título del cuaderno"
 			/>
+
+			{truncado ? <p role="status" className="mt-4 text-sm text-muted-foreground">Solo se leyeron los primeros {truncado.toLocaleString("es-ES")} caracteres del documento.</p> : null}
 
 			<ol ref={lista} className="mt-10 space-y-1" aria-label="Página">
 				{vista.map((b, i) => (
@@ -837,7 +841,7 @@ export function Cuadernos() {
 const RETARDO_GUARDADO = 700;
 
 /** El editor conectado: guarda poco después de cada cambio, en orden, con la revisión que devolvió el último guardado. */
-export function EditorCuaderno({ id, nuevo = false, insertar }: { id: string; nuevo?: boolean; insertar?: InsertarAlAbrir }) {
+export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: string; nuevo?: boolean; insertar?: InsertarAlAbrir; truncado?: number }) {
 	const router = useRouter();
 	const [cuaderno, setCuaderno] = useState<Cuaderno | null>(null);
 	/** Escuchar al tutor (ticket 12j): cada comentario o respuesta nueva se lee si David lo encendió; escribir y Escape la cortan. */
@@ -1225,6 +1229,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar }: { id: string; nu
 				ocupado={ocupado}
 				enfocarTitulo={nuevo}
 				insertar={insertar}
+				truncado={truncado}
 				peticiones={peticiones}
 				hilos={hilos}
 				decisiones={decisiones}
