@@ -28,7 +28,7 @@ import { useEditorState } from "@tiptap/react";
 import { useRouter } from "next/navigation";
 import {
 	ArrowRightIcon, BoldIcon, BookOpenIcon, BoxIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronsRightIcon, CircleIcon,
-	CodeIcon, EyeOffIcon, FileTextIcon, HelpCircleIcon, InfoIcon, ItalicIcon, LibraryIcon, LinkIcon, ListIcon, ListOrderedIcon,
+	CodeIcon, EyeOffIcon, FileTextIcon, HelpCircleIcon, InfoIcon, ItalicIcon, LibraryIcon, LinkIcon, ListIcon, Loader2Icon, ListOrderedIcon,
 	MaximizeIcon, MessageCircleIcon, MinimizeIcon, NotebookPenIcon, PanelRightIcon, PencilLineIcon, PlayIcon, PlusIcon, Redo2Icon,
 	StickyNoteIcon, StrikethroughIcon, TargetIcon, UnderlineIcon, Undo2Icon, ZapIcon,
 } from "lucide-react";
@@ -86,6 +86,8 @@ export interface AccionesUnidad {
 	nuevaNota(): void;
 	/** Igual, con una pregunta de recuperación nueva. */
 	nuevaPregunta(): void;
+	/** Genera preguntas de recuperación de una fuente (un documento de la biblioteca) y abre el cuaderno donde quedan. */
+	generarPreguntas(documentoId: string, titulo: string): void;
 	navegar(ruta: string): void;
 }
 
@@ -131,7 +133,7 @@ export function partirTitulo(titulo: string): { titulo: string; subtitulo: strin
 }
 
 export function PaginaUnidadEstudio({
-	unidad: u, espacios = null, ahora = new Date(), ocupado, error, acciones, pestana: pedida, panelAbierto = true, alternarPanel, banda,
+	unidad: u, espacios = null, ahora = new Date(), ocupado, generando = null, error, acciones, pestana: pedida, panelAbierto = true, alternarPanel, banda,
 }: {
 	unidad: LecturaUnidad;
 	/** Los espacios no archivados a los que se puede llevar la unidad; null mientras cargan. */
@@ -139,6 +141,8 @@ export function PaginaUnidadEstudio({
 	ahora?: Date;
 	/** Una operación en curso: los controles esperan. */
 	ocupado: boolean;
+	/** El documento del que se están generando preguntas, si alguno: su botón espera. */
+	generando?: string | null;
 	error: string | null;
 	acciones: AccionesUnidad;
 	/** La pestaña con la que se abre; por defecto, `pestanaInicial`. */
@@ -344,7 +348,7 @@ export function PaginaUnidadEstudio({
 										confirmarYContinuar={(texto) => { setPasarAlConfirmar(true); acciones.guardarVolcado(texto); }}
 									/>
 								)}
-								{pestana === "exponer" && <Exponer unidad={u} ocupado={ocupado} acciones={acciones} />}
+								{pestana === "exponer" && <Exponer unidad={u} ocupado={ocupado} generando={generando} acciones={acciones} />}
 								{pestana === "reconstruir" && (
 									<Reconstruir
 										unidad={u} ocupado={ocupado} enCurso={enCurso} textoPracticar={textoPracticar} practicar={practicar}
@@ -575,7 +579,12 @@ function Orientar({ unidad: u, ocupado, editable, confirmarYContinuar }: {
 	);
 }
 
-function ListaFuentes({ unidad: u, acciones, soloPendientes = false }: { unidad: LecturaUnidad; acciones: AccionesUnidad; soloPendientes?: boolean }) {
+function ListaFuentes({ unidad: u, acciones, soloPendientes = false, ocupado = false, generando = null }: {
+	unidad: LecturaUnidad; acciones: AccionesUnidad; soloPendientes?: boolean;
+	/** Solo en Exponer: con la unidad activa, cada fuente que es un documento ofrece generar sus preguntas. */
+	ocupado?: boolean; generando?: string | null;
+}) {
+	const puedeGenerar = !soloPendientes && u.estado === "activa";
 	const fuentes = soloPendientes ? u.fuentes.filter(f => f.capturas > 0 && !f.reconstruida) : u.fuentes;
 	return (
 		<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
@@ -593,14 +602,22 @@ function ListaFuentes({ unidad: u, acciones, soloPendientes = false }: { unidad:
 					</>
 				);
 				return (
-					<li key={`${f.path}#${f.localizador ?? ""}`}>
+					<li key={`${f.path}#${f.localizador ?? ""}`} className={f.documentoId && puedeGenerar ? "flex items-center" : undefined}>
 						{f.documentoId ? (
 							<a
 								href={rutaLector(f.documentoId, { unidad: u.id })}
 								onClick={(e) => { e.preventDefault(); acciones.navegar(rutaLector(f.documentoId!, { unidad: u.id })); }}
-								className="anillo-foco flex items-center gap-3 px-4 py-3 hover:bg-accent/40"
+								className={`anillo-foco flex items-center gap-3 px-4 py-3 hover:bg-accent/40${puedeGenerar ? " min-w-0 flex-1" : ""}`}
 							>{datos}</a>
 						) : <div className="flex items-center gap-3 px-4 py-3">{datos}</div>}
+						{f.documentoId && puedeGenerar && (
+							<Button
+								size="sm" variant="ghost" className="mr-2 shrink-0" disabled={ocupado} aria-label={`Generar preguntas de ${f.titulo}`}
+								onClick={() => acciones.generarPreguntas(f.documentoId!, f.titulo)}
+							>
+								{generando === f.documentoId ? <><Loader2Icon aria-hidden="true" className="size-4 animate-spin" />Generando…</> : "Generar preguntas"}
+							</Button>
+						)}
 					</li>
 				);
 			})}
@@ -609,7 +626,7 @@ function ListaFuentes({ unidad: u, acciones, soloPendientes = false }: { unidad:
 }
 
 /** Exponer y capturar: las fuentes de la unidad, que se leen con ella, y sus cuadernos. */
-function Exponer({ unidad: u, ocupado, acciones }: { unidad: LecturaUnidad; ocupado: boolean; acciones: AccionesUnidad }) {
+function Exponer({ unidad: u, ocupado, generando, acciones }: { unidad: LecturaUnidad; ocupado: boolean; generando: string | null; acciones: AccionesUnidad }) {
 	return (
 		<>
 			<Seccion titulo="Fuentes" accion={<Button size="sm" variant="ghost" onClick={() => acciones.navegar(RUTA_BIBLIOTECA)}><LibraryIcon className="size-4" />Biblioteca</Button>}>
@@ -619,7 +636,7 @@ function Exponer({ unidad: u, ocupado, acciones }: { unidad: LecturaUnidad; ocup
 					</Vacio>
 				) : (
 					<>
-						<ListaFuentes unidad={u} acciones={acciones} />
+						<ListaFuentes unidad={u} acciones={acciones} ocupado={ocupado} generando={generando} />
 						<p className="mt-2 text-sm text-muted-foreground">Lo que captures al leer una fuente desde aquí queda en esta unidad.</p>
 					</>
 				)}
@@ -876,6 +893,8 @@ export function PaginaUnidad({ id, initialConfigured }: { id: string; initialCon
 	const [unidad, setUnidad] = useState<LecturaUnidad | null>(null);
 	const [falta, setFalta] = useState<string | null>(null);
 	const [ocupado, setOcupado] = useState(false);
+	/** El documento del que se generan preguntas (la operación tarda: llama al modelo). */
+	const [generando, setGenerando] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [espacios, setEspacios] = useState<{ id: string; name: string; archived: boolean }[] | null>(null);
 	// El panel se recuerda en este equipo; el modo concentración lo cierra junto con la barra lateral y al salir
@@ -969,6 +988,20 @@ export function PaginaUnidad({ id, initialConfigured }: { id: string; initialCon
 		}
 	};
 
+	/** «Generar preguntas» de una fuente: el cuaderno nuevo se abre para revisarlo; si falla, no queda nada y el aviso dice por qué. */
+	const generarPreguntas = async (documentoId: string, titulo: string) => {
+		if (!unidad) return;
+		setGenerando(documentoId);
+		setError(null);
+		try {
+			const r = await llamarEstudio<{ cuaderno: { id: string }; truncado: boolean; limite: number }>("generar-preguntas", { unitId: unidad.id, documentId: documentoId });
+			router.push(rutaCuaderno(r.cuaderno.id, r.truncado ? { truncado: r.limite } : {}));
+		} catch (e) {
+			setError(`No se pudieron generar las preguntas de «${titulo}»: ${e instanceof Error ? e.message : "error desconocido"}`);
+			setGenerando(null);
+		}
+	};
+
 	/** «Nueva nota» / «Nueva pregunta»: el cuaderno más reciente de la unidad, o uno nuevo vinculado, con el bloque listo al final. */
 	const nuevoBloqueEnCuaderno = async (insertar: "nota" | "pregunta") => {
 		if (!unidad) return;
@@ -1013,7 +1046,8 @@ export function PaginaUnidad({ id, initialConfigured }: { id: string; initialCon
 					unidad={unidad}
 					// Los vivos y, si está archivado, el suyo: el menú enseña siempre dónde está.
 					espacios={espacios?.filter(a => !a.archived || a.id === unidad.areaId) ?? null}
-					ocupado={ocupado || conversacion.abriendo}
+					ocupado={ocupado || conversacion.abriendo || generando !== null}
+					generando={generando}
 					error={error ?? conversacion.error}
 					pestana={conAncla ? "orientar" : undefined}
 					panelAbierto={panel}
@@ -1037,6 +1071,7 @@ export function PaginaUnidad({ id, initialConfigured }: { id: string; initialCon
 						nuevoCuaderno: () => void nuevoCuaderno(),
 						nuevaNota: () => void nuevoBloqueEnCuaderno("nota"),
 						nuevaPregunta: () => void nuevoBloqueEnCuaderno("pregunta"),
+						generarPreguntas: (documentoId, titulo) => void generarPreguntas(documentoId, titulo),
 						navegar: (ruta) => router.push(ruta),
 					}}
 				/>

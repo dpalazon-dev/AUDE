@@ -16,8 +16,8 @@ export const PREGUNTAS_MAX = 20;
 export interface GeneradorPreguntas {
   /** Questions of retrieval from a document the unit uses as a source. They land as `recuperacion` blocks of a new notebook
    * of the unit, where David reviews, edits or deletes them; each is practised like any question of his (`practicar-pregunta`).
-   * `truncado` says the document was longer than what the model read. */
-  generar(input: unknown): Promise<{ cuaderno: Notebook; truncado: boolean }>;
+   * `truncado` says the document was longer than what the model read, and `limite` is how many characters it reads. */
+  generar(input: unknown): Promise<{ cuaderno: Notebook; truncado: boolean; limite: number }>;
 }
 
 export interface GeneradorOptions {
@@ -124,7 +124,7 @@ export function createGeneradorPreguntas(store: StudyStore, { inference, documen
           id: newId(), revision: 1, title: `Preguntas: ${doc.title}`.slice(0, 300), kind: 'libre', unitId, documentId,
           blocks, createdAt: at, updatedAt: at, areaId: unit.areaId,
         }, null);
-        return { cuaderno, truncado };
+        return { cuaderno, truncado, limite: TEXTO_MAX };
       } finally {
         enCurso.delete(clave);
       }

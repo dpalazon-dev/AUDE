@@ -12,7 +12,7 @@ import { PaginaUnidadEstudio, migasDeUnidad, partirTitulo, pestanaInicial } from
 import type { LecturaUnidad } from "../components/estudio/tipos.ts";
 
 const nada = () => {};
-const acciones = { ajustar: nada, confirmar: nada, archivar: nada, aceptarSugerencia: nada, descartarSugerencia: nada, moverAEspacio: nada, estudiar: nada, discutir: nada, guardarVolcado: nada, paso: nada, nuevoCuaderno: nada, nuevaNota: nada, nuevaPregunta: nada, navegar: nada };
+const acciones = { ajustar: nada, confirmar: nada, archivar: nada, aceptarSugerencia: nada, descartarSugerencia: nada, moverAEspacio: nada, estudiar: nada, discutir: nada, guardarVolcado: nada, paso: nada, nuevoCuaderno: nada, nuevaNota: nada, nuevaPregunta: nada, generarPreguntas: nada, navegar: nada };
 const AHORA = new Date("2026-11-13T10:00:00");
 
 const BASE: LecturaUnidad = {
@@ -99,6 +99,28 @@ describe("PaginaUnidadEstudio", () => {
 		const html = en("exponer");
 		assert.match(html, /data-pestana="exponer"/);
 		assert.match(html, /<a href="\/biblioteca\/d1\?unidad=u1"[^>]*>[\s\S]*?Cormen[\s\S]*?cap\. 24[\s\S]*?4 notas, sin reconstruir/);
+	});
+
+	it("exponer: cada fuente que es un documento ofrece generar sus preguntas, en un botón aparte del enlace al lector", () => {
+		const html = en("exponer");
+		assert.match(html, /<li[^>]*class="flex items-center"[^>]*><a href="\/biblioteca\/d1\?unidad=u1"[^>]*>[\s\S]*?<\/a><button[^>]*aria-label="Generar preguntas de Cormen"[^>]*>Generar preguntas<\/button><\/li>/);
+		assert.doesNotMatch(html, /<a (?:(?!<\/a>)[\s\S])*<button/, "ningún botón dentro de un enlace");
+		assert.doesNotMatch(en("exponer", { estado: "archivada" }), /Generar preguntas/);
+		assert.doesNotMatch(en("exponer", { fuentes: [{ ...BASE.fuentes[0]!, documentoId: null, path: "libro.pdf" }] }), /Generar preguntas/);
+		assert.doesNotMatch(en("reconstruir"), /Generar preguntas/);
+		assert.doesNotMatch(en("mantener"), /Generar preguntas/);
+	});
+
+	it("exponer: mientras genera, su botón dice Generando… y todo espera", () => {
+		const html = en("exponer", {}, { ocupado: true, generando: "d1" });
+		assert.match(html, /<button[^>]*disabled=""[^>]*aria-label="Generar preguntas de Cormen"[^>]*>(?:<svg[^>]*animate-spin[^>]*>[\s\S]*?<\/svg>)Generando…<\/button>/);
+		assert.doesNotMatch(html, />Generar preguntas</);
+	});
+
+	it("exponer: el fallo de generar sale en el aviso de la página", () => {
+		const html = en("exponer", {}, { error: "No se pudieron generar las preguntas de «Cormen»: el modelo caído" });
+		assert.match(html, /role="alert"[^>]*>No se pudieron generar las preguntas de «Cormen»: el modelo caído</);
+		assert.match(html, />Generar preguntas</);
 	});
 
 	it("exponer: sus cuadernos, también vacíos, con enlace a su editor, y crear uno (ticket 09)", () => {

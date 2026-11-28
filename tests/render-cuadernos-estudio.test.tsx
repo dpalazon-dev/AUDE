@@ -204,6 +204,12 @@ describe("rutas y recuento", () => {
 		assert.equal(rutaCuaderno("nb1", { nuevo: true }), "/cuadernos/nb1?nuevo=1");
 		assert.equal(rutaCuaderno("nb1", { insertar: "nota" }), "/cuadernos/nb1?insertar=nota");
 		assert.equal(rutaCuaderno("nb1", { insertar: "pregunta" }), "/cuadernos/nb1?insertar=pregunta");
+		assert.equal(rutaCuaderno("nb1", { truncado: 40000 }), "/cuadernos/nb1?truncado=40000");
+	});
+
+	it("tras generar preguntas de un documento largo, el editor avisa de cuántos caracteres se leyeron; si no, no dice nada", () => {
+		assert.match(editor({ truncado: 40000 }), /role="status"[^>]*>Solo se leyeron los primeros 40\.000 caracteres del documento\./);
+		assert.doesNotMatch(editor(), /Solo se leyeron/);
 	});
 
 	it("practicar una pregunta pasa por la pantalla de intento y vuelve al cuaderno", () => {
