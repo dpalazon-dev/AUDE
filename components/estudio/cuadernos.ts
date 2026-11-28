@@ -21,9 +21,14 @@ export const ETIQUETA_SIMBOLO: Record<Simbolo, string> = {
 /** El tipo se conserva en el registro, pero ninguna pantalla lo muestra (ticket 12a). */
 export type TipoCuaderno = "fuente" | "conocimiento" | "sintesis" | "libre";
 
+/** Solo las notas con `?` o `⚠` tienen estado; una de ellas sin `estado` cuenta como abierta. */
+export type EstadoNota = "abierta" | "resuelta";
+/** La nota de pasaje (otra, quizá de otro cuaderno) con la que se contrasta una nota. */
+export interface EnlaceNota { notebookId: string; blockId: string }
+
 /** `Block`: una nota con su símbolo, un error (lo que creía, por qué y la corrección) o una pregunta de recuperación. */
 export type BloqueCuaderno =
-	| { id: string; kind: "nota"; symbol: Simbolo | null; text: string; locator: string; quote: string }
+	| { id: string; kind: "nota"; symbol: Simbolo | null; text: string; locator: string; quote: string; estado?: EstadoNota; resolucion?: string; contrasta?: EnlaceNota }
 	| { id: string; kind: "error"; wrong: string; cause: string; fix: string }
 	| { id: string; kind: "recuperacion"; question: string; answer: string };
 

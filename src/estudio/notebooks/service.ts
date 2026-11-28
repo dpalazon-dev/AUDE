@@ -2,7 +2,7 @@ import type { SearchDoc } from '../kb/search.ts';
 import { fields, id, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { StudyError } from '../study/types.ts';
-import { ankiExport, deduceNote, MAX_BLOCKS, MAX_TEXT, MAX_TITLE, NOTEBOOK_KINDS, notebookMarkdown, notebookSearchText, parseBlock, type Block, type Notebook, type NotebookKind } from './types.ts';
+import { ankiExport, deduceNote, MAX_BLOCKS, MAX_TEXT, MAX_RESOLUTION, MAX_TITLE, NOTEBOOK_KINDS, notebookMarkdown, notebookSearchText, OPEN_SYMBOLS, parseBlock, type Block, type NoteLink, type Notebook, type NotebookKind } from './types.ts';
 
 export interface NotebookService {
   list(): Notebook[];
@@ -11,6 +11,12 @@ export interface NotebookService {
   trash(input: unknown): void;
   /** Appends a passage from the reader to the source note of its document, creating that note if needed. */
   notePassage(input: unknown): Notebook;
+  /** Marks a `?` or `⚠` note as resolved with one line of David's; the text of the note does not change. */
+  resolveNote(input: unknown): Notebook;
+  /** Opens a resolved note again; the last resolution stays in the record. */
+  reopenNote(input: unknown): Notebook;
+  /** Sets, or with `contrasta: null` removes, the passage note this one is set against. */
+  linkNote(input: unknown): Notebook;
   markdown(input: unknown): { filename: string; text: string };
   /** Sin id, las preguntas de todos los cuadernos que `incluir` acepte (los del espacio activo). */
   anki(input: unknown, incluir?: (nb: Notebook) => boolean): { filename: string; text: string; count: number };
@@ -58,6 +64,30 @@ export function createNotebookService(store: StudyStore, { now, newId, area = ()
   function kind(value: unknown): NotebookKind {
     if (!NOTEBOOK_KINDS.includes(value as NotebookKind)) throw new StudyError('INVALID_INPUT', 'Tipo de cuaderno no válido');
     return value as NotebookKind;
+  }
+
+  type NoteBlock = Extract<Block, { kind: 'nota' }>;
+
+  /** The note of an operation on a note's state: it must exist and carry `?` or `⚠`, the only symbols that have a state. */
+  function openableNote(notebookId: unknown, blockId: unknown): { nb: Notebook; block: NoteBlock } {
+    const nb = get(id(notebookId, 'input.notebookId'));
+    const block = nb.blocks.find(b => b.id === blockId);
+    if (!block || block.kind !== 'nota') throw new StudyError('NOT_FOUND', 'La nota no existe');
+    if (!block.symbol || !OPEN_SYMBOLS.includes(block.symbol)) throw new StudyError('INVALID_TRANSITION', 'Solo las notas con ? o ⚠ tienen estado');
+    return { nb, block };
+  }
+
+  /** Replaces one note, leaving the rest of the page as it is; the revision is the one the caller saw. */
+  function replaceNote(nb: Notebook, block: NoteBlock, change: NoteBlock, expected: unknown): Notebook {
+    if (!Number.isSafeInteger(expected)) throw new StudyError('INVALID_INPUT', 'expectedRevision must be an integer');
+    return store.saveNotebook({ ...nb, revision: (expected as number) + 1, blocks: nb.blocks.map(b => b === block ? change : b), updatedAt: now() }, expected as number);
+  }
+
+  /** Where a link points: a passage note, which is a note with a quote. */
+  function passageOf(link: NoteLink): { nb: Notebook; block: NoteBlock } | null {
+    const nb = store.getNotebook(link.notebookId);
+    const block = nb?.blocks.find(b => b.id === link.blockId);
+    return nb && block?.kind === 'nota' && block.quote.trim() ? { nb, block } : null;
   }
 
   return {
@@ -118,11 +148,45 @@ export function createNotebookService(store: StudyStore, { now, newId, area = ()
       return store.saveNotebook({ ...nb, revision: nb.revision + 1, blocks: [...nb.blocks, block], updatedAt: at }, nb.revision);
     },
 
+    resolveNote(input) {
+      const r = fields(input, ['notebookId', 'blockId', 'expectedRevision', 'resolucion'], 'input');
+      const resolucion = text(r.resolucion, MAX_RESOLUTION, 'input.resolucion').trim();
+      if (!resolucion) throw new StudyError('INVALID_INPUT', 'Escribe una línea con la resolución');
+      const { nb, block } = openableNote(r.notebookId, r.blockId);
+      return replaceNote(nb, block, { ...block, estado: 'resuelta', resolucion }, r.expectedRevision);
+    },
+
+    reopenNote(input) {
+      const r = fields(input, ['notebookId', 'blockId', 'expectedRevision'], 'input');
+      const { nb, block } = openableNote(r.notebookId, r.blockId);
+      return replaceNote(nb, block, { ...block, estado: 'abierta' }, r.expectedRevision);
+    },
+
+    linkNote(input) {
+      const r = fields(input, ['notebookId', 'blockId', 'expectedRevision', 'contrasta'], 'input');
+      if (r.contrasta === null) {
+        const nb = get(id(r.notebookId, 'input.notebookId'));
+        const block = nb.blocks.find(b => b.id === r.blockId);
+        if (!block || block.kind !== 'nota') throw new StudyError('NOT_FOUND', 'La nota no existe');
+        const { contrasta: _quitado, ...sin } = block;
+        return replaceNote(nb, block, sin, r.expectedRevision);
+      }
+      const link = fields(r.contrasta, ['notebookId', 'blockId'], 'input.contrasta');
+      const contrasta = { notebookId: id(link.notebookId, 'input.contrasta.notebookId'), blockId: id(link.blockId, 'input.contrasta.blockId') };
+      const { nb, block } = openableNote(r.notebookId, r.blockId);
+      if (contrasta.notebookId === nb.id && contrasta.blockId === block.id) throw new StudyError('INVALID_INPUT', 'Una nota no puede contrastarse consigo misma');
+      if (!passageOf(contrasta)) throw new StudyError('INVALID_INPUT', 'El enlace debe apuntar a una nota de pasaje, con su cita');
+      return replaceNote(nb, block, { ...block, contrasta }, r.expectedRevision);
+    },
+
     markdown(input) {
       const nb = get(id(fields(input, ['id'], 'input').id, 'input.id'));
       const unit = nb.unitId ? store.getUnit(nb.unitId)?.title : undefined;
       const document = nb.documentId ? store.getDocument(nb.documentId)?.title : undefined;
-      return { filename: fileName(nb.title, 'md'), text: notebookMarkdown(nb, { ...(unit ? { unit } : {}), ...(document ? { document } : {}) }) };
+      return { filename: fileName(nb.title, 'md'), text: notebookMarkdown(nb, {
+        ...(unit ? { unit } : {}), ...(document ? { document } : {}),
+        passage: link => { const p = passageOf(link); return p && { notebook: p.nb.title, locator: p.block.locator, quote: p.block.quote }; },
+      }) };
     },
 
     anki(input, incluir = () => true) {

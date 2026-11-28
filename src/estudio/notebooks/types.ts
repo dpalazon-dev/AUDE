@@ -32,8 +32,19 @@ export function composeNote(symbol: NoteSymbol | null, text: string): string {
 export type NotebookKind = 'fuente' | 'conocimiento' | 'sintesis' | 'libre';
 export const NOTEBOOK_KINDS: readonly NotebookKind[] = ['fuente', 'conocimiento', 'sintesis', 'libre'];
 
+/** Symbols that open a question or a caution: only these notes have a state (open or resolved). */
+export const OPEN_SYMBOLS: readonly NoteSymbol[] = ['?', '⚠'];
+export type NoteState = 'abierta' | 'resuelta';
+export const NOTE_STATES: readonly NoteState[] = ['abierta', 'resuelta'];
+/** Another passage note, maybe in another notebook, that this one is set against. */
+export interface NoteLink { notebookId: string; blockId: string }
+export const MAX_RESOLUTION = 400;
+
 export type Block =
-  | { id: string; kind: 'nota'; symbol: NoteSymbol | null; text: string; locator: string; quote: string }
+  /** `estado`, `resolucion` and `contrasta` are kept as stored whatever the symbol is: they are only meaningful, and only shown,
+   * while the symbol is `?` or `⚠` (see `noteState`). The operations that set them check the symbol; reading never does, so
+   * changing the symbol and changing it back loses nothing. */
+  | { id: string; kind: 'nota'; symbol: NoteSymbol | null; text: string; locator: string; quote: string; estado?: NoteState; resolucion?: string; contrasta?: NoteLink }
   /** Incorrect representation → its cause → the correction (handoff 2, section 14). */
   | { id: string; kind: 'error'; wrong: string; cause: string; fix: string }
   /** A retrieval question David writes with his own expected answer; it is practised like any task. */
@@ -151,10 +162,15 @@ function invalid(message: string): never { throw new StudyError('INVALID_INPUT',
 export function parseBlock(value: unknown, path: string): Block {
   const kind = (value as { kind?: unknown } | null)?.kind;
   if (kind === 'nota') {
-    const r = fields(value, ['id', 'kind', 'symbol', 'text', 'locator', 'quote'], path);
+    const r = fields(value, ['id', 'kind', 'symbol', 'text', 'locator', 'quote', 'estado', 'resolucion', 'contrasta'], path);
     if (r.symbol !== null && !SYMBOLS.includes(r.symbol as NoteSymbol)) invalid(`${path}.symbol is not a known symbol`);
+    if (r.estado !== undefined && !NOTE_STATES.includes(r.estado as NoteState)) invalid(`${path}.estado must be abierta or resuelta`);
+    const contrasta = r.contrasta === undefined ? undefined : fields(r.contrasta, ['notebookId', 'blockId'], `${path}.contrasta`);
     return { id: id(r.id, `${path}.id`), kind, symbol: r.symbol as NoteSymbol | null, text: text(r.text, LIMIT.text, `${path}.text`),
-      locator: text(r.locator ?? '', LIMIT.locator, `${path}.locator`), quote: text(r.quote ?? '', LIMIT.quote, `${path}.quote`) };
+      locator: text(r.locator ?? '', LIMIT.locator, `${path}.locator`), quote: text(r.quote ?? '', LIMIT.quote, `${path}.quote`),
+      ...(r.estado !== undefined ? { estado: r.estado as NoteState } : {}),
+      ...(r.resolucion !== undefined ? { resolucion: text(r.resolucion, MAX_RESOLUTION, `${path}.resolucion`, { required: true }) } : {}),
+      ...(contrasta ? { contrasta: { notebookId: id(contrasta.notebookId, `${path}.contrasta.notebookId`), blockId: id(contrasta.blockId, `${path}.contrasta.blockId`) } } : {}) };
   }
   if (kind === 'error') {
     const r = fields(value, ['id', 'kind', 'wrong', 'cause', 'fix'], path);
@@ -165,6 +181,13 @@ export function parseBlock(value: unknown, path: string): Block {
     return { id: id(r.id, `${path}.id`), kind, question: text(r.question, LIMIT.text, `${path}.question`), answer: text(r.answer, LIMIT.text, `${path}.answer`) };
   }
   return invalid(`${path}.kind must be nota, error or recuperacion`);
+}
+
+/** The state a note shows: absent for a symbol that is not `?` or `⚠`; a `?` or `⚠` without `estado` (written before the state
+ * existed) is open. */
+export function noteState(b: Extract<Block, { kind: 'nota' }>): NoteState | null {
+  if (!b.symbol || !OPEN_SYMBOLS.includes(b.symbol)) return null;
+  return b.estado ?? 'abierta';
 }
 
 function offset(value: unknown, path: string): number {
@@ -270,12 +293,22 @@ export function parseNotebook(value: unknown): Notebook {
 const KIND_TITLE: Record<NotebookKind, string> = { fuente: 'Nota de fuente', conocimiento: 'Nota de conocimiento', sintesis: 'Síntesis', libre: 'Cuaderno' };
 
 /** Plain Markdown in David's notation, for his own files or another tool. */
-export function notebookMarkdown(nb: Notebook, context: { unit?: string; document?: string } = {}): string {
+export interface LinkedPassage { notebook: string; locator: string; quote: string }
+export function notebookMarkdown(nb: Notebook, context: { unit?: string; document?: string; passage?: (link: NoteLink) => LinkedPassage | null } = {}): string {
   const out = [`# ${nb.title}`, '', `*${KIND_TITLE[nb.kind]}*${context.unit ? ` · unidad: ${context.unit}` : ''}${context.document ? ` · fuente: ${context.document}` : ''}`, ''];
   for (const b of nb.blocks) {
     if (b.kind === 'nota') {
       out.push(`- ${b.symbol ? `${b.symbol} ` : ''}${b.text.trim()}${b.locator ? ` (${b.locator})` : ''}`);
       if (b.quote) out.push(`  > ${b.quote.trim().replace(/\n/g, '\n  > ')}`);
+      const state = noteState(b);
+      if (state) {
+        out.push(`  - Estado: ${state}`);
+        if (state === 'resuelta' && b.resolucion) out.push(`  - Resolución: ${b.resolucion.trim()}`);
+        if (b.contrasta && context.passage) {
+          const p = context.passage(b.contrasta);
+          out.push(p ? `  - Contrasta con: ${p.notebook}${p.locator ? ` (${p.locator})` : ''}: «${p.quote.trim().replace(/\s*\n\s*/g, ' ')}»` : '  - Contrasta con: pasaje enlazado ya no existe');
+        }
+      }
     } else if (b.kind === 'error') {
       out.push(`- X ${b.wrong.trim()}`, `  - Causa: ${b.cause.trim()}`, `  - Corrección: ${b.fix.trim()}`);
     } else out.push(`- Pregunta: ${b.question.trim()}`, `  - Respuesta: ${b.answer.trim()}`);

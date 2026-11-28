@@ -254,6 +254,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'tope-proactivo': async input => { assertActive(); return margen.fijarTope(input); },
     'borrar-cuaderno': write(input => { notebooks.trash(input); return null; }),
     'anotar-pasaje': write(notebooks.notePassage),
+    'resolver-nota': write(notebooks.resolveNote),
+    'reabrir-nota': write(notebooks.reopenNote),
+    'enlazar-nota': write(notebooks.linkNote),
     'exportar-markdown': input => { assertActive(); return notebooks.markdown(input); },
     'exportar-anki': input => { assertActive(); const f = filter(); return notebooks.anki(input, n => inArea(n, f)); },
     'practicar-pregunta': writeAsync(async input => {
