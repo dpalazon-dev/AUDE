@@ -2687,6 +2687,12 @@ export function DockOverlay({
 	// The dock is an overlay: folding is visual-only and scroll geometry never
 	// moves, so the thresholds can hug the bottom. Leave it → fold; reach it
 	// again → re-open. The dead band keeps trackpad drift from chattering.
+	// Con el dock de práctica colapsado el lienzo no se ve: se cierra y su atajo calla.
+	const dockColapsado = !!practice && !expanded;
+	useEffect(() => {
+		dibujo?.suspender(dockColapsado);
+		return () => dibujo?.suspender(false);
+	}, [dibujo?.suspender, dockColapsado]);
 	const expandedRef = useRef(expanded);
 	expandedRef.current = expanded;
 	// Dock ownership (the fold machine, the reserve immunity, the arrival

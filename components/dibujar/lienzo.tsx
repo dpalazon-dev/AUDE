@@ -175,6 +175,8 @@ export function PanelDibujo({ dibujo, className }: { dibujo: Dibujo; className?:
 	};
 
 	const alTeclear = (e: React.KeyboardEvent) => {
+		// Enter dentro del panel no envía nada: «Enter envía» no ve este evento (la activación nativa de un botón sigue).
+		if (e.key === "Enter") { e.stopPropagation(); return; }
 		const atajo = atajoDeTecla(e);
 		if (!atajo || atajo === "alternar") return;
 		if (atajo === "cerrar") {

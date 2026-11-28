@@ -15,7 +15,7 @@ import type { Dibujo } from "../components/dibujar/use-dibujo.ts";
 function dibujo(extra: Partial<Dibujo> = {}): Dibujo {
 	return {
 		abierto: false, estado: ESTADO_INICIAL, tiene: false, botonRef: { current: null },
-		alternar() {}, cerrar() {}, despachar() {}, instantanea: () => [], descartarSiIgual() {},
+		alternar() {}, cerrar() {}, suspender() {}, despachar() {}, instantanea: () => [], descartarSiIgual() {},
 		tieneAhora: () => false, exportar: () => { throw new Error("sin dibujo"); },
 		...extra,
 	};
