@@ -329,3 +329,28 @@ test("deleting a session discards its pending deliveries without starting a turn
 	assert.equal(stores.chatStore.getChat(owner.id), null);
 	assert.equal(wakes, 0);
 });
+
+test("jobs of the retired plugin system never wake a turn: pending deliveries close as delivered, running ones as errors", async () => {
+	const owner = chat();
+	let wakes = 0;
+	setTurnRunner(async () => { wakes++; return 200; });
+	// Shapes as the plugin system saved them: kind "plugin", its metadata, a plugin-shaped result.
+	const legacy = { pluginId: "drawing-pad", toolName: "plugin_task", workerId: "w1", requestId: "r1" };
+	const create = (toolCallId: string) => stores.jobStore.createJob({ kind: "plugin" as JobKind, chatId: owner.id, toolCallId, plugin: legacy } as never);
+	const done = create("plugin-done");
+	stores.jobStore.updateJob(done.id, { status: "done", result: { status: "succeeded", value: "ok" } as never, activity: "finished", delivery: { kind: "result", status: "pending" } });
+	const failed = create("plugin-failed");
+	stores.jobStore.updateJob(failed.id, { status: "error", error: "worker failed", delivery: { kind: "failure", status: "pending" } });
+	const aborted = create("plugin-aborted");
+	stores.jobStore.updateJob(aborted.id, { status: "error", delivery: { kind: "abort", status: "pending" } });
+	const running = create("plugin-running");
+	stores.jobStore.updateJob(running.id, { result: { status: "succeeded", value: "late" } as never });
+	sweep();
+	await delay(1000);
+	assert.equal(wakes, 0, "no turn for a retired job");
+	for (const job of [done, failed, aborted]) assert.equal(stores.jobStore.getJob(job.id)!.delivery?.status, "delivered");
+	assert.equal(stores.jobStore.getJob(running.id)!.status, "error");
+	const next = agent(); assert(beginTurn(owner.id)); registerLiveAgent(owner.id, next.value);
+	assert.deepEqual(next.handed, [], "nothing is handed to a later turn either");
+	unregisterLiveAgent(owner.id); endTurn(owner.id);
+});

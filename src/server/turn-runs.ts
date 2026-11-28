@@ -66,10 +66,8 @@ export function registerTurn(chatId: string, handle: PiTurnHandle): void {
 	runs().set(chatId, handle);
 }
 
-/** Unregister at settle — LAST (after endTurn). Preparation passes its
- * stable outer handle as a fence; ordinary callers retain the default. */
-export function unregisterTurn(chatId: string, ownerHandle?: PiTurnHandle): void {
-	if (ownerHandle && runs().get(chatId) !== ownerHandle) return;
+/** Unregister at settle — LAST (after endTurn). */
+export function unregisterTurn(chatId: string): void {
 	runs().delete(chatId);
 }
 
