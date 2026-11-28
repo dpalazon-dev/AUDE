@@ -431,10 +431,11 @@ export async function handleChatInput(
 	);
 	let estudioDelTurno: ReturnType<typeof estudio> | undefined;
 	let pluginContributions: AgentBuildOptions["pluginContributions"];
+	// Si Estudio no arranca, la lección nativa sigue funcionando sin sus herramientas. Llega también a
+	// `buildAgent` (por `opts.estudio`), como el resto de opciones.
+	try { estudioDelTurno = estudio(); }
+	catch (error) { console.error("[estudio] Unavailable for this turn:", error); }
 	if (!buildAgent) {
-		// Si Estudio no arranca, la lección nativa sigue funcionando sin sus herramientas.
-		try { estudioDelTurno = estudio(); }
-		catch (error) { console.error("[estudio] Unavailable for this turn:", error); }
 		try { pluginContributions = await getPluginAgentContributions(); }
 		catch (error) {
 			// Plugin startup failures must not make the native lesson unusable.
