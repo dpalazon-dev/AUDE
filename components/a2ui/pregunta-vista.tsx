@@ -1,16 +1,24 @@
 "use client";
 
 /**
- * La vista de `Pregunta` en modo comprobar (variante C, validada con el prototipo): lista numerada sin cajas,
- * `1`–`9` eligen, `Enter` comprueba, `0` es «No lo sé», y las acciones son enlaces de texto con su tecla.
- * Resuelta, se pliega a una línea («Comprobación · Correcta: elegiste «…»») que se despliega con ✓/✗ y la
- * explicación. Solo dos estados: pendiente y resuelta.
+ * La vista de `Pregunta` (variante C, validada con el prototipo): lista numerada sin cajas, `1`–`9` eligen y las
+ * acciones son enlaces de texto con su tecla. Tres modos:
  *
- * Es una vista pura: recibe el contenido ya resuelto y las funciones `alternar` y `enviar`; la implementación del
- * catálogo (`catalogo-nucleo.ts`) la conecta con el modelo de datos de la superficie.
+ * - comprobar (`quiz`) y sondear (`probe`): `Enter` congela la elección y pide la seguridad («¿Qué seguridad
+ *   tienes?», `1`–`6` fijan y envían a la vez); `0` es «No lo sé» y envía sin seguridad. En sondeo la resuelta dice
+ *   solo lo elegido, sin veredicto ni solución.
+ * - preguntar (`ask_user_question`): sin seguridad ni «No lo sé»; «Otra…» es la última fila (con campo en línea) y,
+ *   sin opciones, solo hay un campo de texto. `Enter` envía.
+ *
+ * Además, «Razonar» (`R`) despliega el campo de razonamiento, «Descartar» (`Esc`) descarta la pregunta, y una
+ * comprobación de fase teach llega plegada tras «Comprobar lo entendido». Resuelta, se pliega a una línea que se
+ * despliega. Solo dos estados: pendiente y resuelta.
+ *
+ * Es una vista pura: recibe el contenido ya resuelto y las funciones `fijarSeleccion` y `enviar`; la implementación
+ * del catálogo (`catalogo-nucleo.ts`) la conecta con el modelo de datos de la superficie.
  */
 
-import { useEffect, useRef, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { GlyphMark } from "@/components/ui/glyph-mark";
@@ -19,24 +27,29 @@ import { useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { isInteractionScopeEligible } from "@/components/interaction-scope";
 import { composingQuestionKey } from "@/components/question-keys";
 import { cn } from "@/lib/utils";
+import { CONFIDENCE_STOPS } from "@/src/core";
 
-/** Lo que lleva una pregunta resuelta. En sondeo no hay `correctas`, `correcta` ni `explicacion`: la solución no
- *  viaja en la superficie y la línea no dice veredicto. */
 export type ResultadoPregunta = {
 	elegidas: string[];
 	correctas?: string[];
 	correcta?: boolean;
 	noLoSe: boolean;
 	explicacion?: string;
+	/** ask: el texto de «Otra…». */
+	otra?: string;
+	/** ask sin opciones: la respuesta escrita. */
+	texto?: string;
 };
 
+export type OpcionDePregunta = { label: string; value: string; descripcion?: string };
+
 export interface PreguntaVistaProps {
-	/** `sondear` mide sin enseñar: la resuelta dice solo lo elegido, sin veredicto ni solución. */
-	modo: "comprobar" | "sondear";
+	/** `sondear` mide sin enseñar y `preguntar` no tiene respuesta correcta: la resuelta dice solo lo elegido. */
+	modo: "comprobar" | "sondear" | "preguntar";
 	etiqueta: string;
 	enunciado: string;
 	detalles?: string;
-	opciones: { label: string; value: string }[];
+	opciones: OpcionDePregunta[];
 	multiple: boolean;
 	estado: "pendiente" | "resuelta";
 	resultado?: ResultadoPregunta;
@@ -45,20 +58,25 @@ export interface PreguntaVistaProps {
 	activa: boolean;
 	/** La acción ya salió y espera al servidor. */
 	enviando: boolean;
-	alternar: (value: string) => void;
-	/** Fija la selección (o «No lo sé») y dispara `responder`. */
-	enviar: (opts?: { noLoSe?: boolean }) => void;
+	/** Una comprobación de fase teach llega plegada tras «Comprobar lo entendido»; no se vuelve a plegar. */
+	plegada: boolean;
+	abrir: () => void;
+	/** Descarta la pregunta (el mismo efecto que el diálogo de abortar). */
+	descartar?: () => void;
+	fijarSeleccion: (values: string[]) => void;
+	/** Dispara `responder` con lo que se pasa (más la selección, que ya está en el modelo de datos). */
+	enviar: (opts?: { noLoSe?: boolean; confianza?: number; razonamiento?: string; otra?: string }) => void;
 	/** El Markdown de la app (con KaTeX), el mismo de la prosa del tutor. */
 	Md: ComponentType<{ markdown: string }>;
 }
+
+const FOCO = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 function veredicto(r: ResultadoPregunta): { texto: string; tono: "ok" | "mal" | "neutro" } {
 	if (r.noLoSe) return { texto: "No lo sabías", tono: "neutro" };
 	return r.correcta ? { texto: "Correcta", tono: "ok" } : { texto: "Incorrecta", tono: "mal" };
 }
 const tonoTexto = { ok: "text-success", mal: "text-error", neutro: "text-muted-foreground" } as const;
-
-const FOCO = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 /** Markdown en una sola línea (con KaTeX), recortado con puntos suspensivos; desplegada, se parte. */
 function EnLinea({ Md, md, className }: { Md: PreguntaVistaProps["Md"]; md: string; className?: string }) {
@@ -74,6 +92,8 @@ function EnLinea({ Md, md, className }: { Md: PreguntaVistaProps["Md"]; md: stri
 	);
 }
 
+// ─── el teclado (lógica pura) ────────────────────────────────────────────────
+
 export type TeclaDePregunta = {
 	key: string;
 	repeat: boolean;
@@ -87,20 +107,55 @@ export type TeclaDePregunta = {
 	escribiendo: boolean;
 };
 
-export type AccionDeTeclado = { tipo: "alternar"; value: string } | { tipo: "noLoSe" } | { tipo: "enviar" };
+/** Lo que la lógica de teclas necesita saber de la pregunta. */
+export type EstadoDeTeclado = Pick<PreguntaVistaProps, "modo" | "seleccion" | "enviando" | "plegada"> & {
+	opciones: readonly { value: string }[];
+	/** Paso 1: se elige; paso 2 (solo comprobar y sondear): se declara la seguridad. */
+	paso: 1 | 2;
+	/** ask sin opciones: solo hay un campo de texto. */
+	libre: boolean;
+	/** Hay algo que enviar: una opción elegida, o el texto de «Otra…» / el campo libre. */
+	puedeEnviar: boolean;
+};
 
-/** Qué hace una tecla en una pregunta pendiente (lógica pura). `1`–`9` eligen, `0` es «No lo sé» y `Enter`
- *  comprueba si hay selección. Nunca roba teclas a un campo de texto, a un atajo con modificador ni a un editor de
- *  método de entrada, ni actúa mientras la respuesta ya salió. */
-export function accionDeTecla(
-	e: TeclaDePregunta,
-	v: Pick<PreguntaVistaProps, "opciones" | "seleccion" | "enviando">,
-): AccionDeTeclado | undefined {
+export type AccionDeTeclado =
+	| { tipo: "abrir" }
+	| { tipo: "alternar"; value: string }
+	| { tipo: "otra" }
+	| { tipo: "noLoSe" }
+	| { tipo: "confirmar" }
+	| { tipo: "confianza"; valor: number }
+	| { tipo: "enviar" }
+	| { tipo: "volver" }
+	| { tipo: "razonar" }
+	| { tipo: "descartar" };
+
+/** Qué hace una tecla en una pregunta pendiente. Nunca roba teclas a un campo de texto, a un atajo con modificador ni a
+ *  un editor de método de entrada, ni actúa mientras la respuesta ya salió (los campos tienen sus propias teclas).
+ *  - Plegada: `Enter` la abre.
+ *  - `Esc`: en el paso 2 vuelve al 1; si no, descarta. En el paso 2 también `Backspace` vuelve.
+ *  - `R` abre el razonamiento.
+ *  - Sin opciones (ask): `Enter` envía.
+ *  - Paso 2: `1`–`6` fijan la seguridad (y envían), `0` es «No lo sé».
+ *  - Paso 1: `1`–`9` eligen; en ask, el dígito siguiente (si cabe) es «Otra…»; `0` es «No lo sé» (no en ask);
+ *    `Enter` envía en ask y pasa al paso 2 en comprobar y sondear. */
+export function accionDeTecla(e: TeclaDePregunta, v: EstadoDeTeclado): AccionDeTeclado | undefined {
 	if (e.defaultPrevented || e.repeat || e.altKey || e.metaKey || e.ctrlKey || composingQuestionKey(e) || e.escribiendo || v.enviando) return undefined;
+	if (e.key === "Escape") return !v.plegada && v.paso === 2 ? { tipo: "volver" } : { tipo: "descartar" };
+	if (v.plegada) return e.key === "Enter" ? { tipo: "abrir" } : undefined;
+	if (e.key === "Backspace") return v.paso === 2 ? { tipo: "volver" } : undefined;
+	if (e.key === "r" || e.key === "R") return { tipo: "razonar" };
+	const ask = v.modo === "preguntar";
+	if (v.libre) return e.key === "Enter" && v.puedeEnviar ? { tipo: "enviar" } : undefined;
 	const n = e.key.length === 1 ? Number(e.key) : Number.NaN;
+	if (v.paso === 2) {
+		if (Number.isInteger(n) && n >= 1 && n <= CONFIDENCE_STOPS.length) return { tipo: "confianza", valor: CONFIDENCE_STOPS[n - 1]! };
+		return e.key === "0" ? { tipo: "noLoSe" } : undefined;
+	}
 	if (Number.isInteger(n) && n >= 1 && n <= Math.min(9, v.opciones.length)) return { tipo: "alternar", value: v.opciones[n - 1]!.value };
-	if (e.key === "0") return { tipo: "noLoSe" };
-	if (e.key === "Enter" && v.seleccion.length > 0) return { tipo: "enviar" };
+	if (ask && v.opciones.length <= 8 && n === v.opciones.length + 1) return { tipo: "otra" };
+	if (e.key === "0" && !ask) return { tipo: "noLoSe" };
+	if (e.key === "Enter" && v.puedeEnviar) return ask ? { tipo: "enviar" } : { tipo: "confirmar" };
 	return undefined;
 }
 
@@ -108,44 +163,151 @@ export function accionDeTecla(
 function useTeclado(
 	raiz: React.RefObject<HTMLElement | null>,
 	activo: boolean,
-	vista: Pick<PreguntaVistaProps, "opciones" | "seleccion" | "enviando" | "alternar" | "enviar">,
+	estado: () => EstadoDeTeclado,
+	alAccionar: (a: AccionDeTeclado) => void,
 ) {
 	const controller = useOptionalInteractionLayers();
-	const vistaRef = useRef(vista);
-	vistaRef.current = vista;
+	const estadoRef = useRef(estado);
+	estadoRef.current = estado;
+	const alAccionarRef = useRef(alAccionar);
+	alAccionarRef.current = alAccionar;
 	useEffect(() => {
 		if (!activo) return;
 		const onKey = (e: KeyboardEvent) => {
 			const t = e.target as HTMLElement | null;
-			const v = vistaRef.current;
 			const accion = accionDeTecla(
 				{
 					key: e.key, repeat: e.repeat, altKey: e.altKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey,
 					defaultPrevented: e.defaultPrevented, isComposing: e.isComposing, keyCode: e.keyCode,
 					escribiendo: !!t?.closest("input, textarea, select, [contenteditable]"),
 				},
-				v,
+				estadoRef.current(),
 			);
 			if (!accion || !isInteractionScopeEligible(raiz.current, controller)) return;
+			// Esc: la pregunta lo reclama para que el atajo global de abortar no lo lea además.
+			if (e.key === "Escape") controller?.claimEscape(e);
 			e.preventDefault();
-			if (accion.tipo === "alternar") v.alternar(accion.value);
-			else if (accion.tipo === "noLoSe") v.enviar({ noLoSe: true });
-			else v.enviar();
+			alAccionarRef.current(accion);
 		};
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);
 	}, [activo, controller, raiz]);
 }
 
+/** La tecla `Esc` de un campo de la pregunta: saca el foco y deja lo escrito y la fila elegida. */
+function escDeCampo(e: React.KeyboardEvent<HTMLElement>, controller: ReturnType<typeof useOptionalInteractionLayers>) {
+	controller?.claimEscape(e);
+	e.preventDefault();
+	e.stopPropagation();
+	e.currentTarget.blur();
+}
+
+const noEsEnter = (e: React.KeyboardEvent) => e.key !== "Enter" || e.shiftKey || composingQuestionKey(e);
+
+// ─── la vista ────────────────────────────────────────────────────────────────
+
 export function PreguntaVista(v: PreguntaVistaProps) {
-	const raiz = useRef<HTMLDivElement>(null);
-	useTeclado(raiz, v.estado === "pendiente" && v.activa, v);
-
 	if (v.estado === "resuelta" && v.resultado) return <PreguntaResuelta {...v} resultado={v.resultado} />;
+	if (v.plegada) return <PreguntaPlegada {...v} />;
+	return <PreguntaPendiente {...v} />;
+}
 
-	const bloqueada = !v.activa || v.enviando;
+/** Una comprobación de fase teach: una línea con el enlace «Comprobar lo entendido». `Enter` o clic la abren. */
+function PreguntaPlegada(v: PreguntaVistaProps) {
+	const raiz = useRef<HTMLDivElement>(null);
+	useTeclado(raiz, v.activa, () => ({ modo: v.modo, seleccion: [], enviando: false, plegada: true, opciones: [], paso: 1, libre: false, puedeEnviar: false }), (a) => {
+		if (a.tipo === "abrir") v.abrir();
+		else if (a.tipo === "descartar") v.descartar?.();
+	});
 	return (
-		<div ref={raiz} className="flex flex-col gap-2" data-estado="pendiente">
+		<div ref={raiz} data-estado="plegada" className="flex items-baseline gap-1.5 text-sm">
+			<span className="shrink-0 text-muted-foreground">{v.etiqueta} ·</span>
+			<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" onClick={v.abrir}>
+				Comprobar lo entendido {v.activa && <Kbd>Enter</Kbd>}
+			</Button>
+		</div>
+	);
+}
+
+function PreguntaPendiente(v: PreguntaVistaProps) {
+	const raiz = useRef<HTMLDivElement>(null);
+	const controller = useOptionalInteractionLayers();
+	const ask = v.modo === "preguntar";
+	const libre = ask && v.opciones.length === 0;
+	const conConfianza = !ask;
+	const [paso, setPaso] = useState<1 | 2>(1);
+	const [razonando, setRazonando] = useState(false);
+	const [razonamiento, setRazonamiento] = useState("");
+	const [otraElegida, setOtraElegida] = useState(false);
+	const [otra, setOtra] = useState("");
+	const razonRef = useRef<HTMLTextAreaElement>(null);
+	const otraRef = useRef<HTMLInputElement>(null);
+	const libreRef = useRef<HTMLTextAreaElement>(null);
+
+	const textoLibre = otra.trim();
+	const puedeEnviar = libre ? textoLibre !== "" : v.seleccion.length > 0 || (otraElegida && textoLibre !== "");
+	const bloqueada = !v.activa || v.enviando;
+	const conDigitoOtra = ask && !libre && v.opciones.length <= 8;
+
+	// Sin opciones, el campo nace enfocado (cuando la pregunta espera respuesta).
+	useEffect(() => {
+		if (libre && v.activa) libreRef.current?.focus();
+	}, [libre, v.activa]);
+	useEffect(() => {
+		if (razonando) razonRef.current?.focus();
+	}, [razonando]);
+
+	const elegir = (value: string) => {
+		const ya = v.seleccion.includes(value);
+		if (v.multiple) v.fijarSeleccion(ya ? v.seleccion.filter((s) => s !== value) : [...v.seleccion, value]);
+		else {
+			v.fijarSeleccion([value]);
+			setOtraElegida(false);
+		}
+	};
+	const elegirOtra = () => {
+		if (v.multiple && otraElegida) {
+			setOtraElegida(false);
+			return;
+		}
+		setOtraElegida(true);
+		if (!v.multiple) v.fijarSeleccion([]);
+		otraRef.current?.focus();
+	};
+	const enviarAsk = () => {
+		if (!puedeEnviar || v.enviando) return;
+		v.enviar({ razonamiento, ...(libre || otraElegida ? { otra: textoLibre } : {}) });
+	};
+	const enviarConfianza = (valor: number) => v.enviar({ confianza: valor, razonamiento });
+	const enviarNoLoSe = () => v.enviar({ noLoSe: true, razonamiento });
+	const confirmar = () => {
+		if (v.seleccion.length === 0 || v.enviando) return;
+		setPaso(2);
+		(document.activeElement as HTMLElement | null)?.blur?.();
+	};
+	/** `Enter` en el campo de razonamiento hace lo mismo que fuera. */
+	const enterFuera = () => (ask ? enviarAsk() : confirmar());
+
+	useTeclado(
+		raiz,
+		v.activa,
+		() => ({ modo: v.modo, seleccion: v.seleccion, enviando: v.enviando, plegada: false, opciones: v.opciones, paso, libre, puedeEnviar }),
+		(a) => {
+			if (a.tipo === "alternar") elegir(a.value);
+			else if (a.tipo === "otra") elegirOtra();
+			else if (a.tipo === "noLoSe") enviarNoLoSe();
+			else if (a.tipo === "confirmar") confirmar();
+			else if (a.tipo === "confianza") enviarConfianza(a.valor);
+			else if (a.tipo === "enviar") enviarAsk();
+			else if (a.tipo === "volver") setPaso(1);
+			else if (a.tipo === "razonar") setRazonando(true);
+			else if (a.tipo === "descartar") v.descartar?.();
+		},
+	);
+
+	const congelada = paso === 2;
+	return (
+		<div ref={raiz} className="flex flex-col gap-2" data-estado="pendiente" data-paso={paso}>
 			<div className="font-medium">
 				<v.Md markdown={v.enunciado} />
 			</div>
@@ -154,38 +316,151 @@ export function PreguntaVista(v: PreguntaVistaProps) {
 					<v.Md markdown={v.detalles} />
 				</div>
 			)}
-			<ol className="flex flex-col">
-				{v.opciones.map((o, i) => {
-					const on = v.seleccion.includes(o.value);
-					return (
-						<li key={o.value}>
-							<button
-								type="button"
-								aria-pressed={on}
-								disabled={bloqueada}
-								onClick={() => v.alternar(o.value)}
-								className={cn(
-									"flex w-full items-start gap-3 rounded-md px-2 py-1.5 text-left text-sm",
-									FOCO,
-									on ? "bg-accent font-medium" : "hover:bg-accent",
-								)}
+			{libre ? (
+				<textarea
+					ref={libreRef}
+					value={otra}
+					disabled={bloqueada}
+					rows={1}
+					placeholder="Escribe tu respuesta…"
+					aria-label="Tu respuesta"
+					onChange={(e) => setOtra(e.target.value)}
+					onKeyDown={(e) => {
+						if (e.key === "Escape") return escDeCampo(e, controller);
+						if (noEsEnter(e)) return;
+						e.preventDefault();
+						enviarAsk();
+					}}
+					className={cn("field-sizing-content max-h-48 min-h-8 w-full resize-none rounded-md bg-transparent px-2 py-1.5 text-sm placeholder:text-muted-foreground", FOCO)}
+				/>
+			) : (
+				<ol className="flex flex-col">
+					{v.opciones.map((o, i) => {
+						const on = v.seleccion.includes(o.value);
+						return (
+							<li key={o.value}>
+								<button
+									type="button"
+									aria-pressed={on}
+									disabled={bloqueada || congelada}
+									onClick={() => elegir(o.value)}
+									className={cn(
+										"flex w-full items-start gap-3 rounded-md px-2 py-1.5 text-left text-sm",
+										FOCO,
+										on ? "bg-accent font-medium" : !congelada && "hover:bg-accent",
+										congelada && !on && "opacity-50",
+									)}
+								>
+									{i < 9 ? <Kbd className={cn("mt-0.5", on && "bg-ring text-background")}>{i + 1}</Kbd> : <span aria-hidden className="mt-0.5 min-w-5" />}
+									<span className="min-w-0">
+										<v.Md markdown={o.label} />
+										{o.descripcion && (
+											<span className="block text-xs font-normal text-muted-foreground">
+												<v.Md markdown={o.descripcion} />
+											</span>
+										)}
+									</span>
+								</button>
+							</li>
+						);
+					})}
+					{ask && (
+						<li>
+							<div
+								data-otra=""
+								aria-pressed={otraElegida}
+								onClick={() => !bloqueada && elegirOtra()}
+								className={cn("flex w-full items-start gap-3 rounded-md px-2 py-1.5 text-sm", otraElegida ? "bg-accent" : "hover:bg-accent")}
 							>
-								{i < 9 ? <Kbd className={cn("mt-0.5", on && "bg-ring text-background")}>{i + 1}</Kbd> : <span aria-hidden className="mt-0.5 min-w-5" />}
-								<v.Md markdown={o.label} />
-							</button>
+								{conDigitoOtra ? <Kbd className={cn("mt-0.5", otraElegida && "bg-ring text-background")}>{v.opciones.length + 1}</Kbd> : <span aria-hidden className="mt-0.5 min-w-5" />}
+								<input
+									ref={otraRef}
+									type="text"
+									value={otra}
+									disabled={bloqueada}
+									placeholder="Escribe tu propia respuesta…"
+									aria-label="Otra respuesta"
+									onClick={(e) => e.stopPropagation()}
+									onFocus={() => {
+										if (!otraElegida) elegirOtra();
+									}}
+									onChange={(e) => {
+										setOtra(e.target.value);
+										if (!otraElegida) {
+											setOtraElegida(true);
+											if (!v.multiple) v.fijarSeleccion([]);
+										}
+									}}
+									onKeyDown={(e) => {
+										if (e.key === "Escape") return escDeCampo(e, controller);
+										if (noEsEnter(e)) return;
+										e.preventDefault();
+										enviarAsk();
+									}}
+									className={cn("min-w-0 flex-1 bg-transparent placeholder:text-muted-foreground", FOCO)}
+								/>
+							</div>
 						</li>
-					);
-				})}
-			</ol>
-			{v.activa && (
-				<div className="flex items-center gap-4 pl-2 text-sm">
-					<Button variant="link" size="sm" className="h-auto px-0" disabled={v.enviando || v.seleccion.length === 0} onClick={() => v.enviar()}>
-						{v.enviando ? "Comprobando…" : "Comprobar"} <Kbd>Enter</Kbd>
-					</Button>
-					<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" disabled={v.enviando} onClick={() => v.enviar({ noLoSe: true })}>
-						No lo sé <Kbd>0</Kbd>
-					</Button>
+					)}
+				</ol>
+			)}
+			{congelada && (
+				<div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-2 text-sm" data-confianza="">
+					<span className="text-muted-foreground">¿Qué seguridad tienes?</span>
+					{CONFIDENCE_STOPS.map((valor, i) => (
+						<Button key={valor} variant="link" size="sm" className="h-auto px-0" disabled={bloqueada} onClick={() => enviarConfianza(valor)}>
+							<Kbd>{i + 1}</Kbd> {valor}
+						</Button>
+					))}
+					<span className="text-muted-foreground">%</span>
 				</div>
+			)}
+			{v.activa && (
+				<div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-2 text-sm">
+					{!congelada && (
+						<Button variant="link" size="sm" className="h-auto px-0" disabled={v.enviando || !puedeEnviar} onClick={ask ? enviarAsk : confirmar}>
+							{v.enviando ? (v.modo === "comprobar" ? "Comprobando…" : "Enviando…") : ask ? "Enviar" : v.modo === "sondear" ? "Responder" : "Comprobar"} <Kbd>Enter</Kbd>
+						</Button>
+					)}
+					{conConfianza && (
+						<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" disabled={v.enviando} onClick={enviarNoLoSe}>
+							No lo sé <Kbd>0</Kbd>
+						</Button>
+					)}
+					<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" disabled={v.enviando} onClick={() => setRazonando(true)}>
+						Razonar <Kbd>R</Kbd>
+					</Button>
+					{congelada ? (
+						<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" disabled={v.enviando} onClick={() => setPaso(1)}>
+							Cambiar respuesta <Kbd>Esc</Kbd>
+						</Button>
+					) : (
+						v.descartar && (
+							<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" disabled={v.enviando} onClick={v.descartar}>
+								Descartar <Kbd>Esc</Kbd>
+							</Button>
+						)
+					)}
+				</div>
+			)}
+			{razonando && (
+				<textarea
+					ref={razonRef}
+					value={razonamiento}
+					disabled={bloqueada}
+					rows={2}
+					placeholder="¿Por qué esta respuesta? Lo que se te ocurra."
+					aria-label="Razonamiento"
+					onChange={(e) => setRazonamiento(e.target.value)}
+					onKeyDown={(e) => {
+						if (e.key === "Escape") return escDeCampo(e, controller);
+						if (noEsEnter(e)) return;
+						e.preventDefault();
+						enterFuera();
+						if (!ask && v.seleccion.length > 0) e.currentTarget.blur();
+					}}
+					className={cn("field-sizing-content max-h-48 min-h-16 w-full resize-none rounded-md border border-border/70 bg-transparent px-2 py-1.5 text-sm placeholder:text-muted-foreground/70", FOCO)}
+				/>
 			)}
 		</div>
 	);
@@ -193,17 +468,18 @@ export function PreguntaVista(v: PreguntaVistaProps) {
 
 function PreguntaResuelta(v: PreguntaVistaProps & { resultado: ResultadoPregunta }) {
 	const r = v.resultado;
-	const sondeo = v.modo === "sondear";
+	const neutra = v.modo !== "comprobar";
 	const ver = veredicto(r);
-	const elegidas = v.opciones.filter((o) => r.elegidas.includes(o.value)).map((o) => o.label);
-	const eleccion = `elegiste «${elegidas.join("», «")}»`;
+	const elegidas = [...v.opciones.filter((o) => r.elegidas.includes(o.value)).map((o) => o.label), ...(r.otra ? [r.otra] : [])];
+	const eleccion = r.texto ? `respondiste «${r.texto}»` : `elegiste «${elegidas.join("», «")}»`;
+	const hayEleccion = elegidas.length > 0 || !!r.texto;
 	return (
 		<Collapsible data-estado="resuelta">
 			<CollapsibleTrigger className={cn("group flex w-full items-baseline gap-1.5 rounded-sm text-left text-sm", FOCO)}>
 				<span className="shrink-0 text-muted-foreground">{v.etiqueta} ·</span>
-				{sondeo ? (
-					// Sondeo: solo lo elegido, sin veredicto ni marca de acierto.
-					elegidas.length > 0 ? (
+				{neutra ? (
+					// Sondeo y pregunta: solo lo elegido, sin veredicto ni marca de acierto.
+					hayEleccion ? (
 						<EnLinea Md={v.Md} md={eleccion} className="text-foreground" />
 					) : (
 						<span className="shrink-0 text-muted-foreground">No lo sabías</span>
@@ -212,9 +488,9 @@ function PreguntaResuelta(v: PreguntaVistaProps & { resultado: ResultadoPregunta
 					<>
 						<span className={cn("shrink-0 font-medium", tonoTexto[ver.tono])}>
 							{ver.texto}
-							{elegidas.length > 0 ? ":" : ""}
+							{hayEleccion ? ":" : ""}
 						</span>
-						{elegidas.length > 0 && <EnLinea Md={v.Md} md={eleccion} className="text-muted-foreground" />}
+						{hayEleccion && <EnLinea Md={v.Md} md={eleccion} className="text-muted-foreground" />}
 					</>
 				)}
 			</CollapsibleTrigger>
@@ -225,25 +501,29 @@ function PreguntaResuelta(v: PreguntaVistaProps & { resultado: ResultadoPregunta
 	);
 }
 
-/** Lo que se ve al desplegar una pregunta resuelta: el enunciado, las opciones con ✓/✗ y la explicación. En sondeo,
- *  el enunciado y las opciones con lo elegido señalado, sin ✓/✗ ni explicación. */
+/** Lo que se ve al desplegar una pregunta resuelta: el enunciado, las opciones con ✓/✗ y la explicación. En sondeo y
+ *  en pregunta, el enunciado y las opciones con lo elegido señalado, sin ✓/✗ ni explicación. */
 export function DetalleDePregunta(v: PreguntaVistaProps & { resultado: ResultadoPregunta }) {
 	const r = v.resultado;
-	if (v.modo === "sondear") {
+	if (v.modo !== "comprobar") {
+		const filas = [...v.opciones.map((o) => ({ clave: o.value, label: o.label, elegida: r.elegidas.includes(o.value) })), ...(r.otra ? [{ clave: "__otra", label: r.otra, elegida: true }] : [])];
 		return (
 			<div className="flex flex-col gap-2 pt-2 text-sm">
 				<v.Md markdown={v.enunciado} />
-				<ul className="flex flex-col gap-1">
-					{v.opciones.map((o) => {
-						const elegida = r.elegidas.includes(o.value);
-						return (
-							<li key={o.value} className={cn("flex items-start gap-2", !elegida && "text-muted-foreground")} data-elegida={elegida ? "" : undefined}>
-								<span aria-hidden className="mt-1 flex w-3.5 shrink-0 justify-center">{elegida ? "•" : ""}</span>
-								<v.Md markdown={o.label} />
+				{r.texto ? (
+					<div data-elegida="">
+						<v.Md markdown={r.texto} />
+					</div>
+				) : (
+					<ul className="flex flex-col gap-1">
+						{filas.map((f) => (
+							<li key={f.clave} className={cn("flex items-start gap-2", !f.elegida && "text-muted-foreground")} data-elegida={f.elegida ? "" : undefined}>
+								<span aria-hidden className="mt-1 flex w-3.5 shrink-0 justify-center">{f.elegida ? "•" : ""}</span>
+								<v.Md markdown={f.label} />
 							</li>
-						);
-					})}
-				</ul>
+						))}
+					</ul>
+				)}
 			</div>
 		);
 	}

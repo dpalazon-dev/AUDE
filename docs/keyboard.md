@@ -104,13 +104,27 @@ While a select question is expanded and active:
 Text-only questions have no answer-row machine; their answer field uses the
 submission conventions above.
 
-## Pregunta in the transcript (A2UI `quiz`)
+## Pregunta in the transcript (A2UI `quiz`, `probe`, `ask_user_question`)
 
-A pending `quiz` is painted in the transcript, not in the dock, and only the question
+A pending question is painted in the transcript, not in the dock, and only the question
 that is waiting for an answer listens:
 
 - **1**–**9** pick the numbered option (they toggle options in a multi-select question).
-- **Enter** checks the selection. **0** answers "No lo sé".
+- `quiz` and `probe` take two steps. **Enter** freezes the choice (the picked option stays
+  highlighted, the rest dim) and asks "¿Qué seguridad tienes?"; **1**–**6** then set the
+  confidence (0, 30, 50, 70, 90, 100 %) and send in one go. There is no default
+  confidence. **Esc** or **Backspace** go back to step 1. **0** answers "No lo sé" at
+  either step and sends no confidence.
+- `ask_user_question` has no confidence and no "No lo sé": **Enter** sends. "Otra…" is the
+  last numbered row (the next digit; unnumbered with more than 8 options, reach it by
+  click or Tab); choosing it focuses its inline field. With no options there is only a
+  text field, focused on arrival (**Enter** sends, **Shift+Enter** is a new line).
+- **R** opens the optional reasoning field; in it, **Enter** does what it does outside
+  (step 2 in `quiz`/`probe`, send in `ask_user_question`), **Shift+Enter** is a new line
+  and **Esc** only leaves the field, keeping the text and the picked row.
+- **Esc** outside a field discards the question (same effect as the abort dialog).
+- A teach-phase check arrives as one line, "Comprobar lo entendido" (**Enter** or click
+  opens it; it never folds again). A prediction never folds.
 - The keys never act while a text field, an open dialog or menu, an IME composition or an
   Alt/Ctrl/⌘ combination owns the keyboard. Everything also works with the mouse.
 

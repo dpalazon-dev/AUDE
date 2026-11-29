@@ -115,11 +115,13 @@ describe("qué pregunta pendiente se responde en el hilo", () => {
 	it("una pintable se responde en el hilo", () => {
 		assert.equal(pendienteSeRespondeEnElHilo(pending("quiz"), new Set()), true);
 		assert.equal(pendienteSeRespondeEnElHilo(pending("probe", { ...QUIZ, type: undefined, nodeId: undefined }), new Set()), true);
+		assert.equal(pendienteSeRespondeEnElHilo(pending("ask_user_question", { question: "¿?", options: [{ label: "a" }, { label: "b" }] }), new Set()), true);
+		assert.equal(pendienteSeRespondeEnElHilo(pending("ask_user_question", { question: "¿Algo más?" }), new Set()), true, "texto libre");
 	});
 
 	it("sin pendiente, sin dueña o con una llamada que no se puede pintar, no", () => {
 		assert.equal(pendienteSeRespondeEnElHilo(null, new Set()), false);
-		assert.equal(pendienteSeRespondeEnElHilo(pending("ask_user_question"), new Set()), false);
+		assert.equal(pendienteSeRespondeEnElHilo(pending("recall", { question: "¿?", correctAnswer: "x" }), new Set()), false);
 		assert.equal(pendienteSeRespondeEnElHilo(pending("quiz", { question: "sin opciones" }), new Set()), false);
 	});
 
