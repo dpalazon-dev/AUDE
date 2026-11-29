@@ -247,7 +247,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 				<>
 					<p className="mt-1 whitespace-pre-wrap">{tutor?.text ?? ""}</p>
 					{!sitio && dibujos && c.dibujos?.map(d => (
-						<DibujoDelTutorEnElMargen key={d.id} cuadernoId={dibujos.cuadernoId} comentarioId={c.id} dibujoId={d.id} clave={dibujos.clave} />
+						<DibujoDelTutorEnElMargen key={d.id} cuadernoId={dibujos.cuadernoId} comentarioId={c.id} dibujoId={d.id} firma={item.firma ?? firmaDe(c)} clave={dibujos.clave} />
 					))}
 					{espera && <EstadoEspera espera={espera} />}
 					{propuestas && <OfertasDelMargen comentario={c} acciones={propuestas} />}

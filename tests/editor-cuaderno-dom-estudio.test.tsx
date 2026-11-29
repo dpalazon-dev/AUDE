@@ -892,6 +892,21 @@ describe("dibujos del tutor: dónde se monta cada superficie (ticket 25)", () =>
 		assert.ok(p.doc.querySelector('li[data-block-id="n1"] [data-dibujo]'), "y bajo el párrafo");
 	});
 
+	it("la firma es la vigente del personaje, no la que el comentario copió, y el alto máximo depende de dónde cuelga", async () => {
+		const s = servidor({ ...CON_NOTA, comments: [{ ...CON_DIBUJO, persona: "profesor", firma: "Antigua" }] } as Cuaderno);
+		const p = await montar(s);
+		await p.esperar(400);
+		const enPagina = p.doc.querySelector('li[data-block-id="n1"] [data-dibujo]')!;
+		assert.equal(enPagina.querySelector("[data-firma]")!.textContent, "Profesor");
+		assert.match(enPagina.closest("[class*='28rem']")?.className ?? "", /28rem/, "bajo el párrafo, la columna ancha");
+		const abrir = p.doc.querySelector("[data-abrir-hilo]")!;
+		await act(async () => { abrir.dispatchEvent(p.evento("click")); });
+		await p.esperar(300);
+		const enHilo = p.doc.querySelector('[data-hilo="c1"] [data-dibujo]')!;
+		assert.equal(enHilo.querySelector("[data-firma]")!.textContent, "Profesor");
+		assert.equal(enHilo.closest("[class*='28rem']"), null, "en el hilo, el margen");
+	});
+
 	it("un comentario descartado se lleva su dibujo", async () => {
 		const s = servidor({ ...CON_NOTA, comments: [{ ...CON_DIBUJO, state: "descartado" }] } as Cuaderno);
 		const p = await montar(s);

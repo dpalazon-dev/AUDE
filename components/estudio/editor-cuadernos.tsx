@@ -555,7 +555,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 							comandos={b.kind === "nota" ? comandosDeInsertables((kind) => insertarBloque(b.id, kind)) : undefined}
 						/>
 						{dibujosDe(b.id).map(({ d, comentario, item }) => (
-							<DibujoDelTutorEnElMargen key={d.id} cuadernoId={c.id} comentarioId={comentario.id} dibujoId={d.id} tinta={item.tinta} clave={accionesDibujos.clave} />
+							<DibujoDelTutorEnElMargen key={d.id} cuadernoId={c.id} comentarioId={comentario.id} dibujoId={d.id} firma={item.firma ?? firmaDe(comentario)} tinta={item.tinta} clave={accionesDibujos.clave} enPagina />
 						))}
 					</li>
 				))}

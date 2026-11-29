@@ -68,7 +68,7 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 						</div>
 						<p className="mt-0.5 whitespace-pre-wrap">{m.text}</p>
 						{dibujos?.lista.filter(d => d.mensajeId === m.id).map(d => (
-							<DibujoDelTutorEnElMargen key={d.id} cuadernoId={dibujos.cuadernoId} comentarioId={c.id} dibujoId={d.id} clave={dibujos.clave} />
+							<DibujoDelTutorEnElMargen key={d.id} cuadernoId={dibujos.cuadernoId} comentarioId={c.id} dibujoId={d.id} firma={firma ?? firmaDe(c)} clave={dibujos.clave} />
 						))}
 					</li>
 				))}
