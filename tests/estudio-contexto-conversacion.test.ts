@@ -22,7 +22,7 @@ async function fixture(t: TestContext) {
   const emitted: string[] = [];
   const dataDirectory = path.join(root, 'data');
   const deps = {
-    dataDirectory, signal: new AbortController().signal, avisar: (topic: string) => { emitted.push(topic); },
+    dataDirectory, signal: new AbortController().signal, avisar: (topic: string) => { emitted.push(topic); }, recomendacionesActivas: () => true,
     learning: {
       getSession: (id: string) => {
         const c = chats.get(id);

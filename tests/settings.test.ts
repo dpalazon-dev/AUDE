@@ -253,3 +253,10 @@ describe("sanitizeUserSettings", () => {
 		]);
 	});
 });
+
+it("tutorRecommendations subsection: boolean survives; bad shapes drop (default ON resumes)", () => {
+	assert.deepEqual(sanitizeUserSettings({ version: 1, agent: { tutorRecommendations: { enabled: false } } })?.agent?.tutorRecommendations, { enabled: false });
+	assert.deepEqual(sanitizeUserSettings({ version: 1, agent: { tutorRecommendations: {} } })?.agent?.tutorRecommendations, {});
+	assert.equal(sanitizeUserSettings({ version: 1, agent: { tutorRecommendations: "off" } })?.agent?.tutorRecommendations, undefined);
+	assert.equal(sanitizeUserSettings({ version: 1, agent: { tutorRecommendations: { enabled: "no" } } })?.agent?.tutorRecommendations, undefined);
+});

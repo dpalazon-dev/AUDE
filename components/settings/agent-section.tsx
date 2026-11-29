@@ -200,6 +200,11 @@ export function composeGraphTools(agent: AgentSettings | undefined, on: boolean)
 	return { ...agent, graphTools: { enabled: on } };
 }
 
+/** Compose el interruptor de las recomendaciones del tutor: su propia clave en la sección del agente. Ausente = encendido; la escritura es explícita en ambos sentidos. Pura — exportada para pruebas. */
+export function composeTutorRecommendations(agent: AgentSettings | undefined, on: boolean): AgentSettings {
+	return { ...agent, tutorRecommendations: { enabled: on } };
+}
+
 /** Compose: one slot's model/thinking override. Empty model = absent
  *  override (Default — falls to the factory pin); empty thinking = the
  *  tier keeps its resolved thinking budget. Per-field independence, same
@@ -1078,6 +1083,20 @@ export function AgentSection({
 						label="Contar el razonamiento al estimar tokens (solo OpenAI Responses)"
 						checked={resolvedCompaction.includeReasoning}
 						onChange={(includeReasoning) => onCompactionChange({ ...compaction, includeReasoning })}
+					/>
+				</SettingsRow>
+			</SettingsGroup>
+
+			<SettingsGroup label="Estudio" testid="group-study">
+				<SettingsRow
+					label="Recomendaciones del tutor"
+					hint="El tutor te sugiere de vez en cuando por dónde seguir"
+					testid="tutor-recommendations-row"
+				>
+					<Toggle
+						checked={agent?.tutorRecommendations?.enabled ?? true}
+						label="recomendaciones del tutor"
+						onChange={(on) => onSectionChange(composeTutorRecommendations(agent, on))}
 					/>
 				</SettingsRow>
 			</SettingsGroup>

@@ -26,7 +26,7 @@ async function fixture(t: TestContext) {
   const avisos: string[] = [];
   const dataDirectory = path.join(root, 'data');
   const estudio = crearEstudio({
-    dataDirectory, signal: new AbortController().signal, avisar: (topic: string) => { avisos.push(topic); },
+    dataDirectory, signal: new AbortController().signal, avisar: (topic: string) => { avisos.push(topic); }, recomendacionesActivas: () => true,
     learning: { getSession: () => null, listSessions: () => [] },
     inference: { async catalog() { return { slots: {} }; }, async complete() { throw new Error('sin modelo en estas pruebas'); } },
   } as unknown as Parameters<typeof crearEstudio>[0]);

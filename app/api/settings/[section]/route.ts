@@ -37,6 +37,7 @@ import {
 	clampChatLevel,
 	clampModelsLevels,
 	effectiveSettings,
+	estudio,
 	fileAccessConfigurationError,
 	promptOverrides,
 	readSettingsRecord,
@@ -148,6 +149,8 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 	// Only a successful durable write changes admission. Increasing the
 	// limit immediately drains queued requests; decreasing never cancels active work.
 	refreshWorkerRequestAdmission();
+	// El interruptor de las recomendaciones del tutor vive en la sección del agente: Estudio reevalúa al guardarla.
+	if (section === "agent") estudio().alCambiarAjustes();
 	const fileAccessError = fileAccessConfigurationError();
 	return Response.json({ settings: stored, ...(fileAccessError ? { fileAccessError } : {}) });
 }

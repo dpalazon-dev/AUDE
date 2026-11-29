@@ -19,7 +19,7 @@ async function fixture(t: TestContext) {
   const controller = new AbortController();
   const dataDirectory = path.join(root, 'data');
   const estudio = crearEstudio({
-    dataDirectory, signal: controller.signal, avisar() {},
+    dataDirectory, signal: controller.signal, avisar() {}, recomendacionesActivas: () => true,
     learning: { getSession: () => null, listSessions: () => [] },
     inference: {
       async catalog() { return { slots: { strong: { model: { provider: 'test', id: 'strong' } } } }; },
