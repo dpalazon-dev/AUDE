@@ -289,14 +289,14 @@ describe("del clic al contexto de la acción (enviar)", () => {
 		const { props, llamadas } = fakeProps();
 		accionesDePregunta(props, false).enviar({ confianza: 70, razonamiento: " porque " });
 		assert.deepEqual(llamadas, [
-			["seleccion", ["b"]], ["noLoSe", false], ["confianza", 70], ["razonamiento", "porque"], ["otra", ""], ["legible", "Respondo: «B»"], ["responder", null],
+			["noLoSe", false], ["confianza", 70], ["razonamiento", "porque"], ["otra", ""], ["legible", "Respondo: «B»"], ["responder", null],
 		]);
 	});
 
 	it("«No lo sé» vacía la selección y la confianza (-1 = sin elegir); varias opciones y «Otra…» se unen en la línea legible; enviando no repite", () => {
 		const a = fakeProps();
 		accionesDePregunta(a.props, false).enviar({ noLoSe: true, confianza: 90 });
-		assert.deepEqual(a.llamadas, [["seleccion", []], ["noLoSe", true], ["confianza", -1], ["razonamiento", ""], ["otra", ""], ["legible", "No lo sé"], ["responder", null]]);
+		assert.deepEqual(a.llamadas, [["noLoSe", true], ["confianza", -1], ["razonamiento", ""], ["otra", ""], ["legible", "No lo sé"], ["responder", null]]);
 		const m = fakeProps({ seleccion: ["a", "c"] });
 		accionesDePregunta(m.props, false).enviar({ otra: " mi idea " });
 		assert.deepEqual(m.llamadas.find(([k]) => k === "legible"), ["legible", "Respondo: «A», «C», «mi idea»"]);

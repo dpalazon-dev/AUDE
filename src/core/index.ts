@@ -30,6 +30,7 @@ export * from "./question-core.ts";
 export * from "./a2ui/protocolo.ts";
 export * from "./a2ui/pregunta.ts";
 export * from "./a2ui/propietarios.ts";
+export { MAX_TEXTO_PREGUNTA } from "./a2ui/pregunta.ts";
 // The event bus (push architecture, 2026-10-02): vocabulary + emit/subscribe
 // for every layer; the browser shell consumes the types + the runtime names
 // through this barrel (shell law: pure core via @/src/core only).

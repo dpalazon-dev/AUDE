@@ -278,6 +278,15 @@ describe("render smoke tests", () => {
 		assert.ok(html.includes('data-mark="check"') && html.includes('data-mark="x"'));
 	});
 
+	it("AnsweredCard de un sondeo enseña solo lo elegido: sin veredicto, ✓/✗ ni explicación", () => {
+		const answer = buildAnswer(quizQD(), { values: ["Venus"] }, "probe");
+		assert.equal(answer.correct, false, "el registro conserva el veredicto para el tutor");
+		const html = renderToStaticMarkup(<AnsweredCard answer={answer} />);
+		assert.match(html, /Sondeo/);
+		assert.doesNotMatch(html, /incorrecta|correcta|data-mark|tucked-explanation|innermost/);
+		assert.match(html, /Venus/);
+	});
+
 	it("AnsweredCard shows the confidence rail on quiz answers (record, no disc)", () => {
 		// The slider's rail, disc removed: same paint, same ticks, the % read-out.
 		const answer = buildAnswer(quizQD(), { values: ["Venus"], confidence: 70 });
