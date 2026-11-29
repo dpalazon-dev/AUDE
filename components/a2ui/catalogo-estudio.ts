@@ -116,6 +116,7 @@ const BorradorDeConocimiento = createComponentImplementation(BorradorDeConocimie
 	createElement(BorradorDeConocimientoVista, {
 		estado: props.estado,
 		tipo: props.tipo,
+		origen: props.origen,
 		resumen: props.resumen,
 		formulacion: props.formulacion,
 		cita: props.cita,

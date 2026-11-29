@@ -10,6 +10,9 @@ import {
 } from "@/src/core";
 import { AnfitrionDeSuperficies, EsqueletoDeSuperficie } from "./anfitrion-de-superficies";
 
+/** Los componentes cuyo enlace «abrir» lleva a una unidad (los demás, al plan). */
+const ENLAZAN_A_UNIDAD: ReadonlySet<ComponenteDeRegistro> = new Set(["PropuestaDeCapacidad", "CierreDeBloque"]);
+
 /**
  * Una superficie del catálogo `estudio` que es la proyección de un registro de dominio de Estudio (spec, decisión de
  * cierre 5, ADR 0008): el mismo componente en el chat y en la página del plan. La superficie no viaja en ningún mensaje: se
@@ -85,7 +88,7 @@ export function SuperficieDeRegistro({ componente, id, fallback = null, navegar,
 	return (
 		<AnfitrionDeSuperficies
 			key={version}
-			mensaje={(componente === "PropuestaDeCapacidad" || componente === "CierreDeBloque" ? navegarUnidad : navegar) ? mensaje : sinAbrir(mensaje)}
+			mensaje={(ENLAZAN_A_UNIDAD.has(componente) ? navegarUnidad : navegar) ? mensaje : sinAbrir(mensaje)}
 			surfaceId={surfaceId}
 			activa
 			// Sus acciones son funciones de dominio locales: nunca un `event` hacia el agente.

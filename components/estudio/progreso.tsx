@@ -154,7 +154,7 @@ function Fila({ titulo, detalle, derecha, onClick, href }: { titulo: string; det
 			<a href={href} onClick={(e) => { e.preventDefault(); onClick(); }} className="anillo-foco flex items-center gap-3 px-4 py-3 hover:bg-accent/40">
 				<span className="min-w-0 flex-1">
 					<span className="block text-base font-medium leading-snug">{titulo}</span>
-					<span className="block text-sm text-muted-foreground">{detalle}</span>
+					<span className="block truncate text-sm text-muted-foreground">{detalle}</span>
 				</span>
 				{derecha && <span className="shrink-0 text-sm text-muted-foreground">{derecha}</span>}
 				<ArrowRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -355,7 +355,7 @@ function Recientes({ agenda, abrirUnidad, navegar }: { agenda: Carga<LecturaAgen
 			{lista.map(({ dia, hecho: h }, i) => {
 				const ir = h.tipo === "conversacion" ? () => navegar(`/chat/${h.chatId}`) : () => abrirUnidad(h.unitId);
 				const href = h.tipo === "conversacion" ? `/chat/${h.chatId}` : `/unidad/${encodeURIComponent(h.unitId)}`;
-				const detalle = h.tipo === "intento" ? `${QUE_HECHO.intento}: ${TAREA[h.tarea].toLowerCase()}` : QUE_HECHO[h.tipo];
+				const detalle = h.tipo === "intento" ? `${QUE_HECHO.intento}: ${TAREA[h.tarea].toLowerCase()}` : h.tipo === "cierre-bloque" && h.delta ? `${QUE_HECHO[h.tipo]} · Δ ${h.delta}` : QUE_HECHO[h.tipo];
 				return <Fila key={`${dia}-${i}`} href={href} onClick={ir} titulo={h.titulo} detalle={detalle} derecha={dicho(dia, agenda.hoy)} />;
 			})}
 		</ul>

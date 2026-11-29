@@ -69,6 +69,7 @@ export const BorradorDeConocimientoApi = {
 	schema: z.object({
 		estado: z.enum(["pendiente", "confirmado", "descartado"]),
 		tipo: z.enum(["hecho", "pregunta", "sintesis"]),
+		origen: z.enum(["david", "tutor"]).optional(),
 		resumen: z.string(),
 		formulacion: z.string().optional(),
 		cita: z.object({ texto: z.string(), pagina: z.number().optional() }).optional(),

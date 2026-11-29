@@ -16,6 +16,8 @@ export interface DatosDeBorradorDeConocimiento {
 	id: string;
 	tipo: "hecho" | "pregunta" | "sintesis";
 	estado: "pendiente" | "confirmado" | "descartado";
+	/** Quién lo redactó: de un borrador del tutor se avisa, porque el texto y la cita no son de David. */
+	origen?: "david" | "tutor";
 	/** El resumen del borrador: lo que se confirma o descarta. */
 	resumen: string;
 	/** Solo si dice algo más que el resumen (una pregunta o una síntesis, con su texto). */
@@ -32,6 +34,7 @@ export function borradorDeConocimiento(d: DatosDeBorradorDeConocimiento): A2uiCr
 		component: "BorradorDeConocimiento",
 		estado: d.estado,
 		tipo: d.tipo,
+		...(d.origen ? { origen: d.origen } : {}),
 		resumen: d.resumen,
 		...(d.formulacion && d.formulacion !== d.resumen ? { formulacion: d.formulacion } : {}),
 		...(d.cita ? { cita: { texto: d.cita.texto, ...(d.cita.pagina ? { pagina: d.cita.pagina } : {}) } } : {}),

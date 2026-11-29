@@ -102,6 +102,7 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
     const r = fields(input, ['id', 'expectedRevision'], 'input');
     const unit = existingUnit(id(r.id, 'input.id'));
     const expected = revisionOf(r.expectedRevision);
+    if (unit.status === 'archivada') throw new StudyError('INVALID_TRANSITION', `«${unit.title}» is archived`);
     const sugerencia = unit.sugerencia;
     if (!sugerencia || sugerencia.estado !== 'pendiente') throw new StudyError('INVALID_TRANSITION', 'Esta unidad no tiene ninguna sugerencia pendiente');
     const next: StudyUnit = { ...unit, revision: expected + 1, updatedAt: now(), sugerencia: { ...sugerencia, estado: keep ? 'aceptada' : 'descartada' } };

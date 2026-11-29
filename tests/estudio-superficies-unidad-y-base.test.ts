@@ -115,6 +115,16 @@ test('adaptador: una sugerencia guardada sin estado se lee como pendiente', asyn
   assert.throws(() => parseUnit({ ...guardada, sugerencia: { ...guardada.sugerencia, estado: 'rara' } }), /estado/);
 });
 
+test('una sugerencia pendiente de una unidad archivada no se ofrece: la superficie sale descartada y la operación la rechaza', async t => {
+  const f = await fixture(t);
+  const u = await f.unidad();
+  await f.tool('estudio_proponer_capacidad').execute('c1', { unitId: u.id, capability: 'Derivar', criterion: 'Sin mirar' });
+  await f.call('archivar-unidad', { id: u.id, expectedRevision: f.store.getUnit(u.id)!.revision });
+  const r = raiz(await f.superficie('PropuestaDeCapacidad', u.id));
+  assert.deepEqual([r.estado, r.aceptar, r.descartar], ['descartada', undefined, undefined]);
+  await assert.rejects(() => f.call('aceptar-sugerencia', { id: u.id, expectedRevision: f.store.getUnit(u.id)!.revision }), /archived/);
+});
+
 test('una unidad sin sugerencia, o que no existe, no tiene superficie', async t => {
   const f = await fixture(t);
   const u = await f.unidad();
@@ -160,8 +170,11 @@ test('un cierre no existente, de otro tipo de hecho o con un texto demasiado lar
   assert.equal(await f.superficie('CierreDeBloque', `${u.id}:0`), null, 'el hecho 0 es el volcado, no un cierre');
   assert.ok(await f.superficie('CierreDeBloque', `${u.id}:1`));
   for (const id of [`${u.id}:9`, u.id, 'ghost:0', 'no válido']) assert.equal(await f.superficie('CierreDeBloque', id), null, id);
-  const largo = await f.tool('estudio_cerrar_bloque').execute('c2', { unitId: u.id, delta: 'x'.repeat(501) });
-  assert.equal(largo.isError, true);
+  // Un Δ demasiado largo se corta en el servidor: el cierre se registra igual.
+  const largo = await f.tool('estudio_cerrar_bloque').execute('c2', { unitId: u.id, delta: 'x'.repeat(900) });
+  assert.equal(largo.isError, undefined);
+  assert.equal((raiz(await f.superficie('CierreDeBloque', (largo.details as { cierreId: string }).cierreId)).delta as string).length, 500);
+  await assert.rejects(() => f.call('registrar-cierre-bloque', { unitId: u.id, delta: 'x'.repeat(501) }), /delta exceeds 500/);
 });
 
 test('adaptador: un cierre guardado sin Δ ni dudas se sigue leyendo; el resultado antiguo de la herramienta (sin cierreId) no remite a ningún registro', () => {
@@ -188,6 +201,7 @@ test('un hecho propuesto lleva su formulación y su cita con la página, y sus d
   assert.equal(s!.createSurface.surfaceId, 'BorradorDeConocimiento:draft-1');
   assert.deepEqual(s!.createSurface.dataModel, { ocupado: false, error: '' });
   const r = raiz(s);
+  assert.equal(r.origen, 'tutor');
   assert.deepEqual([r.component, r.estado, r.tipo, r.resumen, r.formulacion], ['BorradorDeConocimiento', 'pendiente', 'hecho', 'GDN obtiene F1 0,81 en SWaT.', undefined]);
   assert.deepEqual(r.cita, { texto: 'achieves an F1 of 0.81 on SWaT', pagina: 7 });
   assert.deepEqual(llamadaDe(r.confirmar), { '@call': 'confirmarBorrador', args: { id: 'draft-1' } });
