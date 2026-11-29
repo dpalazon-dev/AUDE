@@ -29,6 +29,7 @@ import { composingQuestionKey } from "@/components/question-keys";
 import { cn } from "@/lib/utils";
 import { CONFIDENCE_STOPS, MAX_TEXTO_PREGUNTA, type BorradorDeSuperficie } from "@/src/core";
 import { isDictationActive } from "@/components/dictation";
+import { PathInput } from "@/components/path-input";
 
 export type ResultadoPregunta = {
 	elegidas: string[];
@@ -50,6 +51,8 @@ export type ResultadoPregunta = {
 export type OpcionDePregunta = { label: string; value: string; descripcion?: string };
 
 export interface PreguntaVistaProps {
+	/** Por qué ahora no se puede enviar (compactación): el envío se deshabilita y lo dice. */
+	bloqueo?: string;
 	/** `sondear` mide sin enseñar y `preguntar` no tiene respuesta correcta: la resuelta dice solo lo elegido. */
 	modo: "comprobar" | "sondear" | "preguntar";
 	etiqueta: string;
@@ -217,6 +220,17 @@ export function escDeCampo(e: React.KeyboardEvent<HTMLElement>, controller: Retu
 	else e.currentTarget.blur();
 }
 
+/** El contador de longitud de un campo libre: aparece desde el 90 % del límite y, pasado, avisa de que no se envía. */
+export function AvisoDeLongitud({ largo }: { largo: number }) {
+	if (largo <= MAX_TEXTO_PREGUNTA * 0.9) return null;
+	const demasiado = largo > MAX_TEXTO_PREGUNTA;
+	return (
+		<span role={demasiado ? "alert" : undefined} data-aviso-longitud="" className={cn("text-xs text-muted-foreground", demasiado && "text-error")}>
+			{largo}/{MAX_TEXTO_PREGUNTA}{demasiado ? ": demasiado largo, acórtalo para enviar" : ""}
+		</span>
+	);
+}
+
 export const noEsEnter = (e: React.KeyboardEvent) => e.key !== "Enter" || e.shiftKey || composingQuestionKey(e);
 
 // ─── la vista ────────────────────────────────────────────────────────────────
@@ -256,30 +270,31 @@ export function PreguntaVista(v: PreguntaVistaProps) {
 
 /** El campo de razonamiento («Razonar `R`»): `Enter` hace lo que haría fuera del campo, `Shift+Enter` es un salto de
  *  línea y `Esc` saca el foco (o cancela un dictado). */
-export function CampoDeRazonamiento({ razon, bloqueada, placeholder, alEnter, alEscape }: { razon: Razon; bloqueada: boolean; placeholder: string; alEnter: () => void; alEscape: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void }) {
-	const ref = useRef<HTMLTextAreaElement>(null);
+export function CampoDeRazonamiento({ razon, bloqueada, placeholder, alEnter, alEscape }: { razon: Razon; bloqueada: boolean; placeholder: string; alEnter: () => void; alEscape: (e: React.KeyboardEvent<HTMLElement>) => void }) {
+	const ref = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		if (razon.enfocar) ref.current?.focus();
 	}, [razon.enfocar]);
 	return (
-		<textarea
-			ref={ref}
-			value={razon.razonamiento}
-			disabled={bloqueada}
-			rows={2}
-			maxLength={MAX_TEXTO_PREGUNTA}
-			placeholder={placeholder}
-			aria-label="Razonamiento"
-			onChange={(e) => razon.cambiar(e.target.value)}
-			onBlur={razon.soltar}
-			onKeyDown={(e) => {
-				if (e.key === "Escape") return alEscape(e);
-				if (noEsEnter(e)) return;
-				e.preventDefault();
-				alEnter();
-			}}
-			className={cn("field-sizing-content max-h-48 min-h-16 w-full resize-none rounded-md border border-border/70 bg-transparent px-2 py-1.5 text-sm placeholder:text-muted-foreground/70", FOCO)}
-		/>
+		<>
+			<PathInput
+				ref={ref}
+				value={razon.razonamiento}
+				inert={bloqueada || undefined}
+				placeholder={placeholder}
+				aria-label="Razonamiento"
+				onValueChange={razon.cambiar}
+				onBlur={razon.soltar}
+				onKeyDown={(e) => {
+					if (e.key === "Escape") return alEscape(e);
+					if (noEsEnter(e)) return;
+					e.preventDefault();
+					alEnter();
+				}}
+				className={cn("max-h-48 min-h-16 rounded-md border border-border/70 bg-transparent px-2 py-1.5 text-sm", FOCO)}
+			/>
+			<AvisoDeLongitud largo={razon.razonamiento.trim().length} />
+		</>
 	);
 }
 
@@ -338,11 +353,14 @@ function PreguntaPendiente(v: PreguntaVistaProps & { razon: Razon }) {
 		setOtraTexto(texto);
 		v.guardarBorrador?.({ otra: texto });
 	};
-	const otraRef = useRef<HTMLInputElement>(null);
-	const libreRef = useRef<HTMLTextAreaElement>(null);
+	const otraRef = useRef<HTMLDivElement>(null);
+	const libreRef = useRef<HTMLDivElement>(null);
 
 	const textoLibre = otra.trim();
-	const puedeEnviar = libre ? textoLibre !== "" : v.seleccion.length > 0 || (otraElegida && textoLibre !== "");
+	// Sin `maxLength` (los campos admiten rutas y citas): pasarse del límite bloquea el envío y lo avisa.
+	const libreDemasiado = (libre || otraElegida) && textoLibre.length > MAX_TEXTO_PREGUNTA;
+	const razonDemasiado = razonamiento.trim().length > MAX_TEXTO_PREGUNTA;
+	const puedeEnviar = !v.bloqueo && !libreDemasiado && !razonDemasiado && (libre ? textoLibre !== "" : v.seleccion.length > 0 || (otraElegida && textoLibre !== ""));
 	const bloqueada = !v.activa || v.enviando;
 	const conDigitoOtra = ask && !libre && v.opciones.length <= 8;
 
@@ -373,10 +391,10 @@ function PreguntaPendiente(v: PreguntaVistaProps & { razon: Razon }) {
 		if (!puedeEnviar || v.enviando) return;
 		v.enviar({ razonamiento, ...(libre || otraElegida ? { otra: textoLibre } : {}) });
 	};
-	const enviarConfianza = (valor: number) => v.enviar({ confianza: valor, razonamiento });
-	const enviarNoLoSe = () => v.enviar({ noLoSe: true, razonamiento });
+	const enviarConfianza = (valor: number) => !v.bloqueo && !razonDemasiado && v.enviar({ confianza: valor, razonamiento });
+	const enviarNoLoSe = () => !v.bloqueo && !razonDemasiado && v.enviar({ noLoSe: true, razonamiento });
 	const confirmar = () => {
-		if (v.seleccion.length === 0 || v.enviando) return;
+		if (v.seleccion.length === 0 || v.enviando || razonDemasiado) return;
 		setPaso(2);
 		(document.activeElement as HTMLElement | null)?.blur?.();
 	};
@@ -413,22 +431,20 @@ function PreguntaPendiente(v: PreguntaVistaProps & { razon: Razon }) {
 				</div>
 			)}
 			{libre ? (
-				<textarea
+				<PathInput
 					ref={libreRef}
 					value={otra}
-					disabled={bloqueada}
-					rows={1}
-					maxLength={MAX_TEXTO_PREGUNTA}
+					inert={bloqueada || undefined}
 					placeholder="Escribe tu respuesta…"
 					aria-label="Tu respuesta"
-					onChange={(e) => setOtra(e.target.value)}
+					onValueChange={setOtra}
 					onKeyDown={(e) => {
 						if (e.key === "Escape") return escDeCampo(e, controller);
 						if (noEsEnter(e)) return;
 						e.preventDefault();
 						enviarAsk();
 					}}
-					className={cn("field-sizing-content max-h-48 min-h-8 w-full resize-none rounded-md bg-transparent px-2 py-1.5 text-sm placeholder:text-muted-foreground", FOCO)}
+					className={cn("max-h-48 min-h-8 rounded-md bg-transparent px-2 py-1.5 text-sm", FOCO)}
 				/>
 			) : (
 				<ol className="flex flex-col">
@@ -472,20 +488,19 @@ function PreguntaPendiente(v: PreguntaVistaProps & { razon: Razon }) {
 								className={cn("flex w-full items-start gap-3 rounded-md px-2 py-1.5 text-sm", otraElegida ? "bg-accent" : "hover:bg-accent")}
 							>
 								{conDigitoOtra ? <Kbd className={cn("mt-0.5", otraElegida && "bg-ring text-background")}>{v.opciones.length + 1}</Kbd> : <span aria-hidden className="mt-0.5 min-w-5" />}
-								<input
+								<PathInput
 									ref={otraRef}
-									type="text"
-									maxLength={MAX_TEXTO_PREGUNTA}
+									singleLine
+									inert={bloqueada || undefined}
 									value={otra}
-									disabled={bloqueada}
 									placeholder="Escribe tu propia respuesta…"
 									aria-label="Otra respuesta"
 									onClick={(e) => e.stopPropagation()}
 									onFocus={() => {
 										if (!otraElegida) elegirOtra();
 									}}
-									onChange={(e) => {
-										setOtra(e.target.value);
+									onValueChange={(texto) => {
+										setOtra(texto);
 										if (!otraElegida) {
 											setOtraElegida(true);
 											if (!v.multiple) v.fijarSeleccion([]);
@@ -497,13 +512,15 @@ function PreguntaPendiente(v: PreguntaVistaProps & { razon: Razon }) {
 										e.preventDefault();
 										enviarAsk();
 									}}
-									className={cn("min-w-0 flex-1 bg-transparent placeholder:text-muted-foreground", FOCO)}
+									className={cn("min-w-0 flex-1 bg-transparent", FOCO)}
 								/>
 							</div>
 						</li>
 					)}
 				</ol>
 			)}
+			{v.bloqueo && <p role="status" className="text-xs text-muted-foreground">{v.bloqueo}</p>}
+			{(libre || otraElegida) && <AvisoDeLongitud largo={textoLibre.length} />}
 			{congelada && (
 				<div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-2 text-sm" data-confianza="">
 					<span className="text-muted-foreground">¿Qué seguridad tienes?</span>

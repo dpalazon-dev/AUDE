@@ -28,6 +28,8 @@ export interface SuperficieProps {
 	multiturno?: boolean;
 	/** El lienzo «Dibujar» de la sesión, para las superficies que adjuntan un dibujo. */
 	dibujo?: Dibujo;
+	/** Por qué ahora no se puede enviar: la superficie deshabilita el envío y lo dice en lugar de fallar en silencio. */
+	bloqueo?: string;
 	/** Lo que se pinta si la superficie no valida o su renderer falla (por ejemplo, la tarjeta resuelta de siempre). */
 	fallback?: ReactNode;
 	/** La pregunta es una comprobación de fase teach: llega plegada tras «Comprobar lo entendido». */
@@ -39,7 +41,7 @@ export interface SuperficieProps {
 	onBorrador?: (cambio: Partial<BorradorDeSuperficie>) => void;
 }
 
-export default function Superficie({ mensaje, surfaceId, activa, onAction, fallback = null, plegable = false, onDescartar, borrador, onBorrador, multiturno = false, dibujo }: SuperficieProps) {
+export default function Superficie({ mensaje, surfaceId, activa, onAction, fallback = null, plegable = false, onDescartar, borrador, onBorrador, multiturno = false, dibujo, bloqueo }: SuperficieProps) {
 	const onActionRef = useRef(onAction);
 	onActionRef.current = onAction;
 	const [enviando, setEnviando] = useState(false);
@@ -64,7 +66,7 @@ export default function Superficie({ mensaje, surfaceId, activa, onAction, fallb
 	const surface = processor?.model.surfacesMap.get(surfaceId);
 	if (!surface) return <>{fallback}</>;
 	return (
-		<SuperficieContext.Provider value={{ activa, enviando, plegada: plegable && !abierta, abrir: () => setAbierta(true), descartar: activa ? onDescartar : undefined, borrador: activa ? borrador : undefined, guardarBorrador: activa ? onBorrador : undefined, envios, dibujo }}>
+		<SuperficieContext.Provider value={{ activa, enviando, plegada: plegable && !abierta, abrir: () => setAbierta(true), descartar: activa ? onDescartar : undefined, borrador: activa ? borrador : undefined, guardarBorrador: activa ? onBorrador : undefined, envios, dibujo, bloqueo }}>
 			<MarkdownComponentContext.Provider value={Markdown}>
 				<div className="my-3" data-a2ui-surface={surfaceId}>
 					<A2uiSurface surface={surface} />

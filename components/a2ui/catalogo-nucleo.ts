@@ -100,9 +100,10 @@ export function accionesDeProblema(props: PropsDeProblema, enviando: boolean) {
 }
 
 const Pregunta = createComponentImplementation(PreguntaApi, ({ props }) => {
-	const { activa, enviando, plegada, abrir, descartar, borrador, guardarBorrador } = useContext(SuperficieContext);
+	const { activa, enviando, plegada, abrir, descartar, borrador, guardarBorrador, bloqueo } = useContext(SuperficieContext);
 	const Md = useContext(MarkdownComponentContext) ?? Markdown;
 	return createElement(PreguntaVista, {
+		bloqueo,
 		modo: props.modo,
 		etiqueta: props.etiqueta,
 		enunciado: props.enunciado,
@@ -125,9 +126,10 @@ const Pregunta = createComponentImplementation(PreguntaApi, ({ props }) => {
 });
 
 const Explicacion = createComponentImplementation(ExplicacionApi, ({ props }) => {
-	const { activa, enviando, plegada, abrir, descartar, borrador, guardarBorrador } = useContext(SuperficieContext);
+	const { activa, enviando, plegada, abrir, descartar, borrador, guardarBorrador, bloqueo } = useContext(SuperficieContext);
 	const Md = useContext(MarkdownComponentContext) ?? Markdown;
 	return createElement(ExplicacionVista, {
+		bloqueo,
 		etiqueta: props.etiqueta,
 		enunciado: props.enunciado,
 		detalles: props.detalles,
@@ -146,9 +148,10 @@ const Explicacion = createComponentImplementation(ExplicacionApi, ({ props }) =>
 });
 
 const Problema = createComponentImplementation(ProblemaApi, ({ props }) => {
-	const { activa, enviando, descartar, borrador, guardarBorrador, envios, dibujo } = useContext(SuperficieContext);
+	const { activa, enviando, descartar, borrador, guardarBorrador, envios, dibujo, bloqueo } = useContext(SuperficieContext);
 	const Md = useContext(MarkdownComponentContext) ?? Markdown;
 	return createElement(ProblemaVista, {
+		bloqueo,
 		enunciado: props.enunciado,
 		estado: props.estado,
 		resultado: props.resultado,

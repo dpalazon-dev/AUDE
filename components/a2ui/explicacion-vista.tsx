@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { Button } from "@/components/ui/button";
+import { PathInput } from "@/components/path-input";
 import { Kbd } from "@/components/ui/kbd";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useOptionalInteractionLayers } from "@/components/interaction-layers";
@@ -23,7 +24,7 @@ import { composingQuestionKey } from "@/components/question-keys";
 import { finishDictation, isDictationActive, joinDictation, useDictationTarget } from "@/components/dictation";
 import { cn } from "@/lib/utils";
 import { MAX_TEXTO_PREGUNTA, type BorradorDeSuperficie } from "@/src/core";
-import { CampoDeRazonamiento, EnLinea, escDeCampo, FOCO, PreguntaPlegada, RazonamientoDeDavid, useTeclado, type Razon, type TeclaDePregunta } from "./pregunta-vista";
+import { AvisoDeLongitud, CampoDeRazonamiento, EnLinea, escDeCampo, FOCO, PreguntaPlegada, RazonamientoDeDavid, useTeclado, type Razon, type TeclaDePregunta } from "./pregunta-vista";
 
 export type ResultadoExplicacion = {
 	/** Lo que escribió David. */
@@ -50,6 +51,8 @@ export interface ExplicacionVistaProps {
 	/** Una comprobación de fase teach llega plegada tras «Comprobar lo entendido»; no se vuelve a plegar. */
 	plegada: boolean;
 	abrir: () => void;
+	/** Por qué ahora no se puede enviar (compactación): «Enviar» se deshabilita y lo dice. */
+	bloqueo?: string;
 	/** Descarta la pregunta (el mismo efecto que el diálogo de abortar). */
 	descartar?: () => void;
 	/** Lo que David dejó escrito (texto, razonamiento) y dónde guardar lo que escribe. */
@@ -113,7 +116,7 @@ export function ExplicacionVista(v: ExplicacionVistaProps) {
 
 function ExplicacionPendiente(v: ExplicacionVistaProps & { razon: Razon }) {
 	const raiz = useRef<HTMLDivElement>(null);
-	const campo = useRef<HTMLTextAreaElement>(null);
+	const campo = useRef<HTMLDivElement>(null);
 	const controller = useOptionalInteractionLayers();
 	const [texto, setTexto] = useState(v.borrador?.texto ?? "");
 	// El texto vive también en una referencia: un envío que espera a que termine el dictado lee el último.
@@ -136,7 +139,7 @@ function ExplicacionPendiente(v: ExplicacionVistaProps & { razon: Razon }) {
 	const bloqueada = !v.activa || v.enviando;
 	const largo = texto.trim().length;
 	const demasiado = largo > MAX_TEXTO_PREGUNTA;
-	const puedeEnviar = largo > 0 && !demasiado;
+	const puedeEnviar = largo > 0 && !demasiado && !v.bloqueo;
 	const { razonando, razonamiento } = v.razon;
 
 	// El campo nace enfocado cuando la pregunta espera respuesta, sin robar el foco a otro campo ni desplazar el hilo.
@@ -183,30 +186,25 @@ function ExplicacionPendiente(v: ExplicacionVistaProps & { razon: Razon }) {
 					<v.Md markdown={v.detalles} />
 				</div>
 			)}
-			<textarea
+			<PathInput
 				ref={campo}
 				value={texto}
-				disabled={bloqueada}
-				rows={3}
+				inert={bloqueada || undefined}
 				placeholder="Explícalo con tus palabras…"
 				aria-label="Tu explicación"
-				onChange={(e) => cambiarTexto(e.target.value)}
+				onValueChange={cambiarTexto}
 				onKeyDown={(e) => {
 					if (e.key === "Escape") return escDeCampo(e, controller);
 					if (e.key !== "Enter" || composingQuestionKey(e) || (e.shiftKey && !e.metaKey && !e.ctrlKey)) return;
 					e.preventDefault();
 					if (puedeEnviar) enviar();
 				}}
-				className={cn("field-sizing-content max-h-72 min-h-20 w-full resize-none rounded-md border border-border/70 bg-transparent px-2 py-1.5 text-sm placeholder:text-muted-foreground", FOCO)}
+				className={cn("max-h-72 min-h-20 rounded-md border border-border/70 bg-transparent px-2 py-1.5 text-sm", FOCO)}
 			/>
 			{v.activa && (
 				<p className="text-xs text-muted-foreground" data-pista="">
-					Enter envía · Shift+Enter salto de línea
-					{largo > MAX_TEXTO_PREGUNTA * 0.9 && (
-						<span role={demasiado ? "alert" : undefined} className={cn("ml-3", demasiado && "text-error")}>
-							{largo}/{MAX_TEXTO_PREGUNTA}{demasiado ? ": demasiado largo, acórtalo para enviar" : ""}
-						</span>
-					)}
+					{v.bloqueo ?? "Enter envía · Shift+Enter salto de línea"}
+					<span className="ml-3"><AvisoDeLongitud largo={largo} /></span>
 				</p>
 			)}
 			{v.activa && (

@@ -22,6 +22,8 @@ export interface ContextoDeSuperficie {
 	/** Cuántas acciones ha aceptado ya el servidor sin cerrar la superficie (solo las de varios turnos, como el intento de un
 	 *  problema): el campo se vacía al subir, no antes, y un envío rechazado deja lo escrito. */
 	envios: number;
+	/** Por qué ahora no se puede enviar (por ejemplo, la compactación del contexto): la superficie deshabilita el envío y lo dice. */
+	bloqueo?: string;
 	/** El lienzo «Dibujar» de la sesión, para las superficies que adjuntan un dibujo (el intento de un problema). */
 	dibujo?: Dibujo;
 }

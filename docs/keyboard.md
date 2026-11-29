@@ -49,7 +49,7 @@ handling; this is not a guarantee for every OS/IME or layout-specific key.
 
 - **Tab** does not use the browser's normal focus traversal. On composer-bearing
   pages it cycles the live text fields forward, wrapping to the first. In a
-  session the order is the dock's fields → composer, including only fields
+  session the order is the fields of the pending question or problem surface → composer, including only fields
   currently mounted. From elsewhere it enters the first field.
 - **Shift+Tab** cycles the model's thinking level, including while typing; it is
   not backward focus traversal. Connection dialogs can own their own Tab trap.
@@ -69,7 +69,7 @@ fallback Esc cancellation.
 - In the **chat composer**, **question answer/thinking fields**, and **practice
   attempt field**, **Enter submits**; **Shift+Enter** inserts a newline;
   **Mod+Enter** also submits. A question still needs an answer, and practice
-  needs nonempty thinking or a drawing. Submission is disabled during compaction.
+  needs nonempty thinking or a drawing. Submission is disabled during compaction (the question and problem surfaces say so in place of the key hint).
 - The composer's action follows its state: send text (or steer a running turn),
   Stop when busy with no sendable text, or **Next problem** when empty in the
   practice pause.
@@ -142,6 +142,7 @@ focus while the tutor answers with hints; nothing is drawn at the call's place u
   **Esc** leaves the field (or cancels an active dictation first). **Enter** outside a field sends, or focuses the
   field when it is empty. Dictated speech lands in the field. Each attempt starts a turn; the field empties when the
   server accepts it and keeps what was typed if it does not.
+- The field is the same rich editor as the composer: **Cite** (selecting tutor text) and inserted/dropped file paths land in it, and it is part of the **Tab** cycle. So are the answer fields of `Pregunta` ("Otra…", "Razonar") and `Explicacion`.
 - **Dibujar** (**Mod+Shift+D**) sits in the same row: its PNG travels as an image of the attempt, alone or with text.
 - **Esc** outside the field abandons the problem (the abort dialog); so does "Descartar". The solution never shows
   while the problem is active.

@@ -36,10 +36,13 @@ const { window, document } = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window, document, Element: window.Element, HTMLElement: window.HTMLElement, Event: window.Event });
 let activo: Element = document.body;
 Object.defineProperty(document, "activeElement", { get: () => activo });
-const seleccion = { anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0, rangeCount: 0 };
+const seleccion = { anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0, rangeCount: 0, setBaseAndExtent() {}, removeAllRanges() {}, addRange() {}, getRangeAt() { return null; } };
 Object.assign(document, { getSelection: () => seleccion });
 Object.assign(window, { getSelection: () => seleccion });
 Object.assign(window.HTMLElement.prototype, { attachEvent() {}, detachEvent() {} });
+// linkedom guarda el atributo como `contentEditable` (React lo escribe así) y el teclado de las superficies reconoce los campos por `[contenteditable]`.
+const setAttribute = window.Element.prototype.setAttribute;
+window.Element.prototype.setAttribute = function (nombre: string, valor: string) { return setAttribute.call(this, nombre === "contentEditable" ? "contenteditable" : nombre, valor); };
 window.HTMLElement.prototype.focus = function () {
 	activo = this;
 	this.dispatchEvent(new window.Event("focusin", { bubbles: true }));
@@ -289,7 +292,7 @@ async function montar(base: Partial<ExplicacionVistaProps> = {}) {
 		// React sigue el campo activo por `focusin` para detectar lo que se escribe: sobre linkedom hay que darle el foco.
 		await act(async () => { (campo as HTMLElement).focus(); });
 		await act(async () => {
-			Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")!.set!.call(campo, texto);
+			campo.textContent = texto;
 			campo.dispatchEvent(new window.Event("input", { bubbles: true }));
 			// Sobre linkedom, React detecta el cambio al soltar la tecla.
 			campo.dispatchEvent(Object.assign(new window.Event("keyup", { bubbles: true }), { key: "s" }));
@@ -304,7 +307,7 @@ async function montar(base: Partial<ExplicacionVistaProps> = {}) {
 describe("pendiente: escribir y enviar", () => {
 	it("un campo de texto, sin opciones, escala ni «No lo sé»; «Enviar» está deshabilitado sin texto", async () => {
 		const m = await montar();
-		assert.ok(m.host.querySelector("textarea[aria-label='Tu explicación']"));
+		assert.ok(m.host.querySelector("[role='textbox'][aria-label='Tu explicación']"));
 		assert.equal(m.host.querySelectorAll("ol, [data-confianza]").length, 0);
 		assert.equal(/No lo sé|Razonar/.test(m.host.textContent ?? ""), false, "ni «No lo sé» ni «Razonar» (la respuesta ya es el razonamiento)");
 		assert.equal((m.boton(/Enviar/) as HTMLButtonElement).disabled, true);
@@ -313,7 +316,7 @@ describe("pendiente: escribir y enviar", () => {
 
 	it("escribir y pulsar «Enviar» envía el texto; sin razonamiento de lectura", async () => {
 		const m = await montar();
-		await m.escribir(m.host.querySelector("textarea"), "Mercurio orbita cerca");
+		await m.escribir(m.host.querySelector("[role='textbox']"), "Mercurio orbita cerca");
 		
 		await m.pulsar(m.boton(/Enviar/));
 		assert.deepEqual(m.envios, [{ texto: "Mercurio orbita cerca", razonamiento: "" }]);
@@ -321,29 +324,29 @@ describe("pendiente: escribir y enviar", () => {
 
 	it("Enter en el campo envía; Shift+Enter no; Ctrl+Enter también envía", async () => {
 		const m = await montar();
-		const campo = m.host.querySelector("textarea")!;
+		const campo = m.host.querySelector("[role='textbox']")!;
 		await m.escribir(campo, "algo");
 		await m.tecla(campo, "Enter", { shiftKey: true });
 		assert.equal(m.envios.length, 0, "Shift+Enter es un salto de línea");
 		await m.tecla(campo, "Enter");
 		assert.equal(m.envios.length, 1);
 		const c = await montar();
-		await c.escribir(c.host.querySelector("textarea"), "algo");
-		await c.tecla(c.host.querySelector("textarea")!, "Enter", { ctrlKey: true });
+		await c.escribir(c.host.querySelector("[role='textbox']"), "algo");
+		await c.tecla(c.host.querySelector("[role='textbox']")!, "Enter", { ctrlKey: true });
 		assert.equal(c.envios.length, 1);
 	});
 
 	it("Enter con el campo vacío no envía", async () => {
 		const m = await montar();
-		await m.tecla(m.host.querySelector("textarea")!, "Enter");
+		await m.tecla(m.host.querySelector("[role='textbox']")!, "Enter");
 		assert.deepEqual(m.envios, []);
 	});
 
 	it("bloqueada (enviando o sin ser la activa) no se puede escribir ni enviar", async () => {
 		const e = await montar({ enviando: true });
-		assert.equal((e.host.querySelector("textarea") as HTMLTextAreaElement).disabled, true);
+		assert.equal(e.host.querySelector("[role='textbox']")!.hasAttribute("inert"), true);
 		const i = await montar({ activa: false });
-		assert.equal((i.host.querySelector("textarea") as HTMLTextAreaElement).disabled, true);
+		assert.equal(i.host.querySelector("[role='textbox']")!.hasAttribute("inert"), true);
 		assert.equal(/Descartar|Enviar/.test(i.host.textContent ?? ""), false, "inerte: sin acciones");
 	});
 
@@ -360,18 +363,18 @@ describe("la comprobación plegada de la fase teach", () => {
 		assert.match(m.host.textContent ?? "", /Explicación ·/);
 		assert.ok(m.boton(/Comprobar lo entendido/));
 		assert.ok(m.boton(/Razonar/));
-		assert.equal(m.host.querySelector("textarea[aria-label='Tu explicación']"), null);
+		assert.equal(m.host.querySelector("[role='textbox'][aria-label='Tu explicación']"), null);
 	});
 
 	it("«Razonar» abre el campo; lo escrito sobrevive a abrir la comprobación y viaja como razonamiento", async () => {
 		const m = await montar({ plegada: true });
 		await m.pulsar(m.boton(/Razonar/));
-		await m.escribir(m.host.querySelector("textarea[aria-label='Razonamiento']"), "pienso en el Sol");
+		await m.escribir(m.host.querySelector("[role='textbox'][aria-label='Razonamiento']"), "pienso en el Sol");
 		await m.pulsar(m.boton(/Comprobar lo entendido/));
 		assert.equal(m.abiertas(), 1);
-		assert.ok(m.host.querySelector("textarea[aria-label='Tu explicación']"), "ya abierta, el campo de respuesta");
-		assert.ok(m.host.querySelector("textarea[aria-label='Razonamiento']"), "lo pensado al leer sigue a la vista");
-		await m.escribir(m.host.querySelector("textarea[aria-label='Tu explicación']"), "Porque sí");
+		assert.ok(m.host.querySelector("[role='textbox'][aria-label='Tu explicación']"), "ya abierta, el campo de respuesta");
+		assert.ok(m.host.querySelector("[role='textbox'][aria-label='Razonamiento']"), "lo pensado al leer sigue a la vista");
+		await m.escribir(m.host.querySelector("[role='textbox'][aria-label='Tu explicación']"), "Porque sí");
 		await m.pulsar(m.boton(/Enviar/));
 		assert.deepEqual(m.envios, [{ texto: "Porque sí", razonamiento: "pienso en el Sol" }]);
 	});
@@ -453,7 +456,7 @@ describe("el borrador sobrevive a desmontar y volver a montar", () => {
 	it("Explicacion: lo escrito se guarda en cada cambio y se restaura al montar", async () => {
 		const guardados: unknown[] = [];
 		const m = await montar({ guardarBorrador: (b) => guardados.push(b) });
-		await m.escribir(m.host.querySelector("textarea"), "a medias");
+		await m.escribir(m.host.querySelector("[role='textbox']"), "a medias");
 		assert.deepEqual(guardados.at(-1), { texto: "a medias" });
 		assert.equal(renderToStaticMarkup(<ExplicacionVista {...vista({ etiqueta: "Explicación", enunciado: "¿?", estado: "pendiente" })} activa borrador={{ texto: "a medias", razonamiento: "leyendo" }} />).includes("a medias"), true);
 		const otra = await montar({ borrador: { texto: "a medias" } });
@@ -463,9 +466,9 @@ describe("el borrador sobrevive a desmontar y volver a montar", () => {
 
 	it("Explicacion plegada: el razonamiento guardado reaparece con su campo abierto y viaja con el envío", async () => {
 		const m = await montar({ plegada: true, borrador: { razonamiento: "pensaba" } });
-		assert.ok(m.host.querySelector("textarea[aria-label='Razonamiento']"));
+		assert.ok(m.host.querySelector("[role='textbox'][aria-label='Razonamiento']"));
 		await m.pulsar(m.boton(/Comprobar lo entendido/));
-		await m.escribir(m.host.querySelector("textarea[aria-label='Tu explicación']"), "texto");
+		await m.escribir(m.host.querySelector("[role='textbox'][aria-label='Tu explicación']"), "texto");
 		await m.pulsar(m.boton(/Enviar/));
 		assert.deepEqual(m.envios, [{ texto: "texto", razonamiento: "pensaba" }]);
 	});
@@ -486,7 +489,7 @@ describe("el borrador sobrevive a desmontar y volver a montar", () => {
 describe("protecciones del campo de Explicacion", () => {
 	it("un Enter repetido no envía dos veces; se libera si el envío se rechaza", async () => {
 		const m = await montar();
-		const campo = m.host.querySelector("textarea")!;
+		const campo = m.host.querySelector("[role='textbox']")!;
 		await m.escribir(campo, "algo");
 		await m.tecla(campo, "Enter");
 		await m.tecla(campo, "Enter");
@@ -497,16 +500,16 @@ describe("protecciones del campo de Explicacion", () => {
 		const m = await montar();
 		assert.match(m.host.textContent ?? "", /Enter envía · Shift\+Enter salto de línea/);
 		assert.equal(m.host.querySelector("[role=alert]"), null);
-		const campo = m.host.querySelector("textarea")!;
+		const campo = m.host.querySelector("[role='textbox']")!;
 		await m.escribir(campo, "  " + "x".repeat(4000) + "  ");
 		assert.equal(m.host.querySelector("[role=alert]"), null, "4000 tras recortar cabe");
 		await m.pulsar(m.boton(/Enviar/));
 		assert.equal(m.envios[0]?.texto.length, 4000);
 		const n = await montar();
-		await n.escribir(n.host.querySelector("textarea"), "y".repeat(4001));
+		await n.escribir(n.host.querySelector("[role='textbox']"), "y".repeat(4001));
 		assert.match(n.host.querySelector("[role=alert]")?.textContent ?? "", /4001\/4000.*demasiado largo/);
 		assert.equal((n.boton(/Enviar/) as HTMLButtonElement).disabled, true);
-		await n.tecla(n.host.querySelector("textarea")!, "Enter");
+		await n.tecla(n.host.querySelector("[role='textbox']")!, "Enter");
 		assert.equal(n.envios.length, 0);
 	});
 });
