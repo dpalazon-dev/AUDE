@@ -1,5 +1,6 @@
 import { borradorDeConocimiento } from '../core/a2ui/borrador-de-conocimiento.ts';
 import { cierreDeBloque } from '../core/a2ui/cierre-de-bloque.ts';
+import { dibujoDelTutor, partesDeDibujo } from '../core/a2ui/dibujo-del-tutor.ts';
 import { ofertaDelMargen, partesDeOferta } from '../core/a2ui/oferta-del-margen.ts';
 import { propuestaDeCapacidad } from '../core/a2ui/propuesta-de-capacidad.ts';
 import { cambioDelPlan, esComponenteDeRegistro, propuestaDePlan } from '../core/a2ui/propuestas-del-plan.ts';
@@ -97,16 +98,27 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
       });
   }
 
+  function dibujo(dibujoId: string): A2uiCreateSurface | null {
+    const partes = partesDeDibujo(dibujoId);
+    const notebook = partes && store.getNotebook(partes.cuadernoId);
+    const comentario = notebook?.comments?.find(c => c.id === partes!.comentarioId);
+    const d = comentario?.dibujos?.find(x => x.id === partes!.dibujoId);
+    // Un comentario descartado se lleva su dibujo, como en la página.
+    if (!partes || !comentario || !d || comentario.state === 'descartado') return null;
+    return dibujoDelTutor({ ...partes, codigo: d.mermaid, firma: comentario.firma ?? (comentario.persona === 'tutor' ? 'Tutor' : 'Personaje borrado') });
+  }
+
   return {
     leer(input) {
       const r = fields(input, ['componente', 'id'], 'input');
       if (!esComponenteDeRegistro(r.componente)) throw new StudyError('INVALID_INPUT', 'componente no es una superficie de Estudio');
-      const clave = r.componente === 'CierreDeBloque' || r.componente === 'OfertaDelMargen' ? text(r.id, 200, 'input.id', { required: true }) : id(r.id, 'input.id');
+      const clave = r.componente === 'CierreDeBloque' || r.componente === 'OfertaDelMargen' || r.componente === 'DibujoDelTutor' ? text(r.id, 200, 'input.id', { required: true }) : id(r.id, 'input.id');
       const surface = r.componente === 'PropuestaDePlan' ? propuesta(clave)
         : r.componente === 'CambioDelPlan' ? cambio(clave)
         : r.componente === 'PropuestaDeCapacidad' ? capacidad(clave)
         : r.componente === 'CierreDeBloque' ? cierre(clave)
         : r.componente === 'OfertaDelMargen' ? oferta(clave)
+        : r.componente === 'DibujoDelTutor' ? dibujo(clave)
         : borrador(clave);
       return surface ? { surface } : null;
     },

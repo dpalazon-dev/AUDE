@@ -18,7 +18,7 @@ import { PETICIONES, apilar, type EstadoHilos, type Puesto } from "./margen";
 import { colorDePersonaje, firmaDe, type Personaje } from "./personajes";
 import { EstadoEspera, HiloMargen } from "./hilo-margen";
 import { OfertasDelMargen, type AccionesPropuestas } from "./ofertas-margen";
-import { DibujoMermaid } from "./dibujo-mermaid";
+import { DibujoDelTutorEnElMargen } from "./dibujos-margen";
 import { BotonEscuchar, type AccionesVoz } from "./escuchar-cuaderno";
 import { colorDeTinta } from "./tintas";
 
@@ -137,8 +137,8 @@ export function BarraSeleccion({ top, left, pedir, personajes, alSalir }: {
 	);
 }
 
-/** Lo que se puede hacer con los dibujos del tutor (ticket 12h): quitar uno, y la clave que cambia con la tinta del cuaderno. */
-export interface AccionesDibujos { quitar?(comentarioId: string, dibujoId: string): void; clave: string }
+/** Lo que necesitan los dibujos del tutor (ticket 12h): el cuaderno de su registro y la clave que cambia con la tinta del cuaderno. */
+export interface AccionesDibujos { cuadernoId: string; clave: string }
 
 /** Lo que se puede hacer con el hilo de un comentario; el editor conectado lo guarda y llama al tutor. */
 export interface AccionesHilo {
@@ -247,7 +247,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 				<>
 					<p className="mt-1 whitespace-pre-wrap">{tutor?.text ?? ""}</p>
 					{!sitio && dibujos && c.dibujos?.map(d => (
-						<DibujoMermaid key={d.id} id={d.id} codigo={d.mermaid} firma={item.firma ?? firmaDe(c)} clave={dibujos.clave} compacto quitar={dibujos.quitar && (() => dibujos.quitar!(c.id, d.id))} />
+						<DibujoDelTutorEnElMargen key={d.id} cuadernoId={dibujos.cuadernoId} comentarioId={c.id} dibujoId={d.id} clave={dibujos.clave} />
 					))}
 					{espera && <EstadoEspera espera={espera} />}
 					{propuestas && <OfertasDelMargen comentario={c} acciones={propuestas} />}

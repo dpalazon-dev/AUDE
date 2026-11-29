@@ -1,6 +1,7 @@
 /**
- * Los dibujos del tutor en Cuadernos (ticket 12h), pintados en estático y en puro: el botón «Dibújalo», el dibujo bajo su párrafo,
- * en el hilo y en la tarjeta de un comentario sin su frase, el error de un Mermaid que no compila, y lo que se le pasa al
+ * Los dibujos del tutor en Cuadernos (ticket 12h, superficies `DibujoDelTutor` desde el ticket 25), pintados en estático y en puro: el
+ * botón «Dibújalo», dónde se monta la superficie de cada dibujo (bajo su párrafo, en el hilo y en la tarjeta de un comentario sin su
+ * frase; en estático es su esqueleto, la superficie se lee de Estudio en `editor-cuaderno-dom-estudio`), el error de un Mermaid que no compila, y lo que se le pasa al
  * renderizador (la tinta y el tema, y nunca una directiva del modelo). El render real de Mermaid se comprueba a mano en la app.
  */
 import React from "react";
@@ -11,12 +12,13 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EditorCuadernoEstudio } from "../components/estudio/editor-cuadernos.tsx";
 import { BarraSeleccion } from "../components/estudio/margen-cuaderno.tsx";
-import { DibujoMarco, altoMinimo, directivaDeTema, mezclar, sinDirectivas } from "../components/estudio/dibujo-mermaid.tsx";
+import { DibujoMarco, altoMinimo, directivaDeTema, mezclar, sinDirectivas } from "../components/a2ui/dibujo-del-tutor-vista.tsx";
 import { PETICIONES } from "../components/estudio/margen.ts";
 import { SIN_HILOS } from "../components/estudio/margen.ts";
 import type { Cuaderno, Comentario } from "../components/estudio/cuadernos.ts";
 
 const nada = () => {};
+const ESQUELETO = "data-a2ui-esqueleto";
 const GRAFO = 'flowchart TD\n  A["Elegir el nodo"] --> B["Relajar vecinos"]';
 const T = "2026-11-20T10:00:00.000Z";
 
@@ -36,7 +38,7 @@ const CUADERNO: Cuaderno = {
 };
 const editor = (props: Partial<React.ComponentProps<typeof EditorCuadernoEstudio>> = {}) => renderToStaticMarkup(
 	<EditorCuadernoEstudio cuaderno={CUADERNO} unidades={[]} documentos={[]} guardado={{ tipo: "guardado" }} ocupado={false}
-		acciones={{ cambiar: nada, exportarMarkdown: nada, exportarAnki: nada, borrar: nada, practicar: nada, navegar: nada, quitarDibujo: nada }} {...props} />,
+		acciones={{ cambiar: nada, exportarMarkdown: nada, exportarAnki: nada, borrar: nada, practicar: nada, navegar: nada }} {...props} />,
 );
 const conComentarios = (comments: Comentario[]) => ({ cuaderno: { ...CUADERNO, comments } });
 
@@ -54,39 +56,30 @@ describe("«Dibújalo»", () => {
 	});
 });
 
-describe("el dibujo bajo el párrafo", () => {
-	it("cuelga de su párrafo, dentro de la página, con quién lo dibujó y cómo quitarlo", () => {
+describe("la superficie del dibujo bajo el párrafo", () => {
+	it("cuelga de su párrafo, dentro de la página, y no de otro", () => {
 		const html = editor();
-		const li = /<li[^>]*data-block-id="n1"[\s\S]*?<\/li>/.exec(html)![0];
-		assert.match(li, /data-dibujo="d1"/);
-		assert.match(li, /<figcaption[\s\S]*?Dibujo[\s\S]*?data-firma="true">Profesor/);
-		assert.match(li, /data-quitar-dibujo[^>]*aria-label="Quitar el dibujo"/);
-		assert.equal(/<li[^>]*data-block-id="n2"[\s\S]*?<\/li>/.exec(html)![0].includes("data-dibujo"), false, "no cuelga de otro párrafo");
+		assert.ok(/<li[^>]*data-block-id="n1"[\s\S]*?<\/li>/.exec(html)![0].includes(ESQUELETO));
+		assert.equal(/<li[^>]*data-block-id="n2"[\s\S]*?<\/li>/.exec(html)![0].includes(ESQUELETO), false, "no cuelga de otro párrafo");
 	});
 
 	it("no es texto de David: el párrafo y los bloques guardados siguen como estaban", () => {
 		const html = editor();
-		assert.equal(html.includes("flowchart"), false, "el código no se pinta como texto de la página mientras no hay error");
+		assert.equal(html.includes("flowchart"), false, "el código no se pinta como texto de la página");
 		assert.equal(CUADERNO.blocks.length, 2);
 	});
 
-	it("sin dibujos la página es la de siempre: nada de figuras", () => {
-		assert.equal(editor({ cuaderno: { ...CUADERNO, comments: [comentario({ dibujos: undefined, kind: "pregunta" })] } }).includes("data-dibujo"), false);
-		assert.equal(editor({ cuaderno: { ...CUADERNO, comments: undefined } }).includes("data-dibujo"), false);
+	it("sin dibujos la página es la de siempre: nada de superficies", () => {
+		assert.equal(editor({ cuaderno: { ...CUADERNO, comments: [comentario({ dibujos: undefined, kind: "pregunta" })] } }).includes(ESQUELETO), false);
+		assert.equal(editor({ cuaderno: { ...CUADERNO, comments: undefined } }).includes(ESQUELETO), false);
 	});
 
 	it("un comentario descartado se lleva su dibujo", () => {
-		assert.equal(editor(conComentarios([comentario({ state: "descartado" })])).includes("data-dibujo"), false);
+		assert.equal(editor(conComentarios([comentario({ state: "descartado" })])).includes(ESQUELETO), false);
 	});
 
 	it("un comentario atendido conserva su dibujo bajo el párrafo", () => {
-		assert.match(editor(conComentarios([comentario({ state: "atendido" })])), /<li[^>]*data-block-id="n1"[\s\S]*?data-dibujo="d1"/);
-	});
-
-	it("sin la acción de quitar no hay botón, pero el dibujo se ve", () => {
-		const html = editor({ acciones: { cambiar: nada, exportarMarkdown: nada, exportarAnki: nada, borrar: nada, practicar: nada, navegar: nada } });
-		assert.match(html, /data-dibujo="d1"/);
-		assert.equal(html.includes("data-quitar-dibujo"), false);
+		assert.ok(/<li[^>]*data-block-id="n1"[\s\S]*?<\/li>/.exec(editor(conComentarios([comentario({ state: "atendido" })])))![0].includes(ESQUELETO));
 	});
 
 	it("con la frase perdida, el dibujo va en la tarjeta del margen, que no tiene párrafo del que colgar", () => {
@@ -94,11 +87,11 @@ describe("el dibujo bajo el párrafo", () => {
 		const html = editor(conComentarios([perdido]));
 		const tarjeta = /<article[^>]*data-margen-id="c1"[\s\S]*?<\/article>/.exec(html)![0];
 		assert.match(tarjeta, /data-sin-frase/);
-		assert.match(tarjeta, /data-dibujo="d1"/);
+		assert.ok(tarjeta.includes(ESQUELETO));
 	});
 });
 
-describe("el dibujo en el hilo", () => {
+describe("la superficie del dibujo en el hilo", () => {
 	it("con el hilo abierto, el dibujo cuelga del mensaje del tutor que lo trajo, además de bajo el párrafo", () => {
 		const c = comentario({
 			thread: [
@@ -106,20 +99,20 @@ describe("el dibujo en el hilo", () => {
 			],
 			dibujos: [{ id: "d9", mermaid: GRAFO, mensajeId: "m3" }], kind: "pregunta",
 		});
-		const html = editor({ ...conComentarios([c]), hilos: { ...SIN_HILOS, abierto: "c1" }, acciones: { cambiar: nada, exportarMarkdown: nada, exportarAnki: nada, borrar: nada, practicar: nada, navegar: nada, responder: nada, abrirHilo: nada, cerrarHilo: nada, quitarDibujo: nada } });
+		const html = editor({ ...conComentarios([c]), hilos: { ...SIN_HILOS, abierto: "c1" }, acciones: { cambiar: nada, exportarMarkdown: nada, exportarAnki: nada, borrar: nada, practicar: nada, navegar: nada, responder: nada, abrirHilo: nada, cerrarHilo: nada } });
 		const hilo = /<div[^>]*data-hilo="c1"[\s\S]*?<\/ol>/.exec(html)![0];
 		const mensajes = hilo.split("<li ").slice(1);
 		assert.equal(mensajes.length, 3);
-		assert.equal(mensajes[0]!.includes("data-dibujo"), false);
-		assert.equal(mensajes[1]!.includes("data-dibujo"), false);
-		assert.match(mensajes[2]!, /data-dibujo="hilo-d9"/);
-		assert.match(html, /<li[^>]*data-block-id="n1"[\s\S]*?data-dibujo="d9"/);
+		assert.equal(mensajes[0]!.includes(ESQUELETO), false);
+		assert.equal(mensajes[1]!.includes(ESQUELETO), false);
+		assert.ok(mensajes[2]!.includes(ESQUELETO));
+		assert.ok(/<li[^>]*data-block-id="n1"[\s\S]*?<\/li>/.exec(html)![0].includes(ESQUELETO));
 	});
 });
 
 describe("un Mermaid que no compila", () => {
 	it("muestra el error y el texto del diagrama, sin romper nada", () => {
-		const html = renderToStaticMarkup(<DibujoMarco id="d1" estado={{ error: "Parse error on line 2" }} codigo={'flowchart TD\n  A --> '} firma="Profesor" quitar={nada} />);
+		const html = renderToStaticMarkup(<DibujoMarco estado={{ error: "Parse error on line 2" }} codigo={'flowchart TD\n  A --> '} firma="Profesor" quitar={nada} />);
 		assert.match(html, /data-estado="error"/);
 		assert.match(html, /role="alert"[^>]*>No se pudo dibujar: Parse error on line 2/);
 		assert.match(html, /data-dibujo-codigo[^>]*>flowchart TD\n  A --&gt; </);
@@ -127,15 +120,15 @@ describe("un Mermaid que no compila", () => {
 	});
 
 	it("escapa el texto del diagrama: el código del modelo nunca entra como marcado", () => {
-		const html = renderToStaticMarkup(<DibujoMarco id="d1" estado={{ error: "<img src=x onerror=alert(1)>" }} codigo={'A["<script>alert(1)</script>"]'} firma="Profesor" />);
+		const html = renderToStaticMarkup(<DibujoMarco estado={{ error: "<img src=x onerror=alert(1)>" }} codigo={'A["<script>alert(1)</script>"]'} firma="Profesor" />);
 		assert.equal(html.includes("<script>"), false);
 		assert.equal(html.includes("<img"), false);
 		assert.match(html, /&lt;script&gt;/);
 	});
 
 	it("mientras se pinta dice que dibuja, y listo lo deja en una imagen con su descripción", () => {
-		assert.match(renderToStaticMarkup(<DibujoMarco id="d1" estado={null} codigo={GRAFO} firma="Profesor" />), /role="status"[^>]*>Dibujando…/);
-		const listo = renderToStaticMarkup(<DibujoMarco id="d1" estado={{ svg: "<svg></svg>" }} codigo={GRAFO} firma="Escéptico" />);
+		assert.match(renderToStaticMarkup(<DibujoMarco estado={null} codigo={GRAFO} firma="Profesor" />), /role="status"[^>]*>Dibujando…/);
+		const listo = renderToStaticMarkup(<DibujoMarco estado={{ svg: "<svg></svg>" }} codigo={GRAFO} firma="Escéptico" />);
 		assert.match(listo, /data-estado="listo"[\s\S]*?role="img"[^>]*aria-label="Dibujo de Escéptico"[^>]*><svg><\/svg>/);
 	});
 });
@@ -170,7 +163,7 @@ describe("lo que se le pasa al renderizador", () => {
 		assert.equal(altoMinimo('<svg viewBox="0 0 100 9000">'), 5400);
 		assert.equal(altoMinimo("<svg></svg>"), 0);
 		assert.equal(altoMinimo('<svg viewBox="0 0 100 NaN">'), 0);
-		const html = renderToStaticMarkup(<DibujoMarco id="d1" estado={{ svg: '<svg viewBox="0 0 100 1000"></svg>' }} codigo="x" firma="Profesor" />);
+		const html = renderToStaticMarkup(<DibujoMarco estado={{ svg: '<svg viewBox="0 0 100 1000"></svg>' }} codigo="x" firma="Profesor" />);
 		assert.match(html, /--alto-min:600px/);
 	});
 

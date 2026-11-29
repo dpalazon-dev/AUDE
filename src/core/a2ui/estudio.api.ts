@@ -106,6 +106,17 @@ export const OfertaDelMargenApi = {
 	}),
 };
 
+/** Un diagrama Mermaid que el tutor dibujó a petición de David, en el margen de Cuadernos; el ancla es el comentario. */
+export const DibujoDelTutorApi = {
+	name: "DibujoDelTutor",
+	schema: z.object({
+		codigo: z.string(),
+		firma: z.string(),
+		...INTERACCION,
+		quitar: CommonSchemas.Action.optional(),
+	}),
+};
+
 /** Solo resuelto: la constancia de un cierre de bloque con su Δ y sus dudas. */
 export const CierreDeBloqueApi = {
 	name: "CierreDeBloque",
@@ -240,4 +251,13 @@ export const AbrirDestinoFn = {
 	requiresUserActivation: true,
 	schema: z.object({ ruta: z.string() }),
 	description: "Abre la unidad o el cuaderno de una conexión del margen, sin abrir turno.",
+};
+
+export const QuitarDibujoFn = {
+	name: "quitarDibujo",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ cuadernoId: z.string(), comentarioId: z.string(), dibujoId: z.string() }),
+	description: "Quita un dibujo del tutor del margen; el comentario, su hilo y la página no se tocan. No abre turno.",
 };
