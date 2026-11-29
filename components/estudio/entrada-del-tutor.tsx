@@ -1,35 +1,67 @@
 "use client";
 
 /**
- * La entrada de la Recomendación del tutor (spec, ticket 18): cuando hay una vigente que David aún no ha visto y está en la
- * página de su ancla, con su evidencia ya pintada y sin interrumpirle, monta su superficie A2UI (`RecomendacionDelTutor`, el
- * spotlight). Una sola entrada por recomendación, también tras recargar: al abrirse se anota en el registro (`mostrada-recomendacion`,
- * `mostradaEn`) y no vuelve a entrar sola; reabrirla es de la línea de la barra lateral (ticket 19). No interrumpe: espera a que
- * no haya otro diálogo modal abierto ni el foco esté en un campo editable, y se reintenta cuando eso cesa (eventos, sin sondeo).
- * Fuera de la página del ancla no hace nada todavía.
+ * La entrada de la Recomendación del tutor (spec, ticket 18): cuando hay una vigente que David aún no ha visto, con su evidencia
+ * ya pintada y sin interrumpirle, monta su superficie A2UI (`RecomendacionDelTutor`, el spotlight). Una sola entrada por
+ * recomendación, también tras recargar: al abrirse se anota en el registro (`mostrada-recomendacion`, `mostradaEn`) y no vuelve a
+ * entrar sola. Reabrirla es de la línea de la barra lateral (ticket 19, `EVENTO_REABRIR_RECOMENDACION`), que reutiliza este mismo
+ * spotlight. No interrumpe: espera a que no haya otro diálogo modal abierto ni el foco esté en un campo editable, y se reintenta
+ * cuando eso cesa (eventos, sin sondeo).
+ *
+ * En la página del ancla ilumina su evidencia. Fuera de ella (con barra lateral) entra igual, pero ilumina la línea de la barra, que
+ * ya está pintada porque la anotación `mostradaEn` es lo que la hace aparecer, y añade «Ver <objeto>» (`contexto-del-tutor.ts`).
+ * En cuadernos y conversaciones espera a que David salga (hasta que el margen del cuaderno y el lateral del hilo lo acojan,
+ * tickets 24 y 25), y tras la última edición de un cuaderno guarda los ocho segundos de pausa del modo proactivo. Una reapertura
+ * desde la línea es un acto de David: no espera a nada.
  */
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname } from "next/navigation";
+import { ContextoDelTutorReact } from "@/components/a2ui/contexto-del-tutor";
 import { SuperficieDeRegistro } from "@/components/a2ui/superficie-de-registro";
 import { useInteractionLayers } from "@/components/interaction-layers";
 import { EVENTO_DECISION, type DetalleDeDecision } from "@/src/core";
+import { sinBarraLateral } from "./barra-lateral";
+import { RUTA_CUADERNOS } from "./cuadernos";
 import { llamarEstudio } from "./llamar";
 import { rutaPlan } from "./plan";
-import { useRecomendacionVigente } from "./recomendacion-vigente";
+import { CONFIG_PROACTIVA } from "./proactivo";
+import { EVENTO_REABRIR_RECOMENDACION, useRecomendacionVigente, type DetalleDeReabrirRecomendacion } from "./recomendacion-vigente";
 
-/** Si la página ya pintó la evidencia del ancla (carga asíncrona, o en otra pestaña de la página). */
-function useEvidenciaPintada(ancla: string | null): boolean {
+/** Si la página ya pintó la evidencia (carga asíncrona, o en otra pestaña de la página). */
+function useEvidenciaPintada(selector: string | null): boolean {
 	const [pintada, setPintada] = useState(false);
 	useEffect(() => {
-		if (!ancla) { setPintada(false); return; }
-		const mirar = () => setPintada(document.querySelector(`[data-evidencia-del-tutor="${ancla}"]`) !== null);
+		if (!selector) { setPintada(false); return; }
+		const mirar = () => setPintada(document.querySelector(selector) !== null);
 		mirar();
 		const observador = new MutationObserver(mirar);
 		observador.observe(document.body, { childList: true, subtree: true });
 		return () => observador.disconnect();
-	}, [ancla]);
+	}, [selector]);
 	return pintada;
+}
+
+/** Donde el tutor no entra mientras David esté: un cuaderno o una conversación. */
+const esperaASalir = (ruta: string) => ruta.startsWith(`${RUTA_CUADERNOS}/`) || ruta.startsWith("/chat/");
+
+/** Si David acaba de editar un cuaderno (en los últimos ocho segundos): se mira cada edición de la ventana, no el editor. */
+function useEdicionReciente(pathname: string): boolean {
+	const [reciente, setReciente] = useState(false);
+	const ruta = useRef(pathname);
+	useEffect(() => { ruta.current = pathname; }, [pathname]);
+	useEffect(() => {
+		let temporizador: ReturnType<typeof setTimeout> | undefined;
+		const alEditar = () => {
+			if (!ruta.current.startsWith(`${RUTA_CUADERNOS}/`)) return;
+			setReciente(true);
+			clearTimeout(temporizador);
+			temporizador = setTimeout(() => setReciente(false), CONFIG_PROACTIVA.pausaMs);
+		};
+		document.addEventListener("input", alEditar, true);
+		return () => { document.removeEventListener("input", alEditar, true); clearTimeout(temporizador); };
+	}, []);
+	return reciente;
 }
 
 const TIPOS_SIN_TEXTO = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "color", "file", "image"]);
@@ -63,29 +95,52 @@ export function EntradaDelTutor() {
 	useSyncExternalStore(capas.subscribe, capas.getSnapshot, capas.getServerSnapshot);
 	const hayModal = capas.getActiveModal() !== null;
 	const escribiendo = useEscribiendo();
+	const edicionReciente = useEdicionReciente(pathname);
 	const recomendacion = useRecomendacionVigente();
-	// La que se abrió en esta sesión de la página y las que David acaba de decidir aquí (se retiran en el acto).
-	const [abierta, setAbierta] = useState<string | null>(null);
-	const [decididas, setDecididas] = useState<ReadonlySet<string>>(new Set());
+	// La que se abrió en esta sesión de la página (`reabierta`: a petición de David, aunque ya la hubiera aplazado) y las que
+	// David acaba de decidir o dejar para ir al ancla (se retiran en el acto).
+	const [abierta, setAbierta] = useState<{ id: string; reabierta: boolean } | null>(null);
+	const [retiradas, setRetiradas] = useState<ReadonlySet<string>>(new Set());
 	useEffect(() => {
 		const alDecidir = (e: Event) => {
 			const id = (e as CustomEvent<DetalleDeDecision>).detail?.id;
-			if (id) setDecididas((previas) => new Set(previas).add(id));
+			if (id) setRetiradas((previas) => new Set(previas).add(id));
+		};
+		const alReabrir = (e: Event) => {
+			const id = (e as CustomEvent<DetalleDeReabrirRecomendacion>).detail?.id;
+			if (!id) return;
+			setRetiradas((previas) => { const siguiente = new Set(previas); siguiente.delete(id); return siguiente; });
+			setAbierta({ id, reabierta: true });
 		};
 		window.addEventListener(EVENTO_DECISION, alDecidir);
-		return () => window.removeEventListener(EVENTO_DECISION, alDecidir);
+		window.addEventListener(EVENTO_REABRIR_RECOMENDACION, alReabrir);
+		return () => { window.removeEventListener(EVENTO_DECISION, alDecidir); window.removeEventListener(EVENTO_REABRIR_RECOMENDACION, alReabrir); };
 	}, []);
 	const enSuAncla = !!recomendacion && pathname === rutaPlan(recomendacion.ancla.id);
-	const evidencia = useEvidenciaPintada(enSuAncla ? recomendacion.ancla.id : null);
+	const evidencia = useEvidenciaPintada(enSuAncla ? `[data-evidencia-del-tutor="${recomendacion.ancla.id}"]` : null);
+	// Sin evidencia a la vista (otra página, o otra pestaña de la del ancla), el spotlight ilumina la línea de la barra lateral.
+	const enLinea = !(enSuAncla && evidencia);
 	const id = recomendacion?.id ?? null;
-	const puedeAbrir = !!recomendacion && enSuAncla && evidencia && !recomendacion.aplazadaEn && !recomendacion.mostradaEn && !decididas.has(recomendacion.id) && !hayModal && !escribiendo;
+	const ancla = recomendacion?.ancla.id ?? null;
+	const objeto = recomendacion?.objeto || "el plan";
+	// En la página del ancla espera a su evidencia; en otra necesita barra lateral (la línea es lo que ilumina). No se anota
+	// «mostrada» antes de poder mostrarla.
+	const sitioListo = enSuAncla ? evidencia : !sinBarraLateral(pathname);
+	const puedeAbrir = !!recomendacion && sitioListo && !esperaASalir(pathname) && !edicionReciente && !recomendacion.aplazadaEn && !recomendacion.mostradaEn && !retiradas.has(recomendacion.id) && !hayModal && !escribiendo;
 	useEffect(() => {
-		if (!puedeAbrir || !id || abierta === id) return;
-		setAbierta(id);
-		// Una sola entrada también tras recargar: queda en el registro. Si falla, solo se arriesga a entrar otra vez.
+		if (!puedeAbrir || !id || abierta?.id === id) return;
+		setAbierta({ id, reabierta: false });
+		// Una sola entrada también tras recargar: queda en el registro (y es lo que pinta la línea de la barra). Si falla, solo se arriesga a entrar otra vez.
 		void llamarEstudio("mostrada-recomendacion", { id }).catch(() => undefined);
 	}, [puedeAbrir, id, abierta]);
-	if (!recomendacion || abierta !== recomendacion.id || !enSuAncla || !evidencia || recomendacion.aplazadaEn || decididas.has(recomendacion.id)) return null;
+	// Fuera de la página del ancla, la línea llega con la relectura que trae `mostradaEn`: hasta entonces no hay nada que iluminar.
+	const lineaPintada = useEvidenciaPintada(abierta ? "[data-linea-del-tutor]" : null);
+	const contexto = useMemo(() => enLinea
+		? { enLinea: true, ver: { objeto, ir: () => { if (id && ancla) { setRetiradas((previas) => new Set(previas).add(id)); router.push(rutaPlan(ancla)); } } } }
+		: { enLinea: false }, [enLinea, objeto, id, ancla, router]);
+	if (!recomendacion || abierta?.id !== recomendacion.id || retiradas.has(recomendacion.id)) return null;
+	if (recomendacion.aplazadaEn && !abierta.reabierta) return null;
+	if (enLinea && !lineaPintada) return null;
 	// La superficie solo pinta el diálogo (en un portal): el contenedor no ocupa sitio en el marco.
-	return <div hidden><SuperficieDeRegistro componente="RecomendacionDelTutor" id={recomendacion.id} navegarRuta={(ruta) => router.push(ruta)} /></div>;
+	return <div hidden><ContextoDelTutorReact.Provider value={contexto}><SuperficieDeRegistro componente="RecomendacionDelTutor" id={recomendacion.id} navegarRuta={(ruta) => router.push(ruta)} /></ContextoDelTutorReact.Provider></div>;
 }

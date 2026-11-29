@@ -8,6 +8,8 @@
  * - El buscador de la paleta de búsqueda y acciones, con su atajo (⌘K, ticket 08).
  * - La navegación: Inicio, Planes (con el árbol de cada plan: sus temas en orden, hasta cuatro y «Ver todo»),
  *   Biblioteca (ticket 05), Cuadernos (ticket 09), Conversaciones y Progreso.
+ * - La línea de la recomendación del tutor (cara y título), solo tras «Más tarde» o una vez mostrada (ticket 19 de
+ *   agente-proactivo): un botón quieto que reabre el spotlight. Sin recomendación, nada.
  * - Favoritos: planes, documentos y cuadernos marcados (`favoritos.ts`), plegable.
  * - Abajo, Ajustes; la actividad en segundo plano solo aparece mientras hay procesos en marcha.
  *
@@ -44,6 +46,7 @@ import { rutaPlan } from "./plan";
 import { RUTA_PLANES } from "./planes";
 import { RUTA_CONVERSACIONES } from "./conversaciones";
 import { usePorDecidir } from "./por-decidir";
+import { EVENTO_REABRIR_RECOMENDACION, useRecomendacionVigente } from "./recomendacion-vigente";
 import { RUTA_BIBLIOTECA } from "./documentos";
 import { RUTA_CUADERNOS } from "./cuadernos";
 import { rutaFavorito, useFavoritos, type Favorito } from "./favoritos";
@@ -77,6 +80,8 @@ export interface DatosBarraLateral {
 	desplegados?: Readonly<Record<string, boolean>>;
 	/** Los procesos en segundo plano; por defecto, los del núcleo. */
 	actividad?: ActivityFeed;
+	/** La recomendación del tutor ya mostrada (o aplazada): su línea quieta. Sin ella, la barra no muestra nada. */
+	recomendacion?: { titulo: string } | null;
 }
 
 export interface AccionesBarraLateral {
@@ -97,6 +102,8 @@ export interface AccionesBarraLateral {
 	abrirPorDecidir(): void;
 	/** Despliega (`true`) o pliega (`false`) un plan del árbol. */
 	alternarPlan?(id: string, desplegar: boolean): void;
+	/** Reabre el spotlight de la recomendación del tutor (su línea). */
+	abrirRecomendacion?(): void;
 }
 
 export const RUTA_PROGRESO = "/progreso";
@@ -132,7 +139,7 @@ const FILA_FAVORITO = "h-8 hover:bg-foreground/[0.04] data-[active=true]:bg-fore
 const ETIQUETA = "truncate group-data-[collapsible=icon]:hidden";
 
 export function BarraLateralEstudio({
-	espacios, planes, ruta, error, atajoPaleta = "Ctrl+K", plegadas = [], porDecidir = 0, favoritos = [], desplegados = {}, actividad, acciones,
+	espacios, planes, ruta, error, atajoPaleta = "Ctrl+K", plegadas = [], porDecidir = 0, favoritos = [], desplegados = {}, actividad, recomendacion = null, acciones,
 }: DatosBarraLateral & { acciones: AccionesBarraLateral }) {
 	const [edicion, setEdicion] = useState<Edicion>(null);
 	/** Al elegir «Nuevo» o «Renombrar», el menú no devuelve el foco a su botón: va al campo. */
@@ -309,6 +316,27 @@ export function BarraLateralEstudio({
 						</SidebarMenuItem>
 					</SidebarMenu>
 				</SidebarGroup>
+
+				{recomendacion && (
+					<SidebarGroup className="mt-[18px] border-t border-sidebar-border p-0 pt-2.5">
+						<SidebarMenu className="gap-0">
+							<SidebarMenuItem>
+								<SidebarMenuButton
+									onClick={acciones.abrirRecomendacion}
+									aria-label={`Recomendación del tutor: ${recomendacion.titulo}`}
+									tooltip={recomendacion.titulo}
+									data-testid="linea-del-tutor"
+									data-linea-del-tutor
+									className={FILA}
+								>
+									{/* eslint-disable-next-line @next/next/no-img-element -- render fijo y local, sin optimizador */}
+									<img src="/tutor/profesor-cara.png" alt="" aria-hidden="true" draggable={false} className="size-5 shrink-0 select-none rounded-full object-cover" />
+									<span className={ETIQUETA}>{recomendacion.titulo}</span>
+								</SidebarMenuButton>
+							</SidebarMenuItem>
+						</SidebarMenu>
+					</SidebarGroup>
+				)}
 
 				<SidebarGroup className="mt-[18px] border-t border-sidebar-border p-0 pt-2.5" data-testid="favoritos">
 					<button
@@ -538,6 +566,9 @@ export function BarraLateral() {
 	const [espacios, setEspacios] = useState<DatosBarraLateral["espacios"]>(null);
 	const [planes, setPlanes] = useState<LecturaPlanes | null>(null);
 	const porDecidir = usePorDecidir();
+	const recomendacion = useRecomendacionVigente();
+	// Tras «Más tarde» o una vez mostrada, queda como línea quieta; antes, el spotlight es su entrada.
+	const aparcada = recomendacion && (recomendacion.aplazadaEn || recomendacion.mostradaEn) ? recomendacion : null;
 	const [error, setError] = useState<string | null>(null);
 	const guardados = useFavoritos();
 	// Como la preferencia de la barra del núcleo: se lee al montar, porque el servidor no ve el almacenamiento.
@@ -606,6 +637,7 @@ export function BarraLateral() {
 			porDecidir={porDecidir.total}
 			favoritos={favoritos}
 			desplegados={desplegados}
+			recomendacion={aparcada}
 			acciones={{
 				elegirEspacio: (id) => void operar("activar-espacio", { areaId: id }),
 				crearEspacio: (nombre) => void operar("crear-espacio", { name: nombre }),
@@ -619,6 +651,7 @@ export function BarraLateral() {
 				alternarSeccion,
 				abrirPorDecidir: porDecidir.abrir,
 				alternarPlan,
+				abrirRecomendacion: () => aparcada && window.dispatchEvent(new CustomEvent(EVENTO_REABRIR_RECOMENDACION, { detail: { id: aparcada.id } })),
 			}}
 		/>
 		{porDecidir.panel}

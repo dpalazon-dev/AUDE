@@ -3,7 +3,7 @@
 /**
  * La vista de `RecomendacionDelTutor` (spec «Recomendaciones del tutor», ticket 18, decisiones 08, 09 y 12): el spotlight
  * sobre la evidencia. Mientras la recomendación está vigente es un diálogo modal (`HostDialog`: resto inerte, Esc y clic en la
- * penumbra = «Más tarde», foco de vuelta a su origen, sin Tab nativo) con cuatro piezas:
+ * penumbra = «Más tarde», foco de vuelta a su origen, sin Tab nativo) con cuatro piezas (fuera de la página del ancla, la evidencia es la línea de la barra lateral y las píldoras añaden «Ver <objeto>»; ver `contexto-del-tutor.ts`):
  *
  * - La penumbra: toda la ventana oscurecida salvo la evidencia de la página del ancla (`[data-evidencia-del-tutor="<ancla>"]`),
  *   que queda visible y con un contorno del color con que se resalta en el texto.
@@ -22,6 +22,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { HostDialog } from "@/components/host-dialog";
 import { Button } from "@/components/ui/button";
 import { colocarTutor, MARGEN_DEL_HUECO, SEPARACION, type Caja } from "./colocar-tutor";
+import { useContextoDelTutor } from "./contexto-del-tutor";
 
 export interface RecomendacionDelTutorVistaProps {
 	estado: "vigente" | "aceptada" | "descartada" | "caducada";
@@ -54,10 +55,13 @@ interface Medida { ancho: number; alto: number; hueco: Caja | null; fila: Caja |
 
 const aCaja = (c: DOMRect): Caja => ({ izquierda: c.left, arriba: c.top, derecha: c.right, abajo: c.bottom });
 
-/** La evidencia de la página del ancla (la unión de sus cajas, recortada a la ventana) y la fila del elemento recomendado. */
-function medir(ancla: string, elemento: string): Medida {
+/** La evidencia: en la página del ancla, la suya; fuera de ella, la línea de la barra lateral. */
+const selectorDeEvidencia = (ancla: string, enLinea: boolean) => (enLinea ? "[data-linea-del-tutor]" : `[data-evidencia-del-tutor="${ancla}"]`);
+
+/** La evidencia (la unión de sus cajas, recortada a la ventana) y la fila del elemento recomendado (solo en la página del ancla). */
+function medir(evidencia: string, elemento: string): Medida {
 	const ancho = window.innerWidth, alto = window.innerHeight;
-	const cajas = Array.from(document.querySelectorAll<HTMLElement>(`[data-evidencia-del-tutor="${ancla}"]`))
+	const cajas = Array.from(document.querySelectorAll<HTMLElement>(evidencia))
 		.map((e) => e.getBoundingClientRect()).filter((c) => c.width > 0 && c.height > 0);
 	if (cajas.length === 0) return { ancho, alto, hueco: null, fila: null };
 	const hueco = {
@@ -98,13 +102,17 @@ export function RecomendacionDelTutorVista(p: RecomendacionDelTutorVistaProps) {
 	return p.estado === "vigente" ? <Spotlight {...p} /> : null;
 }
 
-function Spotlight({ ancla, elemento, visto, recomendado, ocupado = false, error, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
+function Spotlight({ ancla, elemento: elementoDelPlan, visto, recomendado, ocupado = false, error, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
+	const { enLinea, ver } = useContextoDelTutor();
+	const evidencia = selectorDeEvidencia(ancla, enLinea);
+	// Fuera de la página del ancla no hay fila que no tapar.
+	const elemento = enLinea ? "" : elementoDelPlan;
 	const idDescripcion = useId();
 	const idMascara = `penumbra-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
 	const [sinMovimiento] = useState(() => window.matchMedia(MOVIMIENTO_REDUCIDO).matches);
 	// 0: escribe el primer mensaje · 1: primero + escribe · 2: los dos · 3: con las píldoras.
 	const [paso, setPaso] = useState<0 | 1 | 2 | 3>(sinMovimiento ? 3 : 0);
-	const [medida, setMedida] = useState(() => medir(ancla, elemento));
+	const [medida, setMedida] = useState(() => medir(evidencia, elemento));
 	const bocadilloRef = useRef<HTMLDivElement>(null);
 	const principalRef = useRef<HTMLButtonElement>(null);
 	// Con las píldoras ya a la vista, el foco inicial es la principal; si no, el bocadillo (y luego la principal).
@@ -112,19 +120,19 @@ function Spotlight({ ancla, elemento, visto, recomendado, ocupado = false, error
 
 	// El hueco sigue a la ventana y a la propia evidencia (carga tardía, cambios de alto).
 	useLayoutEffect(() => {
-		const alRedimensionar = () => setMedida(medir(ancla, elemento));
+		const alRedimensionar = () => setMedida(medir(evidencia, elemento));
 		window.addEventListener("resize", alRedimensionar);
 		const observador = new ResizeObserver(alRedimensionar);
-		document.querySelectorAll(`[data-evidencia-del-tutor="${ancla}"]`).forEach((e) => observador.observe(e));
+		document.querySelectorAll(evidencia).forEach((e) => observador.observe(e));
 		// La fila recomendada y el bloque a la vez: si hace falta, se desplaza la página y se vuelve a medir.
-		const dy = colocacionDe(medir(ancla, elemento))?.desplazar ?? 0;
+		const dy = enLinea ? 0 : colocacionDe(medir(evidencia, elemento))?.desplazar ?? 0;
 		if (dy) {
 			const fila = elemento ? document.querySelector(`[data-elemento-id="${elemento}"]`) : null;
 			desplazarPagina(fila ?? document.body, dy);
-			setMedida(medir(ancla, elemento));
+			setMedida(medir(evidencia, elemento));
 		}
 		return () => { window.removeEventListener("resize", alRedimensionar); observador.disconnect(); };
-	}, [ancla, elemento]);
+	}, [evidencia, elemento, enLinea]);
 
 	// Si se activa el movimiento reducido con el diálogo abierto, la secuencia termina en el acto.
 	useEffect(() => {
@@ -198,6 +206,7 @@ function Spotlight({ ancla, elemento, visto, recomendado, ocupado = false, error
 				{paso === 3 && (
 					<div role="group" aria-label="Qué hacer con la recomendación" onKeyDown={alPulsarUnaAccion} className={`mt-1 flex items-center gap-1 rounded-full border border-border bg-popover p-1 shadow-md ${ENTRADA}`}>
 						<Button ref={principalRef} size="sm" className="rounded-full" data-accion="hablar" aria-busy={ocupado} disabled={!hablar} onClick={() => void hablar?.()}>Hablarlo</Button>
+						{ver && <Button variant="outline" size="sm" className="max-w-56 rounded-full" data-accion="ver" aria-label={`Ver ${ver.objeto}`} onClick={ver.ir}><span className="truncate">Ver {ver.objeto}</span></Button>}
 						<Button variant="outline" size="sm" className="rounded-full" data-accion="mas-tarde" disabled={!masTarde} onClick={() => void masTarde?.()}>Más tarde</Button>
 						<Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" data-accion="descartar" disabled={!descartar} onClick={() => void descartar?.()}>Descartar</Button>
 					</div>

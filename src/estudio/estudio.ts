@@ -38,6 +38,7 @@ import { documentLinks, removeDocument } from './documents/borrar.ts';
 import { CHANGED_TOPIC } from './topics.ts';
 import { createSuperficies } from './superficies.ts';
 import { createRecomendaciones } from './recomendaciones/service.ts';
+import { describirRecomendacion } from './recomendaciones/descripcion.ts';
 const TIME_ZONE = 'Europe/Madrid';
 /** Characters of source text handed to the model per task. */
 const EXCERPT_MAX = 12000;
@@ -197,7 +198,8 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'cambiar-plan': write(ops.changePlan),
     'trabajar-tema': write(ops.workOnTema),
     // Las recomendaciones del tutor: la vigente del espacio activo y lo que David hace con ella. «Hablarlo» es `contexto-conversacion` con tipo «recomendacion».
-    'recomendacion': () => { assertActive(); return recomendaciones.vigente(); },
+    // Con el título de lo que habla y el objeto al que se ancla: la línea de la barra lateral los muestra.
+    'recomendacion': () => { assertActive(); const r = recomendaciones.vigente(); return r && { ...r, ...describirRecomendacion(study, r) }; },
     'descartar-recomendacion': write(recomendaciones.descartar),
     'aplazar-recomendacion': write(recomendaciones.aplazar),
     'mostrada-recomendacion': write(recomendaciones.mostrada),

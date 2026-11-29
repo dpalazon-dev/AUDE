@@ -90,6 +90,8 @@ test('la primera tarea pendiente del plan activo recibe una recomendación vigen
   assert.match(r.motivo.visto, /«Resolver la hoja 1».*«Dominar álgebra lineal»/);
   assert.match(r.motivo.visto, /sigue pendiente.*no tiene una conversación abierta desde aquí.*cuatro semanas/);
   assert.doesNotMatch(r.motivo.visto, /has hablado/);
+  // La lectura trae de qué habla (la tarea) y el objeto al que se ancla (el plan): la línea de la barra lateral los muestra.
+  assert.deepEqual([(r as unknown as { titulo: string }).titulo, (r as unknown as { objeto: string }).objeto], ['Resolver la hoja 1', 'Dominar álgebra lineal']);
   assert.equal(f.usosDelModelo(), 0);
   // El registro es de dominio: queda en el almacén, no solo en lo que se lee.
   assert.deepEqual(f.registro().map(x => x.id), [r.id]);
