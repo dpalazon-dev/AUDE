@@ -152,13 +152,15 @@ describe("una antigua sin responder", () => {
 		assert.ok(crearProcesador(s, pendiente.toolCallId, () => {})?.model.surfacesMap.get(pendiente.toolCallId));
 
 		const elegida = r.opciones[2].value as string;
-		const { answer } = despacharAccionA2ui(sinResponder, {
+		const despachada = despacharAccionA2ui(sinResponder, {
 			name: "responder",
 			surfaceId: pendiente.toolCallId,
 			sourceComponentId: "root",
 			timestamp: "2026-11-29T10:00:00.000Z",
 			context: { seleccion: [elegida], noLoSe: false, razonamiento: "", confianza: 70 },
 		} as never);
+		assert.ok(despachada.type === "answer");
+		const { answer } = despachada;
 		assert.equal(answer.confidence, 70);
 		assert.equal(answer.answers[0]!.value, elegida);
 		assert.equal((answer.a2ui as { createSurface: { surfaceId: string } }).createSurface.surfaceId, pendiente.toolCallId);

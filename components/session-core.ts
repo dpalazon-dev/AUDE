@@ -19,6 +19,7 @@ import {
 	needsContinuation,
 	activeProblemOf,
 	activeProblemOccurrenceOf,
+	claveDeBorradorDeProblema,
 	pendingQuestionOf,
 	failedResponseAtEnd,
 	measuredContextTokens,
@@ -28,6 +29,7 @@ import {
 	newThinkingMessage,
 	newUserMessage,
 	projectView,
+	textoDeIntento,
 	type ChatInput,
 	type LhMarkerMessage,
 	type LhMessage,
@@ -816,7 +818,7 @@ export class SessionModel {
 		if (input.type === "answer" && questionKey !== undefined &&
 			(subject?.key !== questionKey || subject.toolCallId !== input.toolCallId)) return refused();
 		const expectedKey = questionKey ?? (input.type === "answer" && subject?.toolCallId === input.toolCallId ? subject.key : undefined);
-		const imageBearing = input.type === "text" || input.type === "thinking" ? !!input.images?.length
+		const imageBearing = input.type === "text" || input.type === "thinking" || input.type === "a2ui-action" ? !!input.images?.length
 			: input.type === "answer" && Object.values(input.answer.images ?? {}).some(images => images?.length);
 		this.retireImagePreview(this.imagePreview?.owner ?? null);
 		this.releaseImagePost(this.imagePostOwner);
@@ -863,6 +865,11 @@ export class SessionModel {
 			// optimistically — the card renders from its details the
 			// moment the button fires.
 			optimistic.push({ ...newThinkingMessage(input.problemCallId, input.text, input.images), id: localId() });
+		} else if (input.type === "a2ui-action") {
+			// A `Problema` attempt (ADR 0008): the same marker the server's write-ahead persists for it. The other surfaces'
+			// actions land through their own `answer`, as they always have.
+			const text = textoDeIntento(input.action);
+			if (text !== undefined) optimistic.push({ ...newThinkingMessage(input.action.surfaceId, text, input.images), id: localId() });
 		} else if (input.type === "next") {
 			// The move-on signal (owner round 16): the NEXT PROBLEM line
 			// renders the instant the chip/Enter fires.
@@ -1099,8 +1106,10 @@ export class SessionModel {
 
 	private forgetResolvedDrafts(record: readonly LhMessage[]): void {
 		const pendingKey = pendingQuestionOf(record)?.key;
+		const problem = activeProblemOf(record);
+		const problemKey = problem ? claveDeBorradorDeProblema(problem.toolCallId) : undefined;
 		for (const key of this.questionDrafts.keys()) {
-			if (key !== pendingKey) this.questionDrafts.delete(key);
+			if (key !== pendingKey && key !== problemKey) this.questionDrafts.delete(key);
 		}
 		for (const [id, key] of this.unconfirmedAnswers) {
 			if (key !== pendingKey) this.unconfirmedAnswers.delete(id);

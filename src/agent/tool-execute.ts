@@ -1,6 +1,7 @@
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { Static, TSchema } from "typebox";
 import { CONCLUDE_ACK_TEXT } from "../core/contracts/chat.ts";
+import type { A2uiCreateSurface } from "../core/a2ui/protocolo.ts";
 
 /**
  * tool-execute — the execution machinery every server-side lh tool shares,
@@ -253,9 +254,11 @@ export function problemResult(): AgentToolResult<null> {
 /** The conclude ack: NOT terminate — the turn continues so the same reply
  *  can reveal + pose the next problem. Text single-sourced in contracts
  *  (CONCLUDE_ACK_TEXT — shared with the dismissal-synthesized pair). */
-export function concludeResult(): AgentToolResult<null> {
+export function concludeResult(a2ui?: A2uiCreateSurface): AgentToolResult<{ a2ui: A2uiCreateSurface } | null> {
 	return {
 		content: [{ type: "text", text: CONCLUDE_ACK_TEXT }],
-		details: null,
+		// The problem's resolved A2UI surface rides the result's details (ADR 0008, "multi-turn surfaces"):
+		// the model reads only the content; the client paints the line.
+		details: a2ui ? { a2ui } : null,
 	};
 }

@@ -78,3 +78,24 @@ export const ExplicacionApi = {
 			.optional(),
 	}),
 };
+
+export const ProblemaApi = {
+	name: "Problema",
+	schema: z.object({
+		estado: z.enum(["pendiente", "resuelta"]),
+		enunciado: z.string(),
+		// Estado de la interacción, en el modelo de datos de la superficie (solo pendiente).
+		intento: CommonSchemas.DynamicString.optional(),
+		legible: CommonSchemas.DynamicString.optional(),
+		intentar: CommonSchemas.Action.optional(),
+		// Solo resuelta: cómo terminó y los intentos de David. La solución del tutor no viaja aquí (queda en la traza de
+		// `conclude`); las imágenes de los intentos tampoco (solo cuántas).
+		resultado: z
+			.object({
+				/** El resultado de `conclude` (solved, solvedWithHints, movedOn, surrendered, dismissed); cualquier otro valor se enseña tal cual. */
+				resultado: z.string(),
+				intentos: z.array(z.object({ texto: z.string(), imagenes: z.number().optional() })),
+			})
+			.optional(),
+	}),
+};
