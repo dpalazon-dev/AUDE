@@ -201,6 +201,10 @@ export async function handleChatRequest(
 		}
 		throw err;
 	}
+	// `answer` and `thinking` are internal: only the A2UI dispatch below produces them.
+	if (input.type === "answer" || input.type === "thinking") {
+		return Response.json({ error: `unknown input type: ${input.type}` }, { status: 400 });
+	}
 	if (input.type === "a2ui-action") {
 		// The owner dispatch (ADR 0008): against the SAVED record, the action goes to the tool that owns its
 		// surface, which validates and grades it. The turn then composes as that tool's native `answer`.
