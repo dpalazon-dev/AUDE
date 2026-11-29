@@ -1,0 +1,84 @@
+/**
+ * API del catálogo `estudio` (ADR 0008, spec «Contratos»): los esquemas zod 3 de sus componentes y de las funciones de
+ * dominio, sin React. Como `nucleo.api.ts`, fuera del barril (zod 3 llega por el alias `zod3`); el servidor y el cliente
+ * importan este módulo, y la implementación React está en `components/a2ui/catalogo-estudio.ts`.
+ *
+ * Las superficies de este catálogo son la proyección de un registro de dominio de Estudio (spec, decisión de cierre 5):
+ * su estado se lee del registro. Sus acciones son funciones locales `rendererOnly` con `requiresUserActivation`, que
+ * llaman a la ruta RPC de Estudio sin abrir turno. Para añadir un componente: su API aquí (y las funciones que use), su
+ * plantilla en `src/core/a2ui/`, su vista y su entrada en `catalogo-estudio.ts`, y su lectura en `src/estudio/superficies.ts`.
+ */
+import { z } from "zod3";
+import { CommonSchemas } from "@a2ui/web_core/v1_0";
+
+/** Estado de interacción de una superficie con acciones, en su modelo de datos: la función de dominio lo escribe. */
+const INTERACCION = {
+	ocupado: CommonSchemas.DynamicBoolean.optional(),
+	error: CommonSchemas.DynamicString.optional(),
+};
+
+export const PropuestaDePlanApi = {
+	name: "PropuestaDePlan",
+	schema: z.object({
+		estado: z.enum(["pendiente", "aceptado", "descartado"]),
+		objetivo: z.string(),
+		elementos: z.array(z.object({ tipo: z.enum(["tema", "tarea", "hito"]), titulo: z.string(), fecha: z.string().optional() })),
+		...INTERACCION,
+		aceptar: CommonSchemas.Action.optional(),
+		descartar: CommonSchemas.Action.optional(),
+	}),
+};
+
+export const CambioDelPlanApi = {
+	name: "CambioDelPlan",
+	schema: z.object({
+		estado: z.enum(["pendiente", "aplicado", "descartado", "caducado"]),
+		/** El objetivo del plan al que se aplicaría. */
+		objetivo: z.string(),
+		/** Qué cambia, una línea por cambio. */
+		cambios: z.array(z.string()),
+		motivo: z.string().optional(),
+		/** Solo pendiente: por qué ya no se puede aplicar; entonces solo admite descartarse. */
+		caducado: z.string().optional(),
+		...INTERACCION,
+		aplicar: CommonSchemas.Action.optional(),
+		descartar: CommonSchemas.Action.optional(),
+	}),
+};
+
+/** Las funciones de dominio: locales, sin turno y solo con un gesto de David (`requiresUserActivation`). */
+export const AceptarPlanFn = {
+	name: "aceptarPlan",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string(), revision: z.number() }),
+	description: "Acepta un plan propuesto por el tutor, sin abrir turno.",
+};
+
+export const DescartarPlanFn = {
+	name: "descartarPlan",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string(), revision: z.number() }),
+	description: "Descarta un plan propuesto por el tutor, sin abrir turno.",
+};
+
+export const AplicarCambioFn = {
+	name: "aplicarCambio",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string() }),
+	description: "Aplica un cambio del plan propuesto por el tutor, sin abrir turno.",
+};
+
+export const DescartarCambioFn = {
+	name: "descartarCambio",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string() }),
+	description: "Descarta un cambio del plan propuesto por el tutor (uno caducado solo admite esto), sin abrir turno.",
+};

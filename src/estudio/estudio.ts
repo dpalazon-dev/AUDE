@@ -36,6 +36,7 @@ import { createGeneradorPreguntas } from './notebooks/generar-preguntas.ts';
 import { documentLinks, removeDocument } from './documents/borrar.ts';
 
 import { CHANGED_TOPIC } from './topics.ts';
+import { createSuperficies } from './superficies.ts';
 const TIME_ZONE = 'Europe/Madrid';
 /** Characters of source text handed to the model per task. */
 const EXCERPT_MAX = 12000;
@@ -112,6 +113,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const agenda = createAgenda(fuentesAgenda, hecho);
   // El ritmo (ticket 06 de la segunda ronda), con la misma definición de día estudiado que la agenda.
   const ritmo = createRitmo({ hecho, trazas: f => practice.progress(f).units.map(u => [...u.trace].reverse()), now, timeZone: TIME_ZONE });
+  const superficies = createSuperficies(study, ops.staleReason);
   const contexto = createContextos({ store: study, lecturas, espacioActivo: filter, registrar: (chatId, vinculo) => sessions.register(chatId, vinculo) });
   const notebooks = createNotebookService(study, { now, newId: randomUUID, area: filter });
   const kbSearch = createKbSearch({
@@ -158,6 +160,8 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'traer-sin-espacio': write(() => areas.adopt(deps.learning.listSessions().filter(s => s.messageCount > 0).map(s => s.id))),
     'estado': () => { assertActive(); return ops.state(filter()); },
     'planes': () => { assertActive(); return lecturas.planes(filter()); },
+    // La superficie A2UI de un registro de propuestas del plan (ticket 22): el chat y la página la leen igual.
+    'superficie': input => { assertActive(); return superficies.leer(input); },
     'inicio': () => {
       assertActive();
       return leerInicio({

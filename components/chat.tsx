@@ -9,7 +9,7 @@ import { SubmittedImages } from "./submitted-images";
 import { useDibujo } from "./dibujar/use-dibujo";
 import { contenidoConDibujo } from "./dibujar/contenido";
 import type { Trazo } from "./dibujar/trazos";
-import { activeProblemOccurrenceOf, claveDeBorradorDeProblema, esHerramientaDeTrabajo, imagenResueltaAntigua, superficieDeSteer, surfaceOfDetails, trabajoPendiente, problemaPendiente, resolucionesDeProblemas, textoDeIntento, toClientQuestion, trabajoEnCurso, vistaDeProblema, type A2uiActionMessage, type BorradorDeSuperficie, type QuestionData } from "@/src/core";
+import { activeProblemOccurrenceOf, claveDeBorradorDeProblema, esHerramientaDeTrabajo, imagenResueltaAntigua, superficieDeSteer, registroDeHerramienta, surfaceOfDetails, trabajoPendiente, problemaPendiente, resolucionesDeProblemas, textoDeIntento, toClientQuestion, trabajoEnCurso, vistaDeProblema, type A2uiActionMessage, type BorradorDeSuperficie, type QuestionData } from "@/src/core";
 import { newMessageId } from "@/src/core";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
@@ -116,6 +116,7 @@ import {
 } from "@/src/core";
 import { AnfitrionDeSuperficies } from "@/components/a2ui/anfitrion-de-superficies";
 import { PreguntaRota } from "@/components/a2ui/pregunta-rota";
+import { SuperficieDeRegistro } from "@/components/a2ui/superficie-de-registro";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { ImageCard } from "@/components/artifacts/image-card";
 import { currentUserThinkingOpen, setAllUserThinkingOpen } from "@/components/thinking-block";
@@ -1945,6 +1946,14 @@ ${m.texto}` : m.texto);
 																fallback={<ImageCard part={part as never} />}
 															/>
 														);
+													}
+													case "tool-estudio_proponer_plan":
+													case "tool-estudio_cambiar_plan": {
+														// La propuesta del tutor (A2UI, ticket 22): su superficie es la proyección de su registro de Estudio.
+														// El resultado lleva solo el id; el estado se lee del registro, igual que en la página del plan.
+														const registro = part.state === "output-available" ? registroDeHerramienta(part.type.slice("tool-".length), part.output) : undefined;
+														if (!registro) return <ToolPartRenderer key={pi} part={part} />;
+														return <SuperficieDeRegistro key={pi} componente={registro.componente} id={registro.id} fallback={<ToolPartRenderer part={part} />} />;
 													}
 													case "tool-problem": {
 														// El problema (A2UI, ticket 20): terminado, su línea «Problema · resultado» en el sitio de la llamada;

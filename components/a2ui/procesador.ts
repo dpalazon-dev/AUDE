@@ -3,6 +3,7 @@
 import { MessageProcessor } from "@a2ui/web_core";
 import type { ReactCatalogComponent } from "@a2ui/react";
 import type { A2uiActionMessage, A2uiCreateSurface } from "@/src/core";
+import { estudio } from "./catalogo-estudio";
 import { nucleo } from "./catalogo-nucleo";
 
 /** Un `MessageProcessor` para una superficie, ya cargada con su `createSurface` (el `surfaceId` del cliente manda
@@ -18,7 +19,7 @@ export function crearProcesador(
 	surfaceId: string,
 	alAccion: (action: A2uiActionMessage) => void,
 ): MessageProcessor<ReactCatalogComponent> | undefined {
-	const processor: MessageProcessor<ReactCatalogComponent> = new MessageProcessor([nucleo], undefined, {
+	const processor: MessageProcessor<ReactCatalogComponent> = new MessageProcessor([nucleo, estudio], undefined, {
 		unifiedOutbound: true,
 		outboundListener: (saliente) => {
 			if ("action" in saliente && saliente.action) {

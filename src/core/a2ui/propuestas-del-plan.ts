@@ -1,0 +1,127 @@
+/**
+ * Plantillas de `PropuestaDePlan` y `CambioDelPlan` del catálogo `estudio` (ADR 0008, ticket 22): lo que el tutor propone
+ * sobre un plan. Puras y deterministas, sin React ni zod.
+ *
+ * La superficie es la PROYECCIÓN del registro de dominio (spec, decisión de cierre 5): el resultado de la herramienta
+ * lleva solo el id del registro y Estudio genera la superficie al leerlo, con el estado que tenga el registro en ese
+ * momento. Por eso el chat y la página del plan enseñan siempre lo mismo, aunque la decisión se tomara sin turno o en
+ * el otro sitio. `surfaceId` = `<componente>:<id del registro>`, estable entre lecturas.
+ *
+ * - PENDIENTE: el contenido y las acciones (funciones locales de dominio, sin turno), más `ocupado` y `error` en el modelo
+ *   de datos, que escribe la propia función.
+ * - RESUELTA: solo el contenido y el estado; sin acciones ni modelo de datos.
+ */
+
+import { ESTUDIO_CATALOG_ID, type A2uiCreateSurface } from "./protocolo.ts";
+
+/** Los componentes del catálogo `estudio` que proyectan un registro del plan. */
+export type ComponenteDeRegistro = "PropuestaDePlan" | "CambioDelPlan";
+
+export const COMPONENTES_DE_REGISTRO: readonly ComponenteDeRegistro[] = ["PropuestaDePlan", "CambioDelPlan"];
+
+export const esComponenteDeRegistro = (value: unknown): value is ComponenteDeRegistro =>
+	typeof value === "string" && (COMPONENTES_DE_REGISTRO as readonly string[]).includes(value);
+
+/** El `surfaceId` fuera de un turno: `<componente>:<id del registro>`. */
+export const surfaceIdDeRegistro = (componente: ComponenteDeRegistro, id: string) => `${componente}:${id}`;
+
+export interface ElementoDePropuesta { tipo: "tema" | "tarea" | "hito"; titulo: string; fecha?: string }
+
+export interface DatosDePropuestaDePlan {
+	/** El id del plan. */
+	id: string;
+	/** La revisión del plan que se leyó: las acciones la envían para no decidir sobre algo que ya cambió. */
+	revision: number;
+	objetivo: string;
+	elementos: readonly ElementoDePropuesta[];
+	estado: "pendiente" | "aceptado" | "descartado";
+}
+
+export interface DatosDeCambioDelPlan {
+	/** El id de la propuesta de cambio. */
+	id: string;
+	objetivo: string;
+	cambios: readonly string[];
+	motivo: string;
+	estado: "pendiente" | "aplicado" | "descartado" | "caducado";
+	/** Solo pendiente: por qué ya no se puede aplicar. */
+	caducado?: string | null;
+}
+
+const funcion = (nombre: string, args: Record<string, unknown>) => ({ functionCall: { "@call": nombre, args } });
+
+const INTERACCION_INICIAL = { ocupado: false, error: "" };
+const enlaces = { ocupado: { "@path": "/ocupado" }, error: { "@path": "/error" } };
+
+export function propuestaDePlan(d: DatosDePropuestaDePlan): A2uiCreateSurface {
+	const contenido = {
+		id: "root",
+		component: "PropuestaDePlan",
+		estado: d.estado,
+		objetivo: d.objetivo,
+		elementos: d.elementos.map((e) => ({ tipo: e.tipo, titulo: e.titulo, ...(e.fecha ? { fecha: e.fecha } : {}) })),
+	};
+	return {
+		version: "1.0",
+		createSurface: {
+			surfaceId: surfaceIdDeRegistro("PropuestaDePlan", d.id),
+			catalogId: ESTUDIO_CATALOG_ID,
+			components: [
+				d.estado === "pendiente"
+					? {
+							...contenido,
+							...enlaces,
+							aceptar: funcion("aceptarPlan", { id: d.id, revision: d.revision }),
+							descartar: funcion("descartarPlan", { id: d.id, revision: d.revision }),
+						}
+					: contenido,
+			],
+			...(d.estado === "pendiente" ? { dataModel: { ...INTERACCION_INICIAL } } : {}),
+		},
+	};
+}
+
+export function cambioDelPlan(d: DatosDeCambioDelPlan): A2uiCreateSurface {
+	const caducado = d.estado === "pendiente" && d.caducado ? d.caducado : undefined;
+	const contenido = {
+		id: "root",
+		component: "CambioDelPlan",
+		estado: d.estado,
+		objetivo: d.objetivo,
+		cambios: [...d.cambios],
+		...(d.motivo ? { motivo: d.motivo } : {}),
+		...(caducado ? { caducado } : {}),
+	};
+	return {
+		version: "1.0",
+		createSurface: {
+			surfaceId: surfaceIdDeRegistro("CambioDelPlan", d.id),
+			catalogId: ESTUDIO_CATALOG_ID,
+			components: [
+				d.estado === "pendiente"
+					? {
+							...contenido,
+							...enlaces,
+							// Un cambio caducado solo admite descartarse: no lleva la acción de aplicar.
+							...(caducado ? {} : { aplicar: funcion("aplicarCambio", { id: d.id }) }),
+							descartar: funcion("descartarCambio", { id: d.id }),
+						}
+					: contenido,
+			],
+			...(d.estado === "pendiente" ? { dataModel: { ...INTERACCION_INICIAL } } : {}),
+		},
+	};
+}
+
+/** El registro al que remite el resultado de una herramienta de propuestas del tutor, o `undefined` si no remite a ninguno.
+ *  El resultado lleva solo el id (`{ok, planId}` o `{ok, proposalId}`). Adaptador de lectura: una conversación guardada
+ *  antes de A2UI tiene el mismo resultado, y una propuesta de la primera versión (`estudio_proponer_plan` con
+ *  `proposalId`) era ya un cambio sobre el plan. Un resultado rechazado (`ok: false`) o sin id no es una propuesta. */
+export function registroDeHerramienta(herramienta: string, output: unknown): { componente: ComponenteDeRegistro; id: string } | undefined {
+	if (herramienta !== "estudio_proponer_plan" && herramienta !== "estudio_cambiar_plan") return undefined;
+	const o = output as { ok?: unknown; planId?: unknown; proposalId?: unknown } | null | undefined;
+	if (!o || typeof o !== "object" || o.ok === false) return undefined;
+	if (herramienta === "estudio_proponer_plan" && typeof o.planId === "string" && o.planId) return { componente: "PropuestaDePlan", id: o.planId };
+	if (typeof o.proposalId === "string" && o.proposalId) return { componente: "CambioDelPlan", id: o.proposalId };
+	return undefined;
+}

@@ -4,7 +4,8 @@
  * La página de un plan (spec `.scratch/planes`, rediseño `.scratch/rediseno-ux`): un objetivo con su itinerario de
  * temas, tareas e hitos en el orden real del plan, en una sola lista. David lo edita directamente (añadir, renombrar,
  * marcar, mover arrastrando o con Alt+↑/↓, quitar con confirmación, fecha de un hito); un plan que propuso el tutor se
- * acepta o se descarta entero, y los cambios que el tutor propone a uno aceptado se aplican o se rechazan aquí.
+ * acepta o se descarta entero, y los cambios que el tutor propone a uno aceptado se aplican o se descartan aquí; las dos
+ * propuestas son el componente de A2UI `PropuestaDePlan` / `CambioDelPlan`, el mismo que en el chat.
  * «Trabajar» convierte un tema en unidad, con su título; un tema con unidad la abre al pulsar su fila.
  *
  * Cinco pestañas (rediseño 27-nov-2026): Itinerario (la lista editable), Calendario (los hitos con fecha por mes),
@@ -30,6 +31,7 @@ import {
 	DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useServerEvent, useServerResync } from "@/components/server-events";
+import { SuperficieDeRegistro } from "@/components/a2ui/superficie-de-registro";
 import { cn } from "@/lib/utils";
 import { GRUPOS, TEXTO_ESTADO } from "./ciclo";
 import { cambiarPlan, llamarEstudio, type CambioDelPlan } from "./llamar";
@@ -57,12 +59,8 @@ const PLURAL: Record<TipoElemento, string> = { tema: "Temas", tarea: "Tareas", h
 export interface AccionesPlan {
 	cambiar(...ops: CambioDelPlan[]): void;
 	editarObjetivo(objetivo: string): void;
-	aceptar(): void;
-	descartar(): void;
 	archivar(): void;
 	trabajar(elementoId: string): void;
-	aplicarCambio(id: string): void;
-	rechazarCambio(id: string): void;
 	/** Lleva el plan, con las unidades de sus temas, a otro espacio; null lo deja sin espacio. */
 	moverAEspacio(areaId: string | null): void;
 	navegar(ruta: string): void;
@@ -268,32 +266,16 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 
 				{error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
 
+				{/* Lo que el tutor propone sobre este plan (A2UI, ticket 22): el mismo componente que en el chat, leído del registro. */}
 				{propuesto && (
-					<div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4" data-testid="plan-propuesto">
-						<p className="min-w-0 flex-1 text-sm">El tutor propuso este plan. Puedes retocarlo antes; nada cuenta hasta que lo aceptes.</p>
-						<Button size="sm" disabled={ocupado} onClick={acciones.aceptar}>Aceptar</Button>
-						<Button size="sm" variant="ghost" disabled={ocupado} onClick={acciones.descartar}>Descartar</Button>
+					<div className="mt-6" data-testid="plan-propuesto">
+						<SuperficieDeRegistro componente="PropuestaDePlan" id={p.id} />
 					</div>
 				)}
 
 				{p.cambios.length > 0 && (
-					<section className="mt-6" aria-label="Cambios propuestos por el tutor">
-						<ul className="divide-y divide-border rounded-xl border border-border bg-card">
-							{p.cambios.map(c => (
-								<li key={c.id} className="flex flex-wrap items-start gap-3 p-4 text-sm">
-									<div className="min-w-0 flex-1 space-y-1">
-										<p className="text-sm text-muted-foreground">Cambio propuesto por el tutor</p>
-										{c.descripcion.map(d => <p key={d}>{d}</p>)}
-										{c.motivo && <p className="text-muted-foreground">{c.motivo}</p>}
-										{c.caducado && <p className="text-destructive">Ya no se puede aplicar: {c.caducado}.</p>}
-									</div>
-									<div className="flex gap-1">
-										{!c.caducado && <Button size="sm" variant="secondary" disabled={ocupado} onClick={() => acciones.aplicarCambio(c.id)}>Aplicar</Button>}
-										<Button size="sm" variant="ghost" disabled={ocupado} onClick={() => acciones.rechazarCambio(c.id)}>{c.caducado ? "Descartar" : "Rechazar"}</Button>
-									</div>
-								</li>
-							))}
-						</ul>
+					<section className="mt-6 space-y-4" aria-label="Cambios propuestos por el tutor" data-testid="cambios-propuestos">
+						{p.cambios.map(c => <SuperficieDeRegistro key={c.id} componente="CambioDelPlan" id={c.id} />)}
 					</section>
 				)}
 
@@ -1078,12 +1060,8 @@ export function PaginaPlan({ id }: { id: string }) {
 					acciones={{
 						cambiar: (...ops) => void operar(p => cambiarPlan(p, ...ops)),
 						editarObjetivo: (goal) => void operar(p => llamarEstudio("editar-plan", { id: p.id, expectedRevision: p.revision, goal })),
-						aceptar: () => void operar(p => llamarEstudio("aceptar-plan", { id: p.id, expectedRevision: p.revision })),
-						descartar: () => void operar(p => llamarEstudio("descartar-plan", { id: p.id, expectedRevision: p.revision }), () => router.push("/")),
 						archivar: () => void operar(p => llamarEstudio("editar-plan", { id: p.id, expectedRevision: p.revision, estado: "archivado" }), () => router.push("/")),
 						trabajar: (elementoId) => void operar(p => llamarEstudio<{ id: string }>("trabajar-tema", { planId: p.id, elementoId }), (u) => router.push(rutaUnidad((u as { id: string }).id))),
-						aplicarCambio: (cambioId) => void operar(() => llamarEstudio("aplicar-propuesta", { id: cambioId })),
-						rechazarCambio: (cambioId) => void operar(() => llamarEstudio("rechazar-propuesta", { id: cambioId })),
 						moverAEspacio: (areaId) => void operar(p => llamarEstudio("mover-a-espacio", { kind: "plan", id: p.id, areaId })),
 						navegar: (ruta) => router.push(ruta),
 						alternarFavorito: () => favoritos.alternar({ tipo: "plan", id: plan.id, titulo: plan.objetivo }),
