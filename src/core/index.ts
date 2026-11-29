@@ -38,6 +38,7 @@ export * from "./a2ui/propuestas-del-plan.ts";
 export * from "./a2ui/propuesta-de-capacidad.ts";
 export * from "./a2ui/cierre-de-bloque.ts";
 export * from "./a2ui/borrador-de-conocimiento.ts";
+export * from "./a2ui/oferta-del-margen.ts";
 export * from "./a2ui/propietarios.ts";
 export { MAX_TEXTO_PREGUNTA } from "./a2ui/pregunta.ts";
 // The event bus (push architecture, 2026-10-02): vocabulary + emit/subscribe

@@ -15,17 +15,19 @@ import { createElement } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { Catalog, createFunctionImplementation, type DataContext } from "@a2ui/web_core";
 import {
-	ESTUDIO_CATALOG_ID, EVENTO_ABRIR_PLAN, EVENTO_ABRIR_UNIDAD, EVENTO_DECISION,
-	type DetalleDeAbrirPlan, type DetalleDeAbrirUnidad, type DetalleDeDecision,
+	ESTUDIO_CATALOG_ID, EVENTO_ABRIR_PLAN, EVENTO_ABRIR_RUTA, EVENTO_ABRIR_UNIDAD, EVENTO_ANTES_DE_DECIDIR, EVENTO_DECISION,
+	type DetalleDeAbrirPlan, type DetalleDeAbrirRuta, type DetalleDeAbrirUnidad, type DetalleDeAntesDeDecidir, type DetalleDeDecision,
 } from "@/src/core";
 import {
-	AbrirPlanFn, AbrirUnidadFn, AceptarCapacidadFn, AceptarPlanFn, AplicarCambioFn, BorradorDeConocimientoApi, CambioDelPlanApi, CierreDeBloqueApi,
-	ConfirmarBorradorFn, DescartarBorradorFn, DescartarCambioFn, DescartarCapacidadFn, DescartarPlanFn, PropuestaDeCapacidadApi, PropuestaDePlanApi,
+	AbrirDestinoFn, AbrirPlanFn, AbrirUnidadFn, AceptarCapacidadFn, AceptarOfertaFn, AceptarPlanFn, AplicarCambioFn, BorradorDeConocimientoApi, CambioDelPlanApi,
+	CierreDeBloqueApi, ConfirmarBorradorFn, DescartarBorradorFn, DescartarCambioFn, DescartarCapacidadFn, DescartarOfertaFn, DescartarPlanFn, OfertaDelMargenApi,
+	PropuestaDeCapacidadApi, PropuestaDePlanApi,
 } from "@/src/core/a2ui/estudio.api";
 import { llamarEstudio } from "@/components/estudio/llamar";
 import { BorradorDeConocimientoVista } from "./borrador-de-conocimiento-vista";
 import { CambioDelPlanVista } from "./cambio-del-plan-vista";
 import { CierreDeBloqueVista } from "./cierre-de-bloque-vista";
+import { OfertaDelMargenVista } from "./oferta-del-margen-vista";
 import { PropuestaDeCapacidadVista } from "./propuesta-de-capacidad-vista";
 import { PropuestaDePlanVista } from "./propuesta-de-plan-vista";
 
@@ -37,14 +39,19 @@ async function decidir(context: DataContext, operacion: string, input: { id: str
 	if (context.dataModel.get("/ocupado") === true) return;
 	context.set("/ocupado", true);
 	context.set("/error", "");
+	let resultado: unknown;
 	try {
-		await llamarEstudio(operacion, enviado);
+		// Quien tiene algo sin guardar que esta decisión toca lo guarda antes (el editor de Cuadernos, con su página).
+		const antes: DetalleDeAntesDeDecidir = { operacion, id: input.id, esperar: [] };
+		window.dispatchEvent(new CustomEvent<DetalleDeAntesDeDecidir>(EVENTO_ANTES_DE_DECIDIR, { detail: antes }));
+		await Promise.all(antes.esperar);
+		resultado = await llamarEstudio(operacion, enviado);
 	} catch (e) {
 		context.set("/error", e instanceof Error ? e.message : "No se pudo completar la decisión.");
 		context.set("/ocupado", false);
 		return;
 	}
-	window.dispatchEvent(new CustomEvent<DetalleDeDecision>(EVENTO_DECISION, { detail: { operacion, id: input.id } }));
+	window.dispatchEvent(new CustomEvent<DetalleDeDecision>(EVENTO_DECISION, { detail: { operacion, id: input.id, resultado } }));
 }
 
 export const abrirPlan = createFunctionImplementation(AbrirPlanFn, ({ id }, context) => {
@@ -53,6 +60,16 @@ export const abrirPlan = createFunctionImplementation(AbrirPlanFn, ({ id }, cont
 export const abrirUnidad = createFunctionImplementation(AbrirUnidadFn, ({ id }, context) => {
 	window.dispatchEvent(new CustomEvent<DetalleDeAbrirUnidad>(EVENTO_ABRIR_UNIDAD, { detail: { surfaceId: context.surface?.id ?? "", unitId: id } }));
 });
+export const abrirDestino = createFunctionImplementation(AbrirDestinoFn, ({ ruta }, context) => {
+	window.dispatchEvent(new CustomEvent<DetalleDeAbrirRuta>(EVENTO_ABRIR_RUTA, { detail: { surfaceId: context.surface?.id ?? "", ruta } }));
+});
+/** La decisión sobre una oferta del margen: el registro es la propuesta del comentario (`<cuaderno>:<comentario>:<propuesta>`). */
+const ofertaDe = (a: { cuadernoId: string; comentarioId: string; propuestaId: string }) => ({ id: `${a.cuadernoId}:${a.comentarioId}:${a.propuestaId}` });
+const enviadoDeOferta = (a: { cuadernoId: string; comentarioId: string; propuestaId: string }) => ({ id: a.cuadernoId, commentId: a.comentarioId, propuestaId: a.propuestaId });
+export const aceptarOferta = createFunctionImplementation(AceptarOfertaFn, (a, context) =>
+	decidir(context, "aceptar-propuesta", ofertaDe(a), enviadoDeOferta(a)) as never);
+export const descartarOferta = createFunctionImplementation(DescartarOfertaFn, (a, context) =>
+	decidir(context, "descartar-propuesta", ofertaDe(a), enviadoDeOferta(a)) as never);
 export const aceptarCapacidad = createFunctionImplementation(AceptarCapacidadFn, ({ id, revision }, context) =>
 	decidir(context, "aceptar-sugerencia", { id }, { id, expectedRevision: revision }) as never);
 export const descartarCapacidad = createFunctionImplementation(DescartarCapacidadFn, ({ id, revision }, context) =>
@@ -112,6 +129,28 @@ const PropuestaDeCapacidad = createComponentImplementation(PropuestaDeCapacidadA
 	}),
 );
 
+const OfertaDelMargen = createComponentImplementation(OfertaDelMargenApi, ({ props }) =>
+	createElement(OfertaDelMargenVista, {
+		estado: props.estado,
+		tipo: props.tipo,
+		pregunta: props.pregunta,
+		respuesta: props.respuesta,
+		afirmacion: props.afirmacion,
+		cita: props.cita,
+		pagina: props.pagina,
+		titulo: props.titulo,
+		motivo: props.motivo,
+		destino: props.destino,
+		ruta: props.ruta,
+		caducada: props.caducada,
+		ocupado: props.ocupado as boolean | undefined,
+		error: props.error as string | undefined,
+		abrir: props.abrir as (() => unknown) | undefined,
+		aceptar: props.aceptar as (() => unknown) | undefined,
+		descartar: props.descartar as (() => unknown) | undefined,
+	}),
+);
+
 const BorradorDeConocimiento = createComponentImplementation(BorradorDeConocimientoApi, ({ props }) =>
 	createElement(BorradorDeConocimientoVista, {
 		estado: props.estado,
@@ -140,6 +179,6 @@ const CierreDeBloque = createComponentImplementation(CierreDeBloqueApi, ({ props
 /** El catálogo `estudio`. Sin catálogo básico, sin primitivas y sin composición libre. */
 export const estudio = new Catalog(
 	ESTUDIO_CATALOG_ID, "1.0",
-	[PropuestaDePlan, CambioDelPlan, PropuestaDeCapacidad, CierreDeBloque, BorradorDeConocimiento],
-	[abrirPlan, abrirUnidad, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio, aceptarCapacidad, descartarCapacidad, confirmarBorrador, descartarBorrador],
+	[PropuestaDePlan, CambioDelPlan, PropuestaDeCapacidad, CierreDeBloque, BorradorDeConocimiento, OfertaDelMargen],
+	[abrirPlan, abrirUnidad, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio, aceptarCapacidad, descartarCapacidad, confirmarBorrador, descartarBorrador, abrirDestino, aceptarOferta, descartarOferta],
 );

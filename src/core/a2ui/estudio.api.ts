@@ -79,6 +79,33 @@ export const BorradorDeConocimientoApi = {
 	}),
 };
 
+/** Lo que el tutor ofrece junto a un comentario del margen de Cuadernos; el ancla es el comentario. */
+export const OfertaDelMargenApi = {
+	name: "OfertaDelMargen",
+	schema: z.object({
+		estado: z.enum(["pendiente", "aceptada", "descartada"]),
+		tipo: z.enum(["recuperacion", "hecho", "conexion"]),
+		/** Recuperación: la pregunta y la respuesta propuesta. */
+		pregunta: z.string().optional(),
+		respuesta: z.string().optional(),
+		/** Hecho: la afirmación y la cita de su fuente con su página. */
+		afirmacion: z.string().optional(),
+		cita: z.string().optional(),
+		pagina: z.number().optional(),
+		/** Conexión: el título del destino, por qué, qué es y su ruta. */
+		titulo: z.string().optional(),
+		motivo: z.string().optional(),
+		destino: z.enum(["unidad", "cuaderno"]).optional(),
+		ruta: z.string().optional(),
+		/** Solo pendiente: por qué ya no se puede aceptar; entonces solo admite descartarse. */
+		caducada: z.string().optional(),
+		...INTERACCION,
+		abrir: CommonSchemas.Action.optional(),
+		aceptar: CommonSchemas.Action.optional(),
+		descartar: CommonSchemas.Action.optional(),
+	}),
+};
+
 /** Solo resuelto: la constancia de un cierre de bloque con su Δ y sus dudas. */
 export const CierreDeBloqueApi = {
 	name: "CierreDeBloque",
@@ -183,4 +210,34 @@ export const AbrirUnidadFn = {
 	requiresUserActivation: true,
 	schema: z.object({ id: z.string() }),
 	description: "Abre la página de la unidad, sin abrir turno.",
+};
+
+const OFERTA = z.object({ cuadernoId: z.string(), comentarioId: z.string(), propuestaId: z.string() });
+
+export const AceptarOfertaFn = {
+	name: "aceptarOferta",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: OFERTA,
+	description: "Acepta lo que el tutor ofrece junto a un comentario del margen (una pregunta de recuperación o un hecho), sin abrir turno.",
+};
+
+export const DescartarOfertaFn = {
+	name: "descartarOferta",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: OFERTA,
+	description: "Descarta lo que el tutor ofrece junto a un comentario del margen, sin abrir turno.",
+};
+
+/** Navegar a una ruta de la app (el destino de una conexión): local, sin turno y sin tocar Estudio. */
+export const AbrirDestinoFn = {
+	name: "abrirDestino",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ ruta: z.string() }),
+	description: "Abre la unidad o el cuaderno de una conexión del margen, sin abrir turno.",
 };
