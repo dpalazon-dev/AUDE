@@ -50,6 +50,43 @@ describe("colocarTutor", () => {
 		assert.equal(fuera.desplazar, 1200 - MARGEN_SUPERIOR);
 	});
 
+	describe("varias filas destacadas cuya unión es más alta que la ventana", () => {
+		const ventana = { ancho: 1024, alto: 700 };
+		const hueco = { izquierda: 100, arriba: 0, derecha: 900, abajo: 1400 };
+		const fila = (arriba: number): Caja => ({ izquierda: 100, derecha: 900, arriba, abajo: arriba + 56 });
+
+		it("nunca solapa ninguna fila: con un hueco vertical entre ellas va en él", () => {
+			const filas = [fila(80), fila(400), fila(1200)];
+			const c = colocarTutor({ ...ventana, hueco, fila: { ...filas[0]!, abajo: 1256 }, filas: [filas[0]!, filas[1]!, fila(560)], bloque: { ancho: 500, alto: 240 } });
+			assert.equal(c.desplazar, 0);
+			for (const f of [filas[0]!, filas[1]!, fila(560)]) assert.equal(solapa(caja(c), f), false);
+			assert.ok(c.arriba >= MARGEN_SUPERIOR && c.arriba + 240 <= ventana.alto);
+		});
+
+		it("sin hueco vertical, va en la penumbra lateral si cabe", () => {
+			const filas = [fila(70), fila(130), fila(190), fila(250), fila(310), fila(370), fila(430), fila(490), fila(550), fila(610)];
+			const estrecho = { izquierda: 100, arriba: 0, derecha: 500, abajo: 1400 };
+			const filasEstrechas = filas.map(f => ({ ...f, derecha: 500 }));
+			const c = colocarTutor({ ...ventana, ancho: 1280, hueco: estrecho, fila: { ...filasEstrechas[0]!, abajo: 1100 }, filas: filasEstrechas, bloque: { ancho: 500, alto: 240 } });
+			assert.equal(c.desplazar, 0);
+			for (const f of filasEstrechas) assert.equal(solapa(caja(c, { ancho: 500, alto: 240 }), f), false);
+			assert.ok(c.izquierda >= 500 + 12);
+		});
+
+		it("sin hueco ni penumbra, desplaza la página para dejar el hito y las filas que quepan con el bloque debajo", () => {
+			const filas = [fila(70), fila(130), fila(190), fila(250), fila(310), fila(370), fila(430), fila(490), fila(550), fila(610)];
+			const hito = filas[9]!;
+			const c = colocarTutor({ ...ventana, hueco, fila: { ...filas[0]!, abajo: 1100 }, filas, bloque: { ancho: 500, alto: 240 } });
+			assert.ok(c.desplazar > 0, "se desplaza");
+			const despues = filas.map(f => ({ ...f, arriba: f.arriba - c.desplazar, abajo: f.abajo - c.desplazar }));
+			const aLaVista = despues.filter(f => f.arriba >= MARGEN_SUPERIOR - 1 && f.abajo <= ventana.alto);
+			assert.ok(aLaVista.some(f => f.arriba === hito.arriba - c.desplazar), "el hito queda a la vista");
+			assert.ok(aLaVista.length > 1, "y las filas que quepan con él");
+			for (const f of aLaVista) assert.equal(solapa(caja(c, { ancho: 500, alto: 240 }), f), false, "el bloque no tapa ninguna a la vista");
+			assert.ok(c.arriba + 240 <= ventana.alto);
+		});
+	});
+
 	describe("sin fila recomendada la evidencia entera hace de fila", () => {
 		const ventana = { ancho: 1024, alto: 768 };
 

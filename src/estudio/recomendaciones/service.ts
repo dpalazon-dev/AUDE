@@ -88,7 +88,7 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
 
   /** Descartar y caducar por tiempo callan ese tipo sobre su objeto hasta que cambie su evidencia: en un plan, el plan
    * editado o una conversación con actividad posterior al cierre sobre la tarea que nombraba la recomendación; en una
-   * unidad, un intento calificado después del cierre. */
+   * unidad, un intento calificado después del cierre; en un hito, además, un intento calificado nuevo en la unidad de un elemento débil que citó. */
   function silenciada(candidata: { tipo: RecomendacionTutor['tipo']; ancla: { tipo: string; id: string } }, estado: ResumenDeEstado, cerradas: RecomendacionTutor[]): boolean {
     return cerradas.some(r => {
       if (r.tipo !== candidata.tipo || r.ancla.id !== candidata.ancla.id || r.cerradaEn === null) return false;
@@ -99,7 +99,10 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
         return !!unidad && !unidad.intentos.some(i => i.congeladoEn > cierre);
       }
       const plan = estado.planes.find(p => p.id === r.ancla.id);
-      return !!plan && plan.actualizado <= cierre && !estado.conversaciones.some(c => c.planId === plan.id && c.elementoId === r.elementoId && c.actualizada > cierre);
+      if (!plan || plan.actualizado > cierre || estado.conversaciones.some(c => c.planId === plan.id && c.elementoId === r.elementoId && c.actualizada > cierre)) return false;
+      // «Preparar un hito» también mira lo que citó: un intento calificado nuevo en la unidad de uno de sus elementos débiles es evidencia nueva.
+      const unidades = new Set(plan.elementos.filter(e => r.filas.includes(e.id) && e.unitId !== null).map(e => e.unitId));
+      return !estado.unidades.some(u => unidades.has(u.id) && u.intentos.some(i => i.congeladoEn > cierre));
     });
   }
 

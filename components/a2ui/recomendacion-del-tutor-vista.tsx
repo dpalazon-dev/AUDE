@@ -93,7 +93,7 @@ function tamanoDelBloque({ ancho, alto }: Medida) {
 
 // Sin fila recomendada, la evidencia entera hace de fila: si no está a la vista, se desplaza la página hasta traer su principio arriba.
 /** Con el tamaño medido del bloque cuando ya lo hay; la estimación solo vale para la primera posición. */
-const colocacionDe = (m: Medida, medido: { ancho: number; alto: number } | null) => m.bruto ? colocarTutor({ ancho: m.ancho, alto: m.alto, hueco: m.bruto, fila: m.fila ?? m.bruto, bloque: medido ?? tamanoDelBloque(m) }) : null;
+const colocacionDe = (m: Medida, medido: { ancho: number; alto: number } | null) => m.bruto ? colocarTutor({ ancho: m.ancho, alto: m.alto, hueco: m.bruto, fila: m.fila ?? m.bruto, filas: m.filas.length > 0 ? m.filas : undefined, bloque: medido ?? tamanoDelBloque(m) }) : null;
 
 /** Desplaza la página (su contenedor con scroll, o la ventana) `dy` píxeles. */
 function desplazarPagina(desde: Element, dy: number) {
