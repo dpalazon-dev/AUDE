@@ -215,6 +215,8 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'archivar-unidad': write(ops.archiveUnit),
     'aplicar-propuesta': input => {
       assertActive();
+      // Una Propuesta de recomendación cuyo plan cambió pasa a obsoleta en lugar de aplicarse.
+      recomendaciones.sincronizar();
       try { return ops.applyProposal(input); } finally { changed(); }
     },
     'rechazar-propuesta': write(ops.rejectProposal),

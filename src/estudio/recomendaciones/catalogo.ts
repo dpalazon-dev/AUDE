@@ -90,8 +90,8 @@ function cambiarEnfoque(estado: ResumenDeEstado): Candidata[] {
 /** «Preparar un hito»: un Hito con fecha en los próximos días con trabajo flojo antes de él en el plan.
  * Cuántos días locales de antelación: el hito de hoy cuenta y el de ayer no; a 14 días sí y a 15 no. Cifra inicial, ajustable. */
 export const DIAS_DE_ANTELACION = 14;
-/** Cuántos elementos débiles se nombran en el motivo; el resto se cuenta. */
-const DEBILES_NOMBRADOS = 3;
+/** Cuántos elementos débiles se nombran en el motivo; el resto se cuenta (ya están resaltados en la página). */
+const DEBILES_NOMBRADOS = 2;
 
 /** Lo débil, con lo que el dominio ya expone: un tema sin trabajar es el que aún no tiene unidad; una unidad sin práctica con éxito es la
  * activa del tema sin ningún intento calificado con acceso pleno (sin pistas de nivel 1 o más) y fidelidad 3, el mismo éxito que cuenta el regulador.

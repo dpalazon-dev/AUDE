@@ -65,16 +65,19 @@ export interface Recomendaciones {
   mostrada(input: unknown): RecomendacionTutor;
   /** «Hablarlo»: la marca aceptada con la conversación que se abre y devuelve de qué habla. */
   aceptar(recomendacionId: string, chatId: string): { recomendacion: RecomendacionTutor; sobre: SobreLoQueHabla };
+  /** Pone al día las recomendaciones con lo decidido sobre su Propuesta (en la página del plan, en «Por decidir»...): se llama antes de decidirla. */
+  sincronizar(): void;
   detener(): void;
 }
 
 export function createRecomendaciones(store: StudyStore, deps: DepsRecomendaciones): Recomendaciones {
   const { now } = deps;
   const fuentes: FuentesDeEstado = { ...deps, recomendaciones: () => store.listRecomendaciones(), cambios: () => store.listProposals() };
-  /** Lo que el modelo devolvió para una candidata que aún no es vigente, hasta que lo sea; y las que tienen la llamada en vuelo. */
-  const generadas = new Map<string, ResultadoDeGenerar>();
+  /** Lo que el modelo devolvió para (plan, hito, revisión del plan) hoy: no se paga dos veces lo mismo en el día, ni aunque la recomendación caduque
+   * por espacio, ajuste o desaparición y la candidata vuelva. Y las claves que tienen la llamada en vuelo. */
+  const generadas = new Map<string, { dia: string; generada: ResultadoDeGenerar }>();
   const enVuelo = new Set<string>();
-  const claveDe = (c: { tipo: string; ancla: { id: string }; elementoId: string | null }) => `${c.tipo}:${c.ancla.id}:${c.elementoId ?? ''}`;
+  const claveDe = (c: { tipo: string; ancla: { id: string }; elementoId: string | null }) => `${c.tipo}:${c.ancla.id}:${c.elementoId ?? ''}:${store.getPlan(c.ancla.id)?.revision ?? 0}`;
   let pendiente = false;
   let detenido = false;
   let diaEvaluado: string | null = null;
@@ -153,8 +156,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       if (r.propuestaId) retirarPropuesta(store, r.propuestaId, estado.ahora);
       cambio = true;
     }
-    // Lo generado para lo que ya no es candidata no se guarda.
-    for (const clave of [...generadas.keys()]) if (!candidatas.some(c => claveDe(c) === clave)) generadas.delete(clave);
+    // Lo generado en días anteriores no vale.
+    for (const [clave, { dia }] of [...generadas]) if (dia !== estado.hoy) generadas.delete(clave);
     const todas = store.listRecomendaciones();
     if (todas.some(r => r.estado === 'vigente')) return cambio;
     const cerradas = todas.filter(r => r.estado !== 'vigente');
@@ -170,10 +173,11 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     let propuestaId: string | null = null;
     if (candidata.tipo === 'preparar-hito') {
       const clave = claveDe(candidata);
-      const generada = generadas.get(clave);
-      if (!generada) { if (!enVuelo.has(clave)) lanzarGeneracion(candidata, clave); return cambio; }
-      generadas.delete(clave);
-      propuestaId = crearPropuesta(candidata, generada);
+      const hecha = generadas.get(clave);
+      if (!hecha) { if (!enVuelo.has(clave)) lanzarGeneracion(candidata, clave); return cambio; }
+      // Se conserva para reutilizarla si esta recomendación se cierra y la candidata vuelve con la misma clave; sin llamada no hay nada que guardar.
+      if (hecha.generada.resultado === 'no-llamado') generadas.delete(clave);
+      propuestaId = crearPropuesta(candidata, hecha.generada);
     }
     store.saveRecomendacion({
       id: deps.newId(), revision: 1, ...candidata, estado: 'vigente', creadaEn: estado.ahora, cerradaEn: null, aplazadaEn: null, mostradaEn: null, caducidad: null, conversacionId: null, propuestaId,
@@ -184,12 +188,13 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
   /** Pide el cambio de plan al modelo económico sin bloquear: al terminar, con Propuesta o sin ella, se vuelve a evaluar. */
   function lanzarGeneracion(candidata: Candidata, clave: string): void {
     const plan = store.getPlan(candidata.ancla.id);
-    if (!plan) { generadas.set(clave, { resultado: 'no-llamado' }); return; }
+    if (!plan) { generadas.set(clave, { dia: hoy(), generada: { resultado: 'no-llamado' } }); pedir(); return; }
     enVuelo.add(clave);
     void deps.propuestas.generar(candidata, plan).catch((): ResultadoDeGenerar => ({ resultado: 'fallo' })).then(resultado => {
       enVuelo.delete(clave);
-      if (detenido) return;
-      generadas.set(clave, resultado);
+      // Cerrar la aplicación a mitad de la llamada no deja nada guardado: la próxima vez se pide de nuevo.
+      if (detenido || resultado.resultado === 'abortado') return;
+      generadas.set(clave, { dia: hoy(), generada: resultado });
       pedir();
     });
   }
@@ -207,7 +212,9 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     for (const r of store.listRecomendaciones().filter(x => x.estado === 'vigente' && x.propuestaId !== null)) {
       const propuesta = store.getProposal(r.propuestaId!);
       if (propuesta?.status === 'pendiente') {
-        if (deps.caducidad(propuesta) === null) continue;
+        // Los lugares del cambio son posicionales: si el plan cambió desde que se redactó, ya no apunta a donde el modelo quiso.
+        const cambiado = store.getPlan(propuesta.planId)?.revision !== propuesta.baseRevision;
+        if (!cambiado && deps.caducidad(propuesta) === null) continue;
         retirarPropuesta(store, propuesta.id, now());
         guardar(r, { estado: 'caducada', cerradaEn: now(), caducidad: 'disparador' });
       } else if (propuesta?.status === 'aplicada') guardar(r, { estado: 'aceptada', cerradaEn: propuesta.decidedAt ?? now() });
@@ -314,6 +321,10 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
         sobre = r.tipo === 'preparar-hito' ? { tipo: 'hito', plan, hito: tarea } : { tipo: 'tarea', plan, tarea };
       }
       return { recomendacion: guardar(r, { estado: 'aceptada', cerradaEn: now(), conversacionId: chatId }), sobre };
+    },
+
+    sincronizar() {
+      if (sincronizar()) { pendiente = true; deps.avisar(); }
     },
 
     detener() {
