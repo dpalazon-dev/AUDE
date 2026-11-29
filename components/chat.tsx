@@ -116,7 +116,7 @@ import {
 	toolQuestionKind,
 	questionNeedsReveal,
 	superficieDeParte,
-	superficiePendienteDe,
+	pendienteSeRespondeEnElHilo,
 } from "@/src/core";
 import { AnfitrionDeSuperficies } from "@/components/a2ui/anfitrion-de-superficies";
 import { ReadingThinkingField } from "@/components/reading-thinking";
@@ -620,7 +620,14 @@ export function Chat({
 	// question's phase.
 	// A pending question that paints as an A2UI surface owns its own reveal-free flow (the reading-thinking
 	// field and the fold return with the later Pregunta tickets).
-	const pendingIsSurface = pending !== null && superficiePendienteDe(pending.tool, pending.toolCallId, pending.input) !== undefined;
+	// Mientras exista el dock, una pendiente cuya superficie no valida o cuyo renderer falla vuelve al dock de siempre:
+	// sin él la pregunta quedaría invisible e irrespondible.
+	const [superficiesRotas, setSuperficiesRotas] = useState<ReadonlySet<string>>(() => new Set());
+	const marcarSuperficieRota = useCallback(
+		(id: string) => setSuperficiesRotas((prev) => (prev.has(id) ? prev : new Set(prev).add(id))),
+		[],
+	);
+	const pendingIsSurface = pendienteSeRespondeEnElHilo(pending, superficiesRotas);
 	const requiresReveal = pending !== null && !pendingIsSurface && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages));
 
 	/* The READING-THINKING channel (owner 2026-10-03): a draft field for
@@ -1922,6 +1929,7 @@ ${m.texto}` : m.texto);
 																activa={pending?.toolCallId === part.toolCallId}
 																onAction={(action) => send({ type: "a2ui-action", action })}
 																fallback={part.state === "output-available" ? <AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} /> : null}
+																onFallo={part.state === "input-available" ? () => marcarSuperficieRota(part.toolCallId as string) : undefined}
 															/>
 														);
 														// Pending/streaming questions live in the dock, not the
@@ -2047,6 +2055,7 @@ ${m.texto}` : m.texto);
 					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
 					onOpenPlan={() => setPlanOpen(true)}
 					requiresReveal={requiresReveal}
+					pendingIsSurface={pendingIsSurface}
 					readingThinking={readingThinkingSeed.value}
 					readingThinkingRevision={readingThinkingSeed.revision}
 					onReadingThinking={applyReadingThinking}
@@ -2360,6 +2369,7 @@ export function DockOverlay({
 	compactionRunning,
 	onSubmitThinking,
 	requiresReveal,
+	pendingIsSurface,
 	readingThinking,
 	readingThinkingRevision,
 	onReadingThinking,
@@ -2405,6 +2415,8 @@ export function DockOverlay({
 	onSubmitThinking: (text: string) => void;
 	/** Teach-phase pending question: arrives collapsed behind the reveal button (W5). */
 	requiresReveal: boolean;
+	/** La pregunta pendiente se pinta como superficie en el hilo: el dock solo remite a ella. */
+	pendingIsSurface: boolean;
 	/** The reading-thinking draft (owner 2026-10-03) — owned by ChatView so
 	 *  the submit + dismissal seams (outside this overlay) can merge it. */
 	readingThinking: string;
@@ -2829,7 +2841,7 @@ export function DockOverlay({
 							key={mode}
 							className={mode === initialModeRef.current ? "flow-root" : "flow-root dock-variant"}
 						>
-							{pending && superficiePendienteDe(pending.tool, pending.toolCallId, pending.input) ? (
+							{pending && pendingIsSurface ? (
 								<p role="status" className="px-5 py-3 text-sm text-muted-foreground">Responde a la pregunta de arriba para seguir.</p>
 							) : pending ? (
 								<QuestionDock

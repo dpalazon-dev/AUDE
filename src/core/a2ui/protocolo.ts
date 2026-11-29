@@ -30,6 +30,13 @@ export interface A2uiActionMessage {
 	userMessage?: string;
 }
 
+/** Lo que añade A2UI al `details` del resultado de una respuesta: la superficie resuelta (mismo `surfaceId` que la
+ *  llamada) y la acción tal cual. Cada herramienta dueña lo combina con su propio registro de respuesta. */
+export interface DetallesA2ui {
+	a2ui: A2uiCreateSurface;
+	a2uiAction: A2uiActionMessage;
+}
+
 /** La superficie que lleva el `details` del resultado de una respuesta, si la hay. */
 export function surfaceOfDetails(details: unknown): A2uiCreateSurface | undefined {
 	const surface = (details as { a2ui?: A2uiCreateSurface } | null | undefined)?.a2ui;

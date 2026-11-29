@@ -32,8 +32,9 @@ const INPUT = {
 
 const noop = () => {};
 function vista(over: Partial<PreguntaVistaProps> = {}): PreguntaVistaProps {
-	const root = preguntaPendiente("call-1", INPUT)!.createSurface.components[0] as Record<string, any>;
+	const root = preguntaPendiente("quiz", "call-1", INPUT)!.createSurface.components[0] as Record<string, any>;
 	return {
+		modo: root.modo,
 		etiqueta: root.etiqueta,
 		enunciado: root.enunciado,
 		opciones: root.opciones,
@@ -49,11 +50,11 @@ function vista(over: Partial<PreguntaVistaProps> = {}): PreguntaVistaProps {
 	};
 }
 
-function resuelta(elegida: string[], noLoSe = false) {
+function resuelta(elegida: string[], noLoSe = false, herramienta: "quiz" | "probe" = "quiz") {
 	const qd = quizQuestionData("call-1", INPUT)!;
-	const answer = buildAnswer(qd, { dontKnow: noLoSe, values: elegida }, "quiz");
-	const root = preguntaResuelta("call-1", INPUT, answer)!.createSurface.components[0] as Record<string, any>;
-	return vista({ estado: "resuelta", resultado: root.resultado });
+	const answer = buildAnswer(qd, { dontKnow: noLoSe, values: elegida }, herramienta);
+	const root = preguntaResuelta(herramienta, "call-1", INPUT, answer)!.createSurface.components[0] as Record<string, any>;
+	return vista({ modo: root.modo, etiqueta: root.etiqueta, estado: "resuelta", resultado: root.resultado });
 }
 
 describe("Pregunta pendiente (variante C)", () => {
@@ -82,7 +83,7 @@ describe("Pregunta pendiente (variante C)", () => {
 	});
 
 	it("la solución nunca está en la pendiente", () => {
-		const surface = JSON.stringify(preguntaPendiente("call-1", INPUT));
+		const surface = JSON.stringify(preguntaPendiente("quiz", "call-1", INPUT));
 		assert.equal(surface.includes("PORQUE-CONFIDENCIAL"), false);
 		assert.equal(html.includes("PORQUE-CONFIDENCIAL"), false);
 		assert.equal(surface.includes("resultado"), false);
@@ -137,14 +138,56 @@ describe("Pregunta resuelta", () => {
 	});
 });
 
+describe("Pregunta en modo sondear (probe)", () => {
+	it("la pendiente es la misma pregunta en modo sondear, sin solución", () => {
+		const root = preguntaPendiente("probe", "call-1", INPUT)!.createSurface.components[0] as Record<string, any>;
+		assert.equal(root.modo, "sondear");
+		assert.equal(root.etiqueta, "Sondeo");
+		assert.equal(root.estado, "pendiente");
+		const crudo = JSON.stringify(root);
+		assert.equal(crudo.includes("PORQUE-CONFIDENCIAL"), false);
+		assert.equal(crudo.includes("correctAnswer"), false);
+	});
+
+	it("la resuelta dice solo lo elegido: «Sondeo · elegiste «…»», sin veredicto ni marca de acierto", () => {
+		for (const elegida of [["$\\cos x$"], ["$\\sin x$"]]) {
+			const html = renderToStaticMarkup(<PreguntaVista {...resuelta(elegida, false, "probe")} />);
+			assert.match(html, /Sondeo ·/);
+			assert.match(html, /elegiste/);
+			assert.doesNotMatch(html, /Correcta|Incorrecta|text-success|text-error/);
+		}
+	});
+
+	it("la superficie resuelta de un sondeo no lleva veredicto, respuestas correctas ni explicación", () => {
+		const qd = quizQuestionData("call-1", INPUT)!;
+		const answer = buildAnswer(qd, { values: ["$\\sin x$"] }, "probe");
+		const crudo = JSON.stringify(preguntaResuelta("probe", "call-1", INPUT, answer));
+		assert.equal(crudo.includes("PORQUE-CONFIDENCIAL"), false);
+		for (const clave of ["correctas", "correcta\"", "explicacion"]) assert.equal(crudo.includes(clave), false, clave);
+	});
+
+	it("desplegado: el enunciado y las opciones con lo elegido señalado, sin ✓/✗ ni explicación", () => {
+		const v = resuelta(["$-\\cos x$"], false, "probe");
+		const detalle = renderToStaticMarkup(<DetalleDePregunta {...v} resultado={v.resultado!} />);
+		assert.equal((detalle.match(/data-elegida/g) ?? []).length, 1);
+		assert.doesNotMatch(detalle, /data-marca|PORQUE-CONFIDENCIAL|text-success|text-error/);
+	});
+
+	it("«No lo sé» en sondeo no dice «elegiste» ni da veredicto", () => {
+		const html = renderToStaticMarkup(<PreguntaVista {...resuelta([], true, "probe")} />);
+		assert.match(html, /Sondeo ·/);
+		assert.doesNotMatch(html, /elegiste|Correcta|Incorrecta/);
+	});
+});
+
 describe("la plantilla compartida", () => {
 	it("es determinista: la misma llamada da la misma superficie en servidor y cliente", () => {
-		assert.deepEqual(preguntaPendiente("call-1", INPUT), preguntaPendiente("call-1", INPUT));
-		assert.equal(preguntaPendiente("call-1", { ...INPUT, correctAnswer: "no-existe" }), undefined, "no se pinta lo que no se puede calificar");
+		assert.deepEqual(preguntaPendiente("quiz", "call-1", INPUT), preguntaPendiente("quiz", "call-1", INPUT));
+		assert.equal(preguntaPendiente("quiz", "call-1", { ...INPUT, correctAnswer: "no-existe" }), undefined, "no se pinta lo que no se puede calificar");
 	});
 
 	it("el surfaceId es el id de la llamada y el catálogo es nucleo", () => {
-		const s = preguntaPendiente("toolu_abc", INPUT)!;
+		const s = preguntaPendiente("quiz", "toolu_abc", INPUT)!;
 		assert.equal(s.createSurface.surfaceId, "toolu_abc");
 		assert.equal(s.createSurface.catalogId, "harnessacademico.app:nucleo/v1");
 		assert.equal(s.version, "1.0");
@@ -155,11 +198,11 @@ describe("la plantilla compartida", () => {
 		const origError = console.error;
 		console.error = (...a: unknown[]) => { errores.push(a); };
 		try {
-			const pendiente = crearProcesador(preguntaPendiente("call-1", INPUT)!, "call-1", noop);
+			const pendiente = crearProcesador(preguntaPendiente("quiz", "call-1", INPUT)!, "call-1", noop);
 			assert.ok(pendiente!.model.surfacesMap.get("call-1"), "la pendiente se carga");
 			const qd = quizQuestionData("call-1", INPUT)!;
 			const answer = buildAnswer(qd, { values: ["$\\cos x$"] }, "quiz");
-			const resueltaMsg = preguntaResuelta("call-1", INPUT, answer)!;
+			const resueltaMsg = preguntaResuelta("quiz", "call-1", INPUT, answer)!;
 			const procesador = crearProcesador(resueltaMsg, "call-1", noop);
 			assert.ok(procesador!.model.surfacesMap.get("call-1"), "la resuelta se carga");
 		} finally {
@@ -172,7 +215,7 @@ describe("la plantilla compartida", () => {
 describe("el outboundListener", () => {
 	it("pasa la acción v1.0 tal cual, sin el catalogId del renderer", async () => {
 		const recibidas: A2uiActionMessage[] = [];
-		const p = crearProcesador(preguntaPendiente("call-1", INPUT)!, "call-1", (a) => recibidas.push(a));
+		const p = crearProcesador(preguntaPendiente("quiz", "call-1", INPUT)!, "call-1", (a) => recibidas.push(a));
 		const surface = p!.model.surfacesMap.get("call-1")!;
 		await surface.dispatchAction(
 			{ event: { name: "responder", userMessage: "Respondo: «x»", context: { seleccion: ["$\\cos x$"], noLoSe: false } } },
@@ -188,7 +231,7 @@ describe("el outboundListener", () => {
 	});
 
 	it("contesta con error inmediato a cualquier callAgentFunction: la UI nunca queda pendiente", async () => {
-		const p = crearProcesador(preguntaPendiente("call-1", INPUT)!, "call-1", noop);
+		const p = crearProcesador(preguntaPendiente("quiz", "call-1", INPUT)!, "call-1", noop);
 		const inicio = Date.now();
 		await assert.rejects(p!.callAgentFunction("call-1", { call: "cualquierFuncion" } as never), /no atiende llamadas/);
 		assert.ok(Date.now() - inicio < 1000, "el rechazo es inmediato, no un timeout");
@@ -267,15 +310,15 @@ describe("del clic al contexto de la acción (enviar)", () => {
 	});
 
 	it("el modelo de datos de la plantilla, resuelto por el procesador real, da el contexto y el userMessage de la acción", async () => {
-		const p = crearProcesador(preguntaPendiente("call-1", INPUT)!, "call-1", noop)!;
+		const p = crearProcesador(preguntaPendiente("quiz", "call-1", INPUT)!, "call-1", noop)!;
 		const surface = p.model.surfacesMap.get("call-1")!;
-		surface.dataModel.set("/seleccion", ["$\cos x$"]);
+		surface.dataModel.set("/seleccion", ["$\\cos x$"]);
 		surface.dataModel.set("/noLoSe", false);
 		surface.dataModel.set("/legible", "Respondo: «x»");
-		const accion = (preguntaPendiente("call-1", INPUT)!.createSurface.components[0] as Record<string, any>).responder;
+		const accion = (preguntaPendiente("quiz", "call-1", INPUT)!.createSurface.components[0] as Record<string, any>).responder;
 		const resuelta = await new DataContext(surface, "/").resolveAction(accion) as { event: { name: string; context: unknown; userMessage: string } };
 		assert.equal(resuelta.event.name, "responder");
-		assert.deepEqual(resuelta.event.context, { seleccion: ["$\cos x$"], noLoSe: false });
+		assert.deepEqual(resuelta.event.context, { seleccion: ["$\\cos x$"], noLoSe: false });
 		assert.equal(resuelta.event.userMessage, "Respondo: «x»");
 	});
 });

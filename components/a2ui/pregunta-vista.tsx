@@ -20,15 +20,19 @@ import { isInteractionScopeEligible } from "@/components/interaction-scope";
 import { composingQuestionKey } from "@/components/question-keys";
 import { cn } from "@/lib/utils";
 
+/** Lo que lleva una pregunta resuelta. En sondeo no hay `correctas`, `correcta` ni `explicacion`: la solución no
+ *  viaja en la superficie y la línea no dice veredicto. */
 export type ResultadoPregunta = {
 	elegidas: string[];
-	correctas: string[];
-	correcta: boolean;
+	correctas?: string[];
+	correcta?: boolean;
 	noLoSe: boolean;
 	explicacion?: string;
 };
 
 export interface PreguntaVistaProps {
+	/** `sondear` mide sin enseñar: la resuelta dice solo lo elegido, sin veredicto ni solución. */
+	modo: "comprobar" | "sondear";
 	etiqueta: string;
 	enunciado: string;
 	detalles?: string;
@@ -189,17 +193,30 @@ export function PreguntaVista(v: PreguntaVistaProps) {
 
 function PreguntaResuelta(v: PreguntaVistaProps & { resultado: ResultadoPregunta }) {
 	const r = v.resultado;
+	const sondeo = v.modo === "sondear";
 	const ver = veredicto(r);
 	const elegidas = v.opciones.filter((o) => r.elegidas.includes(o.value)).map((o) => o.label);
+	const eleccion = `elegiste «${elegidas.join("», «")}»`;
 	return (
 		<Collapsible data-estado="resuelta">
 			<CollapsibleTrigger className={cn("group flex w-full items-baseline gap-1.5 rounded-sm text-left text-sm", FOCO)}>
 				<span className="shrink-0 text-muted-foreground">{v.etiqueta} ·</span>
-				<span className={cn("shrink-0 font-medium", tonoTexto[ver.tono])}>
-					{ver.texto}
-					{elegidas.length > 0 ? ":" : ""}
-				</span>
-				{elegidas.length > 0 && <EnLinea Md={v.Md} md={`elegiste «${elegidas.join("», «")}»`} className="text-muted-foreground" />}
+				{sondeo ? (
+					// Sondeo: solo lo elegido, sin veredicto ni marca de acierto.
+					elegidas.length > 0 ? (
+						<EnLinea Md={v.Md} md={eleccion} className="text-foreground" />
+					) : (
+						<span className="shrink-0 text-muted-foreground">No lo sabías</span>
+					)
+				) : (
+					<>
+						<span className={cn("shrink-0 font-medium", tonoTexto[ver.tono])}>
+							{ver.texto}
+							{elegidas.length > 0 ? ":" : ""}
+						</span>
+						{elegidas.length > 0 && <EnLinea Md={v.Md} md={eleccion} className="text-muted-foreground" />}
+					</>
+				)}
 			</CollapsibleTrigger>
 			<CollapsibleContent>
 				<DetalleDePregunta {...v} resultado={r} />
@@ -208,16 +225,36 @@ function PreguntaResuelta(v: PreguntaVistaProps & { resultado: ResultadoPregunta
 	);
 }
 
-/** Lo que se ve al desplegar una pregunta resuelta: el enunciado, las opciones con ✓/✗ y la explicación. */
+/** Lo que se ve al desplegar una pregunta resuelta: el enunciado, las opciones con ✓/✗ y la explicación. En sondeo,
+ *  el enunciado y las opciones con lo elegido señalado, sin ✓/✗ ni explicación. */
 export function DetalleDePregunta(v: PreguntaVistaProps & { resultado: ResultadoPregunta }) {
 	const r = v.resultado;
+	if (v.modo === "sondear") {
+		return (
+			<div className="flex flex-col gap-2 pt-2 text-sm">
+				<v.Md markdown={v.enunciado} />
+				<ul className="flex flex-col gap-1">
+					{v.opciones.map((o) => {
+						const elegida = r.elegidas.includes(o.value);
+						return (
+							<li key={o.value} className={cn("flex items-start gap-2", !elegida && "text-muted-foreground")} data-elegida={elegida ? "" : undefined}>
+								<span aria-hidden className="mt-1 flex w-3.5 shrink-0 justify-center">{elegida ? "•" : ""}</span>
+								<v.Md markdown={o.label} />
+							</li>
+						);
+					})}
+				</ul>
+			</div>
+		);
+	}
+	const correctas = r.correctas ?? [];
 	return (
 		<div className="flex flex-col gap-2 pt-2 text-sm">
 			<v.Md markdown={v.enunciado} />
 			<ul className="flex flex-col gap-1">
 				{v.opciones.map((o) => {
 					const elegida = r.elegidas.includes(o.value);
-					const buena = r.correctas.includes(o.value);
+					const buena = correctas.includes(o.value);
 					return (
 						<li key={o.value} className={cn("flex items-start gap-2", !elegida && !buena && "text-muted-foreground")}>
 							<span className={cn("mt-1 flex w-3.5 shrink-0", buena ? "text-success" : "text-error")} data-marca={buena ? "acierto" : elegida ? "fallo" : undefined}>

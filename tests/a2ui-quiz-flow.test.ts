@@ -13,7 +13,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { after, describe, it } from "node:test";
 import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall, type FauxResponseStep } from "@earendil-works/pi-ai";
-import { createTeacherAgent } from "../src/agent/teacher-agent.ts";
+import { createProberAgent, createTeacherAgent } from "../src/agent/teacher-agent.ts";
 import { handleChatRequest } from "../src/server/chat-handler.ts";
 import { runningTurn } from "../src/server/turn-runs.ts";
 import { chatStore } from "../src/store/chats.ts";
@@ -67,8 +67,11 @@ function scripted(input: Record<string, unknown>, tool = "quiz"): { engine: PiEn
 	return { engine: { model: faux.getModel(), streamFn: faux.streamSimple }, seen };
 }
 
-function factory(engine: PiEngine): Parameters<typeof handleChatRequest>[1] {
-	return (opts) => createTeacherAgent(undefined, { engine, messages: opts.messages });
+/** El agente del turno: el tutor, o el sondeador (la herramienta `probe` solo existe en él). */
+function factory(engine: PiEngine, sondeador = false): Parameters<typeof handleChatRequest>[1] {
+	return (opts) => sondeador
+		? createProberAgent({ chatId: opts.chatId } as never, { chatId: opts.chatId, engine, messages: opts.messages })
+		: createTeacherAgent(undefined, { engine, messages: opts.messages });
 }
 
 function post(chatId: string, input: unknown): Request {
@@ -79,9 +82,9 @@ function post(chatId: string, input: unknown): Request {
 	});
 }
 
-async function drainTurn(req: Request, engine: PiEngine): Promise<string> {
+async function drainTurn(req: Request, engine: PiEngine, sondeador = false): Promise<string> {
 	const cloned = req.clone();
-	const ack = await handleChatRequest(req, factory(engine));
+	const ack = await handleChatRequest(req, factory(engine, sondeador));
 	assert.equal(ack.status, 200, `expected the 200 ack: ${ack.status}`);
 	const { chatId } = (await cloned.json()) as { chatId: string };
 	const handle = runningTurn(chatId);
@@ -125,9 +128,9 @@ function responder(surfaceId: string, seleccion: string[], opts: { noLoSe?: bool
 	};
 }
 
-function viewPartOf(chatId: string) {
+function viewPartOf(chatId: string, tool = "quiz") {
 	const view = projectView(chatStore.getChat(chatId)!.messages);
-	return view.flatMap((m) => m.parts).find((p) => p.type === "tool-quiz") as
+	return view.flatMap((m) => m.parts).find((p) => p.type === `tool-${tool}`) as
 		| { type: string; toolCallId: string; state?: string; input?: unknown; output?: unknown }
 		| undefined;
 }
@@ -370,5 +373,71 @@ describe("quiz como superficie A2UI", () => {
 		assert.equal(grande.status, 400);
 		await grande.text();
 		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages)?.toolCallId, "call-1");
+	});
+
+	// Sondear (`probe`): comparte esquema y calificación con `quiz`; las herramientas siguen separadas.
+	it("probe: se plantea y responde por a2ui-action; la superficie resuelta no revela, el modelo recibe el veredicto", async () => {
+		const PROBE_INPUT = {
+			question: "Which planet is closest to the sun?",
+			options: [{ label: "Venus" }, { label: "Mercury" }, { label: "Mars" }],
+			correctAnswer: "Mercury",
+			explanation: "Mercury is the innermost planet.",
+		};
+		const { engine, seen } = scripted(PROBE_INPUT, "probe");
+		const chat = newChat("a2ui: probe");
+		await drainTurn(post(chat.id, { type: "text", text: "probe me" }), engine, true);
+
+		const pendiente = superficieDeParte(viewPartOf(chat.id, "probe")!)!;
+		assert.ok(pendiente, "la pendiente de probe se pinta con la plantilla");
+		const pRoot = pendiente.createSurface.components[0] as Record<string, any>;
+		assert.equal(pRoot.modo, "sondear");
+		assert.equal(pRoot.etiqueta, "Sondeo");
+		assert.equal(JSON.stringify(pendiente).includes("innermost"), false, "la solución no viaja en la pendiente");
+
+		const action = responder("call-1", ["Venus"], { userMessage: "LINEA-DEL-CLIENTE-NO-LA-LEE-EL-MODELO" });
+		await drainTurn(post(chat.id, { type: "a2ui-action", action }), engine, true);
+
+		const saved = chatStore.getChat(chat.id)!;
+		const result = saved.messages.find((m) => m.role === "toolResult") as Record<string, any>;
+		assert.equal(result.toolName, "probe");
+		const details = result.details as Record<string, any>;
+		assert.equal(details.tool, "probe");
+		assert.equal(details.correct, false, "el servidor califica igual que quiz");
+		assert.deepEqual(details.a2uiAction, action);
+
+		// La superficie resuelta dice solo lo elegido: ni veredicto, ni correctas, ni explicación.
+		const resolved = surfaceOfDetails(details)!;
+		assert.equal(resolved.createSurface.surfaceId, "call-1");
+		const rRoot = resolved.createSurface.components[0] as Record<string, any>;
+		assert.equal(rRoot.modo, "sondear");
+		assert.equal(rRoot.estado, "resuelta");
+		assert.deepEqual(rRoot.resultado, { elegidas: ["Venus"], noLoSe: false });
+		const crudo = JSON.stringify(resolved);
+		assert.equal(crudo.includes("innermost"), false);
+		assert.equal(crudo.includes("Mercury"), true, "la opción correcta es una opción más; lo que no viaja es que lo sea");
+		assert.equal(crudo.includes("correct"), false, "ni correctas ni correcta");
+
+		// El tutor sí recibe el veredicto (resultado estructurado del servidor); nunca userMessage ni superficies.
+		const sent = JSON.stringify(seen[1]!.messages.find((m) => m.role === "toolResult")!.content);
+		assert.match(sent, /correct\\*"?:false/);
+		const modelFacing = JSON.stringify(seen[1]!.messages.map((m) => m.content));
+		assert.equal(modelFacing.includes("LINEA-DEL-CLIENTE"), false);
+		assert.equal(modelFacing.includes("createSurface"), false);
+		assert.equal(danglingQuestionOf(saved.messages), null);
+	});
+
+	it("probe: «No lo sé» y una opción desconocida", async () => {
+		const input = { question: "¿Cuál?", options: [{ label: "A" }, { label: "B" }], correctAnswer: "A", explanation: "porque" };
+		const { engine } = scripted(input, "probe");
+		const chat = newChat("a2ui: probe no lo sé");
+		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine, true);
+		const antes = JSON.stringify(chatStore.getChat(chat.id)!.messages);
+		const mala = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: responder("call-1", ["Z"]) }), factory(engine, true));
+		assert.equal(mala.status, 400);
+		await mala.text();
+		assert.equal(JSON.stringify(chatStore.getChat(chat.id)!.messages), antes);
+		await drainTurn(post(chat.id, { type: "a2ui-action", action: responder("call-1", [], { noLoSe: true, userMessage: "No lo sé" }) }), engine, true);
+		const root = superficieDeParte(viewPartOf(chat.id, "probe")!)!.createSurface.components[0] as Record<string, any>;
+		assert.deepEqual(root.resultado, { elegidas: [], noLoSe: true });
 	});
 });
