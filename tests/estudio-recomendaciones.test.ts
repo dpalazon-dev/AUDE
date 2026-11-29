@@ -449,3 +449,23 @@ test('no se hace vigente en los ocho segundos siguientes a la última edición d
   f.avanzar(4000);
   assert.ok(await f.vigente(), 'pasados los ocho segundos aparece sin más eventos');
 });
+
+test('descartar sigue callando aunque haya actividad en una conversación sobre otra tarea del mismo plan', async t => {
+  const f = await fixture(t);
+  const p = await plan(f, 'Plan', ['tarea:Hoja 1', 'tarea:Hoja 2']);
+  const primera = (await f.vigente())!;
+  await f.hablarlo('chat-hoja-1', primera.id);
+  await marcarHecho(f, p, p.ids['Hoja 1']!);
+  f.avanzar(HORA);
+  const segunda = (await f.vigente())!;
+  assert.equal(segunda.elementoId, p.ids['Hoja 2']);
+  f.avanzar(HORA);
+  await f.call('descartar-recomendacion', { id: segunda.id });
+  // La conversación de la Hoja 1 vuelve a tener actividad después del descarte: no es evidencia sobre la Hoja 2.
+  f.avanzar(HORA);
+  f.chats.get('chat-hoja-1')!.updatedAt = new Date().toISOString();
+  f.estudio.alTerminarTurno('chat-hoja-1');
+  f.avanzar(3 * HORA);
+  assert.equal(await f.vigente(), null);
+  assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 0);
+});

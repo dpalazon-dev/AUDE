@@ -14,9 +14,8 @@ import type { RecomendacionTutor } from './registro.ts';
 
 /** Una recomendación sin atender caduca a los siete días. */
 export const CADUCA_DIAS = 7;
-/** Presupuesto de atención (ticket 04 de agente-proactivo). Las cifras son iniciales y viven aquí, no en Ajustes; su
- * presupuesto es propio y no descuenta del modo proactivo de Cuadernos. */
-/** Como mucho tantas nuevas por día local; el tope protege de un disparador defectuoso. */
+/** Presupuesto de atención (ticket 04): cifras iniciales, en código y no en Ajustes, con presupuesto propio que no descuenta del modo proactivo de Cuadernos.
+ * Como mucho tantas nuevas por día local; el tope protege de un disparador defectuoso. */
 export const TOPE_POR_DIA = 3;
 /** Entre el cierre de una y la vigencia de la siguiente pasa al menos esto. */
 export const SEPARACION_MS = 3_600_000;
@@ -81,12 +80,12 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
   }
 
   /** Descartar y caducar por tiempo callan ese tipo sobre su plan hasta que cambie su evidencia: el plan editado o una
-   * conversación sobre sus tareas con actividad posterior al cierre. */
+   * conversación con actividad posterior al cierre sobre la tarea que nombraba la recomendación. */
   function silenciada(candidata: { tipo: RecomendacionTutor['tipo']; ancla: { id: string } }, estado: ResumenDeEstado, cerradas: RecomendacionTutor[]): boolean {
     const plan = estado.planes.find(p => p.id === candidata.ancla.id);
     return !!plan && cerradas.some(r => r.tipo === candidata.tipo && r.ancla.id === candidata.ancla.id
       && (r.estado === 'descartada' || (r.estado === 'caducada' && r.caducidad === 'tiempo')) && r.cerradaEn !== null && plan.actualizado <= r.cerradaEn
-      && !estado.conversaciones.some(c => c.planId === plan.id && c.actualizada > r.cerradaEn!));
+      && !estado.conversaciones.some(c => c.planId === plan.id && c.elementoId === r.elementoId && c.actualizada > r.cerradaEn!));
   }
 
   /** Lo que impide ahora que una nueva se haga vigente: null si nada; si no, los milisegundos tras los que reintentar, o 0
