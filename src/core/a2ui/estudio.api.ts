@@ -131,8 +131,10 @@ export const RecomendacionDelTutorApi = {
 		/** Lo visto, con la evidencia entre «», y lo recomendado. */
 		visto: z.string(),
 		recomendado: z.string(),
-		/** Las líneas legibles del cambio de plan que trae (las de «Por decidir»), si lo trae. */
+		/** Las líneas legibles de la Propuesta que trae, si la trae: el cambio de plan (las de «Por decidir») o la capacidad y el criterio de la unidad. */
 		propuesta: z.array(z.string()).optional(),
+		/** Solo con la capacidad y el criterio: cambia el encabezado y «Aplicar» por «Aceptar». Sin él, un cambio de plan. */
+		propuestaDe: z.enum(["plan", "capacidad"]).optional(),
 		...INTERACCION,
 		hablar: CommonSchemas.Action.optional(),
 		aplicar: CommonSchemas.Action.optional(),

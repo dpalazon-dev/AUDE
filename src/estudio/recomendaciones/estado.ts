@@ -53,7 +53,16 @@ export interface IntentoEnEstado {
 }
 
 /** Una unidad activa del espacio con toda su historia de práctica (no solo las últimas semanas), los intentos calificados del más antiguo al más reciente. */
-export interface UnidadEnEstado { id: string; areaId: string | null; titulo: string; intentos: IntentoEnEstado[] }
+export interface UnidadEnEstado {
+  id: string;
+  areaId: string | null;
+  titulo: string;
+  intentos: IntentoEnEstado[];
+  capacidad: string;
+  criterio: string;
+  /** Tiene una sugerencia de capacidad y criterio esperando a David que no es la Propuesta de una recomendación vigente (esa ya está en su recomendación). */
+  sugerenciaPendiente: boolean;
+}
 
 export interface ResumenDeEstado {
   ahora: string;
@@ -113,7 +122,10 @@ export function leerEstado(fuentes: FuentesDeEstado, filter: AreaFilter): Resume
       pendientes: p.elementos.filter(e => !e.hecho).map(e => ({ id: e.id, tipo: e.tipo, titulo: e.titulo })),
       elementos: p.elementos.map(e => ({ id: e.id, tipo: e.tipo, titulo: e.titulo, hecho: e.hecho, unitId: e.unitId ?? null, fecha: e.fecha ?? null })),
     })),
-    unidades: fuentes.unidades(filter).map(u => ({ id: u.id, areaId: u.areaId, titulo: u.title, intentos: intentosCalificados(fuentes.intentos(u.id)) })),
+    unidades: fuentes.unidades(filter).map(u => ({
+      id: u.id, areaId: u.areaId, titulo: u.title, intentos: intentosCalificados(fuentes.intentos(u.id)), capacidad: u.capability, criterio: u.criterion,
+      sugerenciaPendiente: u.sugerencia?.estado === 'pendiente' && !recomendaciones.some(r => r.estado === 'vigente' && r.tipo === 'cambiar-enfoque' && r.propuestaId === u.id),
+    })),
     conversaciones: abiertas.flatMap(r => {
       const sesion = sesiones.get(r.conversacionId!);
       return sesion && Date.parse(sesion.updatedAt) >= desde ? [{ id: sesion.id, actualizada: sesion.updatedAt, planId: r.ancla.id, elementoId: r.elementoId! }] : [];

@@ -188,6 +188,7 @@ const RecomendacionDelTutor = createComponentImplementation(RecomendacionDelTuto
 		visto: props.visto,
 		recomendado: props.recomendado,
 		propuesta: props.propuesta as string[] | undefined,
+		propuestaDe: props.propuestaDe as "plan" | "capacidad" | undefined,
 		ocupado: props.ocupado as boolean | undefined,
 		error: props.error as string | undefined,
 		aplicar: props.aplicar as (() => unknown) | undefined,

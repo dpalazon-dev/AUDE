@@ -118,7 +118,11 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     // La Propuesta, mientras la recomendación está vigente y el cambio sigue pendiente: sus líneas son las de «Por decidir».
     const cambioPendiente = r.estado === 'vigente' && r.propuestaId ? store.getProposal(r.propuestaId) : null;
     const plan = cambioPendiente?.status === 'pendiente' ? store.getPlan(cambioPendiente.planId) : null;
-    const propuesta = cambioPendiente && plan ? { id: cambioPendiente.id, lineas: cambioPendiente.ops.map(op => describirOp(op, plan.elementos)) } : undefined;
+    // O, en «Cambiar de enfoque», la sugerencia de capacidad y criterio de la unidad: sus dos líneas, y «Aceptar» con la revisión de la unidad.
+    const unidad = r.estado === 'vigente' && r.tipo === 'cambiar-enfoque' && r.propuestaId ? store.getUnit(r.propuestaId) : null;
+    const sugerencia = unidad?.sugerencia?.chatId === `recomendacion:${r.id}` && unidad.sugerencia.estado === 'pendiente' ? unidad.sugerencia : null;
+    const propuesta = sugerencia && unidad ? { id: unidad.id, lineas: [`Capacidad: ${sugerencia.capability}`, `Criterio: ${sugerencia.criterion}`], capacidad: { revision: unidad.revision } }
+      : cambioPendiente && plan ? { id: cambioPendiente.id, lineas: cambioPendiente.ops.map(op => describirOp(op, plan.elementos)) } : undefined;
     return recomendacionDelTutor({ id: r.id, estado: r.estado, ancla: r.ancla.id, elementos: [...r.filas, ...(r.elementoId ? [r.elementoId] : [])], titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado, ...(propuesta ? { propuesta } : {}) });
   }
 

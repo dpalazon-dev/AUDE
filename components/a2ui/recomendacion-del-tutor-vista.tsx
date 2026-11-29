@@ -9,7 +9,7 @@
  *   que queda visible y con un contorno del color con que se resalta en el texto.
  * - El tutor, una imagen fija (render provisional del modelo de Blender, ticket 10), junto a la evidencia.
  * - Los mensajes en secuencia, estilo chat: «escribiendo», lo visto (con la evidencia entre «» resaltada) y lo recomendado.
- * - Las píldoras: Hablarlo (principal), Más tarde y Descartar; con una Propuesta (el cambio de plan, en las líneas legibles de «Por decidir»), la principal es Aplicar y Hablarlo pasa a secundaria. Se navega entre ellas con ← y →, sin Tab.
+ * - Las píldoras: Hablarlo (principal), Más tarde y Descartar; con una Propuesta (el cambio de plan, en las líneas legibles de «Por decidir», o la capacidad y el criterio de la unidad), la principal es Aplicar (Aceptar, en la capacidad y el criterio) y Hablarlo pasa a secundaria. Se navega entre ellas con ← y →, sin Tab.
  *
  * El foco va al bocadillo y, cuando aparecen las píldoras, a la principal. Cualquier tecla o clic en el bocadillo salta la
  * secuencia. El lector de pantalla recibe el texto completo una sola vez (la descripción del diálogo); el «escribiendo» queda
@@ -32,8 +32,10 @@ export interface RecomendacionDelTutorVistaProps {
 	titulo: string;
 	visto: string;
 	recomendado: string;
-	/** Las líneas legibles del cambio de plan que trae (las de «Por decidir»); sin ellas no hay «Aplicar». */
+	/** Las líneas legibles de la Propuesta que trae (el cambio de plan, las de «Por decidir», o la capacidad y el criterio de la unidad); sin ellas no hay «Aplicar». */
 	propuesta?: string[];
+	/** Qué es la Propuesta: la capacidad y el criterio se «Aceptan» y llevan su propio encabezado, como la sugerencia de la unidad. Sin él, un cambio de plan. */
+	propuestaDe?: "plan" | "capacidad";
 	ocupado?: boolean;
 	error?: string;
 	aplicar?: () => unknown;
@@ -44,6 +46,8 @@ export interface RecomendacionDelTutorVistaProps {
 
 /** Cuánto «escribe» el tutor antes de cada mensaje y la pausa antes de las píldoras. */
 export const PAUSAS_DEL_TUTOR_MS = { primero: 900, segundo: 1300, acciones: 700 } as const;
+
+const ENCABEZADO_DE_LA_PROPUESTA = { plan: "Cambio propuesto en el plan", capacidad: "Capacidad y criterio propuestos" } as const;
 
 const MOVIMIENTO_REDUCIDO = "(prefers-reduced-motion: reduce)";
 
@@ -129,7 +133,7 @@ export function RecomendacionDelTutorVista(p: RecomendacionDelTutorVistaProps) {
 	return p.estado === "vigente" ? <Spotlight {...p} /> : null;
 }
 
-function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, propuesta = [], ocupado = false, error, aplicar, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
+function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, propuesta = [], propuestaDe = "plan", ocupado = false, error, aplicar, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
 	const { enLinea, ver, reabierta = false } = useContextoDelTutor();
 	const evidencia = selectorDeEvidencia(ancla, enLinea);
 	// Fuera de la página del ancla no hay fila que no tapar.
@@ -229,7 +233,7 @@ function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, pro
 			backdropProps={{ className: "fixed inset-0", "data-testid": "penumbra-del-tutor" }}
 		>
 			{/* El texto completo, una sola vez, para el lector de pantalla (descripción del diálogo). */}
-			<p id={idDescripcion} className="sr-only">El tutor: {visto} {recomendado}{propuesta.length > 0 && ` Cambio propuesto en el plan: ${propuesta.join(". ")}.`}</p>
+			<p id={idDescripcion} className="sr-only">El tutor: {visto} {recomendado}{propuesta.length > 0 && ` ${ENCABEZADO_DE_LA_PROPUESTA[propuestaDe]}: ${propuesta.join(". ")}.`}</p>
 			<svg aria-hidden="true" data-penumbra className="pointer-events-none fixed inset-0 size-full motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-500">
 				<defs>
 					<mask id={idMascara}>
@@ -258,7 +262,7 @@ function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, pro
 				{paso >= 2 && <p data-mensaje="recomendado" className={`${BURBUJA} ${ENTRADA}`}>{recomendado}</p>}
 				{paso >= 2 && propuesta.length > 0 && (
 					<div data-mensaje="propuesta" className={`${BURBUJA} text-sm ${ENTRADA}`}>
-						<p className="text-xs font-medium text-muted-foreground">Cambio propuesto en el plan</p>
+						<p className="text-xs font-medium text-muted-foreground">{ENCABEZADO_DE_LA_PROPUESTA[propuestaDe]}</p>
 						<ul className="mt-1 list-disc space-y-0.5 pl-4">{propuesta.map((linea, i) => <li key={i}>{linea}</li>)}</ul>
 					</div>
 				)}
@@ -266,7 +270,7 @@ function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, pro
 				</div>
 				{paso === 3 && (
 					<div role="group" aria-label="Qué hacer con la recomendación" onKeyDown={alPulsarUnaAccion} className={`mt-1 flex shrink-0 items-center gap-1 rounded-full border border-border bg-popover p-1 shadow-md ${ENTRADA}`}>
-						{aplicar && <Button ref={principalRef} size="sm" className="rounded-full" data-accion="aplicar" aria-busy={ocupado} disabled={ocupado} onClick={() => void aplicar()}>Aplicar</Button>}
+						{aplicar && <Button ref={principalRef} size="sm" className="rounded-full" data-accion="aplicar" aria-busy={ocupado} disabled={ocupado} onClick={() => void aplicar()}>{propuestaDe === "capacidad" ? "Aceptar" : "Aplicar"}</Button>}
 						<Button ref={aplicar ? undefined : principalRef} variant={aplicar ? "outline" : "default"} size="sm" className="rounded-full" data-accion="hablar" aria-busy={ocupado} disabled={!hablar} onClick={() => void hablar?.()}>Hablarlo</Button>
 						{ver && <Button variant="outline" size="sm" className="max-w-56 rounded-full" data-accion="ver" aria-label={`Ver ${ver.objeto}`} onClick={ver.ir}><span className="truncate">Ver {ver.objeto}</span></Button>}
 						<Button variant="outline" size="sm" className="rounded-full" data-accion="mas-tarde" disabled={!masTarde} onClick={() => void masTarde?.()}>Más tarde</Button>

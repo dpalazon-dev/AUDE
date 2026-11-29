@@ -158,10 +158,12 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
         ...(u.capacidad ? [`What he wants to be able to do: ${u.capacidad}`] : []),
         ...(u.criterio ? [`How he will know he can: ${u.criterio}`] : []),
         ...visto,
+        // La Propuesta de la recomendación: la capacidad y el criterio que el tutor redactó y que siguen esperando a David (ahora en «Por decidir»).
+        ...(u.sugerencia ? ['The tutor also drafted this new definition of the unit, still pending his decision:', `- Capability: ${u.sugerencia.capacidad}`, `- Criterion: ${u.sugerencia.criterio}`] : []),
         ...(intentos.length ? ['Recent attempts, most recent first:', ...intentos.map(i => `- ${i}`)] : []),
         ...(u.fuentes.length ? ['Sources:', ...u.fuentes.map(f => `- «${f.titulo}»: ${f.capturas} note(s) captured`)] : ['No sources linked yet.']),
         '',
-        'He wants to talk about why this unit is stuck, not to be told what to study next. Ask him first what he thinks is going wrong; then explore ways to approach it differently outside the practice tasks (another source, worked examples, re-explaining it, or redefining the capability and criterion). The kind of practice task is up to the regulator, not you: do not choose it.',
+        'He wants to talk about why this unit is stuck, not to be told what to study next. Ask him first what he thinks is going wrong; then explore ways to approach it differently outside the practice tasks (another source, worked examples, re-explaining it, or redefining the capability and criterion; any change to the definition is his to accept, so you may suggest one but do not apply it). The kind of practice task is up to the regulator, not you: do not choose it.',
       ].join('\n');
       return {
         content, areaId: sobre.unidad.areaId,

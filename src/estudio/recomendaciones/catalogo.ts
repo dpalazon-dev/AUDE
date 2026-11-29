@@ -15,6 +15,8 @@ export interface Candidata {
   filas: string[];
   areaId: string | null;
   motivo: MotivoRecomendacion;
+  /** «Cambiar de enfoque» cuyo problema es cómo está definida la unidad: trae una Propuesta de capacidad y criterio. No es parte del registro. */
+  definicion?: true;
 }
 
 type Clave = Pick<RecomendacionTutor, 'tipo' | 'ancla' | 'elementoId'>;
@@ -45,6 +47,11 @@ export const INTENTOS_DEL_PATRON = 3;
 export const NIVEL_DE_PISTA_ALTO = 4;
 /** «Confianza muy por encima del juicio»: la confianza (0–100) menos el juicio (la fidelidad valorada, 0–3, llevada a 0–100) llega a esta diferencia. */
 export const DIFERENCIA_DE_CONFIANZA = 50;
+
+/** Los tipos de fallo que apuntan a cómo está definida la unidad, no a cómo la practica David: no distinguir unas ideas de otras o no dar con la
+ * forma de lo que se pide son síntomas de una capacidad o un criterio difusos. Cuando los tres últimos intentos fallan en uno de ellos, la
+ * recomendación trae una Propuesta de capacidad y criterio. Cifra inicial, ajustable. */
+export const FALLOS_DE_DEFINICION: readonly FailureType[] = ['discriminacion', 'estructural'];
 
 /** El juicio de David sobre su intento en la misma escala que la confianza: 0 → 0 … 3 → 100. */
 const juicioDe = (i: IntentoEnEstado): number => (i.fidelidad * 100) / 3;
@@ -79,10 +86,14 @@ function cambiarEnfoque(estado: ResumenDeEstado): Candidata[] {
     if (unidad.intentos.length < INTENTOS_DEL_PATRON) return [];
     const recientes = unidad.intentos.slice(-INTENTOS_DEL_PATRON);
     const fechas = recientes.map(i => i.abiertoEn.slice(0, 10)).join(', ');
+    // Sin apilar: si la unidad ya tiene una sugerencia de capacidad y criterio esperando a David, esa decisión ya está en «Por decidir».
+    if (unidad.sugerenciaPendiente) return [];
     const visto = PATRONES.map(patron => patron(recientes, unidad, fechas)).find(motivo => motivo !== null);
+    const fallo = recientes[0]!.fallo;
+    const definicion = fallo !== null && FALLOS_DE_DEFINICION.includes(fallo) && recientes.every(i => i.fallo === fallo);
     return visto ? [{
       tipo: 'cambiar-enfoque' as const, ancla: { tipo: 'unidad' as const, id: unidad.id }, elementoId: null, filas: [], areaId: unidad.areaId,
-      motivo: { visto, recomendado: RECOMENDADO_DEL_ENFOQUE },
+      motivo: { visto, recomendado: RECOMENDADO_DEL_ENFOQUE }, ...(definicion ? { definicion: true as const } : {}),
     }] : [];
   });
 }

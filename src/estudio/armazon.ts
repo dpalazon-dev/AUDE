@@ -255,7 +255,8 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
     const lectura: LecturaUnidad = {
       id: unit.id, revision: unit.revision, titulo: unit.title, estado: unit.status, areaId: unit.areaId,
       plan: plan && { id: plan.id, objetivo: plan.goal },
-      sugerencia: unit.sugerencia?.estado === 'pendiente' ? { capacidad: unit.sugerencia.capability, criterio: unit.sugerencia.criterion } : null,
+      // La de una recomendación vigente la decide su recomendación: la página de la unidad (su ancla) no la repite.
+      sugerencia: unit.sugerencia?.estado === 'pendiente' && !store.listRecomendaciones().some(r => r.estado === 'vigente' && r.tipo === 'cambiar-enfoque' && r.propuestaId === unit.id) ? { capacidad: unit.sugerencia.capability, criterio: unit.sugerencia.criterion } : null,
       capacidad: unit.capability, criterio: unit.criterion, tipo: unit.kind, practica: unit.policy, practicaEfectiva: effectivePolicy(unit),
       etapa, ciclo, volcado: volcado && { texto: volcado.texto, fecha: volcado.fecha, origen: volcado.origen }, fuentes: deFuentes, notas, preguntas,
       cuadernos: [...cuadernos].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(nb => ({

@@ -398,6 +398,22 @@ describe("las píldoras", () => {
 			assert.deepEqual(operaciones().map((o) => [o.operation, o.input]), [["descartar-recomendacion", { id: "r1" }]]);
 		});
 
+		it("la capacidad y el criterio llevan su encabezado y se Aceptan con la misma función que la sugerencia de la unidad (aceptar-sugerencia, con su revisión)", async () => {
+			const capacidad = ["Capacidad: Distinguir un vector de un escalar.", "Criterio: Clasifica cinco magnitudes sin error."];
+			superficie = { ...DATOS, propuesta: { id: "u1", lineas: capacidad, capacidad: { revision: 4 } } };
+			await montar();
+			await tecla(bocadillo(), "x");
+			assert.equal(document.querySelector("[data-mensaje=propuesta] p")!.textContent, "Capacidad y criterio propuestos");
+			assert.deepEqual(Array.from(document.querySelectorAll("[data-mensaje=propuesta] li")).map((li) => li.textContent), capacidad);
+			assert.equal(pildora("Aplicar"), undefined, "se Acepta, como en la sugerencia de la unidad");
+			assert.equal(activo(), pildora("Aceptar"), "el foco, en la principal");
+			assert.ok(pildora("Hablarlo") && pildora("Descartar") && pildora("Más tarde"));
+			const descripcion = document.getElementById(dialogo().getAttribute("aria-describedby")!)!;
+			assert.match(descripcion.textContent!, /Capacidad y criterio propuestos: Capacidad: Distinguir un vector de un escalar\./);
+			await clic(pildora("Aceptar"));
+			assert.deepEqual(operaciones().map((o) => [o.operation, o.input]), [["aceptar-sugerencia", { id: "u1", expectedRevision: 4 }]]);
+		});
+
 		it("sin Propuesta no hay Aplicar ni líneas: la principal sigue siendo Hablarlo", async () => {
 			await montar();
 			await tecla(bocadillo(), "x");
