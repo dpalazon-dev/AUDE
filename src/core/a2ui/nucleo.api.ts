@@ -50,3 +50,31 @@ export const PreguntaApi = {
 			.optional(),
 	}),
 };
+
+export const ExplicacionApi = {
+	name: "Explicacion",
+	schema: z.object({
+		estado: z.enum(["pendiente", "resuelta"]),
+		/** «Explicación» (`explain`) o «Recuerdo» (`recall`). */
+		etiqueta: z.string(),
+		enunciado: z.string(),
+		detalles: z.string().optional(),
+		// Estado de la interacción, en el modelo de datos de la superficie (solo pendiente).
+		texto: CommonSchemas.DynamicString.optional(),
+		razonamiento: CommonSchemas.DynamicString.optional(),
+		legible: CommonSchemas.DynamicString.optional(),
+		responder: CommonSchemas.Action.optional(),
+		// Solo resuelta. No hay veredicto: la valoración es la siguiente respuesta del tutor; aquí van el texto de David,
+		// la respuesta que el tutor comprometió antes de preguntar y lo que David razonó mientras leía.
+		resultado: z
+			.object({
+				texto: z.string(),
+				comprometida: z.string().optional(),
+				razonamiento: z.string().optional(),
+				lectura: z.string().optional(),
+				/** Quedó sin responder (la conversación siguió): línea neutra y sin la respuesta comprometida. */
+				sinRespuesta: z.boolean().optional(),
+			})
+			.optional(),
+	}),
+};

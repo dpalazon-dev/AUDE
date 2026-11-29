@@ -1,7 +1,7 @@
 /**
  * Las preguntas guardadas antes de A2UI (ticket 18), con la conversación real del dueño que ya es fixture
  * (`tests/fixtures/golden-data`, verbatim): se leen por la proyección de producción y salen resueltas con `Pregunta`
- * sin tocar el registro; los descartes, `explain` y `recall` siguen con la tarjeta; y una antigua sin responder se
+ * sin tocar el registro; los descartes siguen con la tarjeta; y una antigua sin responder se
  * pinta pendiente y se responde por `a2ui-action`.
  */
 
@@ -112,14 +112,14 @@ describe("las respondidas de una conversación real salen resueltas con Pregunta
 		assert.match(renderToStaticMarkup(<PreguntaVista {...vista(r)} />), /any of these/);
 	});
 
-	it("un descarte, un rechazo de entrada y explain/recall no se adaptan: siguen con la tarjeta de siempre", () => {
+	it("un descarte no se adapta: sigue con la tarjeta de siempre; explain/recall tienen su propio adaptador (a2ui-explicacion.test.tsx)", () => {
 		const descartada = partes.find((p) => p.type === "tool-quiz" && (p.output as { dismissed?: boolean } | undefined)?.dismissed)!;
 		assert.ok(descartada);
 		assert.equal(superficieDeParte(descartada), undefined);
 		for (const tool of ["explain", "recall"]) {
 			const p = partes.find((x) => x.type === `tool-${tool}` && x.state === "output-available")!;
 			assert.ok(p, tool);
-			assert.equal(superficieDeParte(p), undefined);
+			assert.equal((raiz(p) as Record<string, any>).component, "Explicacion");
 		}
 	});
 

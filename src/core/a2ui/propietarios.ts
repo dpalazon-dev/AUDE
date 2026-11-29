@@ -12,6 +12,8 @@ import type { QuestionAnswerData } from "../question-core.ts";
 import { A2uiActionError, surfaceOfDetails, type A2uiActionMessage, type A2uiCreateSurface, type DetallesA2ui } from "./protocolo.ts";
 import { preguntaPendiente, preguntaSinRespuesta, resolverPreguntaDesdeAccion, type HerramientaDePregunta } from "./pregunta.ts";
 import { preguntaResueltaAntigua } from "./pregunta-antigua.ts";
+import { explicacionPendiente, explicacionSinRespuesta, resolverExplicacionDesdeAccion, type HerramientaDeExplicacion } from "./explicacion.ts";
+import { explicacionResueltaAntigua } from "./explicacion-antigua.ts";
 
 /** `details` del resultado de una respuesta que se pintó como superficie: el registro de respuesta de siempre
  *  (con `text` y `other` para las respuestas de texto libre de `ask_user_question`) más la superficie resuelta y la
@@ -25,7 +27,8 @@ export interface PropietarioDeSuperficie {
 	resolver(toolCallId: string, input: unknown, action: A2uiActionMessage): DetallesDeRespuesta;
 }
 
-/** Por nombre de herramienta. `quiz` (comprobar) y `probe` (sondear) comparten esquema y calificación; `ask_user_question` (preguntar) no califica. */
+/** Por nombre de herramienta. `quiz` (comprobar) y `probe` (sondear) comparten esquema y calificación; `ask_user_question` (preguntar) no califica;
+ *  `explain` y `recall` piden escribir (`Explicacion`) y tampoco se califican en el cliente. */
 export const PROPIETARIOS: Readonly<Record<string, PropietarioDeSuperficie>> = {
 	quiz: {
 		pendiente: (id, input) => preguntaPendiente("quiz", id, input),
@@ -39,7 +42,17 @@ export const PROPIETARIOS: Readonly<Record<string, PropietarioDeSuperficie>> = {
 		pendiente: (id, input) => preguntaPendiente("ask_user_question", id, input),
 		resolver: (id, input, action) => resolverPreguntaDesdeAccion("ask_user_question", id, input, action),
 	},
+	explain: {
+		pendiente: (id, input) => explicacionPendiente("explain", id, input),
+		resolver: (id, input, action) => resolverExplicacionDesdeAccion("explain", id, input, action),
+	},
+	recall: {
+		pendiente: (id, input) => explicacionPendiente("recall", id, input),
+		resolver: (id, input, action) => resolverExplicacionDesdeAccion("recall", id, input, action),
+	},
 };
+
+const esExplicacion = (tool: string): tool is HerramientaDeExplicacion => tool === "explain" || tool === "recall";
 
 /** La superficie pendiente de una llamada, si su herramienta es dueña de superficie y la llamada se puede pintar. */
 export function superficiePendienteDe(tool: string, toolCallId: string, input: unknown): A2uiCreateSurface | undefined {
@@ -70,7 +83,10 @@ export function despacharAccionA2ui(messages: readonly LhMessage[], action: A2ui
 export function superficieDeParte(part: { type: string; toolCallId: string; state?: string; input?: unknown; output?: unknown }): A2uiCreateSurface | undefined {
 	const tool = part.type.slice("tool-".length);
 	if (part.state === "output-available") {
-		return surfaceOfDetails(part.output) ?? (esHerramientaDeSuperficie(tool) ? preguntaResueltaAntigua(tool as HerramientaDePregunta, part.toolCallId, part.input, part.output) : undefined);
+		const recibida = surfaceOfDetails(part.output);
+		if (recibida) return recibida;
+		if (esExplicacion(tool)) return explicacionResueltaAntigua(tool, part.toolCallId, part.input, part.output);
+		return esHerramientaDeSuperficie(tool) ? preguntaResueltaAntigua(tool as HerramientaDePregunta, part.toolCallId, part.input, part.output) : undefined;
 	}
 	if (part.state === "input-available") return superficiePendienteDe(tool, part.toolCallId, part.input);
 	return undefined;
@@ -81,8 +97,8 @@ export function superficieDeParte(part: { type: string; toolCallId: string; stat
  *  preguntas que quedaron sin responder: salen resueltas como «sin respuesta», nunca respondibles.
  *  - `superficie`: se pinta la superficie; `respaldo` dice si, al fallar, cae al respaldo mínimo (la pendiente).
  *  - `respaldo`: una de superficie sin superficie válida: enunciado en texto plano (y descartar solo si es la pendiente).
- *  - `tarjeta`: respondida sin superficie (descartes, explain/recall): la tarjeta de siempre.
- *  - `nada`: lo demás (explain/recall pendientes viven en el dock). */
+ *  - `tarjeta`: respondida sin superficie (descartes, respuestas ilegibles): la tarjeta de siempre.
+ *  - `nada`: lo demás. */
 export type VistaDePregunta =
 	| { tipo: "superficie"; mensaje: A2uiCreateSurface; respaldo: boolean }
 	| { tipo: "respaldo"; descartable: boolean }
@@ -107,7 +123,9 @@ export function vistaDePregunta(
 	const esPendiente = propia && sinResultado && pendienteId === part.toolCallId;
 	const sinRespuesta = propia && sinResultado && !abiertas.has(part.toolCallId);
 	const mensaje = sinRespuesta
-		? preguntaSinRespuesta(tool as HerramientaDePregunta, part.toolCallId, part.input)
+		? esExplicacion(tool)
+			? explicacionSinRespuesta(tool, part.toolCallId, part.input)
+			: preguntaSinRespuesta(tool as HerramientaDePregunta, part.toolCallId, part.input)
 		: superficieDeParte(part);
 	if (mensaje) return { tipo: "superficie", mensaje, respaldo: esPendiente };
 	if (propia && sinResultado) return { tipo: "respaldo", descartable: esPendiente };

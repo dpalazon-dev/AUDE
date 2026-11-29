@@ -316,17 +316,12 @@ describe("quiz como superficie A2UI", () => {
 		assert.equal(results.length, 1, "un único resultado para la llamada");
 	});
 
-	it("una acción contra una pregunta pendiente sin dueña A2UI se rechaza y la pregunta sigue respondible por el camino antiguo", async () => {
+	it("un answer nativo sobre un recall sigue funcionando (el camino antiguo se retira en el ticket 26)", async () => {
 		const explain = { question: "Explica por qué.", correctAnswer: "Porque sí." };
 		const { engine } = scripted(explain, "recall");
-		const chat = newChat("a2ui: sin dueña");
+		const chat = newChat("a2ui: answer nativo");
 		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine, "recuerdo");
 		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages)?.tool, "recall");
-		const antes = JSON.stringify(chatStore.getChat(chat.id)!.messages);
-		const res = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: responder("call-1", ["Teoría"]) }), factory(engine, "recuerdo"));
-		assert.equal(res.status, 400);
-		assert.match(await res.text(), /ninguna herramienta dueña/);
-		assert.equal(JSON.stringify(chatStore.getChat(chat.id)!.messages), antes);
 		const answer = { kind: "explain", tool: "recall", questionText: explain.question, dontKnow: false, answers: [], text: "Porque sí.", committed: explain.correctAnswer, answeredAt: new Date().toISOString() };
 		await drainTurn(post(chat.id, { type: "answer", toolCallId: "call-1", answer }), engine, "recuerdo");
 		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages), null);

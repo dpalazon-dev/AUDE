@@ -137,8 +137,8 @@ describe("respaldo de una pendiente que no se puede pintar", () => {
 });
 
 describe("qué herramientas pintan su pregunta en el hilo", () => {
-	it("quiz, probe y ask_user_question sí; explain y recall (todavía en el dock) y las demás no", () => {
-		for (const tool of ["quiz", "probe", "ask_user_question"]) assert.equal(esHerramientaDeSuperficie(tool), true, tool);
-		for (const tool of ["explain", "recall", "problem", "toString"]) assert.equal(esHerramientaDeSuperficie(tool), false, tool);
+	it("quiz, probe, ask_user_question, explain y recall sí; las demás no", () => {
+		for (const tool of ["quiz", "probe", "ask_user_question", "explain", "recall"]) assert.equal(esHerramientaDeSuperficie(tool), true, tool);
+		for (const tool of ["problem", "toString"]) assert.equal(esHerramientaDeSuperficie(tool), false, tool);
 	});
 });

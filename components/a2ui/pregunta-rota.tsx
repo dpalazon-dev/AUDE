@@ -12,7 +12,7 @@ export function PreguntaRota({ input, onDescartar }: { input: unknown; onDescart
 		<div data-a2ui-respaldo="" className="my-3 flex flex-col gap-1 text-sm">
 			<p className="whitespace-pre-wrap font-medium">{enunciado}</p>
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-				<span className="text-muted-foreground">No se puede mostrar con sus opciones.</span>
+				<span className="text-muted-foreground">No se puede mostrar la pregunta completa.</span>
 				{onDescartar && (
 					<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" onClick={onDescartar}>
 						Descartar

@@ -97,8 +97,9 @@ describe("qué se pinta en el hilo para cada parte de pregunta (el cableado de c
 	it("una huérfana que no se puede pintar no queda invisible, pero no se descarta", () => {
 		assert.deepEqual(vistaDePregunta(parte("quiz", { state: "input-available", input: roto }), null, new Set()), { tipo: "respaldo", descartable: false });
 	});
-	it("explain/recall pendientes no se pintan (viven en el dock); un descarte sale con la tarjeta", () => {
-		assert.deepEqual(vistaDePregunta(parte("explain", { state: "input-available", input: roto }), "p", abiertas), { tipo: "nada" });
+	it("explain/recall pendientes que no se pueden pintar caen al respaldo, como el resto; un descarte sale con la tarjeta", () => {
+		assert.deepEqual(vistaDePregunta(parte("explain", { state: "input-available", input: roto }), "p", abiertas), { tipo: "respaldo", descartable: true });
+		assert.deepEqual(vistaDePregunta(parte("recall", { state: "input-available", input: { question: "¿?" } }), null, new Set()), { tipo: "respaldo", descartable: false });
 		const descarte = { kind: "quiz", dismissed: true, questionText: "x", answers: [], dontKnow: false };
 		assert.deepEqual(vistaDePregunta(parte("quiz", { state: "output-available", input: roto, output: descarte }), null, new Set()), { tipo: "tarjeta" });
 	});
