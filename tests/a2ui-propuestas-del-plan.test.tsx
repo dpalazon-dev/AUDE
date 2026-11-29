@@ -233,6 +233,32 @@ describe("el chat y la página leen lo mismo: el registro", () => {
 		assert.equal(llamadas.length, 2);
 	});
 
+	it("tras aceptar desde la superficie se relee en el acto, sin esperar al aviso: sale resuelta y nunca se queda en «Un momento…»", async () => {
+		let estado: "pendiente" | "aceptado" = "pendiente";
+		const llamadas = estudioFalso((operation) => {
+			if (operation === "aceptar-plan") { estado = "aceptado"; return { body: { result: {} } }; }
+			return { body: { result: { surface: propuestaDePlan({ ...PLAN, estado }) } } };
+		});
+		const m = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="PropuestaDePlan" id="plan_1" /></ServerEventsProvider>);
+		await esperar(() => m.boton(/^Aceptar$/));
+		await m.pulsar(m.boton(/^Aceptar$/));
+		await esperar(() => /aceptado:/.test(m.host.textContent ?? ""));
+		assert.deepEqual(llamadas.map((l) => l.operation), ["superficie", "aceptar-plan", "superficie"]);
+		assert.doesNotMatch(m.host.textContent ?? "", /Un momento/);
+	});
+
+	it("si la acción falla no se relee: la superficie vuelve a su estado con el error visible", async () => {
+		const llamadas = estudioFalso((operation) => operation === "aplicar-propuesta"
+			? { status: 500, body: { error: "Este cambio del plan ya no encaja" } }
+			: { body: { result: { surface: cambioDelPlan({ ...CAMBIO, estado: "pendiente" }) } } });
+		const m = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="CambioDelPlan" id="prop_1" /></ServerEventsProvider>);
+		await esperar(() => m.boton(/^Aplicar$/));
+		await m.pulsar(m.boton(/^Aplicar$/));
+		assert.deepEqual(llamadas.map((l) => l.operation), ["superficie", "aplicar-propuesta"]);
+		assert.match(m.host.querySelector('[role="alert"]')?.textContent ?? "", /ya no encaja/);
+		assert.equal(m.boton(/^Aplicar$/)?.hasAttribute("disabled"), false);
+	});
+
 	it("un registro que Estudio no tiene cae a la alternativa (en el chat, la traza)", async () => {
 		estudioFalso(() => ({ body: { result: null } }));
 		const m = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="CambioDelPlan" id="nada" fallback={<p id="traza">traza</p>} /></ServerEventsProvider>);

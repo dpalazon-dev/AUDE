@@ -7,14 +7,14 @@
  *
  * Las funciones de dominio son locales (`rendererOnly`, `requiresUserActivation`) y llaman a la ruta RPC de Estudio sin
  * abrir turno. El estado de la decisión (`ocupado`, `error`) vive en el modelo de datos de la superficie y lo escribe la
- * propia función. Si la decisión sale bien, la superficie sigue bloqueada hasta que Estudio avisa del cambio y la
- * superficie se vuelve a leer ya resuelta (aviso y lectura, como el resto de Estudio).
+ * propia función. Si la decisión sale bien, la función lo anuncia (`EVENTO_DECISION`) y la superficie se relee en el acto;
+ * el aviso `estudio-changed` solo refleja lo hecho en otro sitio.
  */
 
 import { createElement } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { Catalog, createFunctionImplementation, type DataContext } from "@a2ui/web_core";
-import { ESTUDIO_CATALOG_ID } from "@/src/core";
+import { ESTUDIO_CATALOG_ID, EVENTO_DECISION, type DetalleDeDecision } from "@/src/core";
 import {
 	AceptarPlanFn, AplicarCambioFn, CambioDelPlanApi, DescartarCambioFn, DescartarPlanFn, PropuestaDePlanApi,
 } from "@/src/core/a2ui/estudio.api";
@@ -22,22 +22,26 @@ import { llamarEstudio } from "@/components/estudio/llamar";
 import { CambioDelPlanVista } from "./cambio-del-plan-vista";
 import { PropuestaDePlanVista } from "./propuesta-de-plan-vista";
 
-/** Una decisión sobre un registro de Estudio: bloquea la superficie mientras sale y deja el fallo a la vista. */
-async function decidir(context: DataContext, operacion: string, input: unknown): Promise<void> {
+/** Una decisión sobre un registro de Estudio: bloquea la superficie mientras sale y deja el fallo a la vista. Si Estudio
+ *  responde bien, lo anuncia en la ventana y quien muestra el registro lo relee en el acto (y la superficie nueva nace
+ *  desbloqueada); si falla, la superficie vuelve a su estado con el error visible. */
+async function decidir(context: DataContext, operacion: string, input: { id: string }, enviado: unknown = input): Promise<void> {
 	context.set("/ocupado", true);
 	context.set("/error", "");
 	try {
-		await llamarEstudio(operacion, input);
+		await llamarEstudio(operacion, enviado);
 	} catch (e) {
 		context.set("/error", e instanceof Error ? e.message : "No se pudo completar la decisión.");
 		context.set("/ocupado", false);
+		return;
 	}
+	window.dispatchEvent(new CustomEvent<DetalleDeDecision>(EVENTO_DECISION, { detail: { operacion, id: input.id } }));
 }
 
 export const aceptarPlan = createFunctionImplementation(AceptarPlanFn, ({ id, revision }, context) =>
-	decidir(context, "aceptar-plan", { id, expectedRevision: revision }) as never);
+	decidir(context, "aceptar-plan", { id }, { id, expectedRevision: revision }) as never);
 export const descartarPlan = createFunctionImplementation(DescartarPlanFn, ({ id, revision }, context) =>
-	decidir(context, "descartar-plan", { id, expectedRevision: revision }) as never);
+	decidir(context, "descartar-plan", { id }, { id, expectedRevision: revision }) as never);
 export const aplicarCambio = createFunctionImplementation(AplicarCambioFn, ({ id }, context) =>
 	decidir(context, "aplicar-propuesta", { id }) as never);
 export const descartarCambio = createFunctionImplementation(DescartarCambioFn, ({ id }, context) =>

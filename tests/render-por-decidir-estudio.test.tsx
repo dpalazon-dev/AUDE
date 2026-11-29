@@ -13,7 +13,7 @@ import type { LecturaPorDecidir } from "../components/estudio/tipos.ts";
 
 const nada = () => {};
 const acciones = {
-	abrirUnidad: nada, abrirPlan: nada, aceptarPlan: nada, descartarPlan: nada, aceptarSugerencia: nada, descartarSugerencia: nada, aplicarCambio: nada, rechazarCambio: nada, confirmarBorrador: nada, descartarBorrador: nada,
+	abrirUnidad: nada, aceptarSugerencia: nada, descartarSugerencia: nada, confirmarBorrador: nada, descartarBorrador: nada,
 };
 const VACIA: LecturaPorDecidir = { planes: [], cambios: [], sugerencias: [], borradores: [] };
 const UNA_DE_CADA: LecturaPorDecidir = {
@@ -30,16 +30,12 @@ describe("ListaPorDecidir", () => {
 	it("una tarjeta por decisión: plan propuesto, cambio de un plan, sugerencia de capacidad y borrador, en ese orden", () => {
 		const [plan, cambio, sugerencia, borrador, ...resto] = tarjetas(lista());
 		assert.equal(resto.length, 0);
-		assert.match(plan!, /Plan propuesto por el tutor · 4 elementos[\s\S]*>Planaridad<[\s\S]*>Aceptar<[\s\S]*>Descartar</);
-		assert.match(cambio!, /Cambio del plan[\s\S]*«Dominar grafos»[\s\S]*Quitar el tema «Recorridos BFS y DFS»[\s\S]*Ya lo dominas\.[\s\S]*>Aplicar<[\s\S]*>Rechazar</);
+		// Plan y cambio son los componentes de A2UI (leídos del registro): en estático, su sitio con el esqueleto.
+		assert.match(plan!, /data-a2ui-esqueleto/);
+		assert.match(cambio!, /data-a2ui-esqueleto/);
+		assert.doesNotMatch(plan! + cambio!, />Aceptar<|>Aplicar<|>Rechazar<|>Descartar</);
 		assert.match(sugerencia!, /Capacidad y criterio para[\s\S]*«Dijkstra»[\s\S]*Explicar la relajación[\s\S]*Sabrás que puedes cuando: Sin mirar[\s\S]*>Aceptar<[\s\S]*>Descartar</);
 		assert.match(borrador!, /Pregunta sin confirmar<[\s\S]*¿Por qué GDN falla en WADI\?[\s\S]*>Confirmar<[\s\S]*>Descartar</, "de David, sin «del tutor»");
-	});
-
-	it("un cambio caducado dice por qué y solo deja descartarlo", () => {
-		const [cambio] = tarjetas(lista({ lectura: { ...VACIA, cambios: [{ id: "cp2", planId: "p1", objetivo: "Grafos", descripcion: ["Añadir el tema «Flujo»"], motivo: "", caducado: "otro cambio del plan ya tocó el tema «Flujo»" }] } }));
-		assert.match(cambio!, /Ya no se puede aplicar: otro cambio del plan ya tocó el tema «Flujo»\.[\s\S]*>Descartar</);
-		assert.doesNotMatch(cambio!, />Aplicar<|>Rechazar</);
 	});
 
 	it("un borrador del tutor lo dice", () => {
@@ -49,7 +45,7 @@ describe("ListaPorDecidir", () => {
 
 	it("mientras opera, los botones esperan", () => {
 		const botones = lista({ ocupado: true }).match(/<button[^>]*>(Confirmar|Descartar|Aplicar|Rechazar|Aceptar)</g) ?? [];
-		assert.equal(botones.length, 8);
+		assert.equal(botones.length, 4, "las de la sugerencia y el borrador; las propuestas del plan se bloquean solas");
 		for (const b of botones) assert.match(b, /disabled/);
 	});
 
