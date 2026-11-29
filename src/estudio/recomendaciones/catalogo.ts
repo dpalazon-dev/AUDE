@@ -116,6 +116,8 @@ const enPalabras = (titulos: string[]): string => {
 function hitoPreparable(plan: PlanEnEstado, estado: ResumenDeEstado, repetidos: () => Set<string>): { hito: ElementoDelPlan; dias: number; debiles: Debil[] } | null {
   const candidatos = plan.elementos.flatMap((hito, indice) => {
     if (hito.tipo !== 'hito' || hito.hecho || hito.fecha === null) return [];
+    // Con una conversación abierta desde su recomendación en las últimas cuatro semanas, ya se habló de este hito.
+    if (estado.conversaciones.some(c => c.planId === plan.id && c.elementoId === hito.id)) return [];
     const dias = daysBetween(estado.hoy, hito.fecha);
     if (dias < 0 || dias > DIAS_DE_ANTELACION) return [];
     // No repite lo que el inicio ya muestra: la unidad del paso propuesto ni las de los repasos de hoy.

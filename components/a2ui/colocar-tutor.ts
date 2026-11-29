@@ -16,32 +16,52 @@ export const SEPARACION = 16;
 /** Lo que tapa por arriba la banda superior de la página. */
 export const MARGEN_SUPERIOR = 64;
 
-export function colocarTutor({ ancho, alto, hueco, fila, bloque }: {
-	ancho: number; alto: number; hueco: Caja; fila: Caja; bloque: { ancho: number; alto: number };
+export function colocarTutor({ ancho, alto, hueco, fila, filas = [fila], bloque }: {
+	ancho: number; alto: number; hueco: Caja;
+	/** La unión de las filas destacadas (lo que decide si están a la vista). */
+	fila: Caja;
+	/** Cada fila destacada por separado: el bloque no solapa ninguna. La última es la principal (el hito). */
+	filas?: Caja[];
+	bloque: { ancho: number; alto: number };
 }): Colocacion {
 	const visible = fila.arriba >= MARGEN_SUPERIOR && fila.abajo <= alto - SEPARACION;
 	const horizontal = (referencia: number) => Math.max(SEPARACION, Math.min(referencia, ancho - bloque.ancho - SEPARACION));
+	const derecha = ancho - (hueco.derecha + MARGEN_DEL_HUECO) - SEPARACION;
+	const izquierda = hueco.izquierda - MARGEN_DEL_HUECO - SEPARACION;
+	const cabeDerecha = derecha >= bloque.ancho + SEPARACION, cabeIzquierda = izquierda >= bloque.ancho + SEPARACION;
+	const lateral = (arriba: number): Colocacion => {
+		const aLaDerecha = cabeDerecha && (!cabeIzquierda || derecha >= izquierda);
+		return {
+			izquierda: aLaDerecha ? hueco.derecha + MARGEN_DEL_HUECO + SEPARACION : hueco.izquierda - MARGEN_DEL_HUECO - SEPARACION - bloque.ancho,
+			arriba: Math.max(MARGEN_SUPERIOR, Math.min(arriba, alto - bloque.alto - SEPARACION)),
+			desplazar: 0,
+		};
+	};
 	if (visible) {
-		const derecha = ancho - (hueco.derecha + MARGEN_DEL_HUECO) - SEPARACION;
-		const izquierda = hueco.izquierda - MARGEN_DEL_HUECO - SEPARACION;
-		const cabeDerecha = derecha >= bloque.ancho + SEPARACION, cabeIzquierda = izquierda >= bloque.ancho + SEPARACION;
-		if (cabeDerecha || cabeIzquierda) {
-			const aLaDerecha = cabeDerecha && (!cabeIzquierda || derecha >= izquierda);
-			return {
-				izquierda: aLaDerecha ? hueco.derecha + MARGEN_DEL_HUECO + SEPARACION : hueco.izquierda - MARGEN_DEL_HUECO - SEPARACION - bloque.ancho,
-				arriba: Math.max(MARGEN_SUPERIOR, Math.min(fila.arriba, alto - bloque.alto - SEPARACION)),
-				desplazar: 0,
-			};
-		}
+		if (cabeDerecha || cabeIzquierda) return lateral(fila.arriba);
 		const debajo = fila.abajo + SEPARACION;
 		if (debajo + bloque.alto <= alto - SEPARACION) return { izquierda: horizontal(hueco.izquierda), arriba: debajo, desplazar: 0 };
 		const encima = fila.arriba - SEPARACION - bloque.alto;
 		if (encima >= MARGEN_SUPERIOR) return { izquierda: horizontal(hueco.izquierda), arriba: encima, desplazar: 0 };
+	} else if (fila.abajo - fila.arriba > alto - MARGEN_SUPERIOR - SEPARACION && (filas[filas.length - 1] ?? fila).arriba >= MARGEN_SUPERIOR && (filas[filas.length - 1] ?? fila).abajo <= alto - SEPARACION) {
+		// Las filas, más altas que la ventana pero con el hito a la vista: un hueco vertical entre ellas (o tras la última que quepa) donde el bloque no solape ninguna...
+		const x = horizontal(hueco.izquierda);
+		const propio = { izquierda: x, derecha: x + bloque.ancho };
+		const libre = (arriba: number) => arriba >= MARGEN_SUPERIOR && arriba + bloque.alto <= alto - SEPARACION
+			&& !filas.some(f => f.izquierda < propio.derecha && propio.izquierda < f.derecha && f.arriba < arriba + bloque.alto && arriba < f.abajo);
+		const arriba = [MARGEN_SUPERIOR, ...filas.flatMap(f => [f.abajo + SEPARACION, f.arriba - SEPARACION - bloque.alto])].sort((p, q) => p - q).find(libre);
+		if (arriba !== undefined) return { izquierda: x, arriba, desplazar: 0 };
+		// ...si no, en la penumbra lateral, que no toca la evidencia...
+		if (cabeDerecha || cabeIzquierda) return lateral(MARGEN_SUPERIOR);
 	}
-	// La fila arriba, a la vista, y el bloque justo debajo.
+	// ...y en último caso se desplaza la página: el hito y las filas que quepan con él arriba, y el bloque debajo.
+	const principal = filas[filas.length - 1] ?? fila;
+	const sitio = alto - MARGEN_SUPERIOR - 2 * SEPARACION - bloque.alto;
+	const grupo = filas.filter(f => f.arriba >= principal.abajo - sitio && f.abajo <= principal.abajo);
+	const cima = grupo.length > 0 && principal.abajo - principal.arriba <= sitio ? Math.min(...grupo.map(f => f.arriba)) : principal.arriba;
 	return {
 		izquierda: horizontal(hueco.izquierda),
-		arriba: Math.min(MARGEN_SUPERIOR + (fila.abajo - fila.arriba) + SEPARACION, Math.max(MARGEN_SUPERIOR, alto - bloque.alto - SEPARACION)),
-		desplazar: fila.arriba - MARGEN_SUPERIOR,
+		arriba: Math.min(MARGEN_SUPERIOR + (principal.abajo - cima) + SEPARACION, Math.max(MARGEN_SUPERIOR, alto - bloque.alto - SEPARACION)),
+		desplazar: cima - MARGEN_SUPERIOR,
 	};
 }

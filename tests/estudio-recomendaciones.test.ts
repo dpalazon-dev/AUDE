@@ -985,3 +985,32 @@ test('el registro: «preparar-hito» se ancla a un plan, trae sus filas, y los r
   assert.throws(() => parseRecomendacion({ ...r, ancla: { tipo: 'unidad', id: r.ancla.id } }), /does not match the recommendation type/);
   assert.throws(() => parseRecomendacion({ ...r, filas: 'x' }), /filas must be an array/);
 });
+
+test('tras «Hablarlo» con una conversación sobre el hito en las últimas cuatro semanas, no vuelve a ofrecerlo', async t => {
+  const f = await fixture(t);
+  await planConFechas(f, 'Plan', ['tema:Vectores', `hito:Parcial@${fechaEn(5)}`]);
+  const r = (await hito(f))!;
+  await f.hablarlo('chat-hito', r.id);
+  f.avanzar(2 * HORA);
+  assert.equal(await hito(f), null, 'la misma evidencia no la reabre');
+  assert.equal(f.registro().filter(x => x.tipo === 'preparar-hito').length, 1);
+});
+
+test('el silencio tras descartar se levanta con un intento calificado nuevo en la unidad de un elemento débil citado, y no con uno ajeno', async t => {
+  const f = await fixture(t);
+  const p = await planConFechas(f, 'Plan', ['tema:Primero', 'tema:Vectores', 'tema:Matrices', 'tema:Ajeno', `hito:Parcial@${fechaEn(8)}`]);
+  await trabajar(f, p, 'Primero', [{ fidelidad: 3 }]);
+  const matrices = await trabajar(f, p, 'Matrices', [{ fidelidad: 1 }]);
+  const ajena = await trabajar(f, p, 'Ajeno', [{ fidelidad: 3 }]);
+  const r = (await hito(f))!;
+  assert.deepEqual(filasDe(r), [p.ids['Vectores'], p.ids['Matrices']]);
+  await f.call('descartar-recomendacion', { id: r.id });
+  f.avanzar(2 * HORA);
+  assert.equal(await hito(f), null);
+  await sembrar(f, ajena.id, [{ fidelidad: 3, haceDias: 0 }]);
+  assert.equal(await hito(f), null, 'un intento en una unidad no citada no cambia la evidencia');
+  await sembrar(f, matrices.id, [{ fidelidad: 1, haceDias: 0 }]);
+  const vuelve = (await hito(f))!;
+  assert.notEqual(vuelve.id, r.id);
+  assert.equal(vuelve.elementoId, p.ids['Parcial']);
+});
