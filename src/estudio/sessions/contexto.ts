@@ -167,6 +167,23 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
         details: { tipo: 'recomendacion', titulo: `Cambiar de enfoque en «${u.titulo}»`, lineas: [r.motivo.visto, r.motivo.recomendado], unidadId: u.id },
       };
     }
+    if (sobre.tipo === 'hito') {
+      const { plan, hito } = sobre;
+      const hasta = plan.elementos.slice(0, plan.elementos.findIndex(e => e.id === hito.id) + 1).filter(e => !e.hecho);
+      const content = [
+        `[Study context] — the learner opened this conversation from a tutor recommendation to prepare an upcoming milestone of his plan «${plan.goal}».`,
+        `Milestone: ${hito.titulo}${hito.fecha ? ` (${hito.fecha})` : ''}`,
+        ...visto,
+        'Pending elements of the plan up to the milestone, in order:',
+        ...hasta.slice(0, PLAN_ITEMS).map(e => `- ${e.tipo}: ${e.titulo}`),
+        '',
+        'He wants to talk through how to get ready for this milestone, not to be told what to study next. Ask him first how prepared he feels and what he thinks the milestone will ask of him; then help him see what he already has, what is missing and how to spread the time he has left. Any change to the plan is his to make: you may suggest one, but do not apply it.',
+      ].join('\n');
+      return {
+        content, areaId: plan.areaId,
+        details: { tipo: 'recomendacion', titulo: `Preparar «${hito.titulo}»`, lineas: [r.motivo.visto, r.motivo.recomendado], unidadId: null },
+      };
+    }
     const { plan, tarea } = sobre;
     const content = [
       `[Study context] — the learner opened this conversation from a tutor recommendation about how to approach a task of his plan «${plan.goal}».`,

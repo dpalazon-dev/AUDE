@@ -3,8 +3,8 @@ import { StudyError } from '../study/types.ts';
 
 /** El registro de dominio de una Recomendación del tutor: la verdad de la que se proyecta lo que se ve. Se guarda uno
  * por recomendación, también tras cerrarse, porque el tutor recuerda qué hizo con ellas. Los demás tipos del catálogo
- * (preparar un hito) añaden su tipo y, si hace falta, su tipo de ancla. */
-export const TIPOS_RECOMENDACION = ['planificar-tarea', 'cambiar-enfoque'] as const;
+ * (los futuros) añaden su tipo y, si hace falta, su tipo de ancla. */
+export const TIPOS_RECOMENDACION = ['planificar-tarea', 'cambiar-enfoque', 'preparar-hito'] as const;
 export type TipoRecomendacion = typeof TIPOS_RECOMENDACION[number];
 
 export const ESTADOS_RECOMENDACION = ['vigente', 'aceptada', 'descartada', 'caducada'] as const;
@@ -14,12 +14,12 @@ export type EstadoRecomendacion = typeof ESTADOS_RECOMENDACION[number];
 export const CAUSAS_DE_CADUCIDAD = ['disparador', 'tiempo', 'espacio', 'ajuste'] as const;
 export type CausaDeCaducidad = typeof CAUSAS_DE_CADUCIDAD[number];
 
-/** El objeto al que se ancla: el plan («Planificar una tarea») o la unidad («Cambiar de enfoque»). Ningún tipo usa un ancla global. */
+/** El objeto al que se ancla: el plan («Planificar una tarea» y «Preparar un hito») o la unidad («Cambiar de enfoque»). Ningún tipo usa un ancla global. */
 export const TIPOS_DE_ANCLA = ['plan', 'unidad'] as const;
 export interface AnclaRecomendacion { tipo: typeof TIPOS_DE_ANCLA[number]; id: string }
 
 /** El ancla que lleva cada tipo de recomendación. */
-export const ANCLA_DEL_TIPO: Record<TipoRecomendacion, AnclaRecomendacion['tipo']> = { 'planificar-tarea': 'plan', 'cambiar-enfoque': 'unidad' };
+export const ANCLA_DEL_TIPO: Record<TipoRecomendacion, AnclaRecomendacion['tipo']> = { 'planificar-tarea': 'plan', 'cambiar-enfoque': 'unidad', 'preparar-hito': 'plan' };
 
 /** Lo que el tutor dice, en dos frases: lo visto (la evidencia) y lo recomendado (cómo abordarlo, nunca qué toca). */
 export interface MotivoRecomendacion { visto: string; recomendado: string }
@@ -29,8 +29,10 @@ export interface RecomendacionTutor {
   revision: number;
   tipo: TipoRecomendacion;
   ancla: AnclaRecomendacion;
-  /** El elemento del plan sobre el que habla (la tarea, en «Planificar una tarea»); null si habla del plan o de la unidad entera. */
+  /** El elemento del plan sobre el que habla (la tarea en «Planificar una tarea», el hito en «Preparar un hito»); null si habla del plan o de la unidad entera. */
   elementoId: string | null;
+  /** Otras filas del plan que son evidencia (en «Preparar un hito», los elementos débiles antes del hito); vacío en los demás tipos. */
+  filas: string[];
   /** El espacio del ancla, para leer solo el activo. */
   areaId: string | null;
   motivo: MotivoRecomendacion;
@@ -50,6 +52,11 @@ export interface RecomendacionTutor {
 
 function invalid(message: string): never { throw new StudyError('INVALID_INPUT', message); }
 
+function ids(value: unknown, path: string): string[] {
+  if (!Array.isArray(value)) invalid(`${path} must be an array`);
+  return value.map((v, i) => id(v, `${path}[${i}]`));
+}
+
 function member<T extends string>(value: unknown, allowed: readonly T[], path: string): T {
   if (typeof value !== 'string' || !allowed.includes(value as T)) invalid(`${path} has an unsupported value`);
   return value as T;
@@ -59,7 +66,9 @@ const nullableInstant = (value: unknown, path: string) => (value === null ? null
 
 export function parseRecomendacion(value: unknown): RecomendacionTutor {
   // Los registros anteriores a `mostradaEn` no lo traen: nunca se mostraron.
-  const r = fields(value && typeof value === 'object' && !('mostradaEn' in value) ? { ...value, mostradaEn: null } : value, ['id', 'revision', 'tipo', 'ancla', 'elementoId', 'areaId', 'motivo', 'estado', 'creadaEn', 'cerradaEn', 'aplazadaEn', 'mostradaEn', 'caducidad', 'conversacionId'], 'recomendacion');
+  // Los registros anteriores a `filas` no lo traen: no tenían más evidencia que su elemento.
+  const antiguo = value && typeof value === 'object' ? { ...(!('mostradaEn' in value) ? { mostradaEn: null } : {}), ...(!('filas' in value) ? { filas: [] } : {}) } : {};
+  const r = fields(value && typeof value === 'object' ? { ...value, ...antiguo } : value, ['id', 'revision', 'tipo', 'ancla', 'elementoId', 'filas', 'areaId', 'motivo', 'estado', 'creadaEn', 'cerradaEn', 'aplazadaEn', 'mostradaEn', 'caducidad', 'conversacionId'], 'recomendacion');
   if (!Number.isSafeInteger(r.revision) || (r.revision as number) < 1) invalid('recomendacion.revision must be a positive integer');
   const ancla = fields(r.ancla, ['tipo', 'id'], 'recomendacion.ancla');
   const tipoDeAncla = member(ancla.tipo, TIPOS_DE_ANCLA, 'recomendacion.ancla.tipo');
@@ -69,6 +78,7 @@ export function parseRecomendacion(value: unknown): RecomendacionTutor {
     tipo: member(r.tipo, TIPOS_RECOMENDACION, 'recomendacion.tipo'),
     ancla: { tipo: tipoDeAncla, id: id(ancla.id, 'recomendacion.ancla.id') },
     elementoId: r.elementoId === null ? null : id(r.elementoId, 'recomendacion.elementoId'),
+    filas: ids(r.filas, 'recomendacion.filas'),
     areaId: areaRef(r.areaId, 'recomendacion.areaId'),
     motivo: {
       visto: text(motivo.visto, 1000, 'recomendacion.motivo.visto', { required: true }),

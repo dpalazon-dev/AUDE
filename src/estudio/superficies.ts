@@ -113,9 +113,9 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
   function recomendacion(recomendacionId: string): A2uiCreateSurface | null {
     const r = store.getRecomendacion(recomendacionId);
     if (!r) return null;
-    // De qué habla: la tarea (o, si ya no está, el plan).
+    // De qué habla: la tarea o el hito (o, si ya no está, el plan). Las filas destacadas: los elementos débiles y, al final, el hito o la tarea.
     const { titulo } = describirRecomendacion(store, r);
-    return recomendacionDelTutor({ id: r.id, estado: r.estado, ancla: r.ancla.id, elemento: r.elementoId ?? '', titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado });
+    return recomendacionDelTutor({ id: r.id, estado: r.estado, ancla: r.ancla.id, elementos: [...r.filas, ...(r.elementoId ? [r.elementoId] : [])], titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado });
   }
 
   return {
