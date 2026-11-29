@@ -1953,7 +1953,7 @@ ${m.texto}` : m.texto);
 														// El resultado lleva solo el id; el estado se lee del registro, igual que en la página del plan.
 														const registro = part.state === "output-available" ? registroDeHerramienta(part.type.slice("tool-".length), part.output) : undefined;
 														if (!registro) return <ToolPartRenderer key={pi} part={part} />;
-														return <SuperficieDeRegistro key={pi} componente={registro.componente} id={registro.id} fallback={<ToolPartRenderer part={part} />} />;
+														return <SuperficieDeRegistro key={pi} componente={registro.componente} id={registro.id} navegar={(planId) => router.push(`/plan/${planId}`)} fallback={<ToolPartRenderer part={part} />} />;
 													}
 													case "tool-problem": {
 														// El problema (A2UI, ticket 20): terminado, su línea «Problema · resultado» en el sitio de la llamada;

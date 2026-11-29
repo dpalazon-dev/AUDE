@@ -19,7 +19,7 @@ import type { LecturaPorDecidir } from "../components/estudio/tipos.ts";
 const nada = () => {};
 const AHORA = new Date("2026-11-14T10:00:00");
 const accionesAgenda: AccionesAgenda = { repasar: nada, paso: nada, abrirUnidad: nada, abrirConversacion: nada };
-const accionesPorDecidir = { abrirUnidad: nada, aceptarSugerencia: nada, descartarSugerencia: nada, confirmarBorrador: nada, descartarBorrador: nada };
+const accionesPorDecidir = { abrirUnidad: nada, abrirPlan: nada, aceptarSugerencia: nada, descartarSugerencia: nada, confirmarBorrador: nada, descartarBorrador: nada };
 const accionesBiblioteca = { subir: nada, incorporarRuta: nada, leer: nada, detalle: nada, vincular: nada, registrarEnBase: nada, reintentar: nada, borrar: nada };
 const VACIA: LecturaPorDecidir = { planes: [], cambios: [], sugerencias: [], borradores: [] };
 

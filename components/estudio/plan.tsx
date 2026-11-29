@@ -271,6 +271,7 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 				{propuesto && (
 					<div className="mt-6" data-testid="plan-propuesto">
 						<SuperficieDeRegistro componente="PropuestaDePlan" id={p.id} />
+						<p className="mt-1 text-sm text-muted-foreground">Puedes retocarlo antes de aceptarlo; nada cuenta hasta entonces.</p>
 					</div>
 				)}
 

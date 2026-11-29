@@ -13,7 +13,7 @@ import type { LecturaPorDecidir } from "../components/estudio/tipos.ts";
 
 const nada = () => {};
 const acciones = {
-	abrirUnidad: nada, aceptarSugerencia: nada, descartarSugerencia: nada, confirmarBorrador: nada, descartarBorrador: nada,
+	abrirUnidad: nada, abrirPlan: nada, aceptarSugerencia: nada, descartarSugerencia: nada, confirmarBorrador: nada, descartarBorrador: nada,
 };
 const VACIA: LecturaPorDecidir = { planes: [], cambios: [], sugerencias: [], borradores: [] };
 const UNA_DE_CADA: LecturaPorDecidir = {

@@ -24,6 +24,8 @@ export interface PropuestaDePlanVistaProps {
 	ocupado?: boolean;
 	/** Por qué falló la última decisión, en palabras para David. */
 	error?: string;
+	/** Navega al plan para retocarlo antes de decidir; ausente donde ya se está en el plan. */
+	abrir?: () => unknown;
 	aceptar?: () => unknown;
 	descartar?: () => unknown;
 }
@@ -58,6 +60,7 @@ export function PropuestaDePlanVista(v: PropuestaDePlanVistaProps) {
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
 				<Button size="sm" disabled={ocupado || !v.aceptar} onClick={() => void v.aceptar?.()}>{ocupado ? "Un momento…" : "Aceptar"}</Button>
 				<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" disabled={ocupado || !v.descartar} onClick={() => void v.descartar?.()}>Descartar</Button>
+				{v.abrir && <Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" onClick={() => void v.abrir?.()}>Abrir el plan</Button>}
 			</div>
 		</div>
 	);

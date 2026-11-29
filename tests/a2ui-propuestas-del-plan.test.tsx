@@ -36,7 +36,7 @@ afterEach(async () => {
 
 const ELEMENTOS = [{ tipo: "tema", titulo: "Regla de la cadena" }, { tipo: "hito", titulo: "Parcial", fecha: "2027-01-15" }] as const;
 const PLAN = { id: "plan_1", revision: 2, objetivo: "Cálculo", elementos: ELEMENTOS } as const;
-const CAMBIO = { id: "prop_1", objetivo: "Cálculo", cambios: ["Añadir la tarea «Ejercicios»"], motivo: "Práctica" } as const;
+const CAMBIO = { id: "prop_1", planId: "plan_1", objetivo: "Cálculo", cambios: ["Añadir la tarea «Ejercicios»"], motivo: "Práctica" } as const;
 const raiz = (s: A2uiCreateSurface) => s.createSurface.components[0]!;
 
 /** Un `fetch` que hace de Estudio: guarda lo que se le llama y contesta lo que diga `responder`. */
@@ -107,6 +107,16 @@ describe("plantillas", () => {
 		const vigente = raiz(cambioDelPlan({ ...CAMBIO, estado: "pendiente", caducado: null })) as Record<string, unknown>;
 		assert.ok(vigente.aplicar && vigente.descartar);
 		assert.equal(vigente.caducado, undefined);
+	});
+
+	it("pendiente lleva la función local de abrir el plan (la del cambio, con el id de su plan); resuelta no", () => {
+		const p = raiz(propuestaDePlan({ ...PLAN, estado: "pendiente" })) as Record<string, unknown>;
+		assert.deepEqual(p.abrir, { functionCall: { "@call": "abrirPlan", args: { id: "plan_1" } } });
+		const c = raiz(cambioDelPlan({ ...CAMBIO, estado: "pendiente", caducado: "x" })) as Record<string, unknown>;
+		assert.deepEqual(c.abrir, { functionCall: { "@call": "abrirPlan", args: { id: "plan_1" } } });
+		assert.equal(c.planId, "plan_1");
+		assert.equal((raiz(propuestaDePlan({ ...PLAN, estado: "aceptado" })) as Record<string, unknown>).abrir, undefined);
+		assert.equal((raiz(cambioDelPlan({ ...CAMBIO, estado: "aplicado" })) as Record<string, unknown>).abrir, undefined);
 	});
 
 	it("todas validan contra el catálogo `estudio` del renderer", () => {
@@ -195,6 +205,14 @@ describe("las acciones son funciones locales que llaman a Estudio sin abrir turn
 		assert.deepEqual(llamadas.map((l) => l.operation), ["rechazar-propuesta"]);
 	});
 
+	it("un segundo clic mientras la primera decisión está en vuelo no lanza otra", async () => {
+		const llamadas = estudioFalso(() => ({ body: { result: {} } }));
+		const m = await montarSuperficie(propuestaDePlan({ ...PLAN, estado: "pendiente" }));
+		const aceptar = m.boton(/^Aceptar$/) as HTMLElement;
+		await act(async () => { aceptar.click(); aceptar.click(); });
+		assert.deepEqual(llamadas.map((l) => l.operation), ["aceptar-plan"]);
+	});
+
 	it("si Estudio rechaza la decisión, el error se ve, la superficie se desbloquea y se puede reintentar", async () => {
 		let n = 0;
 		const llamadas = estudioFalso(() => (++n === 1 ? { status: 500, body: { error: "Esto cambió mientras tanto: vuelve a cargarlo e inténtalo de nuevo" } } : { body: { result: {} } }));
@@ -257,6 +275,19 @@ describe("el chat y la página leen lo mismo: el registro", () => {
 		assert.deepEqual(llamadas.map((l) => l.operation), ["superficie", "aplicar-propuesta"]);
 		assert.match(m.host.querySelector('[role="alert"]')?.textContent ?? "", /ya no encaja/);
 		assert.equal(m.boton(/^Aplicar$/)?.hasAttribute("disabled"), false);
+	});
+
+	it("«Abrir el plan» navega al plan sin abrir turno ni llamar a Estudio; sin `navegar` (la página del plan) no se ofrece", async () => {
+		const llamadas = estudioFalso(() => ({ body: { result: { surface: cambioDelPlan({ ...CAMBIO, estado: "pendiente" }) } } }));
+		const abiertos: string[] = [];
+		const m = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="CambioDelPlan" id="prop_1" navegar={(id) => abiertos.push(id)} /></ServerEventsProvider>);
+		await esperar(() => m.boton(/Abrir el plan/));
+		await m.pulsar(m.boton(/Abrir el plan/));
+		assert.deepEqual(abiertos, ["plan_1"]);
+		assert.deepEqual(llamadas.map((l) => l.operation), ["superficie"]);
+		const sola = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="CambioDelPlan" id="prop_1" /></ServerEventsProvider>);
+		await esperar(() => sola.boton(/^Aplicar$/));
+		assert.equal(sola.boton(/Abrir el plan/), undefined);
 	});
 
 	it("un registro que Estudio no tiene cae a la alternativa (en el chat, la traza)", async () => {
