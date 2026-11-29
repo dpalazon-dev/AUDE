@@ -48,6 +48,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
   let pendiente = false;
   let detenido = false;
   let diaEvaluado: string | null = null;
+  /** Para registrar un fallo repetido una sola vez. */
+  let ultimoFallo = '';
   let agrupar: ReturnType<typeof setTimeout> | undefined;
   let cambioDeDia: ReturnType<typeof setTimeout> | undefined;
 
@@ -84,7 +86,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     for (const r of estado.recomendaciones.filter(x => x.estado === 'vigente')) {
       const vencida = Date.parse(estado.ahora) - Date.parse(r.creadaEn) >= CADUCA_DIAS * DIA_MS;
       if (!vencida && candidatas.some(c => mismaClave(c, r))) continue;
-      guardar(r, { estado: 'caducada', cerradaEn: estado.ahora, caducidad: vencida ? 'tiempo' : 'disparador' });
+      // El tiempo manda; si no, un espacio que ya no es el activo se distingue de un disparador que dejó de cumplirse.
+      guardar(r, { estado: 'caducada', cerradaEn: estado.ahora, caducidad: vencida ? 'tiempo' : !inArea(r, deps.filter()) ? 'espacio' : 'disparador' });
       cambio = true;
     }
     const todas = store.listRecomendaciones();
@@ -107,8 +110,12 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     pendiente = false;
     diaEvaluado = dia;
     let cambio = false;
-    // Un fallo al evaluar no debe tumbar la lectura ni el proceso: el siguiente evento lo reintenta.
-    try { cambio = evaluar(); } catch { /* se reintenta */ }
+    // Un fallo al evaluar no debe tumbar la lectura ni el proceso: el siguiente evento lo reintenta. Queda en el registro del servidor.
+    try { cambio = evaluar(); ultimoFallo = ''; } catch (error) {
+      const mensaje = error instanceof Error ? error.message : String(error);
+      if (mensaje !== ultimoFallo) console.error('[estudio] No se pudieron evaluar las recomendaciones del tutor:', error);
+      ultimoFallo = mensaje;
+    }
     if (cambio) deps.avisar();
   }
 
@@ -120,12 +127,23 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     agrupar.unref?.();
   }
 
-  /** El evento de cambio de día local: un solo aviso hasta la siguiente medianoche, que vuelve a armarse. */
-  function armarCambioDeDia(): void {
-    const partes = new Intl.DateTimeFormat('en-GB', { timeZone: deps.timeZone, hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(Date.parse(now()));
+  /** Milisegundos transcurridos del día local en ese instante. */
+  function msDelDiaLocal(instante: number): number {
+    const partes = new Intl.DateTimeFormat('en-GB', { timeZone: deps.timeZone, hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(instante);
     const [h, m, s] = (['hour', 'minute', 'second'] as const).map(t => Number(partes.find(p => p.type === t)?.value ?? 0));
-    const hasta = DIA_MS - ((h! * 60 + m!) * 60 + s!) * 1000 + 1000;
-    cambioDeDia = setTimeout(() => { pedir(); armarCambioDeDia(); }, hasta);
+    return ((h! * 60 + m!) * 60 + s!) * 1000;
+  }
+
+  /** El evento de cambio de día local: un solo aviso hasta la siguiente medianoche, que vuelve a armarse. En un cambio de
+   * hora el día dura 23 o 25 horas: se corrige el instante estimado con el desfase que tenga la hora local de destino. */
+  function armarCambioDeDia(): void {
+    const ahora = Date.parse(now());
+    let medianoche = ahora + DIA_MS - msDelDiaLocal(ahora);
+    for (let i = 0; i < 2; i++) {
+      const hora = msDelDiaLocal(medianoche);
+      medianoche += hora < DIA_MS / 2 ? -hora : DIA_MS - hora;
+    }
+    cambioDeDia = setTimeout(() => { pedir(); armarCambioDeDia(); }, Math.max(medianoche - ahora, 0) + 1000);
     cambioDeDia.unref?.();
   }
 

@@ -10,8 +10,8 @@ export type TipoRecomendacion = typeof TIPOS_RECOMENDACION[number];
 export const ESTADOS_RECOMENDACION = ['vigente', 'aceptada', 'descartada', 'caducada'] as const;
 export type EstadoRecomendacion = typeof ESTADOS_RECOMENDACION[number];
 
-/** Por qué caducó: cuando su disparador dejó de cumplirse o por los siete días sin atenderla. */
-export type CausaDeCaducidad = 'disparador' | 'tiempo';
+/** Por qué caducó: su disparador dejó de cumplirse, pasaron siete días sin atenderla o se cambió de espacio activo. */
+export type CausaDeCaducidad = 'disparador' | 'tiempo' | 'espacio';
 
 /** El objeto al que se ancla. Ningún tipo usa un ancla global. */
 export interface AnclaRecomendacion { tipo: 'plan'; id: string }
@@ -70,7 +70,7 @@ export function parseRecomendacion(value: unknown): RecomendacionTutor {
     creadaEn: instant(r.creadaEn, 'recomendacion.creadaEn'),
     cerradaEn: nullableInstant(r.cerradaEn, 'recomendacion.cerradaEn'),
     aplazadaEn: nullableInstant(r.aplazadaEn, 'recomendacion.aplazadaEn'),
-    caducidad: r.caducidad === null ? null : member(r.caducidad, ['disparador', 'tiempo'] as const, 'recomendacion.caducidad'),
+    caducidad: r.caducidad === null ? null : member(r.caducidad, ['disparador', 'tiempo', 'espacio'] as const, 'recomendacion.caducidad'),
     conversacionId: r.conversacionId === null ? null : id(r.conversacionId, 'recomendacion.conversacionId'),
   };
   if ((recomendacion.estado === 'vigente') !== (recomendacion.cerradaEn === null)) invalid('recomendacion.cerradaEn is set exactly when it is no longer vigente');

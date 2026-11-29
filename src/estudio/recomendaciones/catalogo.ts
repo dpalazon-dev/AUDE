@@ -27,7 +27,7 @@ function planificarTarea(estado: ResumenDeEstado): Candidata[] {
     return [{
       tipo: 'planificar-tarea' as const, ancla: { tipo: 'plan' as const, id: plan.id }, elementoId: tarea.id, areaId: plan.areaId,
       motivo: {
-        visto: `«${tarea.titulo}» es la primera tarea pendiente de «${plan.objetivo}» y no has hablado de ella con el tutor en las últimas cuatro semanas.`,
+        visto: `«${tarea.titulo}» sigue pendiente en «${plan.objetivo}» y no tiene una conversación abierta desde aquí en las últimas cuatro semanas.`,
         recomendado: 'Te recomiendo plantearla con el tutor antes de empezar: qué pide exactamente, en qué partes dividirla y cómo comprobarás que está hecha.',
       },
     }];
