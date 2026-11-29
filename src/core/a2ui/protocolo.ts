@@ -36,6 +36,9 @@ export function surfaceOfDetails(details: unknown): A2uiCreateSurface | undefine
 	return surface && surface.version === "1.0" && typeof surface.createSurface?.surfaceId === "string" ? surface : undefined;
 }
 
+/** Tamaño máximo del `context` de una acción, serializado. */
+export const MAX_CONTEXTO_ACCION = 10_000;
+
 /** Lee el `action` de una entrada `a2ui-action`; `undefined` si no es un mensaje `action` v1.0 completo. */
 export function parseA2uiAction(raw: unknown): A2uiActionMessage | undefined {
 	if (typeof raw !== "object" || raw === null) return undefined;
@@ -44,6 +47,8 @@ export function parseA2uiAction(raw: unknown): A2uiActionMessage | undefined {
 	if (typeof a.surfaceId !== "string" || a.surfaceId.length === 0) return undefined;
 	if (typeof a.sourceComponentId !== "string" || typeof a.timestamp !== "string") return undefined;
 	if (typeof a.context !== "object" || a.context === null || Array.isArray(a.context)) return undefined;
+	// Acota lo que se guarda tal cual en el registro (la spec deja abierto el aviso GHSA: se limita antes de validar).
+	if (JSON.stringify(a.context).length > MAX_CONTEXTO_ACCION) return undefined;
 	return {
 		name: a.name,
 		surfaceId: a.surfaceId,

@@ -10,8 +10,11 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DetalleDePregunta, PreguntaVista, type PreguntaVistaProps } from "../components/a2ui/pregunta-vista.tsx";
+import { DetalleDePregunta, PreguntaVista, accionDeTecla, type PreguntaVistaProps, type TeclaDePregunta } from "../components/a2ui/pregunta-vista.tsx";
 import { Markdown } from "../components/a2ui/markdown.tsx";
+import Superficie from "../components/a2ui/superficie.tsx";
+import { accionesDePregunta, type PropsDePregunta } from "../components/a2ui/catalogo-nucleo.ts";
+import { DataContext } from "@a2ui/web_core";
 import { crearProcesador } from "../components/a2ui/procesador.ts";
 import { PreguntaApi } from "../src/core/a2ui/nucleo.api.ts";
 import { preguntaPendiente, preguntaResuelta, quizQuestionData } from "../src/core/a2ui/pregunta.ts";
@@ -153,12 +156,12 @@ describe("la plantilla compartida", () => {
 		console.error = (...a: unknown[]) => { errores.push(a); };
 		try {
 			const pendiente = crearProcesador(preguntaPendiente("call-1", INPUT)!, "call-1", noop);
-			assert.ok(pendiente.model.surfacesMap.get("call-1"), "la pendiente se carga");
+			assert.ok(pendiente!.model.surfacesMap.get("call-1"), "la pendiente se carga");
 			const qd = quizQuestionData("call-1", INPUT)!;
 			const answer = buildAnswer(qd, { values: ["$\\cos x$"] }, "quiz");
 			const resueltaMsg = preguntaResuelta("call-1", INPUT, answer)!;
 			const procesador = crearProcesador(resueltaMsg, "call-1", noop);
-			assert.ok(procesador.model.surfacesMap.get("call-1"), "la resuelta se carga");
+			assert.ok(procesador!.model.surfacesMap.get("call-1"), "la resuelta se carga");
 		} finally {
 			console.error = origError;
 		}
@@ -170,7 +173,7 @@ describe("el outboundListener", () => {
 	it("pasa la acción v1.0 tal cual, sin el catalogId del renderer", async () => {
 		const recibidas: A2uiActionMessage[] = [];
 		const p = crearProcesador(preguntaPendiente("call-1", INPUT)!, "call-1", (a) => recibidas.push(a));
-		const surface = p.model.surfacesMap.get("call-1")!;
+		const surface = p!.model.surfacesMap.get("call-1")!;
 		await surface.dispatchAction(
 			{ event: { name: "responder", userMessage: "Respondo: «x»", context: { seleccion: ["$\\cos x$"], noLoSe: false } } },
 			"root",
@@ -187,7 +190,115 @@ describe("el outboundListener", () => {
 	it("contesta con error inmediato a cualquier callAgentFunction: la UI nunca queda pendiente", async () => {
 		const p = crearProcesador(preguntaPendiente("call-1", INPUT)!, "call-1", noop);
 		const inicio = Date.now();
-		await assert.rejects(p.callAgentFunction("call-1", { call: "cualquierFuncion" } as never), /no atiende llamadas/);
+		await assert.rejects(p!.callAgentFunction("call-1", { call: "cualquierFuncion" } as never), /no atiende llamadas/);
 		assert.ok(Date.now() - inicio < 1000, "el rechazo es inmediato, no un timeout");
+	});
+});
+
+describe("una superficie guardada que no valida no tumba la conversación", () => {
+	const corrupta = { version: "1.0", createSurface: { surfaceId: "call-1", catalogId: "harnessacademico.app:nucleo/v1", components: [{ id: "root", component: "Pregunta", modo: "inexistente" }] } } as never;
+
+	it("crearProcesador devuelve undefined en vez de lanzar", () => {
+		const origError = console.error;
+		console.error = () => {};
+		try {
+			assert.equal(crearProcesador(corrupta, "call-1", noop), undefined);
+		} finally {
+			console.error = origError;
+		}
+	});
+
+	it("el anfitrión renderiza la alternativa y no lanza", () => {
+		const origError = console.error;
+		console.error = () => {};
+		try {
+			const html = renderToStaticMarkup(
+				<Superficie mensaje={corrupta} surfaceId="call-1" activa onAction={async () => true} fallback={<p>TARJETA-DE-SIEMPRE</p>} />,
+			);
+			assert.match(html, /TARJETA-DE-SIEMPRE/);
+		} finally {
+			console.error = origError;
+		}
+	});
+});
+
+describe("del clic al contexto de la acción (enviar)", () => {
+	function fakeProps(over: Partial<PropsDePregunta> = {}) {
+		const llamadas: Array<[string, unknown]> = [];
+		const props: PropsDePregunta = {
+			opciones: [{ label: "A", value: "a" }, { label: "B", value: "b" }, { label: "C", value: "c" }],
+			multiple: false,
+			seleccion: ["b"],
+			responder: () => llamadas.push(["responder", null]),
+			setSeleccion: (v) => llamadas.push(["seleccion", v]),
+			setNoLoSe: (v) => llamadas.push(["noLoSe", v]),
+			setLegible: (v) => llamadas.push(["legible", v]),
+			...over,
+		};
+		return { props, llamadas };
+	}
+
+	it("escribe selección, noLoSe y la línea legible en el modelo de datos y solo después responde", () => {
+		const { props, llamadas } = fakeProps();
+		accionesDePregunta(props, false).enviar();
+		assert.deepEqual(llamadas, [["seleccion", ["b"]], ["noLoSe", false], ["legible", "Respondo: «B»"], ["responder", null]]);
+	});
+
+	it("«No lo sé» vacía la selección; varias opciones se unen en la línea legible; enviando no repite", () => {
+		const a = fakeProps();
+		accionesDePregunta(a.props, false).enviar({ noLoSe: true });
+		assert.deepEqual(a.llamadas, [["seleccion", []], ["noLoSe", true], ["legible", "No lo sé"], ["responder", null]]);
+		const m = fakeProps({ multiple: true, seleccion: ["a", "c"] });
+		accionesDePregunta(m.props, false).enviar();
+		assert.deepEqual(m.llamadas[2], ["legible", "Respondo: «A», «C»"]);
+		const r = fakeProps();
+		accionesDePregunta(r.props, true).enviar();
+		assert.deepEqual(r.llamadas, []);
+	});
+
+	it("alternar: única sustituye, múltiple marca y desmarca", () => {
+		const u = fakeProps();
+		accionesDePregunta(u.props, false).alternar("c");
+		assert.deepEqual(u.llamadas, [["seleccion", ["c"]]]);
+		const m = fakeProps({ multiple: true, seleccion: ["a"] });
+		accionesDePregunta(m.props, false).alternar("b");
+		accionesDePregunta(m.props, false).alternar("a");
+		assert.deepEqual(m.llamadas, [["seleccion", ["a", "b"]], ["seleccion", []]]);
+	});
+
+	it("el modelo de datos de la plantilla, resuelto por el procesador real, da el contexto y el userMessage de la acción", async () => {
+		const p = crearProcesador(preguntaPendiente("call-1", INPUT)!, "call-1", noop)!;
+		const surface = p.model.surfacesMap.get("call-1")!;
+		surface.dataModel.set("/seleccion", ["$\cos x$"]);
+		surface.dataModel.set("/noLoSe", false);
+		surface.dataModel.set("/legible", "Respondo: «x»");
+		const accion = (preguntaPendiente("call-1", INPUT)!.createSurface.components[0] as Record<string, any>).responder;
+		const resuelta = await new DataContext(surface, "/").resolveAction(accion) as { event: { name: string; context: unknown; userMessage: string } };
+		assert.equal(resuelta.event.name, "responder");
+		assert.deepEqual(resuelta.event.context, { seleccion: ["$\cos x$"], noLoSe: false });
+		assert.equal(resuelta.event.userMessage, "Respondo: «x»");
+	});
+});
+
+describe("el teclado de la variante C (lógica pura)", () => {
+	const v = { opciones: [{ label: "A", value: "a" }, { label: "B", value: "b" }], seleccion: [] as string[], enviando: false };
+	const tecla = (key: string, over: Partial<TeclaDePregunta> = {}): TeclaDePregunta => ({
+		key, repeat: false, altKey: false, metaKey: false, ctrlKey: false, defaultPrevented: false, escribiendo: false, ...over,
+	});
+
+	it("1–9 eligen (solo hasta las opciones que hay), 0 es «No lo sé», Enter comprueba con selección", () => {
+		assert.deepEqual(accionDeTecla(tecla("2"), v), { tipo: "alternar", value: "b" });
+		assert.equal(accionDeTecla(tecla("3"), v), undefined, "no hay tercera opción");
+		assert.deepEqual(accionDeTecla(tecla("0"), v), { tipo: "noLoSe" });
+		assert.equal(accionDeTecla(tecla("Enter"), v), undefined, "sin selección Enter no hace nada");
+		assert.deepEqual(accionDeTecla(tecla("Enter"), { ...v, seleccion: ["a"] }), { tipo: "enviar" });
+	});
+
+	it("no roba teclas a un campo de texto, a modificadores, a un IME, a repeticiones ni tras enviar", () => {
+		for (const over of [{ escribiendo: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }, { isComposing: true }, { keyCode: 229 }, { repeat: true }, { defaultPrevented: true }]) {
+			assert.equal(accionDeTecla(tecla("1", over), v), undefined, JSON.stringify(over));
+		}
+		assert.equal(accionDeTecla(tecla("1"), { ...v, enviando: true }), undefined);
+		assert.equal(accionDeTecla(tecla("a"), v), undefined);
 	});
 });

@@ -15,11 +15,40 @@ import { SuperficieContext } from "./contexto";
 import { Markdown } from "./markdown";
 import { PreguntaVista } from "./pregunta-vista";
 
+/** Lo que `Pregunta` necesita del binder: sus propiedades ya resueltas, los setters del modelo de datos y la acción. */
+export interface PropsDePregunta {
+	opciones: { label: string; value: string }[];
+	multiple: boolean;
+	seleccion?: string[];
+	responder?: () => unknown;
+	setSeleccion: (v: string[]) => void;
+	setNoLoSe: (v: boolean) => void;
+	setLegible: (v: string) => void;
+}
+
+/** `alternar` y `enviar` de la vista. Todo pasa por el modelo de datos de la superficie: el contexto de la acción y su
+ *  `userMessage` (la línea legible de la transcripción) se resuelven desde /seleccion, /noLoSe y /legible. */
+export function accionesDePregunta(props: PropsDePregunta, enviando: boolean) {
+	const seleccion = props.seleccion ?? [];
+	return {
+		alternar(value: string) {
+			props.setSeleccion(props.multiple ? (seleccion.includes(value) ? seleccion.filter((v) => v !== value) : [...seleccion, value]) : [value]);
+		},
+		enviar(opts?: { noLoSe?: boolean }) {
+			if (!props.responder || enviando) return;
+			const noLoSe = opts?.noLoSe === true;
+			const etiquetas = props.opciones.filter((o) => seleccion.includes(o.value)).map((o) => o.label);
+			props.setSeleccion(noLoSe ? [] : seleccion);
+			props.setNoLoSe(noLoSe);
+			props.setLegible(noLoSe ? "No lo sé" : `Respondo: «${etiquetas.join("», «")}»`);
+			void props.responder();
+		},
+	};
+}
+
 const Pregunta = createComponentImplementation(PreguntaApi, ({ props }) => {
 	const { activa, enviando } = useContext(SuperficieContext);
 	const Md = useContext(MarkdownComponentContext) ?? Markdown;
-	const seleccion = (props.seleccion as string[] | undefined) ?? [];
-	const etiquetas = (valores: string[]) => props.opciones.filter((o) => valores.includes(o.value)).map((o) => o.label);
 	return createElement(PreguntaVista, {
 		etiqueta: props.etiqueta,
 		enunciado: props.enunciado,
@@ -28,23 +57,11 @@ const Pregunta = createComponentImplementation(PreguntaApi, ({ props }) => {
 		multiple: props.multiple,
 		estado: props.estado,
 		resultado: props.resultado,
-		seleccion,
+		seleccion: (props.seleccion as string[] | undefined) ?? [],
 		activa,
 		enviando,
 		Md,
-		alternar(value) {
-			props.setSeleccion(props.multiple ? (seleccion.includes(value) ? seleccion.filter((v) => v !== value) : [...seleccion, value]) : [value]);
-		},
-		enviar(opts) {
-			if (!props.responder || enviando) return;
-			const noLoSe = opts?.noLoSe === true;
-			// Todo pasa por el modelo de datos: el contexto de la acción y su `userMessage` (la línea legible de la
-			// transcripción) se resuelven desde /seleccion, /noLoSe y /legible.
-			props.setSeleccion(noLoSe ? [] : seleccion);
-			props.setNoLoSe(noLoSe);
-			props.setLegible(noLoSe ? "No lo sé" : `Respondo: «${etiquetas(seleccion).join("», «")}»`);
-			void props.responder();
-		},
+		...accionesDePregunta(props as unknown as PropsDePregunta, enviando),
 	});
 });
 

@@ -70,8 +70,37 @@ function EnLinea({ Md, md, className }: { Md: PreguntaVistaProps["Md"]; md: stri
 	);
 }
 
-/** El teclado de una pregunta pendiente y activa. Nunca roba teclas a un campo de texto, a un atajo con
- *  modificador, a un editor de método de entrada ni a lo que esté en primer plano (diálogos, menús). */
+export type TeclaDePregunta = {
+	key: string;
+	repeat: boolean;
+	altKey: boolean;
+	metaKey: boolean;
+	ctrlKey: boolean;
+	defaultPrevented: boolean;
+	isComposing?: boolean;
+	keyCode?: number;
+	/** El foco está en un campo donde las teclas son texto. */
+	escribiendo: boolean;
+};
+
+export type AccionDeTeclado = { tipo: "alternar"; value: string } | { tipo: "noLoSe" } | { tipo: "enviar" };
+
+/** Qué hace una tecla en una pregunta pendiente (lógica pura). `1`–`9` eligen, `0` es «No lo sé» y `Enter`
+ *  comprueba si hay selección. Nunca roba teclas a un campo de texto, a un atajo con modificador ni a un editor de
+ *  método de entrada, ni actúa mientras la respuesta ya salió. */
+export function accionDeTecla(
+	e: TeclaDePregunta,
+	v: Pick<PreguntaVistaProps, "opciones" | "seleccion" | "enviando">,
+): AccionDeTeclado | undefined {
+	if (e.defaultPrevented || e.repeat || e.altKey || e.metaKey || e.ctrlKey || composingQuestionKey(e) || e.escribiendo || v.enviando) return undefined;
+	const n = e.key.length === 1 ? Number(e.key) : Number.NaN;
+	if (Number.isInteger(n) && n >= 1 && n <= Math.min(9, v.opciones.length)) return { tipo: "alternar", value: v.opciones[n - 1]!.value };
+	if (e.key === "0") return { tipo: "noLoSe" };
+	if (e.key === "Enter" && v.seleccion.length > 0) return { tipo: "enviar" };
+	return undefined;
+}
+
+/** El teclado de una pregunta pendiente y activa; además respeta lo que esté en primer plano (diálogos, menús). */
 function useTeclado(
 	raiz: React.RefObject<HTMLElement | null>,
 	activo: boolean,
@@ -83,23 +112,21 @@ function useTeclado(
 	useEffect(() => {
 		if (!activo) return;
 		const onKey = (e: KeyboardEvent) => {
-			if (e.defaultPrevented || e.repeat || e.altKey || e.metaKey || e.ctrlKey || composingQuestionKey(e)) return;
 			const t = e.target as HTMLElement | null;
-			if (t?.closest("input, textarea, select, [contenteditable]")) return;
-			if (!isInteractionScopeEligible(raiz.current, controller)) return;
 			const v = vistaRef.current;
-			if (v.enviando) return;
-			const n = e.key.length === 1 ? Number(e.key) : Number.NaN;
-			if (Number.isInteger(n) && n >= 1 && n <= Math.min(9, v.opciones.length)) {
-				e.preventDefault();
-				v.alternar(v.opciones[n - 1]!.value);
-			} else if (e.key === "0") {
-				e.preventDefault();
-				v.enviar({ noLoSe: true });
-			} else if (e.key === "Enter" && v.seleccion.length > 0) {
-				e.preventDefault();
-				v.enviar();
-			}
+			const accion = accionDeTecla(
+				{
+					key: e.key, repeat: e.repeat, altKey: e.altKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey,
+					defaultPrevented: e.defaultPrevented, isComposing: e.isComposing, keyCode: e.keyCode,
+					escribiendo: !!t?.closest("input, textarea, select, [contenteditable]"),
+				},
+				v,
+			);
+			if (!accion || !isInteractionScopeEligible(raiz.current, controller)) return;
+			e.preventDefault();
+			if (accion.tipo === "alternar") v.alternar(accion.value);
+			else if (accion.tipo === "noLoSe") v.enviar({ noLoSe: true });
+			else v.enviar();
 		};
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);
