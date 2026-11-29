@@ -25,6 +25,7 @@ import { grepTool } from "./grep.ts";
 import { jobTools, type JobToolContext } from "./jobs.ts";
 import { proberGraphTools, type GraphToolContext } from "./graph.ts";
 import { activeProblemOf } from "../../core/native-messages.ts";
+import { problemaResueltaAlConcluir } from "../../core/a2ui/problema.ts";
 import type { LhMessage } from "../../core/native-messages.ts";
 import { concludeResult, invalidInputResult, problemResult } from "../tool-execute.ts";
 import { healEncodedArguments, healToolRecord } from "./heal.ts";
@@ -167,7 +168,7 @@ export const concludeInputObject = Type.Object({
 
 export type ConcludeInput = Static<typeof concludeInputObject>;
 
-export function concludeTool(gate: PracticeGate): AgentTool<typeof concludeInputObject> {
+export function concludeTool(gate: PracticeGate, ctx?: Pick<PracticeToolContext, "chatId" | "chatStore">): AgentTool<typeof concludeInputObject> {
 	return {
 		name: "conclude",
 		label: "conclude",
@@ -180,12 +181,15 @@ export function concludeTool(gate: PracticeGate): AgentTool<typeof concludeInput
 		parameters: concludeInputObject,
 		prepareArguments: (args: unknown) => healEncodedArguments(args, concludeInputObject) as never,
 		executionMode: "sequential",
-		execute: async (_toolCallId, _input) => {
+		execute: async (_toolCallId, input) => {
 			if (!gate.problemActive) {
 				return invalidInputResult("conclude", ["no active problem to conclude — pose one first"]);
 			}
 			gate.problemActive = false;
-			return concludeResult();
+			// The resolved Problema surface (ADR 0008): built here, with the shared template, from the record —
+			// the active problem and the attempts the learner delivered (each landed write-ahead before this turn).
+			const record = ctx?.chatStore.getChat(ctx.chatId);
+			return concludeResult(record ? problemaResueltaAlConcluir(record.messages, input.outcome) : undefined);
 		},
 	};
 }
@@ -207,7 +211,7 @@ export function practiceTools(ctx: PracticeToolContext, gate: PracticeGate = cre
 	// inner pass; the double heal is idempotent by construction.
 	return healToolRecord({
 		problem: problemTool(gate, ctx.graphNodes),
-		conclude: concludeTool(gate),
+		conclude: concludeTool(gate, ctx),
 		read: readTool,
 		ls: lsTool,
 		find: findTool,

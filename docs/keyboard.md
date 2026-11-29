@@ -49,7 +49,7 @@ handling; this is not a guarantee for every OS/IME or layout-specific key.
 
 - **Tab** does not use the browser's normal focus traversal. On composer-bearing
   pages it cycles the live text fields forward, wrapping to the first. In a
-  session the order is active dock fields → composer, including only fields
+  session the order is the dock's fields → composer, including only fields
   currently mounted. From elsewhere it enters the first field.
 - **Shift+Tab** cycles the model's thinking level, including while typing; it is
   not backward focus traversal. Connection dialogs can own their own Tab trap.
@@ -67,9 +67,9 @@ fallback Esc cancellation.
 ## Enter and submission
 
 - In the **chat composer**, **question answer/thinking fields**, and **practice
-  thinking field**, **Enter submits**; **Shift+Enter** inserts a newline;
+  attempt field**, **Enter submits**; **Shift+Enter** inserts a newline;
   **Mod+Enter** also submits. A question still needs an answer, and practice
-  needs nonempty thinking. Submission is disabled during compaction.
+  needs nonempty thinking or a drawing. Submission is disabled during compaction.
 - The composer's action follows its state: send text (or steer a running turn),
   Stop when busy with no sendable text, or **Next problem** when empty in the
   practice pause.
@@ -132,6 +132,24 @@ any more; while one waits, the dock shows a single status line). Only the questi
 - Old conversations: answered `explain`/`recall` calls saved before A2UI are read as resolved `Explicacion` lines (the
   saved record is never rewritten); an old unanswered one shows "sin respuesta" once the conversation moved on.
 
+## Problema in the transcript (A2UI `problem`)
+
+A practice problem is painted in the transcript, not in a dock (while one is active, the dock shows a single status
+line and the composer stays replaced). The attempt field is drawn once, at the end of the thread, and keeps its draft and
+focus while the tutor answers with hints; nothing is drawn at the call's place until the problem ends:
+
+- A text field, focused on arrival. **Enter** sends the attempt (**Ctrl/⌘+Enter** too), **Shift+Enter** is a new line,
+  **Esc** leaves the field (or cancels an active dictation first). **Enter** outside a field sends, or focuses the
+  field when it is empty. Dictated speech lands in the field. Each attempt starts a turn; the field empties when the
+  server accepts it and keeps what was typed if it does not.
+- **Dibujar** (**Mod+Shift+D**) sits in the same row: its PNG travels as an image of the attempt, alone or with text.
+- **Esc** outside the field abandons the problem (the abort dialog); so does "Descartar". The solution never shows
+  while the problem is active.
+- Ended, it folds to one line, "Problema · resuelto" (or with hints, moved on, surrendered, dismissed), that unfolds
+  to the statement and the attempts; the conclusion card (solution and verdict) stays as the transcript's trace. The
+  server saves the resolved surface in the `conclude` result's details; older conversations derive it from the
+  transcript (the saved record is never rewritten).
+
 ## Chains view
 
 - **Mod+F** focuses the chains search while the view is open, rather than the
@@ -186,5 +204,5 @@ caret does not move too; they do nothing under a dialog.
 
 The [registry](../src/core/keyboard.ts) defines defaults/persistence; the
 [window dispatcher](../components/keyboard-shortcuts.tsx) handles global actions.
-Contextual behavior lives with its surface: question/practice docks, composer,
+Contextual behavior lives with its surface: the question and problem surfaces, composer,
 menus, Find, and [chains navigation](../components/chain-navigation.ts).

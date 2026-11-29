@@ -7,13 +7,16 @@
  * Para registrar una herramienta nueva: añadir una entrada a `PROPIETARIOS`.
  */
 
-import { danglingQuestionOf, unansweredQuestionsOf, type LhMessage } from "../native-messages.ts";
+import { activeProblemOf, danglingQuestionOf, unansweredQuestionsOf, type LhMessage } from "../native-messages.ts";
+import type { ImageContent } from "@earendil-works/pi-ai";
+import type { ToolCallOccurrence } from "../answer-images.ts";
 import type { QuestionAnswerData } from "../question-core.ts";
 import { A2uiActionError, surfaceOfDetails, type A2uiActionMessage, type A2uiCreateSurface, type DetallesA2ui } from "./protocolo.ts";
 import { preguntaPendiente, preguntaSinRespuesta, resolverPreguntaDesdeAccion, type HerramientaDePregunta } from "./pregunta.ts";
 import { preguntaResueltaAntigua } from "./pregunta-antigua.ts";
 import { explicacionPendiente, explicacionSinRespuesta, resolverExplicacionDesdeAccion, type HerramientaDeExplicacion } from "./explicacion.ts";
 import { explicacionResueltaAntigua } from "./explicacion-antigua.ts";
+import { resolverIntentoDesdeAccion } from "./problema.ts";
 
 /** `details` del resultado de una respuesta que se pintó como superficie: el registro de respuesta de siempre
  *  (con `text` y `other` para las respuestas de texto libre de `ask_user_question`) más la superficie resuelta y la
@@ -64,13 +67,33 @@ export function esHerramientaDeSuperficie(tool: string): boolean {
 	return Object.hasOwn(PROPIETARIOS, tool);
 }
 
-/** Despacha un `a2ui-action` a la herramienta dueña de su superficie (`surfaceId` = id de la llamada pendiente) y
- *  devuelve la entrada `answer` que continúa como cualquier respuesta: el servidor ya la ha validado y calificado.
- *  Contra el registro guardado: sin pregunta pendiente con ese id, o sin dueña, es un error y no se escribe nada. */
-export function despacharAccionA2ui(messages: readonly LhMessage[], action: A2uiActionMessage) {
+/** Lo que el cliente añade a un `a2ui-action` fuera del mensaje `action` (que no puede llevar imágenes): los dibujos del intento
+ *  de un `Problema` y la ocurrencia exacta del problema que vio, para que el servidor rechace un intento obsoleto. */
+export interface AdjuntosDeAccion {
+	images?: ImageContent[];
+	occurrence?: ToolCallOccurrence;
+}
+
+/** Despacha un `a2ui-action` a la herramienta dueña de su superficie y devuelve la entrada que continúa como cualquier otra: el
+ *  servidor ya la ha validado y calificado. Contra el registro guardado, sin superficie de ese id es un error y no se escribe nada.
+ *  - Un `Problema` (`surfaceId` = la llamada `problem` del problema activo) entrega un intento: la entrada `thinking`.
+ *  - Una pregunta (`surfaceId` = la llamada pendiente) se responde: la entrada `answer`; no admite imágenes. */
+export function despacharAccionA2ui(messages: readonly LhMessage[], action: A2uiActionMessage, adjuntos: AdjuntosDeAccion = {}) {
+	const problema = activeProblemOf(messages as LhMessage[]);
+	if (problema && problema.toolCallId === action.surfaceId) {
+		const text = resolverIntentoDesdeAccion(action, adjuntos.images);
+		return {
+			type: "thinking" as const,
+			problemCallId: problema.toolCallId,
+			text,
+			...(adjuntos.images?.length ? { images: adjuntos.images } : {}),
+			...(adjuntos.occurrence ? { occurrence: adjuntos.occurrence } : {}),
+		};
+	}
 	const pending = danglingQuestionOf(messages as LhMessage[]);
 	if (!pending || pending.toolCallId !== action.surfaceId) throw new A2uiActionError("a2ui-action no apunta a ninguna superficie pendiente");
 	if (!Object.hasOwn(PROPIETARIOS, pending.tool)) throw new A2uiActionError(`ninguna herramienta dueña para ${pending.tool}`);
+	if (adjuntos.images?.length) throw new A2uiActionError("esta superficie no admite imágenes");
 	const answer = PROPIETARIOS[pending.tool]!.resolver(pending.toolCallId, pending.input, action);
 	return { type: "answer" as const, toolCallId: pending.toolCallId, answer };
 }

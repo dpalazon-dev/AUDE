@@ -72,8 +72,10 @@ export type ChatInput =
 	/** A2UI v1.0 (ADR 0008): the renderer's `action` message, wrapped as is. The server dispatches it to the
 	 *  tool that owns the surface (despacharAccionA2ui — it validates and grades) BEFORE composing the turn, so
 	 *  it never reaches inputAppends: the turn sees the owner's `answer`. `action.userMessage` is only the
-	 *  transcript's readable line; the model reads the server-built result. */
-	| { type: "a2ui-action"; action: A2uiActionMessage };
+	 *  transcript's readable line; the model reads the server-built result. A `Problema` attempt may carry the
+	 *  learner's drawing (`images`, with the exact `occurrence` of the problem it saw, as a thinking input does):
+	 *  the action message cannot carry bytes. */
+	| { type: "a2ui-action"; action: A2uiActionMessage; images?: ImageContent[]; occurrence?: ToolCallOccurrence };
 
 /** A wake-pipeline steer delivery — same turn composition, server-origin.
  *  Wave C (2026-09-26): the idle wake carries EVERY queued marker as its
@@ -248,7 +250,9 @@ export function parseChatInput(input: unknown): ChatInput {
 		case "a2ui-action": {
 			const action = parseA2uiAction(i.action);
 			if (!action) throw new ChatInputError("a2ui-action input requires a complete v1.0 action message");
-			return { type: "a2ui-action", action };
+			const images = parseImages(i.images);
+			const occurrence = parseOptionalOccurrence(i.occurrence, images);
+			return { type: "a2ui-action", action, ...(images ? { images } : {}), ...(occurrence ? { occurrence } : {}) };
 		}
 		default:
 			throw new ChatInputError(`unknown input type: ${String(i.type)}`);

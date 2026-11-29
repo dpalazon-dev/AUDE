@@ -207,7 +207,7 @@ export async function handleChatRequest(
 		const saved = stores.chatStore.getChat(chatId);
 		if (!saved) return Response.json({ error: "Conversación desconocida" }, { status: 404 });
 		try {
-			input = despacharAccionA2ui(saved.messages, input.action);
+			input = despacharAccionA2ui(saved.messages, input.action, { images: input.images, occurrence: input.occurrence });
 		} catch (err) {
 			if (err instanceof A2uiActionError || err instanceof ChatInputError) {
 				return Response.json({ error: err.message }, { status: 400 });

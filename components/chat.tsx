@@ -5,12 +5,11 @@ import { usePathname } from "next/navigation";
 import { useChatSession } from "@/components/session";
 import { SessionRegion } from "./session-region";
 import { SubmissionRunner, SubmissionModelEpoch, type SubmissionAttempt } from "./submission-runner";
-import type { PrepareThinkingSubmission } from "./submission-adapters";
 import { SubmittedImages } from "./submitted-images";
-import { useDibujo, type Dibujo } from "./dibujar/use-dibujo";
+import { useDibujo } from "./dibujar/use-dibujo";
 import { contenidoConDibujo } from "./dibujar/contenido";
 import type { Trazo } from "./dibujar/trazos";
-import { activeProblemOccurrenceOf, toClientQuestion, trabajoEnCurso, type BorradorDeSuperficie, type QuestionData } from "@/src/core";
+import { activeProblemOccurrenceOf, claveDeBorradorDeProblema, problemaPendiente, resolucionesDeProblemas, textoDeIntento, toClientQuestion, trabajoEnCurso, vistaDeProblema, type A2uiActionMessage, type BorradorDeSuperficie, type QuestionData } from "@/src/core";
 import { newMessageId } from "@/src/core";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
@@ -83,7 +82,6 @@ import { revealCitationSource } from "@/components/citation-source";
 import { createSideQuestionActions, SideThreadBody, SideThreadPanel, SideThreadPopover } from "@/components/side-thread";
 import { useSideThread, type SideThreadOpenArgs } from "@/components/use-side-thread";
 import { useRouter } from "next/navigation";
-import { PracticeDock } from "@/components/practice-dock";
 import { practiceProblemForCall } from "@/src/core";
 import { ThinkingCard, ProblemCard, type PracticeThinkingData } from "@/components/practice-cards";
 import { GraphContextCard, type GraphContextData } from "@/components/graph-context-card";
@@ -144,13 +142,6 @@ const MARGIN_GAP = 16;
 const MARGIN_MIN_W = 220;
 // The dock overlay's gradient band (h-24) — part of the reserved tail.
 const GRADIENT_H = 96;
-// Fold thresholds (owner, scroll round 1, tuned round 3): pixel distance
-// from the bottom — position, not velocity. Leave the bottom → the box
-// folds (visual only); reach it again → it re-opens. 96 (was 64, owner
-// round 3) tolerates a small peek upward without folding; the dead band
-// vs EXPAND_DIST absorbs trackpad drift.
-const COLLAPSE_DIST = 96;
-const EXPAND_DIST = 16;
 
 /**
  * Server-sync channel for artifact renderers: the CENTRAL jobs poll in Chat
@@ -563,6 +554,8 @@ export function Chat({
 	const activeProblemOccurrence = activeProblemOccurrenceOf(nativeMessages);
 	const activeProblemRef = useRef(activeProblem);
 	activeProblemRef.current = activeProblem;
+	// Los problemas ya terminados (A2UI, ticket 20): la resuelta del servidor o, para los antiguos, la derivada de la transcripción.
+	const problemasResueltos = useMemo(() => resolucionesDeProblemas(nativeMessages), [nativeMessages]);
 
 	const localStream = status === "submitted" || status === "streaming";
 	const busy = localStream || turnInFlight || reconciliation !== "ready";
@@ -590,20 +583,6 @@ export function Chat({
 		setTurnInFlight(true);
 		void resumeStream();
 	}, [resumeStream]);
-
-	// The practice dock's send (ONE lane, owner 2026-10-05): POSTs the
-	// thinking against the ACTIVE problem — whether it claims an answer is
-	// read from the text by the agent, not declared here. Starts a turn;
-	// the dock stays mounted (the problem is still active until the agent
-	// concludes).
-	const submitThinking = useCallback(
-		(text: string) => {
-			const problem = activeProblemRef.current;
-			if (!problem) return;
-			void send({ type: "thinking", problemCallId: problem.toolCallId, text });
-		},
-		[send],
-	);
 
 	// Todas las preguntas del tutor (`quiz`, `probe`, `ask_user_question`, `explain` y `recall`) se responden en el hilo,
 	// como superficie A2UI, con su propio plegado de la comprobación de fase teach y su razonamiento. Una superficie
@@ -677,18 +656,20 @@ export function Chat({
 		return () => { openingMountedRef.current = false; };
 	}, []);
 
-	const prepareThinking: PrepareThinkingSubmission = (capture, clear) => {
+	// El intento de un problema (una acción `intentar` de `Problema`, ONE lane, owner 2026-10-05): se entrega por `a2ui-action` contra el
+	// problema ACTIVO, con el dibujo («Dibujar») como imagen del intento y la ocurrencia exacta del problema que David ve. Si el
+	// dibujo es el mismo cuando el servidor acepta, se descarta. Empieza un turno; el problema sigue activo hasta que el tutor concluye.
+	const enviarIntento = (action: A2uiActionMessage, alAceptar?: () => void): Promise<boolean> => {
 		const occurrence = activeProblemOccurrenceOf(nativeMessages);
-		if (!activeProblem || !occurrence || busyRef.current || compacting) return;
-		let captured = "", capturedDrawing: Trazo[] | undefined;
-		void runSubmission(() => {
-			captured = capture();
+		if (!occurrence || occurrence.toolCallId !== action.surfaceId || busyRef.current || compacting) return Promise.resolve(false);
+		let capturedDrawing: Trazo[] | undefined;
+		return runSubmission(() => {
 			capturedDrawing = dibujo.tieneAhora() ? dibujo.instantanea() : undefined;
-			return contenidoConDibujo(captured, capturedDrawing ? dibujo : undefined);
+			return contenidoConDibujo(textoDeIntento(action) ?? "", capturedDrawing ? dibujo : undefined);
 		}, () => !busyRef.current && JSON.stringify(activeProblemOccurrenceOf(submissionLive.current.nativeMessages)) === JSON.stringify(occurrence), async (content, attempt) => {
 			if (!content.text.trim() && !content.images.length) throw new Error("Se necesita el texto o las imágenes del razonamiento. Your input has been kept.");
 			attempt.deliver();
-			return send({ type: "thinking", problemCallId: occurrence.toolCallId, occurrence, text: content.text, ...(content.images.length ? { images: content.images.map(image => ({ ...image })) } : {}) }, () => { clear(captured); if (capturedDrawing) dibujo.descartarSiIgual(capturedDrawing); attempt.accepted(); }, undefined, attempt.refused);
+			return send({ type: "a2ui-action", action, occurrence, ...(content.images.length ? { images: content.images.map(image => ({ ...image })) } : {}) }, () => { if (capturedDrawing) dibujo.descartarSiIgual(capturedDrawing); alAceptar?.(); attempt.accepted(); }, undefined, attempt.refused);
 		});
 	};
 	const prepareText = (supplied?: string, openingAccepted?: () => void, beforePost?: (captured: string) => boolean) => {
@@ -843,7 +824,6 @@ export function Chat({
 		return [
 			...pick('[data-testid="reading-thinking-field"] [data-file-path-input]'),
 			...pick('[data-testid="question-dock"] [data-file-path-input]'),
-			...pick('[data-testid="practice-dock"] [data-file-path-input]'),
 			...pick('[data-testid="composer"] [data-file-path-input]'),
 		];
 	}, []);
@@ -894,7 +874,7 @@ export function Chat({
 	const workingRef = useRef("");
 	// Lo que David lleva escrito en la pregunta pendiente (`Explicacion`, `Pregunta`): se guarda por llamada en el almacén
 	// de borradores de la sesión (sobrevive a navegar y volver) y alimenta al hilo lateral (`workingRef`).
-	const pendingKeyDeBorrador = pending?.key ?? null;
+	const pendingKeyDeBorrador = pending?.key ?? (activeProblem ? claveDeBorradorDeProblema(activeProblem.toolCallId) : null);
 	const guardarBorrador = useCallback((cambio: Partial<BorradorDeSuperficie>) => {
 		if (!pendingKeyDeBorrador) return;
 		const superficie = { ...questionDraft(pendingKeyDeBorrador)?.superficie, ...cambio };
@@ -1048,7 +1028,6 @@ ${m.texto}` : m.texto);
 	const retryFailedTurn = () => retryFailedResponse(send, draftRef);
 	const sendAllowed = reconciliation === "ready" && !pending && !activeProblem && !compacting && !submissionRunner.occupied;
 	const pendingTextInput = dibujo.tiene;
-	const pendingThinkingInput = dibujo.tiene;
 
 	/* THE PRACTICE PAUSE (owner round 16): between problems — practice
 	 * kind, nothing active, nothing in flight, and at least one problem
@@ -1705,8 +1684,11 @@ ${m.texto}` : m.texto);
 												return <CompactionMomentDivider key={pi} data={part.data as CompactionDividerData} />;
 											case "data-compaction-cut":
 												return <CompactionCutDivider key={pi} data={part.data as CompactionDividerData} />;
-											case "data-practice-thinking":
-												return <ThinkingCard key={pi} data={part.data as PracticeThinkingData} />;
+											case "data-practice-thinking": {
+												// Los intentos de un problema ya terminado viven dentro de su línea desplegable.
+												const intento = part.data as PracticeThinkingData;
+												return problemasResueltos.has(intento.problemCallId) ? null : <ThinkingCard key={pi} data={intento} />;
+											}
 											case "data-practice-next":
 												// The learner's move-on signal (owner round 16): a compact
 												// centered mono-caps line — chrome, the dismissal register.
@@ -1893,6 +1875,23 @@ ${m.texto}` : m.texto);
 														}
 														return null;
 													}
+													case "tool-problem": {
+														// El problema (A2UI, ticket 20): terminado, su línea «Problema · resultado» en el sitio de la llamada;
+														// activo, nada aquí: el campo de intento se pinta una sola vez, al final del hilo.
+														const vista = vistaDeProblema(part.toolCallId as string, activeProblem?.toolCallId ?? null, problemasResueltos);
+														if (vista.tipo === "activa") return null;
+														if (vista.tipo === "resuelta") return (
+															<AnfitrionDeSuperficies
+																key={pi}
+																mensaje={vista.mensaje}
+																surfaceId={part.toolCallId as string}
+																activa={false}
+																onAction={() => Promise.resolve(false)}
+																fallback={<ToolPartRenderer part={part} />}
+															/>
+														);
+														return <ToolPartRenderer key={pi} part={part} />;
+													}
 													default: {
 														// Built-in presentation stays authoritative; any other tool
 														// (including those of old conversations) gets the generic trace.
@@ -1913,6 +1912,24 @@ ${m.texto}` : m.texto);
 								</Fragment>
 							))}
 
+							{/* El problema activo (A2UI, ticket 20): el campo de intento, una sola vez, al final del hilo y con la
+							    misma clave mientras dure (el borrador y el foco sobreviven a las pistas del tutor). Al concluir,
+							    su línea resuelta queda en el sitio de la llamada. */}
+							{activeProblem && (
+								<AnfitrionDeSuperficies
+									key={`problema-${activeProblem.toolCallId}`}
+									mensaje={problemaPendiente(activeProblem.toolCallId, activeProblem.input)}
+									surfaceId={activeProblem.toolCallId}
+									activa
+									multiturno
+									dibujo={dibujo}
+									onAction={enviarIntento}
+									onDescartar={() => setAbortAsk("problem")}
+									borrador={questionDraft(claveDeBorradorDeProblema(activeProblem.toolCallId))?.superficie}
+									onBorrador={guardarBorrador}
+									fallback={<PreguntaRota input={{ question: (activeProblem.input as { statement?: unknown } | null)?.statement }} onDescartar={() => setAbortAsk("problem")} />}
+								/>
+							)}
 							{/* THE placeholder, ACTION-gated (owner, optimistic round
 							    3, 2026-10-02): spinner + shimmered Thinking… from the
 							    instant of any action that produces tokens — send,
@@ -1986,18 +2003,12 @@ ${m.texto}` : m.texto);
 				    fold) and NEVER overlaps the composer. */}
 				<DockOverlay
 					pending={pending}
-					onPrepareThinking={prepareThinking}
-					pendingThinkingInput={pendingThinkingInput}
-					dibujo={dibujo}
-					preparing={submissionRunner.occupied}
 					preparationStatus={<>
 						{preparationError && <p role="alert" className="px-4 py-2 text-sm text-destructive">{localizeFixedNotice(preparationError)}</p>}
 					</>}
 					reconciliation={reconciliation}
 					onRetrySync={() => { void reconcile(); }}
 					practice={activeProblem}
-					compactionRunning={compacting}
-					onSubmitThinking={submitThinking}
 					chatId={chatId}
 					onModelChange={recordSelectedModel}
 					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
@@ -2008,7 +2019,6 @@ ${m.texto}` : m.texto);
 					pricing={pricing}
 					onReserve={setDockReserve}
 					dictationSlot={<DictationBar dictation={dictation} />}
-					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
 					cola={<ColaMensajes cola={cola} onEditar={editarDeCola} onQuitar={(m) => setCola(c => quitar(c, m.id))} />}
 					setupCta={
@@ -2259,11 +2269,9 @@ function TranscriptElementReporter({ onElement }: { onElement: (element: HTMLEle
 
 export function DockOverlay({
 	pending,
-	onPrepareThinking, pendingThinkingInput, dibujo, preparing, preparationStatus,
+	preparationStatus,
 	reconciliation, onRetrySync,
 	practice,
-	compactionRunning,
-	onSubmitThinking,
 	turns,
 	contextTokens,
 	cliContextWindow,
@@ -2275,28 +2283,19 @@ export function DockOverlay({
 	plan,
 	onOpenPlan,
 	dictationSlot,
-	dictationCancel,
 	setupCta,
 	queuedSteers,
 	cola,
 }: {
 	pending: ReturnType<typeof pendingQuestionOf>;
-	onPrepareThinking: PrepareThinkingSubmission;
-	pendingThinkingInput: boolean;
-	dibujo?: Dibujo;
-	preparing: boolean;
 	preparationStatus: React.ReactNode;
 	reconciliation: "ready" | "syncing" | "failed";
 	onRetrySync(): void;
-	/** Compaction running for this chat (round 14) — the docks' submit
-	 *  affordance gate (the server's registry is the real one). */
-	compactionRunning: boolean;
-	/** The ACTIVE practice problem (practice sessions, 2026-10-04):
-	 *  {toolCallId, input} — dock ownership exactly like a pending
-	 *  question (the composer is replaced); null in teaching sessions. */
+	/** The ACTIVE practice problem (practice sessions, 2026-10-04): like a
+	 *  pending question it owns the band — the composer is replaced by a
+	 *  status line, and the problem (statement + attempt field) is a
+	 *  surface at the end of the thread. Null in teaching sessions. */
 	practice: { toolCallId: string; input: unknown } | null;
-	/** (commit, text) — the practice dock's two submit lanes. */
-	onSubmitThinking: (text: string) => void;
 	/** The session's usage log — the stats bar beneath the composer folds it. */
 	turns: TurnUsage[];
 	contextTokens: number | null;
@@ -2317,9 +2316,6 @@ export function DockOverlay({
 	/** The dictation strip (STT wave): rendered in the stats bar's middle
 	 *  slot — the mic button + live meter (components/dictation.tsx). */
 	dictationSlot?: React.ReactNode;
-	/** Esc in a pending question's field stops dictation (the strip is the
-	 *  stats bar's; the stop belongs to the page-owned hook, threaded down). */
-	dictationCancel?: () => void;
 	/** The queued-steer indicator's lines (composer steering, 2026-10-03):
 	 *  already filtered by visibleQueuedSteers — only undrained steers. */
 	queuedSteers: QueuedSteerLine[];
@@ -2329,47 +2325,15 @@ export function DockOverlay({
 	 *  home and /chat/new carry, above the composer while slots are unset. */
 	setupCta?: React.ReactNode;
 }) {
-	const { isAtBottom, scrollToBottom, scrollRef } = useStickToBottomContext();
-	// Render-fresh bottom state (flicker round): the arrival block below reads
-	// it DURING RENDER — the same value the after-paint effect used to read a
-	// frame too late. Assigned per render like the other refs below.
-	const atBottomRef = useRef(isAtBottom);
-	atBottomRef.current = isAtBottom;
-	// Las preguntas se responden en el hilo: el dock solo deja una línea (no se pliega por scroll). El plegado por
-	// scroll queda para el dock de práctica.
-	const [expanded, setExpanded] = useState(true);
-
-	const pendingId = pending?.key ?? null;
+	const { scrollRef } = useStickToBottomContext();
+	// Las preguntas y los problemas se responden en el hilo: el dock solo deja una línea de estado y no se pliega por scroll.
+	// El dock abierto sigue siendo una constante del morfeo de altura (`dockStateKey`, `useDockHeight`); su limpieza es del ticket 26.
+	const expanded = true;
 	const ownsDock = !!pending || !!practice;
-
-	// Una pregunta nueva deja el dock abierto (antes lo pudo plegar el scroll de una práctica), decidido durante el
-	// render para que el primer pintado ya sea el definitivo.
-	const prevPendingIdRef = useRef(pendingId);
-	if (pendingId !== prevPendingIdRef.current) {
-		prevPendingIdRef.current = pendingId;
-		if (pendingId) setExpanded(true);
-	}
-
-	// ── Fold machine (position, not velocity — owner, scroll round 1) ──
-	// The dock is an overlay: folding is visual-only and scroll geometry never
-	// moves, so the thresholds can hug the bottom. Leave it → fold; reach it
-	// again → re-open. The dead band keeps trackpad drift from chattering.
-	// Con el dock de práctica colapsado el lienzo no se ve: se cierra y su atajo calla.
-	const dockColapsado = !!practice && !expanded;
-	useEffect(() => {
-		dibujo?.suspender(dockColapsado);
-		return () => dibujo?.suspender(false);
-	}, [dibujo?.suspender, dockColapsado]);
-	const expandedRef = useRef(expanded);
-	expandedRef.current = expanded;
-	// Dock ownership (the fold machine, the reserve immunity, the arrival
-	// states): a pending question OR an active practice problem — either
-	// replaces the composer and owns the band.
+	// Dock ownership (the reserve immunity, the arrival states): a pending question OR an active practice problem —
+	// either replaces the composer and owns the band.
 	const pendingRef = useRef(ownsDock);
 	pendingRef.current = ownsDock;
-	// Solo el dock de práctica se pliega por scroll: la pregunta pendiente vive en el hilo.
-	const foldsRef = useRef(false);
-	foldsRef.current = !!practice && !pending;
 
 	const blockRef = useRef<HTMLDivElement>(null);
 	const viewportRef = useRef<HTMLDivElement>(null);
@@ -2392,17 +2356,6 @@ export function DockOverlay({
 	// decision popped late).
 	const [flankW, setFlankW] = useState(0);
 	const flankWRef = useRef(0);
-	// Part A of the same round (the resize mute): any block size change
-	// stamps this — the fold machine ignores scroll events for a beat after,
-	// because a resize/rewrap re-clamps scrollTop and emits PHANTOM scroll
-	// events mid-transient (the box flickered to the bar and back).
-	// Width changes stamp HERE (column resizes); height growth stamps at
-	// the OFFER (see offer below) — the spacer growing is the phantom-scroll
-	// source, not the field stretching. SHRINKS never stamp anywhere: the
-	// fold's own morph shrinks the block and gives back the reserve, and
-	// stamping that self-mutes the at-bottom re-expand — the box got stuck
-	// collapsed (resize round).
-	const geometryAtRef = useRef(0);
 	useIsoLayoutEffect(() => {
 		const block = blockRef.current;
 		if (!block) return;
@@ -2411,7 +2364,6 @@ export function DockOverlay({
 			if (Math.abs(next - flankWRef.current) > 1) {
 				flankWRef.current = next;
 				setFlankW(next);
-				geometryAtRef.current = Date.now();
 			}
 		};
 		measure();
@@ -2427,9 +2379,6 @@ export function DockOverlay({
 	const offer = useCallback((blockH: number) => {
 		const next = blockH + GRADIENT_H;
 		if (next <= reserveRef.current + 0.5 && pendingRef.current) return;
-		// Stamp growth at the source, including child-only field resizes, so
-		// stick-to-bottom's catch-up is not mistaken for the learner leaving.
-		if (shouldStampGeometryMute(next, reserveRef.current, pendingRef.current)) geometryAtRef.current = Date.now();
 		reserveRef.current = next;
 		onReserve(next);
 	}, [onReserve]);
@@ -2454,29 +2403,6 @@ export function DockOverlay({
 		onLayout: retargetOpening,
 	});
 
-	// GROWTH MUTE (owner round, 2026-10-05 — the generation churn): during a
-	// live turn the transcript content grows and stick-to-bottom chases it;
-	// the transient distance-from-bottom used to read as the learner
-	// leaving, folding the dock open↔bar ("disappear and appear again").
-	// A ResizeObserver on the scroller's content stamps the SAME mute the
-	// dock's own resizes use — growth frames can never fold. Shrinks stamp
-	// nothing (the fold's own morph shrinks the reserve; muting that would
-	// self-mute the at-bottom re-expand).
-	const growthAtRef = useRef(0);
-	useEffect(() => {
-		const el = scrollRef.current;
-		const content = el?.firstElementChild as HTMLElement | null | undefined;
-		if (!el || !content) return;
-		let prevH = content.getBoundingClientRect().height;
-		const ro = new ResizeObserver(() => {
-			const h = content.getBoundingClientRect().height;
-			if (h > prevH + 0.5) growthAtRef.current = Date.now();
-			prevH = Math.max(prevH, h);
-		});
-		ro.observe(content);
-		return () => ro.disconnect();
-	}, [scrollRef]);
-
 	// Wheel over the dock must still scroll the transcript (owner, scroll
 	// round 2): the overlay is a SIBLING of the scroller, so the browser's
 	// native scroll chaining stops at the overlay (the old in-flow dock
@@ -2493,57 +2419,6 @@ export function DockOverlay({
 		return () => root.removeEventListener("wheel", onWheel);
 	}, [scrollRef]);
 
-	// Explicit expand (bar click): the smooth scroll to the bottom takes
-	// hundreds of ms, during which the position is still legitimately inside
-	// the collapse zone — the machine would instantly re-collapse the dock
-	// (open → snap shut → reopen at the bottom, the flicker). Suppress the
-	// collapse branch until the reveal scroll settles or is interrupted.
-	// (Flicker round, 2026-09-26: extracted — the probe arrival at the
-	// bottom is the SAME motion class and needs the same cover; the owner's
-	// phrasing: the arrival's open and its scroll-to-bottom "should be the
-	// same kind of motion".)
-	const expandIntentRef = useRef(false);
-	const intentTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-	const suppressFoldDuringReveal = () => {
-		expandIntentRef.current = true;
-		clearTimeout(intentTimerRef.current);
-		intentTimerRef.current = setTimeout(() => {
-			expandIntentRef.current = false;
-		}, 2000);
-		return Promise.resolve(scrollToBottom()).finally(() => {
-			clearTimeout(intentTimerRef.current);
-			expandIntentRef.current = false;
-		});
-	};
-	useEffect(() => {
-		const el = scrollRef.current;
-		if (!el) return;
-		const onScroll = () => {
-			if (!foldsRef.current) return;
-			// Resize mute (owner, resize round): a geometry change re-clamps
-			// scrollTop and the browser emits the clamp as a scroll event —
-			// reading the transient position folded the box to the bar for a
-			// flicker. Real scrolling resumes after the brief mute window.
-			if (Date.now() - geometryAtRef.current < 400) return;
-			// Growth mute (owner round, 2026-10-05): the transcript growing
-			// under a live turn is not the learner leaving.
-			if (Date.now() - growthAtRef.current < 400) return;
-			const d = el.scrollHeight - el.clientHeight - el.scrollTop;
-			if (expandedRef.current) {
-				// INTENT-GATED FOLD (owner ruling, 2026-10-05): distance alone
-				// folded on stick-to-bottom's catch-up transients; a real fold
-				// needs the distance AND stick-to-bottom agreeing the learner
-				// left the bottom.
-				if (d > COLLAPSE_DIST && !expandIntentRef.current && !atBottomRef.current) setExpanded(false);
-			} else if (d < EXPAND_DIST) {
-				setExpanded(true);
-				void scrollToBottom();
-			}
-		};
-		el.addEventListener("scroll", onScroll, { passive: true });
-		return () => el.removeEventListener("scroll", onScroll);
-	}, [scrollRef, scrollToBottom]);
-
 	// The settled block height (gradient excluded), offered to the spacer.
 	// Only ever called with NATURAL heights — never the animated mid-morph
 	// value (the iso effect's getAnimations guard wraps every call).
@@ -2559,18 +2434,6 @@ export function DockOverlay({
 	// Height morph: animate the shell from its previous height to its new one
 	// whenever the variant (chat ↔ question ↔ collapsed bar) changes. Typing
 	// growth keeps the same stateKey and is NOT animated.
-	// The fold's CONTENT fade (owner round, 2026-10-05): the shell height
-	// morphs, but the bar↔form content used to hard-swap. A WAAPI fade/rise
-	// on the toggle — no remount, so the question form's state survives.
-	const prevExpandedForFadeRef = useRef(expanded);
-	useIsoLayoutEffect(() => {
-		if (prevExpandedForFadeRef.current === expanded) return;
-		prevExpandedForFadeRef.current = expanded;
-		contentRef.current?.animate(
-			[{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }],
-			{ duration: 160, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
-		);
-	}, [expanded]);
 	// The height-morph key (components/dock-state-key.ts): the expanded
 	// term (the fold) belongs to EVERY docked variant — question AND
 	// practice (owner fix, 2026-10-06). Typing growth keeps the key and
@@ -2608,25 +2471,8 @@ export function DockOverlay({
 							key={mode}
 							className={mode === initialModeRef.current ? "flow-root" : "flow-root dock-variant"}
 						>
-							{pending ? (
-								<p role="status" className="px-5 py-3 text-sm text-muted-foreground">Responde a la pregunta de arriba para seguir.</p>
-							) : practice ? (
-								<PracticeDock
-									problemCallId={practice.toolCallId}
-									input={practice.input as { statement: string }}
-									expanded={expanded}
-									onExpand={() => {
-										setExpanded(true);
-										void suppressFoldDuringReveal();
-									}}
-									onSubmit={onSubmitThinking}
-									onPrepareSubmission={onPrepareThinking}
-									hasPendingInput={pendingThinkingInput}
-									preparing={preparing}
-									onEscape={dictationCancel}
-									compactionRunning={compactionRunning}
-									dibujo={dibujo}
-								/>
+							{pending || practice ? (
+								<p role="status" className="px-5 py-3 text-sm text-muted-foreground">{pending ? "Responde a la pregunta de arriba para seguir." : "Trabaja el problema de arriba para seguir."}</p>
 							) : (
 								composer
 							)}

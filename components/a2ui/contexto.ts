@@ -2,6 +2,7 @@
 
 import { createContext } from "react";
 import type { BorradorDeSuperficie } from "@/src/core";
+import type { Dibujo } from "@/components/dibujar/use-dibujo";
 
 /** Lo que el anfitrión de superficies da a los componentes del catálogo y ellos no pueden saber por sí solos. */
 export interface ContextoDeSuperficie {
@@ -18,6 +19,11 @@ export interface ContextoDeSuperficie {
 	borrador?: BorradorDeSuperficie;
 	/** Guarda lo que David escribe (solo la activa), para que sobreviva a navegar y para el hilo lateral. */
 	guardarBorrador?: (cambio: Partial<BorradorDeSuperficie>) => void;
+	/** Cuántas acciones ha aceptado ya el servidor sin cerrar la superficie (solo las de varios turnos, como el intento de un
+	 *  problema): el campo se vacía al subir, no antes, y un envío rechazado deja lo escrito. */
+	envios: number;
+	/** El lienzo «Dibujar» de la sesión, para las superficies que adjuntan un dibujo (el intento de un problema). */
+	dibujo?: Dibujo;
 }
 
-export const SuperficieContext = createContext<ContextoDeSuperficie>({ activa: true, enviando: false, plegada: false, abrir: () => {} });
+export const SuperficieContext = createContext<ContextoDeSuperficie>({ activa: true, enviando: false, plegada: false, abrir: () => {}, envios: 0 });
