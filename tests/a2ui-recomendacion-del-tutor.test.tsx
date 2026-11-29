@@ -7,6 +7,7 @@
  * la caja de la evidencia se simula con lo que el navegador daría (`getBoundingClientRect`, `matchMedia`).
  */
 
+import { colocarTutor } from "../components/a2ui/colocar-tutor.ts";
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -234,6 +235,31 @@ describe("lo que cambia con el diálogo abierto", () => {
 		ventana.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) { return this.hasAttribute("data-evidencia-del-tutor") ? { ...CAJA, bottom: 520, height: 320 } : SIN_CAJA; };
 		await act(async () => { observadores.forEach((f) => f()); });
 		assert.equal(alto(), 320 + 24);
+	});
+
+	it("coloca el bloque con su altura medida: si es más alto que la estimada, se recoloca y no solapa la evidencia", async (t) => {
+		const medidas = window as unknown as { innerWidth?: number; innerHeight?: number };
+		const previas = [medidas.innerWidth, medidas.innerHeight];
+		medidas.innerWidth = 1280;
+		medidas.innerHeight = 900;
+		t.after(() => { [medidas.innerWidth, medidas.innerHeight] = previas; });
+		await montar();
+		const marco = () => document.querySelector<HTMLElement>("[data-testid=recomendacion-del-tutor]")!;
+		const arriba = () => Number(marco().style.top.replace("px", ""));
+		const estimada = arriba();
+		const ALTO = 400, ANCHO = 900;
+		const evidencia = { izquierda: CAJA.left, arriba: CAJA.top, derecha: CAJA.right, abajo: CAJA.bottom };
+		ventana.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+			if (this.hasAttribute("data-evidencia-del-tutor")) return CAJA;
+			return this.getAttribute("data-testid") === "recomendacion-del-tutor" ? { ...SIN_CAJA, width: ANCHO, height: ALTO, right: ANCHO, bottom: ALTO } : SIN_CAJA;
+		};
+		await act(async () => { observadores.forEach((f) => f()); });
+		const esperada = colocarTutor({ ancho: window.innerWidth, alto: window.innerHeight, hueco: evidencia, fila: evidencia, bloque: { ancho: ANCHO, alto: ALTO } });
+		assert.equal(arriba(), esperada.arriba);
+		assert.notEqual(arriba(), estimada, "la posición ya no es la de la estimación");
+		const bloque = { izquierda: esperada.izquierda, arriba: esperada.arriba, derecha: esperada.izquierda + ANCHO, abajo: esperada.arriba + ALTO };
+		const solapa = bloque.izquierda < evidencia.derecha && evidencia.izquierda < bloque.derecha && bloque.arriba < evidencia.abajo && evidencia.arriba < bloque.abajo;
+		assert.equal(solapa, false);
 	});
 
 	it("si se activa el movimiento reducido a mitad de la secuencia, termina en el acto", async () => {

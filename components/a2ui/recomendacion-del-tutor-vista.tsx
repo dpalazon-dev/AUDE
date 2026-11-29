@@ -18,7 +18,7 @@
  * catálogo conecta las funciones; quien la monta decide cuándo (una sola entrada por recomendación).
  */
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { HostDialog } from "@/components/host-dialog";
 import { Button } from "@/components/ui/button";
 import { colocarTutor, MARGEN_DEL_HUECO, SEPARACION, type Caja } from "./colocar-tutor";
@@ -84,7 +84,8 @@ function tamanoDelBloque({ ancho, alto }: Medida) {
 }
 
 // Sin fila recomendada, la evidencia entera hace de fila: si no está a la vista, se desplaza la página hasta traer su principio arriba.
-const colocacionDe = (m: Medida) => m.bruto ? colocarTutor({ ancho: m.ancho, alto: m.alto, hueco: m.bruto, fila: m.fila ?? m.bruto, bloque: tamanoDelBloque(m) }) : null;
+/** Con el tamaño medido del bloque cuando ya lo hay; la estimación solo vale para la primera posición. */
+const colocacionDe = (m: Medida, medido: { ancho: number; alto: number } | null) => m.bruto ? colocarTutor({ ancho: m.ancho, alto: m.alto, hueco: m.bruto, fila: m.fila ?? m.bruto, bloque: medido ?? tamanoDelBloque(m) }) : null;
 
 /** Desplaza la página (su contenedor con scroll, o la ventana) `dy` píxeles. */
 function desplazarPagina(desde: Element, dy: number) {
@@ -95,8 +96,8 @@ function desplazarPagina(desde: Element, dy: number) {
 	window.scrollBy(0, dy);
 }
 
-function posicionDelTutor(m: Medida): CSSProperties {
-	const c = colocacionDe(m);
+function posicionDelTutor(m: Medida, medido: { ancho: number; alto: number } | null): CSSProperties {
+	const c = colocacionDe(m, medido);
 	if (!c) return { left: SEPARACION, bottom: SEPARACION, maxWidth: `calc(100vw - ${2 * SEPARACION}px)` };
 	return { left: c.izquierda, top: c.arriba, maxWidth: `calc(100vw - ${c.izquierda + SEPARACION}px)` };
 }
@@ -120,6 +121,22 @@ function Spotlight({ ancla, elemento: elementoDelPlan, visto, recomendado, ocupa
 	// 0: escribe el primer mensaje · 1: primero + escribe · 2: los dos · 3: con las píldoras.
 	const [paso, setPaso] = useState<0 | 1 | 2 | 3>(sinMovimiento ? 3 : 0);
 	const [medida, setMedida] = useState(() => medir(evidencia, elemento));
+	// El tamaño real del bloque (personaje, mensajes y píldoras): crece con la secuencia y nunca se encoge, para que no se mueva de un lado a otro.
+	const [bloque, setBloque] = useState<{ ancho: number; alto: number } | null>(null);
+	const observadorDelBloque = useRef<ResizeObserver | null>(null);
+	const marcoRef = useCallback((nodo: HTMLElement | null) => {
+		observadorDelBloque.current?.disconnect();
+		observadorDelBloque.current = null;
+		if (!nodo) return;
+		const medirBloque = () => {
+			const caja = nodo.getBoundingClientRect();
+			if (caja.width <= 0 || caja.height <= 0) return;
+			setBloque((previo) => previo && previo.ancho >= caja.width && previo.alto >= caja.height ? previo : { ancho: Math.max(previo?.ancho ?? 0, caja.width), alto: Math.max(previo?.alto ?? 0, caja.height) });
+		};
+		medirBloque();
+		observadorDelBloque.current = new ResizeObserver(medirBloque);
+		observadorDelBloque.current.observe(nodo);
+	}, []);
 	const bocadilloRef = useRef<HTMLDivElement>(null);
 	const principalRef = useRef<HTMLButtonElement>(null);
 	// Con las píldoras ya a la vista, el foco inicial es la principal; si no, el bocadillo (y luego la principal).
@@ -132,14 +149,14 @@ function Spotlight({ ancla, elemento: elementoDelPlan, visto, recomendado, ocupa
 		const observador = new ResizeObserver(alRedimensionar);
 		document.querySelectorAll(evidencia).forEach((e) => observador.observe(e));
 		// La fila recomendada y el bloque a la vez: si hace falta, se desplaza la página y se vuelve a medir.
-		const dy = enLinea ? 0 : colocacionDe(medir(evidencia, elemento))?.desplazar ?? 0;
+		const dy = enLinea ? 0 : colocacionDe(medir(evidencia, elemento), bloque)?.desplazar ?? 0;
 		if (dy) {
 			const fila = elemento ? document.querySelector(`[data-elemento-id="${elemento}"]`) : null;
 			desplazarPagina(fila ?? document.querySelector(evidencia) ?? document.body, dy);
 			setMedida(medir(evidencia, elemento));
 		}
 		return () => { window.removeEventListener("resize", alRedimensionar); observador.disconnect(); };
-	}, [evidencia, elemento, enLinea]);
+	}, [evidencia, elemento, enLinea, bloque]);
 
 	// Si se activa el movimiento reducido con el diálogo abierto, la secuencia termina en el acto.
 	useEffect(() => {
@@ -179,7 +196,7 @@ function Spotlight({ ancla, elemento: elementoDelPlan, visto, recomendado, ocupa
 			initialFocusRef={focoInicial}
 			aria-label="Recomendación del tutor"
 			aria-describedby={idDescripcion}
-			frame={<div data-testid="recomendacion-del-tutor" className="fixed flex items-start gap-3" style={{ ...posicionDelTutor(medida), fontSize: "clamp(0.875rem, 0.6rem + 0.7vw, 1.0625rem)" }} />}
+			frame={<div ref={marcoRef} data-testid="recomendacion-del-tutor" className="fixed flex items-start gap-3" style={{ ...posicionDelTutor(medida, bloque), fontSize: "clamp(0.875rem, 0.6rem + 0.7vw, 1.0625rem)" }} />}
 			backdropProps={{ className: "fixed inset-0", "data-testid": "penumbra-del-tutor" }}
 		>
 			{/* El texto completo, una sola vez, para el lector de pantalla (descripción del diálogo). */}
