@@ -27,7 +27,8 @@ import {
 } from "@earendil-works/pi-ai";
 import { createTeacherAgent } from "../src/agent/teacher-agent.ts";
 import { createTeacherTools } from "../src/agent/tools.ts";
-import { handleChatInput, handleChatRequest } from "../src/server/chat-handler.ts";
+import { handleChatInput, handleChatRequest as handleChatRequestHttp } from "../src/server/chat-handler.ts";
+import { handleChatRequest } from "./entrada-interna.ts";
 import { effectiveSettings } from "../src/server/stores.ts";
 import { isTurnRunning } from "../src/server/turn-liveness.ts";
 import { deliverJobResult, registerLiveAgent, setTurnRunner, steerLiveChat, unregisterLiveAgent } from "../src/server/jobs.ts";
@@ -357,6 +358,21 @@ describe("teacher chat flow (scripted model)", () => {
 	it("rejects unknown chats", async () => {
 		const res = await handleChatRequest(post("chat_nonexistent", { type: "text", text: "hi" }));
 		assert.equal(res.status, 404);
+	});
+
+	it("refuses the internal `answer` and `thinking` inputs over HTTP, and writes nothing", async () => {
+		const chat = createConfiguredChat("Test: internal inputs over HTTP");
+		createdChats.push(chat.id);
+		const before = chatStore.getChat(chat.id)!.messages;
+		for (const input of [
+			{ type: "answer", toolCallId: "call-1", answer: { correct: true } },
+			{ type: "thinking", problemCallId: "call-p1", text: "mi intento" },
+		]) {
+			const res = await handleChatRequestHttp(post(chat.id, input), agentFactory(scriptedTeacher(defaultLesson).engine));
+			assert.equal(res.status, 400, `${input.type} no entra por HTTP`);
+			assert.equal(isTurnRunning(chat.id), false);
+		}
+		assert.deepEqual(chatStore.getChat(chat.id)!.messages, before);
 	});
 
 	it("refuses malformed inputs with a clean 400 — no liveness effects, no lockout", async () => {

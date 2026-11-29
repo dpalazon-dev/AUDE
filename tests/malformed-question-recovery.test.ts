@@ -18,7 +18,7 @@ fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 after(() => fs.rmSync(scratch, { recursive: true, force: true }));
 
 const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
-const { handleChatRequest } = await import("../src/server/chat-handler.ts");
+const { handleChatRequest } = await import("./entrada-interna.ts");
 const { runningTurn } = await import("../src/server/turn-runs.ts");
 const { chatStore } = await import("../src/store/chats.ts");
 const { SessionModel } = await import("../components/session-core.ts");

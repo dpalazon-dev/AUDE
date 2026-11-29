@@ -22,7 +22,7 @@ process.env.PATH = `${bin}${path.delimiter}${previousPath ?? ""}`;
 after(() => { process.env.PATH = previousPath; fs.rmSync(scratch, { recursive: true, force: true }); });
 const { chatStore } = await import("../src/store/chats.ts");
 const { writeSettings } = await import("../src/store/settings.ts");
-const { handleChatRequest } = await import("../src/server/chat-handler.ts");
+const { handleChatRequest } = await import("./entrada-interna.ts");
 const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
 const { runningTurn } = await import("../src/server/turn-runs.ts");
 const { catalogContextLimits } = await import("../src/server/model-catalog.ts");

@@ -279,7 +279,7 @@ function SteerDeTrabajo({ message, ultimoTurno }: { message: LhViewMessage; ulti
  * the canonical transcript after every turn.
  *
  * The bottom blob is ONE persistent shell whose contents swap (chat composer ↔
- * question dock ↔ collapsed bar). The shell is sticky INSIDE the scroller —
+ * status line while a question or problem is pending). The shell is sticky INSIDE the scroller —
  * never overlapping the transcript at rest, never covering the scrollbar —
  * and DockOverlay animates its height on variant changes.
  */
@@ -849,11 +849,11 @@ export function Chat({
 	// the current text (the page owns the separator, dictate-flush style);
 	// interims ghost in the stats bar's middle slot next to the meter.
 	// TAB CYCLES THE CHAT'S FIELDS (owner, keyboard round 2026-10-06):
-	// reading-thinking → the active dock's field → the composer, in
+	// the pending surface's fields → the composer, in
 	// visual order, forward-only with wrap; Tab from anywhere else
 	// focuses the first live field (navigate IN). Gathered from live
-	// DOM at event time — the docks mount and unmount, refs would go
-	// stale. The quiz dock's rows↔thinking claim never reaches here.
+	// DOM at event time — the surfaces mount and unmount, refs would go
+	// stale.
 	const cycleChatFields = useCallback((): readonly HTMLElement[] => {
 		const pick = (sel: string) => Array.from(document.querySelectorAll<HTMLElement>(sel));
 		return [
@@ -2255,7 +2255,7 @@ ${m.texto}` : m.texto);
  * column (absolute — a sibling of the scroller, the use-stick-to-bottom
  * pattern; it replaced the old in-flow sticky dock, which died of the
  * fold-latency problem below). Contents swap between the chat composer and
- * the question dock; shell height morphs between variants (WAAPI, quick). A
+ * the status line; shell height morphs between variants (WAAPI, quick). A
  * spacer at the end of the transcript (rendered by ChatView from onReserve
  * reports) holds the dock's flow-space, so at-rest content scrolls fully
  * clear of the overlay.
@@ -2268,10 +2268,9 @@ ${m.texto}` : m.texto);
  * leaves the bottom, and the reserved tail only ever GROWS while a question
  * is open (a shrinking tail would reintroduce the clamp).
  *
- * Collapse: scroll up past COLLAPSE_DIST and the dock folds into a slim bar;
- * click it (or scroll back to the bottom) to re-expand. Since A2UI ticket 19
- * every pending question lives in the transcript, so only the practice dock
- * folds by scroll; a pending question leaves just a status line here.
+ * Since A2UI every pending question and problem lives in the transcript:
+ * the dock keeps the composer and, while one waits, a single status line; it
+ * no longer folds by scroll.
  */
 /** The layered-Esc ruling (owner, 2026-10-04): an open overlay claims Esc —
  *  closing itself — before the abort chain may open its confirm. A mermaid

@@ -21,7 +21,7 @@ function isToolUIPart(part: UIMessage["parts"][number]): boolean {
  *
  * Scan order: MESSAGES newest-first (a later turn's live question supersedes
  * an older dangling one), but PARTS forward within a message — the model's
- * FIRST unanswered question is the dock subject. Parallel question calls
+ * FIRST unanswered question is the pending subject. Parallel question calls
  * (pi executes them in one batch) are thus answered in the same order they
  * were asked, saved, and rendered as cards; a backward part scan reversed
  * that order (the live modal-realism observation).
@@ -48,7 +48,7 @@ export interface PendingQuestion extends PendingToolCall {
 	key: string;
 }
 
-/** Tools that render in the question dock and gate the composer. The
+/** Tools that render as a question surface and gate the composer. The
  * probe-phase names join their teach twins; old records keep teach names. */
 export const QUESTION_TOOLS = [
 	"quiz",
@@ -58,9 +58,9 @@ export const QUESTION_TOOLS = [
 	"recall",
 ] as const;
 
-/** The tool→kind map (the dock's own fold, named once — the dismissal
- *  path and the dock must never disagree on what a tool is). The probe
- *  names fold onto their teach kinds — the dock is kind-driven. */
+/** The tool→kind map (named once — the dismissal
+ *  path and the surface must never disagree on what a tool is). The probe
+ *  names fold onto their teach kinds — the surfaces are kind-driven. */
 export function toolQuestionKind(tool: string): "quiz" | "ask" | "explain" {
 	return tool === "quiz" || tool === "probe" ? "quiz" : tool === "explain" || tool === "recall" ? "explain" : "ask";
 }
@@ -153,7 +153,7 @@ export function findPendingToolCall(messages: UIMessage[], authority?: string | 
  * The transcript's turn-activity shimmer text: what the teacher is
  * doing RIGHT NOW. A tool part sits in `input-streaming` for its whole
  * execution (the bridge defers `tool-input-available` to
- * tool_execution_end — the invalid-input gate for the question dock), so
+ * tool_execution_end — the invalid-input gate for the question surface), so
  * keying the old “Writing a question…” shimmer on ANY streaming tool
  * part mislabeled minutes-long local greps as question-writing. The label
  * now names the actual activity; chat.tsx gates it on `!pending` and
@@ -176,7 +176,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
  *  2026-10-01): the live tool-input card carries it inline — spinner +
  *  shimmered label on the card itself, replacing the retired transcript
  *  bottom line. Question tools are excluded here: their input-streaming
- *  part renders in the dock, never a live card. */
+ *  part renders as its surface, never a live card. */
 export function toolActivityLabel(tool: string): string {
 	if ((QUESTION_TOOLS as readonly string[]).includes(tool)) return "Writing a question…";
 	return ACTIVITY_LABELS[tool] ?? "Working…";
