@@ -10,12 +10,14 @@ import { createElement, useContext } from "react";
 import { MarkdownComponentContext, createComponentImplementation } from "@a2ui/react";
 import { Catalog } from "@a2ui/web_core";
 import { NUCLEO_CATALOG_ID } from "@/src/core";
-import { ExplicacionApi, PreguntaApi, ProblemaApi } from "@/src/core/a2ui/nucleo.api";
+import { ExplicacionApi, ImagenApi, PreguntaApi, ProblemaApi, TrabajoApi } from "@/src/core/a2ui/nucleo.api";
 import { SuperficieContext } from "./contexto";
 import { Markdown } from "./markdown";
 import { ExplicacionVista } from "./explicacion-vista";
 import { PreguntaVista } from "./pregunta-vista";
 import { ProblemaVista } from "./problema-vista";
+import { TrabajoVista } from "./trabajo-vista";
+import { ImagenVista } from "./imagen-vista";
 
 /** Lo que `Pregunta` necesita del binder: sus propiedades ya resueltas, los setters del modelo de datos y la acción. */
 export interface PropsDePregunta {
@@ -167,5 +169,14 @@ const Problema = createComponentImplementation(ProblemaApi, ({ props }) => {
 	});
 });
 
+const Trabajo = createComponentImplementation(TrabajoApi, ({ props }) => {
+	const { trabajo } = useContext(SuperficieContext);
+	return createElement(TrabajoVista, { estado: props.estado, tipo: props.tipo, llamada: props.llamada, fallo: props.fallo, datos: trabajo });
+});
+
+const Imagen = createComponentImplementation(ImagenApi, ({ props }) =>
+	createElement(ImagenVista, { snapshotId: props.snapshotId, ruta: props.ruta, leyenda: props.leyenda }),
+);
+
 /** El catálogo `nucleo`. Sin catálogo básico, sin primitivas y sin composición libre. */
-export const nucleo = new Catalog(NUCLEO_CATALOG_ID, "1.0", [Pregunta, Explicacion, Problema]);
+export const nucleo = new Catalog(NUCLEO_CATALOG_ID, "1.0", [Pregunta, Explicacion, Problema, Trabajo, Imagen]);
