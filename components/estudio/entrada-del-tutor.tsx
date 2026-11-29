@@ -25,7 +25,7 @@ import { sinBarraLateral } from "./barra-lateral";
 import { RUTA_CUADERNOS } from "./cuadernos";
 import { llamarEstudio } from "./llamar";
 import { CONFIG_PROACTIVA } from "./proactivo";
-import { EVENTO_REABRIR_RECOMENDACION, rutaDelAncla, useRecomendacionVigente, type DetalleDeReabrirRecomendacion } from "./recomendacion-vigente";
+import { EVENTO_REABRIR_RECOMENDACION, EVENTO_VER_INTENTOS, rutaDelAncla, useRecomendacionVigente, type DetalleDeReabrirRecomendacion } from "./recomendacion-vigente";
 
 /** Si la página ya pintó la evidencia (carga asíncrona, o en otra pestaña de la página). */
 function useEvidenciaPintada(selector: string | null): boolean {
@@ -119,12 +119,15 @@ export function EntradaDelTutor() {
 	const evidencia = useEvidenciaPintada(enSuAncla ? `[data-evidencia-del-tutor="${recomendacion.ancla.id}"]` : null);
 	// Sin evidencia a la vista (otra página, o otra pestaña de la del ancla), el spotlight ilumina la línea de la barra lateral.
 	const enLinea = !(enSuAncla && evidencia);
+	// En la página de una unidad (en otra pestaña que sus intentos) basta con que la página esté pintada: el spotlight ofrece «Ver intentos».
+	const enUnidad = enSuAncla && recomendacion?.ancla.tipo === "unidad";
+	const paginaPintada = useEvidenciaPintada(enUnidad ? "[data-pestana]" : null);
 	const id = recomendacion?.id ?? null;
 	const rutaDeAncla = recomendacion ? rutaDelAncla(recomendacion.ancla) : null;
 	const objeto = recomendacion?.objeto || "el plan";
 	// En la página del ancla espera a su evidencia; en otra necesita barra lateral (la línea es lo que ilumina). No se anota
 	// «mostrada» antes de poder mostrarla.
-	const sitioListo = enSuAncla ? evidencia : !sinBarraLateral(pathname);
+	const sitioListo = enSuAncla ? evidencia || (enUnidad && paginaPintada) : !sinBarraLateral(pathname);
 	const puedeAbrir = !!recomendacion && sitioListo && !esperaASalir(pathname) && !edicionReciente && !recomendacion.aplazadaEn && !recomendacion.mostradaEn && !retiradas.has(recomendacion.id) && !hayModal && !escribiendo;
 	const anotando = useRef<string | null>(null);
 	useEffect(() => {
@@ -141,8 +144,8 @@ export function EntradaDelTutor() {
 	const lineaPintada = useEvidenciaPintada(abierta ? "[data-linea-del-tutor]" : null);
 	const reabierta = abierta?.reabierta ?? false;
 	const contexto = useMemo(() => enLinea
-		? { enLinea: true, reabierta, ver: enSuAncla ? undefined : { objeto, ir: () => { if (id && rutaDeAncla) { setRetiradas((previas) => new Set(previas).add(id)); router.push(rutaDeAncla); } } } }
-		: { enLinea: false, reabierta }, [enLinea, enSuAncla, reabierta, objeto, id, rutaDeAncla, router]);
+		? { enLinea: true, reabierta, ver: enUnidad ? { objeto: "intentos", ir: () => window.dispatchEvent(new CustomEvent(EVENTO_VER_INTENTOS)) } : enSuAncla ? undefined : { objeto, ir: () => { if (id && rutaDeAncla) { setRetiradas((previas) => new Set(previas).add(id)); router.push(rutaDeAncla); } } } }
+		: { enLinea: false, reabierta }, [enLinea, enSuAncla, enUnidad, reabierta, objeto, id, rutaDeAncla, router]);
 	if (!recomendacion || abierta?.id !== recomendacion.id || retiradas.has(recomendacion.id)) return null;
 	if (recomendacion.aplazadaEn && !abierta.reabierta) return null;
 	if (enLinea && !lineaPintada) return null;

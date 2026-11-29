@@ -392,6 +392,34 @@ describe("«Cambiar de enfoque»: el ancla es una unidad", () => {
 		assert.equal(Array.from(document.querySelectorAll("button")).some((b) => b.textContent?.startsWith("Ver ")), false);
 	});
 
+	it("en la página de la unidad, en otra pestaña, ofrece «Ver intentos»: pide abrir la pestaña y, al aparecer la lista, la ilumina", async () => {
+		vigente = { ...UNIDAD } as never;
+		await pintarLinea();
+		await act(async () => {
+			const panel = document.createElement("div");
+			panel.setAttribute("data-pestana", "orientar");
+			document.body.append(panel);
+		});
+		let pedidos = 0;
+		const contar = () => { pedidos++; };
+		window.addEventListener("estudio-ver-intentos", contar);
+		try {
+			await montar("/unidad/u1");
+			await esperar(dialogo);
+			await esperar(() => pildora("Ver intentos"));
+			assert.equal(document.querySelector("[data-hueco]") !== null, true, "ilumina la línea mientras tanto");
+			await clic(pildora("Ver intentos"));
+			assert.equal(pedidos, 1);
+			assert.ok(dialogo(), "el spotlight sigue abierto");
+			await pintarIntentos();
+			await esperar(() => !pildora("Ver intentos"));
+			assert.ok(dialogo());
+		} finally {
+			window.removeEventListener("estudio-ver-intentos", contar);
+			document.querySelectorAll("[data-pestana]").forEach((e) => e.remove());
+		}
+	});
+
 	it("fuera de la unidad ilumina la línea y «Ver <unidad>» lleva a su página", async () => {
 		vigente = { ...UNIDAD } as never;
 		await pintarLinea();

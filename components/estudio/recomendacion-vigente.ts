@@ -23,6 +23,9 @@ export interface RecomendacionVigente {
 /** La página del objeto al que se ancla la recomendación. */
 export const rutaDelAncla = (ancla: RecomendacionVigente["ancla"]) => (ancla.tipo === "unidad" ? `/unidad/${ancla.id}` : `/plan/${ancla.id}`);
 
+/** El spotlight de «Cambiar de enfoque» pide a la página de la unidad que abra la pestaña de sus intentos («Mantener y usar»). */
+export const EVENTO_VER_INTENTOS = "estudio-ver-intentos";
+
 /** La línea de la barra lateral pide reabrir el spotlight de la recomendación (detalle: `{ id }`). */
 export const EVENTO_REABRIR_RECOMENDACION = "estudio-reabrir-recomendacion";
 export interface DetalleDeReabrirRecomendacion { id: string }
