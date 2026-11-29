@@ -14,6 +14,14 @@ import type { RecomendacionTutor } from './registro.ts';
 
 /** Una recomendación sin atender caduca a los siete días. */
 export const CADUCA_DIAS = 7;
+/** Presupuesto de atención (ticket 04 de agente-proactivo). Las cifras son iniciales y viven aquí, no en Ajustes; su
+ * presupuesto es propio y no descuenta del modo proactivo de Cuadernos. */
+/** Como mucho tantas nuevas por día local; el tope protege de un disparador defectuoso. */
+export const TOPE_POR_DIA = 3;
+/** Entre el cierre de una y la vigencia de la siguiente pasa al menos esto. */
+export const SEPARACION_MS = 3_600_000;
+/** Una nueva no aparece en los segundos siguientes a la última edición de un cuaderno. */
+export const SILENCIO_CUADERNO_MS = 8000;
 /** Lo que se espera a más eventos antes de evaluar. */
 const AGRUPAR_MS = 250;
 const DIA_MS = 86_400_000;
@@ -52,6 +60,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
   let ultimoFallo = '';
   let agrupar: ReturnType<typeof setTimeout> | undefined;
   let cambioDeDia: ReturnType<typeof setTimeout> | undefined;
+  /** El aviso de un solo disparo para cuando termine una espera que ningún otro evento anuncia (la hora de separación, los ocho segundos del cuaderno). */
+  let reintento: ReturnType<typeof setTimeout> | undefined;
 
   const hoy = () => localDate(now(), deps.timeZone);
 
@@ -70,12 +80,28 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     return r;
   }
 
-  /** Descartar y caducar por tiempo callan ese tipo sobre su plan hasta que el plan se edite: la evidencia que cambia.
-   * (La otra evidencia de «Planificar una tarea», una conversación sobre la tarea, ya quita su disparador.) */
+  /** Descartar y caducar por tiempo callan ese tipo sobre su plan hasta que cambie su evidencia: el plan editado o una
+   * conversación sobre sus tareas con actividad posterior al cierre. */
   function silenciada(candidata: { tipo: RecomendacionTutor['tipo']; ancla: { id: string } }, estado: ResumenDeEstado, cerradas: RecomendacionTutor[]): boolean {
     const plan = estado.planes.find(p => p.id === candidata.ancla.id);
     return !!plan && cerradas.some(r => r.tipo === candidata.tipo && r.ancla.id === candidata.ancla.id
-      && (r.estado === 'descartada' || (r.estado === 'caducada' && r.caducidad === 'tiempo')) && r.cerradaEn !== null && plan.actualizado <= r.cerradaEn);
+      && (r.estado === 'descartada' || (r.estado === 'caducada' && r.caducidad === 'tiempo')) && r.cerradaEn !== null && plan.actualizado <= r.cerradaEn
+      && !estado.conversaciones.some(c => c.planId === plan.id && c.actualizada > r.cerradaEn!));
+  }
+
+  /** Lo que impide ahora que una nueva se haga vigente: null si nada; si no, los milisegundos tras los que reintentar, o 0
+   * si solo lo libera un evento que ya llega (terminar el intento o el turno, o el cambio de día). Un cierre por cambio de
+   * espacio no cuenta para la separación: no es David dejando de atender, y el tope por día sí lo cuenta. */
+  function bloqueo(ahora: string, todas: RecomendacionTutor[]): number | null {
+    if (store.listAttempts().some(a => a.status === 'open' || a.status === 'frozen')) return 0;
+    if (fuentes.sesiones().some(s => s.busy)) return 0;
+    const t = Date.parse(ahora);
+    const editado = Math.max(0, ...store.listNotebooks().map(n => Date.parse(n.updatedAt)));
+    if (t - editado < SILENCIO_CUADERNO_MS) return editado + SILENCIO_CUADERNO_MS - t;
+    const dia = localDate(ahora, deps.timeZone);
+    if (todas.filter(r => localDate(r.creadaEn, deps.timeZone) === dia).length >= TOPE_POR_DIA) return 0;
+    const cierre = Math.max(0, ...todas.filter(r => r.cerradaEn !== null && !(r.estado === 'caducada' && r.caducidad === 'espacio')).map(r => Date.parse(r.cerradaEn!)));
+    return t - cierre < SEPARACION_MS ? cierre + SEPARACION_MS - t : null;
   }
 
   /** Caduca las vigentes que ya no se justifican o llevan siete días, y da vigencia a la candidata si no queda ninguna. */
@@ -95,6 +121,12 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     const cerradas = todas.filter(r => r.estado !== 'vigente');
     const candidata = candidatas.find(c => !silenciada(c, estado, cerradas));
     if (!candidata) return cambio;
+    const espera = bloqueo(estado.ahora, todas);
+    if (espera !== null) {
+      // La candidata no se guarda: espera y se hace vigente en cuanto nada la frene, con el estado de entonces.
+      if (espera > 0) { clearTimeout(reintento); reintento = setTimeout(pedir, espera); reintento.unref?.(); }
+      return cambio;
+    }
     store.saveRecomendacion({
       id: deps.newId(), revision: 1, ...candidata, estado: 'vigente', creadaEn: estado.ahora, cerradaEn: null, aplazadaEn: null, caducidad: null, conversacionId: null,
     }, null);
@@ -182,6 +214,7 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       detenido = true;
       clearTimeout(agrupar);
       clearTimeout(cambioDeDia);
+      clearTimeout(reintento);
     },
   };
 }
