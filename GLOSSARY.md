@@ -89,6 +89,10 @@ _Avoid_: notificación, sugerencia, paso propuesto, consejo
 **Propuesta**:
 Un plan entero, un cambio de un plan activo o la capacidad y el criterio de una unidad que sugiere el tutor, y que no se aplica hasta que David lo confirma.
 
+**Superficie**:
+La interfaz estructurada que el tutor le muestra a David (una pregunta, una explicación que escribe, un problema, un trabajo en marcha, una imagen o una propuesta), pintada con los componentes de los catálogos `nucleo` y `estudio` según el contrato A2UI. La construye el servidor con una plantilla de la herramienta tipada, no el modelo; en el chat su identificador es la llamada que la origina y fuera del chat es la proyección de un registro de estudio. Lo que solo informa (una herramienta que lee, el final de un sondeo, un cierre de problema) es una traza, no una superficie.
+_Avoid_: tarjeta, dock, widget
+
 **Oferta del margen** (en el código, `Propuesta` de un comentario de Cuadernos):
 Lo que el tutor ofrece junto a un comentario del margen: una pregunta de recuperación, un hecho para la base o una conexión con una unidad o un cuaderno. No es una Propuesta del plan: no cambia nada hasta que David la acepta con un clic (la pregunta entra como bloque suyo tras el párrafo; el hecho, como borrador con origen tutor en «Por decidir»), y la conexión se abre sin aceptarla.
 _Avoid_: propuesta (a secas, se reserva para el plan y las unidades), sugerencia
