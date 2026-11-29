@@ -49,4 +49,30 @@ describe("colocarTutor", () => {
 		const fuera = colocarTutor({ ancho: 1280, alto: 900, hueco: { ...hueco, abajo: 2000 }, fila: { ...fila, arriba: 1200, abajo: 1260 }, bloque });
 		assert.equal(fuera.desplazar, 1200 - MARGEN_SUPERIOR);
 	});
+
+	describe("sin fila recomendada la evidencia entera hace de fila", () => {
+		const ventana = { ancho: 1024, alto: 768 };
+
+		it("con la evidencia por debajo de la ventana desplaza la página hasta dejar su principio arriba", () => {
+			const evidencia = { izquierda: 300, arriba: 900, derecha: 700, abajo: 1100 };
+			const c = colocarTutor({ ...ventana, hueco: evidencia, fila: evidencia, bloque });
+			assert.equal(c.desplazar, 900 - MARGEN_SUPERIOR);
+			// Tras el desplazamiento está entera a la vista y el bloque no la tapa.
+			const despues = { ...evidencia, arriba: MARGEN_SUPERIOR, abajo: MARGEN_SUPERIOR + 200 };
+			assert.equal(solapa(caja(c), despues), false);
+			assert.ok(c.arriba >= MARGEN_SUPERIOR && c.arriba + bloque.alto <= ventana.alto);
+		});
+
+		it("con la evidencia a medias bajo el borde también la trae; más alta que la ventana, deja su principio arriba", () => {
+			const aMedias = { izquierda: 300, arriba: 600, derecha: 700, abajo: 900 };
+			assert.equal(colocarTutor({ ...ventana, hueco: aMedias, fila: aMedias, bloque }).desplazar, 600 - MARGEN_SUPERIOR);
+			const alta = { izquierda: 300, arriba: 500, derecha: 700, abajo: 1800 };
+			assert.equal(colocarTutor({ ...ventana, hueco: alta, fila: alta, bloque }).desplazar, 500 - MARGEN_SUPERIOR);
+		});
+
+		it("con la evidencia entera a la vista no desplaza nada", () => {
+			const visible = { izquierda: 300, arriba: 200, derecha: 700, abajo: 400 };
+			assert.equal(colocarTutor({ ...ventana, hueco: visible, fila: visible, bloque }).desplazar, 0);
+		});
+	});
 });
