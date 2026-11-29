@@ -10,7 +10,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DetalleDePregunta, PreguntaVista, accionDeTecla, type PreguntaVistaProps, type TeclaDePregunta } from "../components/a2ui/pregunta-vista.tsx";
+import { DetalleDePregunta, PreguntaVista, accionDeTecla, type EstadoDeTeclado, type PreguntaVistaProps, type TeclaDePregunta } from "../components/a2ui/pregunta-vista.tsx";
 import { Markdown } from "../components/a2ui/markdown.tsx";
 import Superficie from "../components/a2ui/superficie.tsx";
 import { accionesDePregunta, type PropsDePregunta } from "../components/a2ui/catalogo-nucleo.ts";
@@ -43,7 +43,9 @@ function vista(over: Partial<PreguntaVistaProps> = {}): PreguntaVistaProps {
 		seleccion: [],
 		activa: true,
 		enviando: false,
-		alternar: noop,
+		plegada: false,
+		abrir: noop,
+		fijarSeleccion: noop,
 		enviar: noop,
 		Md: Markdown,
 		...over,
@@ -270,78 +272,206 @@ describe("del clic al contexto de la acción (enviar)", () => {
 		const llamadas: Array<[string, unknown]> = [];
 		const props: PropsDePregunta = {
 			opciones: [{ label: "A", value: "a" }, { label: "B", value: "b" }, { label: "C", value: "c" }],
-			multiple: false,
 			seleccion: ["b"],
 			responder: () => llamadas.push(["responder", null]),
 			setSeleccion: (v) => llamadas.push(["seleccion", v]),
 			setNoLoSe: (v) => llamadas.push(["noLoSe", v]),
 			setLegible: (v) => llamadas.push(["legible", v]),
+			setConfianza: (v) => llamadas.push(["confianza", v]),
+			setRazonamiento: (v) => llamadas.push(["razonamiento", v]),
+			setOtra: (v) => llamadas.push(["otra", v]),
 			...over,
 		};
 		return { props, llamadas };
 	}
 
-	it("escribe selección, noLoSe y la línea legible en el modelo de datos y solo después responde", () => {
+	it("escribe selección, noLoSe, confianza, razonamiento, otra y la línea legible en el modelo de datos y solo después responde", () => {
 		const { props, llamadas } = fakeProps();
-		accionesDePregunta(props, false).enviar();
-		assert.deepEqual(llamadas, [["seleccion", ["b"]], ["noLoSe", false], ["legible", "Respondo: «B»"], ["responder", null]]);
+		accionesDePregunta(props, false).enviar({ confianza: 70, razonamiento: " porque " });
+		assert.deepEqual(llamadas, [
+			["seleccion", ["b"]], ["noLoSe", false], ["confianza", 70], ["razonamiento", "porque"], ["otra", ""], ["legible", "Respondo: «B»"], ["responder", null],
+		]);
 	});
 
-	it("«No lo sé» vacía la selección; varias opciones se unen en la línea legible; enviando no repite", () => {
+	it("«No lo sé» vacía la selección y la confianza (-1 = sin elegir); varias opciones y «Otra…» se unen en la línea legible; enviando no repite", () => {
 		const a = fakeProps();
-		accionesDePregunta(a.props, false).enviar({ noLoSe: true });
-		assert.deepEqual(a.llamadas, [["seleccion", []], ["noLoSe", true], ["legible", "No lo sé"], ["responder", null]]);
-		const m = fakeProps({ multiple: true, seleccion: ["a", "c"] });
-		accionesDePregunta(m.props, false).enviar();
-		assert.deepEqual(m.llamadas[2], ["legible", "Respondo: «A», «C»"]);
+		accionesDePregunta(a.props, false).enviar({ noLoSe: true, confianza: 90 });
+		assert.deepEqual(a.llamadas, [["seleccion", []], ["noLoSe", true], ["confianza", -1], ["razonamiento", ""], ["otra", ""], ["legible", "No lo sé"], ["responder", null]]);
+		const m = fakeProps({ seleccion: ["a", "c"] });
+		accionesDePregunta(m.props, false).enviar({ otra: " mi idea " });
+		assert.deepEqual(m.llamadas.find(([k]) => k === "legible"), ["legible", "Respondo: «A», «C», «mi idea»"]);
+		assert.deepEqual(m.llamadas.find(([k]) => k === "otra"), ["otra", "mi idea"]);
 		const r = fakeProps();
 		accionesDePregunta(r.props, true).enviar();
 		assert.deepEqual(r.llamadas, []);
 	});
 
-	it("alternar: única sustituye, múltiple marca y desmarca", () => {
+	it("fijarSeleccion escribe la selección tal cual", () => {
 		const u = fakeProps();
-		accionesDePregunta(u.props, false).alternar("c");
+		accionesDePregunta(u.props, false).fijarSeleccion(["c"]);
 		assert.deepEqual(u.llamadas, [["seleccion", ["c"]]]);
-		const m = fakeProps({ multiple: true, seleccion: ["a"] });
-		accionesDePregunta(m.props, false).alternar("b");
-		accionesDePregunta(m.props, false).alternar("a");
-		assert.deepEqual(m.llamadas, [["seleccion", ["a", "b"]], ["seleccion", []]]);
 	});
 
 	it("el modelo de datos de la plantilla, resuelto por el procesador real, da el contexto y el userMessage de la acción", async () => {
-		const p = crearProcesador(preguntaPendiente("quiz", "call-1", INPUT)!, "call-1", noop)!;
-		const surface = p.model.surfacesMap.get("call-1")!;
-		surface.dataModel.set("/seleccion", ["$\\cos x$"]);
-		surface.dataModel.set("/noLoSe", false);
-		surface.dataModel.set("/legible", "Respondo: «x»");
-		const accion = (preguntaPendiente("quiz", "call-1", INPUT)!.createSurface.components[0] as Record<string, any>).responder;
-		const resuelta = await new DataContext(surface, "/").resolveAction(accion) as { event: { name: string; context: unknown; userMessage: string } };
-		assert.equal(resuelta.event.name, "responder");
-		assert.deepEqual(resuelta.event.context, { seleccion: ["$\\cos x$"], noLoSe: false });
-		assert.equal(resuelta.event.userMessage, "Respondo: «x»");
+		for (const [herramienta, contexto] of [
+			["quiz", { seleccion: ["$\\cos x$"], noLoSe: false, razonamiento: "porque", confianza: 70 }],
+			["ask_user_question", { seleccion: ["$\\cos x$"], noLoSe: false, razonamiento: "porque", otra: "mi idea" }],
+		] as const) {
+			const mensaje = preguntaPendiente(herramienta, "call-1", herramienta === "quiz" ? INPUT : { question: "¿?", options: INPUT.options })!;
+			const p = crearProcesador(mensaje, "call-1", noop)!;
+			const surface = p.model.surfacesMap.get("call-1")!;
+			surface.dataModel.set("/seleccion", ["$\\cos x$"]);
+			surface.dataModel.set("/noLoSe", false);
+			surface.dataModel.set("/razonamiento", "porque");
+			surface.dataModel.set("/confianza", 70);
+			surface.dataModel.set("/otra", "mi idea");
+			surface.dataModel.set("/legible", "Respondo: «x»");
+			const accion = (mensaje.createSurface.components[0] as Record<string, any>).responder;
+			const resuelta = await new DataContext(surface, "/").resolveAction(accion) as { event: { name: string; context: unknown; userMessage: string } };
+			assert.equal(resuelta.event.name, "responder");
+			assert.deepEqual(resuelta.event.context, contexto, herramienta);
+			assert.equal(resuelta.event.userMessage, "Respondo: «x»");
+		}
 	});
 });
 
 describe("el teclado de la variante C (lógica pura)", () => {
-	const v = { opciones: [{ label: "A", value: "a" }, { label: "B", value: "b" }], seleccion: [] as string[], enviando: false };
+	const base: EstadoDeTeclado = {
+		modo: "comprobar", opciones: [{ value: "a" }, { value: "b" }], seleccion: [], enviando: false, plegada: false, paso: 1, libre: false, puedeEnviar: false,
+	};
 	const tecla = (key: string, over: Partial<TeclaDePregunta> = {}): TeclaDePregunta => ({
 		key, repeat: false, altKey: false, metaKey: false, ctrlKey: false, defaultPrevented: false, escribiendo: false, ...over,
 	});
+	const con = (over: Partial<EstadoDeTeclado>): EstadoDeTeclado => ({ ...base, ...over });
 
-	it("1–9 eligen (solo hasta las opciones que hay), 0 es «No lo sé», Enter comprueba con selección", () => {
-		assert.deepEqual(accionDeTecla(tecla("2"), v), { tipo: "alternar", value: "b" });
-		assert.equal(accionDeTecla(tecla("3"), v), undefined, "no hay tercera opción");
-		assert.deepEqual(accionDeTecla(tecla("0"), v), { tipo: "noLoSe" });
-		assert.equal(accionDeTecla(tecla("Enter"), v), undefined, "sin selección Enter no hace nada");
-		assert.deepEqual(accionDeTecla(tecla("Enter"), { ...v, seleccion: ["a"] }), { tipo: "enviar" });
+	it("paso 1: 1–9 eligen (solo hasta las opciones que hay), 0 es «No lo sé», Enter pasa a la seguridad con selección y no envía", () => {
+		assert.deepEqual(accionDeTecla(tecla("2"), base), { tipo: "alternar", value: "b" });
+		assert.equal(accionDeTecla(tecla("3"), base), undefined, "no hay tercera opción");
+		assert.deepEqual(accionDeTecla(tecla("0"), base), { tipo: "noLoSe" });
+		assert.equal(accionDeTecla(tecla("Enter"), base), undefined, "sin selección Enter no hace nada");
+		assert.deepEqual(accionDeTecla(tecla("Enter"), con({ seleccion: ["a"], puedeEnviar: true })), { tipo: "confirmar" });
+	});
+
+	it("paso 2: 1–6 fijan la seguridad con los topes de la escala, 0 envía «No lo sé», Esc y Backspace vuelven, las opciones no cambian", () => {
+		const paso2 = con({ paso: 2, seleccion: ["a"], puedeEnviar: true });
+		const valores = [1, 2, 3, 4, 5, 6].map((n) => (accionDeTecla(tecla(String(n)), paso2) as { valor: number }).valor);
+		assert.deepEqual(valores, [0, 30, 50, 70, 90, 100]);
+		assert.equal(accionDeTecla(tecla("7"), paso2), undefined);
+		assert.deepEqual(accionDeTecla(tecla("0"), paso2), { tipo: "noLoSe" });
+		assert.deepEqual(accionDeTecla(tecla("Escape"), paso2), { tipo: "volver" });
+		assert.deepEqual(accionDeTecla(tecla("Backspace"), paso2), { tipo: "volver" });
+		assert.equal(accionDeTecla(tecla("Enter"), paso2), undefined, "Enter no envía sin seguridad");
+	});
+
+	it("Esc fuera de un campo descarta (en el paso 1) y R abre el razonamiento", () => {
+		assert.deepEqual(accionDeTecla(tecla("Escape"), base), { tipo: "descartar" });
+		assert.deepEqual(accionDeTecla(tecla("r"), base), { tipo: "razonar" });
+		assert.deepEqual(accionDeTecla(tecla("R"), con({ paso: 2 })), { tipo: "razonar" });
+	});
+
+	it("plegada: solo Enter la abre (y Esc descarta); ni dígitos ni R", () => {
+		const plegada = con({ plegada: true });
+		assert.deepEqual(accionDeTecla(tecla("Enter"), plegada), { tipo: "abrir" });
+		assert.equal(accionDeTecla(tecla("1"), plegada), undefined);
+		assert.equal(accionDeTecla(tecla("r"), plegada), undefined);
+		assert.deepEqual(accionDeTecla(tecla("Escape"), plegada), { tipo: "descartar" });
+	});
+
+	it("preguntar: «Otra…» es el dígito siguiente (si cabe), 0 no existe y Enter envía directo", () => {
+		const ask = con({ modo: "preguntar" });
+		assert.deepEqual(accionDeTecla(tecla("3"), ask), { tipo: "otra" });
+		assert.equal(accionDeTecla(tecla("4"), ask), undefined);
+		assert.equal(accionDeTecla(tecla("0"), ask), undefined, "ask no tiene «No lo sé»");
+		assert.deepEqual(accionDeTecla(tecla("Enter"), con({ modo: "preguntar", seleccion: ["a"], puedeEnviar: true })), { tipo: "enviar" });
+		const nueve = con({ modo: "preguntar", opciones: Array.from({ length: 9 }, (_, i) => ({ value: String(i) })) });
+		assert.deepEqual(accionDeTecla(tecla("9"), nueve), { tipo: "alternar", value: "8" });
+		const muchas = con({ modo: "preguntar", opciones: Array.from({ length: 8 }, (_, i) => ({ value: String(i) })) });
+		assert.deepEqual(accionDeTecla(tecla("9"), muchas), { tipo: "otra" }, "con 8 opciones el 9 es «Otra…»");
+	});
+
+	it("preguntar sin opciones: Enter envía solo con texto; los dígitos no hacen nada", () => {
+		const libre = con({ modo: "preguntar", opciones: [], libre: true });
+		assert.equal(accionDeTecla(tecla("Enter"), libre), undefined);
+		assert.deepEqual(accionDeTecla(tecla("Enter"), { ...libre, puedeEnviar: true }), { tipo: "enviar" });
+		assert.equal(accionDeTecla(tecla("1"), libre), undefined);
 	});
 
 	it("no roba teclas a un campo de texto, a modificadores, a un IME, a repeticiones ni tras enviar", () => {
 		for (const over of [{ escribiendo: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }, { isComposing: true }, { keyCode: 229 }, { repeat: true }, { defaultPrevented: true }]) {
-			assert.equal(accionDeTecla(tecla("1", over), v), undefined, JSON.stringify(over));
+			for (const key of ["1", "Escape", "r"]) assert.equal(accionDeTecla(tecla(key, over), base), undefined, `${key} ${JSON.stringify(over)}`);
 		}
-		assert.equal(accionDeTecla(tecla("1"), { ...v, enviando: true }), undefined);
-		assert.equal(accionDeTecla(tecla("a"), v), undefined);
+		assert.equal(accionDeTecla(tecla("1"), con({ enviando: true })), undefined);
+		assert.equal(accionDeTecla(tecla("a"), base), undefined);
+	});
+});
+
+describe("Pregunta pendiente: acciones y modos", () => {
+	const ask = (over: Partial<PreguntaVistaProps> = {}) =>
+		vista({ modo: "preguntar", etiqueta: "Pregunta", opciones: [{ label: "Teoría", value: "t", descripcion: "Con **demostraciones**" }, { label: "Práctica", value: "p" }], ...over });
+
+	it("comprobar y sondear llevan «No lo sé 0», «Razonar R» y «Descartar Esc» como enlaces; sin «Otra…»", () => {
+		const html = renderToStaticMarkup(<PreguntaVista {...vista({ descartar: noop })} />);
+		assert.match(html, /No lo sé\s*<kbd[^>]*>0<\/kbd>/);
+		assert.match(html, /Razonar\s*<kbd[^>]*>R<\/kbd>/);
+		assert.match(html, /Descartar\s*<kbd[^>]*>Esc<\/kbd>/);
+		assert.equal(html.includes("data-otra"), false);
+		assert.equal(html.includes("¿Qué seguridad tienes?"), false, "la seguridad aparece al pulsar Enter, no antes");
+	});
+
+	it("sin descartar no hay enlace «Descartar»; inactiva no lleva acciones", () => {
+		assert.equal(renderToStaticMarkup(<PreguntaVista {...vista()} />).includes("Descartar"), false);
+		assert.equal(renderToStaticMarkup(<PreguntaVista {...vista({ activa: false, descartar: noop })} />).includes("Razonar"), false);
+	});
+
+	it("preguntar: sin seguridad ni «No lo sé»; «Otra…» es la última fila numerada con su campo; descripciones en Markdown atenuado", () => {
+		const html = renderToStaticMarkup(<PreguntaVista {...ask()} />);
+		assert.equal(html.includes("No lo sé"), false);
+		assert.match(html, /Enviar\s*<kbd[^>]*>Enter<\/kbd>/);
+		assert.match(html, /data-otra/);
+		const fila = html.slice(html.indexOf("data-otra"), html.indexOf("<input"));
+		assert.match(fila, /<kbd[^>]*>3<\/kbd>/, "Otra… lleva el siguiente dígito");
+		assert.match(html, /placeholder="Escribe tu propia respuesta…"/);
+		assert.match(html, /text-xs font-normal text-muted-foreground.*>demostraciones<\/strong>/s);
+	});
+
+	it("preguntar con más de 8 opciones: «Otra…» sin dígito", () => {
+		const opciones = Array.from({ length: 9 }, (_, i) => ({ label: `O${i}`, value: `o${i}` }));
+		const html = renderToStaticMarkup(<PreguntaVista {...ask({ opciones })} />);
+		const fila = html.slice(html.indexOf("data-otra"), html.indexOf("<input"));
+		assert.equal(fila.includes("<kbd"), false, "sin dígito: se llega con clic o Tab");
+	});
+
+	it("preguntar sin opciones: solo el campo de texto, sin lista", () => {
+		const html = renderToStaticMarkup(<PreguntaVista {...ask({ opciones: [] })} />);
+		assert.match(html, /<textarea/);
+		assert.equal(html.includes("<ol"), false);
+		assert.equal(html.includes("data-otra"), false);
+	});
+
+	it("quiz no muestra descripciones de opciones", () => {
+		const root = preguntaPendiente("quiz", "call-1", { ...INPUT, options: [{ label: "A", description: "DELATA" }, { label: "B" }], correctAnswer: "A" })!.createSurface.components[0] as Record<string, any>;
+		assert.equal(JSON.stringify(root).includes("DELATA"), false);
+	});
+
+	it("plegada: una línea «Comprobación · Comprobar lo entendido Enter», sin enunciado ni opciones", () => {
+		const html = renderToStaticMarkup(<PreguntaVista {...vista({ plegada: true })} />);
+		assert.match(html, /Comprobación ·/);
+		assert.match(html, /Comprobar lo entendido\s*<kbd[^>]*>Enter<\/kbd>/);
+		assert.equal(html.includes("<ol"), false);
+		assert.equal(html.includes("katex"), false);
+	});
+});
+
+describe("Pregunta resuelta en modo preguntar", () => {
+	it("«Pregunta · elegiste «…»» sin veredicto, con la «Otra…» incluida; el texto libre dice «respondiste»", () => {
+		const base = vista({ modo: "preguntar", etiqueta: "Pregunta", opciones: [{ label: "Teoría", value: "t" }], estado: "resuelta" });
+		const con = renderToStaticMarkup(<PreguntaVista {...base} resultado={{ elegidas: ["t"], otra: "Mixto", noLoSe: false }} />);
+		assert.match(con, /Pregunta ·/);
+		assert.match(con, /elegiste/);
+		assert.match(con, /Mixto/);
+		assert.doesNotMatch(con, /Correcta|Incorrecta|text-success|text-error/);
+		const libre = renderToStaticMarkup(<PreguntaVista {...base} opciones={[]} resultado={{ elegidas: [], texto: "Prefiero ejemplos", noLoSe: false }} />);
+		assert.match(libre, /respondiste/);
+		assert.match(libre, /Prefiero ejemplos/);
 	});
 });

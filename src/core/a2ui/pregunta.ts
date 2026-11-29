@@ -9,6 +9,7 @@
  */
 
 import {
+	CONFIDENCE_STOPS,
 	buildAnswer,
 	normalizeOptions,
 	normalizeQuizType,
@@ -18,16 +19,27 @@ import {
 	type QuestionAnswerData,
 	type QuestionData,
 } from "../question-core.ts";
-import { parseQuizInput } from "../tool-parts.ts";
+import { parseAskInput, parseQuizInput } from "../tool-parts.ts";
 import { A2uiActionError, NUCLEO_CATALOG_ID, type A2uiActionMessage, type A2uiCreateSurface, type DetallesA2ui } from "./protocolo.ts";
 
-/** Las herramientas de elegir con respuesta correcta: comparten esquema y calificación, y solo cambia el modo. */
-export type HerramientaDeComprobar = "quiz" | "probe";
+/** Las herramientas que se pintan como `Pregunta`. `quiz` y `probe` comparten esquema y calificación (con respuesta
+ *  correcta); `ask_user_question` no califica: pide una decisión o una preferencia. */
+export type HerramientaDePregunta = "quiz" | "probe" | "ask_user_question";
 
-/** El modo de `Pregunta` de cada herramienta: `quiz` comprueba con revelado; `probe` sondea sin revelar nada. */
-function modoDe(herramienta: HerramientaDeComprobar): "comprobar" | "sondear" {
-	return herramienta === "probe" ? "sondear" : "comprobar";
+/** El modo de `Pregunta` de cada herramienta: `quiz` comprueba con revelado; `probe` sondea sin revelar nada;
+ *  `ask_user_question` pregunta a David, sin respuesta correcta ni veredicto. */
+function modoDe(herramienta: HerramientaDePregunta): "comprobar" | "sondear" | "preguntar" {
+	return herramienta === "probe" ? "sondear" : herramienta === "ask_user_question" ? "preguntar" : "comprobar";
 }
+
+/** ¿Lleva la escala de confianza? Solo las que tienen respuesta correcta: la confianza declarada es la probabilidad de
+ *  haber acertado. */
+export function llevaConfianza(herramienta: HerramientaDePregunta): boolean {
+	return herramienta !== "ask_user_question";
+}
+
+/** Tope del campo de razonamiento y de la respuesta libre. */
+const MAX_TEXTO = 4_000;
 
 /** El nombre de la acción de `Pregunta` que abre turno con el tutor. */
 export const PREGUNTA_RESPONDER = "responder";
@@ -58,24 +70,52 @@ export function quizQuestionData(toolCallId: string, rawInput: unknown): Questio
 	}
 }
 
-function contenido(herramienta: HerramientaDeComprobar, qd: QuestionData) {
+/** QuestionData canónica de un `ask_user_question`: sin barajar, con las descripciones de las opciones, y sin
+ *  opciones es de texto libre. `undefined` si la llamada no es válida. */
+export function askQuestionData(toolCallId: string, rawInput: unknown): QuestionData | undefined {
+	const input = parseAskInput(rawInput);
+	if (!input) return undefined;
+	const options = normalizeOptions(input.options);
+	return {
+		id: toolCallId,
+		kind: "ask",
+		question: input.question,
+		context: input.details,
+		mode: options.length === 0 ? "text" : input.multiSelect ? "multi-select" : "single-select",
+		options,
+		createdAt: new Date().toISOString(),
+	};
+}
+
+function questionDataDe(herramienta: HerramientaDePregunta, toolCallId: string, rawInput: unknown): QuestionData | undefined {
+	return herramienta === "ask_user_question" ? askQuestionData(toolCallId, rawInput) : quizQuestionData(toolCallId, rawInput);
+}
+
+function contenido(herramienta: HerramientaDePregunta, qd: QuestionData) {
 	return {
 		id: "root",
 		component: "Pregunta",
 		modo: modoDe(herramienta),
-		etiqueta: herramienta === "probe" ? "Sondeo" : qd.questionType === "predict" ? "Predicción" : "Comprobación",
+		etiqueta:
+			herramienta === "probe" ? "Sondeo" : herramienta === "ask_user_question" ? "Pregunta" : qd.questionType === "predict" ? "Predicción" : "Comprobación",
 		enunciado: qd.question,
 		...(qd.context ? { detalles: qd.context } : {}),
-		opciones: qd.options.map((o) => ({ label: o.label, value: o.value })),
+		opciones: qd.options.map((o) => ({
+			label: o.label,
+			value: o.value,
+			// Las descripciones solo en ask: en quiz delatan la correcta (decisión del dueño, 2026-09-26).
+			...(herramienta === "ask_user_question" && o.description ? { descripcion: o.description } : {}),
+		})),
 		multiple: qd.mode === "multi-select",
 	};
 }
 
 /** Superficie PENDIENTE: el contenido y la acción `responder`. La solución (respuesta correcta, explicación) nunca
  *  viaja en ella. */
-export function preguntaPendiente(herramienta: HerramientaDeComprobar, toolCallId: string, rawInput: unknown): A2uiCreateSurface | undefined {
-	const qd = quizQuestionData(toolCallId, rawInput);
+export function preguntaPendiente(herramienta: HerramientaDePregunta, toolCallId: string, rawInput: unknown): A2uiCreateSurface | undefined {
+	const qd = questionDataDe(herramienta, toolCallId, rawInput);
 	if (!qd) return undefined;
+	const conConfianza = llevaConfianza(herramienta);
 	return {
 		version: "1.0",
 		createSurface: {
@@ -88,72 +128,116 @@ export function preguntaPendiente(herramienta: HerramientaDeComprobar, toolCallI
 					seleccion: { "@path": "/seleccion" },
 					noLoSe: { "@path": "/noLoSe" },
 					legible: { "@path": "/legible" },
+					confianza: { "@path": "/confianza" },
+					razonamiento: { "@path": "/razonamiento" },
+					otra: { "@path": "/otra" },
 					responder: {
 						event: {
 							name: PREGUNTA_RESPONDER,
 							userMessage: { "@path": "/legible" },
-							context: { seleccion: { "@path": "/seleccion" }, noLoSe: { "@path": "/noLoSe" } },
+							context: {
+								seleccion: { "@path": "/seleccion" },
+								noLoSe: { "@path": "/noLoSe" },
+								razonamiento: { "@path": "/razonamiento" },
+								// En ask: el texto de «Otra…», o la respuesta entera si no hay opciones.
+								...(conConfianza ? { confianza: { "@path": "/confianza" } } : { otra: { "@path": "/otra" } }),
+							},
 						},
 					},
 				},
 			],
-			dataModel: { seleccion: [], noLoSe: false, legible: "" },
+			// `confianza` -1 = sin elegir: la escala no tiene valor por defecto.
+			dataModel: { seleccion: [], noLoSe: false, legible: "", confianza: -1, razonamiento: "", otra: "" },
 		},
 	};
 }
 
 /** Superficie RESUELTA: mismo `surfaceId`, con el resultado calificado por el servidor en línea. En sondeo lleva solo
  *  lo que David eligió: ni veredicto, ni respuestas correctas, ni explicación (el tutor sí recibe el veredicto, por el
- *  `content` del resultado y el registro de la respuesta). */
-export function preguntaResuelta(herramienta: HerramientaDeComprobar, toolCallId: string, rawInput: unknown, answer: QuestionAnswerData): A2uiCreateSurface | undefined {
-	const qd = quizQuestionData(toolCallId, rawInput);
+ *  `content` del resultado y el registro de la respuesta). En ask, lo elegido y el texto libre, sin veredicto. */
+export function preguntaResuelta(herramienta: HerramientaDePregunta, toolCallId: string, rawInput: unknown, answer: QuestionAnswerData): A2uiCreateSurface | undefined {
+	const qd = questionDataDe(herramienta, toolCallId, rawInput);
 	if (!qd) return undefined;
 	const valueAt = (i: number) => qd.options[i - 1]?.value ?? "";
+	const elegidas = answer.answers.map((a) => a.value);
+	const resultado =
+		herramienta === "quiz"
+			? {
+					elegidas,
+					correctas: (answer.correctIndices ?? qd.correctIndices ?? []).map(valueAt),
+					correcta: answer.correct === true,
+					noLoSe: answer.dontKnow,
+					...(answer.explanation ? { explicacion: answer.explanation } : {}),
+				}
+			: {
+					elegidas,
+					noLoSe: answer.dontKnow,
+					...(herramienta === "ask_user_question" ? { ...(answer.other ? { otra: answer.other } : {}), ...(answer.text ? { texto: answer.text } : {}) } : {}),
+				};
 	return {
 		version: "1.0",
 		createSurface: {
 			surfaceId: toolCallId,
 			catalogId: NUCLEO_CATALOG_ID,
-			components: [
-				{
-					...contenido(herramienta, qd),
-					estado: "resuelta",
-					resultado:
-						herramienta === "probe"
-							? { elegidas: answer.answers.map((a) => a.value), noLoSe: answer.dontKnow }
-							: {
-									elegidas: answer.answers.map((a) => a.value),
-									correctas: (answer.correctIndices ?? qd.correctIndices ?? []).map(valueAt),
-									correcta: answer.correct === true,
-									noLoSe: answer.dontKnow,
-									...(answer.explanation ? { explicacion: answer.explanation } : {}),
-								},
-				},
-			],
+			components: [{ ...contenido(herramienta, qd), estado: "resuelta", resultado }],
 			dataModel: {},
 		},
 	};
 }
 
+function textoDe(raw: unknown, campo: string): string {
+	if (raw === undefined || raw === null || raw === "") return "";
+	if (typeof raw !== "string") throw new A2uiActionError(`${campo} no es texto`);
+	if (raw.length > MAX_TEXTO) throw new A2uiActionError(`${campo} demasiado largo`);
+	return raw.trim();
+}
+
 /** La acción `responder` → el registro de respuesta calificado en el servidor (la misma `buildAnswer` del dock), con
  *  la superficie resuelta y la acción tal cual. Rechaza sin escribir nada una acción desconocida, una respuesta vacía,
- *  una opción desconocida o repetida y, en selección única, más de una opción. */
-export function resolverPreguntaDesdeAccion(herramienta: HerramientaDeComprobar, toolCallId: string, rawInput: unknown, action: A2uiActionMessage): QuestionAnswerData & DetallesA2ui {
+ *  una opción desconocida o repetida, en selección única más de una, y en quiz/probe una confianza que no sea uno de
+ *  los topes de la escala (obligatoria salvo «No lo sé»). */
+export function resolverPreguntaDesdeAccion(herramienta: HerramientaDePregunta, toolCallId: string, rawInput: unknown, action: A2uiActionMessage): QuestionAnswerData & DetallesA2ui {
 	if (action.name !== PREGUNTA_RESPONDER) throw new A2uiActionError(`acción desconocida: ${action.name}`);
 	if (action.sourceComponentId !== "root") throw new A2uiActionError("componente de origen desconocido");
-	const qd = quizQuestionData(toolCallId, rawInput);
+	const qd = questionDataDe(herramienta, toolCallId, rawInput);
 	if (!qd) throw new A2uiActionError("la pregunta no se puede calificar");
+	const ask = herramienta === "ask_user_question";
 	const noLoSe = action.context.noLoSe === true;
+	if (noLoSe && ask) throw new A2uiActionError("esta pregunta no admite «No lo sé»");
 	const raw = action.context.seleccion;
 	const values = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+	const razonamiento = textoDe(action.context.razonamiento, "razonamiento");
+	const libre = ask ? textoDe(action.context.otra, "respuesta") : "";
+	let confidence: number | undefined;
 	if (!noLoSe) {
 		const known = new Set(qd.options.map((o) => o.value));
-		if (values.length === 0) throw new A2uiActionError("respuesta vacía");
 		if (values.some((v) => !known.has(v))) throw new A2uiActionError("opción desconocida");
 		if (new Set(values).size !== values.length) throw new A2uiActionError("opción repetida");
-		if (qd.mode === "single-select" && values.length !== 1) throw new A2uiActionError("una sola opción");
+		if (qd.mode === "text") {
+			if (libre === "") throw new A2uiActionError("respuesta vacía");
+			if (values.length > 0) throw new A2uiActionError("pregunta de texto libre con opciones");
+		} else {
+			const total = values.length + (libre === "" ? 0 : 1);
+			if (total === 0) throw new A2uiActionError("respuesta vacía");
+			if (qd.mode === "single-select" && total !== 1) throw new A2uiActionError("una sola opción");
+		}
+		if (!ask) {
+			const c = action.context.confianza;
+			if (typeof c !== "number" || !CONFIDENCE_STOPS.includes(c)) throw new A2uiActionError("falta la confianza");
+			confidence = c;
+		}
 	}
-	const answer = buildAnswer(qd, { dontKnow: noLoSe, values: noLoSe ? [] : values }, herramienta);
+	const answer = buildAnswer(
+		qd,
+		{
+			dontKnow: noLoSe,
+			values: noLoSe ? [] : values,
+			...(ask && !noLoSe && libre !== "" ? (qd.mode === "text" ? { text: libre } : { other: libre }) : {}),
+			...(razonamiento ? { thinking: razonamiento } : {}),
+			...(confidence !== undefined ? { confidence } : {}),
+		},
+		herramienta,
+	);
 	const a2ui = preguntaResuelta(herramienta, toolCallId, rawInput, answer);
 	if (!a2ui) throw new A2uiActionError("la pregunta no se puede calificar");
 	return { ...answer, a2ui, a2uiAction: action };

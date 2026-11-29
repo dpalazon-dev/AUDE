@@ -68,9 +68,9 @@ function scripted(input: Record<string, unknown>, tool = "quiz"): { engine: PiEn
 }
 
 /** El agente del turno: el tutor, o el sondeador (la herramienta `probe` solo existe en él). */
-function factory(engine: PiEngine, sondeador = false): Parameters<typeof handleChatRequest>[1] {
+function factory(engine: PiEngine, sondeador: boolean | "recuerdo" = false): Parameters<typeof handleChatRequest>[1] {
 	return (opts) => sondeador
-		? createProberAgent({ chatId: opts.chatId } as never, { chatId: opts.chatId, engine, messages: opts.messages })
+		? createProberAgent({ chatId: opts.chatId } as never, { chatId: opts.chatId, engine, messages: opts.messages, ...(sondeador === "recuerdo" ? { toolToggles: { explain: true } } : {}) })
 		: createTeacherAgent(undefined, { engine, messages: opts.messages });
 }
 
@@ -82,7 +82,7 @@ function post(chatId: string, input: unknown): Request {
 	});
 }
 
-async function drainTurn(req: Request, engine: PiEngine, sondeador = false): Promise<string> {
+async function drainTurn(req: Request, engine: PiEngine, sondeador: boolean | "recuerdo" = false): Promise<string> {
 	const cloned = req.clone();
 	const ack = await handleChatRequest(req, factory(engine, sondeador));
 	assert.equal(ack.status, 200, `expected the 200 ack: ${ack.status}`);
@@ -117,13 +117,18 @@ after(() => {
 });
 
 /** La acción tal como la emite el renderer para `responder`. */
-function responder(surfaceId: string, seleccion: string[], opts: { noLoSe?: boolean; userMessage?: string } = {}): A2uiActionMessage {
+function responder(surfaceId: string, seleccion: string[], opts: { noLoSe?: boolean; userMessage?: string; confianza?: number; razonamiento?: string } = {}): A2uiActionMessage {
 	return {
 		name: "responder",
 		surfaceId,
 		sourceComponentId: "root",
 		timestamp: "2026-11-28T10:00:00.000Z",
-		context: { seleccion, noLoSe: opts.noLoSe === true },
+		context: {
+			seleccion,
+			noLoSe: opts.noLoSe === true,
+			...(opts.noLoSe === true ? {} : { confianza: opts.confianza ?? 50 }),
+			...(opts.razonamiento ? { razonamiento: opts.razonamiento } : {}),
+		},
 		userMessage: opts.userMessage ?? `Respondo: «${seleccion.join("», «")}»`,
 	};
 }
@@ -312,18 +317,18 @@ describe("quiz como superficie A2UI", () => {
 	});
 
 	it("una acción contra una pregunta pendiente sin dueña A2UI se rechaza y la pregunta sigue respondible por el camino antiguo", async () => {
-		const ask = { question: "¿Qué prefieres?", options: [{ label: "Teoría" }, { label: "Práctica" }] };
-		const { engine } = scripted(ask, "ask_user_question");
+		const explain = { question: "Explica por qué.", correctAnswer: "Porque sí." };
+		const { engine } = scripted(explain, "recall");
 		const chat = newChat("a2ui: sin dueña");
-		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
-		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages)?.tool, "ask_user_question");
+		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine, "recuerdo");
+		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages)?.tool, "recall");
 		const antes = JSON.stringify(chatStore.getChat(chat.id)!.messages);
-		const res = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: responder("call-1", ["Teoría"]) }), factory(engine));
+		const res = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: responder("call-1", ["Teoría"]) }), factory(engine, "recuerdo"));
 		assert.equal(res.status, 400);
 		assert.match(await res.text(), /ninguna herramienta dueña/);
 		assert.equal(JSON.stringify(chatStore.getChat(chat.id)!.messages), antes);
-		const answer = { kind: "ask", questionText: ask.question, dontKnow: false, answers: [{ label: "Teoría", value: "Teoría", index: 1 }], answeredAt: new Date().toISOString() };
-		await drainTurn(post(chat.id, { type: "answer", toolCallId: "call-1", answer }), engine);
+		const answer = { kind: "explain", tool: "recall", questionText: explain.question, dontKnow: false, answers: [], text: "Porque sí.", committed: explain.correctAnswer, answeredAt: new Date().toISOString() };
+		await drainTurn(post(chat.id, { type: "answer", toolCallId: "call-1", answer }), engine, "recuerdo");
 		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages), null);
 	});
 
@@ -439,5 +444,119 @@ describe("quiz como superficie A2UI", () => {
 		await drainTurn(post(chat.id, { type: "a2ui-action", action: responder("call-1", [], { noLoSe: true, userMessage: "No lo sé" }) }), engine, true);
 		const root = superficieDeParte(viewPartOf(chat.id, "probe")!)!.createSurface.components[0] as Record<string, any>;
 		assert.deepEqual(root.resultado, { elegidas: [], noLoSe: true });
+	});
+
+	// Confianza y razonamiento (quiz y probe): la confianza es obligatoria salvo «No lo sé», y sus valores son los topes.
+	it("la confianza es obligatoria salvo «No lo sé», solo admite los topes de la escala y viaja con el razonamiento al registro", async () => {
+		const { engine } = scripted(QUIZ_INPUT);
+		const chat = newChat("a2ui: confianza");
+		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
+		const antes = JSON.stringify(chatStore.getChat(chat.id)!.messages);
+		for (const confianza of [undefined, -1, 55, "70", null]) {
+			const accion = { ...responder("call-1", ["Mercury"]), context: { seleccion: ["Mercury"], noLoSe: false, ...(confianza === undefined ? {} : { confianza }) } };
+			const res = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: accion }), factory(engine));
+			assert.equal(res.status, 400, `confianza ${String(confianza)}`);
+			await res.text();
+		}
+		assert.equal(JSON.stringify(chatStore.getChat(chat.id)!.messages), antes, "nada se escribe");
+
+		await drainTurn(post(chat.id, { type: "a2ui-action", action: responder("call-1", ["Venus"], { confianza: 90, razonamiento: "  me suena  " }) }), engine);
+		const details = (chatStore.getChat(chat.id)!.messages.find((m) => m.role === "toolResult") as Record<string, any>).details;
+		assert.equal(details.confidence, 90);
+		assert.equal(details.thinking, "me suena");
+	});
+
+	it("«No lo sé» se envía sin confianza y no la lleva al registro", async () => {
+		const { engine } = scripted(QUIZ_INPUT);
+		const chat = newChat("a2ui: no lo sé sin confianza");
+		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
+		const accion = { ...responder("call-1", [], { noLoSe: true, userMessage: "No lo sé" }), context: { seleccion: [], noLoSe: true, confianza: -1 } };
+		await drainTurn(post(chat.id, { type: "a2ui-action", action: accion }), engine);
+		const details = (chatStore.getChat(chat.id)!.messages.find((m) => m.role === "toolResult") as Record<string, any>).details;
+		assert.equal(details.dontKnow, true);
+		assert.equal(details.confidence, undefined);
+	});
+
+	// Preguntar (`ask_user_question`): sin respuesta correcta ni veredicto, sin confianza ni «No lo sé».
+	describe("ask_user_question", () => {
+		const ASK = { question: "¿Qué prefieres?", options: [{ label: "Teoría", description: "Con **demostraciones**" }, { label: "Práctica" }] };
+		const askAction = (seleccion: string[], context: Record<string, unknown> = {}) => ({
+			...responder("call-1", seleccion, { userMessage: "Respondo: «x»" }),
+			context: { seleccion, noLoSe: false, ...context },
+		});
+
+		it("se plantea y se responde por a2ui-action; el modelo recibe lo elegido, sin veredicto", async () => {
+			const { engine, seen } = scripted(ASK, "ask_user_question");
+			const chat = newChat("a2ui: ask");
+			await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
+			const pendiente = superficieDeParte(viewPartOf(chat.id, "ask_user_question")!)!;
+			const pRoot = pendiente.createSurface.components[0] as Record<string, any>;
+			assert.equal(pRoot.modo, "preguntar");
+			assert.equal(pRoot.etiqueta, "Pregunta");
+			assert.equal(pRoot.opciones[0].descripcion, "Con **demostraciones**");
+			assert.equal("confianza" in (pRoot.responder.event.context as object), false, "ask no lleva confianza");
+
+			await drainTurn(post(chat.id, { type: "a2ui-action", action: askAction(["Teoría"], { razonamiento: "me gusta entender" }) }), engine);
+			const saved = chatStore.getChat(chat.id)!;
+			const result = saved.messages.find((m) => m.role === "toolResult") as Record<string, any>;
+			assert.equal(result.toolName, "ask_user_question");
+			assert.equal(result.details.kind, "ask");
+			assert.equal(result.details.thinking, "me gusta entender");
+			const resuelta = surfaceOfDetails(result.details)!.createSurface.components[0] as Record<string, any>;
+			assert.deepEqual(resuelta.resultado, { elegidas: ["Teoría"], noLoSe: false });
+			const sent = JSON.stringify(seen[1]!.messages.find((m) => m.role === "toolResult")!.content);
+			assert.match(sent, /Teor/);
+			assert.doesNotMatch(sent, /correct/);
+			assert.equal(danglingQuestionOf(saved.messages), null);
+		});
+
+		it("«Otra…» (con o sin opciones elegidas) y texto libre sin opciones", async () => {
+			const a = scripted(ASK, "ask_user_question");
+			const chatA = newChat("a2ui: ask otra");
+			await drainTurn(post(chatA.id, { type: "text", text: "go" }), a.engine);
+			await drainTurn(post(chatA.id, { type: "a2ui-action", action: askAction([], { otra: "  Mixto  " }) }), a.engine);
+			const dA = (chatStore.getChat(chatA.id)!.messages.find((m) => m.role === "toolResult") as Record<string, any>).details;
+			assert.equal(dA.other, "Mixto");
+			assert.deepEqual(dA.answers, []);
+			assert.deepEqual((surfaceOfDetails(dA)!.createSurface.components[0] as Record<string, any>).resultado, { elegidas: [], noLoSe: false, otra: "Mixto" });
+
+			const b = scripted({ question: "¿Algo más?" }, "ask_user_question");
+			const chatB = newChat("a2ui: ask libre");
+			await drainTurn(post(chatB.id, { type: "text", text: "go" }), b.engine);
+			await drainTurn(post(chatB.id, { type: "a2ui-action", action: askAction([], { otra: "Prefiero ejemplos" }) }), b.engine);
+			const dB = (chatStore.getChat(chatB.id)!.messages.find((m) => m.role === "toolResult") as Record<string, any>).details;
+			assert.equal(dB.text, "Prefiero ejemplos");
+			assert.deepEqual((surfaceOfDetails(dB)!.createSurface.components[0] as Record<string, any>).resultado, { elegidas: [], noLoSe: false, texto: "Prefiero ejemplos" });
+		});
+
+		it("se rechaza sin escribir: «No lo sé», vacía, opción desconocida, dos en selección única, texto libre con opciones", async () => {
+			const { engine } = scripted(ASK, "ask_user_question");
+			const chat = newChat("a2ui: ask rechazos");
+			await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
+			const antes = JSON.stringify(chatStore.getChat(chat.id)!.messages);
+			for (const accion of [
+				askAction([], { noLoSe: true }),
+				askAction([]),
+				askAction(["Inexistente"]),
+				askAction(["Teoría", "Práctica"]),
+				askAction(["Teoría"], { otra: "y además" }),
+				askAction(["Teoría"], { razonamiento: "x".repeat(5000) }),
+			]) {
+				const res = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: accion }), factory(engine));
+				assert.equal(res.status, 400, JSON.stringify(accion.context).slice(0, 80));
+				await res.text();
+			}
+			assert.equal(JSON.stringify(chatStore.getChat(chat.id)!.messages), antes);
+		});
+
+		it("selección múltiple con «Otra…»", async () => {
+			const { engine } = scripted({ ...ASK, multiSelect: true }, "ask_user_question");
+			const chat = newChat("a2ui: ask múltiple");
+			await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
+			await drainTurn(post(chat.id, { type: "a2ui-action", action: askAction(["Teoría", "Práctica"], { otra: "Otra más" }) }), engine);
+			const d = (chatStore.getChat(chat.id)!.messages.find((m) => m.role === "toolResult") as Record<string, any>).details;
+			assert.equal(d.answers.length, 2);
+			assert.equal(d.other, "Otra más");
+		});
 	});
 });

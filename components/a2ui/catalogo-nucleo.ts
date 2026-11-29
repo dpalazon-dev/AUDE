@@ -18,28 +18,35 @@ import { PreguntaVista } from "./pregunta-vista";
 /** Lo que `Pregunta` necesita del binder: sus propiedades ya resueltas, los setters del modelo de datos y la acción. */
 export interface PropsDePregunta {
 	opciones: { label: string; value: string }[];
-	multiple: boolean;
 	seleccion?: string[];
 	responder?: () => unknown;
 	setSeleccion: (v: string[]) => void;
 	setNoLoSe: (v: boolean) => void;
 	setLegible: (v: string) => void;
+	setConfianza: (v: number) => void;
+	setRazonamiento: (v: string) => void;
+	setOtra: (v: string) => void;
 }
 
-/** `alternar` y `enviar` de la vista. Todo pasa por el modelo de datos de la superficie: el contexto de la acción y su
- *  `userMessage` (la línea legible de la transcripción) se resuelven desde /seleccion, /noLoSe y /legible. */
+/** `fijarSeleccion` y `enviar` de la vista. Todo pasa por el modelo de datos de la superficie: el contexto de la acción y
+ *  su `userMessage` (la línea legible de la transcripción) se resuelven desde sus rutas (/seleccion, /noLoSe,
+ *  /confianza, /razonamiento, /otra y /legible). La confianza -1 es «sin elegir». */
 export function accionesDePregunta(props: PropsDePregunta, enviando: boolean) {
 	const seleccion = props.seleccion ?? [];
 	return {
-		alternar(value: string) {
-			props.setSeleccion(props.multiple ? (seleccion.includes(value) ? seleccion.filter((v) => v !== value) : [...seleccion, value]) : [value]);
+		fijarSeleccion(values: string[]) {
+			props.setSeleccion(values);
 		},
-		enviar(opts?: { noLoSe?: boolean }) {
+		enviar(opts?: { noLoSe?: boolean; confianza?: number; razonamiento?: string; otra?: string }) {
 			if (!props.responder || enviando) return;
 			const noLoSe = opts?.noLoSe === true;
-			const etiquetas = props.opciones.filter((o) => seleccion.includes(o.value)).map((o) => o.label);
+			const otra = opts?.otra?.trim() ?? "";
+			const etiquetas = [...props.opciones.filter((o) => seleccion.includes(o.value)).map((o) => o.label), ...(otra ? [otra] : [])];
 			props.setSeleccion(noLoSe ? [] : seleccion);
 			props.setNoLoSe(noLoSe);
+			props.setConfianza(noLoSe ? -1 : (opts?.confianza ?? -1));
+			props.setRazonamiento(opts?.razonamiento?.trim() ?? "");
+			props.setOtra(noLoSe ? "" : otra);
 			props.setLegible(noLoSe ? "No lo sé" : `Respondo: «${etiquetas.join("», «")}»`);
 			void props.responder();
 		},
@@ -47,7 +54,7 @@ export function accionesDePregunta(props: PropsDePregunta, enviando: boolean) {
 }
 
 const Pregunta = createComponentImplementation(PreguntaApi, ({ props }) => {
-	const { activa, enviando } = useContext(SuperficieContext);
+	const { activa, enviando, plegada, abrir, descartar } = useContext(SuperficieContext);
 	const Md = useContext(MarkdownComponentContext) ?? Markdown;
 	return createElement(PreguntaVista, {
 		modo: props.modo,
@@ -61,6 +68,9 @@ const Pregunta = createComponentImplementation(PreguntaApi, ({ props }) => {
 		seleccion: (props.seleccion as string[] | undefined) ?? [],
 		activa,
 		enviando,
+		plegada,
+		abrir,
+		descartar,
 		Md,
 		...accionesDePregunta(props as unknown as PropsDePregunta, enviando),
 	});

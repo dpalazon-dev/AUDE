@@ -1,0 +1,161 @@
+/**
+ * La interacción de `Pregunta` montada de verdad (linkedom): los dos pasos de comprobar y sondear (elegir, congelar,
+ * declarar la seguridad y enviar), volver al paso 1, y el razonamiento que viaja con el envío. El teclado en sí es la
+ * función pura `accionDeTecla` (render-a2ui-pregunta.test.tsx); aquí se recorre el mismo camino con el ratón, que la
+ * spec exige equivalente.
+ */
+
+import React, { act, useState } from "react";
+(globalThis as Record<string, unknown>).React = React;
+(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
+import { parseHTML } from "linkedom";
+import type { Root } from "react-dom/client";
+import { PreguntaVista, type PreguntaVistaProps } from "../components/a2ui/pregunta-vista.tsx";
+import { Markdown } from "../components/a2ui/markdown.tsx";
+
+const { window, document } = parseHTML("<html><body></body></html>");
+Object.assign(globalThis, { window, document, Element: window.Element, HTMLElement: window.HTMLElement, Event: window.Event });
+let activo: Element = document.body;
+Object.defineProperty(document, "activeElement", { get: () => activo });
+// linkedom no mueve el foco ni lo anuncia: React sigue el campo activo por `focusin` (y, sin `input` nativo, por
+// `attachEvent`) para detectar lo que se escribe.
+const seleccion = { anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0, rangeCount: 0 };
+Object.assign(document, { getSelection: () => seleccion });
+Object.assign(window, { getSelection: () => seleccion });
+Object.assign(window.HTMLElement.prototype, { attachEvent() {}, detachEvent() {} });
+window.HTMLElement.prototype.focus = function () {
+	activo = this;
+	this.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+};
+
+const roots: { root: Root; host: HTMLElement }[] = [];
+afterEach(async () => {
+	for (const { root, host } of roots.splice(0)) {
+		await act(async () => { root.unmount(); });
+		host.remove();
+	}
+});
+
+type Envio = Parameters<PreguntaVistaProps["enviar"]>[0];
+
+/** Una `Pregunta` con su selección en estado, como la deja el modelo de datos de la superficie. */
+async function montar(base: Partial<PreguntaVistaProps> = {}) {
+	const envios: Envio[] = [];
+	function Anfitrion() {
+		const [seleccion, setSeleccion] = useState<string[]>([]);
+		return (
+			<PreguntaVista
+				modo="comprobar"
+				etiqueta="Comprobación"
+				enunciado="¿Cuál?"
+				opciones={[{ label: "Alfa", value: "a" }, { label: "Beta", value: "b" }]}
+				multiple={false}
+				estado="pendiente"
+				seleccion={seleccion}
+				activa
+				enviando={false}
+				plegada={false}
+				abrir={() => {}}
+				descartar={() => {}}
+				fijarSeleccion={setSeleccion}
+				enviar={(o) => envios.push(o)}
+				Md={Markdown}
+				{...base}
+			/>
+		);
+	}
+	const host = document.createElement("div") as unknown as HTMLElement;
+	document.body.append(host);
+	const { createRoot } = await import("react-dom/client");
+	const root = createRoot(host);
+	roots.push({ root, host });
+	await act(async () => { root.render(<Anfitrion />); });
+	const boton = (texto: RegExp) => Array.from(host.querySelectorAll("button")).find((b) => texto.test(b.textContent ?? ""));
+	const pulsar = async (el: Element | undefined) => {
+		assert.ok(el, "el control existe");
+		await act(async () => { (el as HTMLElement).click(); });
+	};
+	return { host, envios, boton, pulsar };
+}
+
+describe("comprobar y sondear: dos pasos", () => {
+	it("elegir y «Comprobar» no envía: congela las opciones y pide la seguridad, sin valor por defecto", async () => {
+		const m = await montar();
+		assert.equal(m.host.querySelector("[data-confianza]"), null, "al principio no hay escala");
+		await m.pulsar(m.boton(/Alfa/));
+		await m.pulsar(m.boton(/Comprobar/));
+		assert.equal(m.envios.length, 0, "no se envía sin seguridad");
+		assert.equal(m.host.querySelector("[data-paso]")!.getAttribute("data-paso"), "2");
+		const escala = m.host.querySelector("[data-confianza]")!;
+		assert.match(escala.textContent ?? "", /¿Qué seguridad tienes\?/);
+		const numeros = Array.from(escala.querySelectorAll("button")).map((b) => (b.textContent ?? "").replace(/\s+/g, ""));
+		assert.deepEqual(numeros, ["10", "230", "350", "470", "590", "6100"], "teclas 1–6 con los topes de la escala");
+		const opciones = Array.from(m.host.querySelectorAll("ol button")) as HTMLButtonElement[];
+		assert.ok(opciones.every((b) => b.disabled), "las opciones quedan congeladas");
+	});
+
+	it("pulsar un número de la escala envía a la vez con esa seguridad y el razonamiento escrito", async () => {
+		const m = await montar();
+		await m.pulsar(m.boton(/Razonar/));
+		const campo = m.host.querySelector("textarea")!;
+		assert.ok(campo, "«Razonar» despliega el campo");
+		await act(async () => {
+			Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")!.set!.call(campo, "porque sí");
+			campo.dispatchEvent(new window.Event("input", { bubbles: true }));
+			// Sobre linkedom, React detecta el cambio al soltar la tecla.
+			campo.dispatchEvent(Object.assign(new window.Event("keyup", { bubbles: true }), { key: "s" }));
+		});
+		await m.pulsar(m.boton(/Beta/));
+		await m.pulsar(m.boton(/Comprobar/));
+		await m.pulsar(m.boton(/70/));
+		assert.deepEqual(m.envios, [{ confianza: 70, razonamiento: "porque sí" }]);
+	});
+
+	it("«Cambiar respuesta» vuelve al paso 1 sin enviar; «No lo sé» envía sin seguridad", async () => {
+		const m = await montar();
+		await m.pulsar(m.boton(/Alfa/));
+		await m.pulsar(m.boton(/Comprobar/));
+		await m.pulsar(m.boton(/Cambiar respuesta/));
+		assert.equal(m.host.querySelector("[data-paso]")!.getAttribute("data-paso"), "1");
+		assert.equal(m.host.querySelector("[data-confianza]"), null);
+		assert.equal(m.envios.length, 0);
+		await m.pulsar(m.boton(/No lo sé/));
+		assert.deepEqual(m.envios, [{ noLoSe: true, razonamiento: "" }]);
+	});
+
+	it("sin selección «Comprobar» está deshabilitado", async () => {
+		const m = await montar();
+		assert.equal((m.boton(/Comprobar/) as HTMLButtonElement).disabled, true);
+	});
+});
+
+describe("preguntar: sin seguridad", () => {
+	it("elegir y «Enviar» envía directo, sin escala", async () => {
+		const m = await montar({ modo: "preguntar", etiqueta: "Pregunta" });
+		await m.pulsar(m.boton(/Alfa/));
+		await m.pulsar(m.boton(/Enviar/));
+		assert.deepEqual(m.envios, [{ razonamiento: "" }]);
+		assert.equal(m.host.querySelector("[data-confianza]"), null);
+		assert.equal(m.boton(/No lo sé/), undefined);
+	});
+
+	it("«Otra…» sola no envía hasta que tiene texto; sin opciones solo hay campo", async () => {
+		const m = await montar({ modo: "preguntar", etiqueta: "Pregunta" });
+		assert.equal((m.boton(/Enviar/) as HTMLButtonElement).disabled, true);
+		const libre = await montar({ modo: "preguntar", opciones: [] });
+		assert.ok(libre.host.querySelector("textarea[aria-label='Tu respuesta']"));
+		assert.equal(libre.host.querySelector("ol"), null);
+	});
+});
+
+describe("comprobación plegada", () => {
+	it("«Comprobar lo entendido» la abre", async () => {
+		let abierta = 0;
+		const m = await montar({ plegada: true, abrir: () => { abierta++; } });
+		await m.pulsar(m.boton(/Comprobar lo entendido/));
+		assert.equal(abierta, 1);
+	});
+});

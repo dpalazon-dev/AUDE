@@ -24,7 +24,7 @@ export interface PropietarioDeSuperficie {
 	resolver(toolCallId: string, input: unknown, action: A2uiActionMessage): DetallesDeRespuesta;
 }
 
-/** Por nombre de herramienta. `quiz` (comprobar) y `probe` (sondear) comparten esquema y calificación. */
+/** Por nombre de herramienta. `quiz` (comprobar) y `probe` (sondear) comparten esquema y calificación; `ask_user_question` (preguntar) no califica. */
 export const PROPIETARIOS: Readonly<Record<string, PropietarioDeSuperficie>> = {
 	quiz: {
 		pendiente: (id, input) => preguntaPendiente("quiz", id, input),
@@ -33,6 +33,10 @@ export const PROPIETARIOS: Readonly<Record<string, PropietarioDeSuperficie>> = {
 	probe: {
 		pendiente: (id, input) => preguntaPendiente("probe", id, input),
 		resolver: (id, input, action) => resolverPreguntaDesdeAccion("probe", id, input, action),
+	},
+	ask_user_question: {
+		pendiente: (id, input) => preguntaPendiente("ask_user_question", id, input),
+		resolver: (id, input, action) => resolverPreguntaDesdeAccion("ask_user_question", id, input, action),
 	},
 };
 

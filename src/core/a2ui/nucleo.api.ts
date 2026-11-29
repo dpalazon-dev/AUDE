@@ -14,18 +14,21 @@ import { CommonSchemas } from "@a2ui/web_core/v1_0";
 export const PreguntaApi = {
 	name: "Pregunta",
 	schema: z.object({
-		/** comprobar = `quiz`, con revelado; sondear = `probe`, sin veredicto ni solución. `preguntar` llega con `ask_user_question`. */
-		modo: z.enum(["comprobar", "sondear"]),
+		/** comprobar = `quiz`, con revelado; sondear = `probe`, sin veredicto ni solución; preguntar = `ask_user_question`, sin respuesta correcta. */
+		modo: z.enum(["comprobar", "sondear", "preguntar"]),
 		estado: z.enum(["pendiente", "resuelta"]),
 		etiqueta: z.string(),
 		enunciado: z.string(),
 		detalles: z.string().optional(),
-		opciones: z.array(z.object({ label: z.string(), value: z.string() })),
+		opciones: z.array(z.object({ label: z.string(), value: z.string(), descripcion: z.string().optional() })),
 		multiple: z.boolean(),
 		// Estado de la interacción, en el modelo de datos de la superficie (solo pendiente).
 		seleccion: CommonSchemas.DynamicStringList.optional(),
 		noLoSe: CommonSchemas.DynamicBoolean.optional(),
 		legible: CommonSchemas.DynamicString.optional(),
+		confianza: CommonSchemas.DynamicNumber.optional(),
+		razonamiento: CommonSchemas.DynamicString.optional(),
+		otra: CommonSchemas.DynamicString.optional(),
 		responder: CommonSchemas.Action.optional(),
 		// Solo resuelta: la respuesta calificada por el servidor. En sondeo solo `elegidas` y `noLoSe`: la solución
 		// y el veredicto no viajan en la superficie.
@@ -35,6 +38,8 @@ export const PreguntaApi = {
 				correctas: z.array(z.string()).optional(),
 				correcta: z.boolean().optional(),
 				noLoSe: z.boolean(),
+				otra: z.string().optional(),
+				texto: z.string().optional(),
 				explicacion: z.string().optional(),
 			})
 			.optional(),

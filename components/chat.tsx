@@ -497,6 +497,24 @@ export function Chat({
 		window.addEventListener("lh:kbd-abort-turn", onAbort);
 		return () => window.removeEventListener("lh:kbd-abort-turn", onAbort);
 	}, [controller]);
+	// Descartar la pregunta pendiente (el diálogo de abortar y el «Descartar» / `Esc` de la propia pregunta):
+	// silencioso, sin turno; a mitad de turno también lo mata. `false` si no hay pregunta pendiente.
+	const descartarPregunta = useCallback((): boolean => {
+		const p = pendingRef.current;
+		if (!p) return false;
+		const question = (p.input as { question?: string } | null)?.question ?? "";
+		const reading = readingThinkingRef.current.trim() || undefined;
+		clearReadingThinking();
+		void closeSideThreadRef.current(); // its note lands after the skip
+		const answer = dismissedAnswer(toolQuestionKind(p.tool), question);
+		void dismissQuestion(
+			p.toolCallId,
+			reading ? { ...answer, readingThinking: reading } : answer,
+			p.key,
+		);
+		if (busyRef.current) abortInFlightTurn();
+		return true;
+	}, [abortInFlightTurn, dismissQuestion]);
 	const confirmAbort = useCallback(
 		(mode: AbortMode) => {
 			closeAbortAsk();
@@ -510,21 +528,7 @@ export function Chat({
 			// 2026-10-04 — the GLM loop): the question can only dangle because a
 			// turn is STILL RUNNING, so the discard ALSO kills that turn; the
 			// route parks the dismissal (202) and the settle applies it.
-			const p = pendingRef.current;
-			if (p) {
-				const question = (p.input as { question?: string } | null)?.question ?? "";
-				const reading = readingThinkingRef.current.trim() || undefined;
-				clearReadingThinking();
-				void closeSideThreadRef.current(); // its note lands after the skip
-				const answer = dismissedAnswer(toolQuestionKind(p.tool), question);
-				void dismissQuestion(
-					p.toolCallId,
-					reading ? { ...answer, readingThinking: reading } : answer,
-					p.key,
-				);
-				if (busyRef.current) abortInFlightTurn();
-				return;
-			}
+			if (descartarPregunta()) return;
 			// The practice discard (owner, 2026-10-04): ask-style — the
 			// silent marker route; the conclude synthesis rides the user's
 			// next input. The composer returns immediately. Mid-turn the
@@ -535,7 +539,7 @@ export function Chat({
 				if (busyRef.current) abortInFlightTurn();
 			}
 		},
-		[abortInFlightTurn, dismissQuestion, dismissProblem, closeAbortAsk],
+		[abortInFlightTurn, descartarPregunta, dismissProblem, closeAbortAsk],
 	);
 	// Mount continuation: if the stored transcript ends with a fulfilled tool
 	// (a job result landed while no client was open), resume the lesson — the
@@ -1930,6 +1934,8 @@ ${m.texto}` : m.texto);
 																onAction={(action) => send({ type: "a2ui-action", action })}
 																fallback={part.state === "output-available" ? <AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} /> : null}
 																onFallo={part.state === "input-available" ? () => marcarSuperficieRota(part.toolCallId as string) : undefined}
+																plegable={part.state === "input-available" && pending !== null && pending.toolCallId === part.toolCallId && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages))}
+																onDescartar={descartarPregunta}
 															/>
 														);
 														// Pending/streaming questions live in the dock, not the
