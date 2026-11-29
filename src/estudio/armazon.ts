@@ -255,7 +255,7 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
     const lectura: LecturaUnidad = {
       id: unit.id, revision: unit.revision, titulo: unit.title, estado: unit.status, areaId: unit.areaId,
       plan: plan && { id: plan.id, objetivo: plan.goal },
-      sugerencia: unit.sugerencia ? { capacidad: unit.sugerencia.capability, criterio: unit.sugerencia.criterion } : null,
+      sugerencia: unit.sugerencia?.estado === 'pendiente' ? { capacidad: unit.sugerencia.capability, criterio: unit.sugerencia.criterion } : null,
       capacidad: unit.capability, criterio: unit.criterion, tipo: unit.kind, practica: unit.policy, practicaEfectiva: effectivePolicy(unit),
       etapa, ciclo, volcado: volcado && { texto: volcado.texto, fecha: volcado.fecha, origen: volcado.origen }, fuentes: deFuentes, notas, preguntas,
       cuadernos: [...cuadernos].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(nb => ({

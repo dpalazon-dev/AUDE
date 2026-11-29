@@ -49,6 +49,48 @@ export const CambioDelPlanApi = {
 	}),
 };
 
+export const PropuestaDeCapacidadApi = {
+	name: "PropuestaDeCapacidad",
+	schema: z.object({
+		estado: z.enum(["pendiente", "aceptada", "descartada"]),
+		/** El título de la unidad. */
+		unidad: z.string(),
+		capacidad: z.string(),
+		criterio: z.string(),
+		...INTERACCION,
+		abrir: CommonSchemas.Action.optional(),
+		aceptar: CommonSchemas.Action.optional(),
+		descartar: CommonSchemas.Action.optional(),
+	}),
+};
+
+export const BorradorDeConocimientoApi = {
+	name: "BorradorDeConocimiento",
+	schema: z.object({
+		estado: z.enum(["pendiente", "confirmado", "descartado"]),
+		tipo: z.enum(["hecho", "pregunta", "sintesis"]),
+		resumen: z.string(),
+		formulacion: z.string().optional(),
+		cita: z.object({ texto: z.string(), pagina: z.number().optional() }).optional(),
+		...INTERACCION,
+		confirmar: CommonSchemas.Action.optional(),
+		descartar: CommonSchemas.Action.optional(),
+	}),
+};
+
+/** Solo resuelto: la constancia de un cierre de bloque con su Δ y sus dudas. */
+export const CierreDeBloqueApi = {
+	name: "CierreDeBloque",
+	schema: z.object({
+		unidad: z.string(),
+		/** AAAA-MM-DD. */
+		fecha: z.string(),
+		delta: z.string().optional(),
+		dudas: z.string().optional(),
+		abrir: CommonSchemas.Action.optional(),
+	}),
+};
+
 /** Las funciones de dominio: locales, sin turno y solo con un gesto de David (`requiresUserActivation`). */
 export const AceptarPlanFn = {
 	name: "aceptarPlan",
@@ -94,4 +136,50 @@ export const AbrirPlanFn = {
 	requiresUserActivation: true,
 	schema: z.object({ id: z.string() }),
 	description: "Abre la página del plan, sin abrir turno.",
+};
+
+export const AceptarCapacidadFn = {
+	name: "aceptarCapacidad",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string(), revision: z.number() }),
+	description: "Acepta la capacidad y el criterio que el tutor sugiere para una unidad, sin abrir turno.",
+};
+
+export const DescartarCapacidadFn = {
+	name: "descartarCapacidad",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string(), revision: z.number() }),
+	description: "Descarta la capacidad y el criterio que el tutor sugiere para una unidad, sin abrir turno.",
+};
+
+export const ConfirmarBorradorFn = {
+	name: "confirmarBorrador",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string() }),
+	description: "Confirma un borrador de la base de conocimiento, sin abrir turno.",
+};
+
+export const DescartarBorradorFn = {
+	name: "descartarBorrador",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string() }),
+	description: "Descarta un borrador de la base de conocimiento, sin abrir turno.",
+};
+
+/** Navegar a la unidad: local, sin turno y sin tocar Estudio. */
+export const AbrirUnidadFn = {
+	name: "abrirUnidad",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string() }),
+	description: "Abre la página de la unidad, sin abrir turno.",
 };

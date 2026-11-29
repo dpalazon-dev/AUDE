@@ -178,7 +178,7 @@ test('el inicio lee el espacio activo: paso principal de la primera unidad del p
     ops: [{ op: 'remove', elementoId: recorridos }], rationale: 'Ya lo dominas.', author: 'tutor', status: 'pendiente', createdAt: hace(1),
   }, null);
   const arboles = f.store.getUnit(sinVolcado!.id)!;
-  f.store.saveUnit({ ...arboles, revision: arboles.revision + 1, sugerencia: { capability: 'Recorrer un árbol', criterion: 'Sin mirar', chatId: 'c-x', createdAt: hace(1) } }, arboles.revision);
+  f.store.saveUnit({ ...arboles, revision: arboles.revision + 1, sugerencia: { capability: 'Recorrer un árbol', criterion: 'Sin mirar', chatId: 'c-x', createdAt: hace(1), estado: 'pendiente' } }, arboles.revision);
   f.store.saveDraft({ id: 'draft-1', revision: 1, kind: 'hecho', summary: 'GDN obtiene F1 0,81 en SWaT.', origin: 'tutor', status: 'pendiente', createdAt: hace(1), commit: null, records: [{ record: { id: 'HE-1', type: 'hecho', title: 'GDN en SWaT' } as never, body: '' }] }, null);
 
   // Lo que quedó abierto: la conversación más reciente del espacio con algo abierto en su resumen.

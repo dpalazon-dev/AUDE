@@ -280,7 +280,7 @@ test('la lectura de una unidad lleva el plan de su tema, también con «Todos» 
   assert.deepEqual((await f.call<Lectura>('unidad', { id: unit!.id })).plan, { id: planGrafos, objetivo: 'Dominar grafos' });
   assert.equal((await f.call<Lectura>('unidad', { id: suelta.id })).plan, null);
   const u = f.store.getUnit(unit!.id)!;
-  f.store.saveUnit({ ...u, revision: u.revision + 1, sugerencia: { capability: 'Recorrer en anchura', criterion: 'Sin mirar', chatId: 'c', createdAt: hace(1) } }, u.revision);
+  f.store.saveUnit({ ...u, revision: u.revision + 1, sugerencia: { capability: 'Recorrer en anchura', criterion: 'Sin mirar', chatId: 'c', createdAt: hace(1), estado: 'pendiente' } }, u.revision);
   assert.deepEqual((await f.call<Lectura>('unidad', { id: unit!.id })).sugerencia, { capacidad: 'Recorrer en anchura', criterio: 'Sin mirar' });
 });
 

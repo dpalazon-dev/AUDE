@@ -147,7 +147,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   };
 
   const herramientas = (context: ContextoHerramientas) => createStudyTools(ops, context, assertActive, kb, searchInput, () => areas.forChat(context.chatId), {
-    registrar: (unitId, chatId) => ciclo.registrarCierreBloque({ unitId }, chatId),
+    registrar: (unitId, chatId, linea) => ciclo.registrarCierreBloque({ unitId, ...linea }, chatId).hechos.length - 1,
     unidad: () => study.getConversation(context.chatId)?.unitId ?? null,
   });
 

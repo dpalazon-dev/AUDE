@@ -32,7 +32,7 @@ export interface PropuestaDePlanVistaProps {
 
 const TIPO = { tema: "Tema", tarea: "Tarea", hito: "Hito" } as const;
 const dia = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const fechaDe = (iso: string) => dia.format(new Date(`${iso}T00:00:00Z`)).replace(/\./g, "");
+export const fechaDe = (iso: string) => dia.format(new Date(`${iso}T00:00:00Z`)).replace(/\./g, "");
 
 /** La lista de elementos del plan, en su orden. Se usa pendiente y desplegada. */
 export function ElementosDelPlan({ elementos }: { elementos: readonly ElementoDeVista[] }) {

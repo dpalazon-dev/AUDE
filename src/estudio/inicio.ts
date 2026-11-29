@@ -135,7 +135,7 @@ export function leerPorDecidir(f: FuentesPorDecidir, filter: AreaFilter): PorDec
       if (!plan || plan.estado === 'archivado') return [];
       return [{ id: p.id, planId: plan.id, objetivo: plan.goal, descripcion: p.ops.map(op => describirOp(op, plan.elementos)), motivo: p.rationale, caducado: f.caducidad(p) }];
     }),
-    sugerencias: estado.units.filter(u => u.sugerencia && u.status !== 'archivada').sort((a, b) => a.sugerencia!.createdAt.localeCompare(b.sugerencia!.createdAt))
+    sugerencias: estado.units.filter(u => u.sugerencia?.estado === 'pendiente' && u.status !== 'archivada').sort((a, b) => a.sugerencia!.createdAt.localeCompare(b.sugerencia!.createdAt))
       .map(u => ({ unitId: u.id, revision: u.revision, titulo: u.title, capacidad: u.sugerencia!.capability, criterio: u.sugerencia!.criterion })),
     borradores: f.borradores().filter(d => d.status === 'pendiente')
       .map(d => ({ id: d.id, tipo: d.kind, resumen: d.summary, origen: d.origin, registros: d.records.length })),

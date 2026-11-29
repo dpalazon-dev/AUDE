@@ -12,7 +12,7 @@ import { PaginaUnidadEstudio, migasDeUnidad, partirTitulo, pestanaInicial } from
 import type { LecturaUnidad } from "../components/estudio/tipos.ts";
 
 const nada = () => {};
-const acciones = { ajustar: nada, confirmar: nada, archivar: nada, aceptarSugerencia: nada, descartarSugerencia: nada, moverAEspacio: nada, estudiar: nada, discutir: nada, guardarVolcado: nada, paso: nada, nuevoCuaderno: nada, nuevaNota: nada, nuevaPregunta: nada, generarPreguntas: nada, navegar: nada };
+const acciones = { ajustar: nada, confirmar: nada, archivar: nada, moverAEspacio: nada, estudiar: nada, discutir: nada, guardarVolcado: nada, paso: nada, nuevoCuaderno: nada, nuevaNota: nada, nuevaPregunta: nada, generarPreguntas: nada, navegar: nada };
 const AHORA = new Date("2026-11-13T10:00:00");
 
 const BASE: LecturaUnidad = {
@@ -351,9 +351,10 @@ describe("PaginaUnidadEstudio", () => {
 		assert.doesNotMatch(pagina(), /Subir|Bajar|Añadir al plan|Quitar del plan/);
 	});
 
-	it("enseña la capacidad y el criterio que sugirió el tutor, para aceptarlos o descartarlos", () => {
+	it("la capacidad y el criterio que sugirió el tutor son el componente de A2UI (ticket 23): su sitio en la página, sin botones propios", () => {
 		const html = pagina({ sugerencia: { capacidad: "Relajar aristas", criterio: "Sin mirar" } });
-		assert.match(html, /data-testid="sugerencia"[\s\S]*El tutor sugiere[\s\S]*Relajar aristas[\s\S]*Sabrás que puedes cuando: Sin mirar[\s\S]*>Aceptar<[\s\S]*>Descartar</);
+		assert.match(html, /data-testid="sugerencia"[\s\S]*data-a2ui-esqueleto/);
+		assert.doesNotMatch(html, /El tutor sugiere|>Aceptar<|>Descartar</);
 		assert.doesNotMatch(pagina(), /data-testid="sugerencia"/);
 		assert.doesNotMatch(pagina({ estado: "archivada", sugerencia: { capacidad: "x", criterio: "y" } }), /data-testid="sugerencia"/);
 	});

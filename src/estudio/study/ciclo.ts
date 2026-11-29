@@ -1,5 +1,5 @@
 import { DOCUMENT_PREFIX } from '../practice/prompts.ts';
-import { capturas, VOLCADO_MAX, volcadoDe, type HechoCiclo, type HechosUnidad } from './hechos.ts';
+import { capturas, lineaDeCierre, VOLCADO_MAX, volcadoDe, type HechoCiclo, type HechosUnidad } from './hechos.ts';
 import { fields, id, text } from './schema.ts';
 import type { StudyStore } from './store.ts';
 import { StudyError, type StudyUnit } from './types.ts';
@@ -60,9 +60,9 @@ export function createCiclo(store: StudyStore, now: () => string): CicloService 
     },
 
     registrarCierreBloque(input, chatId = null) {
-      const r = fields(input, ['unitId'], 'input');
+      const r = fields(input, ['unitId', 'delta', 'dudas'], 'input');
       const unit = unidad(id(r.unitId, 'input.unitId'));
-      return anadir(unit.id, { tipo: 'cierre-bloque', fecha: now(), chatId });
+      return anadir(unit.id, { tipo: 'cierre-bloque', fecha: now(), chatId, ...lineaDeCierre(r.delta, 'delta', 'input'), ...lineaDeCierre(r.dudas, 'dudas', 'input') });
     },
 
     hechos: unitId => store.getHechos(unitId)?.hechos ?? [],

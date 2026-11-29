@@ -14,12 +14,19 @@
 import { createElement } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { Catalog, createFunctionImplementation, type DataContext } from "@a2ui/web_core";
-import { ESTUDIO_CATALOG_ID, EVENTO_ABRIR_PLAN, EVENTO_DECISION, type DetalleDeAbrirPlan, type DetalleDeDecision } from "@/src/core";
 import {
-	AbrirPlanFn, AceptarPlanFn, AplicarCambioFn, CambioDelPlanApi, DescartarCambioFn, DescartarPlanFn, PropuestaDePlanApi,
+	ESTUDIO_CATALOG_ID, EVENTO_ABRIR_PLAN, EVENTO_ABRIR_UNIDAD, EVENTO_DECISION,
+	type DetalleDeAbrirPlan, type DetalleDeAbrirUnidad, type DetalleDeDecision,
+} from "@/src/core";
+import {
+	AbrirPlanFn, AbrirUnidadFn, AceptarCapacidadFn, AceptarPlanFn, AplicarCambioFn, BorradorDeConocimientoApi, CambioDelPlanApi, CierreDeBloqueApi,
+	ConfirmarBorradorFn, DescartarBorradorFn, DescartarCambioFn, DescartarCapacidadFn, DescartarPlanFn, PropuestaDeCapacidadApi, PropuestaDePlanApi,
 } from "@/src/core/a2ui/estudio.api";
 import { llamarEstudio } from "@/components/estudio/llamar";
+import { BorradorDeConocimientoVista } from "./borrador-de-conocimiento-vista";
 import { CambioDelPlanVista } from "./cambio-del-plan-vista";
+import { CierreDeBloqueVista } from "./cierre-de-bloque-vista";
+import { PropuestaDeCapacidadVista } from "./propuesta-de-capacidad-vista";
 import { PropuestaDePlanVista } from "./propuesta-de-plan-vista";
 
 /** Una decisión sobre un registro de Estudio: bloquea la superficie mientras sale y deja el fallo a la vista. Si Estudio
@@ -43,6 +50,17 @@ async function decidir(context: DataContext, operacion: string, input: { id: str
 export const abrirPlan = createFunctionImplementation(AbrirPlanFn, ({ id }, context) => {
 	window.dispatchEvent(new CustomEvent<DetalleDeAbrirPlan>(EVENTO_ABRIR_PLAN, { detail: { surfaceId: context.surface?.id ?? "", planId: id } }));
 });
+export const abrirUnidad = createFunctionImplementation(AbrirUnidadFn, ({ id }, context) => {
+	window.dispatchEvent(new CustomEvent<DetalleDeAbrirUnidad>(EVENTO_ABRIR_UNIDAD, { detail: { surfaceId: context.surface?.id ?? "", unitId: id } }));
+});
+export const aceptarCapacidad = createFunctionImplementation(AceptarCapacidadFn, ({ id, revision }, context) =>
+	decidir(context, "aceptar-sugerencia", { id }, { id, expectedRevision: revision }) as never);
+export const descartarCapacidad = createFunctionImplementation(DescartarCapacidadFn, ({ id, revision }, context) =>
+	decidir(context, "descartar-sugerencia", { id }, { id, expectedRevision: revision }) as never);
+export const confirmarBorrador = createFunctionImplementation(ConfirmarBorradorFn, ({ id }, context) =>
+	decidir(context, "kb-confirmar", { id }, { draftIds: [id] }) as never);
+export const descartarBorrador = createFunctionImplementation(DescartarBorradorFn, ({ id }, context) =>
+	decidir(context, "kb-descartar", { id }, { draftId: id }) as never);
 export const aceptarPlan = createFunctionImplementation(AceptarPlanFn, ({ id, revision }, context) =>
 	decidir(context, "aceptar-plan", { id }, { id, expectedRevision: revision }) as never);
 export const descartarPlan = createFunctionImplementation(DescartarPlanFn, ({ id, revision }, context) =>
@@ -80,5 +98,47 @@ const CambioDelPlan = createComponentImplementation(CambioDelPlanApi, ({ props }
 	}),
 );
 
+const PropuestaDeCapacidad = createComponentImplementation(PropuestaDeCapacidadApi, ({ props }) =>
+	createElement(PropuestaDeCapacidadVista, {
+		estado: props.estado,
+		unidad: props.unidad,
+		capacidad: props.capacidad,
+		criterio: props.criterio,
+		ocupado: props.ocupado as boolean | undefined,
+		error: props.error as string | undefined,
+		abrir: props.abrir as (() => unknown) | undefined,
+		aceptar: props.aceptar as (() => unknown) | undefined,
+		descartar: props.descartar as (() => unknown) | undefined,
+	}),
+);
+
+const BorradorDeConocimiento = createComponentImplementation(BorradorDeConocimientoApi, ({ props }) =>
+	createElement(BorradorDeConocimientoVista, {
+		estado: props.estado,
+		tipo: props.tipo,
+		resumen: props.resumen,
+		formulacion: props.formulacion,
+		cita: props.cita,
+		ocupado: props.ocupado as boolean | undefined,
+		error: props.error as string | undefined,
+		confirmar: props.confirmar as (() => unknown) | undefined,
+		descartar: props.descartar as (() => unknown) | undefined,
+	}),
+);
+
+const CierreDeBloque = createComponentImplementation(CierreDeBloqueApi, ({ props }) =>
+	createElement(CierreDeBloqueVista, {
+		unidad: props.unidad,
+		fecha: props.fecha,
+		delta: props.delta,
+		dudas: props.dudas,
+		abrir: props.abrir as (() => unknown) | undefined,
+	}),
+);
+
 /** El catálogo `estudio`. Sin catálogo básico, sin primitivas y sin composición libre. */
-export const estudio = new Catalog(ESTUDIO_CATALOG_ID, "1.0", [PropuestaDePlan, CambioDelPlan], [abrirPlan, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio]);
+export const estudio = new Catalog(
+	ESTUDIO_CATALOG_ID, "1.0",
+	[PropuestaDePlan, CambioDelPlan, PropuestaDeCapacidad, CierreDeBloque, BorradorDeConocimiento],
+	[abrirPlan, abrirUnidad, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio, aceptarCapacidad, descartarCapacidad, confirmarBorrador, descartarBorrador],
+);

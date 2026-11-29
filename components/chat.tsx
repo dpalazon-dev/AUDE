@@ -1948,12 +1948,15 @@ ${m.texto}` : m.texto);
 														);
 													}
 													case "tool-estudio_proponer_plan":
-													case "tool-estudio_cambiar_plan": {
-														// La propuesta del tutor (A2UI, ticket 22): su superficie es la proyección de su registro de Estudio.
-														// El resultado lleva solo el id; el estado se lee del registro, igual que en la página del plan.
+													case "tool-estudio_cambiar_plan":
+													case "tool-estudio_proponer_capacidad":
+													case "tool-estudio_cerrar_bloque":
+													case "tool-estudio_proponer_hecho": {
+														// La propuesta del tutor (A2UI, tickets 22 y 23): su superficie es la proyección de su registro de Estudio.
+														// El resultado lleva solo el id; el estado se lee del registro, igual que en la página del plan o de la unidad.
 														const registro = part.state === "output-available" ? registroDeHerramienta(part.type.slice("tool-".length), part.output) : undefined;
 														if (!registro) return <ToolPartRenderer key={pi} part={part} />;
-														return <SuperficieDeRegistro key={pi} componente={registro.componente} id={registro.id} navegar={(planId) => router.push(`/plan/${planId}`)} fallback={<ToolPartRenderer part={part} />} />;
+														return <SuperficieDeRegistro key={pi} componente={registro.componente} id={registro.id} navegar={(planId) => router.push(`/plan/${planId}`)} navegarUnidad={(unitId) => router.push(`/unidad/${unitId}`)} fallback={<ToolPartRenderer part={part} />} />;
 													}
 													case "tool-problem": {
 														// El problema (A2UI, ticket 20): terminado, su línea «Problema · resultado» en el sitio de la llamada;

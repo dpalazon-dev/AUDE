@@ -119,8 +119,11 @@ const UNIT_KEYS = ['id', 'revision', 'createdAt', 'updatedAt', 'status', 'title'
   'graphNodeIds', 'sources', 'checkIds', 'origin', 'notes', 'areaId', 'sugerencia'] as const;
 
 function parseSugerencia(value: unknown, path: string): SugerenciaUnidad {
-  const r = fields(value, ['capability', 'criterion', 'chatId', 'createdAt'], path);
+  const r = fields(value, ['capability', 'criterion', 'chatId', 'createdAt', 'estado'], path);
+  // Adaptador: una sugerencia guardada antes de que se conservara con estado era una pendiente.
+  const estado = r.estado === undefined ? 'pendiente' : member(r.estado, ['pendiente', 'aceptada', 'descartada'] as const, `${path}.estado`);
   return {
+    estado,
     capability: text(r.capability, LIMITS.capability, `${path}.capability`),
     criterion: text(r.criterion, LIMITS.criterion, `${path}.criterion`),
     chatId: text(r.chatId, 200, `${path}.chatId`, { required: true }),
