@@ -7,9 +7,8 @@ import { afterEach, describe, it } from "node:test";
 import { parseHTML } from "linkedom";
 import type { Root } from "react-dom/client";
 import { ChatSessionComposer } from "../components/composer.tsx";
-import { ReadingThinkingField } from "../components/reading-thinking.tsx";
 import { readPathInput } from "../components/path-input-dom.ts";
-import { appendToPrimaryInput, joinDictation } from "../components/dictation.tsx";
+import { joinDictation } from "../components/dictation.tsx";
 
 const { window, document } = parseHTML("<html><body><div id='root'></div></body></html>");
 let active: Element = document.body;
@@ -103,37 +102,6 @@ describe("session text fields keep keystrokes local", () => {
 		assert.equal(parentRenders, 2);
 	});
 
-	it("updates reading thoughts locally while forwarding drafts for submit", async () => {
-		let parentRenders = 0;
-		let latest = "";
-		let reset!: (value: string) => void;
-		function Parent() {
-			parentRenders++;
-			const [external, setExternal] = useState({ value: "", revision: 0 });
-			reset = (value) => setExternal((previous) => ({ value, revision: previous.revision + 1 }));
-			return (
-				<ReadingThinkingField
-					value={external.value}
-					revision={external.revision}
-					onChange={(value) => { latest = value; }}
-					claim={false}
-				/>
-			);
-		}
-
-		const host = await mount(<Parent />);
-		const editor = host.querySelector<HTMLElement>("[data-file-path-input]");
-		assert.ok(editor);
-		await typeText(editor, "thinking while reading");
-		assert.equal(readPathInput(editor), "thinking while reading");
-		assert.equal(latest, "thinking while reading");
-		assert.equal(parentRenders, 1, "typing doesn't rerender the chat owner");
-
-		await act(async () => { reset("restored thought"); });
-		assert.equal(readPathInput(editor), "restored thought", "explicit per-question resets still reach PathInput");
-		assert.equal(parentRenders, 2);
-	});
-
 	it("composer retains local edits across owner renders and reads the latest text for send/append", async () => {
 		let parentRenders = 0;
 		let refresh!: () => void;
@@ -221,48 +189,5 @@ describe("session text fields keep keystrokes local", () => {
 		assert.equal(host.querySelector<HTMLButtonElement>('[aria-label="Enviar"]')!.disabled, true);
 		await submit();
 		assert.equal(sends, 2, "a closed send gate must win over local text");
-	});
-
-	it("reading thoughts survive unrelated renders and explicit same-value restoration", async () => {
-		let refresh!: () => void;
-		let replace!: (value: string) => void;
-		let latest = "";
-		function Parent() {
-			const [seed, setSeed] = useState({ value: "", revision: 0 });
-			const [, setTick] = useState(0);
-			refresh = () => setTick(tick => tick + 1);
-			replace = value => { latest = value; setSeed(previous => ({ value, revision: previous.revision + 1 })); };
-			return <ReadingThinkingField {...seed} onChange={value => { latest = value; }} claim={false} />;
-		}
-		const host = await mount(<Parent />);
-		const editor = editorIn(host);
-		await typeText(editor, "reading draft");
-		await act(async () => { refresh(); });
-		assert.equal(readPathInput(editor), "reading draft");
-		assert.equal(latest, "reading draft");
-		await act(async () => { replace(""); });
-		assert.equal(readPathInput(editor), "");
-		await act(async () => { replace("saved question thoughts"); });
-		await typeText(editor, "edited after restoration");
-		await act(async () => { replace("saved question thoughts"); });
-		assert.equal(readPathInput(editor), "saved question thoughts");
-		assert.equal(latest, "saved question thoughts");
-	});
-
-	it("reading append uses the latest typed draft synchronously, including consecutive file/dictation insertions", async () => {
-		let latest = "";
-		let forwardedEdits = 0;
-		const host = await mount(<ReadingThinkingField value="" revision={0} claim
-			onChange={value => { latest = value; forwardedEdits++; }} />);
-		const editor = editorIn(host);
-		await typeText(editor, "typed thoughts");
-		await act(async () => {
-			assert.equal(appendToPrimaryInput("spoken tail"), true);
-			assert.equal(latest, "typed thoughts spoken tail", "submit after finish sees the tail before React commits");
-			assert.equal(appendToPrimaryInput("`/synthetic/notes.pdf`"), true);
-			assert.equal(latest, "typed thoughts spoken tail `/synthetic/notes.pdf`");
-		});
-		assert.equal(readPathInput(editor), "typed thoughts spoken tail `/synthetic/notes.pdf`");
-		assert.equal(forwardedEdits, 3, "each edit forwards its synchronous snapshot exactly once");
 	});
 });

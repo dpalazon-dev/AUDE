@@ -22,7 +22,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { absorbed, pendingCallTool, SessionModel } from "../components/session-core.ts";
-import type { ChatInput } from "../src/core/input-events.ts";
+import type { EntradaDeCliente } from "../src/core/input-events.ts";
 import type { LhMessage } from "../src/core/native-messages.ts";
 import { newUserMessage, newAnswerResult, newThinkingMessage, needsContinuation, endsInDismissal, pendingQuestionOf } from "../src/core/native-messages.ts";
 import { endsInFailedTurn, newCompactionMarker, newPlanBlockMessage, projectView } from "../src/core/index.ts";
@@ -181,7 +181,7 @@ describe("postInputEvent (the 409 identity-retry)", { skip: process.env.NO_SLOW 
 	});
 
 	it("waits out the turn, then re-POSTs the SAME event body (identity retry)", async () => {
-		const event: ChatInput = { type: "text", text: "my question while the wake turn ran" };
+		const event: EntradaDeCliente = { type: "text", text: "my question while the wake turn ran" };
 		const calls = installFetch({
 			chatPOST: (_c, n) => (n === 1 ? new Response("busy", { status: 409 }) : new Response("stream", { status: 200 })),
 			jobsGET: (poll) => poll <= 1, // first poll: still running; second: done
@@ -208,7 +208,7 @@ describe("postInputEvent (the 409 identity-retry)", { skip: process.env.NO_SLOW 
 	});
 
 	it("loops on repeated 409s, re-POSTing the same event each time", async () => {
-		const event: ChatInput = { type: "answer", toolCallId: "call-1", answer: { correct: true } as never };
+		const event: EntradaDeCliente = { type: "continue" };
 		const calls = installFetch({
 			chatPOST: (_c, n) => (n <= 2 ? new Response("busy", { status: 409 }) : new Response("stream", { status: 200 })),
 		});
@@ -328,44 +328,6 @@ describe("send (one input event, verbatim consumption)", () => {
 			JSON.stringify({ code: "models_not_configured", missing: ["strong"] }),
 			"the banner carries the raw envelope — the refusal flow JSON-parses it",
 		);
-	});
-
-	it("the optimistic answer result attaches to the pending quiz part at once", async () => {
-		const quizCall = {
-			id: "call-1",
-			role: "assistant",
-			content: [
-				{ type: "text", text: "Q?" },
-				{ type: "toolCall", id: "call-1", name: "quiz", arguments: { question: "Q?", choices: ["a", "b"] } },
-			],
-			stopReason: "toolUse",
-			usage: { input: 0, output: 0, total: 0, cacheReads: 0, cacheWrites: 0 },
-			provider: "openrouter",
-			model: "test",
-			timestamp: 0,
-		} as unknown as LhMessage;
-		let postBody = "";
-		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-			if (String(input) === "/api/chat") {
-				postBody = init?.body as string;
-				return sseResponse("[DONE]");
-			}
-			throw new Error(`unexpected fetch: ${String(input)}`);
-		}) as typeof globalThis.fetch;
-		const m = model({ initialMessages: [newUserMessage("hi"), quizCall] });
-		const pending = m.submitAnswer("quiz", "call-1", { correct: true } as never);
-		// The dock's AnsweredCard state — before any server round-trip:
-		const state = m.getState();
-		const quizPart = state.messages
-			.flatMap((v) => v.parts)
-			.find((p) => p.type === "tool-quiz")!;
-		assert.equal(quizPart.state, "output-available");
-		assert.deepEqual(quizPart.output, { correct: true });
-		await pending;
-		assert.deepEqual(JSON.parse(postBody), {
-			chatId: "chat_x",
-			input: { type: "answer", toolCallId: "call-1", answer: { correct: true } },
-		});
 	});
 
 	it("ignores the question placeholder's clean execution end (fork 2) and keeps errors", async () => {
@@ -889,94 +851,14 @@ describe("automatic continuation after recovery failure", () => {
 	});
 });
 
-// ─── failed answer submissions (no replay without canonical reconciliation) ──
+// ─── dismissals and drafts of the pending question ──────────────────────────
 
-describe("answer submission recovery", () => {
+describe("pending question: dismissals, drafts and stale callbacks", () => {
 	const question = {
 		...assistantMsg("question", "Q?"),
 		content: [{ type: "toolCall", id: "q1", name: "quiz", arguments: { question: "Q?", options: [{ label: "A" }, { label: "B" }], correctAnswer: "A", explanation: "A is correct." } }],
 	} as LhMessage;
 	const answer = buildAnswer({ id: "q1", kind: "quiz", question: "Q?", mode: "single-select", options: [], createdAt: "fixture" }, { dontKnow: true, thinking: "keep my reasoning" });
-
-	it("restores the question after a failed POST and checks the record before another POST", async () => {
-		const calls: string[] = [];
-		let posts = 0;
-		const m = model({ initialMessages: [question], fetch: async (url) => {
-			calls.push(String(url));
-			if (String(url) === "/api/chat") {
-				posts++;
-				return posts === 1 ? new Response("request refused", { status: 500 }) : Response.json({ ok: true });
-			}
-			if (String(url).endsWith("/stream")) return sseResponse("[DONE]");
-			return Response.json({ messages: [question], turnInFlight: false });
-		} });
-		await m.submitAnswer("quiz", "q1", answer);
-		assert.equal(m.getState().messages[0]!.parts.find(p => p.toolCallId === "q1")!.state, "input-available");
-		assert.equal(m.status, "error");
-		m.clearError(); // dismissing the banner must not disable recovery
-		await m.submitAnswer("quiz", "q1", answer);
-		assert.equal(posts, 2, "error must not permanently close the send gate");
-		assert.deepEqual(calls.slice(0, 3), ["/api/chat", "/api/chats/chat_x", "/api/chat"]);
-	});
-
-	it("retains all submitted draft channels until the canonical answer resolves the call", async () => {
-		const form = { selection: { selected: new Set([1]), otherSelected: true, dontKnow: false }, thinking: "reasoning", other: "custom answer", text: "free text", confidenceIndex: 4 };
-		const m = model({ initialMessages: [question], fetch: async () => { throw new TypeError("offline"); } });
-		m.saveQuestionDraft("q1", { form });
-		m.saveQuestionDraft("q1", { readingThinking: "reading reasoning" });
-		await m.submitAnswer("quiz", "q1", answer);
-		assert.deepEqual(m.questionDraft("q1"), { form, readingThinking: "reading reasoning" });
-		m.setMessages([question]);
-		assert.deepEqual(m.questionDraft("q1"), { form, readingThinking: "reading reasoning" });
-		assert.equal(m.questionDraft("q2"), undefined, "a different question never inherits the draft");
-		m.adoptRecord([question, newAnswerResult("q1", "quiz", answer)]);
-		assert.equal(m.questionDraft("q1"), undefined, "only confirmed native resolution clears it");
-	});
-
-	it("a final 409 restores the question instead of leaving an optimistic answer", async () => {
-		const m = model({ initialMessages: [question], waitMaxMs: 0, fetch: async () => new Response("busy", { status: 409 }) });
-		await m.submitAnswer("quiz", "q1", answer);
-		assert.equal(m.getState().nativeMessages.length, 1);
-		assert.equal(m.status, "error");
-	});
-
-	it("does not repost an answer whose acceptance acknowledgement was lost", async () => {
-		let posts = 0;
-		const saved = JSON.parse(JSON.stringify([question, newAnswerResult("q1", "quiz", answer)])) as LhMessage[];
-		const m = model({ initialMessages: [question], fetch: async (url) => {
-			if (String(url) === "/api/chat") { posts++; throw new TypeError("failed fetch"); }
-			return Response.json({ messages: saved, turnInFlight: false });
-		} });
-		await m.submitAnswer("quiz", "q1", answer);
-		await m.submitAnswer("quiz", "q1", answer);
-		assert.equal(posts, 1);
-		assert.equal(m.status, "ready");
-		assert.deepEqual(m.getState().nativeMessages, saved);
-	});
-
-	it("reattaches to an accepted running turn instead of posting another answer", async () => {
-		const calls: string[] = [];
-		const m = model({ initialMessages: [question], fetch: async (url) => {
-			calls.push(String(url));
-			if (String(url) === "/api/chat") throw new TypeError("failed fetch");
-			if (String(url).endsWith("/stream")) return sseResponse("[DONE]");
-			return Response.json({ messages: [question, newAnswerResult("q1", "quiz", answer)], turnInFlight: true });
-		} });
-		await m.submitAnswer("quiz", "q1", answer);
-		await m.submitAnswer("quiz", "q1", answer);
-		assert.deepEqual(calls, ["/api/chat", "/api/chats/chat_x", "/api/chats/chat_x/stream", "/api/chats/chat_x"]);
-		assert.equal(m.status, "ready");
-	});
-
-	it("keeps the question and makes no further POST while reconciliation is unreachable", async () => {
-		const calls: string[] = [];
-		const m = model({ initialMessages: [question], fetch: async (url) => { calls.push(String(url)); throw new TypeError("offline"); } });
-		await m.submitAnswer("quiz", "q1", answer);
-		await m.submitAnswer("quiz", "q1", answer);
-		assert.deepEqual(calls, ["/api/chat", "/api/chats/chat_x"]);
-		assert.equal(m.status, "error");
-		assert.equal(m.getState().nativeMessages.some(m => m.role === "toolResult"), false);
-	});
 
 	it("does not undo an acknowledged dismissal when an unrelated send's record read fails", async () => {
 		const m = model({ initialMessages: [question], fetch: async (url) => {
@@ -991,27 +873,9 @@ describe("answer submission recovery", () => {
 		assert.equal((part.output as { dismissed: boolean }).dismissed, true);
 	});
 
-	it("restores an unconfirmed optimistic answer when the post-ack record read fails", async () => {
-		let posts = 0;
-		let reads = 0;
-		const saved = JSON.parse(JSON.stringify([question, newAnswerResult("q1", "quiz", answer)])) as LhMessage[];
-		const m = model({ initialMessages: [question], fetch: async (url) => {
-			if (String(url) === "/api/chat") { posts++; return Response.json({ ok: true }); }
-			if (++reads === 1) throw new TypeError("record read failed");
-			return Response.json({ messages: saved, turnInFlight: false });
-		} });
-		await m.submitAnswer("quiz", "q1", answer);
-		assert.equal(m.status, "error");
-		assert.equal(m.getState().nativeMessages.some(m => m.role === "toolResult"), false);
-		await m.submitAnswer("quiz", "q1", answer);
-		assert.equal(posts, 1, "the acknowledged answer must not be reposted");
-		assert.equal(m.status, "ready");
-		assert.deepEqual(m.getState().nativeMessages, saved);
-	});
-
-	for (const next of [{ type: "text", text: "a distinct new message" }, { type: "thinking", problemCallId: "problem1", text: "new practice thinking" }] as const) {
+	for (const next of [{ type: "text", text: "a distinct new message" }, { type: "next" }] as const) {
 		it(`preserves the existing POST/409-wait path for a new ${next.type} submission after an error`, async () => {
-			const posted: ChatInput[] = [];
+			const posted: EntradaDeCliente[] = [];
 			const m = model({ pollMs: 0, fetch: async (url, init) => {
 				if (String(url) === "/api/chat") {
 					posted.push(JSON.parse(String(init?.body)).input);
@@ -1030,93 +894,49 @@ describe("answer submission recovery", () => {
 		});
 	}
 
-	it("accepts immediate/recovery submissions and dismissals while a live question placeholder is in the tail", async () => {
-		for (const dismiss of [false, true]) {
-			let posts = 0;
-			const m = model({ initialMessages: [question], fetch: async (url) => {
-				if (String(url) === "/api/chat" || String(url).endsWith("/dismiss")) {
-					posts++;
-					return new Response("refused", { status: 500 });
-				}
-				return Response.json({ messages: [question], turnInFlight: false });
-			} });
-			m.applyWireEvent({ type: "turn_end", message: question, toolResults: [{ role: "toolResult", toolCallId: "q1", toolName: "quiz",
-				content: [{ type: "text", text: "Question posed" }], details: null, isError: false, timestamp: 1 }] });
-			const key = pendingQuestionOf([question])!.key;
-			if (dismiss) await m.dismissQuestion("q1", answer, key);
-			else {
-				await m.submitAnswer("quiz", "q1", answer, key);
-				await m.submitAnswer("quiz", "q1", answer, key);
-			}
-			assert.equal(posts, dismiss ? 1 : 2, "placeholder must not reject the render's question identity");
-		}
-	});
-
-	it("does not mistake an old same-id answer for resolution of the current question during recovery", async () => {
+	it("accepts a dismissal while a live question placeholder is in the tail", async () => {
 		let posts = 0;
-		const newer = { ...question, id: "new-question" } as LhMessage;
-		const record = [question, newAnswerResult("q1", "quiz", answer), newer];
-		const m = model({ initialMessages: record, fetch: async (url) => {
-			if (String(url) === "/api/chat") { posts++; return new Response("refused", { status: 500 }); }
-			return Response.json({ messages: record, turnInFlight: false });
-		} });
-		const key = pendingQuestionOf(record)!.key;
-		m.saveQuestionDraft(key, { readingThinking: "NEW reasoning" });
-		await m.submitAnswer("quiz", "q1", answer, key);
-		await m.submitAnswer("quiz", "q1", answer, key);
-		assert.equal(posts, 2, "an older occurrence's result does not forbid retrying this one");
-		assert.equal(m.questionDraft(key)?.readingThinking, "NEW reasoning");
-		m.setMessages([...record, newAnswerResult("q1", "quiz", answer)]);
-		assert.equal(m.questionDraft(key), undefined);
-	});
-
-	it("adopts a newer same-id occurrence instead of reposting an older question's answer", async () => {
-		let posts = 0;
-		const newer = { ...question, id: "new-question" } as LhMessage;
 		const m = model({ initialMessages: [question], fetch: async (url) => {
-			if (String(url) === "/api/chat") { posts++; throw new TypeError("offline"); }
-			return Response.json({ messages: [question, newer], turnInFlight: false });
+			if (String(url).endsWith("/dismiss")) {
+				posts++;
+				return new Response("refused", { status: 500 });
+			}
+			return Response.json({ messages: [question], turnInFlight: false });
 		} });
-		const key = pendingQuestionOf([question])!.key;
-		await m.submitAnswer("quiz", "q1", answer, key);
-		await m.submitAnswer("quiz", "q1", answer, key);
-		assert.equal(posts, 1);
-		assert.equal(m.status, "ready");
-		assert.equal(pendingQuestionOf(m.getState().nativeMessages)?.messageId, "new-question");
+		m.applyWireEvent({ type: "turn_end", message: question, toolResults: [{ role: "toolResult", toolCallId: "q1", toolName: "quiz",
+			content: [{ type: "text", text: "Question posed" }], details: null, isError: false, timestamp: 1 }] });
+		await m.dismissQuestion("q1", answer, pendingQuestionOf([question])!.key);
+		assert.equal(posts, 1, "placeholder must not reject the render's question identity");
 	});
 
-	it("rejects stale render callbacks locally, including same-id silent dismissals", async () => {
+	it("rejects a stale same-id silent dismissal locally", async () => {
 		let requests = 0;
 		const m = model({ initialMessages: [question], fetch: async () => { requests++; return Response.json({ ok: true }); } });
 		const oldKey = pendingQuestionOf([question])!.key;
 		const newer = { ...question, id: "new-question" } as LhMessage;
 		m.setMessages([question, newer]);
-		await m.submitAnswer("quiz", "q1", answer, oldKey);
 		await m.dismissQuestion("q1", answer, oldKey);
 		assert.equal(requests, 0);
-		assert.equal(m.getState().nativeMessages.length, 2, "no optimistic answer targets the newer question");
+		assert.equal(m.getState().nativeMessages.length, 2, "no optimistic dismissal targets the newer question");
 	});
 
-	it("uses the newest occurrence's tool for optimistic answers and dismissals", async () => {
+	it("uses the newest occurrence's tool for optimistic dismissals", async () => {
 		const older = { ...question, id: "old-ask", content: [{ type: "toolCall", id: "q1", name: "ask_user_question", arguments: {} }] } as LhMessage;
-		for (const dismiss of [false, true]) {
-			const m = model({ initialMessages: [older, question], fetch: async () => { throw new TypeError("offline"); } });
-			const key = pendingQuestionOf([older, question])!.key;
-			let optimisticTool: string | undefined;
-			m.onChange = () => {
-				const result = m.getState().nativeMessages.find(m => m.role === "toolResult");
-				if (result?.role === "toolResult") optimisticTool = result.toolName;
-			};
-			if (dismiss) await m.dismissQuestion("q1", answer, key);
-			else await m.submitAnswer("quiz", "q1", answer, key);
-			assert.equal(optimisticTool, "quiz");
-		}
+		const m = model({ initialMessages: [older, question], fetch: async () => { throw new TypeError("offline"); } });
+		const key = pendingQuestionOf([older, question])!.key;
+		let optimisticTool: string | undefined;
+		m.onChange = () => {
+			const result = m.getState().nativeMessages.find(m => m.role === "toolResult");
+			if (result?.role === "toolResult") optimisticTool = result.toolName;
+		};
+		await m.dismissQuestion("q1", answer, key);
+		assert.equal(optimisticTool, "quiz");
 	});
 
 	it("does not leak drafts between same-id questions, and preserves unique-id live handover", () => {
 		const m = model({ initialMessages: [question] });
 		const oldKey = pendingQuestionOf([question])!.key;
-		m.saveQuestionDraft(oldKey, { readingThinking: "old reasoning" });
+		m.saveQuestionDraft(oldKey, { superficie: { razonamiento: "old reasoning" } });
 		const newer = { ...question, id: "new-question" } as LhMessage;
 		m.setMessages([question, newer]);
 		const newKey = pendingQuestionOf([question, newer])!.key;
@@ -1127,23 +947,9 @@ describe("answer submission recovery", () => {
 		const live = { ...question, id: "c_live" };
 		m.setMessages([live]);
 		const liveKey = pendingQuestionOf([live])!.key;
-		m.saveQuestionDraft(liveKey, { readingThinking: "live reasoning" });
+		m.saveQuestionDraft(liveKey, { superficie: { razonamiento: "live reasoning" } });
 		m.setMessages([question]);
-		assert.equal(m.questionDraft(pendingQuestionOf([question])!.key)?.readingThinking, "live reasoning");
-	});
-
-	it("adopts a changed pending question instead of sending the stale answer", async () => {
-		let posts = 0;
-		const newer = { ...question, id: "new-question", content: [{ type: "toolCall", id: "q2", name: "quiz", arguments: {} }] } as LhMessage;
-		const m = model({ initialMessages: [question], fetch: async (url) => {
-			if (String(url) === "/api/chat") { posts++; throw new TypeError("failed fetch"); }
-			return Response.json({ messages: [question, newer], turnInFlight: false });
-		} });
-		await m.submitAnswer("quiz", "q1", answer);
-		await m.submitAnswer("quiz", "q1", answer);
-		assert.equal(posts, 1);
-		assert.deepEqual(m.getState().nativeMessages, [question, newer]);
-		assert.equal(m.status, "ready");
+		assert.equal(m.questionDraft(pendingQuestionOf([question])!.key)?.superficie?.razonamiento, "live reasoning");
 	});
 });
 

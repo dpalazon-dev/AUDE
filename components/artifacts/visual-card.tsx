@@ -7,16 +7,13 @@ import { InvertDiscIcon } from "@/components/artifacts/invert-disc";
 import { Toggle } from "@/components/settings/controls";
 import { useSessionMermaid } from "@/components/session-overlay";
 import { downloadFile } from "@/components/artifacts/download";
-import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { SvgImage } from "@/components/artifacts/svg-image";
-import { embedLearnerImage, type ArtifactPartProps, type VisualResult } from "@/src/core";
+import { embedLearnerImage, type VisualResult } from "@/src/core";
 import { useImageSnapshot } from "./use-image-snapshot";
 
 /**
- * Visual artifact card (W6 → ack protocol): the tool part's output is the
- * dispatch ack, so the tool-call box is the DispatchCard (live status via
- * the chat view's jobs feed). The SVG itself renders from the steer message
- * (sub-agent result delivery) via VisualOutputCard.
+ * Visual artifact (W6): the SVG is delivered by the steer message (sub-agent
+ * result delivery) and shown by VisualOutputCard.
  *
  * Both display modes use an SVG image document: generated markup and its
  * styles never join the app's DOM. Downloads still contain the original SVG.
@@ -34,11 +31,6 @@ export function svgNaturalWidth(svg: string): number | null {
 	if (!px) return null;
 	const n = Number.parseFloat(px[1]!);
 	return Number.isFinite(n) && n > 0 ? n : null;
-}
-
-export function VisualCard({ part }: ArtifactPartProps) {
-	if (part.state !== "output-available") return null;
-	return <DispatchCard toolCallId={part.toolCallId} kind="visual" />;
 }
 
 /** The figure itself — exported: the steer card renders the delivered artifact. */

@@ -53,7 +53,7 @@ test("el acuse HTTP libera la reserva antes de que termine el flujo", async () =
 	const runner = new SubmissionRunner(); const attempt = runner.begin(() => true)!;
 	attempt.deliver();
 	const model = new SessionModel({ chatId: "chat", initialMessages: [], fetch: async url => String(url) === "/api/chat" ? Response.json({ accepted: true }) : String(url).endsWith("/stream") ? stream.promise : Response.json({ messages: [] }) });
-	const sending = model.send({ type: "text", text: "preparado" }, attempt.accepted, undefined, attempt.refused);
+	const sending = model.send({ type: "text", text: "preparado" }, attempt.accepted, attempt.refused);
 	await tick();
 	assert.equal(runner.occupied, false, "el flujo sigue abierto y la reserva ya se soltó");
 	const nuevo = runner.begin(() => true); assert.ok(nuevo); nuevo.cancel();

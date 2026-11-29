@@ -30,7 +30,7 @@ import {
 	newUserMessage,
 	projectView,
 	textoDeIntento,
-	type ChatInput,
+	type EntradaDeCliente,
 	type LhMarkerMessage,
 	type LhMessage,
 	type LhViewMessage,
@@ -287,8 +287,6 @@ export class SessionModel {
 	 * POST resolves. Defer transcript adoption only for this live HTTP owner. */
 	private imagePostOwner: AbortController | null = null;
 	private imagePreview: { owner: AbortController; ids: ReadonlySet<string> } | null = null;
-	/** Only learner answers submitted through send(), never silent dismissals. */
-	private unconfirmedAnswers = new Map<string, string>();
 	// The live turn's execution layer (view model mid-turn states):
 	private executions = new Map<string, LiveExecution>();
 	private streamingIds = new Set<string>();
@@ -415,7 +413,6 @@ export class SessionModel {
 		this.imagePreview = null;
 		this.mutate(() => {
 			this.tail = this.tail.filter(message => !ids.has(message.id));
-			for (const id of ids) this.unconfirmedAnswers.delete(id);
 		});
 	}
 	private imagePostPending(owner: AbortController, pending: boolean): void {
@@ -504,7 +501,7 @@ export class SessionModel {
 	/** The 409 identity-retry fetch (the Wave B contract): the event was
 	 *  never persisted (write-ahead happens only on acceptance), so the
 	 *  retry waits out the running turn and re-POSTs the SAME body. */
-	async postInputEvent(input: ChatInput, signal?: AbortSignal, onPostPending?: (pending: boolean) => void): Promise<Response> {
+	async postInputEvent(input: EntradaDeCliente, signal?: AbortSignal, onPostPending?: (pending: boolean) => void): Promise<Response> {
 		const body = JSON.stringify({ chatId: this.chatId, input });
 		const init: RequestInit = {
 			method: "POST",
@@ -789,12 +786,6 @@ export class SessionModel {
 		} catch (err) {
 			if (this.consumeAbort !== controller || controller.signal.aborted) return; // intentionally cancelled
 			this.retireImagePreview(this.imagePreview?.owner ?? null);
-			// A failed record read can leave the optimistic answer in the tail.
-			// Restore its Submit affordance; the next attempt reconciles first.
-			this.mutate(() => {
-				this.tail = this.tail.filter(m => !this.unconfirmedAnswers.has(m.id));
-				this.unconfirmedAnswers.clear();
-			});
 			this.setError(!allowRecovery && err instanceof StreamReadError ? STREAM_DROPPED : (err as Error).message);
 			this.setStatus("error");
 		}
@@ -806,20 +797,13 @@ export class SessionModel {
 	 * POST + consume. Ready-gated: one turn per client at a time (the
 	 * server's 409 + identity retry covers the wake-race window).
 	 */
-	async send(input: ChatInput, onAccepted?: () => void, questionKey?: string, onDeliverySettled?: () => void): Promise<boolean> {
+	async send(input: EntradaDeCliente, onAccepted?: () => void, onDeliverySettled?: () => void): Promise<boolean> {
 		let deliverySettled = false;
 		const settleDelivery = () => { if (!deliverySettled) { deliverySettled = true; onDeliverySettled?.(); } };
 		const refused = () => { settleDelivery(); return false; };
 		const recovering = this.statusValue === "error";
 		if (this.reconciliationValue !== "ready" || (!this.readyRef && !recovering)) return refused();
-		const subject = input.type === "answer" ? pendingQuestionOf(this.nativeHistory()) : null;
-		// A render-scoped answer must not move to another occurrence sharing
-		// its id. This identity is local only; the server's wire is unchanged.
-		if (input.type === "answer" && questionKey !== undefined &&
-			(subject?.key !== questionKey || subject.toolCallId !== input.toolCallId)) return refused();
-		const expectedKey = questionKey ?? (input.type === "answer" && subject?.toolCallId === input.toolCallId ? subject.key : undefined);
-		const imageBearing = input.type === "text" || input.type === "thinking" || input.type === "a2ui-action" ? !!input.images?.length
-			: input.type === "answer" && Object.values(input.answer.images ?? {}).some(images => images?.length);
+		const imageBearing = (input.type === "text" || input.type === "a2ui-action") && !!input.images?.length;
 		this.retireImagePreview(this.imagePreview?.owner ?? null);
 		this.releaseImagePost(this.imagePostOwner);
 		this.consumeAbort?.abort();
@@ -828,57 +812,21 @@ export class SessionModel {
 		this.latestRequest = controller;
 		this.setError(null);
 		this.setStatus("submitted");
-		if (recovering && input.type === "answer") {
-			try {
-				const record = await this.readRecord({ signal: controller.signal, allowInFlight: true, isCurrent: () => this.consumeAbort === controller });
-				if (this.consumeAbort !== controller || !record) return refused();
-				// No verified record/liveness: retain the draft and never guess
-				// whether a lost acknowledgement meant the input was accepted.
-				if (!Array.isArray(record.messages) || typeof record.turnInFlight !== "boolean") throw new Error("Se produjo un error.");
-				if (record.turnInFlight) {
-					settleDelivery();
-					await this.resumeStream(false);
-					return false;
-				}
-				const current = pendingQuestionOf(record.messages);
-				if (current?.toolCallId !== input.toolCallId || (expectedKey !== undefined && current.key !== expectedKey)) {
-					// The call already resolved, or no longer owns the dock. Adopt
-					// truth, never POST that answer a second time.
-					this.setStatus("ready");
-					return refused();
-				}
-			} catch (err) {
-				if (this.consumeAbort !== controller || controller.signal.aborted) return refused();
-				this.setError((err as Error).message);
-				this.setStatus("error");
-				return refused();
-			}
-		}
 		if (input.type !== "continue") this.automaticContinuationBlocked = false;
 		// The optimistic appends — exactly the messages the server's
 		// write-ahead will persist (inputAppends), with LOCAL ids so
 		// adoption can tell them from the record's absorbed copies.
 		const optimistic: LhMessage[] = [];
 		if (input.type === "text") optimistic.push({ ...newUserMessage(input.text, input.images), id: localId() });
-		else if (input.type === "thinking") {
-			// The practice submissions (2026-10-04): the marker lands
-			// optimistically — the card renders from its details the
-			// moment the button fires.
-			optimistic.push({ ...newThinkingMessage(input.problemCallId, input.text, input.images), id: localId() });
-		} else if (input.type === "a2ui-action") {
-			// A `Problema` attempt (ADR 0008): the same marker the server's write-ahead persists for it. The other surfaces'
-			// actions land through their own `answer`, as they always have.
+		else if (input.type === "a2ui-action") {
+			// A `Problema` attempt (ADR 0008): the same marker the server's write-ahead persists for it. The answer to
+			// any other surface lands when the server's write-ahead does.
 			const text = textoDeIntento(input.action);
 			if (text !== undefined) optimistic.push({ ...newThinkingMessage(input.action.surfaceId, text, input.images), id: localId() });
 		} else if (input.type === "next") {
 			// The move-on signal (owner round 16): the NEXT PROBLEM line
 			// renders the instant the chip/Enter fires.
 			optimistic.push({ ...newNextMessage(), id: localId() });
-		} else if (input.type === "answer") {
-			const tool = pendingCallTool(this.nativeHistory(), input.toolCallId) ?? "quiz";
-			const result = { ...newAnswerResult(input.toolCallId, tool, input.answer), id: localId() };
-			optimistic.push(result);
-			this.unconfirmedAnswers.set(result.id, expectedKey ?? input.toolCallId);
 		}
 		if (optimistic.length > 0) this.mutate(() => {
 			this.tail = [...this.tail, ...optimistic];
@@ -954,14 +902,7 @@ export class SessionModel {
 			// A detached opening refusal must still reach the replayed mount's
 			// existing setup recovery. A newer send/reattach ALWAYS owns errors
 			// and status instead, even if that request has since been stopped.
-			// Ordinary text and answer teardown behavior stays unchanged.
-			if (input.type === "answer") {
-				const ids = new Set(optimistic.map(m => m.id));
-				this.mutate(() => {
-					this.tail = this.tail.filter(m => !ids.has(m.id));
-					for (const id of ids) this.unconfirmedAnswers.delete(id);
-				});
-			}
+			// Ordinary text teardown behavior stays unchanged.
 			this.setError((err as Error).message);
 			this.setStatus("error");
 			if (imageBearing && !accepted && this.latestRequest === controller) {
@@ -1010,7 +951,7 @@ export class SessionModel {
 			if (res.ok) { this.invalidateCanonicalReads(); onAccepted?.(); settleDelivery(); await res.text().catch(() => {}); return true; } // parked or delivered — the stream lands the card
 			if (res.status === 409) {
 				dropSteer();
-				return await this.send({ type: "text", text: t, ...(images?.length ? { images: images.map(image => ({ ...image })) } : {}) }, onAccepted, undefined, settleDelivery); // reuse the prepared payload
+				return await this.send({ type: "text", text: t, ...(images?.length ? { images: images.map(image => ({ ...image })) } : {}) }, onAccepted, settleDelivery); // reuse the prepared payload
 			}
 			dropSteer();
 			settleDelivery();
@@ -1020,13 +961,6 @@ export class SessionModel {
 			this.setError((err as Error).message);
 		}
 		return false;
-	}
-
-	/** The answer path (the dock): the answer IS the question call's tool
-	 *  result (fork 1), riding as its input event. */
-	submitAnswer(tool: string, toolCallId: string, output: QuestionAnswerData, questionKey?: string): Promise<void> {
-		void tool;
-		return this.send({ type: "answer", toolCallId, answer: output }, undefined, questionKey).then(() => undefined);
 	}
 
 	/** The dismissal path (owner design 2026-10-03, "A2"): the skipped
@@ -1110,9 +1044,6 @@ export class SessionModel {
 		const problemKey = problem ? claveDeBorradorDeProblema(problem.toolCallId) : undefined;
 		for (const key of this.questionDrafts.keys()) {
 			if (key !== pendingKey && key !== problemKey) this.questionDrafts.delete(key);
-		}
-		for (const [id, key] of this.unconfirmedAnswers) {
-			if (key !== pendingKey) this.unconfirmedAnswers.delete(id);
 		}
 	}
 
