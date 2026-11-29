@@ -10,7 +10,8 @@
 import { danglingQuestionOf, type LhMessage } from "../native-messages.ts";
 import type { QuestionAnswerData } from "../question-core.ts";
 import { A2uiActionError, surfaceOfDetails, type A2uiActionMessage, type A2uiCreateSurface, type DetallesA2ui } from "./protocolo.ts";
-import { preguntaPendiente, resolverPreguntaDesdeAccion } from "./pregunta.ts";
+import { preguntaPendiente, resolverPreguntaDesdeAccion, type HerramientaDePregunta } from "./pregunta.ts";
+import { preguntaResueltaAntigua } from "./pregunta-antigua.ts";
 
 /** `details` del resultado de una respuesta que se pintó como superficie: el registro de respuesta de siempre
  *  (con `text` y `other` para las respuestas de texto libre de `ask_user_question`) más la superficie resuelta y la
@@ -45,14 +46,9 @@ export function superficiePendienteDe(tool: string, toolCallId: string, input: u
 	return Object.hasOwn(PROPIETARIOS, tool) ? PROPIETARIOS[tool]!.pendiente(toolCallId, input) : undefined;
 }
 
-/** ¿La pregunta pendiente se responde en el hilo, como superficie? No si su herramienta no es dueña, si la llamada no
- *  se puede pintar o si el cliente ya vio fallar su superficie (`rotas`, por `surfaceId`): entonces se responde en el
- *  dock de siempre. Mientras el dock exista, es lo que evita una pregunta invisible e irrespondible. */
-export function pendienteSeRespondeEnElHilo(
-	pending: { tool: string; toolCallId: string; input: unknown } | null,
-	rotas: ReadonlySet<string>,
-): boolean {
-	return pending !== null && !rotas.has(pending.toolCallId) && superficiePendienteDe(pending.tool, pending.toolCallId, pending.input) !== undefined;
+/** ¿Es una herramienta cuya pregunta se pinta como superficie en el hilo? Sus preguntas no pasan por el dock. */
+export function esHerramientaDeSuperficie(tool: string): boolean {
+	return Object.hasOwn(PROPIETARIOS, tool);
 }
 
 /** Despacha un `a2ui-action` a la herramienta dueña de su superficie (`surfaceId` = id de la llamada pendiente) y
@@ -68,10 +64,14 @@ export function despacharAccionA2ui(messages: readonly LhMessage[], action: A2ui
 
 /** El selector de versión: de las dos versiones posibles de la superficie de una llamada gana la última. La resuelta
  *  viaja en el `details` del resultado de la respuesta (`output-available`); si no la hay, la pendiente se deriva de
- *  los argumentos de la llamada (`input-available`), con la misma plantilla que usa el servidor. Una respuesta sin
- *  superficie (conversaciones anteriores, descartes) no es de A2UI: devuelve `undefined`. */
+ *  los argumentos de la llamada (`input-available`), con la misma plantilla que usa el servidor. Una respuesta guardada
+ *  antes de A2UI (sin superficie) se lee por el adaptador de las antiguas; un descarte o una respuesta ilegible no
+ *  tienen superficie: `undefined`. */
 export function superficieDeParte(part: { type: string; toolCallId: string; state?: string; input?: unknown; output?: unknown }): A2uiCreateSurface | undefined {
-	if (part.state === "output-available") return surfaceOfDetails(part.output);
-	if (part.state === "input-available") return superficiePendienteDe(part.type.slice("tool-".length), part.toolCallId, part.input);
+	const tool = part.type.slice("tool-".length);
+	if (part.state === "output-available") {
+		return surfaceOfDetails(part.output) ?? (esHerramientaDeSuperficie(tool) ? preguntaResueltaAntigua(tool as HerramientaDePregunta, part.toolCallId, part.input, part.output) : undefined);
+	}
+	if (part.state === "input-available") return superficiePendienteDe(tool, part.toolCallId, part.input);
 	return undefined;
 }

@@ -369,11 +369,11 @@ describe("el teclado de la variante C (lógica pura)", () => {
 		assert.deepEqual(accionDeTecla(tecla("R"), con({ paso: 2 })), { tipo: "razonar" });
 	});
 
-	it("plegada: solo Enter la abre (y Esc descarta); ni dígitos ni R", () => {
+	it("plegada: Enter la abre, R abre el razonamiento sin abrirla y Esc descarta; los dígitos no hacen nada", () => {
 		const plegada = con({ plegada: true });
 		assert.deepEqual(accionDeTecla(tecla("Enter"), plegada), { tipo: "abrir" });
 		assert.equal(accionDeTecla(tecla("1"), plegada), undefined);
-		assert.equal(accionDeTecla(tecla("r"), plegada), undefined);
+		assert.deepEqual(accionDeTecla(tecla("r"), plegada), { tipo: "razonar" });
 		assert.deepEqual(accionDeTecla(tecla("Escape"), plegada), { tipo: "descartar" });
 	});
 
