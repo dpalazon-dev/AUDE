@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import type { Comentario, Dibujo } from "./cuadernos";
 import type { EsperaHilo } from "./margen";
 import { firmaDe } from "./personajes";
-import { DibujoMermaid } from "./dibujo-mermaid";
+import { DibujoDelTutorEnElMargen } from "./dibujos-margen";
 import { BotonEscuchar, type AccionesVoz } from "./escuchar-cuaderno";
 
 
@@ -43,7 +43,7 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 	cerrar(): void;
 	reintentar(): void;
 	/** Los dibujos del tutor en este comentario (ticket 12h), cada uno bajo el mensaje que lo trajo; el mismo dibujo cuelga también del párrafo. */
-	dibujos?: { lista: readonly Dibujo[]; quitar?(comentarioId: string, dibujoId: string): void; clave: string };
+	dibujos?: { lista: readonly Dibujo[]; cuadernoId: string; clave: string };
 	/** Escuchar (ticket 12j): cada mensaje del tutor lleva su botón. */
 	voz?: AccionesVoz;
 }) {
@@ -68,7 +68,7 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 						</div>
 						<p className="mt-0.5 whitespace-pre-wrap">{m.text}</p>
 						{dibujos?.lista.filter(d => d.mensajeId === m.id).map(d => (
-							<DibujoMermaid key={d.id} id={`hilo-${d.id}`} codigo={d.mermaid} firma={firma ?? firmaDe(c)} clave={dibujos.clave} compacto quitar={dibujos.quitar && (() => dibujos.quitar!(c.id, d.id))} />
+							<DibujoDelTutorEnElMargen key={d.id} cuadernoId={dibujos.cuadernoId} comentarioId={c.id} dibujoId={d.id} clave={dibujos.clave} />
 						))}
 					</li>
 				))}

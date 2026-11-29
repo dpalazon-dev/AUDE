@@ -20,13 +20,14 @@ import {
 } from "@/src/core";
 import {
 	AbrirDestinoFn, AbrirPlanFn, AbrirUnidadFn, AceptarCapacidadFn, AceptarOfertaFn, AceptarPlanFn, AplicarCambioFn, BorradorDeConocimientoApi, CambioDelPlanApi,
-	CierreDeBloqueApi, ConfirmarBorradorFn, DescartarBorradorFn, DescartarCambioFn, DescartarCapacidadFn, DescartarOfertaFn, DescartarPlanFn, OfertaDelMargenApi,
-	PropuestaDeCapacidadApi, PropuestaDePlanApi,
+	CierreDeBloqueApi, ConfirmarBorradorFn, DibujoDelTutorApi, DescartarBorradorFn, DescartarCambioFn, DescartarCapacidadFn, DescartarOfertaFn, DescartarPlanFn, OfertaDelMargenApi,
+	PropuestaDeCapacidadApi, PropuestaDePlanApi, QuitarDibujoFn,
 } from "@/src/core/a2ui/estudio.api";
 import { llamarEstudio } from "@/components/estudio/llamar";
 import { BorradorDeConocimientoVista } from "./borrador-de-conocimiento-vista";
 import { CambioDelPlanVista } from "./cambio-del-plan-vista";
 import { CierreDeBloqueVista } from "./cierre-de-bloque-vista";
+import { DibujoDelTutorVista } from "./dibujo-del-tutor-vista";
 import { OfertaDelMargenVista } from "./oferta-del-margen-vista";
 import { PropuestaDeCapacidadVista } from "./propuesta-de-capacidad-vista";
 import { PropuestaDePlanVista } from "./propuesta-de-plan-vista";
@@ -70,6 +71,9 @@ export const aceptarOferta = createFunctionImplementation(AceptarOfertaFn, (a, c
 	decidir(context, "aceptar-propuesta", ofertaDe(a), enviadoDeOferta(a)) as never);
 export const descartarOferta = createFunctionImplementation(DescartarOfertaFn, (a, context) =>
 	decidir(context, "descartar-propuesta", ofertaDe(a), enviadoDeOferta(a)) as never);
+/** Quitar un dibujo del tutor: el registro es el dibujo del comentario (`<cuaderno>:<comentario>:<dibujo>`); el comentario y la página no se tocan. */
+export const quitarDibujo = createFunctionImplementation(QuitarDibujoFn, (a, context) =>
+	decidir(context, "quitar-dibujo", { id: `${a.cuadernoId}:${a.comentarioId}:${a.dibujoId}` }, { id: a.cuadernoId, commentId: a.comentarioId, dibujoId: a.dibujoId }) as never);
 export const aceptarCapacidad = createFunctionImplementation(AceptarCapacidadFn, ({ id, revision }, context) =>
 	decidir(context, "aceptar-sugerencia", { id }, { id, expectedRevision: revision }) as never);
 export const descartarCapacidad = createFunctionImplementation(DescartarCapacidadFn, ({ id, revision }, context) =>
@@ -151,6 +155,16 @@ const OfertaDelMargen = createComponentImplementation(OfertaDelMargenApi, ({ pro
 	}),
 );
 
+const DibujoDelTutor = createComponentImplementation(DibujoDelTutorApi, ({ props }) =>
+	createElement(DibujoDelTutorVista, {
+		codigo: props.codigo,
+		firma: props.firma,
+		ocupado: props.ocupado as boolean | undefined,
+		error: props.error as string | undefined,
+		quitar: props.quitar as (() => unknown) | undefined,
+	}),
+);
+
 const BorradorDeConocimiento = createComponentImplementation(BorradorDeConocimientoApi, ({ props }) =>
 	createElement(BorradorDeConocimientoVista, {
 		estado: props.estado,
@@ -179,6 +193,6 @@ const CierreDeBloque = createComponentImplementation(CierreDeBloqueApi, ({ props
 /** El catálogo `estudio`. Sin catálogo básico, sin primitivas y sin composición libre. */
 export const estudio = new Catalog(
 	ESTUDIO_CATALOG_ID, "1.0",
-	[PropuestaDePlan, CambioDelPlan, PropuestaDeCapacidad, CierreDeBloque, BorradorDeConocimiento, OfertaDelMargen],
-	[abrirPlan, abrirUnidad, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio, aceptarCapacidad, descartarCapacidad, confirmarBorrador, descartarBorrador, abrirDestino, aceptarOferta, descartarOferta],
+	[PropuestaDePlan, CambioDelPlan, PropuestaDeCapacidad, CierreDeBloque, BorradorDeConocimiento, OfertaDelMargen, DibujoDelTutor],
+	[abrirPlan, abrirUnidad, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio, aceptarCapacidad, descartarCapacidad, confirmarBorrador, descartarBorrador, abrirDestino, aceptarOferta, descartarOferta, quitarDibujo],
 );

@@ -94,7 +94,7 @@ Lo que el tutor ofrece junto a un comentario del margen: una pregunta de recuper
 _Avoid_: propuesta (a secas, se reserva para el plan y las unidades), sugerencia
 
 **Dibujo del tutor**:
-Un diagrama Mermaid que el tutor dibuja solo si David se lo pide («Dibújalo» sobre una selección o la petición en un hilo). Es del tutor, no de la página de David: se guarda con el comentario y se pinta bajo su párrafo y en el hilo; David puede quitarlo. El modo proactivo nunca dibuja.
+Un diagrama Mermaid que el tutor dibuja solo si David se lo pide («Dibújalo» sobre una selección o la petición en un hilo). Es del tutor, no de la página de David: se guarda con el comentario y se pinta, como superficie `DibujoDelTutor` proyectada de ese registro, bajo su párrafo y en el hilo; David puede quitarlo. El modo proactivo nunca dibuja.
 _Avoid_: esquema (a secas), gráfico
 
 **Cambio caducado**:

@@ -812,7 +812,8 @@ describe("dibujos del tutor (12h)", () => {
 	/** El dibujo sale de «pintando»: en linkedom Mermaid no puede medir nada, así que lo normal es el error; vale cualquier final. */
 	const esperarFinal = async (p: Awaited<ReturnType<typeof montar>>) => {
 		for (let t = 0; t < ESPERA_RENDER; t += 200) {
-			if (p.doc.querySelector('[data-dibujo="d1"]')?.getAttribute("data-estado") !== "pintando") return;
+			const fig = p.doc.querySelector("[data-dibujo]");
+			if (fig && fig.getAttribute("data-estado") !== "pintando") return;
 			await p.esperar(200);
 		}
 	};
@@ -828,14 +829,15 @@ describe("dibujos del tutor (12h)", () => {
 		const llamada = s.llamadas.find(l => l.op === "comentar-cuaderno")!;
 		assert.equal(llamada.input.kind, "dibujo");
 		assert.equal((llamada.input.anchor as { text: string }).text, "uno");
-		assert.ok(p.doc.querySelector('li[data-block-id="n1"] [data-dibujo="d1"]'), "el dibujo cuelga del párrafo");
+		await p.esperar(300);
+		assert.ok(p.doc.querySelector('li[data-block-id="n1"] [data-dibujo]'), "el dibujo cuelga del párrafo");
 	});
 
 	it("un Mermaid que no se puede dibujar deja el error y su texto, y la página sigue escribiéndose", async () => {
 		const s = servidor({ ...CON_NOTA, comments: [CON_DIBUJO] } as Cuaderno);
 		const p = await montar(s);
 		await esperarFinal(p);
-		const fig = p.doc.querySelector('[data-dibujo="d1"]')!;
+		const fig = p.doc.querySelector("[data-dibujo]")!;
 		assert.equal(fig.getAttribute("data-estado"), "error", "en linkedom no hay dónde medir: el dibujo acaba en error");
 		assert.match(fig.querySelector("[data-dibujo-error] [role='alert']")?.textContent ?? "", /No se pudo dibujar/);
 		assert.equal(fig.querySelector("[data-dibujo-codigo]")?.textContent, DIBUJO.mermaid);
@@ -854,13 +856,47 @@ describe("dibujos del tutor (12h)", () => {
 			},
 		});
 		const p = await montar(s);
+		await esperarFinal(p);
 		const boton = p.doc.querySelector("[data-quitar-dibujo]")!;
 		await act(async () => { boton.dispatchEvent(p.evento("click")); });
-		await p.esperar(60);
+		await p.esperar(100);
 		assert.deepEqual(s.llamadas.find(l => l.op === "quitar-dibujo")!.input, { id: "nb1", commentId: "c1", dibujoId: "d1" });
 		assert.equal(p.doc.querySelector("[data-dibujo]"), null);
 		assert.ok(p.doc.querySelector('[data-margen-id="c1"]'), "el comentario sigue en el margen");
 		assert.deepEqual(textos(s), ["|uno"]);
+	});
+});
+
+describe("dibujos del tutor: dónde se monta cada superficie (ticket 25)", () => {
+	const DIBUJO = { id: "d1", mermaid: "flowchart TD A --> B", mensajeId: "m1" };
+	const CON_DIBUJO = { ...COMENTARIO, kind: "dibujo", dibujos: [DIBUJO] };
+
+	it("el dibujo se lee de Estudio por su id compuesto y cuelga de su párrafo", async () => {
+		const s = servidor({ ...CON_NOTA, comments: [CON_DIBUJO] } as Cuaderno);
+		const p = await montar(s);
+		await p.esperar(300);
+		const lectura = s.llamadas.find(l => l.op === "superficie")!;
+		assert.deepEqual(lectura.input, { componente: "DibujoDelTutor", id: "nb1:c1:d1" });
+		assert.ok(p.doc.querySelector('li[data-block-id="n1"] [data-a2ui-surface="DibujoDelTutor:nb1:c1:d1"] [data-dibujo]'));
+		assert.equal(p.doc.querySelector('li[data-block-id="n2"] [data-dibujo]'), null);
+	});
+
+	it("con el hilo abierto, el dibujo sale también bajo el mensaje del tutor que lo trajo", async () => {
+		const s = servidor({ ...CON_NOTA, comments: [CON_DIBUJO] } as Cuaderno);
+		const p = await montar(s);
+		await p.esperar(300);
+		const abrir = p.doc.querySelector("[data-abrir-hilo]")!;
+		await act(async () => { abrir.dispatchEvent(p.evento("click")); });
+		await p.esperar(300);
+		assert.ok(p.doc.querySelector('[data-hilo="c1"] li[data-rol="tutor"] [data-dibujo]'), "bajo su mensaje");
+		assert.ok(p.doc.querySelector('li[data-block-id="n1"] [data-dibujo]'), "y bajo el párrafo");
+	});
+
+	it("un comentario descartado se lleva su dibujo", async () => {
+		const s = servidor({ ...CON_NOTA, comments: [{ ...CON_DIBUJO, state: "descartado" }] } as Cuaderno);
+		const p = await montar(s);
+		await p.esperar(300);
+		assert.equal(p.doc.querySelector("[data-dibujo]"), null);
 	});
 });
 

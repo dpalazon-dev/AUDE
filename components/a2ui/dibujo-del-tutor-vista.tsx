@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Un dibujo del tutor (ticket 12h): un diagrama Mermaid pintado en tinta, bajo el párrafo del que cuelga o dentro de su hilo.
+ * La vista de `DibujoDelTutor` (ADR 0008, ticket 25; antes, ticket 12h de Cuadernos): un diagrama Mermaid pintado en tinta, bajo el
+ * párrafo del que cuelga o dentro de su hilo. La implementación del catálogo le pasa el código, la firma y la función de quitarlo.
  * Lo escribe el modelo y se pinta en el navegador de David, así que pasa por el renderizador único de la aplicación
  * (`components/mermaid-render.ts`, nivel de seguridad «strict»: sin HTML ni scripts en las etiquetas ni enlaces que se
  * ejecuten) y, antes, se le quita cualquier directiva `%%{ }%%`, que podría cambiar cómo se dibuja.
@@ -13,8 +14,7 @@
 import { useEffect, useRef, useState } from "react";
 import { XIcon } from "lucide-react";
 import { useAppearance } from "@/components/settings/appearance";
-import { cn } from "@/lib/utils";
-import { colorDeTinta } from "./tintas";
+import { colorDeTinta } from "@/components/estudio/tintas";
 
 const TINTA = `var(--tinta-margen, ${colorDeTinta(undefined)})`;
 
@@ -92,24 +92,25 @@ export function altoMinimo(svg: string): number {
 
 export type EstadoDibujo = { svg: string } | { error: string } | null;
 
-/** Lo que se ve de un dibujo: pintándose, el diagrama o su error con el texto. Sin lógica: el estado llega de fuera. */
-export function DibujoMarco({ id, estado, codigo, firma, quitar, compacto = false, marco }: {
-	id: string;
+/** Lo que se ve de un dibujo: pintándose, el diagrama o su error con el texto. Sin lógica: el estado llega de fuera. El margen
+ * de arriba y abajo es el de la superficie. */
+export function DibujoMarco({ estado, codigo, firma, quitar, ocupado = false, error, marco }: {
 	estado: EstadoDibujo;
 	codigo: string;
 	/** Quién lo dibujó. */
 	firma: string;
 	/** Quitar el dibujo; sin esta acción no hay botón. */
 	quitar?(): void;
-	/** En el hilo, dentro del margen: sin sangrado ni alto de página. */
-	compacto?: boolean;
+	ocupado?: boolean;
+	/** Por qué no se pudo quitar. */
+	error?: string;
 	marco?: React.Ref<HTMLElement>;
 }) {
 	return (
 		<figure
-			ref={marco} data-dibujo={id} data-estado={estado === null ? "pintando" : "svg" in estado ? "listo" : "error"}
+			ref={marco} data-dibujo="" data-estado={estado === null ? "pintando" : "svg" in estado ? "listo" : "error"}
 			style={{ backgroundColor: `color-mix(in oklab, ${TINTA} 8%, var(--card))`, ...(estado && "error" in estado ? { outline: "1px solid var(--lh-error)" } : {}) }}
-			className={cn("group/dibujo relative rounded-lg px-3 py-2 font-prose", compacto ? "my-2" : "my-3")}
+			className="group/dibujo relative rounded-lg px-3 py-2 font-prose"
 		>
 			<figcaption className="flex items-center gap-1.5 font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">
 				<span>Dibujo</span>
@@ -117,20 +118,18 @@ export function DibujoMarco({ id, estado, codigo, firma, quitar, compacto = fals
 				<span data-firma>{firma}</span>
 				{quitar && (
 					<button
-						type="button" data-recorrido data-quitar-dibujo onClick={quitar} aria-label="Quitar el dibujo" title="Quitar el dibujo"
-						className="ml-auto inline-flex size-5 items-center justify-center rounded-md opacity-0 outline-none hover:bg-accent hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/dibujo:opacity-60"
+						type="button" data-recorrido data-quitar-dibujo onClick={quitar} disabled={ocupado} aria-label="Quitar el dibujo" title="Quitar el dibujo"
+						className="ml-auto inline-flex size-5 items-center justify-center rounded-md opacity-0 outline-none hover:bg-accent hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/dibujo:opacity-60 disabled:pointer-events-none"
 					><XIcon className="size-3.5" /></button>
 				)}
 			</figcaption>
+			{error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
 			{estado === null && <p role="status" className="py-3 text-xs text-muted-foreground motion-safe:animate-pulse">Dibujando…</p>}
 			{estado && "svg" in estado && (
 				<div
 					role="img" aria-label={`Dibujo de ${firma}`} data-dibujo-svg
 					style={{ "--alto-min": `${altoMinimo(estado.svg)}px` } as React.CSSProperties}
-					className={cn(
-						"mt-1 overflow-x-hidden overflow-y-auto text-foreground [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full [&_svg]:min-h-[var(--alto-min)]",
-						compacto ? "max-h-72 [&_svg]:max-h-64" : "max-h-[28rem] [&_svg]:max-h-[26rem]",
-					)}
+					className="mt-1 max-h-72 overflow-x-hidden overflow-y-auto text-foreground [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-h-64 [&_svg]:max-w-full [&_svg]:min-h-[var(--alto-min)]"
 					dangerouslySetInnerHTML={{ __html: estado.svg }}
 				/>
 			)}
@@ -146,11 +145,11 @@ export function DibujoMarco({ id, estado, codigo, firma, quitar, compacto = fals
 
 const recorte = (s: string, max: number) => (s.length > max ? `${s.slice(0, max).trimEnd()}…` : s);
 
+export interface DibujoDelTutorVistaProps { codigo: string; firma: string; ocupado?: boolean; error?: string; quitar?: () => unknown }
+
 /** El dibujo conectado: lo pinta con el renderizador de la aplicación, en el modo del tema, y vuelve a pintarlo si cambian el
- * tema, la tinta o el código. `clave` cambia cuando cambia la tinta (la del cuaderno o la del personaje). */
-export function DibujoMermaid({ id, codigo, firma, clave = "", quitar, compacto }: {
-	id: string; codigo: string; firma: string; clave?: string; quitar?(): void; compacto?: boolean;
-}) {
+ * tema o el código. La tinta es la de quien lo monta (`--tinta-margen`): si cambia, quien lo monta lo vuelve a montar. */
+export function DibujoDelTutorVista({ codigo, firma, ocupado, error, quitar }: DibujoDelTutorVistaProps) {
 	const { resolvedMode, colors } = useAppearance();
 	const marco = useRef<HTMLElement>(null);
 	const [estado, setEstado] = useState<EstadoDibujo>(null);
@@ -172,6 +171,6 @@ export function DibujoMermaid({ id, codigo, firma, clave = "", quitar, compacto 
 			}
 		})();
 		return () => { vivo = false; };
-	}, [codigo, resolvedMode, colors, clave]);
-	return <DibujoMarco id={id} estado={estado} codigo={codigo} firma={firma} quitar={quitar} compacto={compacto} marco={marco} />;
+	}, [codigo, resolvedMode, colors]);
+	return <DibujoMarco estado={estado} codigo={codigo} firma={firma} quitar={quitar && (() => void quitar())} ocupado={ocupado} error={error} marco={marco} />;
 }
