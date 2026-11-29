@@ -19,6 +19,21 @@ export const TIPOS_DE_ANCLA = ['plan', 'unidad'] as const;
 export interface AnclaRecomendacion { tipo: typeof TIPOS_DE_ANCLA[number]; id: string }
 
 /** El ancla que lleva cada tipo de recomendación. */
+/** La marca con que la sugerencia de una unidad dice que es la Propuesta de una recomendación (va en su `chatId`, que ninguna sesión puede igualar). */
+export const marcaDeRecomendacion = (recomendacionId: string): string => `recomendacion:${recomendacionId}`;
+
+type SugerenciaMarcable = { chatId: string; estado: string } | undefined;
+
+/** La sugerencia lleva la marca de esa recomendación, esté como esté. */
+export const llevaLaMarca = (sugerencia: SugerenciaMarcable, recomendacionId: string): boolean => sugerencia?.chatId === marcaDeRecomendacion(recomendacionId);
+
+/** La única regla de pertenencia: la sugerencia es de la recomendación si lleva su marca y está pendiente. Una sobrescrita desde un chat ya no lo es. */
+export const esDeLaRecomendacion = (sugerencia: SugerenciaMarcable, recomendacionId: string): boolean => llevaLaMarca(sugerencia, recomendacionId) && sugerencia!.estado === 'pendiente';
+
+/** La sugerencia pendiente de esta unidad es la Propuesta de una recomendación vigente: la decide su recomendación y las demás pantallas no la repiten. */
+export const sugerenciaDeUnaRecomendacion = (unidad: { id: string; sugerencia?: SugerenciaMarcable }, recomendaciones: RecomendacionTutor[]): boolean =>
+  recomendaciones.some(r => r.estado === 'vigente' && r.tipo === 'cambiar-enfoque' && r.propuestaId === unidad.id && esDeLaRecomendacion(unidad.sugerencia, r.id));
+
 export const ANCLA_DEL_TIPO: Record<TipoRecomendacion, AnclaRecomendacion['tipo']> = { 'planificar-tarea': 'plan', 'cambiar-enfoque': 'unidad', 'preparar-hito': 'plan' };
 
 /** Lo que el tutor dice, en dos frases: lo visto (la evidencia) y lo recomendado (cómo abordarlo, nunca qué toca). */

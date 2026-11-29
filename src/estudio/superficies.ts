@@ -4,6 +4,7 @@ import { dibujoDelTutor, partesDeDibujo } from '../core/a2ui/dibujo-del-tutor.ts
 import { ofertaDelMargen, partesDeOferta } from '../core/a2ui/oferta-del-margen.ts';
 import { recomendacionDelTutor } from '../core/a2ui/recomendacion-del-tutor.ts';
 import { describirRecomendacion } from './recomendaciones/descripcion.ts';
+import { esDeLaRecomendacion } from './recomendaciones/registro.ts';
 import { propuestaDeCapacidad } from '../core/a2ui/propuesta-de-capacidad.ts';
 import { cambioDelPlan, esComponenteDeRegistro, propuestaDePlan } from '../core/a2ui/propuestas-del-plan.ts';
 import type { A2uiCreateSurface } from '../core/a2ui/protocolo.ts';
@@ -120,7 +121,7 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     const plan = cambioPendiente?.status === 'pendiente' ? store.getPlan(cambioPendiente.planId) : null;
     // O, en «Cambiar de enfoque», la sugerencia de capacidad y criterio de la unidad: sus dos líneas, y «Aceptar» con la revisión de la unidad.
     const unidad = r.estado === 'vigente' && r.tipo === 'cambiar-enfoque' && r.propuestaId ? store.getUnit(r.propuestaId) : null;
-    const sugerencia = unidad?.sugerencia?.chatId === `recomendacion:${r.id}` && unidad.sugerencia.estado === 'pendiente' ? unidad.sugerencia : null;
+    const sugerencia = unidad?.sugerencia && esDeLaRecomendacion(unidad.sugerencia, r.id) ? unidad.sugerencia : null;
     const propuesta = sugerencia && unidad ? { id: unidad.id, lineas: [`Capacidad: ${sugerencia.capability}`, `Criterio: ${sugerencia.criterion}`], capacidad: { revision: unidad.revision } }
       : cambioPendiente && plan ? { id: cambioPendiente.id, lineas: cambioPendiente.ops.map(op => describirOp(op, plan.elementos)) } : undefined;
     return recomendacionDelTutor({ id: r.id, estado: r.estado, ancla: r.ancla.id, elementos: [...r.filas, ...(r.elementoId ? [r.elementoId] : [])], titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado, ...(propuesta ? { propuesta } : {}) });

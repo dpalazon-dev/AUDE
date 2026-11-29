@@ -5,9 +5,9 @@ import type { StudyStore } from '../study/store.ts';
 import { rejectProposal, retirarPropuesta } from '../study/proposals.ts';
 import { StudyError, type ElementoPlan, type PlanProposal, type StudyPlan, type StudyUnit } from '../study/types.ts';
 import type { GeneradorDePropuestas, ResultadoDeGenerar } from './propuesta.ts';
-import { candidatasDe, mismaClave, type Candidata } from './catalogo.ts';
+import { candidatasDe, mismaClave, RECOMENDADO_CON_PROPUESTA_DE_CAPACIDAD, type Candidata } from './catalogo.ts';
 import { leerEstado, type FuentesDeEstado, type ResumenDeEstado } from './estado.ts';
-import type { RecomendacionTutor } from './registro.ts';
+import { llevaLaMarca, marcaDeRecomendacion, type RecomendacionTutor } from './registro.ts';
 
 /** Las recomendaciones del tutor en el servidor: el registro de dominio y su ciclo de vida. Detectar, elegir y
  * dosificar es determinista y no usa ningún modelo (spec, «Motor y coste»). Se evalúa por eventos, nunca por un reloj
@@ -122,8 +122,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
   function silenciada(candidata: { tipo: RecomendacionTutor['tipo']; ancla: { tipo: string; id: string } }, estado: ResumenDeEstado, cerradas: RecomendacionTutor[]): boolean {
     return cerradas.some(r => {
       if (r.tipo !== candidata.tipo || r.ancla.id !== candidata.ancla.id || r.cerradaEn === null) return false;
-      // Aceptar la capacidad y el criterio propuestos también la da por atendida hasta que haya un intento nuevo con la definición nueva.
-      if (!(r.estado === 'descartada' || (r.estado === 'caducada' && r.caducidad === 'tiempo') || (r.estado === 'aceptada' && r.ancla.tipo === 'unidad' && r.propuestaId !== null))) return false;
+      // Aceptar (aceptar la Propuesta o «Hablarlo») da la unidad por atendida hasta que haya un intento calificado nuevo.
+      if (!(r.estado === 'descartada' || (r.estado === 'caducada' && r.caducidad === 'tiempo') || (r.estado === 'aceptada' && r.ancla.tipo === 'unidad'))) return false;
       const cierre = r.cerradaEn;
       if (r.ancla.tipo === 'unidad') {
         const unidad = estado.unidades.find(u => u.id === r.ancla.id);
@@ -193,6 +193,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       propuestaId = crearPropuesta(candidata, hecha.generada, recomendacionId);
     }
     const { definicion: _definicion, ...registro } = candidata;
+    // Con Propuesta, la segunda frase es corta y apunta a ella; sin ella, el texto de siempre.
+    if (propuestaId && candidata.tipo === 'cambiar-enfoque') registro.motivo = { ...registro.motivo, recomendado: RECOMENDADO_CON_PROPUESTA_DE_CAPACIDAD };
     store.saveRecomendacion({
       id: recomendacionId, revision: 1, ...registro, estado: 'vigente', creadaEn: estado.ahora, cerradaEn: null, aplazadaEn: null, mostradaEn: null, caducidad: null, conversacionId: null, propuestaId,
     }, null);
@@ -220,18 +222,15 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
   function crearPropuesta(candidata: Candidata, generada: ResultadoDeGenerar, recomendacionId: string): string | null {
     try {
       if (generada.resultado === 'propuesta') return deps.proponer({ planId: candidata.ancla.id, ops: generada.ops, rationale: generada.rationale }).id;
-      if (generada.resultado === 'capacidad') return deps.sugerir(candidata.ancla.id, { capability: generada.capacidad, criterion: generada.criterio }, marcaDe(recomendacionId)).id;
+      if (generada.resultado === 'capacidad') return deps.sugerir(candidata.ancla.id, { capability: generada.capacidad, criterion: generada.criterio }, marcaDeRecomendacion(recomendacionId)).id;
     } catch { /* ya no encaja: la recomendación sale sin Propuesta */ }
     return null;
   }
 
-  /** Cómo reconoce la unidad que su sugerencia es la Propuesta de esta recomendación y no otra que el tutor hiciera después en una conversación. */
-  const marcaDe = (recomendacionId: string) => `recomendacion:${recomendacionId}`;
-
   /** La sugerencia de la unidad, si es la Propuesta de esta recomendación. */
   function sugerenciaDe(r: RecomendacionTutor): { unidad: StudyUnit; sugerencia: NonNullable<StudyUnit['sugerencia']> } | null {
     const unidad = r.propuestaId ? store.getUnit(r.propuestaId) : null;
-    return unidad?.sugerencia?.chatId === marcaDe(r.id) ? { unidad, sugerencia: unidad.sugerencia } : null;
+    return unidad?.sugerencia && llevaLaMarca(unidad.sugerencia, r.id) ? { unidad, sugerencia: unidad.sugerencia } : null;
   }
 
   /** La sugerencia de la recomendación deja de esperar a David (descartada) sin tocar la capacidad ni el criterio de la unidad. */

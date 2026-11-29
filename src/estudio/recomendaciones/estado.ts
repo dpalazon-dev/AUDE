@@ -4,7 +4,7 @@ import type { AreaFilter } from '../study/areas.ts';
 import type { FailureType, PracticeAttempt } from '../practice/types.ts';
 import type { PlanProposal, StudyPlan, StudyUnit, TipoElemento } from '../study/types.ts';
 import { localDate } from '../assessment/calendar.ts';
-import type { RecomendacionTutor } from './registro.ts';
+import { sugerenciaDeUnaRecomendacion, type RecomendacionTutor } from './registro.ts';
 
 /** El resumen de estado sobre el que el tutor recomienda (spec, «Qué observa»): derivado por código al leer y nunca
  * guardado, del espacio activo y solo de registros de dominio. Aquí está lo que necesitan «Planificar una tarea» (planes) y
@@ -124,7 +124,7 @@ export function leerEstado(fuentes: FuentesDeEstado, filter: AreaFilter): Resume
     })),
     unidades: fuentes.unidades(filter).map(u => ({
       id: u.id, areaId: u.areaId, titulo: u.title, intentos: intentosCalificados(fuentes.intentos(u.id)), capacidad: u.capability, criterio: u.criterion,
-      sugerenciaPendiente: u.sugerencia?.estado === 'pendiente' && !recomendaciones.some(r => r.estado === 'vigente' && r.tipo === 'cambiar-enfoque' && r.propuestaId === u.id),
+      sugerenciaPendiente: u.sugerencia?.estado === 'pendiente' && !sugerenciaDeUnaRecomendacion(u, recomendaciones),
     })),
     conversaciones: abiertas.flatMap(r => {
       const sesion = sesiones.get(r.conversacionId!);
