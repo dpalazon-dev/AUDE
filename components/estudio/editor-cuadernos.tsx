@@ -1027,12 +1027,15 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 		adoptar(out);
 	};
 	const deEstaPagina = (ofertaId: string) => ofertaId.startsWith(`${id}:`);
-	const decisionesRef = useRef({ guardar, metiendoBloque, adoptar });
-	decisionesRef.current = { guardar, metiendoBloque, adoptar };
+	const decisionesRef = useRef({ guardar, enCola, metiendoBloque, adoptar });
+	decisionesRef.current = { guardar, enCola, metiendoBloque, adoptar };
 	useEffect(() => {
 		const antes = (e: Event) => {
 			const d = (e as CustomEvent<DetalleDeAntesDeDecidir>).detail;
-			if (d.operacion === "aceptar-propuesta" && deEstaPagina(d.id)) d.esperar.push(decisionesRef.current.guardar());
+			if (d.operacion !== "aceptar-propuesta" || !deEstaPagina(d.id)) return;
+			// Guardar lo suyo y, en la misma cola, la decisión: ningún autoguardado se cuela entre medias con la página sin el bloque.
+			d.esperar.push(decisionesRef.current.guardar());
+			d.enCola = decisionesRef.current.enCola;
 		};
 		const despues = (e: Event) => {
 			const d = (e as CustomEvent<DetalleDeDecision>).detail;

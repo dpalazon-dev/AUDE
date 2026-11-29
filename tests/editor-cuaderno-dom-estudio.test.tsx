@@ -716,6 +716,28 @@ describe("propuestas del tutor en el margen (12d)", () => {
 		assert.equal(s.nb.blocks.filter(b => b.kind === "recuperacion").length, 1, "el guardado no duplicó el bloque");
 	});
 
+	it("con un guardado en vuelo, la llamada de aceptar sale después de él, en la misma cola, y el bloque no se pierde", async () => {
+		const g = puerta();
+		let n = 0;
+		const s = servidor(CON_PROPUESTAS, {
+			"guardar-cuaderno": async (i, srv) => { if (++n === 1) await g.espera; return srv.defecto["guardar-cuaderno"]!(i, srv); },
+			"aceptar-propuesta": aceptaPregunta,
+		});
+		const p = await conOfertas(s);
+		await p.escribir(p.parrafos()[0]!, "uno y más");
+		await p.esperar(900);
+		await pulsar(p, '[data-propuesta="recuperacion"] [data-aceptar-propuesta]');
+		await p.esperar(50);
+		assert.equal(s.llamadas.filter(l => l.op === "aceptar-propuesta").length, 0, "espera al guardado en vuelo");
+		g.soltar();
+		await p.esperar(300);
+		const ops = s.llamadas.map(l => l.op).filter(o => o === "guardar-cuaderno" || o === "aceptar-propuesta");
+		assert.ok(ops.indexOf("aceptar-propuesta") > ops.indexOf("guardar-cuaderno"), "el guardado va antes");
+		await p.esperar(1000);
+		assert.deepEqual(textos(s), ["|uno y más", "recuperacion"]);
+		assert.equal(s.nb.blocks.filter(b => b.kind === "recuperacion").length, 1);
+	});
+
 	it("aceptar dos veces seguidas manda una sola petición", async () => {
 		const g = puerta();
 		const s = servidor(CON_PROPUESTAS, { "aceptar-propuesta": async (i, srv) => { await g.espera; return aceptaPregunta(i, srv); } });

@@ -45,7 +45,7 @@ async function decidir(context: DataContext, operacion: string, input: { id: str
 		const antes: DetalleDeAntesDeDecidir = { operacion, id: input.id, esperar: [] };
 		window.dispatchEvent(new CustomEvent<DetalleDeAntesDeDecidir>(EVENTO_ANTES_DE_DECIDIR, { detail: antes }));
 		await Promise.all(antes.esperar);
-		resultado = await llamarEstudio(operacion, enviado);
+		resultado = antes.enCola ? await antes.enCola(() => llamarEstudio(operacion, enviado)) : await llamarEstudio(operacion, enviado);
 	} catch (e) {
 		context.set("/error", e instanceof Error ? e.message : "No se pudo completar la decisión.");
 		context.set("/ocupado", false);
