@@ -200,7 +200,7 @@ export function composeGraphTools(agent: AgentSettings | undefined, on: boolean)
 	return { ...agent, graphTools: { enabled: on } };
 }
 
-/** Compose el interruptor de las recomendaciones del tutor: su propia clave en la sección del agente. Ausente = encendido; la escritura es explícita en ambos sentidos. Pura — exportada para pruebas. */
+/** Compose el interruptor de las recomendaciones del tutor: su propia clave en la sección del agente. Ausente = apagado; la escritura es explícita en ambos sentidos. Pura — exportada para pruebas. */
 export function composeTutorRecommendations(agent: AgentSettings | undefined, on: boolean): AgentSettings {
 	return { ...agent, tutorRecommendations: { enabled: on } };
 }
@@ -1094,7 +1094,7 @@ export function AgentSection({
 					testid="tutor-recommendations-row"
 				>
 					<Toggle
-						checked={agent?.tutorRecommendations?.enabled ?? true}
+						checked={agent?.tutorRecommendations?.enabled ?? false}
 						label="recomendaciones del tutor"
 						onChange={(on) => onSectionChange(composeTutorRecommendations(agent, on))}
 					/>

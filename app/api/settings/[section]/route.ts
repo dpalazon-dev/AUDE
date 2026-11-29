@@ -151,7 +151,7 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 	refreshWorkerRequestAdmission();
 	// El interruptor de las recomendaciones del tutor vive en la sección del agente: Estudio reevalúa al guardarla.
 	// Solo si cambió ese interruptor; un fallo de Estudio no deshace un ajuste ya guardado.
-	if (section === "agent" && (record.agent?.tutorRecommendations?.enabled ?? true) !== ((parsed.settings as AgentSettings).tutorRecommendations?.enabled ?? true)) {
+	if (section === "agent" && (record.agent?.tutorRecommendations?.enabled ?? false) !== ((parsed.settings as AgentSettings).tutorRecommendations?.enabled ?? false)) {
 		try { estudio().alCambiarAjustes(); }
 		catch (error) { console.error("[settings] Estudio no pudo reevaluar las recomendaciones del tutor:", error); }
 	}
