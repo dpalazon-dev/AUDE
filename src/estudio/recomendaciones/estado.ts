@@ -32,8 +32,8 @@ export interface ResumenDeEstado {
   ahora: string;
   planes: PlanEnEstado[];
   conversaciones: ConversacionSobreTarea[];
-  /** El paso propuesto principal, solo para no repetirlo. */
-  paso: PasoDeUnidad | null;
+  /** El paso propuesto principal, solo para no repetirlo. Se calcula al pedirlo: recorre las unidades y ningún tipo lo usa aún. */
+  paso: () => PasoDeUnidad | null;
   /** Todas las que hizo el tutor, con su destino. */
   recomendaciones: RecomendacionTutor[];
 }
@@ -64,7 +64,7 @@ export function leerEstado(fuentes: FuentesDeEstado, filter: AreaFilter): Resume
       const sesion = sesiones.get(r.conversacionId!);
       return sesion && Date.parse(sesion.updatedAt) >= desde ? [{ id: sesion.id, actualizada: sesion.updatedAt, planId: r.ancla.id, elementoId: r.elementoId! }] : [];
     }),
-    paso: fuentes.paso(filter),
+    paso: () => fuentes.paso(filter),
     recomendaciones,
   };
 }

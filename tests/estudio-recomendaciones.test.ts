@@ -83,7 +83,8 @@ test('la primera tarea pendiente del plan activo recibe una recomendación vigen
   assert.equal(r.cerradaEn, null);
   assert.equal(r.aplazadaEn, null);
   assert.match(r.motivo.visto, /«Resolver la hoja 1».*«Dominar álgebra lineal»/);
-  assert.match(r.motivo.visto, /cuatro semanas/);
+  assert.match(r.motivo.visto, /sigue pendiente.*no tiene una conversación abierta desde aquí.*cuatro semanas/);
+  assert.doesNotMatch(r.motivo.visto, /has hablado/);
   assert.equal(f.usosDelModelo(), 0);
   // El registro es de dominio: queda en el almacén, no solo en lo que se lee.
   assert.deepEqual(f.registro().map(x => x.id), [r.id]);
@@ -126,9 +127,11 @@ test('sin plan activo, sin tareas pendientes o con el plan propuesto o archivado
 test('hay como mucho una vigente: la candidata de otro plan espera sin mostrarse hasta que la vigente se cierra', async t => {
   const f = await fixture(t);
   const a = await plan(f, 'Plan A', ['tarea:Tarea de A']);
+  f.avanzar(100); // menos que la espera de agrupado: aún no se ha evaluado, pero los planes ya no empatan en `updatedAt`
   const b = await plan(f, 'Plan B', ['tarea:Tarea de B']);
   const primera = (await f.vigente())!;
   assert.equal(primera.ancla.id, b.id, 'el plan editado más recientemente va primero');
+  f.avanzar(100);
   await f.call('cambiar-plan', { id: a.id, expectedRevision: a.revision, ops: [{ op: 'add', tipo: 'tarea', titulo: 'Otra de A' }] });
   assert.equal((await f.vigente())!.id, primera.id);
   assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
@@ -283,7 +286,8 @@ test('solo mira el espacio activo: al cambiar de espacio la recomendación de ot
   assert.equal(deA.areaId, a.id);
   await f.call('activar-espacio', { areaId: b.id });
   assert.equal(await f.vigente(), null);
-  assert.equal(f.registro().find(x => x.id === deA.id)!.estado, 'caducada');
+  const cerrada = f.registro().find(x => x.id === deA.id)!;
+  assert.deepEqual([cerrada.estado, cerrada.caducidad], ['caducada', 'espacio']);
   await plan(f, 'Plan de B', ['tarea:Tarea de B']);
   assert.equal((await f.vigente())!.areaId, b.id);
 });
