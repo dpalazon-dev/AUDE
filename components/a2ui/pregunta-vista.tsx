@@ -197,12 +197,14 @@ function useTeclado(
 	}, [activo, controller, raiz]);
 }
 
-/** La tecla `Esc` de un campo de la pregunta: saca el foco y deja lo escrito y la fila elegida. */
+/** La tecla `Esc` de un campo de la pregunta, como en el dock: con un dictado activo lo cancela (y nada más); si no,
+ *  saca el foco y deja lo escrito y la fila elegida. */
 function escDeCampo(e: React.KeyboardEvent<HTMLElement>, controller: ReturnType<typeof useOptionalInteractionLayers>) {
 	controller?.claimEscape(e);
 	e.preventDefault();
 	e.stopPropagation();
-	e.currentTarget.blur();
+	if (isDictationActive()) window.dispatchEvent(new CustomEvent("lh:kbd-cancel-dictation"));
+	else e.currentTarget.blur();
 }
 
 const noEsEnter = (e: React.KeyboardEvent) => e.key !== "Enter" || e.shiftKey || composingQuestionKey(e);
