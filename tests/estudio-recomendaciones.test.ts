@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { crearEstudio } from '../src/estudio/estudio.ts';
 import { answerHash } from '../src/estudio/practice/schema.ts';
+import { parseRecomendacion } from '../src/estudio/recomendaciones/registro.ts';
 import { openStudyStore } from '../src/estudio/study/store.ts';
 
 interface Chat { id: string; title: string; updatedAt: string; messages: number }
@@ -561,4 +562,225 @@ test('la superficie de la recomendación es su proyección: vigente con sus func
   assert.equal(resuelta.estado, 'descartada');
   assert.deepEqual([resuelta.hablar, resuelta.masTarde, resuelta.descartar, cerrada.dataModel], [undefined, undefined, undefined, undefined]);
   assert.equal(await f.call('superficie', { componente: 'RecomendacionDelTutor', id: 'no-existe' }), null);
+});
+
+// ——— «Cambiar de enfoque en una unidad» (ticket 20 de agente-proactivo) ———
+
+type Fallo = 'acceso' | 'precision' | 'estructural' | 'discriminacion' | 'aplicacion' | 'transferencia';
+/** Un intento calificado de una unidad, tal como lo deja la práctica. Los que no se indican valen: sin fallo, confianza 50, fidelidad 3, sin pistas. */
+interface Sembrado { fallo?: Fallo | null; confianza?: number; fidelidad?: 0 | 1 | 2 | 3; pistas?: number; haceDias?: number }
+
+let contador = 0;
+/** Guarda intentos calificados (el más antiguo primero, a un día entre sí salvo `haceDias`) y avisa con una escritura del dominio (una unidad sin intentos), que es como llegan al tutor. */
+async function sembrar(f: F, unidadId: string, intentos: Sembrado[]): Promise<void> {
+  const taskId = `tarea-${unidadId}`;
+  if (!f.store.getTask(taskId)) {
+    f.store.saveTask({ id: taskId, revision: 1, unitId: unidadId, kind: 'libre', prompt: 'Explica', cues: ['1', '2', '3', '4', '5'], reference: 'r', rubric: ['r'], createdAt: new Date().toISOString(), model: { provider: 'p', id: 'm' } }, null);
+  }
+  intentos.forEach((i, orden) => {
+    const abierto = new Date(Date.now() - (i.haceDias ?? intentos.length - orden) * DIA);
+    const congelado = new Date(abierto.getTime() + 10 * 60_000).toISOString();
+    f.store.saveAttempt({
+      id: `intento-${++contador}`, revision: 1, unitId: unidadId, taskId, taskKind: 'libre', openedAt: abierto.toISOString(), confidence: i.confianza ?? 50, cueLevel: i.pistas ?? 0, cueLevelAtFreeze: i.pistas ?? 0,
+      answer: 'a', answerHash: answerHash('a'), frozenAt: congelado, status: 'graded', contextLabel: 'libre', judgments: [],
+      grades: [{ fidelity: i.fidelidad ?? 3, use: null, failureType: i.fallo ?? null, gradedAt: congelado, correction: false }],
+    } as never, null);
+  });
+  await f.call('crear-unidad', { title: `Evento ${++contador}` });
+}
+
+const unidad = (f: F, title: string) => f.call<{ id: string }>('crear-unidad', { title });
+const enfoque = async (f: F) => { const r = await f.vigente(); return r && r.tipo === 'cambiar-enfoque' ? r : null; };
+
+test('el mismo tipo de fallo en tres intentos seguidos recomienda cambiar de enfoque, anclado a la unidad y citando sus intentos', async t => {
+  const f = await fixture(t);
+  const u = await unidad(f, 'Vectores');
+  await sembrar(f, u.id, [{ fallo: 'precision' }, { fallo: 'discriminacion' }, { fallo: 'discriminacion' }, { fallo: 'discriminacion' }]);
+  const r = (await f.vigente())!;
+  assert.equal(r.tipo, 'cambiar-enfoque');
+  assert.deepEqual(r.ancla, { tipo: 'unidad', id: u.id });
+  assert.equal(r.elementoId, null);
+  assert.equal(r.estado, 'vigente');
+  const dia = (haceDias: number) => new Date(AHORA - haceDias * DIA).toISOString().slice(0, 10);
+  assert.equal(r.motivo.visto, `Los tres últimos intentos de «Vectores» (${dia(3)}, ${dia(2)}, ${dia(1)}) fallaron en lo mismo: distinguir unas ideas de otras.`);
+  // Solo propone cambios fuera de la práctica y nunca elige el tipo de tarea ni dice qué toca.
+  assert.match(r.motivo.recomendado, /^Te recomiendo cambiar de enfoque fuera de la práctica: .*otra fuente.*ejemplos resueltos.*conversación con el tutor.*capacidad y el criterio/);
+  for (const frase of [r.motivo.visto, r.motivo.recomendado]) {
+    assert.doesNotMatch(frase, /ponte con|empieza por|ahora toca|te toca|toca hacer/i);
+    assert.doesNotMatch(frase, /guiada|libre|estructural|aplicada|comparaci[oó]n|transferencia/i, 'el tipo de tarea es del regulador');
+  }
+  assert.deepEqual([(r as unknown as { titulo: string }).titulo, (r as unknown as { objeto: string }).objeto], ['Vectores', 'Vectores']);
+  assert.equal(f.usosDelModelo(), 0);
+  assert.deepEqual(f.registro().map(x => x.id), [r.id]);
+});
+
+test('frontera del tipo de fallo: dos seguidos no bastan, tres sí; un intento distinto o sin fallo entre ellos lo rompe', async t => {
+  const f = await fixture(t);
+  const dos = await unidad(f, 'Dos');
+  await sembrar(f, dos.id, [{ fallo: 'precision' }, { fallo: 'precision' }]);
+  assert.equal(await enfoque(f), null, 'dos seguidos');
+  const roto = await unidad(f, 'Roto');
+  await sembrar(f, roto.id, [{ fallo: 'precision' }, { fallo: 'precision' }, { fallo: null }, { fallo: 'precision' }]);
+  assert.equal(await enfoque(f), null, 'sin fallo entre medias: no son seguidos');
+  const otro = await unidad(f, 'Otro fallo');
+  await sembrar(f, otro.id, [{ fallo: 'precision' }, { fallo: 'acceso' }, { fallo: 'precision' }]);
+  assert.equal(await enfoque(f), null, 'otro tipo de fallo entre medias');
+  const tres = await unidad(f, 'Tres');
+  await sembrar(f, tres.id, [{ fallo: null }, { fallo: 'precision' }, { fallo: 'precision' }, { fallo: 'precision' }]);
+  assert.equal((await enfoque(f))!.ancla.id, tres.id, 'tres seguidos tras un intento sin fallo');
+  assert.equal(f.registro().length, 1);
+});
+
+test('frontera de las pistas: tres intentos con pistas de nivel 4 o más; el nivel 3 no cuenta y abrir la fuente (6) sí', async t => {
+  const f = await fixture(t);
+  const bajas = await unidad(f, 'Pistas bajas');
+  await sembrar(f, bajas.id, [{ pistas: 4 }, { pistas: 3 }, { pistas: 5 }]);
+  assert.equal(await enfoque(f), null, 'un intento con pistas de nivel 3');
+  const dos = await unidad(f, 'Dos con pistas');
+  await sembrar(f, dos.id, [{ pistas: 0 }, { pistas: 5 }, { pistas: 4 }]);
+  assert.equal(await enfoque(f), null, 'solo dos con pistas altas');
+  const altas = await unidad(f, 'Pistas altas');
+  await sembrar(f, altas.id, [{ pistas: 0 }, { pistas: 4 }, { pistas: 5 }, { pistas: 6 }]);
+  const r = (await enfoque(f))!;
+  assert.equal(r.ancla.id, altas.id);
+  assert.match(r.motivo.visto, /^Los tres últimos intentos de «Pistas altas» \(.*\) necesitaron pistas de nivel 4 o más/);
+});
+
+test('frontera de la confianza: 50 puntos por encima del juicio (cant = 0, fluent = 100) en los tres últimos bastan, 49 en uno no', async t => {
+  const f = await fixture(t);
+  const cuarentaYNueve = await unidad(f, 'Confianza 49');
+  await sembrar(f, cuarentaYNueve.id, [{ confianza: 50, fidelidad: 0 }, { confianza: 49, fidelidad: 0 }, { confianza: 50, fidelidad: 0 }]);
+  assert.equal(await enfoque(f), null, '49 en uno de los tres');
+  const calibrada = await unidad(f, 'Bien calibrada');
+  await sembrar(f, calibrada.id, [{ confianza: 100, fidelidad: 3 }, { confianza: 100, fidelidad: 3 }, { confianza: 100, fidelidad: 3 }]);
+  assert.equal(await enfoque(f), null, 'una respuesta completa con toda la confianza está bien calibrada');
+  const dos = await unidad(f, 'Solo dos');
+  await sembrar(f, dos.id, [{ confianza: 90, fidelidad: 0 }, { confianza: 20, fidelidad: 0 }, { confianza: 90, fidelidad: 0 }]);
+  assert.equal(await enfoque(f), null, 'uno de los tres no llega');
+  const cincuenta = await unidad(f, 'Confianza 50');
+  // Los intentos antiguos no cuentan: solo los tres últimos.
+  await sembrar(f, cincuenta.id, [{ confianza: 0, fidelidad: 3 }, { confianza: 50, fidelidad: 0 }, { confianza: 90, fidelidad: 1 }, { confianza: 100, fidelidad: 0 }]);
+  const r = (await enfoque(f))!;
+  assert.equal(r.ancla.id, cincuenta.id);
+  assert.ok(r.motivo.visto.includes('50, 90, 100 sobre 100, con fidelidad 0, 1, 0 de 3'), r.motivo.visto);
+});
+
+test('mira la historia de práctica entera de la unidad, no solo las últimas cuatro semanas', async t => {
+  const f = await fixture(t);
+  const u = await unidad(f, 'Antigua');
+  await sembrar(f, u.id, [{ fallo: 'estructural', haceDias: 92 }, { fallo: 'estructural', haceDias: 91 }, { fallo: 'estructural', haceDias: 90 }]);
+  const r = (await f.vigente())!;
+  assert.deepEqual([r.tipo, r.ancla.id], ['cambiar-enfoque', u.id]);
+});
+
+test('la recomendación caduca en silencio cuando un intento nuevo rompe el patrón', async t => {
+  const f = await fixture(t);
+  const u = await unidad(f, 'Vectores');
+  await sembrar(f, u.id, [{ fallo: 'aplicacion' }, { fallo: 'aplicacion' }, { fallo: 'aplicacion' }]);
+  const r = (await f.vigente())!;
+  await sembrar(f, u.id, [{ haceDias: 0 }]);
+  assert.equal(await f.vigente(), null);
+  const cerrada = f.registro().find(x => x.id === r.id)!;
+  assert.deepEqual([cerrada.estado, cerrada.caducidad], ['caducada', 'disparador']);
+});
+
+test('descartar silencia esa unidad hasta un intento calificado nuevo, y otras unidades siguen a lo suyo', async t => {
+  const f = await fixture(t);
+  const u = await unidad(f, 'Vectores');
+  await sembrar(f, u.id, [{ fallo: 'acceso' }, { fallo: 'acceso' }, { fallo: 'acceso' }]);
+  const r = (await f.vigente())!;
+  await f.call('descartar-recomendacion', { id: r.id });
+  f.avanzar(2 * HORA);
+  await f.call('crear-unidad', { title: 'Otro evento' });
+  f.avanzar(2 * DIA);
+  assert.equal(await f.vigente(), null, 'el paso del tiempo y otros eventos no la devuelven');
+  // Un intento abandonado no es evidencia nueva.
+  f.store.saveAttempt({
+    id: 'abandonado', revision: 1, unitId: u.id, taskId: `tarea-${u.id}`, taskKind: 'libre', openedAt: new Date().toISOString(), confidence: 50, cueLevel: 0, cueLevelAtFreeze: null,
+    answer: '', answerHash: null, frozenAt: null, status: 'abandoned', contextLabel: 'libre', judgments: [], grades: [],
+  } as never, null);
+  await f.call('crear-unidad', { title: 'Más eventos' });
+  assert.equal(await f.vigente(), null, 'un intento abandonado no levanta el silencio');
+  // Otra unidad atascada no está silenciada.
+  const otra = await unidad(f, 'Matrices');
+  await sembrar(f, otra.id, [{ fallo: 'acceso' }, { fallo: 'acceso' }, { fallo: 'acceso' }]);
+  const deOtra = (await f.vigente())!;
+  assert.equal(deOtra.ancla.id, otra.id);
+  await f.call('descartar-recomendacion', { id: deOtra.id });
+  f.avanzar(HORA);
+  // Un intento calificado nuevo que mantiene el patrón es evidencia nueva: vuelve.
+  await sembrar(f, u.id, [{ fallo: 'acceso', haceDias: 0 }]);
+  const vuelve = (await f.vigente())!;
+  assert.notEqual(vuelve.id, r.id);
+  assert.equal(vuelve.ancla.id, u.id);
+  assert.equal(f.registro().find(x => x.id === r.id)!.estado, 'descartada', 'lo descartado se recuerda');
+});
+
+test('convive con «Planificar una tarea»: una sola vigente, la otra espera, y las dos gastan el mismo presupuesto', async t => {
+  const f = await fixture(t);
+  await plan(f, 'Dominar álgebra lineal', ['tarea:Resolver la hoja 1']);
+  const u = await unidad(f, 'Vectores');
+  await sembrar(f, u.id, [{ fallo: 'precision' }, { fallo: 'precision' }, { fallo: 'precision' }]);
+  const primera = (await f.vigente())!;
+  assert.equal(primera.tipo, 'cambiar-enfoque', 'la evidencia de dificultad va antes que la estructura del plan');
+  assert.equal(f.registro().length, 1, 'la que espera no se guarda');
+  await f.call('descartar-recomendacion', { id: primera.id });
+  assert.equal(await f.vigente(), null, 'la hora de separación también separa un tipo del otro');
+  f.avanzar(HORA);
+  const segunda = (await f.vigente())!;
+  assert.equal(segunda.tipo, 'planificar-tarea');
+  assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
+  assert.equal(f.registro().length, 2, 'las dos cuentan para el tope diario');
+});
+
+test('«Hablarlo» sobre una unidad abre una conversación con su contexto, vinculada a la unidad, y marca la aceptada', async t => {
+  const f = await fixture(t);
+  const area = await f.call<{ id: string }>('crear-espacio', { name: 'Matemáticas' });
+  await f.call('activar-espacio', { areaId: area.id });
+  const u = await f.call<{ id: string }>('crear-unidad', { title: 'Vectores', capability: 'Distinguir vectores de escalares', criterion: 'Clasifico diez ejemplos sin error' });
+  await sembrar(f, u.id, [{ fallo: 'discriminacion' }, { fallo: 'discriminacion' }, { fallo: 'discriminacion' }]);
+  const r = (await f.vigente())!;
+  f.avanzar(HORA);
+  const contexto = await f.hablarlo('chat-enfoque', r.id);
+  assert.match(contexto.content, /^\[Study context\] — the learner opened this conversation from a tutor recommendation to change approach on the unit «Vectores»/);
+  assert.match(contexto.content, /What he wants to be able to do: Distinguir vectores de escalares/);
+  assert.ok(contexto.content.includes(`What the tutor saw: ${r.motivo.visto}`));
+  assert.ok(contexto.content.includes(`What the tutor recommended: ${r.motivo.recomendado}`));
+  assert.match(contexto.content, /Recent attempts, most recent first:\n- .* libre, valorado, fidelidad 3\/3/);
+  assert.match(contexto.content, /do not choose it/);
+  assert.deepEqual([contexto.details.tipo, contexto.details.titulo, contexto.details.unidadId], ['recomendacion', 'Cambiar de enfoque en «Vectores»', u.id]);
+  assert.deepEqual(contexto.details.lineas, [r.motivo.visto, r.motivo.recomendado]);
+  const aceptada = f.registro().find(x => x.id === r.id)!;
+  assert.deepEqual([aceptada.estado, aceptada.conversacionId], ['aceptada', 'chat-enfoque']);
+  assert.equal(f.store.getConversation('chat-enfoque')!.unitId, u.id);
+});
+
+test('la superficie de «Cambiar de enfoque» se ancla a la unidad y no tiene elemento', async t => {
+  const f = await fixture(t);
+  const u = await unidad(f, 'Vectores');
+  await sembrar(f, u.id, [{ fallo: 'transferencia' }, { fallo: 'transferencia' }, { fallo: 'transferencia' }]);
+  const r = (await f.vigente())!;
+  const superficie = (await f.call<{ surface: { createSurface: { components: Record<string, unknown>[] } } }>('superficie', { componente: 'RecomendacionDelTutor', id: r.id })).surface.createSurface;
+  const raiz = superficie.components[0]!;
+  assert.deepEqual([raiz.estado, raiz.ancla, raiz.elemento, raiz.titulo, raiz.visto], ['vigente', u.id, '', 'Vectores', r.motivo.visto]);
+});
+
+test('una unidad archivada no recomienda', async t => {
+  const f = await fixture(t);
+  const u = await f.call<{ id: string; revision: number }>('crear-unidad', { title: 'Vectores' });
+  await sembrar(f, u.id, [{ fallo: 'acceso' }, { fallo: 'acceso' }, { fallo: 'acceso' }]);
+  assert.ok(await f.vigente());
+  await f.call('archivar-unidad', { id: u.id, expectedRevision: f.store.getUnit(u.id)!.revision });
+  assert.equal(await f.vigente(), null);
+  assert.equal(f.registro().find(r => r.ancla.id === u.id)!.caducidad, 'disparador');
+});
+
+test('el registro exige que el ancla corresponda al tipo', () => {
+  const base = {
+    id: 'r1', revision: 1, tipo: 'cambiar-enfoque', ancla: { tipo: 'unidad', id: 'u1' }, elementoId: null, areaId: null, motivo: { visto: 'v', recomendado: 'r' },
+    estado: 'vigente', creadaEn: '2026-11-30T09:00:00.000Z', cerradaEn: null, aplazadaEn: null, mostradaEn: null, caducidad: null, conversacionId: null,
+  };
+  assert.equal(parseRecomendacion(base).ancla.tipo, 'unidad');
+  assert.throws(() => parseRecomendacion({ ...base, ancla: { tipo: 'plan', id: 'p1' } }), /does not match the recommendation type/);
+  assert.throws(() => parseRecomendacion({ ...base, tipo: 'planificar-tarea' }), /does not match the recommendation type/);
 });
