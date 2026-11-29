@@ -5,12 +5,12 @@ import { usePathname } from "next/navigation";
 import { useChatSession } from "@/components/session";
 import { SessionRegion } from "./session-region";
 import { SubmissionRunner, SubmissionModelEpoch, type SubmissionAttempt } from "./submission-runner";
-import type { BuiltinSubmissionCapture, PrepareBuiltinSubmission, PrepareThinkingSubmission } from "./submission-adapters";
+import type { PrepareThinkingSubmission } from "./submission-adapters";
 import { SubmittedImages } from "./submitted-images";
 import { useDibujo, type Dibujo } from "./dibujar/use-dibujo";
 import { contenidoConDibujo } from "./dibujar/contenido";
 import type { Trazo } from "./dibujar/trazos";
-import { activeProblemOccurrenceOf, buildAnswer, toClientQuestion, type QuestionData } from "@/src/core";
+import { activeProblemOccurrenceOf, toClientQuestion, type QuestionData } from "@/src/core";
 import { newMessageId } from "@/src/core";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
@@ -72,8 +72,6 @@ import { AccionesMensaje, AvisoRama, FijadosConversacion, textoDeMensaje } from 
 import { ColaMensajes, colaLista, encolar, quitar, textoDeCola, type MensajeEnCola } from "@/components/cola-mensajes";
 import { ArrowRightIcon, DumbbellIcon, MessageCircleQuestionIcon, WaypointsIcon } from "lucide-react";
 import type { PlanBlockData } from "@/src/core";
-import { QuestionDock } from "@/components/question-dock";
-import { composingQuestionKey } from "./question-keys";
 import { SessionFind } from "@/components/session-find";
 import { SessionMessageNavigation } from "@/components/session-navigation";
 import { NavegacionMensajes } from "@/components/estudio/navegar-mensajes";
@@ -92,7 +90,7 @@ import { GraphContextCard, type GraphContextData } from "@/components/graph-cont
 import { StudyContextCard } from "@/components/estudio/contexto-card";
 import type { StudyContextDetails } from "@/src/core";
 import { TopBar } from "@/components/top-bar";
-import type { JobRecord, Phase3, QuestionAnswerData, QuestionFormDraft, TurnUsage, SessionPricing } from "@/src/core";
+import type { JobRecord, QuestionAnswerData, TurnUsage, SessionPricing } from "@/src/core";
 import type { LhViewMessage } from "@/src/core";
 import { PhaseChip, PhaseDivider } from "@/components/phase-divider";
 import { ACCIONES_FUTURAS, agenteDelMensaje, charlaEnCurso, MENSAJE_EMPEZAR } from "@/components/estudio/presentacion";
@@ -117,11 +115,9 @@ import {
 	questionNeedsReveal,
 	vistaDePregunta,
 	idsDePreguntasAbiertas,
-	esHerramientaDeSuperficie,
 } from "@/src/core";
 import { AnfitrionDeSuperficies } from "@/components/a2ui/anfitrion-de-superficies";
 import { PreguntaRota } from "@/components/a2ui/pregunta-rota";
-import { ReadingThinkingField } from "@/components/reading-thinking";
 import { currentUserThinkingOpen, setAllUserThinkingOpen } from "@/components/thinking-block";
 
 /** One width for everything: transcript, cards, and the bottom blob share this column. */
@@ -323,7 +319,7 @@ export function Chat({
 	// (core/view.ts projectView); sends are ONE explicit input event each
 	// ({chatId, input} — the stash indirection died with the SDK), and the
 	// turn stream is the VERBATIM AgentEvent passthrough the server emits.
-	const { canonicalMessages, reconciliation, reconcile, readRecord, messages, nativeMessages, hasConfirmedConversation, contextTokens, send, continueIfOwed, steer, steerQueue, submitAnswer, dismissQuestion, dismissProblem, questionDraft, saveQuestionDraft, status, error, stop, clearError, resumeStream, setReattachSettled } =
+	const { canonicalMessages, reconciliation, reconcile, readRecord, messages, nativeMessages, hasConfirmedConversation, contextTokens, send, continueIfOwed, steer, steerQueue, dismissQuestion, dismissProblem, status, error, stop, clearError, resumeStream, setReattachSettled } =
 		useChatSession({ chatId, initialMessages, initialError, initiallyInFlight });
 
 	const controller = useOptionalInteractionLayers();
@@ -505,15 +501,8 @@ export function Chat({
 		const p = pendingRef.current;
 		if (!p) return false;
 		const question = (p.input as { question?: string } | null)?.question ?? "";
-		const reading = readingThinkingRef.current.trim() || undefined;
-		clearReadingThinking();
 		void closeSideThreadRef.current(); // its note lands after the skip
-		const answer = dismissedAnswer(toolQuestionKind(p.tool), question);
-		void dismissQuestion(
-			p.toolCallId,
-			reading ? { ...answer, readingThinking: reading } : answer,
-			p.key,
-		);
+		void dismissQuestion(p.toolCallId, dismissedAnswer(toolQuestionKind(p.tool), question), p.key);
 		if (busyRef.current) abortInFlightTurn();
 		return true;
 	}, [abortInFlightTurn, dismissQuestion]);
@@ -616,28 +605,9 @@ export function Chat({
 		[send],
 	);
 
-	// Teach-phase check (W5, vision §2): a pending QUIZ that lands once a
-	// plan node is OCCUPIED (phaseAt3 "teach") starts collapsed behind a
-	// "Check your understanding" reveal button; probe- and plan-phase
-	// questions auto-open as today. Both teach quizzing tools obey the
-	// law (owner, 2026-10-09: explain checks join quiz checks behind the
-	// reveal); predictions of either mechanic and ask always arrive open.
-	// A pending question can never precede its phase's seam in the transcript (the teacher's turn
-	// ends at the question call), so the session's current phase IS the
-	// question's phase.
-	// Las preguntas de `quiz`, `probe` y `ask_user_question` se responden en el hilo, como superficie A2UI (con su propio
-	// plegado y su razonamiento): el dock solo queda para `explain` y `recall`, hasta que pasen a `Explicacion`. Una
-	// superficie que no valida o no se pinta cae a un respaldo mínimo en el hilo (`PreguntaRota`).
-	const pendingIsSurface = pending !== null && esHerramientaDeSuperficie(pending.tool);
-	const requiresReveal = pending !== null && !pendingIsSurface && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages));
-
-	/* The READING-THINKING channel (owner 2026-10-03): a draft field for
-	 * thinking while reading the teaching prose, mounted while a check waits
-	 * behind its reveal, riding the check answer (or its dismissal) as the
-	 * separate `readingThinking` field. Reset per pending question. Solo lo usan
-	 * `explain` y `recall` (en `quiz` el razonamiento es el de `Pregunta`); se va con ellos. */
-	const [readingThinkingSeed, setReadingThinkingSeed] = useState({ questionId: null as string | null, value: "", revision: 0 });
-	const readingThinkingRef = useRef("");
+	// Todas las preguntas del tutor (`quiz`, `probe`, `ask_user_question`, `explain` y `recall`) se responden en el hilo,
+	// como superficie A2UI, con su propio plegado de la comprobación de fase teach y su razonamiento. Una superficie
+	// que no valida o no se pinta cae a un respaldo mínimo en el hilo (`PreguntaRota`).
 
 	// ⌘T (toggle-user-thinking, owner round 2026-10-07): set EVERY user
 	// thinking row to one state — transcript rows default open, so the
@@ -649,26 +619,6 @@ export function Chat({
 		window.addEventListener(kbdEventForChat("toggle-user-thinking"), onToggle);
 		return () => window.removeEventListener(kbdEventForChat("toggle-user-thinking"), onToggle);
 	}, [controller]);
-	const applyReadingThinking = useCallback((v: string) => {
-		readingThinkingRef.current = v;
-	}, []);
-	const clearReadingThinking = useCallback(() => {
-		readingThinkingRef.current = "";
-		setReadingThinkingSeed((previous) => ({ ...previous, value: "", revision: previous.revision + 1 }));
-	}, []);
-	const pendingQuestionId = pending?.key ?? null;
-	useLayoutEffect(() => {
-		// Different calls never share a draft; a failed submission of THIS
-		// call restores the reading channel alongside the form's snapshot.
-		const value = pendingQuestionId ? questionDraft(pendingQuestionId)?.readingThinking ?? "" : "";
-		readingThinkingRef.current = value;
-		setReadingThinkingSeed((previous) =>
-			previous.questionId === pendingQuestionId && previous.value === value
-				? previous
-				: { questionId: pendingQuestionId, value, revision: previous.revision + 1 },
-		);
-	}, [pendingQuestionId, questionDraft]);
-
 	// The phase at every message (one linear fold): the transcript draws a
 	// color-coded dotted divider at each boundary; the header chip reads the
 	// session's current phase.
@@ -727,24 +677,6 @@ export function Chat({
 		return () => { openingMountedRef.current = false; };
 	}, []);
 
-	const prepareBuiltin: PrepareBuiltinSubmission = ({ question, capture, isCurrent }: BuiltinSubmissionCapture) => {
-		const original = pending;
-		if (!original || busyRef.current || compacting) return;
-		void runSubmission(() => {
-			const raw = capture();
-			saveQuestionDraft(original.key, { readingThinking: readingThinkingRef.current });
-			return raw;
-		}, () => {
-			const now = pendingQuestionOf(submissionLive.current.nativeMessages);
-			return isCurrent() && !busyRef.current && now?.messageId === original.messageId && now.contentIndex === original.contentIndex && now.toolCallId === original.toolCallId && now.tool === original.tool;
-		}, async (raw, attempt) => {
-			const answer = buildAnswer(question, { ...raw, ...(raw.thinking ? { thinking: raw.thinking } : {}), ...(requiresReveal && readingThinkingRef.current ? { readingThinking: readingThinkingRef.current } : {}) }, original.tool);
-			// Save newer native edits without changing the prepared payload.
-			saveQuestionDraft(original.key, { readingThinking: readingThinkingRef.current });
-			attempt.deliver();
-			return send({ type: "answer", toolCallId: original.toolCallId, occurrence: { messageId: original.messageId, contentIndex: original.contentIndex, toolCallId: original.toolCallId, toolName: original.tool }, answer }, attempt.accepted, original.key, attempt.refused);
-		});
-	};
 	const prepareThinking: PrepareThinkingSubmission = (capture, clear) => {
 		const occurrence = activeProblemOccurrenceOf(nativeMessages);
 		if (!activeProblem || !occurrence || busyRef.current || compacting) return;
@@ -2040,7 +1972,6 @@ ${m.texto}` : m.texto);
 				    fold) and NEVER overlaps the composer. */}
 				<DockOverlay
 					pending={pending}
-					onPrepareBuiltin={prepareBuiltin}
 					onPrepareThinking={prepareThinking}
 					pendingThinkingInput={pendingThinkingInput}
 					dibujo={dibujo}
@@ -2050,9 +1981,6 @@ ${m.texto}` : m.texto);
 					</>}
 					reconciliation={reconciliation}
 					onRetrySync={() => { void reconcile(); }}
-					initialQuestionDraft={pending ? questionDraft(pending.key)?.form : undefined}
-					onSaveQuestionDraft={(form) => { if (pending) saveQuestionDraft(pending.key, { form }); }}
-					workingRef={workingRef}
 					practice={activeProblem}
 					compactionRunning={compacting}
 					onSubmitThinking={submitThinking}
@@ -2060,12 +1988,6 @@ ${m.texto}` : m.texto);
 					onModelChange={recordSelectedModel}
 					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
 					onOpenPlan={() => setPlanOpen(true)}
-					requiresReveal={requiresReveal}
-					pendingIsSurface={pendingIsSurface}
-					readingThinking={readingThinkingSeed.value}
-					readingThinkingRevision={readingThinkingSeed.revision}
-					onReadingThinking={applyReadingThinking}
-					phase={phases.at(-1) ?? "probe"}
 					turns={turns}
 					contextTokens={contextTokens}
 					cliContextWindow={cliContextWindowOf(nativeMessages)}
@@ -2119,25 +2041,6 @@ ${m.texto}` : m.texto);
 							placeholder={nextReady ? "Pregunta lo que quieras o pulsa Intro para pasar al siguiente." : undefined}
 						/>
 					}
-					onSubmitAnswer={(output) => {
-						if (!pending) return;
-						// THE ANSWER IS THE QUESTION CALL'S TOOL RESULT (fork 1, owner
-						// 2026-09-26): one input event, one turn — the hook appends
-						// the optimistic graded result (the AnsweredCard shows at
-						// once) and the server's write-ahead persists it before the
-						// turn; the teacher's reaction streams below it. Dismissals
-						// ride the same callback (QuestionAnswerData.dismissed). The
-						// reading-thinking draft rides along (owner 2026-10-03) — the
-						// check answer is its only carrier.
-						saveQuestionDraft(pending.key, { readingThinking: readingThinkingRef.current });
-						const reading = readingThinkingRef.current.trim() || undefined;
-						// The pending-id effect clears this only when the question
-						// actually leaves. An offline preflight keeps the draft visible.
-						const send = () => submitAnswer(pending.tool, pending.toolCallId, reading ? { ...output, readingThinking: reading } : output, pending.key);
-						// Never wait for the helper. The server atomically appends new
-						// raw side updates with this main answer.
-						send();
-					}}
 				/>
 				</Conversation>
 				{sideThread.state?.mode === "panel" && (
@@ -2254,17 +2157,9 @@ ${m.texto}` : m.texto);
  * is open (a shrinking tail would reintroduce the clamp).
  *
  * Collapse: scroll up past COLLAPSE_DIST and the dock folds into a slim bar;
- * click it (or scroll back to the bottom) to re-expand. The question form
- * stays MOUNTED while collapsed (hidden, not unmounted) so a half-made
- * selection survives.
- */
-/**
- * How a teach-phase question arrives (owner ruling, 2026-09-25): collapsed
- * behind the reveal button when it follows the composer — the learner
- * reads the teaching first — but OPEN when it follows another question
- * (a queued parallel check): the reading already happened, so there is
- * nothing left to wait for and the scroll height it already had is the
- * honest height.
+ * click it (or scroll back to the bottom) to re-expand. Since A2UI ticket 19
+ * every pending question lives in the transcript, so only the practice dock
+ * folds by scroll; a pending question leaves just a status line here.
  */
 /** The layered-Esc ruling (owner, 2026-10-04): an open overlay claims Esc —
  *  closing itself — before the abort chain may open its confirm. A mermaid
@@ -2317,22 +2212,6 @@ export function escAbortTarget(s: {
 	return null;
 }
 
-export function revealArrival(wasQuestion: boolean): { expanded: boolean; revealed: boolean } {
-	return wasQuestion ? { expanded: true, revealed: true } : { expanded: false, revealed: false };
-}
-
-/**
- * A PROBE question's arrival state (flicker round, 2026-09-26): open iff
- * the learner is at the bottom following along; scrolled up in history →
- * arrive as the collapsed bar (owner ruling: "it should just remain
- * closed"). Decided DURING RENDER like the teach seam above — the old
- * after-paint effect painted one stale-open frame first (the box "opened
- * and immediately closed" when scrolled up). Pure for tests.
- */
-export function probeArrivalExpanded(isAtBottom: boolean): boolean {
-	return isAtBottom;
-}
-
 /**
  * The geometry-mute's growth rule (flicker round, 2026-09-26): a reserve
  * GROWTH while a question is pending is the dock stretching (the dictation
@@ -2366,26 +2245,16 @@ function TranscriptElementReporter({ onElement }: { onElement: (element: HTMLEle
 
 export function DockOverlay({
 	pending,
-	onPrepareBuiltin, onPrepareThinking, pendingThinkingInput, dibujo, preparing, preparationStatus,
+	onPrepareThinking, pendingThinkingInput, dibujo, preparing, preparationStatus,
 	reconciliation, onRetrySync,
-	initialQuestionDraft,
-	onSaveQuestionDraft,
-	workingRef,
 	practice,
 	compactionRunning,
 	onSubmitThinking,
-	requiresReveal,
-	pendingIsSurface,
-	readingThinking,
-	readingThinkingRevision,
-	onReadingThinking,
-	phase,
 	turns,
 	contextTokens,
 	cliContextWindow,
 	pricing,
 	composer,
-	onSubmitAnswer,
 	chatId,
 	onModelChange,
 	onReserve,
@@ -2398,7 +2267,6 @@ export function DockOverlay({
 	cola,
 }: {
 	pending: ReturnType<typeof pendingQuestionOf>;
-	onPrepareBuiltin: PrepareBuiltinSubmission;
 	onPrepareThinking: PrepareThinkingSubmission;
 	pendingThinkingInput: boolean;
 	dibujo?: Dibujo;
@@ -2406,10 +2274,6 @@ export function DockOverlay({
 	preparationStatus: React.ReactNode;
 	reconciliation: "ready" | "syncing" | "failed";
 	onRetrySync(): void;
-	initialQuestionDraft?: QuestionFormDraft;
-	onSaveQuestionDraft: (draft: QuestionFormDraft) => void;
-	/** The dock's current unsubmitted working, for the side thread. */
-	workingRef?: { current: string };
 	/** Compaction running for this chat (round 14) — the docks' submit
 	 *  affordance gate (the server's registry is the real one). */
 	compactionRunning: boolean;
@@ -2419,24 +2283,12 @@ export function DockOverlay({
 	practice: { toolCallId: string; input: unknown } | null;
 	/** (commit, text) — the practice dock's two submit lanes. */
 	onSubmitThinking: (text: string) => void;
-	/** Teach-phase pending question: arrives collapsed behind the reveal button (W5). */
-	requiresReveal: boolean;
-	/** La pregunta pendiente se pinta como superficie en el hilo: el dock solo remite a ella. */
-	pendingIsSurface: boolean;
-	/** The reading-thinking draft (owner 2026-10-03) — owned by ChatView so
-	 *  the submit + dismissal seams (outside this overlay) can merge it. */
-	readingThinking: string;
-	readingThinkingRevision: number;
-	onReadingThinking: (v: string) => void;
-	/** Session phase at the pending question — scales the thinking field. */
-	phase: Phase3;
 	/** The session's usage log — the stats bar beneath the composer folds it. */
 	turns: TurnUsage[];
 	contextTokens: number | null;
 	cliContextWindow: ReturnType<typeof cliContextWindowOf>;
 	pricing?: SessionPricing;
 	composer: React.ReactNode;
-	onSubmitAnswer: (output: QuestionAnswerData) => void;
 	/** The model control's pass-through (the stats bar hosts it). */
 	chatId: string;
 	onModelChange: (model: string | undefined) => void;
@@ -2463,65 +2315,26 @@ export function DockOverlay({
 	 *  home and /chat/new carry, above the composer while slots are unset. */
 	setupCta?: React.ReactNode;
 }) {
-	const controller = useOptionalInteractionLayers();
 	const { isAtBottom, scrollToBottom, scrollRef } = useStickToBottomContext();
 	// Render-fresh bottom state (flicker round): the arrival block below reads
 	// it DURING RENDER — the same value the after-paint effect used to read a
 	// frame too late. Assigned per render like the other refs below.
 	const atBottomRef = useRef(isAtBottom);
 	atBottomRef.current = isAtBottom;
-	// Teach-phase mount (session reload with a pending check): the dock starts
-	// as the collapsed invitation too — the check must not pop open on reload.
-	const [expanded, setExpanded] = useState(!requiresReveal);
-	// Reveal state (W5): false until the learner clicks the invitation. While
-	// false, the scroll machine must NOT auto-expand at the bottom — the
-	// learner reads the teaching first and opens the check when ready. Once
-	// revealed, the normal collapse machine rules apply untouched.
-	const [revealed, setRevealed] = useState(false);
-	const revealPending = requiresReveal && !revealed;
+	// Las preguntas se responden en el hilo: el dock solo deja una línea (no se pliega por scroll). El plegado por
+	// scroll queda para el dock de práctica.
+	const [expanded, setExpanded] = useState(true);
 
 	const pendingId = pending?.key ?? null;
-	const readingInputRef = useRef<HTMLDivElement>(null);
 	const ownsDock = !!pending || !!practice;
-	const initialPendingRef = useRef(pendingId);
 
-	// Teach-question ARRIVAL state, applied during render — BEFORE the
-	// first paint (owner, scroll-honesty round 2026-09-25). Until now the
-	// stale expanded=true left by the previous question painted one frame
-	// of the OPEN question: the dock measured itself tall, permanently
-	// reserved that height, and the collapse after the paint could never
-	// give it back (fold immunity) — so a collapsed teach question scrolled
-	// the transcript as if it had opened. Resetting here means the paint
-	// measures the bar, the reserve keeps the composer's height, and the
-	// only motion is the teaching text itself.
+	// Una pregunta nueva deja el dock abierto (antes lo pudo plegar el scroll de una práctica), decidido durante el
+	// render para que el primer pintado ya sea el definitivo.
 	const prevPendingIdRef = useRef(pendingId);
 	if (pendingId !== prevPendingIdRef.current) {
-		const wasQuestion = prevPendingIdRef.current !== null;
 		prevPendingIdRef.current = pendingId;
-		if (pendingId && requiresReveal) {
-			const arrival = revealArrival(wasQuestion);
-			setExpanded(arrival.expanded);
-			setRevealed(arrival.revealed);
-		} else if (pendingId) {
-			// Probe arrival (flicker round): open iff following at the bottom.
-			// Painted in THIS render — no stale-open frame, no after-paint flip.
-			setExpanded(probeArrivalExpanded(atBottomRef.current));
-		}
+		if (pendingId) setExpanded(true);
 	}
-
-	// New question MID-SESSION (flicker round): the open/closed state itself
-	// is decided DURING RENDER above; this effect only owns the reveal
-	// scroll for the at-bottom arrival — and now under the SAME fold
-	// suppression the teach reveal uses (the arrival's growth used to
-	// out-run the scroll catch-up, the position machine read the lag as the
-	// learner leaving, and the dock flashed open → bar → open; reproduced
-	// frame-by-frame 2026-09-26, d peaked ~405px). On session mount the dock
-	// starts in its initial state — no scroll, no morph.
-	useEffect(() => {
-		if (!pendingId || pendingId === initialPendingRef.current) return;
-		if (!requiresReveal && atBottomRef.current) void suppressFoldDuringReveal();
-		// fire only when a NEW question lands
-	}, [pendingId]);
 
 	// ── Fold machine (position, not velocity — owner, scroll round 1) ──
 	// The dock is an overlay: folding is visual-only and scroll geometry never
@@ -2540,10 +2353,9 @@ export function DockOverlay({
 	// replaces the composer and owns the band.
 	const pendingRef = useRef(ownsDock);
 	pendingRef.current = ownsDock;
-	const requiresRevealRef = useRef(requiresReveal);
-	requiresRevealRef.current = requiresReveal;
-	const revealedRef = useRef(revealed);
-	revealedRef.current = revealed;
+	// Solo el dock de práctica se pliega por scroll: la pregunta pendiente vive en el hilo.
+	const foldsRef = useRef(false);
+	foldsRef.current = !!practice && !pending;
 
 	const blockRef = useRef<HTMLDivElement>(null);
 	const viewportRef = useRef<HTMLDivElement>(null);
@@ -2689,50 +2501,11 @@ export function DockOverlay({
 			expandIntentRef.current = false;
 		});
 	};
-	const expandAndReveal = () => {
-		setRevealed(true); // the teach-check invitation was accepted (W5)
-		setExpanded(true);
-		void suppressFoldDuringReveal();
-	};
-	const expandAndRevealRef = useRef(expandAndReveal);
-	expandAndRevealRef.current = expandAndReveal;
-	// ENTER OPENS THE WAITING CHECK (owner, keyboard round 2026-10-06):
-	// while a question waits with the dock CLOSED — behind its reveal
-	// invitation or collapsed by scroll — Enter is never dead. Any live
-	// dictation FINISHES FIRST (the flush lands in the reading-thinking
-	// field, its live claim — the nothing-gets-lost law), then the check
-	// opens. A typing surface or a focused button owns its own Enter (the
-	// reading-thinking field opens from INSIDE when the check is closed;
-	// a focused button activates natively) — this listener claims only
-	// the dead case: plain focus with Enter doing nothing.
-	useEffect(() => {
-		if (!pending || expanded) return;
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key !== "Enter" || e.altKey || e.defaultPrevented || composingQuestionKey(e) || !isInteractionScopeEligible(blockRef.current, controller)) return;
-			if (e.shiftKey && !e.metaKey && !e.ctrlKey) return;
-			const t = e.target as HTMLElement | null;
-			if (
-				t &&
-				((t.tagName === "INPUT" && (t as HTMLInputElement).type !== "range") ||
-				t.tagName === "TEXTAREA" ||
-				t.isContentEditable ||
-				t.closest("button"))
-			)
-				return;
-			e.preventDefault();
-			void finishDictation().then(() => {
-				expandAndRevealRef.current();
-			});
-		};
-		document.addEventListener("keydown", onKeyDown);
-		return () => document.removeEventListener("keydown", onKeyDown);
-	}, [pending, expanded, controller]);
-
 	useEffect(() => {
 		const el = scrollRef.current;
 		if (!el) return;
 		const onScroll = () => {
-			if (!pendingRef.current) return;
+			if (!foldsRef.current) return;
 			// Resize mute (owner, resize round): a geometry change re-clamps
 			// scrollTop and the browser emits the clamp as a scroll event —
 			// reading the transient position folded the box to the bar for a
@@ -2749,9 +2522,6 @@ export function DockOverlay({
 				// left the bottom.
 				if (d > COLLAPSE_DIST && !expandIntentRef.current && !atBottomRef.current) setExpanded(false);
 			} else if (d < EXPAND_DIST) {
-				// Teach checks stay collapsed until the learner opens them (W5): the
-				// at-bottom auto-expand would pop the form over the teaching.
-				if (requiresRevealRef.current && !revealedRef.current) return;
 				setExpanded(true);
 				void scrollToBottom();
 			}
@@ -2815,29 +2585,6 @@ export function DockOverlay({
 					    line dies when its card lands (visibleQueuedSteers). */}
 					<QueuedSteersBody steers={queuedSteers} />
 					{cola}
-					{/* The reading-thinking field (owner 2026-10-03): mounted while a
-					    teach-phase check waits — the same cue that collapses it. It
-					    claims dictated speech until the learner reveals the check
-					    (the dock reclaims then). Rides the check answer on submit. */}
-					{pending && requiresReveal && (
-						<ReadingThinkingField
-							inputRef={readingInputRef}
-							value={readingThinking}
-							revision={readingThinkingRevision}
-							onChange={onReadingThinking}
-							onEscape={dictationCancel}
-							onOpen={
-								!expanded
-									? () => {
-											void finishDictation().then(() => {
-												expandAndRevealRef.current();
-											});
-										}
-									: undefined
-							}
-							claim={revealPending}
-						/>
-					)}
 					<div ref={shellRef} data-attachment-composer="" className="pointer-events-auto overflow-hidden rounded-3xl border bg-card shadow-sm">
 						{preparationStatus}
 						{/* Include descendant margins (notably practice thinking's
@@ -2847,27 +2594,8 @@ export function DockOverlay({
 							key={mode}
 							className={mode === initialModeRef.current ? "flow-root" : "flow-root dock-variant"}
 						>
-							{pending && pendingIsSurface ? (
+							{pending ? (
 								<p role="status" className="px-5 py-3 text-sm text-muted-foreground">Responde a la pregunta de arriba para seguir.</p>
-							) : pending ? (
-								<QuestionDock
-									toolName={pending.tool as "quiz" | "probe" | "ask_user_question" | "explain" | "recall"}
-									toolCallId={pending.toolCallId}
-									input={pending.input as never}
-									expanded={expanded}
-									reveal={revealPending}
-									phase={phase}
-									onExpand={expandAndReveal}
-									onSubmit={onSubmitAnswer}
-									onPrepareSubmission={onPrepareBuiltin}
-									preparing={preparing}
-									initialDraft={initialQuestionDraft}
-									onSaveDraft={onSaveQuestionDraft}
-									workingRef={workingRef}
-									onEscape={dictationCancel}
-									dictationClaim={!revealPending}
-									compactionRunning={compactionRunning}
-								/>
 							) : practice ? (
 								<PracticeDock
 									problemCallId={practice.toolCallId}

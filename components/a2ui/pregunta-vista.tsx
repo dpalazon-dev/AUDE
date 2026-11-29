@@ -76,7 +76,7 @@ export interface PreguntaVistaProps {
 	Md: ComponentType<{ markdown: string }>;
 }
 
-const FOCO = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+export const FOCO = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 function veredicto(r: ResultadoPregunta): { texto: string; tono: "ok" | "mal" | "neutro" } {
 	if (r.noLoSe) return { texto: "No lo sabías", tono: "neutro" };
@@ -85,7 +85,7 @@ function veredicto(r: ResultadoPregunta): { texto: string; tono: "ok" | "mal" | 
 const tonoTexto = { ok: "text-success", mal: "text-error", neutro: "text-muted-foreground" } as const;
 
 /** Markdown en una sola línea (con KaTeX), recortado con puntos suspensivos; desplegada, se parte. */
-function EnLinea({ Md, md, className }: { Md: PreguntaVistaProps["Md"]; md: string; className?: string }) {
+export function EnLinea({ Md, md, className }: { Md: PreguntaVistaProps["Md"]; md: string; className?: string }) {
 	return (
 		<span
 			className={cn(
@@ -165,12 +165,14 @@ export function accionDeTecla(e: TeclaDePregunta, v: EstadoDeTeclado): AccionDeT
 	return undefined;
 }
 
-/** El teclado de una pregunta pendiente y activa; además respeta lo que esté en primer plano (diálogos, menús). */
-function useTeclado(
+/** El teclado de una pregunta pendiente y activa (`decidir` es la lógica pura de cada componente); además respeta lo que
+ *  esté en primer plano (diálogos, menús). */
+export function useTeclado<E, A>(
 	raiz: React.RefObject<HTMLElement | null>,
 	activo: boolean,
-	estado: () => EstadoDeTeclado,
-	alAccionar: (a: AccionDeTeclado) => void,
+	estado: () => E,
+	decidir: (tecla: TeclaDePregunta, estado: E) => A | undefined,
+	alAccionar: (a: A) => void,
 ) {
 	const controller = useOptionalInteractionLayers();
 	const estadoRef = useRef(estado);
@@ -183,7 +185,7 @@ function useTeclado(
 			// Con un dictado en marcha, el primer Esc lo cancela (la cadena global), como en el dock.
 			if (e.key === "Escape" && isDictationActive()) return;
 			const t = e.target as HTMLElement | null;
-			const accion = accionDeTecla(
+			const accion = decidir(
 				{
 					key: e.key, repeat: e.repeat, altKey: e.altKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey,
 					defaultPrevented: e.defaultPrevented, isComposing: e.isComposing, keyCode: e.keyCode,
@@ -199,12 +201,12 @@ function useTeclado(
 		};
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);
-	}, [activo, controller, raiz]);
+	}, [activo, controller, raiz, decidir]);
 }
 
 /** La tecla `Esc` de un campo de la pregunta, como en el dock: con un dictado activo lo cancela (y nada más); si no,
  *  saca el foco y deja lo escrito y la fila elegida. */
-function escDeCampo(e: React.KeyboardEvent<HTMLElement>, controller: ReturnType<typeof useOptionalInteractionLayers>) {
+export function escDeCampo(e: React.KeyboardEvent<HTMLElement>, controller: ReturnType<typeof useOptionalInteractionLayers>) {
 	controller?.claimEscape(e);
 	e.preventDefault();
 	e.stopPropagation();
@@ -212,13 +214,13 @@ function escDeCampo(e: React.KeyboardEvent<HTMLElement>, controller: ReturnType<
 	else e.currentTarget.blur();
 }
 
-const noEsEnter = (e: React.KeyboardEvent) => e.key !== "Enter" || e.shiftKey || composingQuestionKey(e);
+export const noEsEnter = (e: React.KeyboardEvent) => e.key !== "Enter" || e.shiftKey || composingQuestionKey(e);
 
 // ─── la vista ────────────────────────────────────────────────────────────────
 
 /** El razonamiento de la pregunta: lo mismo plegada que abierta (pensar mientras se lee la enseñanza es razonar la
  *  respuesta), así que su estado vive por encima de las dos vistas. */
-type Razon = {
+export type Razon = {
 	razonando: boolean;
 	razonamiento: string;
 	/** El campo nace enfocado solo si David lo pidió con «Razonar»; al abrir la comprobación, el teclado es de la pregunta. */
@@ -247,7 +249,7 @@ export function PreguntaVista(v: PreguntaVistaProps) {
 
 /** El campo de razonamiento («Razonar `R`»): `Enter` hace lo que haría fuera del campo, `Shift+Enter` es un salto de
  *  línea y `Esc` saca el foco (o cancela un dictado). */
-function CampoDeRazonamiento({ razon, bloqueada, placeholder, alEnter, alEscape }: { razon: Razon; bloqueada: boolean; placeholder: string; alEnter: () => void; alEscape: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void }) {
+export function CampoDeRazonamiento({ razon, bloqueada, placeholder, alEnter, alEscape }: { razon: Razon; bloqueada: boolean; placeholder: string; alEnter: () => void; alEscape: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void }) {
 	const ref = useRef<HTMLTextAreaElement>(null);
 	useEffect(() => {
 		if (razon.enfocar) ref.current?.focus();
@@ -276,10 +278,10 @@ function CampoDeRazonamiento({ razon, bloqueada, placeholder, alEnter, alEscape 
 
 /** Una comprobación de fase teach: una línea con «Comprobar lo entendido» (`Enter` o clic la abren) y «Razonar» (`R`), para
  *  pensar mientras se lee sin ver la pregunta. Lo escrito pasa al razonamiento de la pregunta al abrirla. */
-function PreguntaPlegada(v: PreguntaVistaProps & { razon: Razon }) {
+export function PreguntaPlegada(v: Pick<PreguntaVistaProps, "etiqueta" | "activa" | "abrir" | "descartar"> & { razon: Razon }) {
 	const raiz = useRef<HTMLDivElement>(null);
 	const controller = useOptionalInteractionLayers();
-	useTeclado(raiz, v.activa, () => ({ modo: v.modo, seleccion: [], enviando: false, plegada: true, opciones: [], paso: 1, libre: false, puedeEnviar: false }), (a) => {
+	useTeclado(raiz, v.activa, (): EstadoDeTeclado => ({ modo: "comprobar", seleccion: [], enviando: false, plegada: true, opciones: [], paso: 1, libre: false, puedeEnviar: false }), accionDeTecla, (a) => {
 		if (a.tipo === "abrir") v.abrir();
 		else if (a.tipo === "razonar") v.razon.pedir();
 		else if (a.tipo === "descartar") v.descartar?.();
@@ -374,6 +376,7 @@ function PreguntaPendiente(v: PreguntaVistaProps & { razon: Razon }) {
 		raiz,
 		v.activa,
 		() => ({ modo: v.modo, seleccion: v.seleccion, enviando: v.enviando, plegada: false, opciones: v.opciones, paso, libre, puedeEnviar }),
+		accionDeTecla,
 		(a) => {
 			if (a.tipo === "alternar") elegir(a.value);
 			else if (a.tipo === "otra") elegirOtra();
@@ -594,7 +597,7 @@ export function DetalleDePregunta(v: PreguntaVistaProps & { resultado: Resultado
 }
 
 /** El razonamiento que David escribió, tal cual (texto plano), primero el de la lectura (es anterior a la pregunta). */
-function RazonamientoDeDavid({ resultado: r }: { resultado: ResultadoPregunta }) {
+export function RazonamientoDeDavid({ resultado: r }: { resultado: Pick<ResultadoPregunta, "lectura" | "razonamiento"> }) {
 	const bloques = [
 		...(r.lectura ? [{ clave: "lectura", titulo: "Razonamiento mientras lees", texto: r.lectura }] : []),
 		...(r.razonamiento ? [{ clave: "razonamiento", titulo: "Tu razonamiento", texto: r.razonamiento }] : []),

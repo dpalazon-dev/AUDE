@@ -29,6 +29,7 @@ export * from "./question-core.ts";
 // web_core) NO sale por el barril: solo la carga el chunk diferido del renderer.
 export * from "./a2ui/protocolo.ts";
 export * from "./a2ui/pregunta.ts";
+export * from "./a2ui/explicacion.ts";
 export * from "./a2ui/propietarios.ts";
 export { MAX_TEXTO_PREGUNTA } from "./a2ui/pregunta.ts";
 // The event bus (push architecture, 2026-10-02): vocabulary + emit/subscribe

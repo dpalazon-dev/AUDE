@@ -10,9 +10,10 @@ import { createElement, useContext } from "react";
 import { MarkdownComponentContext, createComponentImplementation } from "@a2ui/react";
 import { Catalog } from "@a2ui/web_core";
 import { NUCLEO_CATALOG_ID } from "@/src/core";
-import { PreguntaApi } from "@/src/core/a2ui/nucleo.api";
+import { ExplicacionApi, PreguntaApi } from "@/src/core/a2ui/nucleo.api";
 import { SuperficieContext } from "./contexto";
 import { Markdown } from "./markdown";
+import { ExplicacionVista } from "./explicacion-vista";
 import { PreguntaVista } from "./pregunta-vista";
 
 /** Lo que `Pregunta` necesita del binder: sus propiedades ya resueltas, los setters del modelo de datos y la acción. */
@@ -52,6 +53,30 @@ export function accionesDePregunta(props: PropsDePregunta, enviando: boolean) {
 	};
 }
 
+/** Lo que `Explicacion` necesita del binder: la acción y los setters del modelo de datos. */
+export interface PropsDeExplicacion {
+	responder?: () => unknown;
+	setTexto: (v: string) => void;
+	setRazonamiento: (v: string) => void;
+	setLegible: (v: string) => void;
+}
+
+/** `enviar` de la vista. El texto y el razonamiento pasan por el modelo de datos de la superficie: el contexto de la
+ *  acción y su `userMessage` (la línea legible de la transcripción) se resuelven desde sus rutas (/texto, /razonamiento
+ *  y /legible). */
+export function accionesDeExplicacion(props: PropsDeExplicacion, enviando: boolean) {
+	return {
+		enviar(opts: { texto: string; razonamiento?: string }) {
+			if (!props.responder || enviando) return;
+			const texto = opts.texto.trim();
+			props.setTexto(texto);
+			props.setRazonamiento(opts.razonamiento?.trim() ?? "");
+			props.setLegible(`Respondo: «${texto}»`);
+			void props.responder();
+		},
+	};
+}
+
 const Pregunta = createComponentImplementation(PreguntaApi, ({ props }) => {
 	const { activa, enviando, plegada, abrir, descartar } = useContext(SuperficieContext);
 	const Md = useContext(MarkdownComponentContext) ?? Markdown;
@@ -75,5 +100,24 @@ const Pregunta = createComponentImplementation(PreguntaApi, ({ props }) => {
 	});
 });
 
+const Explicacion = createComponentImplementation(ExplicacionApi, ({ props }) => {
+	const { activa, enviando, plegada, abrir, descartar } = useContext(SuperficieContext);
+	const Md = useContext(MarkdownComponentContext) ?? Markdown;
+	return createElement(ExplicacionVista, {
+		etiqueta: props.etiqueta,
+		enunciado: props.enunciado,
+		detalles: props.detalles,
+		estado: props.estado,
+		resultado: props.resultado,
+		activa,
+		enviando,
+		plegada,
+		abrir,
+		descartar,
+		Md,
+		...accionesDeExplicacion(props as unknown as PropsDeExplicacion, enviando),
+	});
+});
+
 /** El catálogo `nucleo`. Sin catálogo básico, sin primitivas y sin composición libre. */
-export const nucleo = new Catalog(NUCLEO_CATALOG_ID, "1.0", [Pregunta]);
+export const nucleo = new Catalog(NUCLEO_CATALOG_ID, "1.0", [Pregunta, Explicacion]);

@@ -49,9 +49,8 @@ handling; this is not a guarantee for every OS/IME or layout-specific key.
 
 - **Tab** does not use the browser's normal focus traversal. On composer-bearing
   pages it cycles the live text fields forward, wrapping to the first. In a
-  session the order is reading-thinking → active dock fields → composer,
-  including only fields currently mounted. From elsewhere it enters the first
-  field. The expanded select-question dock has its own rows↔thinking cycle below.
+  session the order is active dock fields → composer, including only fields
+  currently mounted. From elsewhere it enters the first field.
 - **Shift+Tab** cycles the model's thinking level, including while typing; it is
   not backward focus traversal. Connection dialogs can own their own Tab trap.
 - **Esc** acts on the active field or topmost surfaced layer first: for example,
@@ -79,33 +78,9 @@ fallback Esc cancellation.
   pointer-clicked transcript button does not steal this submit. Keyboard-focused
   buttons and buttons in open menus/dialogs retain native Enter activation.
 - When a pending check is closed, **Enter** opens it rather than submitting a
-  hidden answer. In **Thinking while reading**, Enter / Mod+Enter opens that
-  waiting check; otherwise Enter makes a newline and Mod+Enter leaves the field.
+  hidden answer (see the transcript sections below).
 - The single-line **Other…** answer submits on Enter, including Shift+Enter.
 - Search/menu fields own their Enter; Find navigation never submits an answer.
-
-## Question dock
-
-The dock now paints only `explain` and `recall` questions (they move to the transcript with `Explicacion`, and this
-section goes with them). `quiz`, `probe` and `ask_user_question` are answered in the transcript (next section).
-
-While a select question is expanded and active:
-
-- **↑/↓** walk answer rows: options first, then **I don't know** (quiz) or
-  **Other…** (ask). The walk stops at either end; it does not wrap.
-- **Space** acts like clicking the walked row: toggles a multi-select option or
-  picks a single-select option. Selecting Other focuses its input; Space on an
-  already selected Other row deselects it without erasing its text.
-- **←/→** adjust quiz confidence through its stops, except on **I don't know**.
-- **Tab** toggles between the thinking field and walked (or first) answer row.
-  Focus follows the arrow walk while in the rows. The confidence slider is not
-  part of this cycle. **Shift+Tab** remains the thinking-level shortcut.
-- Arrows and Space keep their text-editing meaning in typing fields; Alt/Ctrl/⌘
-  combinations do not walk the dock. In Other, **Esc** leaves the input but
-  keeps the answer selected.
-
-Text-only questions have no answer-row machine; their answer field uses the
-submission conventions above.
 
 ## Pregunta in the transcript (A2UI `quiz`, `probe`, `ask_user_question`)
 
@@ -138,6 +113,24 @@ that is waiting for an answer listens:
   one is shown pending and answered like a new one. Dismissals keep the old card.
 - The keys never act while a text field, an open dialog or menu, an IME composition or an
   Alt/Ctrl/⌘ combination owns the keyboard. Everything also works with the mouse.
+
+## Explicacion in the transcript (A2UI `explain`, `recall`)
+
+The tools that ask David to write in his own words are painted in the transcript too (there is no question dock
+any more; while one waits, the dock shows a single status line). Only the question that is waiting listens:
+
+- A text field, focused on arrival (it never takes the focus from another field). **Enter** sends
+  (**Ctrl/⌘+Enter** too), **Shift+Enter** is a new line, **Esc** leaves the field (or cancels an active
+  dictation first). Dictated speech lands in the field.
+- No options, no confidence and no "No lo sé": the written answer is the reasoning. Nothing is graded on the client:
+  on sending, the transcript line shows what was answered, and unfolded it shows the answer, the tutor's committed
+  answer and the reasoning; the tutor's assessment is its next reply.
+- **Esc** outside the field discards the question (same effect as the abort dialog); so does "Descartar".
+- A teach-phase check arrives as one line, "Comprobar lo entendido" (**Enter** or click opens it), with "Razonar"
+  (**R**) to think while reading; what was typed travels as the reading-thinking channel
+  (`thinkingWhileReading`). A prediction never folds.
+- Old conversations: answered `explain`/`recall` calls saved before A2UI are read as resolved `Explicacion` lines (the
+  saved record is never rewritten); an old unanswered one shows "sin respuesta" once the conversation moved on.
 
 ## Chains view
 
