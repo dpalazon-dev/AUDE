@@ -27,7 +27,8 @@ import { useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { isInteractionScopeEligible } from "@/components/interaction-scope";
 import { composingQuestionKey } from "@/components/question-keys";
 import { cn } from "@/lib/utils";
-import { CONFIDENCE_STOPS } from "@/src/core";
+import { CONFIDENCE_STOPS, MAX_TEXTO_PREGUNTA } from "@/src/core";
+import { isDictationActive } from "@/components/dictation";
 
 export type ResultadoPregunta = {
 	elegidas: string[];
@@ -174,6 +175,8 @@ function useTeclado(
 	useEffect(() => {
 		if (!activo) return;
 		const onKey = (e: KeyboardEvent) => {
+			// Con un dictado en marcha, el primer Esc lo cancela (la cadena global), como en el dock.
+			if (e.key === "Escape" && isDictationActive()) return;
 			const t = e.target as HTMLElement | null;
 			const accion = accionDeTecla(
 				{
@@ -251,7 +254,8 @@ function PreguntaPendiente(v: PreguntaVistaProps) {
 
 	// Sin opciones, el campo nace enfocado (cuando la pregunta espera respuesta).
 	useEffect(() => {
-		if (libre && v.activa) libreRef.current?.focus();
+		// Sin robar el foco a otro campo (el compositor, por ejemplo) ni desplazar el hilo.
+		if (libre && v.activa && !document.activeElement?.closest?.("input, textarea, [contenteditable]")) libreRef.current?.focus({ preventScroll: true });
 	}, [libre, v.activa]);
 	useEffect(() => {
 		if (razonando) razonRef.current?.focus();
@@ -322,6 +326,7 @@ function PreguntaPendiente(v: PreguntaVistaProps) {
 					value={otra}
 					disabled={bloqueada}
 					rows={1}
+					maxLength={MAX_TEXTO_PREGUNTA}
 					placeholder="Escribe tu respuesta…"
 					aria-label="Tu respuesta"
 					onChange={(e) => setOtra(e.target.value)}
@@ -368,7 +373,9 @@ function PreguntaPendiente(v: PreguntaVistaProps) {
 						<li>
 							<div
 								data-otra=""
-								aria-pressed={otraElegida}
+								role="group"
+								aria-label="Otra respuesta"
+								data-elegida={otraElegida ? "" : undefined}
 								onClick={() => !bloqueada && elegirOtra()}
 								className={cn("flex w-full items-start gap-3 rounded-md px-2 py-1.5 text-sm", otraElegida ? "bg-accent" : "hover:bg-accent")}
 							>
@@ -376,6 +383,7 @@ function PreguntaPendiente(v: PreguntaVistaProps) {
 								<input
 									ref={otraRef}
 									type="text"
+									maxLength={MAX_TEXTO_PREGUNTA}
 									value={otra}
 									disabled={bloqueada}
 									placeholder="Escribe tu propia respuesta…"
@@ -449,6 +457,7 @@ function PreguntaPendiente(v: PreguntaVistaProps) {
 					value={razonamiento}
 					disabled={bloqueada}
 					rows={2}
+					maxLength={MAX_TEXTO_PREGUNTA}
 					placeholder="¿Por qué esta respuesta? Lo que se te ocurra."
 					aria-label="Razonamiento"
 					onChange={(e) => setRazonamiento(e.target.value)}

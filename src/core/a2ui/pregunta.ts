@@ -39,7 +39,7 @@ export function llevaConfianza(herramienta: HerramientaDePregunta): boolean {
 }
 
 /** Tope del campo de razonamiento y de la respuesta libre. */
-const MAX_TEXTO = 4_000;
+export const MAX_TEXTO_PREGUNTA = 4_000;
 
 /** El nombre de la acción de `Pregunta` que abre turno con el tutor. */
 export const PREGUNTA_RESPONDER = "responder";
@@ -188,7 +188,7 @@ export function preguntaResuelta(herramienta: HerramientaDePregunta, toolCallId:
 function textoDe(raw: unknown, campo: string): string {
 	if (raw === undefined || raw === null || raw === "") return "";
 	if (typeof raw !== "string") throw new A2uiActionError(`${campo} no es texto`);
-	if (raw.length > MAX_TEXTO) throw new A2uiActionError(`${campo} demasiado largo`);
+	if (raw.length > MAX_TEXTO_PREGUNTA) throw new A2uiActionError(`${campo} demasiado largo`);
 	return raw.trim();
 }
 
@@ -205,7 +205,8 @@ export function resolverPreguntaDesdeAccion(herramienta: HerramientaDePregunta, 
 	const noLoSe = action.context.noLoSe === true;
 	if (noLoSe && ask) throw new A2uiActionError("esta pregunta no admite «No lo sé»");
 	const raw = action.context.seleccion;
-	const values = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+	if (raw !== undefined && !(Array.isArray(raw) && raw.every((v) => typeof v === "string"))) throw new A2uiActionError("selección no válida");
+	const values = (raw ?? []) as string[];
 	const razonamiento = textoDe(action.context.razonamiento, "razonamiento");
 	const libre = ask ? textoDe(action.context.otra, "respuesta") : "";
 	let confidence: number | undefined;

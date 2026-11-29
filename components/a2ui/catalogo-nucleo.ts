@@ -42,7 +42,6 @@ export function accionesDePregunta(props: PropsDePregunta, enviando: boolean) {
 			const noLoSe = opts?.noLoSe === true;
 			const otra = opts?.otra?.trim() ?? "";
 			const etiquetas = [...props.opciones.filter((o) => seleccion.includes(o.value)).map((o) => o.label), ...(otra ? [otra] : [])];
-			props.setSeleccion(noLoSe ? [] : seleccion);
 			props.setNoLoSe(noLoSe);
 			props.setConfianza(noLoSe ? -1 : (opts?.confianza ?? -1));
 			props.setRazonamiento(opts?.razonamiento?.trim() ?? "");

@@ -22,7 +22,7 @@ test("actual select → submit → saved result → historical Why uses source d
 	const host = document.createElement("div"); document.body.append(host);
 	const root = createRoot(host);
 	try {
-		await act(async () => root.render(<QuestionDock toolName="probe" toolCallId="interactive_source" input={input} expanded
+		await act(async () => root.render(<QuestionDock toolName="quiz" toolCallId="interactive_source" input={input} expanded
 			dictationClaim={false} onExpand={() => {}} onSubmit={a => { answer = a; }} />));
 		assert.equal(host.querySelectorAll("mtr").length, 2, "the live matrix retains two rows");
 		const choice = [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(button => button.querySelector(".katex"))!;
@@ -40,7 +40,7 @@ test("actual select → submit → saved result → historical Why uses source d
 		assert.equal(answer.answers[0]!.value, label, "display recovery must not alter the submitted identity");
 		assert.equal(answer.answers[0]!.label, label);
 		assert.equal(answer.correct, true);
-		const persisted = JSON.parse(JSON.stringify(newAnswerResult("interactive_source", "probe", answer)));
+		const persisted = JSON.parse(JSON.stringify(newAnswerResult("interactive_source", "quiz", answer)));
 		assert.deepEqual(persisted.details, JSON.parse(JSON.stringify(answer)));
 		assert.equal(persisted.details.explanation, explanation);
 		const saved = structuredClone(persisted.details);

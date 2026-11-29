@@ -35,6 +35,9 @@ export function AnsweredCard({ answer: savedAnswer, input }: { answer: QuestionA
 
 	const isQuiz = answer.kind === "quiz";
 	const isExplain = answer.kind === "explain";
+	// Un sondeo mide sin enseñar (decisión de cierre 3): se califica como quiz, pero la tarjeta enseña solo lo elegido,
+	// sin veredicto, ✓/✗ ni explicación.
+	const graded = isQuiz && answer.tool !== "probe";
 	const selectedIdx = new Set(answer.answers.map((a) => a.index));
 	const correctIdx = new Set(answer.correctIndices ?? []);
 	// The question's own context rides the ORIGINAL CALL, not the answer
@@ -80,7 +83,7 @@ export function AnsweredCard({ answer: savedAnswer, input }: { answer: QuestionA
 									: isExplain
 										? "Explicación"
 											: "Pregunta"}
-				{isQuiz &&
+				{graded &&
 					(answer.dontKnow ? (
 						<StatusBadge text="no lo sabía" />
 					) : answer.correct ? (
@@ -104,19 +107,19 @@ export function AnsweredCard({ answer: savedAnswer, input }: { answer: QuestionA
 				<div className="flex flex-col gap-1.5 text-sm">
 					{answer.options?.map((opt) => {
 						const sel = selectedIdx.has(opt.index);
-						const key = isQuiz && correctIdx.has(opt.index);
+						const key = graded && correctIdx.has(opt.index);
 						return (
 							<div
 								key={opt.index}
 								className={cn(
 									"flex items-center gap-2 rounded-lg border px-3 py-1.5",
 									sel && key && "border-success/60 bg-success/10",
-									sel && !key && isQuiz && "border-error/60 bg-error/10",
-									sel && !isQuiz && "border-primary bg-accent",
+									sel && !key && graded && "border-error/60 bg-error/10",
+									sel && !graded && "border-primary bg-accent",
 									!sel && key && "border-success/40",
 								)}
 							>
-								{isQuiz && (
+								{graded && (
 									// Zapf-Dingbats-derived SVG outlines — the exact LaTeX \ding{51}/
 									// \ding{55} hand-drawn shapes (owner, round 6); see ui/glyph-mark.
 									<span
@@ -201,7 +204,7 @@ export function AnsweredCard({ answer: savedAnswer, input }: { answer: QuestionA
 			{/* px-3→removed: card p-4 + box px-3 double-inset sat the "Why" label deeper
 			    than the option box edges (owner, round 3). Sides flush with everything
 			    else; py-2 stays for vertical air. */}
-			{isQuiz && answer.explanation && (
+			{graded && answer.explanation && (
 				/* The TUCKED explanation — ALL questions (owner, 2026-10-07): the
 				   verdict shows, the explanation sits collapsed behind the Why
 				   toggle — viewable, never center stage. Identical to the

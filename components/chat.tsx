@@ -1935,7 +1935,7 @@ ${m.texto}` : m.texto);
 																fallback={part.state === "output-available" ? <AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} /> : null}
 																onFallo={part.state === "input-available" ? () => marcarSuperficieRota(part.toolCallId as string) : undefined}
 																plegable={part.state === "input-available" && pending !== null && pending.toolCallId === part.toolCallId && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages))}
-																onDescartar={descartarPregunta}
+																onDescartar={() => setAbortAsk("question")}
 															/>
 														);
 														// Pending/streaming questions live in the dock, not the

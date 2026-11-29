@@ -541,6 +541,7 @@ describe("quiz como superficie A2UI", () => {
 				askAction(["Teoría", "Práctica"]),
 				askAction(["Teoría"], { otra: "y además" }),
 				askAction(["Teoría"], { razonamiento: "x".repeat(5000) }),
+				askAction(["Teoría"], { seleccion: ["Teoría", 3] }),
 			]) {
 				const res = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: accion }), factory(engine));
 				assert.equal(res.status, 400, JSON.stringify(accion.context).slice(0, 80));
