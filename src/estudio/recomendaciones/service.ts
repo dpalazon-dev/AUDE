@@ -16,7 +16,12 @@ import type { RecomendacionTutor } from './registro.ts';
  *
  * «Preparar un hito» trae una Propuesta: un cambio de plan del tutor (un `PlanProposal`, el mismo registro de siempre) que el
  * modelo económico redacta cuando la recomendación está a punto de hacerse vigente. La llamada no bloquea nada: mientras dura,
- * la evaluación sigue su camino y la recomendación se hace vigente en cuanto la Propuesta está o la llamada falla (entonces, sin ella). */
+ * la evaluación sigue su camino y la recomendación se hace vigente en cuanto la Propuesta está o la llamada falla (entonces, sin ella).
+ *
+ * «Cambiar de enfoque» trae, cuando el problema es cómo está definida la unidad, una Propuesta de capacidad y criterio: la sugerencia de la
+ * unidad de siempre (`SugerenciaUnidad`), que la recomendación referencia con `propuestaId` = el id de la unidad y que se reconoce como suya por
+ * su `chatId` (`recomendacion:<id>`). Aceptarla acepta la recomendación; descartar la recomendación la descarta; si la recomendación caduca,
+ * la sugerencia deja de estar pendiente (queda descartada: una sugerencia no tiene estado «obsoleta»). */
 
 /** Una recomendación sin atender caduca a los siete días. */
 export const CADUCA_DIAS = 7;
@@ -36,6 +41,8 @@ export interface DepsRecomendaciones extends Omit<FuentesDeEstado, 'recomendacio
   propuestas: GeneradorDePropuestas;
   /** Guarda un cambio de plan del tutor. */
   proponer: (input: unknown) => PlanProposal;
+  /** Guarda una sugerencia de capacidad y criterio en una unidad. */
+  sugerir: (unitId: string, input: unknown, chatId: string) => StudyUnit;
   /** Por qué un cambio pendiente ya no se puede aplicar, o null. */
   caducidad: (proposal: PlanProposal) => string | null;
   /** El espacio activo, o null con «Todos»: el tutor solo mira ese. */
@@ -77,7 +84,11 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
    * por espacio, ajuste o desaparición y la candidata vuelva. Y las claves que tienen la llamada en vuelo. */
   const generadas = new Map<string, { dia: string; generada: ResultadoDeGenerar }>();
   const enVuelo = new Set<string>();
-  const claveDe = (c: { tipo: string; ancla: { id: string }; elementoId: string | null }) => `${c.tipo}:${c.ancla.id}:${c.elementoId ?? ''}:${store.getPlan(c.ancla.id)?.revision ?? 0}`;
+  const claveDe = (c: Candidata) => {
+    // Un plan cambia con su revisión; una unidad, con su definición y con lo que se vio de sus intentos (la sugerencia que se guarda también sube su revisión: no sirve).
+    if (c.ancla.tipo === 'unidad') { const u = store.getUnit(c.ancla.id); return `${c.tipo}:${c.ancla.id}::${u?.capability ?? ''}|${u?.criterion ?? ''}|${c.motivo.visto}`; }
+    return `${c.tipo}:${c.ancla.id}:${c.elementoId ?? ''}:${store.getPlan(c.ancla.id)?.revision ?? 0}`;
+  };
   let pendiente = false;
   let detenido = false;
   let diaEvaluado: string | null = null;
@@ -111,7 +122,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
   function silenciada(candidata: { tipo: RecomendacionTutor['tipo']; ancla: { tipo: string; id: string } }, estado: ResumenDeEstado, cerradas: RecomendacionTutor[]): boolean {
     return cerradas.some(r => {
       if (r.tipo !== candidata.tipo || r.ancla.id !== candidata.ancla.id || r.cerradaEn === null) return false;
-      if (!(r.estado === 'descartada' || (r.estado === 'caducada' && r.caducidad === 'tiempo'))) return false;
+      // Aceptar la capacidad y el criterio propuestos también la da por atendida hasta que haya un intento nuevo con la definición nueva.
+      if (!(r.estado === 'descartada' || (r.estado === 'caducada' && r.caducidad === 'tiempo') || (r.estado === 'aceptada' && r.ancla.tipo === 'unidad' && r.propuestaId !== null))) return false;
       const cierre = r.cerradaEn;
       if (r.ancla.tipo === 'unidad') {
         const unidad = estado.unidades.find(u => u.id === r.ancla.id);
@@ -153,7 +165,7 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       // El interruptor apagado manda; después el tiempo; si no, un espacio que ya no es el activo se distingue de un disparador que dejó de cumplirse.
       guardar(r, { estado: 'caducada', cerradaEn: estado.ahora, caducidad: !activas ? 'ajuste' : vencida ? 'tiempo' : !inArea(r, deps.filter()) ? 'espacio' : 'disparador' });
       // Si caduca la recomendación, su Propuesta caduca con ella.
-      if (r.propuestaId) retirarPropuesta(store, r.propuestaId, estado.ahora);
+      retirar(r, estado.ahora);
       cambio = true;
     }
     // Lo generado en días anteriores no vale.
@@ -169,28 +181,33 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       if (espera > 0) { clearTimeout(reintento); reintento = setTimeout(pedir, espera); reintento.unref?.(); }
       return cambio;
     }
-    // «Preparar un hito» espera a su Propuesta: se pide ahora, sin esperar aquí, y vuelve a evaluarse cuando llegue.
+    // «Preparar un hito» y «Cambiar de enfoque» por la definición esperan a su Propuesta: se pide ahora, sin esperar aquí, y vuelve a evaluarse cuando llegue.
+    const recomendacionId = deps.newId();
     let propuestaId: string | null = null;
-    if (candidata.tipo === 'preparar-hito') {
+    if (candidata.tipo === 'preparar-hito' || candidata.definicion) {
       const clave = claveDe(candidata);
       const hecha = generadas.get(clave);
-      if (!hecha) { if (!enVuelo.has(clave)) lanzarGeneracion(candidata, clave); return cambio; }
+      if (!hecha) { if (!enVuelo.has(clave)) lanzarGeneracion(candidata, clave, estado); return cambio; }
       // Se conserva para reutilizarla si esta recomendación se cierra y la candidata vuelve con la misma clave; sin llamada no hay nada que guardar.
       if (hecha.generada.resultado === 'no-llamado') generadas.delete(clave);
-      propuestaId = crearPropuesta(candidata, hecha.generada);
+      propuestaId = crearPropuesta(candidata, hecha.generada, recomendacionId);
     }
+    const { definicion: _definicion, ...registro } = candidata;
     store.saveRecomendacion({
-      id: deps.newId(), revision: 1, ...candidata, estado: 'vigente', creadaEn: estado.ahora, cerradaEn: null, aplazadaEn: null, mostradaEn: null, caducidad: null, conversacionId: null, propuestaId,
+      id: recomendacionId, revision: 1, ...registro, estado: 'vigente', creadaEn: estado.ahora, cerradaEn: null, aplazadaEn: null, mostradaEn: null, caducidad: null, conversacionId: null, propuestaId,
     }, null);
     return true;
   }
 
-  /** Pide el cambio de plan al modelo económico sin bloquear: al terminar, con Propuesta o sin ella, se vuelve a evaluar. */
-  function lanzarGeneracion(candidata: Candidata, clave: string): void {
-    const plan = store.getPlan(candidata.ancla.id);
-    if (!plan) { generadas.set(clave, { dia: hoy(), generada: { resultado: 'no-llamado' } }); pedir(); return; }
+  /** Pide la Propuesta (el cambio de plan o la capacidad y el criterio) al modelo económico sin bloquear: al terminar, con Propuesta o sin ella, se vuelve a evaluar. */
+  function lanzarGeneracion(candidata: Candidata, clave: string, estado: ResumenDeEstado): void {
+    const plan = candidata.ancla.tipo === 'plan' ? store.getPlan(candidata.ancla.id) : null;
+    const unidad = candidata.ancla.tipo === 'unidad' ? store.getUnit(candidata.ancla.id) : null;
+    const intentos = estado.unidades.find(u => u.id === candidata.ancla.id)?.intentos ?? [];
+    const generar = plan ? deps.propuestas.generar(candidata, plan) : unidad ? deps.propuestas.generarCapacidad(candidata, unidad, intentos) : null;
+    if (!generar) { generadas.set(clave, { dia: hoy(), generada: { resultado: 'no-llamado' } }); pedir(); return; }
     enVuelo.add(clave);
-    void deps.propuestas.generar(candidata, plan).catch((): ResultadoDeGenerar => ({ resultado: 'fallo' })).then(resultado => {
+    void generar.catch((): ResultadoDeGenerar => ({ resultado: 'fallo' })).then(resultado => {
       enVuelo.delete(clave);
       // Cerrar la aplicación a mitad de la llamada no deja nada guardado: la próxima vez se pide de nuevo.
       if (detenido || resultado.resultado === 'abortado') return;
@@ -199,10 +216,35 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     });
   }
 
-  /** El cambio de plan del tutor de una recomendación que se hace vigente, o null si no hay Propuesta (o ya no encaja en el plan). */
-  function crearPropuesta(candidata: Candidata, generada: ResultadoDeGenerar): string | null {
-    if (generada.resultado !== 'propuesta') return null;
-    try { return deps.proponer({ planId: candidata.ancla.id, ops: generada.ops, rationale: generada.rationale }).id; } catch { return null; }
+  /** El registro de la Propuesta de una recomendación que se hace vigente (un cambio del tutor, o la sugerencia de la unidad), o null si no hay Propuesta (o ya no encaja). */
+  function crearPropuesta(candidata: Candidata, generada: ResultadoDeGenerar, recomendacionId: string): string | null {
+    try {
+      if (generada.resultado === 'propuesta') return deps.proponer({ planId: candidata.ancla.id, ops: generada.ops, rationale: generada.rationale }).id;
+      if (generada.resultado === 'capacidad') return deps.sugerir(candidata.ancla.id, { capability: generada.capacidad, criterion: generada.criterio }, marcaDe(recomendacionId)).id;
+    } catch { /* ya no encaja: la recomendación sale sin Propuesta */ }
+    return null;
+  }
+
+  /** Cómo reconoce la unidad que su sugerencia es la Propuesta de esta recomendación y no otra que el tutor hiciera después en una conversación. */
+  const marcaDe = (recomendacionId: string) => `recomendacion:${recomendacionId}`;
+
+  /** La sugerencia de la unidad, si es la Propuesta de esta recomendación. */
+  function sugerenciaDe(r: RecomendacionTutor): { unidad: StudyUnit; sugerencia: NonNullable<StudyUnit['sugerencia']> } | null {
+    const unidad = r.propuestaId ? store.getUnit(r.propuestaId) : null;
+    return unidad?.sugerencia?.chatId === marcaDe(r.id) ? { unidad, sugerencia: unidad.sugerencia } : null;
+  }
+
+  /** La sugerencia de la recomendación deja de esperar a David (descartada) sin tocar la capacidad ni el criterio de la unidad. */
+  function cerrarSugerencia(r: RecomendacionTutor, instante: string): void {
+    const suya = sugerenciaDe(r);
+    if (!suya || suya.sugerencia.estado !== 'pendiente') return;
+    store.saveUnit({ ...suya.unidad, revision: suya.unidad.revision + 1, updatedAt: instante, sugerencia: { ...suya.sugerencia, estado: 'descartada' } }, suya.unidad.revision);
+  }
+
+  /** Retira la Propuesta de una recomendación que caduca. */
+  function retirar(r: RecomendacionTutor, instante: string): void {
+    if (!r.propuestaId) return;
+    if (r.tipo === 'cambiar-enfoque') cerrarSugerencia(r, instante); else retirarPropuesta(store, r.propuestaId, instante);
   }
 
   /** Una decisión sobre la Propuesta vale para la recomendación vigente que la trae: aplicarla la acepta, descartarla la descarta y, si
@@ -210,6 +252,7 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
   function sincronizar(): boolean {
     let cambio = false;
     for (const r of store.listRecomendaciones().filter(x => x.estado === 'vigente' && x.propuestaId !== null)) {
+      if (r.tipo === 'cambiar-enfoque') { cambio = sincronizarCapacidad(r) || cambio; continue; }
       const propuesta = store.getProposal(r.propuestaId!);
       if (propuesta?.status === 'pendiente') {
         // Los lugares del cambio son posicionales: si el plan cambió desde que se redactó, ya no apunta a donde el modelo quiso.
@@ -223,6 +266,19 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       cambio = true;
     }
     return cambio;
+  }
+
+  /** Lo mismo para la sugerencia de capacidad y criterio: aceptada = recomendación aceptada, descartada = descartada, y si ya no es la suya (la sustituyó otra) o la unidad se archivó, caduca. */
+  function sincronizarCapacidad(r: RecomendacionTutor): boolean {
+    const suya = sugerenciaDe(r);
+    if (suya && suya.unidad.status !== 'archivada') {
+      if (suya.sugerencia.estado === 'pendiente') return false;
+      guardar(r, suya.sugerencia.estado === 'aceptada' ? { estado: 'aceptada', cerradaEn: now() } : { estado: 'descartada', cerradaEn: now() });
+      return true;
+    }
+    cerrarSugerencia(r, now());
+    guardar(r, { estado: 'caducada', cerradaEn: now(), caducidad: 'disparador' });
+    return true;
   }
 
   /** Evalúa lo pendiente, y lo que el cambio de día deja pendiente aunque su evento no haya llegado. */
@@ -290,7 +346,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       sincronizar();
       const r = vigenteDe(existente(fields(input, ['id'], 'input').id));
       // Descartar la recomendación rechaza su Propuesta.
-      if (r.propuestaId && store.getProposal(r.propuestaId)?.status === 'pendiente') rejectProposal(store, r.propuestaId, now());
+      if (r.tipo === 'cambiar-enfoque') cerrarSugerencia(r, now());
+      else if (r.propuestaId && store.getProposal(r.propuestaId)?.status === 'pendiente') rejectProposal(store, r.propuestaId, now());
       return guardar(r, { estado: 'descartada', cerradaEn: now() });
     },
 

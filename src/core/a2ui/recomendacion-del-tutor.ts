@@ -6,7 +6,8 @@
  * decisión de cierre 5). `surfaceId` = `RecomendacionDelTutor:<id del registro>`.
  *
  * - VIGENTE: el contenido, `ocupado`/`error` en el modelo de datos y las tres funciones locales (sin turno): «Hablarlo»,
- *   «Más tarde» y «Descartar»; si trae una Propuesta, también «Aplicar» (`aplicarCambio`, la misma función que «Por decidir»).
+ *   «Más tarde» y «Descartar»; si trae una Propuesta, también «Aplicar»: `aplicarCambio` (la misma función que «Por decidir») para un cambio de plan,
+ *   o `aceptarCapacidad` (la misma de la sugerencia de la unidad) para la capacidad y el criterio.
  * - CERRADA (aceptada, descartada o caducada): solo el contenido y el estado; la vista no pinta nada.
  */
 
@@ -20,8 +21,9 @@ export interface DatosDeRecomendacionDelTutor {
 	ancla: string;
 	/** Los ids de las filas destacadas, o vacío. */
 	elementos: string[];
-	/** El cambio de plan que trae, pendiente y todavía sin decidir: su id (el del registro `PlanProposal`) y las líneas legibles de «Por decidir». */
-	propuesta?: { id: string; lineas: string[] };
+	/** La Propuesta que trae, pendiente y todavía sin decidir, con sus líneas legibles: el cambio de plan (su id es el del registro `PlanProposal`; las líneas, las de «Por decidir»)
+	 *  o, con `capacidad`, la sugerencia de capacidad y criterio de una unidad (su id es el de la unidad y `revision`, la que se leyó). */
+	propuesta?: { id: string; lineas: string[]; capacidad?: { revision: number } };
 	titulo: string;
 	visto: string;
 	recomendado: string;
@@ -30,7 +32,7 @@ export interface DatosDeRecomendacionDelTutor {
 const funcion = (nombre: string, args: Record<string, unknown>) => ({ functionCall: { "@call": nombre, args } });
 
 export function recomendacionDelTutor(d: DatosDeRecomendacionDelTutor): A2uiCreateSurface {
-	const contenido = { id: "root", component: "RecomendacionDelTutor", estado: d.estado, ancla: d.ancla, elementos: d.elementos, titulo: d.titulo, visto: d.visto, recomendado: d.recomendado, ...(d.propuesta ? { propuesta: d.propuesta.lineas } : {}) };
+	const contenido = { id: "root", component: "RecomendacionDelTutor", estado: d.estado, ancla: d.ancla, elementos: d.elementos, titulo: d.titulo, visto: d.visto, recomendado: d.recomendado, ...(d.propuesta ? { propuesta: d.propuesta.lineas, ...(d.propuesta.capacidad ? { propuestaDe: "capacidad" } : {}) } : {}) };
 	const vigente = d.estado === "vigente";
 	return {
 		version: "1.0",
@@ -46,7 +48,7 @@ export function recomendacionDelTutor(d: DatosDeRecomendacionDelTutor): A2uiCrea
 							hablar: funcion("hablarRecomendacion", { id: d.id, titulo: d.titulo }),
 							masTarde: funcion("aplazarRecomendacion", { id: d.id }),
 							descartar: funcion("descartarRecomendacion", { id: d.id }),
-							...(d.propuesta ? { aplicar: funcion("aplicarCambio", { id: d.propuesta.id }) } : {}),
+							...(d.propuesta ? { aplicar: d.propuesta.capacidad ? funcion("aceptarCapacidad", { id: d.propuesta.id, revision: d.propuesta.capacidad.revision }) : funcion("aplicarCambio", { id: d.propuesta.id }) } : {}),
 						}
 					: contenido,
 			],
