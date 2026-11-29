@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { crearEstudio } from '../src/estudio/estudio.ts';
+import { PLAZO_DE_LA_LLAMADA_MS } from '../src/estudio/recomendaciones/propuesta.ts';
 import { createLibroDeRecomendaciones, TOPE_DE_LLAMADAS_POR_DIA } from '../src/estudio/recomendaciones/libro-recomendaciones.ts';
 import { parseRecomendacion } from '../src/estudio/recomendaciones/registro.ts';
 import { openStudyStore } from '../src/estudio/study/store.ts';
@@ -37,16 +38,20 @@ async function fixture(t: TestContext, { economico = true, antes }: { economico?
   const peticiones: Peticion[] = [];
   const respuestas: (() => Respuesta | Promise<Respuesta>)[] = [];
   const avisos: string[] = [];
+  const cierre = new AbortController();
+  const ajustes = { recomendaciones: true };
   const estudio = crearEstudio({
-    dataDirectory, signal: new AbortController().signal, avisar: (topic: string) => { avisos.push(topic); }, recomendacionesActivas: () => true,
+    dataDirectory, signal: cierre.signal, avisar: (topic: string) => { avisos.push(topic); }, recomendacionesActivas: () => ajustes.recomendaciones,
     learning: { getSession: () => null, listSessions: () => [] },
     inference: {
       async catalog() { return { slots: economico ? { cheap: { model: { provider: 'test', id: 'barato' } } } : {} }; },
-      async complete(request: { purpose: string; model: { provider: string; id: string }; context: { messages: { content: string }[] } }) {
+      async complete(request: { purpose: string; model: { provider: string; id: string }; signal?: AbortSignal; context: { messages: { content: string }[] } }) {
         peticiones.push({ purpose: request.purpose, model: request.model, user: request.context.messages[0]!.content });
         const siguiente = respuestas.shift();
         if (!siguiente) throw new Error('sin respuesta preparada');
-        const r = await siguiente();
+        // Como la inferencia real, atiende la señal de la petición.
+        const abortada = new Promise<never>((_, rechazar) => request.signal?.addEventListener('abort', () => rechazar(new Error('abortada')), { once: true }));
+        const r = await Promise.race([siguiente(), abortada]);
         if (r instanceof Error) throw r;
         return { stopReason: 'stop', content: [{ type: 'text', text: r }], usage: { input: 120, output: 40, cacheRead: 0, cacheWrite: 0 } };
       },
@@ -63,7 +68,7 @@ async function fixture(t: TestContext, { economico = true, antes }: { economico?
     try { return fs.readFileSync(path.join(dataDirectory, 'propuestas-del-tutor.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l) as Record<string, unknown>); } catch { return []; }
   };
   const cambios = () => store.listProposals() as unknown as Cambio[];
-  return { call, store, vigente, asentar, avanzar, respuestas, peticiones, avisos, libro, cambios, registro: () => store.listRecomendaciones() as unknown as Recomendacion[], dataDirectory };
+  return { cierre, ajustes, estudio, call, store, vigente, asentar, avanzar, respuestas, peticiones, avisos, libro, cambios, registro: () => store.listRecomendaciones() as unknown as Recomendacion[], dataDirectory };
 }
 type F = Awaited<ReturnType<typeof fixture>>;
 
@@ -321,6 +326,101 @@ test('si el plan ya tiene un cambio del tutor pendiente, la recomendación del h
   const r = await f.asentar();
   assert.equal(r?.tipo === 'preparar-hito' ? r : null, null);
   assert.equal(f.peticiones.length, 0);
+});
+
+test('una llamada que no vuelve vence a los 60 s: cuenta como fallo, libera la espera y la recomendación sale sin Propuesta', async t => {
+  const f = await fixture(t);
+  f.respuestas.push(() => new Promise<string>(() => { /* nunca responde */ }));
+  await planConHito(f);
+  assert.equal(await f.vigente(), null);
+  await f.asentar();
+  assert.equal(await f.vigente(), null, 'sigue esperando dentro del plazo');
+  f.avanzar(PLAZO_DE_LA_LLAMADA_MS);
+  const r = (await f.asentar())!;
+  assert.ok(r, 'el plazo libera el motor');
+  assert.equal(r.propuestaId, null);
+  assert.deepEqual(f.libro().map(l => l.resultado), ['fallo']);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(f.dataDirectory, 'propuestas-del-tutor-fallos.json'), 'utf8')).n, 1);
+});
+
+test('cerrar la aplicación durante la llamada no cuenta como fallo para el corte ni deja nada guardado', async t => {
+  const f = await fixture(t);
+  f.respuestas.push(() => new Promise<string>(() => { /* sigue en vuelo */ }));
+  await planConHito(f);
+  await f.vigente();
+  await f.asentar();
+  f.cierre.abort();
+  for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r));
+  assert.deepEqual(f.libro().map(l => l.resultado), ['abortado']);
+  assert.equal(fs.existsSync(path.join(f.dataDirectory, 'propuestas-del-tutor-fallos.json')), false, 'ningún fallo anotado');
+  assert.deepEqual(f.cambios(), []);
+});
+
+test('la misma clave (plan, hito, revisión) no vuelve a llamar en el día: si la recomendación caduca por ajuste y la candidata vuelve, reutiliza las ops', async t => {
+  const f = await fixture(t);
+  const { r } = await conPropuesta(f);
+  f.ajustes.recomendaciones = false;
+  f.estudio.alCambiarAjustes();
+  f.avanzar(300);
+  assert.equal(await f.vigente(), null);
+  assert.equal(f.cambios().find(c => c.id === r.propuestaId)!.status, 'obsoleta');
+  f.ajustes.recomendaciones = true;
+  f.estudio.alCambiarAjustes();
+  f.avanzar(300);
+  const nueva = (await f.asentar())!;
+  assert.notEqual(nueva.id, r.id);
+  assert.ok(nueva.propuestaId && nueva.propuestaId !== r.propuestaId, 'una Propuesta nueva con las mismas ops');
+  assert.equal(f.peticiones.length, 1, 'sin segunda llamada');
+  assert.deepEqual(f.cambios().find(c => c.id === nueva.propuestaId)!.ops, f.cambios().find(c => c.id === r.propuestaId)!.ops);
+  assert.equal(f.libro().length, 1);
+});
+
+test('si el plan cambia después de redactar la Propuesta, esta pasa a obsoleta en lugar de aplicarse y la recomendación caduca', async t => {
+  const f = await fixture(t);
+  const { p, r } = await conPropuesta(f);
+  // David edita el plan sin tocar nada de lo que cita: los lugares posicionales ya no apuntan a donde el modelo quiso.
+  await f.call('cambiar-plan', { id: p.id, expectedRevision: f.store.getPlan(p.id)!.revision, ops: [{ op: 'add', tipo: 'tarea', titulo: 'Otra cosa', index: 0 }] });
+  await assert.rejects(f.call('aplicar-propuesta', { id: r.propuestaId }));
+  assert.equal(f.cambios().find(c => c.id === r.propuestaId)!.status, 'obsoleta');
+  assert.ok(!f.store.getPlan(p.id)!.elementos.some(e => e.titulo === 'Repasar Vectores'), 'no se aplicó');
+  assert.equal(f.registro().find(x => x.id === r.id)!.estado, 'caducada');
+});
+
+for (const quitar of ['hecho', 'hito', 'unidad'] as const) {
+  test(`las ops que quitan ${quitar === 'hito' ? 'el propio hito' : quitar === 'hecho' ? 'lo hecho' : 'un tema con unidad'} descartan la Propuesta entera`, async t => {
+    const f = await fixture(t);
+    let p!: Awaited<ReturnType<typeof planConHito>>;
+    f.respuestas.push(() => JSON.stringify({ ops: [{ op: 'add', tipo: 'tarea', titulo: 'Repaso', index: 0 }, { op: 'remove', elementoId: p.ids[quitar === 'hito' ? 'Parcial' : 'Matrices'] }], rationale: 'x' }));
+    p = await planConHito(f, `Plan ${quitar}`);
+    if (quitar === 'hecho') await f.call('cambiar-plan', { id: p.id, expectedRevision: p.revision, ops: [{ op: 'edit', elementoId: p.ids['Matrices'], hecho: true }] });
+    if (quitar === 'unidad') await f.call('trabajar-tema', { planId: p.id, elementoId: p.ids['Matrices'] });
+    await f.vigente();
+    const r = (await f.asentar())!;
+    assert.ok(r, quitar);
+    assert.equal(r.propuestaId, null, `quitar ${quitar}`);
+    assert.deepEqual(f.libro().map(l => l.resultado), ['fallo'], quitar);
+    assert.deepEqual(f.cambios(), [], quitar);
+  });
+}
+
+test('el cambio de una recomendación vigente tampoco aparece en la lista de cambios de la página del plan', async t => {
+  const f = await fixture(t);
+  const { p } = await conPropuesta(f);
+  const plan = (await f.call<{ planes: { id: string; cambios: unknown[] }[] }>('planes')).planes.find(x => x.id === p.id)!;
+  assert.deepEqual(plan.cambios, []);
+});
+
+test('el motivo cita como mucho dos elementos débiles y cuenta el resto', async t => {
+  const f = await fixture(t, { economico: false });
+  const creado = await f.call<Plan>('crear-plan', { goal: 'Plan largo' });
+  await f.call('cambiar-plan', { id: creado.id, expectedRevision: creado.revision, ops: [
+    ...['Uno', 'Dos', 'Tres', 'Cuatro'].map(titulo => ({ op: 'add', tipo: 'tema', titulo })), { op: 'add', tipo: 'hito', titulo: 'Parcial', fecha: fechaEn(5) },
+  ] });
+  await f.vigente();
+  const r = (await f.asentar()) as unknown as { motivo: { visto: string } };
+  assert.match(r.motivo.visto, /«Uno» y «Dos»|«Uno», «Dos» y 2 más/);
+  assert.match(r.motivo.visto, /2 más/);
+  assert.doesNotMatch(r.motivo.visto, /Tres|Cuatro/);
 });
 
 test('los registros anteriores a la Propuesta se leen sin ella', () => {

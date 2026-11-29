@@ -14,7 +14,8 @@ export const TOPE_DE_LLAMADAS_POR_DIA = 10;
 /** Tras tantos fallos seguidos en el día, ya no se llama más ese día. */
 export const FALLOS_SEGUIDOS_PARA_CORTAR = 3;
 
-export type ResultadoDeLaLlamada = 'propuesta' | 'sin-propuesta' | 'fallo';
+/** `abortado`: la aplicación se cerró durante la llamada; no es un fallo del modelo y no cuenta para el corte. */
+export type ResultadoDeLaLlamada = 'propuesta' | 'sin-propuesta' | 'fallo' | 'abortado';
 
 export interface LineaDelLibro {
   at: string;
@@ -88,8 +89,8 @@ export function createLibroDeRecomendaciones(directory: string, { now, timeZone 
           enCurso--;
           fs.mkdirSync(directory, { recursive: true });
           fs.appendFileSync(archivo, `${JSON.stringify({ ...linea, dia: diaLocal(linea.at, timeZone) })}\n`, { mode: 0o600 });
-          // Un fallo suma; cualquier otro resultado reinicia la cuenta.
-          escribirFallos(linea.resultado === 'fallo' ? fallosDeHoy() + 1 : 0);
+          // Un fallo suma; un aborto no toca la cuenta; cualquier otro resultado la reinicia.
+          if (linea.resultado !== 'abortado') escribirFallos(linea.resultado === 'fallo' ? fallosDeHoy() + 1 : 0);
         },
       };
     },

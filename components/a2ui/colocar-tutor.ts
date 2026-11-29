@@ -4,7 +4,7 @@
  *
  * Regla: 1) en la zona en penumbra al lado de la evidencia (derecha o izquierda, la que tenga sitio; con las dos, la más ancha);
  * 2) si no cabe, justo debajo de la fila; 3) si abajo no hay sitio, encima; 4) si tampoco, se desplaza la página para dejar
- * la fila arriba con el bloque debajo (`desplazar` píxeles de scroll). Si la fila no está entera a la vista, también se desplaza.
+ * el hito (la última fila) arriba con el bloque debajo, aunque tape filas débiles: el hito nunca queda tapado (`desplazar` píxeles de scroll). Si la fila no está entera a la vista, también se desplaza.
  */
 
 export interface Caja { izquierda: number; arriba: number; derecha: number; abajo: number }
@@ -61,7 +61,8 @@ export function colocarTutor({ ancho, alto, hueco, fila, filas = [fila], bloque 
 	const cima = grupo.length > 0 && principal.abajo - principal.arriba <= sitio ? Math.min(...grupo.map(f => f.arriba)) : principal.arriba;
 	return {
 		izquierda: horizontal(hueco.izquierda),
-		arriba: Math.min(MARGEN_SUPERIOR + (principal.abajo - cima) + SEPARACION, Math.max(MARGEN_SUPERIOR, alto - bloque.alto - SEPARACION)),
+		// Regla dura: la fila del hito nunca queda tapada. El bloque va justo debajo de lo que quedó arriba, aunque sobresalga por abajo o tape filas débiles.
+		arriba: MARGEN_SUPERIOR + (principal.abajo - cima) + SEPARACION,
 		desplazar: cima - MARGEN_SUPERIOR,
 	};
 }

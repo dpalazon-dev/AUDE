@@ -296,7 +296,9 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
       const { planes, sinPlan } = ordenadas(filter);
       const cuadernos = store.listNotebooks();
       const ciclo = (u: StudyUnit) => leer(u, cuadernos, filter, false).ciclo;
-      const proposals = store.listProposals().filter(p => p.status === 'pendiente');
+      // La Propuesta de una recomendación vigente la decide su recomendación: ni «Por decidir» ni la página del plan la listan mientras tanto.
+      const deRecomendacion = new Set(store.listRecomendaciones().filter(r => r.estado === 'vigente' && r.propuestaId !== null).map(r => r.propuestaId));
+      const proposals = store.listProposals().filter(p => p.status === 'pendiente' && !deRecomendacion.has(p.id));
       return {
         planes: planes.map(p => ({
           id: p.id, revision: p.revision, objetivo: p.goal, estado: p.estado, origen: p.origen,

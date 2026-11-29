@@ -87,6 +87,34 @@ describe("colocarTutor", () => {
 		});
 	});
 
+	describe("con un bloque más alto que el hueco que dejan las filas", () => {
+		const ventana = { ancho: 1024, alto: 700 };
+		const hueco = { izquierda: 100, arriba: 0, derecha: 900, abajo: 1400 };
+		const fila = (arriba: number): Caja => ({ izquierda: 100, derecha: 900, arriba, abajo: arriba + 56 });
+		const alto = { ancho: 500, alto: 640 };
+
+		it("la fila del hito nunca queda tapada: se desplaza la página para dejarla arriba y el bloque debajo, aunque tape filas débiles", () => {
+			// Filas débiles seguidas y el hito al final, todo a la vista; el bloque no cabe en ningún hueco, lateral, debajo ni encima.
+			const filas = [fila(80), fila(140), fila(200), fila(260), fila(320), fila(380), fila(440), fila(500), fila(560), fila(620)];
+			const hito = filas[9]!;
+			const c = colocarTutor({ ...ventana, hueco, fila: { ...filas[0]!, abajo: hito.abajo }, filas, bloque: alto });
+			assert.ok(c.desplazar > 0, "se desplaza");
+			const hitoDespues = { ...hito, arriba: hito.arriba - c.desplazar, abajo: hito.abajo - c.desplazar };
+			assert.ok(hitoDespues.arriba >= MARGEN_SUPERIOR, "el hito queda a la vista");
+			assert.equal(solapa(caja(c, alto), hitoDespues), false, "el bloque no tapa el hito");
+			assert.ok(c.arriba >= hitoDespues.abajo + SEPARACION, "queda debajo del hito");
+		});
+
+		it("lo mismo con el hito aún por debajo de la ventana", () => {
+			const filas = [fila(80), fila(900), fila(960)];
+			const hito = filas[2]!;
+			const c = colocarTutor({ ...ventana, hueco, fila: { ...filas[0]!, abajo: hito.abajo }, filas, bloque: alto });
+			const hitoDespues = { ...hito, arriba: hito.arriba - c.desplazar, abajo: hito.abajo - c.desplazar };
+			assert.equal(solapa(caja(c, alto), hitoDespues), false);
+			assert.ok(c.arriba >= hitoDespues.abajo + SEPARACION);
+		});
+	});
+
 	describe("sin fila recomendada la evidencia entera hace de fila", () => {
 		const ventana = { ancho: 1024, alto: 768 };
 
