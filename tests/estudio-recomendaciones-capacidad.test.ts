@@ -13,6 +13,7 @@ import { crearEstudio } from '../src/estudio/estudio.ts';
 import { answerHash } from '../src/estudio/practice/schema.ts';
 import { TOPE_DE_LLAMADAS_POR_DIA } from '../src/estudio/recomendaciones/libro-recomendaciones.ts';
 import { LIMITE_DE_CAPACIDAD, LIMITE_DE_CRITERIO } from '../src/estudio/recomendaciones/propuesta.ts';
+import { marcaDeRecomendacion } from '../src/estudio/recomendaciones/registro.ts';
 import { openStudyStore } from '../src/estudio/study/store.ts';
 
 interface Recomendacion {
@@ -112,7 +113,7 @@ test('si el problema es la definición, la recomendación espera a la capacidad 
   assert.deepEqual(r.ancla, { tipo: 'unidad', id: u.id });
   assert.equal(r.propuestaId, u.id, 'la Propuesta es la sugerencia de la unidad');
   const unidad = f.unidad(u.id);
-  assert.deepEqual([unidad.sugerencia!.estado, unidad.sugerencia!.chatId], ['pendiente', `recomendacion:${r.id}`]);
+  assert.deepEqual([unidad.sugerencia!.estado, unidad.sugerencia!.chatId], ['pendiente', marcaDeRecomendacion(r.id)]);
   assert.deepEqual([unidad.sugerencia!.capability, unidad.sugerencia!.criterion], ['Distinguir un vector de un escalar en un enunciado.', 'Ante cinco enunciados, clasifica cada magnitud sin error y justifica cada una en una frase.']);
   assert.deepEqual([unidad.capability, unidad.criterion], ['Entender los vectores', 'Sé qué son'], 'nada cambia hasta que David acepta');
   // Una sola llamada, con el modelo económico y propósito de fondo, con la definición y los intentos de la unidad.
@@ -121,6 +122,8 @@ test('si el problema es la definición, la recomendación espera a la capacidad 
   assert.match(f.peticiones[0]!.user, /Entender los vectores/);
   assert.match(f.peticiones[0]!.user, /Sé qué son/);
   assert.match(f.peticiones[0]!.user, /could not tell similar ideas apart/);
+  // Con Propuesta, la segunda frase es corta y apunta a ella.
+  assert.equal((r as unknown as { motivo: { recomendado: string } }).motivo.recomendado, 'Te propongo precisar la capacidad y el criterio de la unidad; acéptalo si te encaja, o háblalo con el tutor.');
   // Más evaluaciones no repiten la llamada.
   f.avanzar(10_000);
   await f.vigente(); await f.vigente();
@@ -143,6 +146,7 @@ test('«estructural» también es de definición; los demás patrones y fallos n
   assert.equal(r.propuestaId, null);
   assert.equal(precision.peticiones.length, 0);
   assert.deepEqual(precision.libro(), []);
+  assert.match((r as unknown as { motivo: { recomendado: string } }).motivo.recomendado, /^Te recomiendo cambiar de enfoque fuera de la práctica/, 'sin Propuesta, el texto de siempre');
 });
 
 test('la recomendación muestra la capacidad y el criterio con «Aceptar» (la función de la sugerencia, con la revisión de la unidad); «Por decidir» y la página de la unidad no la repiten', async t => {
@@ -207,7 +211,7 @@ test('si la recomendación caduca, su sugerencia deja de estar pendiente y la de
   const nueva = (await f.asentar())!;
   assert.notEqual(nueva.id, r.id);
   assert.equal(f.peticiones.length, 1, 'sin segunda llamada');
-  assert.deepEqual([f.unidad(u.id).sugerencia!.estado, f.unidad(u.id).sugerencia!.chatId, f.unidad(u.id).sugerencia!.capability], ['pendiente', `recomendacion:${nueva.id}`, 'Distinguir un vector de un escalar en un enunciado.']);
+  assert.deepEqual([f.unidad(u.id).sugerencia!.estado, f.unidad(u.id).sugerencia!.chatId, f.unidad(u.id).sugerencia!.capability], ['pendiente', marcaDeRecomendacion(nueva.id), 'Distinguir un vector de un escalar en un enunciado.']);
 });
 
 test('si otra sugerencia sustituye a la suya, la recomendación caduca y no toca la ajena', async t => {
@@ -350,4 +354,27 @@ test('la llamada no bloquea: mientras dura no hay recomendación y, al terminar,
   soltar(respuesta());
   assert.equal(await f.asentar(), null);
   assert.equal(f.unidad(u.id).sugerencia, undefined);
+});
+
+test('una sugerencia sobrescrita desde un chat no queda oculta: sale en «Por decidir» y en la unidad aunque la recomendación siga vigente', async t => {
+  const f = await fixture(t);
+  const { u } = await conPropuesta(f);
+  const actual = f.store.getUnit(u.id)!;
+  f.store.saveUnit({ ...actual, revision: actual.revision + 1, sugerencia: { capability: 'Del chat', criterion: 'Del chat', chatId: 'chat-del-tutor', createdAt: new Date().toISOString(), estado: 'pendiente' } }, actual.revision);
+  assert.deepEqual((await f.call<{ sugerencias: { capacidad: string }[] }>('por-decidir')).sugerencias.map(x => x.capacidad), ['Del chat']);
+  assert.equal((await f.call<{ sugerencia: { capacidad: string } | null }>('unidad', { id: u.id })).sugerencia!.capacidad, 'Del chat');
+});
+
+test('«Hablarlo» sin Propuesta también calla la unidad hasta un intento calificado nuevo', async t => {
+  const f = await fixture(t, { economico: false });
+  await atascada(f);
+  await f.vigente();
+  const r = (await f.asentar())!;
+  assert.equal(r.propuestaId, null);
+  await f.call('contexto-conversacion', { chatId: 'chat-1', tipo: 'recomendacion', recomendacionId: r.id });
+  assert.equal(f.registro().find(x => x.id === r.id)!.estado, 'aceptada');
+  f.avanzar(2 * HORA);
+  assert.equal(await f.vigente(), null);
+  await f.asentar();
+  assert.equal(f.registro().length, 1);
 });

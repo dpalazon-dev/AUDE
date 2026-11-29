@@ -7,6 +7,7 @@ import { inArea, type AreaFilter } from './study/areas.ts';
 import type { Notebook, NotebookKind } from './notebooks/types.ts';
 import type { StudyStore } from './study/store.ts';
 import { StudyError, type PlanEstado, type PlanProposal, type StudyPlan, type StudyUnit, type TipoElemento, type UnitKind, type UnitPolicy, type UnitStatus } from './study/types.ts';
+import { sugerenciaDeUnaRecomendacion } from './recomendaciones/registro.ts';
 import { describirOp } from './study/proposals.ts';
 import type { ConversationView } from './sessions/types.ts';
 import { volcadoDe, type HechoCiclo } from './study/hechos.ts';
@@ -256,7 +257,7 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
       id: unit.id, revision: unit.revision, titulo: unit.title, estado: unit.status, areaId: unit.areaId,
       plan: plan && { id: plan.id, objetivo: plan.goal },
       // La de una recomendación vigente la decide su recomendación: la página de la unidad (su ancla) no la repite.
-      sugerencia: unit.sugerencia?.estado === 'pendiente' && !store.listRecomendaciones().some(r => r.estado === 'vigente' && r.tipo === 'cambiar-enfoque' && r.propuestaId === unit.id) ? { capacidad: unit.sugerencia.capability, criterio: unit.sugerencia.criterion } : null,
+      sugerencia: unit.sugerencia?.estado === 'pendiente' && !sugerenciaDeUnaRecomendacion(unit, store.listRecomendaciones()) ? { capacidad: unit.sugerencia.capability, criterio: unit.sugerencia.criterion } : null,
       capacidad: unit.capability, criterio: unit.criterion, tipo: unit.kind, practica: unit.policy, practicaEfectiva: effectivePolicy(unit),
       etapa, ciclo, volcado: volcado && { texto: volcado.texto, fecha: volcado.fecha, origen: volcado.origen }, fuentes: deFuentes, notas, preguntas,
       cuadernos: [...cuadernos].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(nb => ({

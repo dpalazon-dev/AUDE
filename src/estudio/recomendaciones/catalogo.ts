@@ -81,6 +81,9 @@ const PATRONES: Patron[] = [
 
 const RECOMENDADO_DEL_ENFOQUE = 'Te recomiendo cambiar de enfoque fuera de la práctica: leerla en otra fuente, ver ejemplos resueltos o repasarla en una conversación con el tutor; y, si el problema es la definición, revisar la capacidad y el criterio.';
 
+/** Con una Propuesta de capacidad y criterio, la segunda frase es corta y apunta a ella. */
+export const RECOMENDADO_CON_PROPUESTA_DE_CAPACIDAD = 'Te propongo precisar la capacidad y el criterio de la unidad; acéptalo si te encaja, o háblalo con el tutor.';
+
 function cambiarEnfoque(estado: ResumenDeEstado): Candidata[] {
   return estado.unidades.flatMap(unidad => {
     if (unidad.intentos.length < INTENTOS_DEL_PATRON) return [];

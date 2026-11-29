@@ -7,7 +7,7 @@ import type { TaskKind } from './practice/types.ts';
 import type { ConversationView } from './sessions/types.ts';
 import type { AreaFilter } from './study/areas.ts';
 import type { PlanProposal, StudyPlan } from './study/types.ts';
-import type { RecomendacionTutor } from './recomendaciones/registro.ts';
+import { sugerenciaDeUnaRecomendacion, type RecomendacionTutor } from './recomendaciones/registro.ts';
 import { describirOp } from './study/proposals.ts';
 
 /** Lo que el inicio del armazón lee de Estudio (spec, historias 15 y 17 a 22; ADR 0004): el paso propuesto principal
@@ -130,7 +130,8 @@ export function leerPorDecidir(f: FuentesPorDecidir, filter: AreaFilter): PorDec
   const estado = f.estado(filter);
   const planes = new Map<string, StudyPlan>(estado.plans.map(p => [p.id, p]));
   const porFecha = <T extends { createdAt: string }>(a: T, b: T) => a.createdAt.localeCompare(b.createdAt);
-  const deUnaRecomendacion = new Set(f.recomendaciones().filter(r => r.estado === 'vigente' && r.propuestaId !== null).map(r => r.propuestaId));
+  const recomendaciones = f.recomendaciones();
+  const deUnaRecomendacion = new Set(recomendaciones.filter(r => r.estado === 'vigente' && r.propuestaId !== null).map(r => r.propuestaId));
   return {
     planes: estado.plans.filter(p => p.estado === 'propuesto').sort(porFecha)
       .map(p => ({ id: p.id, revision: p.revision, objetivo: p.goal, elementos: p.elementos.length })),
@@ -140,7 +141,7 @@ export function leerPorDecidir(f: FuentesPorDecidir, filter: AreaFilter): PorDec
       return [{ id: p.id, planId: plan.id, objetivo: plan.goal, descripcion: p.ops.map(op => describirOp(op, plan.elementos)), motivo: p.rationale, caducado: f.caducidad(p) }];
     }),
     // La sugerencia de una recomendación vigente (propuestaId = la unidad) la decide su recomendación.
-    sugerencias: estado.units.filter(u => u.sugerencia?.estado === 'pendiente' && u.status !== 'archivada' && !deUnaRecomendacion.has(u.id)).sort((a, b) => a.sugerencia!.createdAt.localeCompare(b.sugerencia!.createdAt))
+    sugerencias: estado.units.filter(u => u.sugerencia?.estado === 'pendiente' && u.status !== 'archivada' && !sugerenciaDeUnaRecomendacion(u, recomendaciones)).sort((a, b) => a.sugerencia!.createdAt.localeCompare(b.sugerencia!.createdAt))
       .map(u => ({ unitId: u.id, revision: u.revision, titulo: u.title, capacidad: u.sugerencia!.capability, criterio: u.sugerencia!.criterion })),
     borradores: f.borradores().filter(d => d.status === 'pendiente')
       .map(d => ({ id: d.id, tipo: d.kind, resumen: d.summary, origen: d.origin, registros: d.records.length })),
