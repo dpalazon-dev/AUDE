@@ -115,7 +115,7 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     const plan = store.getPlan(r.ancla.id);
     // De qué habla: la tarea (o, si ya no está, el plan).
     const titulo = plan?.elementos.find(e => e.id === r.elementoId)?.titulo ?? plan?.goal ?? '';
-    return recomendacionDelTutor({ id: r.id, estado: r.estado, ancla: r.ancla.id, titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado });
+    return recomendacionDelTutor({ id: r.id, estado: r.estado, ancla: r.ancla.id, elemento: r.elementoId ?? '', titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado });
   }
 
   return {

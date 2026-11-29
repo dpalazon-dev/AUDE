@@ -21,10 +21,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { HostDialog } from "@/components/host-dialog";
 import { Button } from "@/components/ui/button";
+import { colocarTutor, MARGEN_DEL_HUECO, SEPARACION, type Caja } from "./colocar-tutor";
 
 export interface RecomendacionDelTutorVistaProps {
 	estado: "vigente" | "aceptada" | "descartada" | "caducada";
 	ancla: string;
+	/** El elemento recomendado (su fila lleva `data-elemento-id`): el bloque del tutor nunca la tapa. Vacío si habla del plan entero. */
+	elemento: string;
 	titulo: string;
 	visto: string;
 	recomendado: string;
@@ -47,33 +50,45 @@ function conEvidencia(texto: string) {
 		: trozo);
 }
 
-interface Medida { ancho: number; alto: number; hueco: { izquierda: number; arriba: number; derecha: number; abajo: number } | null }
+interface Medida { ancho: number; alto: number; hueco: Caja | null; fila: Caja | null }
 
-/** La evidencia de la página del ancla: la unión de sus cajas, recortada a la ventana. */
-function medir(ancla: string): Medida {
+const aCaja = (c: DOMRect): Caja => ({ izquierda: c.left, arriba: c.top, derecha: c.right, abajo: c.bottom });
+
+/** La evidencia de la página del ancla (la unión de sus cajas, recortada a la ventana) y la fila del elemento recomendado. */
+function medir(ancla: string, elemento: string): Medida {
 	const ancho = window.innerWidth, alto = window.innerHeight;
 	const cajas = Array.from(document.querySelectorAll<HTMLElement>(`[data-evidencia-del-tutor="${ancla}"]`))
 		.map((e) => e.getBoundingClientRect()).filter((c) => c.width > 0 && c.height > 0);
-	if (cajas.length === 0) return { ancho, alto, hueco: null };
-	return {
-		ancho, alto,
-		hueco: {
-			izquierda: Math.max(0, Math.min(...cajas.map((c) => c.left))), arriba: Math.max(0, Math.min(...cajas.map((c) => c.top))),
-			derecha: Math.min(ancho, Math.max(...cajas.map((c) => c.right))), abajo: Math.min(alto, Math.max(...cajas.map((c) => c.bottom))),
-		},
+	if (cajas.length === 0) return { ancho, alto, hueco: null, fila: null };
+	const hueco = {
+		izquierda: Math.max(0, Math.min(...cajas.map((c) => c.left))), arriba: Math.max(0, Math.min(...cajas.map((c) => c.top))),
+		derecha: Math.min(ancho, Math.max(...cajas.map((c) => c.right))), abajo: Math.min(alto, Math.max(...cajas.map((c) => c.bottom))),
 	};
+	const caja = elemento ? document.querySelector<HTMLElement>(`[data-elemento-id="${elemento}"]`)?.getBoundingClientRect() : undefined;
+	return { ancho, alto, hueco, fila: caja && caja.height > 0 ? aCaja(caja) : null };
 }
 
-const MARGEN_DEL_HUECO = 12;
-const SEPARACION = 16;
+/** Lo que ocupa el bloque del tutor, estimado con las mismas medidas relativas a la ventana que lo dibujan. */
+function tamanoDelBloque({ ancho, alto }: Medida) {
+	const personaje = Math.min(288, Math.max(160, alto * 0.3));
+	return { ancho: personaje * 0.75 + 12 + Math.min(448, ancho * 0.55), alto: Math.max(personaje, 240) };
+}
 
-/** Dónde va el tutor con su bocadillo: bajo la evidencia, alineado con ella; si no cabe debajo, pegado al borde inferior. */
-function posicionDelTutor({ alto, hueco }: Medida): CSSProperties {
-	if (!hueco) return { left: SEPARACION, bottom: SEPARACION, maxWidth: `calc(100vw - ${2 * SEPARACION}px)` };
-	const izquierda = Math.max(SEPARACION, hueco.izquierda - MARGEN_DEL_HUECO);
-	const base = { left: izquierda, maxWidth: `calc(100vw - ${izquierda + SEPARACION}px)` };
-	const debajo = hueco.abajo + MARGEN_DEL_HUECO + SEPARACION;
-	return debajo + alto * 0.4 <= alto ? { ...base, top: debajo } : { ...base, bottom: SEPARACION };
+const colocacionDe = (m: Medida) => m.hueco ? colocarTutor({ ancho: m.ancho, alto: m.alto, hueco: m.hueco, fila: m.fila ?? m.hueco, bloque: tamanoDelBloque(m) }) : null;
+
+/** Desplaza la página (su contenedor con scroll, o la ventana) `dy` píxeles. */
+function desplazarPagina(desde: Element, dy: number) {
+	for (let n = desde.parentElement; n; n = n.parentElement) {
+		const o = getComputedStyle(n).overflowY;
+		if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) { n.scrollTop += dy; return; }
+	}
+	window.scrollBy(0, dy);
+}
+
+function posicionDelTutor(m: Medida): CSSProperties {
+	const c = colocacionDe(m);
+	if (!c) return { left: SEPARACION, bottom: SEPARACION, maxWidth: `calc(100vw - ${2 * SEPARACION}px)` };
+	return { left: c.izquierda, top: c.arriba, maxWidth: `calc(100vw - ${c.izquierda + SEPARACION}px)` };
 }
 
 const BURBUJA = "rounded-2xl rounded-bl-sm border border-border bg-popover px-3.5 py-2 text-popover-foreground shadow-md";
@@ -83,13 +98,13 @@ export function RecomendacionDelTutorVista(p: RecomendacionDelTutorVistaProps) {
 	return p.estado === "vigente" ? <Spotlight {...p} /> : null;
 }
 
-function Spotlight({ ancla, visto, recomendado, ocupado = false, error, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
+function Spotlight({ ancla, elemento, visto, recomendado, ocupado = false, error, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
 	const idDescripcion = useId();
 	const idMascara = `penumbra-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
 	const [sinMovimiento] = useState(() => window.matchMedia(MOVIMIENTO_REDUCIDO).matches);
 	// 0: escribe el primer mensaje · 1: primero + escribe · 2: los dos · 3: con las píldoras.
 	const [paso, setPaso] = useState<0 | 1 | 2 | 3>(sinMovimiento ? 3 : 0);
-	const [medida, setMedida] = useState(() => medir(ancla));
+	const [medida, setMedida] = useState(() => medir(ancla, elemento));
 	const bocadilloRef = useRef<HTMLDivElement>(null);
 	const principalRef = useRef<HTMLButtonElement>(null);
 	// Con las píldoras ya a la vista, el foco inicial es la principal; si no, el bocadillo (y luego la principal).
@@ -97,12 +112,19 @@ function Spotlight({ ancla, visto, recomendado, ocupado = false, error, hablar, 
 
 	// El hueco sigue a la ventana y a la propia evidencia (carga tardía, cambios de alto).
 	useLayoutEffect(() => {
-		const alRedimensionar = () => setMedida(medir(ancla));
+		const alRedimensionar = () => setMedida(medir(ancla, elemento));
 		window.addEventListener("resize", alRedimensionar);
 		const observador = new ResizeObserver(alRedimensionar);
 		document.querySelectorAll(`[data-evidencia-del-tutor="${ancla}"]`).forEach((e) => observador.observe(e));
+		// La fila recomendada y el bloque a la vez: si hace falta, se desplaza la página y se vuelve a medir.
+		const dy = colocacionDe(medir(ancla, elemento))?.desplazar ?? 0;
+		if (dy) {
+			const fila = elemento ? document.querySelector(`[data-elemento-id="${elemento}"]`) : null;
+			desplazarPagina(fila ?? document.body, dy);
+			setMedida(medir(ancla, elemento));
+		}
 		return () => { window.removeEventListener("resize", alRedimensionar); observador.disconnect(); };
-	}, [ancla]);
+	}, [ancla, elemento]);
 
 	// Si se activa el movimiento reducido con el diálogo abierto, la secuencia termina en el acto.
 	useEffect(() => {
@@ -133,7 +155,7 @@ function Spotlight({ ancla, visto, recomendado, ocupado = false, error, hablar, 
 		else botones[Math.max(0, Math.min(botones.length - 1, actual + (e.key === "ArrowRight" ? 1 : -1)))]!.focus();
 	};
 
-	const { ancho, alto, hueco } = medida;
+	const { ancho, alto, hueco, fila } = medida;
 	return (
 		<HostDialog
 			open
@@ -155,6 +177,7 @@ function Spotlight({ ancla, visto, recomendado, ocupado = false, error, hablar, 
 					</mask>
 				</defs>
 				<rect width={ancho} height={alto} className="fill-black/65" mask={`url(#${idMascara})`} />
+				{fila && <rect data-fila x={fila.izquierda - 4} y={fila.arriba - 4} width={fila.derecha - fila.izquierda + 8} height={fila.abajo - fila.arriba + 8} rx={10} fill="none" strokeWidth={3} className="stroke-warning" />}
 				{hueco && <rect data-hueco x={hueco.izquierda - MARGEN_DEL_HUECO} y={hueco.arriba - MARGEN_DEL_HUECO} width={hueco.derecha - hueco.izquierda + 2 * MARGEN_DEL_HUECO} height={hueco.abajo - hueco.arriba + 2 * MARGEN_DEL_HUECO} rx={14} fill="none" strokeWidth={2} className="stroke-warning/70" />}
 			</svg>
 			{/* eslint-disable-next-line @next/next/no-img-element -- render fijo y local, sin optimizador */}

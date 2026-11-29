@@ -1,0 +1,47 @@
+/**
+ * Dónde va el bloque del tutor (personaje, bocadillo y píldoras) respecto a la evidencia, sin tapar nunca la fila del elemento
+ * recomendado. Función pura sobre rectángulos en coordenadas de la ventana.
+ *
+ * Regla: 1) en la zona en penumbra al lado de la evidencia (derecha o izquierda, la que tenga sitio; con las dos, la más ancha);
+ * 2) si no cabe, justo debajo de la fila; 3) si abajo no hay sitio, encima; 4) si tampoco, se desplaza la página para dejar
+ * la fila arriba con el bloque debajo (`desplazar` píxeles de scroll). Si la fila no está entera a la vista, también se desplaza.
+ */
+
+export interface Caja { izquierda: number; arriba: number; derecha: number; abajo: number }
+export interface Colocacion { izquierda: number; arriba: number; desplazar: number }
+
+/** Margen entre la evidencia y su contorno, y entre elementos y bordes. */
+export const MARGEN_DEL_HUECO = 12;
+export const SEPARACION = 16;
+/** Lo que tapa por arriba la banda superior de la página. */
+export const MARGEN_SUPERIOR = 64;
+
+export function colocarTutor({ ancho, alto, hueco, fila, bloque }: {
+	ancho: number; alto: number; hueco: Caja; fila: Caja; bloque: { ancho: number; alto: number };
+}): Colocacion {
+	const visible = fila.arriba >= MARGEN_SUPERIOR && fila.abajo <= alto - SEPARACION;
+	const horizontal = (referencia: number) => Math.max(SEPARACION, Math.min(referencia, ancho - bloque.ancho - SEPARACION));
+	if (visible) {
+		const derecha = ancho - (hueco.derecha + MARGEN_DEL_HUECO) - SEPARACION;
+		const izquierda = hueco.izquierda - MARGEN_DEL_HUECO - SEPARACION;
+		const cabeDerecha = derecha >= bloque.ancho + SEPARACION, cabeIzquierda = izquierda >= bloque.ancho + SEPARACION;
+		if (cabeDerecha || cabeIzquierda) {
+			const aLaDerecha = cabeDerecha && (!cabeIzquierda || derecha >= izquierda);
+			return {
+				izquierda: aLaDerecha ? hueco.derecha + MARGEN_DEL_HUECO + SEPARACION : hueco.izquierda - MARGEN_DEL_HUECO - SEPARACION - bloque.ancho,
+				arriba: Math.max(MARGEN_SUPERIOR, Math.min(fila.arriba, alto - bloque.alto - SEPARACION)),
+				desplazar: 0,
+			};
+		}
+		const debajo = fila.abajo + SEPARACION;
+		if (debajo + bloque.alto <= alto - SEPARACION) return { izquierda: horizontal(hueco.izquierda), arriba: debajo, desplazar: 0 };
+		const encima = fila.arriba - SEPARACION - bloque.alto;
+		if (encima >= MARGEN_SUPERIOR) return { izquierda: horizontal(hueco.izquierda), arriba: encima, desplazar: 0 };
+	}
+	// La fila arriba, a la vista, y el bloque justo debajo.
+	return {
+		izquierda: horizontal(hueco.izquierda),
+		arriba: Math.min(MARGEN_SUPERIOR + (fila.abajo - fila.arriba) + SEPARACION, Math.max(MARGEN_SUPERIOR, alto - bloque.alto - SEPARACION)),
+		desplazar: fila.arriba - MARGEN_SUPERIOR,
+	};
+}
