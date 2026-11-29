@@ -28,7 +28,7 @@ export type HerramientaDePregunta = "quiz" | "probe" | "ask_user_question";
 
 /** El modo de `Pregunta` de cada herramienta: `quiz` comprueba con revelado; `probe` sondea sin revelar nada;
  *  `ask_user_question` pregunta a David, sin respuesta correcta ni veredicto. */
-function modoDe(herramienta: HerramientaDePregunta): "comprobar" | "sondear" | "preguntar" {
+export function modoDe(herramienta: HerramientaDePregunta): "comprobar" | "sondear" | "preguntar" {
 	return herramienta === "probe" ? "sondear" : herramienta === "ask_user_question" ? "preguntar" : "comprobar";
 }
 
@@ -91,13 +91,17 @@ function questionDataDe(herramienta: HerramientaDePregunta, toolCallId: string, 
 	return herramienta === "ask_user_question" ? askQuestionData(toolCallId, rawInput) : quizQuestionData(toolCallId, rawInput);
 }
 
+/** La etiqueta de la línea de `Pregunta`: la del tipo de pregunta, no la del veredicto. */
+export function etiquetaDe(herramienta: HerramientaDePregunta, questionType?: string): string {
+	return herramienta === "probe" ? "Sondeo" : herramienta === "ask_user_question" ? "Pregunta" : questionType === "predict" ? "Predicción" : "Comprobación";
+}
+
 function contenido(herramienta: HerramientaDePregunta, qd: QuestionData) {
 	return {
 		id: "root",
 		component: "Pregunta",
 		modo: modoDe(herramienta),
-		etiqueta:
-			herramienta === "probe" ? "Sondeo" : herramienta === "ask_user_question" ? "Pregunta" : qd.questionType === "predict" ? "Predicción" : "Comprobación",
+		etiqueta: etiquetaDe(herramienta, qd.questionType),
 		enunciado: qd.question,
 		...(qd.context ? { detalles: qd.context } : {}),
 		opciones: qd.options.map((o) => ({

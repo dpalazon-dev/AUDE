@@ -46,6 +46,7 @@ async function montar(base: Partial<PreguntaVistaProps> = {}) {
 	const envios: Envio[] = [];
 	function Anfitrion() {
 		const [seleccion, setSeleccion] = useState<string[]>([]);
+		const [plegada, setPlegada] = useState(base.plegada ?? false);
 		return (
 			<PreguntaVista
 				modo="comprobar"
@@ -57,13 +58,14 @@ async function montar(base: Partial<PreguntaVistaProps> = {}) {
 				seleccion={seleccion}
 				activa
 				enviando={false}
-				plegada={false}
-				abrir={() => {}}
 				descartar={() => {}}
 				fijarSeleccion={setSeleccion}
 				enviar={(o) => envios.push(o)}
 				Md={Markdown}
 				{...base}
+				// Abrir la comprobación la despliega en el sitio, como hace la superficie (el estado del razonamiento no se pierde).
+				plegada={plegada}
+				abrir={() => { base.abrir?.(); setPlegada(false); }}
 			/>
 		);
 	}
@@ -157,5 +159,41 @@ describe("comprobación plegada", () => {
 		const m = await montar({ plegada: true, abrir: () => { abierta++; } });
 		await m.pulsar(m.boton(/Comprobar lo entendido/));
 		assert.equal(abierta, 1);
+	});
+
+	it("lleva también «Razonar R»: escribir mientras se lee no abre la pregunta, y el texto pasa a su razonamiento al abrirla", async () => {
+		let abiertas = 0;
+		const m = await montar({ plegada: true, abrir: () => { abiertas++; } });
+		assert.match(m.boton(/Razonar/)?.textContent ?? "", /Razonar\s*R/);
+		await m.pulsar(m.boton(/Razonar/));
+		assert.equal(abiertas, 0, "razonar no abre la comprobación");
+		assert.equal(m.host.querySelector("[data-estado='plegada']") !== null, true);
+		assert.equal(m.host.querySelector("ol"), null, "la pregunta sigue sin verse");
+		const campo = m.host.querySelector("textarea")!;
+		assert.equal(campo.getAttribute("placeholder"), "Lo que se te ocurra mientras lees.");
+		assert.equal(document.activeElement, campo, "«Razonar» enfoca el campo");
+		await act(async () => {
+			Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")!.set!.call(campo, "pienso que sí");
+			campo.dispatchEvent(new window.Event("input", { bubbles: true }));
+			campo.dispatchEvent(Object.assign(new window.Event("keyup", { bubbles: true }), { key: "s" }));
+		});
+		// Enter en el campo abre la comprobación, sin dejar el foco en el campo (el teclado pasa a la pregunta).
+		await act(async () => {
+			campo.dispatchEvent(Object.assign(new window.Event("keydown", { bubbles: true, cancelable: true }), { key: "Enter", shiftKey: false }));
+		});
+		assert.equal(abiertas, 1);
+		assert.equal(m.host.querySelector("[data-estado='pendiente']") !== null, true, "la pregunta se ve");
+		const ahora = m.host.querySelector("textarea") as HTMLTextAreaElement;
+		assert.equal(ahora.getAttribute("placeholder"), "¿Por qué esta respuesta? Lo que se te ocurra.");
+		assert.notEqual(document.activeElement, ahora, "no roba el foco al abrir");
+		await m.pulsar(m.boton(/Alfa/));
+		await m.pulsar(m.boton(/Comprobar/));
+		await m.pulsar(m.boton(/90/));
+		assert.deepEqual(m.envios, [{ confianza: 90, razonamiento: "pienso que sí" }]);
+	});
+
+	it("una pregunta que no espera respuesta no ofrece «Razonar»", async () => {
+		const m = await montar({ plegada: true, activa: false });
+		assert.equal(m.boton(/Razonar/), undefined);
 	});
 });

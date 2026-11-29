@@ -86,6 +86,9 @@ fallback Esc cancellation.
 
 ## Question dock
 
+The dock now paints only `explain` and `recall` questions (they move to the transcript with `Explicacion`, and this
+section goes with them). `quiz`, `probe` and `ask_user_question` are answered in the transcript (next section).
+
 While a select question is expanded and active:
 
 - **↑/↓** walk answer rows: options first, then **I don't know** (quiz) or
@@ -124,7 +127,15 @@ that is waiting for an answer listens:
   and **Esc** only leaves the field, keeping the text and the picked row.
 - **Esc** outside a field discards the question (same effect as the abort dialog).
 - A teach-phase check arrives as one line, "Comprobar lo entendido" (**Enter** or click
-  opens it; it never folds again). A prediction never folds.
+  opens it; it never folds again). A prediction never folds. The line also carries
+  "Razonar" (**R**): it opens the reasoning field without opening the check, to think while
+  reading; **Enter** in that field opens the check, and what was typed is already the
+  question's reasoning.
+- A pending question whose surface cannot be painted is not left invisible: the transcript
+  shows its statement as plain text with "Descartar".
+- Old conversations: answered `quiz`/`probe`/`ask_user_question` calls saved before A2UI are
+  read as resolved `Pregunta` lines (the saved record is never rewritten); an old unanswered
+  one is shown pending and answered like a new one. Dismissals keep the old card.
 - The keys never act while a text field, an open dialog or menu, an IME composition or an
   Alt/Ctrl/⌘ combination owns the keyboard. Everything also works with the mouse.
 

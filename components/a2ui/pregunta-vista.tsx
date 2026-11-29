@@ -133,7 +133,7 @@ export type AccionDeTeclado =
 
 /** Qué hace una tecla en una pregunta pendiente. Nunca roba teclas a un campo de texto, a un atajo con modificador ni a
  *  un editor de método de entrada, ni actúa mientras la respuesta ya salió (los campos tienen sus propias teclas).
- *  - Plegada: `Enter` la abre.
+ *  - Plegada: `Enter` la abre y `R` abre el razonamiento (sin abrir la pregunta).
  *  - `Esc`: en el paso 2 vuelve al 1; si no, descarta. En el paso 2 también `Backspace` vuelve.
  *  - `R` abre el razonamiento.
  *  - Sin opciones (ask): `Enter` envía.
@@ -143,7 +143,7 @@ export type AccionDeTeclado =
 export function accionDeTecla(e: TeclaDePregunta, v: EstadoDeTeclado): AccionDeTeclado | undefined {
 	if (e.defaultPrevented || e.repeat || e.altKey || e.metaKey || e.ctrlKey || composingQuestionKey(e) || e.escribiendo || v.enviando) return undefined;
 	if (e.key === "Escape") return !v.plegada && v.paso === 2 ? { tipo: "volver" } : { tipo: "descartar" };
-	if (v.plegada) return e.key === "Enter" ? { tipo: "abrir" } : undefined;
+	if (v.plegada) return e.key === "Enter" ? { tipo: "abrir" } : e.key === "r" || e.key === "R" ? { tipo: "razonar" } : undefined;
 	if (e.key === "Backspace") return v.paso === 2 ? { tipo: "volver" } : undefined;
 	if (e.key === "r" || e.key === "R") return { tipo: "razonar" };
 	const ask = v.modo === "preguntar";
@@ -211,41 +211,115 @@ const noEsEnter = (e: React.KeyboardEvent) => e.key !== "Enter" || e.shiftKey ||
 
 // ─── la vista ────────────────────────────────────────────────────────────────
 
+/** El razonamiento de la pregunta: lo mismo plegada que abierta (pensar mientras se lee la enseñanza es razonar la
+ *  respuesta), así que su estado vive por encima de las dos vistas. */
+type Razon = {
+	razonando: boolean;
+	razonamiento: string;
+	/** El campo nace enfocado solo si David lo pidió con «Razonar»; al abrir la comprobación, el teclado es de la pregunta. */
+	enfocar: boolean;
+	pedir: () => void;
+	soltar: () => void;
+	cambiar: (texto: string) => void;
+};
+
 export function PreguntaVista(v: PreguntaVistaProps) {
+	const [razonando, setRazonando] = useState(false);
+	const [razonamiento, cambiar] = useState("");
+	const [enfocar, setEnfocar] = useState(false);
+	const razon: Razon = {
+		razonando,
+		razonamiento,
+		enfocar,
+		pedir: () => { setRazonando(true); setEnfocar(true); },
+		soltar: () => setEnfocar(false),
+		cambiar,
+	};
 	if (v.estado === "resuelta" && v.resultado) return <PreguntaResuelta {...v} resultado={v.resultado} />;
-	if (v.plegada) return <PreguntaPlegada {...v} />;
-	return <PreguntaPendiente {...v} />;
+	if (v.plegada) return <PreguntaPlegada {...v} razon={razon} />;
+	return <PreguntaPendiente {...v} razon={razon} />;
 }
 
-/** Una comprobación de fase teach: una línea con el enlace «Comprobar lo entendido». `Enter` o clic la abren. */
-function PreguntaPlegada(v: PreguntaVistaProps) {
+/** El campo de razonamiento («Razonar `R`»): `Enter` hace lo que haría fuera del campo, `Shift+Enter` es un salto de
+ *  línea y `Esc` saca el foco (o cancela un dictado). */
+function CampoDeRazonamiento({ razon, bloqueada, placeholder, alEnter, alEscape }: { razon: Razon; bloqueada: boolean; placeholder: string; alEnter: () => void; alEscape: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void }) {
+	const ref = useRef<HTMLTextAreaElement>(null);
+	useEffect(() => {
+		if (razon.enfocar) ref.current?.focus();
+	}, [razon.enfocar]);
+	return (
+		<textarea
+			ref={ref}
+			value={razon.razonamiento}
+			disabled={bloqueada}
+			rows={2}
+			maxLength={MAX_TEXTO_PREGUNTA}
+			placeholder={placeholder}
+			aria-label="Razonamiento"
+			onChange={(e) => razon.cambiar(e.target.value)}
+			onBlur={razon.soltar}
+			onKeyDown={(e) => {
+				if (e.key === "Escape") return alEscape(e);
+				if (noEsEnter(e)) return;
+				e.preventDefault();
+				alEnter();
+			}}
+			className={cn("field-sizing-content max-h-48 min-h-16 w-full resize-none rounded-md border border-border/70 bg-transparent px-2 py-1.5 text-sm placeholder:text-muted-foreground/70", FOCO)}
+		/>
+	);
+}
+
+/** Una comprobación de fase teach: una línea con «Comprobar lo entendido» (`Enter` o clic la abren) y «Razonar» (`R`), para
+ *  pensar mientras se lee sin ver la pregunta. Lo escrito pasa al razonamiento de la pregunta al abrirla. */
+function PreguntaPlegada(v: PreguntaVistaProps & { razon: Razon }) {
 	const raiz = useRef<HTMLDivElement>(null);
+	const controller = useOptionalInteractionLayers();
 	useTeclado(raiz, v.activa, () => ({ modo: v.modo, seleccion: [], enviando: false, plegada: true, opciones: [], paso: 1, libre: false, puedeEnviar: false }), (a) => {
 		if (a.tipo === "abrir") v.abrir();
+		else if (a.tipo === "razonar") v.razon.pedir();
 		else if (a.tipo === "descartar") v.descartar?.();
 	});
 	return (
-		<div ref={raiz} data-estado="plegada" className="flex items-baseline gap-1.5 text-sm">
-			<span className="shrink-0 text-muted-foreground">{v.etiqueta} ·</span>
-			<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" onClick={v.abrir}>
-				Comprobar lo entendido {v.activa && <Kbd>Enter</Kbd>}
-			</Button>
+		<div ref={raiz} data-estado="plegada" className="flex flex-col gap-2 text-sm">
+			<div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+				<span className="flex items-baseline gap-1.5">
+					<span className="shrink-0 text-muted-foreground">{v.etiqueta} ·</span>
+					<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" onClick={v.abrir}>
+						Comprobar lo entendido {v.activa && <Kbd>Enter</Kbd>}
+					</Button>
+				</span>
+				{v.activa && (
+					<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" onClick={v.razon.pedir}>
+						Razonar <Kbd>R</Kbd>
+					</Button>
+				)}
+			</div>
+			{v.razon.razonando && (
+				<CampoDeRazonamiento
+					razon={v.razon}
+					bloqueada={!v.activa}
+					placeholder="Lo que se te ocurra mientras lees."
+					alEnter={() => {
+						v.razon.soltar();
+						v.abrir();
+					}}
+					alEscape={(e) => escDeCampo(e, controller)}
+				/>
+			)}
 		</div>
 	);
 }
 
-function PreguntaPendiente(v: PreguntaVistaProps) {
+function PreguntaPendiente(v: PreguntaVistaProps & { razon: Razon }) {
 	const raiz = useRef<HTMLDivElement>(null);
 	const controller = useOptionalInteractionLayers();
 	const ask = v.modo === "preguntar";
 	const libre = ask && v.opciones.length === 0;
 	const conConfianza = !ask;
 	const [paso, setPaso] = useState<1 | 2>(1);
-	const [razonando, setRazonando] = useState(false);
-	const [razonamiento, setRazonamiento] = useState("");
+	const { razonando, razonamiento } = v.razon;
 	const [otraElegida, setOtraElegida] = useState(false);
 	const [otra, setOtra] = useState("");
-	const razonRef = useRef<HTMLTextAreaElement>(null);
 	const otraRef = useRef<HTMLInputElement>(null);
 	const libreRef = useRef<HTMLTextAreaElement>(null);
 
@@ -259,9 +333,6 @@ function PreguntaPendiente(v: PreguntaVistaProps) {
 		// Sin robar el foco a otro campo (el compositor, por ejemplo) ni desplazar el hilo.
 		if (libre && v.activa && !document.activeElement?.closest?.("input, textarea, [contenteditable]")) libreRef.current?.focus({ preventScroll: true });
 	}, [libre, v.activa]);
-	useEffect(() => {
-		if (razonando) razonRef.current?.focus();
-	}, [razonando]);
 
 	const elegir = (value: string) => {
 		const ya = v.seleccion.includes(value);
@@ -306,7 +377,7 @@ function PreguntaPendiente(v: PreguntaVistaProps) {
 			else if (a.tipo === "confianza") enviarConfianza(a.valor);
 			else if (a.tipo === "enviar") enviarAsk();
 			else if (a.tipo === "volver") setPaso(1);
-			else if (a.tipo === "razonar") setRazonando(true);
+			else if (a.tipo === "razonar") v.razon.pedir();
 			else if (a.tipo === "descartar") v.descartar?.();
 		},
 	);
@@ -437,7 +508,7 @@ function PreguntaPendiente(v: PreguntaVistaProps) {
 							No lo sé <Kbd>0</Kbd>
 						</Button>
 					)}
-					<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" disabled={v.enviando} onClick={() => setRazonando(true)}>
+					<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" disabled={v.enviando} onClick={v.razon.pedir}>
 						Razonar <Kbd>R</Kbd>
 					</Button>
 					{congelada ? (
@@ -454,23 +525,15 @@ function PreguntaPendiente(v: PreguntaVistaProps) {
 				</div>
 			)}
 			{razonando && (
-				<textarea
-					ref={razonRef}
-					value={razonamiento}
-					disabled={bloqueada}
-					rows={2}
-					maxLength={MAX_TEXTO_PREGUNTA}
+				<CampoDeRazonamiento
+					razon={v.razon}
+					bloqueada={bloqueada}
 					placeholder="¿Por qué esta respuesta? Lo que se te ocurra."
-					aria-label="Razonamiento"
-					onChange={(e) => setRazonamiento(e.target.value)}
-					onKeyDown={(e) => {
-						if (e.key === "Escape") return escDeCampo(e, controller);
-						if (noEsEnter(e)) return;
-						e.preventDefault();
+					alEnter={() => {
 						enterFuera();
-						if (!ask && v.seleccion.length > 0) e.currentTarget.blur();
+						if (!ask && v.seleccion.length > 0) (document.activeElement as HTMLElement | null)?.blur?.();
 					}}
-					className={cn("field-sizing-content max-h-48 min-h-16 w-full resize-none rounded-md border border-border/70 bg-transparent px-2 py-1.5 text-sm placeholder:text-muted-foreground/70", FOCO)}
+					alEscape={(e) => escDeCampo(e, controller)}
 				/>
 			)}
 		</div>

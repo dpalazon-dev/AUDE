@@ -116,9 +116,10 @@ import {
 	toolQuestionKind,
 	questionNeedsReveal,
 	superficieDeParte,
-	pendienteSeRespondeEnElHilo,
+	esHerramientaDeSuperficie,
 } from "@/src/core";
 import { AnfitrionDeSuperficies } from "@/components/a2ui/anfitrion-de-superficies";
+import { PreguntaRota } from "@/components/a2ui/pregunta-rota";
 import { ReadingThinkingField } from "@/components/reading-thinking";
 import { currentUserThinkingOpen, setAllUserThinkingOpen } from "@/components/thinking-block";
 
@@ -622,22 +623,17 @@ export function Chat({
 	// A pending question can never precede its phase's seam in the transcript (the teacher's turn
 	// ends at the question call), so the session's current phase IS the
 	// question's phase.
-	// A pending question that paints as an A2UI surface owns its own reveal-free flow (the reading-thinking
-	// field and the fold return with the later Pregunta tickets).
-	// Mientras exista el dock, una pendiente cuya superficie no valida o cuyo renderer falla vuelve al dock de siempre:
-	// sin él la pregunta quedaría invisible e irrespondible.
-	const [superficiesRotas, setSuperficiesRotas] = useState<ReadonlySet<string>>(() => new Set());
-	const marcarSuperficieRota = useCallback(
-		(id: string) => setSuperficiesRotas((prev) => (prev.has(id) ? prev : new Set(prev).add(id))),
-		[],
-	);
-	const pendingIsSurface = pendienteSeRespondeEnElHilo(pending, superficiesRotas);
+	// Las preguntas de `quiz`, `probe` y `ask_user_question` se responden en el hilo, como superficie A2UI (con su propio
+	// plegado y su razonamiento): el dock solo queda para `explain` y `recall`, hasta que pasen a `Explicacion`. Una
+	// superficie que no valida o no se pinta cae a un respaldo mínimo en el hilo (`PreguntaRota`).
+	const pendingIsSurface = pending !== null && esHerramientaDeSuperficie(pending.tool);
 	const requiresReveal = pending !== null && !pendingIsSurface && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages));
 
 	/* The READING-THINKING channel (owner 2026-10-03): a draft field for
 	 * thinking while reading the teaching prose, mounted while a check waits
 	 * behind its reveal, riding the check answer (or its dismissal) as the
-	 * separate `readingThinking` field. Reset per pending question. */
+	 * separate `readingThinking` field. Reset per pending question. Solo lo usan
+	 * `explain` y `recall` (en `quiz` el razonamiento es el de `Pregunta`); se va con ellos. */
 	const [readingThinkingSeed, setReadingThinkingSeed] = useState({ questionId: null as string | null, value: "", revision: 0 });
 	const readingThinkingRef = useRef("");
 
@@ -1925,6 +1921,8 @@ ${m.texto}` : m.texto);
 														// the call's arguments, the answered one rides the result's
 														// details; the last version wins.
 														const surface = superficieDeParte(part as never);
+														const esPendiente = part.state === "input-available" && pending !== null && pending.toolCallId === part.toolCallId && esHerramientaDeSuperficie(pending.tool);
+														const respaldo = esPendiente ? <PreguntaRota input={part.input} onDescartar={() => setAbortAsk("question")} /> : null;
 														if (surface) return (
 															<AnfitrionDeSuperficies
 																key={pi}
@@ -1932,14 +1930,15 @@ ${m.texto}` : m.texto);
 																surfaceId={part.toolCallId as string}
 																activa={pending?.toolCallId === part.toolCallId}
 																onAction={(action) => send({ type: "a2ui-action", action })}
-																fallback={part.state === "output-available" ? <AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} /> : null}
-																onFallo={part.state === "input-available" ? () => marcarSuperficieRota(part.toolCallId as string) : undefined}
+																fallback={part.state === "output-available" ? <AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} /> : respaldo}
 																plegable={part.state === "input-available" && pending !== null && pending.toolCallId === part.toolCallId && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages))}
 																onDescartar={() => setAbortAsk("question")}
 															/>
 														);
-														// Pending/streaming questions live in the dock, not the
-														// transcript; answered ones render as graded records.
+														// Una pendiente sin superficie (no valida) no queda invisible: respaldo mínimo.
+														if (respaldo) return <Fragment key={pi}>{respaldo}</Fragment>;
+														// Las pendientes de explain/recall viven en el dock; las respondidas
+														// sin superficie (descartes, explain/recall) salen como tarjeta.
 														if (part.state === "output-available") {
 															return (
 																<AnsweredCard key={pi} answer={part.output as QuestionAnswerData} input={part.input} />

@@ -19,7 +19,7 @@ function EsqueletoDeSuperficie() {
  *  pinta `fallback` (la tarjeta de siempre) en lugar de lanzar. */
 export function AnfitrionDeSuperficies(props: SuperficieProps) {
 	return (
-		<LimiteDeSuperficie fallback={props.fallback ?? null} onFallo={props.onFallo}>
+		<LimiteDeSuperficie fallback={props.fallback ?? null}>
 			<Superficie {...props} />
 		</LimiteDeSuperficie>
 	);

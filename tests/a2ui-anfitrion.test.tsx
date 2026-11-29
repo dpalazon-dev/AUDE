@@ -1,7 +1,7 @@
 /**
- * El anfitrión de superficies: el esqueleto de carga, el límite de error, el aviso de que una superficie no se pudo
- * pintar y qué pregunta pendiente se responde en el hilo (y cuál vuelve al dock de siempre). `<A2uiSurface>` no se
- * renderiza en servidor, así que el límite y el aviso se montan sobre linkedom, como otros tests de DOM.
+ * El anfitrión de superficies: el esqueleto de carga, el límite de error, la alternativa de una superficie que no
+ * se pudo pintar, el respaldo mínimo de una pendiente rota y qué herramientas pintan su pregunta en el hilo.
+ * `<A2uiSurface>` no se renderiza en servidor, así que el límite se monta sobre linkedom, como otros tests de DOM.
  */
 
 import React, { act } from "react";
@@ -16,8 +16,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AnfitrionDeSuperficies } from "../components/a2ui/anfitrion-de-superficies.tsx";
 import { LimiteDeSuperficie } from "../components/a2ui/limite-de-superficie.tsx";
 import Superficie from "../components/a2ui/superficie.tsx";
-import { pendienteSeRespondeEnElHilo } from "../src/core/a2ui/propietarios.ts";
+import { esHerramientaDeSuperficie } from "../src/core/a2ui/propietarios.ts";
 import { preguntaPendiente } from "../src/core/a2ui/pregunta.ts";
+import { PreguntaRota } from "../components/a2ui/pregunta-rota.tsx";
 import type { A2uiCreateSurface } from "../src/core/a2ui/protocolo.ts";
 
 const { window, document } = parseHTML("<html><body></body></html>");
@@ -69,64 +70,61 @@ describe("esqueleto de carga", () => {
 });
 
 describe("límite de error de la superficie", () => {
-	it("un renderer que lanza cae a la alternativa y avisa una vez", async () => {
-		let avisos = 0;
+	it("un renderer que lanza cae a la alternativa", async () => {
 		const host = await sinRuidoDeConsola(() =>
 			montar(
-				<LimiteDeSuperficie fallback={<p id="alternativa">alternativa</p>} onFallo={() => { avisos++; }}>
+				<LimiteDeSuperficie fallback={<p id="alternativa">alternativa</p>}>
 					<Rota />
 				</LimiteDeSuperficie>,
 			),
 		);
 		assert.match(host.innerHTML, /alternativa/);
-		assert.equal(avisos, 1);
 	});
 
-	it("sin fallo, pinta a sus hijos y no avisa", async () => {
-		let avisos = 0;
+	it("sin fallo, pinta a sus hijos", async () => {
 		const host = await montar(
-			<LimiteDeSuperficie fallback={<p>alternativa</p>} onFallo={() => { avisos++; }}>
+			<LimiteDeSuperficie fallback={<p>alternativa</p>}>
 				<p>contenido</p>
 			</LimiteDeSuperficie>,
 		);
 		assert.match(host.innerHTML, /contenido/);
-		assert.equal(avisos, 0);
 	});
 });
 
 describe("una superficie que no valida", () => {
-	it("pinta la alternativa y avisa, para que quien la aloja ofrezca otra vía", async () => {
+	it("pinta la alternativa", async () => {
 		const corrupta: A2uiCreateSurface = {
 			version: "1.0",
 			createSurface: { surfaceId: "call-1", catalogId: "harnessacademico.app:nucleo/v1", components: [{ id: "root", component: "Pregunta" }] },
 		};
-		let avisos = 0;
 		const host = await sinRuidoDeConsola(() =>
-			montar(<Superficie mensaje={corrupta} surfaceId="call-1" activa onAction={async () => true} fallback={<p>alternativa</p>} onFallo={() => { avisos++; }} />),
+			montar(<Superficie mensaje={corrupta} surfaceId="call-1" activa onAction={async () => true} fallback={<p>alternativa</p>} />),
 		);
 		assert.match(host.innerHTML, /alternativa/);
-		assert.equal(avisos, 1);
 	});
 });
 
-describe("qué pregunta pendiente se responde en el hilo", () => {
-	const pending = (tool: string, input: unknown = QUIZ) => ({ tool, toolCallId: "call-1", input });
-
-	it("una pintable se responde en el hilo", () => {
-		assert.equal(pendienteSeRespondeEnElHilo(pending("quiz"), new Set()), true);
-		assert.equal(pendienteSeRespondeEnElHilo(pending("probe", { ...QUIZ, type: undefined, nodeId: undefined }), new Set()), true);
-		assert.equal(pendienteSeRespondeEnElHilo(pending("ask_user_question", { question: "¿?", options: [{ label: "a" }, { label: "b" }] }), new Set()), true);
-		assert.equal(pendienteSeRespondeEnElHilo(pending("ask_user_question", { question: "¿Algo más?" }), new Set()), true, "texto libre");
+describe("respaldo de una pendiente que no se puede pintar", () => {
+	it("el enunciado en texto plano y la opción de descartar", async () => {
+		let descartes = 0;
+		const host = await montar(<PreguntaRota input={{ question: "¿Qué es **x**?", options: [] }} onDescartar={() => { descartes++; }} />);
+		assert.match(host.textContent ?? "", /¿Qué es \*\*x\*\*\?/, "texto plano, sin Markdown");
+		const boton = host.querySelector("button") as unknown as HTMLElement;
+		assert.match(boton.textContent ?? "", /Descartar/);
+		await act(async () => { boton.click(); });
+		assert.equal(descartes, 1);
 	});
 
-	it("sin pendiente, sin dueña o con una llamada que no se puede pintar, no", () => {
-		assert.equal(pendienteSeRespondeEnElHilo(null, new Set()), false);
-		assert.equal(pendienteSeRespondeEnElHilo(pending("recall", { question: "¿?", correctAnswer: "x" }), new Set()), false);
-		assert.equal(pendienteSeRespondeEnElHilo(pending("quiz", { question: "sin opciones" }), new Set()), false);
+	it("sin enunciado legible dice que no se puede mostrar, y sigue pudiéndose descartar", async () => {
+		const host = await montar(<PreguntaRota input={null} onDescartar={() => {}} />);
+		assert.match(host.textContent ?? "", /no se puede mostrar/);
+		assert.ok(host.querySelector("button"));
 	});
+});
 
-	it("una cuya superficie ya falló vuelve al dock de siempre", () => {
-		assert.equal(pendienteSeRespondeEnElHilo(pending("quiz"), new Set(["call-1"])), false);
-		assert.equal(pendienteSeRespondeEnElHilo(pending("quiz"), new Set(["otra"])), true);
+describe("qué herramientas pintan su pregunta en el hilo", () => {
+	it("quiz, probe y ask_user_question sí; explain y recall (todavía en el dock) y las demás no", () => {
+		for (const tool of ["quiz", "probe", "ask_user_question"]) assert.equal(esHerramientaDeSuperficie(tool), true, tool);
+		for (const tool of ["explain", "recall", "problem", "toString"]) assert.equal(esHerramientaDeSuperficie(tool), false, tool);
 	});
 });

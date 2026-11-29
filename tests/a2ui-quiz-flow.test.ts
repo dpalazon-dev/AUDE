@@ -355,7 +355,7 @@ describe("quiz como superficie A2UI", () => {
 		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages), null);
 	});
 
-	it("un answer nativo sobre un quiz sigue funcionando y no lleva superficie (se pinta con la tarjeta de siempre)", async () => {
+	it("un answer nativo sobre un quiz sigue funcionando; sin superficie guardada, se lee por el adaptador de las antiguas", async () => {
 		const { engine } = scripted(QUIZ_INPUT);
 		const chat = newChat("a2ui: answer nativo");
 		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
@@ -363,7 +363,10 @@ describe("quiz como superficie A2UI", () => {
 		await drainTurn(post(chat.id, { type: "answer", toolCallId: "call-1", answer }), engine);
 		const part = viewPartOf(chat.id)!;
 		assert.equal(part.state, "output-available");
-		assert.equal(superficieDeParte(part), undefined);
+		assert.equal(surfaceOfDetails(part.output), undefined, "no se escribe ninguna superficie");
+		const leida = superficieDeParte(part)!.createSurface.components[0] as Record<string, any>;
+		assert.equal(leida.estado, "resuelta");
+		assert.equal(leida.resultado.correcta, true);
 		assert.equal((part.output as { correct?: boolean }).correct, true);
 	});
 
