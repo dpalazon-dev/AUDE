@@ -340,6 +340,38 @@ describe("las píldoras", () => {
 		assert.deepEqual(operaciones(), [], "no pasa por ninguna operación de decisión: el contexto marca la aceptada");
 	});
 
+	describe("con una Propuesta", () => {
+		const LINEAS = ["Añadir la tarea «Repasar Vectores» en la posición 3", "Mover el tema «Matrices» a la posición 1"];
+		it("el bocadillo muestra las líneas legibles, la principal es Aplicar (aplicar-propuesta, la misma función que «Por decidir») y Hablarlo pasa a secundaria", async () => {
+			superficie = { ...DATOS, propuesta: { id: "c1", lineas: LINEAS } };
+			await montar();
+			await tecla(bocadillo(), "x");
+			assert.deepEqual(Array.from(document.querySelectorAll("[data-mensaje=propuesta] li")).map((li) => li.textContent), LINEAS);
+			assert.equal(activo(), pildora("Aplicar"), "el foco, en la principal");
+			assert.ok(pildora("Hablarlo") && pildora("Descartar") && pildora("Más tarde"));
+			const descripcion = document.getElementById(dialogo().getAttribute("aria-describedby")!)!;
+			assert.match(descripcion.textContent!, /Cambio propuesto en el plan: Añadir la tarea «Repasar Vectores» en la posición 3\. Mover el tema/);
+			await clic(pildora("Aplicar"));
+			assert.deepEqual(operaciones().map((o) => [o.operation, o.input]), [["aplicar-propuesta", { id: "c1" }]]);
+		});
+
+		it("Descartar sigue llamando a descartar-recomendacion, que rechaza la Propuesta en el servidor", async () => {
+			superficie = { ...DATOS, propuesta: { id: "c1", lineas: LINEAS } };
+			await montar();
+			await tecla(bocadillo(), "x");
+			await clic(pildora("Descartar"));
+			assert.deepEqual(operaciones().map((o) => [o.operation, o.input]), [["descartar-recomendacion", { id: "r1" }]]);
+		});
+
+		it("sin Propuesta no hay Aplicar ni líneas: la principal sigue siendo Hablarlo", async () => {
+			await montar();
+			await tecla(bocadillo(), "x");
+			assert.equal(pildora("Aplicar"), undefined);
+			assert.equal(document.querySelector("[data-mensaje=propuesta]"), null);
+			assert.equal(activo(), pildora("Hablarlo"));
+		});
+	});
+
 	it("un fallo se dice en el bocadillo y deja volver a decidir", async () => {
 		responder = () => ({ status: 500, body: { error: "Estudio no responde." } });
 		await montar();

@@ -6,7 +6,7 @@
  * decisión de cierre 5). `surfaceId` = `RecomendacionDelTutor:<id del registro>`.
  *
  * - VIGENTE: el contenido, `ocupado`/`error` en el modelo de datos y las tres funciones locales (sin turno): «Hablarlo»,
- *   «Más tarde» y «Descartar».
+ *   «Más tarde» y «Descartar»; si trae una Propuesta, también «Aplicar» (`aplicarCambio`, la misma función que «Por decidir»).
  * - CERRADA (aceptada, descartada o caducada): solo el contenido y el estado; la vista no pinta nada.
  */
 
@@ -20,6 +20,8 @@ export interface DatosDeRecomendacionDelTutor {
 	ancla: string;
 	/** Los ids de las filas destacadas, o vacío. */
 	elementos: string[];
+	/** El cambio de plan que trae, pendiente y todavía sin decidir: su id (el del registro `PlanProposal`) y las líneas legibles de «Por decidir». */
+	propuesta?: { id: string; lineas: string[] };
 	titulo: string;
 	visto: string;
 	recomendado: string;
@@ -28,7 +30,7 @@ export interface DatosDeRecomendacionDelTutor {
 const funcion = (nombre: string, args: Record<string, unknown>) => ({ functionCall: { "@call": nombre, args } });
 
 export function recomendacionDelTutor(d: DatosDeRecomendacionDelTutor): A2uiCreateSurface {
-	const contenido = { id: "root", component: "RecomendacionDelTutor", estado: d.estado, ancla: d.ancla, elementos: d.elementos, titulo: d.titulo, visto: d.visto, recomendado: d.recomendado };
+	const contenido = { id: "root", component: "RecomendacionDelTutor", estado: d.estado, ancla: d.ancla, elementos: d.elementos, titulo: d.titulo, visto: d.visto, recomendado: d.recomendado, ...(d.propuesta ? { propuesta: d.propuesta.lineas } : {}) };
 	const vigente = d.estado === "vigente";
 	return {
 		version: "1.0",
@@ -44,6 +46,7 @@ export function recomendacionDelTutor(d: DatosDeRecomendacionDelTutor): A2uiCrea
 							hablar: funcion("hablarRecomendacion", { id: d.id, titulo: d.titulo }),
 							masTarde: funcion("aplazarRecomendacion", { id: d.id }),
 							descartar: funcion("descartarRecomendacion", { id: d.id }),
+							...(d.propuesta ? { aplicar: funcion("aplicarCambio", { id: d.propuesta.id }) } : {}),
 						}
 					: contenido,
 			],

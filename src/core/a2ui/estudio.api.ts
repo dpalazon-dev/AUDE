@@ -131,8 +131,11 @@ export const RecomendacionDelTutorApi = {
 		/** Lo visto, con la evidencia entre «», y lo recomendado. */
 		visto: z.string(),
 		recomendado: z.string(),
+		/** Las líneas legibles del cambio de plan que trae (las de «Por decidir»), si lo trae. */
+		propuesta: z.array(z.string()).optional(),
 		...INTERACCION,
 		hablar: CommonSchemas.Action.optional(),
+		aplicar: CommonSchemas.Action.optional(),
 		masTarde: CommonSchemas.Action.optional(),
 		descartar: CommonSchemas.Action.optional(),
 	}),

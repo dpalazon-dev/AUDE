@@ -2,7 +2,7 @@ import type { PasoDeUnidad } from '../armazon.ts';
 import type { Aprendizaje } from '../entorno.ts';
 import type { AreaFilter } from '../study/areas.ts';
 import type { FailureType, PracticeAttempt } from '../practice/types.ts';
-import type { StudyPlan, StudyUnit, TipoElemento } from '../study/types.ts';
+import type { PlanProposal, StudyPlan, StudyUnit, TipoElemento } from '../study/types.ts';
 import { localDate } from '../assessment/calendar.ts';
 import type { RecomendacionTutor } from './registro.ts';
 
@@ -66,6 +66,8 @@ export interface ResumenDeEstado {
   pasos: () => PasoDeUnidad[];
   /** Todas las que hizo el tutor, con su destino. */
   recomendaciones: RecomendacionTutor[];
+  /** Los cambios del tutor que esperan a David en «Por decidir»: los pendientes que no son la Propuesta de una recomendación vigente. */
+  cambiosPendientes: { id: string; planId: string }[];
 }
 
 export interface FuentesDeEstado {
@@ -77,6 +79,8 @@ export interface FuentesDeEstado {
   intentos: (unitId: string) => PracticeAttempt[];
   pasos: (filter: AreaFilter) => PasoDeUnidad[];
   recomendaciones: () => RecomendacionTutor[];
+  /** Todos los cambios de plan guardados. */
+  cambios: () => PlanProposal[];
   sesiones: () => ReturnType<Aprendizaje['listSessions']>;
   now: () => string;
   /** La zona horaria del día local. */
@@ -116,5 +120,8 @@ export function leerEstado(fuentes: FuentesDeEstado, filter: AreaFilter): Resume
     }),
     pasos: () => fuentes.pasos(filter),
     recomendaciones,
+    cambiosPendientes: fuentes.cambios()
+      .filter(c => c.status === 'pendiente' && c.author === 'tutor' && !recomendaciones.some(r => r.estado === 'vigente' && r.propuestaId === c.id))
+      .map(c => ({ id: c.id, planId: c.planId })),
   };
 }

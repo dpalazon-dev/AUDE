@@ -45,12 +45,19 @@ async function fixture(t: TestContext) {
       },
       listSessions: () => [...chats.values()].map(c => ({ id: c.id, title: c.title, createdAt: c.updatedAt, updatedAt: c.updatedAt, kind: 'teach', messageCount: c.messages, busy: ocupados.has(c.id) })),
     },
-    inference: { async catalog() { modelo++; return { slots: {} }; }, async complete() { modelo++; throw new Error('sin modelo en estas pruebas'); } },
+    // Consultar el catálogo no es usar un modelo: «Preparar un hito» lo mira para saber si puede pedir su Propuesta.
+    inference: { async catalog() { return { slots: {} }; }, async complete() { modelo++; throw new Error('sin modelo en estas pruebas'); } },
   } as unknown as Parameters<typeof crearEstudio>[0]);
   const store = openStudyStore(path.join(dataDirectory, 'study'));
   t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
   const call = async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
-  const vigente = () => call<Recomendacion | null>('recomendacion');
+  // «Preparar un hito» consulta si hay modelo económico antes de hacerse vigente (ticket 22): sin él, lo averigua en un instante y sigue sin Propuesta.
+  const vigente = async () => {
+    const r = await call<Recomendacion | null>('recomendacion');
+    if (r) return r;
+    for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve));
+    return call<Recomendacion | null>('recomendacion');
+  };
   const avanzar = (ms: number) => t.mock.timers.tick(ms);
   /** Lo que hace el núcleo al abrir «Hablarlo»: crea la conversación con su mensaje de contexto y pide el contexto. */
   const hablarlo = async (chatId: string, recomendacionId: string) => {

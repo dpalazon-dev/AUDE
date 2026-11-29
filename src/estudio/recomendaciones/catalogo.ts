@@ -135,6 +135,8 @@ function prepararHito(estado: ResumenDeEstado): Candidata[] {
   let repetidos: Set<string> | undefined;
   const repetidosDe = () => repetidos ??= (pasos => new Set([...(pasos[0] ? [pasos[0].unitId] : []), ...pasos.filter(p => p.tipo === 'repasar').map(p => p.unitId)]))(estado.pasos());
   return estado.planes.flatMap(plan => {
+    // Sin apilar: si el plan ya tiene un cambio del tutor esperando a David, esa decisión ya está en «Por decidir».
+    if (estado.cambiosPendientes.some(c => c.planId === plan.id)) return [];
     const preparable = hitoPreparable(plan, estado, repetidosDe);
     if (!preparable) return [];
     const { hito, dias, debiles } = preparable;

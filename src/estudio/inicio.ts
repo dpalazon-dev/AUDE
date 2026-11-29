@@ -7,6 +7,7 @@ import type { TaskKind } from './practice/types.ts';
 import type { ConversationView } from './sessions/types.ts';
 import type { AreaFilter } from './study/areas.ts';
 import type { PlanProposal, StudyPlan } from './study/types.ts';
+import type { RecomendacionTutor } from './recomendaciones/registro.ts';
 import { describirOp } from './study/proposals.ts';
 
 /** Lo que el inicio del armazón lee de Estudio (spec, historias 15 y 17 a 22; ADR 0004): el paso propuesto principal
@@ -72,6 +73,8 @@ export interface FuentesPorDecidir {
   estado: (filter: AreaFilter) => StudyState;
   borradores: () => KbDraft[];
   caducidad: (proposal: PlanProposal) => string | null;
+  /** Las recomendaciones del tutor: la Propuesta de una vigente no se lista aquí, la decide su recomendación. */
+  recomendaciones: () => RecomendacionTutor[];
 }
 
 export interface FuentesInicio {
@@ -127,10 +130,11 @@ export function leerPorDecidir(f: FuentesPorDecidir, filter: AreaFilter): PorDec
   const estado = f.estado(filter);
   const planes = new Map<string, StudyPlan>(estado.plans.map(p => [p.id, p]));
   const porFecha = <T extends { createdAt: string }>(a: T, b: T) => a.createdAt.localeCompare(b.createdAt);
+  const deUnaRecomendacion = new Set(f.recomendaciones().filter(r => r.estado === 'vigente' && r.propuestaId !== null).map(r => r.propuestaId));
   return {
     planes: estado.plans.filter(p => p.estado === 'propuesto').sort(porFecha)
       .map(p => ({ id: p.id, revision: p.revision, objetivo: p.goal, elementos: p.elementos.length })),
-    cambios: estado.proposals.filter(p => p.status === 'pendiente' && p.author === 'tutor').sort(porFecha).flatMap((p: PlanProposal) => {
+    cambios: estado.proposals.filter(p => p.status === 'pendiente' && p.author === 'tutor' && !deUnaRecomendacion.has(p.id)).sort(porFecha).flatMap((p: PlanProposal) => {
       const plan = planes.get(p.planId);
       if (!plan || plan.estado === 'archivado') return [];
       return [{ id: p.id, planId: plan.id, objetivo: plan.goal, descripcion: p.ops.map(op => describirOp(op, plan.elementos)), motivo: p.rationale, caducado: f.caducidad(p) }];
