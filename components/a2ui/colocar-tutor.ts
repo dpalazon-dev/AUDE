@@ -16,13 +16,15 @@ export const SEPARACION = 16;
 /** Lo que tapa por arriba la banda superior de la página. */
 export const MARGEN_SUPERIOR = 64;
 
-export function colocarTutor({ ancho, alto, hueco, fila, filas = [fila], bloque }: {
+export function colocarTutor({ ancho, alto, hueco, fila, filas = [fila], bloque, restante = Infinity }: {
 	ancho: number; alto: number; hueco: Caja;
 	/** La unión de las filas destacadas (lo que decide si están a la vista). */
 	fila: Caja;
 	/** Cada fila destacada por separado: el bloque no solapa ninguna. La última es la principal (el hito). */
 	filas?: Caja[];
 	bloque: { ancho: number; alto: number };
+	/** Cuánto puede desplazarse aún la página hacia abajo (la que está en su final no llega a dejar el hito arriba). */
+	restante?: number;
 }): Colocacion {
 	const visible = fila.arriba >= MARGEN_SUPERIOR && fila.abajo <= alto - SEPARACION;
 	const horizontal = (referencia: number) => Math.max(SEPARACION, Math.min(referencia, ancho - bloque.ancho - SEPARACION));
@@ -59,10 +61,13 @@ export function colocarTutor({ ancho, alto, hueco, fila, filas = [fila], bloque 
 	const sitio = alto - MARGEN_SUPERIOR - 2 * SEPARACION - bloque.alto;
 	const grupo = filas.filter(f => f.arriba >= principal.abajo - sitio && f.abajo <= principal.abajo);
 	const cima = grupo.length > 0 && principal.abajo - principal.arriba <= sitio ? Math.min(...grupo.map(f => f.arriba)) : principal.arriba;
+	// Lo que de verdad se desplazará: la página no pasa de su final, y el bloque se cuenta desde donde queda el hito entonces.
+	const deseado = cima - MARGEN_SUPERIOR;
+	const desplazar = deseado > 0 ? Math.min(deseado, Math.max(0, restante)) : deseado;
 	return {
 		izquierda: horizontal(hueco.izquierda),
 		// Regla dura: la fila del hito nunca queda tapada. El bloque va justo debajo de lo que quedó arriba, aunque sobresalga por abajo o tape filas débiles.
-		arriba: MARGEN_SUPERIOR + (principal.abajo - cima) + SEPARACION,
-		desplazar: cima - MARGEN_SUPERIOR,
+		arriba: principal.abajo - desplazar + SEPARACION,
+		desplazar,
 	};
 }

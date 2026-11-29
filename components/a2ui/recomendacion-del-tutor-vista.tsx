@@ -56,7 +56,7 @@ function conEvidencia(texto: string) {
 
 /** `hueco` es la evidencia recortada a la ventana (lo que se dibuja); `bruto`, su caja real, que puede estar por debajo o por encima de la ventana. */
 /** `filas` son las cajas de las filas destacadas y `fila`, su unión (lo que el bloque no debe tapar). */
-interface Medida { ancho: number; alto: number; hueco: Caja | null; bruto: Caja | null; filas: Caja[]; fila: Caja | null }
+interface Medida { ancho: number; alto: number; hueco: Caja | null; bruto: Caja | null; filas: Caja[]; fila: Caja | null; restante: number }
 
 const aCaja = (c: DOMRect): Caja => ({ izquierda: c.left, arriba: c.top, derecha: c.right, abajo: c.bottom });
 
@@ -68,7 +68,7 @@ function medir(evidencia: string, elementos: string[]): Medida {
 	const ancho = window.innerWidth, alto = window.innerHeight;
 	const cajas = Array.from(document.querySelectorAll<HTMLElement>(evidencia))
 		.map((e) => e.getBoundingClientRect()).filter((c) => c.width > 0 && c.height > 0);
-	if (cajas.length === 0) return { ancho, alto, hueco: null, bruto: null, filas: [], fila: null };
+	if (cajas.length === 0) return { ancho, alto, hueco: null, bruto: null, filas: [], fila: null, restante: 0 };
 	const hueco = {
 		izquierda: Math.max(0, Math.min(...cajas.map((c) => c.left))), arriba: Math.max(0, Math.min(...cajas.map((c) => c.top))),
 		derecha: Math.min(ancho, Math.max(...cajas.map((c) => c.right))), abajo: Math.min(alto, Math.max(...cajas.map((c) => c.bottom))),
@@ -85,7 +85,7 @@ function medir(evidencia: string, elementos: string[]): Medida {
 		izquierda: Math.min(...filas.map((c) => c.izquierda)), arriba: Math.min(...filas.map((c) => c.arriba)),
 		derecha: Math.max(...filas.map((c) => c.derecha)), abajo: Math.max(...filas.map((c) => c.abajo)),
 	};
-	return { ancho, alto, hueco, bruto, filas, fila };
+	return { ancho, alto, hueco, bruto, filas, fila, restante: desplazamientoRestante(document.querySelector(evidencia) ?? document.body) };
 }
 
 /** Lo que ocupa el bloque del tutor, estimado con las mismas medidas relativas a la ventana que lo dibujan. */
@@ -96,7 +96,16 @@ function tamanoDelBloque({ ancho, alto }: Medida) {
 
 // Sin fila recomendada, la evidencia entera hace de fila: si no está a la vista, se desplaza la página hasta traer su principio arriba.
 /** Con el tamaño medido del bloque cuando ya lo hay; la estimación solo vale para la primera posición. */
-const colocacionDe = (m: Medida, medido: { ancho: number; alto: number } | null) => m.bruto ? colocarTutor({ ancho: m.ancho, alto: m.alto, hueco: m.bruto, fila: m.fila ?? m.bruto, filas: m.filas.length > 0 ? m.filas : undefined, bloque: medido ?? tamanoDelBloque(m) }) : null;
+const colocacionDe = (m: Medida, medido: { ancho: number; alto: number } | null) => m.bruto ? colocarTutor({ ancho: m.ancho, alto: m.alto, hueco: m.bruto, fila: m.fila ?? m.bruto, filas: m.filas.length > 0 ? m.filas : undefined, bloque: medido ?? tamanoDelBloque(m), restante: m.restante }) : null;
+
+/** Cuánto puede bajar aún la página (su contenedor con scroll, o la ventana): la que está en su final no llega a dejar el hito arriba. */
+function desplazamientoRestante(desde: Element): number {
+	for (let n = desde.parentElement; n; n = n.parentElement) {
+		const o = getComputedStyle(n).overflowY;
+		if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return Math.max(0, n.scrollHeight - n.clientHeight - n.scrollTop);
+	}
+	return Math.max(0, document.documentElement.scrollHeight - window.innerHeight - window.scrollY);
+}
 
 /** Desplaza la página (su contenedor con scroll, o la ventana) `dy` píxeles. */
 function desplazarPagina(desde: Element, dy: number) {
