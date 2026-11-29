@@ -130,7 +130,49 @@ const BURBUJA = "rounded-2xl rounded-bl-sm border border-border bg-popover px-3.
 const ENTRADA = "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-200";
 
 export function RecomendacionDelTutorVista(p: RecomendacionDelTutorVistaProps) {
-	return p.estado === "vigente" ? <Spotlight {...p} /> : null;
+	const { enMargen } = useContextoDelTutor();
+	if (p.estado !== "vigente") return null;
+	return enMargen ? <EnElMargen {...p} /> : <Spotlight {...p} />;
+}
+
+/**
+ * En el margen de un cuaderno (decisión 09.5 y 12.6): el mismo contenido y las mismas píldoras que el spotlight, como una tarjeta
+ * más del margen. Sin penumbra, personaje ni secuencia (aparece entera), sin diálogo ni foco propio: el foco no se mueve y se
+ * llega a ella con la navegación de teclado de los controles del margen (`data-recorrido`). El anuncio es uno solo y educado:
+ * una región `polite` que dice «El tutor tiene una recomendación» una vez montada la tarjeta; el resto se lee al llegar a ella.
+ */
+function EnElMargen({ visto, recomendado, propuesta = [], propuestaDe = "plan", ocupado = false, error, aplicar, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
+	const { ver } = useContextoDelTutor();
+	// El anuncio llega después de montar: una región viva solo anuncia lo que cambia.
+	const [anuncio, setAnuncio] = useState("");
+	useEffect(() => { setAnuncio("El tutor tiene una recomendación"); }, []);
+	const mensaje = "rounded-2xl rounded-bl-sm border border-border bg-popover px-3 py-1.5 text-popover-foreground";
+	return (
+		<section data-recomendacion-del-tutor-margen aria-label="Recomendación del tutor" className="flex flex-col items-start gap-1.5">
+			<p role="status" aria-live="polite" data-anuncio className="sr-only">{anuncio}</p>
+			<div className="flex items-center gap-1.5 font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">
+				{/* eslint-disable-next-line @next/next/no-img-element -- render fijo y local, sin optimizador */}
+				<img src="/tutor/profesor-cara.png" alt="" aria-hidden="true" draggable={false} className="size-5 rounded-full" />
+				<span>Tutor</span><span aria-hidden="true">·</span><span>Recomendación</span>
+			</div>
+			<p data-mensaje="visto" className={mensaje}>{conEvidencia(visto)}</p>
+			<p data-mensaje="recomendado" className={mensaje}>{recomendado}</p>
+			{propuesta.length > 0 && (
+				<div data-mensaje="propuesta" className={`${mensaje} text-xs`}>
+					<p className="font-medium text-muted-foreground">{ENCABEZADO_DE_LA_PROPUESTA[propuestaDe]}</p>
+					<ul className="mt-1 list-disc space-y-0.5 pl-4">{propuesta.map((linea, i) => <li key={i}>{linea}</li>)}</ul>
+				</div>
+			)}
+			{error && <p role="alert" className={`${mensaje} text-xs text-destructive`}>{error}</p>}
+			<div role="group" aria-label="Qué hacer con la recomendación" className="mt-0.5 flex flex-wrap items-center gap-1">
+				{aplicar && <Button size="xs" className="rounded-full" data-recorrido data-accion="aplicar" aria-busy={ocupado} disabled={ocupado} onClick={() => void aplicar()}>{propuestaDe === "capacidad" ? "Aceptar" : "Aplicar"}</Button>}
+				<Button variant={aplicar ? "outline" : "default"} size="xs" className="rounded-full" data-recorrido data-accion="hablar" aria-busy={ocupado} disabled={!hablar} onClick={() => void hablar?.()}>Hablarlo</Button>
+				{ver && <Button variant="outline" size="xs" className="max-w-40 rounded-full" data-recorrido data-accion="ver" aria-label={`Ver ${ver.objeto}`} onClick={ver.ir}><span className="truncate">Ver {ver.objeto}</span></Button>}
+				<Button variant="outline" size="xs" className="rounded-full" data-recorrido data-accion="mas-tarde" disabled={!masTarde} onClick={() => void masTarde?.()}>Más tarde</Button>
+				<Button variant="ghost" size="xs" className="rounded-full text-muted-foreground" data-recorrido data-accion="descartar" disabled={!descartar} onClick={() => void descartar?.()}>Descartar</Button>
+			</div>
+		</section>
+	);
 }
 
 function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, propuesta = [], propuestaDe = "plan", ocupado = false, error, aplicar, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {

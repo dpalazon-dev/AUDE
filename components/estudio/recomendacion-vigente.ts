@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNotifyHub } from "@/components/server-events";
 import { llamarEstudio } from "./llamar";
+import { CONFIG_PROACTIVA } from "./proactivo";
 
 /** Lo que el cliente lee de la Recomendación del tutor vigente del espacio activo (operación `recomendacion` de Estudio). */
 export interface RecomendacionVigente {
@@ -49,4 +50,26 @@ export function useRecomendacionVigente(): RecomendacionVigente | null {
 		return () => { for (const f of sin) f(); };
 	}, [hub, leer]);
 	return vigente;
+}
+
+/**
+ * Si David acaba de editar un cuaderno (en los últimos ocho segundos de `CONFIG_PROACTIVA`): se mira cada edición de la ventana, no
+ * el editor. `cuenta` dice si ahora las ediciones valen (en la entrada, mientras la ruta es un cuaderno); la pausa sigue tras salir.
+ */
+export function useEdicionReciente(cuenta: boolean): boolean {
+	const [reciente, setReciente] = useState(false);
+	const vale = useRef(cuenta);
+	useEffect(() => { vale.current = cuenta; }, [cuenta]);
+	useEffect(() => {
+		let temporizador: ReturnType<typeof setTimeout> | undefined;
+		const alEditar = () => {
+			if (!vale.current) return;
+			setReciente(true);
+			clearTimeout(temporizador);
+			temporizador = setTimeout(() => setReciente(false), CONFIG_PROACTIVA.pausaMs);
+		};
+		document.addEventListener("input", alEditar, true);
+		return () => { document.removeEventListener("input", alEditar, true); clearTimeout(temporizador); };
+	}, []);
+	return reciente;
 }
