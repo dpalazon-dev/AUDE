@@ -130,6 +130,7 @@ export function preguntaResuelta(toolCallId: string, rawInput: unknown, answer: 
  *  una opción desconocida o repetida y, en selección única, más de una opción. */
 export function resolverPreguntaDesdeAccion(toolCallId: string, rawInput: unknown, action: A2uiActionMessage): PreguntaAnswerDetails {
 	if (action.name !== PREGUNTA_RESPONDER) throw new A2uiActionError(`acción desconocida: ${action.name}`);
+	if (action.sourceComponentId !== "root") throw new A2uiActionError("componente de origen desconocido");
 	const qd = quizQuestionData(toolCallId, rawInput);
 	if (!qd) throw new A2uiActionError("la pregunta no se puede calificar");
 	const noLoSe = action.context.noLoSe === true;

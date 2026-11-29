@@ -1921,6 +1921,7 @@ ${m.texto}` : m.texto);
 																surfaceId={part.toolCallId as string}
 																activa={pending?.toolCallId === part.toolCallId}
 																onAction={(action) => send({ type: "a2ui-action", action })}
+																fallback={part.state === "output-available" ? <AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} /> : null}
 															/>
 														);
 														// Pending/streaming questions live in the dock, not the

@@ -7,7 +7,7 @@
  * se carga con `next/dynamic({ ssr: false })` desde `anfitrion-de-superficies.tsx`.
  */
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { A2uiSurface, MarkdownComponentContext } from "@a2ui/react";
 import type { A2uiActionMessage, A2uiCreateSurface } from "@/src/core";
 import { SuperficieContext } from "./contexto";
@@ -21,9 +21,11 @@ export interface SuperficieProps {
 	activa: boolean;
 	/** Entrega la acción al servidor; `false` si no se aceptó, para que la superficie no se quede esperando. */
 	onAction: (action: A2uiActionMessage) => Promise<boolean>;
+	/** Lo que se pinta si la superficie no valida o su renderer falla (por ejemplo, la tarjeta resuelta de siempre). */
+	fallback?: ReactNode;
 }
 
-export default function Superficie({ mensaje, surfaceId, activa, onAction }: SuperficieProps) {
+export default function Superficie({ mensaje, surfaceId, activa, onAction, fallback = null }: SuperficieProps) {
 	const onActionRef = useRef(onAction);
 	onActionRef.current = onAction;
 	const [enviando, setEnviando] = useState(false);
@@ -42,8 +44,8 @@ export default function Superficie({ mensaje, surfaceId, activa, onAction }: Sup
 		[contenido, surfaceId],
 	);
 
-	const surface = processor.model.surfacesMap.get(surfaceId);
-	if (!surface) return null;
+	const surface = processor?.model.surfacesMap.get(surfaceId);
+	if (!surface) return <>{fallback}</>;
 	return (
 		<SuperficieContext.Provider value={{ activa, enviando }}>
 			<MarkdownComponentContext.Provider value={Markdown}>

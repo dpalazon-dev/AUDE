@@ -18,6 +18,8 @@ import { handleChatRequest } from "../src/server/chat-handler.ts";
 import { runningTurn } from "../src/server/turn-runs.ts";
 import { chatStore } from "../src/store/chats.ts";
 import { projectView } from "../src/core/view.ts";
+import { buildAnswer } from "../src/core/question-core.ts";
+import { quizQuestionData } from "../src/core/a2ui/pregunta.ts";
 import { danglingQuestionOf } from "../src/core/native-messages.ts";
 import { superficieDeParte } from "../src/core/a2ui/propietarios.ts";
 import { surfaceOfDetails, type A2uiActionMessage } from "../src/core/a2ui/protocolo.ts";
@@ -48,13 +50,13 @@ const MULTI_INPUT = {
 type ModelContext = { messages: Array<Record<string, any>> };
 
 /** Turno 1: el quiz. Turno 2: reacciona. Cada paso registra el contexto crudo que vio el modelo. */
-function scripted(input: Record<string, unknown>): { engine: PiEngine; seen: ModelContext[] } {
+function scripted(input: Record<string, unknown>, tool = "quiz"): { engine: PiEngine; seen: ModelContext[] } {
 	const seen: ModelContext[] = [];
 	const faux = createFauxCore({});
 	const steps: FauxResponseStep[] = [
 		(context) => {
 			seen.push(structuredClone(context) as ModelContext);
-			return fauxAssistantMessage([fauxToolCall("quiz", input as never, { id: "call-1" })], { stopReason: "toolUse" });
+			return fauxAssistantMessage([fauxToolCall(tool, input as never, { id: "call-1" })], { stopReason: "toolUse" });
 		},
 		(context) => {
 			seen.push(structuredClone(context) as ModelContext);
@@ -290,5 +292,83 @@ describe("quiz como superficie A2UI", () => {
 		assert.equal(sinPendiente.status, 400);
 		const desconocida = await handleChatRequest(post("chat_inexistente", { type: "a2ui-action", action: responder("call-1", ["Mercury"]) }), factory(engine));
 		assert.equal(desconocida.status, 404);
+	});
+
+	it("un segundo envío tras responder se rechaza: sin doble resultado", async () => {
+		const { engine } = scripted(QUIZ_INPUT);
+		const chat = newChat("a2ui: doble envío");
+		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
+		await drainTurn(post(chat.id, { type: "a2ui-action", action: responder("call-1", ["Mercury"]) }), engine);
+		const antes = JSON.stringify(chatStore.getChat(chat.id)!.messages);
+		const res = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: responder("call-1", ["Venus"]) }), factory(engine));
+		assert.equal(res.status, 400);
+		await res.text();
+		assert.equal(JSON.stringify(chatStore.getChat(chat.id)!.messages), antes);
+		const results = chatStore.getChat(chat.id)!.messages.filter((m) => m.role === "toolResult");
+		assert.equal(results.length, 1, "un único resultado para la llamada");
+	});
+
+	it("una acción contra una pregunta pendiente sin dueña A2UI se rechaza y la pregunta sigue respondible por el camino antiguo", async () => {
+		const ask = { question: "¿Qué prefieres?", options: [{ label: "Teoría" }, { label: "Práctica" }] };
+		const { engine } = scripted(ask, "ask_user_question");
+		const chat = newChat("a2ui: sin dueña");
+		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
+		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages)?.tool, "ask_user_question");
+		const antes = JSON.stringify(chatStore.getChat(chat.id)!.messages);
+		const res = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: responder("call-1", ["Teoría"]) }), factory(engine));
+		assert.equal(res.status, 400);
+		assert.match(await res.text(), /ninguna herramienta dueña/);
+		assert.equal(JSON.stringify(chatStore.getChat(chat.id)!.messages), antes);
+		const answer = { kind: "ask", questionText: ask.question, dontKnow: false, answers: [{ label: "Teoría", value: "Teoría", index: 1 }], answeredAt: new Date().toISOString() };
+		await drainTurn(post(chat.id, { type: "answer", toolCallId: "call-1", answer }), engine);
+		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages), null);
+	});
+
+	it("dos quiz en paralelo: solo la primera es pendiente; al responderla, la segunda pasa a serlo", async () => {
+		const faux = createFauxCore({});
+		faux.setResponses([
+			() => fauxAssistantMessage([fauxToolCall("quiz", QUIZ_INPUT as never, { id: "call-1" }), fauxToolCall("quiz", MULTI_INPUT as never, { id: "call-2" })], { stopReason: "toolUse" }),
+			() => fauxAssistantMessage([fauxText("Anotado.")]),
+		]);
+		const engine: PiEngine = { model: faux.getModel(), streamFn: faux.streamSimple };
+		const chat = newChat("a2ui: paralelas");
+		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
+		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages)?.toolCallId, "call-1");
+
+		const antes = JSON.stringify(chatStore.getChat(chat.id)!.messages);
+		const hermana = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: responder("call-2", ["Mercury"]) }), factory(engine));
+		assert.equal(hermana.status, 400, "la hermana no activa se rechaza");
+		await hermana.text();
+		assert.equal(JSON.stringify(chatStore.getChat(chat.id)!.messages), antes);
+
+		await drainTurn(post(chat.id, { type: "a2ui-action", action: responder("call-1", ["Mercury"]) }), engine);
+		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages)?.toolCallId, "call-2", "la segunda es ahora la pendiente");
+		await drainTurn(post(chat.id, { type: "a2ui-action", action: responder("call-2", ["Mercury", "Mars"]) }), engine);
+		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages), null);
+	});
+
+	it("un answer nativo sobre un quiz sigue funcionando y no lleva superficie (se pinta con la tarjeta de siempre)", async () => {
+		const { engine } = scripted(QUIZ_INPUT);
+		const chat = newChat("a2ui: answer nativo");
+		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
+		const answer = buildAnswer(quizQuestionData("call-1", QUIZ_INPUT)!, { values: ["Mercury"] }, "quiz");
+		await drainTurn(post(chat.id, { type: "answer", toolCallId: "call-1", answer }), engine);
+		const part = viewPartOf(chat.id)!;
+		assert.equal(part.state, "output-available");
+		assert.equal(superficieDeParte(part), undefined);
+		assert.equal((part.output as { correct?: boolean }).correct, true);
+	});
+
+	it("rechaza una acción de otro componente de origen o con un contexto desmesurado", async () => {
+		const { engine } = scripted(QUIZ_INPUT);
+		const chat = newChat("a2ui: origen y tamaño");
+		await drainTurn(post(chat.id, { type: "text", text: "go" }), engine);
+		const origen = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: { ...responder("call-1", ["Mercury"]), sourceComponentId: "otro" } }), factory(engine));
+		assert.equal(origen.status, 400);
+		await origen.text();
+		const grande = await handleChatRequest(post(chat.id, { type: "a2ui-action", action: { ...responder("call-1", ["Mercury"]), context: { seleccion: ["Mercury"], basura: "x".repeat(20_000) } } }), factory(engine));
+		assert.equal(grande.status, 400);
+		await grande.text();
+		assert.equal(danglingQuestionOf(chatStore.getChat(chat.id)!.messages)?.toolCallId, "call-1");
 	});
 });
