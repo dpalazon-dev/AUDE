@@ -248,7 +248,7 @@ describe("fuera de la página del ancla: ilumina la línea de la barra lateral",
 		assert.equal(mostradas(), 0);
 	});
 
-	it("en un cuaderno o una conversación espera a que David salga", async () => {
+	it("en un cuaderno (lo acoge su margen) o una conversación no entra mientras David esté; al salir, sí", async () => {
 		await pintarLinea();
 		await montar("/cuadernos/n1");
 		await pausa();

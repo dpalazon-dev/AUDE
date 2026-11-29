@@ -10,8 +10,10 @@
  *
  * En la página del ancla ilumina su evidencia. Fuera de ella (con barra lateral) entra igual, pero ilumina la línea de la barra, que
  * ya está pintada porque la anotación `mostradaEn` es lo que la hace aparecer, y añade «Ver <objeto>» (`contexto-del-tutor.ts`).
- * En cuadernos y conversaciones espera a que David salga (hasta que el margen del cuaderno y el lateral del hilo lo acojan,
- * tickets 24 y 25), y tras la última edición de un cuaderno guarda los ocho segundos de pausa del modo proactivo. Una reapertura
+ * En un cuaderno no entra: lo acoge su margen (`margen-recomendacion.tsx`, ticket 24), que anota `mostradaEn` al mostrarlo y así el
+ * spotlight no repite al salir; solo en «Solo escucha», donde el margen calla, la recomendación espera y entra aquí al salir del
+ * cuaderno. En una conversación espera a que David salga (hasta que el lateral del hilo la acoja, ticket 25). Tras la última edición
+ * de un cuaderno guarda los ocho segundos de pausa del modo proactivo. Una reapertura
  * desde la línea es un acto de David: no espera a nada.
  */
 
@@ -24,8 +26,7 @@ import { EVENTO_DECISION, type DetalleDeDecision } from "@/src/core";
 import { sinBarraLateral } from "./barra-lateral";
 import { RUTA_CUADERNOS } from "./cuadernos";
 import { llamarEstudio } from "./llamar";
-import { CONFIG_PROACTIVA } from "./proactivo";
-import { EVENTO_REABRIR_RECOMENDACION, EVENTO_VER_INTENTOS, rutaDelAncla, useRecomendacionVigente, type DetalleDeReabrirRecomendacion } from "./recomendacion-vigente";
+import { EVENTO_REABRIR_RECOMENDACION, EVENTO_VER_INTENTOS, rutaDelAncla, useEdicionReciente, useRecomendacionVigente, type DetalleDeReabrirRecomendacion } from "./recomendacion-vigente";
 
 /** Si la página ya pintó la evidencia (carga asíncrona, o en otra pestaña de la página). */
 function useEvidenciaPintada(selector: string | null): boolean {
@@ -41,27 +42,11 @@ function useEvidenciaPintada(selector: string | null): boolean {
 	return pintada;
 }
 
-/** Donde el tutor no entra mientras David esté: un cuaderno o una conversación. */
-const esperaASalir = (ruta: string) => ruta.startsWith(`${RUTA_CUADERNOS}/`) || ruta.startsWith("/chat/");
+const enCuaderno = (ruta: string) => ruta.startsWith(`${RUTA_CUADERNOS}/`);
 
-/** Si David acaba de editar un cuaderno (en los últimos ocho segundos): se mira cada edición de la ventana, no el editor. */
-function useEdicionReciente(pathname: string): boolean {
-	const [reciente, setReciente] = useState(false);
-	const ruta = useRef(pathname);
-	useEffect(() => { ruta.current = pathname; }, [pathname]);
-	useEffect(() => {
-		let temporizador: ReturnType<typeof setTimeout> | undefined;
-		const alEditar = () => {
-			if (!ruta.current.startsWith(`${RUTA_CUADERNOS}/`)) return;
-			setReciente(true);
-			clearTimeout(temporizador);
-			temporizador = setTimeout(() => setReciente(false), CONFIG_PROACTIVA.pausaMs);
-		};
-		document.addEventListener("input", alEditar, true);
-		return () => { document.removeEventListener("input", alEditar, true); clearTimeout(temporizador); };
-	}, []);
-	return reciente;
-}
+/** Donde el spotlight no entra mientras David esté: en un cuaderno lo acoge su margen (ticket 24; en «Solo escucha» el margen calla y la
+ * recomendación espera a que salga) y en una conversación, el lateral del hilo (ticket 25). */
+const esperaASalir = (ruta: string) => enCuaderno(ruta) || ruta.startsWith("/chat/");
 
 const TIPOS_SIN_TEXTO = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "color", "file", "image"]);
 function esCampoEditable(el: unknown): boolean {
@@ -94,7 +79,7 @@ export function EntradaDelTutor() {
 	useSyncExternalStore(capas.subscribe, capas.getSnapshot, capas.getServerSnapshot);
 	const hayModal = capas.getActiveModal() !== null;
 	const escribiendo = useEscribiendo();
-	const edicionReciente = useEdicionReciente(pathname);
+	const edicionReciente = useEdicionReciente(enCuaderno(pathname));
 	const recomendacion = useRecomendacionVigente();
 	// La que se abrió en esta sesión de la página (`reabierta`: a petición de David, aunque ya la hubiera aplazado) y las que
 	// David acaba de decidir o dejar para ir al ancla (se retiran en el acto).
