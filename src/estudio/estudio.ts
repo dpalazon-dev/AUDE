@@ -121,7 +121,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const ritmo = createRitmo({ hecho, trazas: f => practice.progress(f).units.map(u => [...u.trace].reverse()), now, timeZone: TIME_ZONE });
   // Las recomendaciones del tutor: se evalúan tras cada escritura (`changed`), cada turno asentado y cada cambio de día.
   const recomendaciones = createRecomendaciones(study, {
-    planes: f => ops.plans(f), paso: f => lecturas.pasos(f)[0] ?? null, sesiones: () => deps.learning.listSessions(), filter, now, newId: randomUUID, timeZone: TIME_ZONE, activas: deps.recomendacionesActivas,
+    planes: f => ops.plans(f), unidades: f => study.listUnits().filter(u => u.status === 'activa' && inArea(u, f)), intentos: unitId => study.listAttempts(unitId), paso: f => lecturas.pasos(f)[0] ?? null, sesiones: () => deps.learning.listSessions(), filter, now, newId: randomUUID, timeZone: TIME_ZONE, activas: deps.recomendacionesActivas,
     avisar: () => { if (!disposed && !deps.signal.aborted) deps.avisar(CHANGED_TOPIC); },
   });
   const superficies = createSuperficies(study, ops.staleReason, TIME_ZONE);

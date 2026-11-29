@@ -2,7 +2,7 @@ import { localDate } from '../assessment/calendar.ts';
 import { fields, id } from '../study/schema.ts';
 import { inArea, type AreaFilter } from '../study/areas.ts';
 import type { StudyStore } from '../study/store.ts';
-import { StudyError, type ElementoPlan, type StudyPlan } from '../study/types.ts';
+import { StudyError, type ElementoPlan, type StudyPlan, type StudyUnit } from '../study/types.ts';
 import { candidatasDe, mismaClave } from './catalogo.ts';
 import { leerEstado, type FuentesDeEstado, type ResumenDeEstado } from './estado.ts';
 import type { RecomendacionTutor } from './registro.ts';
@@ -37,6 +37,9 @@ export interface DepsRecomendaciones extends Omit<FuentesDeEstado, 'recomendacio
   avisar: () => void;
 }
 
+/** De qué habla una recomendación aceptada: una tarea de su plan, o una unidad. */
+export type SobreLoQueHabla = { tipo: 'tarea'; plan: StudyPlan; tarea: ElementoPlan } | { tipo: 'unidad'; unidad: StudyUnit };
+
 export interface Recomendaciones {
   /** Algo cambió: se evalúa en cuanto pasen las evaluaciones seguidas. */
   pedir(): void;
@@ -49,7 +52,7 @@ export interface Recomendaciones {
   /** El spotlight se abrió: queda anotado (la primera vez); sigue vigente. */
   mostrada(input: unknown): RecomendacionTutor;
   /** «Hablarlo»: la marca aceptada con la conversación que se abre y devuelve de qué habla. */
-  aceptar(recomendacionId: string, chatId: string): { recomendacion: RecomendacionTutor; plan: StudyPlan; tarea: ElementoPlan };
+  aceptar(recomendacionId: string, chatId: string): { recomendacion: RecomendacionTutor; sobre: SobreLoQueHabla };
   detener(): void;
 }
 
@@ -83,13 +86,21 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     return r;
   }
 
-  /** Descartar y caducar por tiempo callan ese tipo sobre su plan hasta que cambie su evidencia: el plan editado o una
-   * conversación con actividad posterior al cierre sobre la tarea que nombraba la recomendación. */
-  function silenciada(candidata: { tipo: RecomendacionTutor['tipo']; ancla: { id: string } }, estado: ResumenDeEstado, cerradas: RecomendacionTutor[]): boolean {
-    const plan = estado.planes.find(p => p.id === candidata.ancla.id);
-    return !!plan && cerradas.some(r => r.tipo === candidata.tipo && r.ancla.id === candidata.ancla.id
-      && (r.estado === 'descartada' || (r.estado === 'caducada' && r.caducidad === 'tiempo')) && r.cerradaEn !== null && plan.actualizado <= r.cerradaEn
-      && !estado.conversaciones.some(c => c.planId === plan.id && c.elementoId === r.elementoId && c.actualizada > r.cerradaEn!));
+  /** Descartar y caducar por tiempo callan ese tipo sobre su objeto hasta que cambie su evidencia: en un plan, el plan
+   * editado o una conversación con actividad posterior al cierre sobre la tarea que nombraba la recomendación; en una
+   * unidad, un intento calificado después del cierre. */
+  function silenciada(candidata: { tipo: RecomendacionTutor['tipo']; ancla: { tipo: string; id: string } }, estado: ResumenDeEstado, cerradas: RecomendacionTutor[]): boolean {
+    return cerradas.some(r => {
+      if (r.tipo !== candidata.tipo || r.ancla.id !== candidata.ancla.id || r.cerradaEn === null) return false;
+      if (!(r.estado === 'descartada' || (r.estado === 'caducada' && r.caducidad === 'tiempo'))) return false;
+      const cierre = r.cerradaEn;
+      if (r.ancla.tipo === 'unidad') {
+        const unidad = estado.unidades.find(u => u.id === r.ancla.id);
+        return !!unidad && !unidad.intentos.some(i => i.congeladoEn > cierre);
+      }
+      const plan = estado.planes.find(p => p.id === r.ancla.id);
+      return !!plan && plan.actualizado <= cierre && !estado.conversaciones.some(c => c.planId === plan.id && c.elementoId === r.elementoId && c.actualizada > cierre);
+    });
   }
 
   /** Lo que impide ahora que una nueva se haga vigente: null si nada; si no, los milisegundos tras los que reintentar, o 0
@@ -214,10 +225,18 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     aceptar(recomendacionId, chatId) {
       alDia();
       const r = vigenteDe(existente(recomendacionId));
-      const plan = store.getPlan(r.ancla.id);
-      const tarea = plan?.elementos.find(e => e.id === r.elementoId);
-      if (!plan || !tarea) throw new StudyError('NOT_FOUND', 'La tarea de esta recomendación ya no está en el plan');
-      return { recomendacion: guardar(r, { estado: 'aceptada', cerradaEn: now(), conversacionId: chatId }), plan, tarea };
+      let sobre: SobreLoQueHabla;
+      if (r.ancla.tipo === 'unidad') {
+        const unidad = store.getUnit(r.ancla.id);
+        if (!unidad || unidad.status !== 'activa') throw new StudyError('NOT_FOUND', 'La unidad de esta recomendación ya no está activa');
+        sobre = { tipo: 'unidad', unidad };
+      } else {
+        const plan = store.getPlan(r.ancla.id);
+        const tarea = plan?.elementos.find(e => e.id === r.elementoId);
+        if (!plan || !tarea) throw new StudyError('NOT_FOUND', 'La tarea de esta recomendación ya no está en el plan');
+        sobre = { tipo: 'tarea', plan, tarea };
+      }
+      return { recomendacion: guardar(r, { estado: 'aceptada', cerradaEn: now(), conversacionId: chatId }), sobre };
     },
 
     detener() {

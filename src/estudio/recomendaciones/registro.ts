@@ -3,8 +3,8 @@ import { StudyError } from '../study/types.ts';
 
 /** El registro de dominio de una Recomendación del tutor: la verdad de la que se proyecta lo que se ve. Se guarda uno
  * por recomendación, también tras cerrarse, porque el tutor recuerda qué hizo con ellas. Los demás tipos del catálogo
- * (cambiar de enfoque, preparar un hito) añaden su tipo y, si su ancla es una unidad, su tipo de ancla. */
-export const TIPOS_RECOMENDACION = ['planificar-tarea'] as const;
+ * (preparar un hito) añaden su tipo y, si hace falta, su tipo de ancla. */
+export const TIPOS_RECOMENDACION = ['planificar-tarea', 'cambiar-enfoque'] as const;
 export type TipoRecomendacion = typeof TIPOS_RECOMENDACION[number];
 
 export const ESTADOS_RECOMENDACION = ['vigente', 'aceptada', 'descartada', 'caducada'] as const;
@@ -14,8 +14,12 @@ export type EstadoRecomendacion = typeof ESTADOS_RECOMENDACION[number];
 export const CAUSAS_DE_CADUCIDAD = ['disparador', 'tiempo', 'espacio', 'ajuste'] as const;
 export type CausaDeCaducidad = typeof CAUSAS_DE_CADUCIDAD[number];
 
-/** El objeto al que se ancla. Ningún tipo usa un ancla global. */
-export interface AnclaRecomendacion { tipo: 'plan'; id: string }
+/** El objeto al que se ancla: el plan («Planificar una tarea») o la unidad («Cambiar de enfoque»). Ningún tipo usa un ancla global. */
+export const TIPOS_DE_ANCLA = ['plan', 'unidad'] as const;
+export interface AnclaRecomendacion { tipo: typeof TIPOS_DE_ANCLA[number]; id: string }
+
+/** El ancla que lleva cada tipo de recomendación. */
+export const ANCLA_DEL_TIPO: Record<TipoRecomendacion, AnclaRecomendacion['tipo']> = { 'planificar-tarea': 'plan', 'cambiar-enfoque': 'unidad' };
 
 /** Lo que el tutor dice, en dos frases: lo visto (la evidencia) y lo recomendado (cómo abordarlo, nunca qué toca). */
 export interface MotivoRecomendacion { visto: string; recomendado: string }
@@ -25,7 +29,7 @@ export interface RecomendacionTutor {
   revision: number;
   tipo: TipoRecomendacion;
   ancla: AnclaRecomendacion;
-  /** El elemento del plan sobre el que habla (la tarea, en «Planificar una tarea»); null si habla del plan entero. */
+  /** El elemento del plan sobre el que habla (la tarea, en «Planificar una tarea»); null si habla del plan o de la unidad entera. */
   elementoId: string | null;
   /** El espacio del ancla, para leer solo el activo. */
   areaId: string | null;
@@ -58,12 +62,12 @@ export function parseRecomendacion(value: unknown): RecomendacionTutor {
   const r = fields(value && typeof value === 'object' && !('mostradaEn' in value) ? { ...value, mostradaEn: null } : value, ['id', 'revision', 'tipo', 'ancla', 'elementoId', 'areaId', 'motivo', 'estado', 'creadaEn', 'cerradaEn', 'aplazadaEn', 'mostradaEn', 'caducidad', 'conversacionId'], 'recomendacion');
   if (!Number.isSafeInteger(r.revision) || (r.revision as number) < 1) invalid('recomendacion.revision must be a positive integer');
   const ancla = fields(r.ancla, ['tipo', 'id'], 'recomendacion.ancla');
-  if (ancla.tipo !== 'plan') invalid('recomendacion.ancla.tipo has an unsupported value');
+  const tipoDeAncla = member(ancla.tipo, TIPOS_DE_ANCLA, 'recomendacion.ancla.tipo');
   const motivo = fields(r.motivo, ['visto', 'recomendado'], 'recomendacion.motivo');
   const recomendacion: RecomendacionTutor = {
     id: id(r.id, 'recomendacion.id'), revision: r.revision as number,
     tipo: member(r.tipo, TIPOS_RECOMENDACION, 'recomendacion.tipo'),
-    ancla: { tipo: 'plan', id: id(ancla.id, 'recomendacion.ancla.id') },
+    ancla: { tipo: tipoDeAncla, id: id(ancla.id, 'recomendacion.ancla.id') },
     elementoId: r.elementoId === null ? null : id(r.elementoId, 'recomendacion.elementoId'),
     areaId: areaRef(r.areaId, 'recomendacion.areaId'),
     motivo: {
@@ -78,6 +82,7 @@ export function parseRecomendacion(value: unknown): RecomendacionTutor {
     caducidad: r.caducidad === null ? null : member(r.caducidad, CAUSAS_DE_CADUCIDAD, 'recomendacion.caducidad'),
     conversacionId: r.conversacionId === null ? null : id(r.conversacionId, 'recomendacion.conversacionId'),
   };
+  if (ANCLA_DEL_TIPO[recomendacion.tipo] !== tipoDeAncla) invalid('recomendacion.ancla.tipo does not match the recommendation type');
   if ((recomendacion.estado === 'vigente') !== (recomendacion.cerradaEn === null)) invalid('recomendacion.cerradaEn is set exactly when it is no longer vigente');
   if ((recomendacion.estado === 'caducada') !== (recomendacion.caducidad !== null)) invalid('recomendacion.caducidad is set exactly when it expired');
   if ((recomendacion.estado === 'aceptada') !== (recomendacion.conversacionId !== null)) invalid('recomendacion.conversacionId is set exactly when it was accepted');

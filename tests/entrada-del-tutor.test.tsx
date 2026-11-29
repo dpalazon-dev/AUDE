@@ -27,6 +27,7 @@ const ventana = window as unknown as { matchMedia?: unknown; HTMLElement: { prot
 
 const VIGENTE = { id: "r1", tipo: "planificar-tarea", ancla: { tipo: "plan", id: "p1" }, elementoId: "e1", aplazadaEn: null as string | null, mostradaEn: null as string | null, titulo: "Hoja 1", objeto: "Dominar grafos" };
 const SUPERFICIE = recomendacionDelTutor({ id: "r1", estado: "vigente", ancla: "p1", elemento: "e1", titulo: "Hoja 1", visto: "He visto «Hoja 1».", recomendado: "Te recomiendo plantearla." });
+const SUPERFICIE_UNIDAD = recomendacionDelTutor({ id: "r2", estado: "vigente", ancla: "u1", elemento: "", titulo: "Vectores", visto: "Los tres últimos intentos de «Vectores» fallaron en lo mismo.", recomendado: "Te recomiendo cambiar de enfoque." });
 const CAJA = { left: 100, top: 200, right: 500, bottom: 420, width: 400, height: 220, x: 100, y: 200 };
 
 const roots: { root: Root; host: HTMLElement }[] = [];
@@ -46,7 +47,7 @@ beforeEach(() => {
 		if (url === "/api/chats") return Response.json({ id: "c9", title: cuerpo.title });
 		if (cuerpo.operation === "mostrada-recomendacion" && vigente) vigente.mostradaEn = "2026-11-30T09:00:00.000Z";
 		if (cuerpo.operation === "recomendacion") return Response.json({ result: vigente });
-		if (cuerpo.operation === "superficie") return Response.json({ result: { surface: SUPERFICIE } });
+		if (cuerpo.operation === "superficie") return Response.json({ result: { surface: vigente?.ancla.tipo === "unidad" ? SUPERFICIE_UNIDAD : SUPERFICIE } });
 		return Response.json({ result: {} });
 	}) as typeof fetch;
 });
@@ -367,5 +368,36 @@ describe("reabrir desde la línea de la barra lateral", () => {
 		await esperar(dialogo);
 		await esperar(() => pildora("Ver Dominar grafos"));
 		assert.equal(llamadas.filter((l) => l.operation === "mostrada-recomendacion").length, 0);
+	});
+});
+
+describe("«Cambiar de enfoque»: el ancla es una unidad", () => {
+	const UNIDAD = { id: "r2", tipo: "cambiar-enfoque", ancla: { tipo: "unidad" as const, id: "u1" }, elementoId: null, aplazadaEn: null as string | null, mostradaEn: null as string | null, titulo: "Vectores", objeto: "Vectores" };
+	const pintarIntentos = async () => {
+		await act(async () => {
+			const ul = document.createElement("ul");
+			ul.setAttribute("data-evidencia-del-tutor", "u1");
+			document.body.append(ul);
+		});
+	};
+
+	it("entra en la página de la unidad cuando están pintados sus intentos, iluminándolos", async () => {
+		vigente = { ...UNIDAD } as never;
+		await montar("/unidad/u1");
+		await pausa();
+		assert.equal(dialogo(), null, "espera a que la página pinte sus intentos");
+		await pintarIntentos();
+		await esperar(dialogo);
+		assert.ok(document.querySelector("[data-hueco]"));
+		assert.equal(Array.from(document.querySelectorAll("button")).some((b) => b.textContent?.startsWith("Ver ")), false);
+	});
+
+	it("fuera de la unidad ilumina la línea y «Ver <unidad>» lleva a su página", async () => {
+		vigente = { ...UNIDAD } as never;
+		await pintarLinea();
+		const m = await montar("/");
+		await esperar(dialogo);
+		await clic(pildora("Ver Vectores"));
+		assert.deepEqual(m.rutas, ["/unidad/u1"]);
 	});
 });

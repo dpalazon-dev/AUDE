@@ -145,14 +145,33 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
     return { content, areaId: unit?.areaId ?? null, details: { tipo: 'intento', titulo: `Intento sobre ${title}`, lineas, unidadId: attempt.unitId } };
   }
 
-  /** Una recomendación del tutor, aceptada al abrirla: la tarea de la que habla, lo que el tutor vio y lo que recomendó. */
+  /** Una recomendación del tutor, aceptada al abrirla: lo que el tutor vio y lo que recomendó, más de qué habla (la tarea del plan o la unidad). */
   function deRecomendacion(recomendacionId: string, chatId: string): ContextoConversacion & { areaId: string | null } {
-    const { recomendacion: r, plan, tarea } = deps.recomendaciones.aceptar(recomendacionId, chatId);
+    const { recomendacion: r, sobre } = deps.recomendaciones.aceptar(recomendacionId, chatId);
+    const visto = [`What the tutor saw: ${r.motivo.visto}`, `What the tutor recommended: ${r.motivo.recomendado}`];
+    if (sobre.tipo === 'unidad') {
+      const u = deps.lecturas.unidad(sobre.unidad.id, null);
+      const intentos = u.intentos.slice(0, ATTEMPTS).map(i => `${i.fecha.slice(0, 10)} ${i.tarea}, ${INTENTO_ES[i.estado] ?? i.estado}${i.fidelidad === null ? '' : `, fidelidad ${i.fidelidad}/3`}`);
+      const content = [
+        `[Study context] — the learner opened this conversation from a tutor recommendation to change approach on the unit «${u.titulo}», where the practice keeps getting stuck.`,
+        ...(u.capacidad ? [`What he wants to be able to do: ${u.capacidad}`] : []),
+        ...(u.criterio ? [`How he will know he can: ${u.criterio}`] : []),
+        ...visto,
+        ...(intentos.length ? ['Recent attempts, most recent first:', ...intentos.map(i => `- ${i}`)] : []),
+        ...(u.fuentes.length ? ['Sources:', ...u.fuentes.map(f => `- «${f.titulo}»: ${f.capturas} note(s) captured`)] : ['No sources linked yet.']),
+        '',
+        'He wants to talk about why this unit is stuck, not to be told what to study next. Ask him first what he thinks is going wrong; then explore ways to approach it differently outside the practice tasks (another source, worked examples, re-explaining it, or redefining the capability and criterion). The kind of practice task is up to the regulator, not you: do not choose it.',
+      ].join('\n');
+      return {
+        content, areaId: sobre.unidad.areaId,
+        details: { tipo: 'recomendacion', titulo: `Cambiar de enfoque en «${u.titulo}»`, lineas: [r.motivo.visto, r.motivo.recomendado], unidadId: u.id },
+      };
+    }
+    const { plan, tarea } = sobre;
     const content = [
       `[Study context] — the learner opened this conversation from a tutor recommendation about how to approach a task of his plan «${plan.goal}».`,
       `Task: ${tarea.titulo}`,
-      `What the tutor saw: ${r.motivo.visto}`,
-      `What the tutor recommended: ${r.motivo.recomendado}`,
+      ...visto,
       'Pending elements of the plan, in order:',
       ...plan.elementos.filter(e => !e.hecho).slice(0, PLAN_ITEMS).map(e => `- ${e.tipo}: ${e.titulo}`),
       '',

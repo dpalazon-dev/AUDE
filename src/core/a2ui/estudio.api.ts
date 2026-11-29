@@ -118,7 +118,7 @@ export const DibujoDelTutorApi = {
 };
 
 /** La Recomendación del tutor vigente (spec «Recomendaciones del tutor»): el spotlight sobre la evidencia de la página de su ancla.
- *  El ancla es el objeto de la recomendación (el plan); su página marca la evidencia con `data-evidencia-del-tutor="<ancla>"`. */
+ *  El ancla es el objeto de la recomendación (el plan o la unidad); su página marca la evidencia con `data-evidencia-del-tutor="<ancla>"`. */
 export const RecomendacionDelTutorApi = {
 	name: "RecomendacionDelTutor",
 	schema: z.object({
@@ -126,7 +126,7 @@ export const RecomendacionDelTutorApi = {
 		ancla: z.string(),
 		/** El elemento recomendado dentro de la evidencia (su fila se distingue y nunca se tapa); vacío si habla del plan entero. */
 		elemento: z.string(),
-		/** De qué habla (la tarea): el título de la conversación que abre «Hablarlo». */
+		/** De qué habla (la tarea, o la unidad): el título de la conversación que abre «Hablarlo». */
 		titulo: z.string(),
 		/** Lo visto, con la evidencia entre «», y lo recomendado. */
 		visto: z.string(),

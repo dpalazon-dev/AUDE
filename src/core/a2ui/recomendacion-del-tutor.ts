@@ -16,7 +16,7 @@ import { surfaceIdDeRegistro } from "./propuestas-del-plan.ts";
 export interface DatosDeRecomendacionDelTutor {
 	id: string;
 	estado: "vigente" | "aceptada" | "descartada" | "caducada";
-	/** El id del objeto al que se ancla (el plan). */
+	/** El id del objeto al que se ancla (el plan o la unidad). */
 	ancla: string;
 	/** El id del elemento recomendado, o vacío. */
 	elemento: string;

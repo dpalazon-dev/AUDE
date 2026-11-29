@@ -735,7 +735,8 @@ function Mantener({ unidad: u, ahora, ocupado, enCurso, acciones }: { unidad: Le
 			</Seccion>
 			<Seccion titulo="Intentos">
 				{u.intentos.length === 0 ? <Vacio>Sin intentos todavía.</Vacio> : (
-					<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+					// La evidencia de «Cambiar de enfoque» del tutor (spotlight): los intentos de la unidad.
+					<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card" data-evidencia-del-tutor={u.id}>
 						{u.intentos.map(i => (
 							<li key={i.id} className="flex items-center gap-3 px-4 py-1.5 text-sm">
 								<button type="button" onClick={() => acciones.navegar(rutaIntento(i.id))} className="anillo-foco flex min-w-0 flex-1 items-baseline gap-3 rounded-sm py-1.5 text-left">
