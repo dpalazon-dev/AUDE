@@ -209,6 +209,14 @@ function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, pro
 	};
 
 	const { ancho, alto, hueco, filas } = medida;
+	// Si el bloque no cabe en lo que queda de ventana, los mensajes se desplazan por dentro y las píldoras quedan enteras al pie.
+	const altoMaximo = colocacionDe(medida, bloque)?.altoMaximo;
+	const mensajesRef = useRef<HTMLDivElement>(null);
+	const alTeclear = (e: KeyboardEvent<HTMLDivElement>) => {
+		saltar(e);
+		const paso = e.key === "ArrowDown" ? 40 : e.key === "ArrowUp" ? -40 : e.key === "PageDown" ? 200 : e.key === "PageUp" ? -200 : 0;
+		if (paso !== 0 && mensajesRef.current) { e.preventDefault(); mensajesRef.current.scrollBy({ top: paso }); }
+	};
 	return (
 		<HostDialog
 			open
@@ -237,9 +245,10 @@ function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, pro
 			<img src="/tutor/profesor-cuerpo.png" alt="" aria-hidden="true" draggable={false} className={`pointer-events-none h-[clamp(10rem,30vh,18rem)] w-auto shrink-0 select-none drop-shadow-lg ${ENTRADA}`} />
 			<div
 				ref={bocadilloRef} role="group" aria-label="El tutor" tabIndex={-1}
-				onKeyDown={saltar} onClick={saltar}
+				onKeyDown={alTeclear} onClick={saltar} style={altoMaximo === undefined ? undefined : { maxHeight: altoMaximo }}
 				className="flex min-w-0 max-w-[min(28rem,55vw)] flex-col items-start gap-1.5 outline-none"
 			>
+				<div ref={mensajesRef} data-mensajes className="flex min-h-0 w-full flex-col items-start gap-1.5 overflow-y-auto [scrollbar-width:thin]">
 				{paso < 2 && (
 					<div aria-hidden="true" data-escribiendo className={`flex gap-1 py-3 ${BURBUJA} ${ENTRADA}`}>
 						{[0, 150, 300].map((retraso) => <i key={retraso} className="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-bounce" style={{ animationDelay: `${retraso}ms` }} />)}
@@ -254,8 +263,9 @@ function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, pro
 					</div>
 				)}
 				{error && <p role="alert" className={`${BURBUJA} text-xs text-destructive`}>{error}</p>}
+				</div>
 				{paso === 3 && (
-					<div role="group" aria-label="Qué hacer con la recomendación" onKeyDown={alPulsarUnaAccion} className={`mt-1 flex items-center gap-1 rounded-full border border-border bg-popover p-1 shadow-md ${ENTRADA}`}>
+					<div role="group" aria-label="Qué hacer con la recomendación" onKeyDown={alPulsarUnaAccion} className={`mt-1 flex shrink-0 items-center gap-1 rounded-full border border-border bg-popover p-1 shadow-md ${ENTRADA}`}>
 						{aplicar && <Button ref={principalRef} size="sm" className="rounded-full" data-accion="aplicar" aria-busy={ocupado} disabled={ocupado} onClick={() => void aplicar()}>Aplicar</Button>}
 						<Button ref={aplicar ? undefined : principalRef} variant={aplicar ? "outline" : "default"} size="sm" className="rounded-full" data-accion="hablar" aria-busy={ocupado} disabled={!hablar} onClick={() => void hablar?.()}>Hablarlo</Button>
 						{ver && <Button variant="outline" size="sm" className="max-w-56 rounded-full" data-accion="ver" aria-label={`Ver ${ver.objeto}`} onClick={ver.ir}><span className="truncate">Ver {ver.objeto}</span></Button>}

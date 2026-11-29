@@ -262,6 +262,41 @@ describe("lo que cambia con el diálogo abierto", () => {
 		assert.equal(solapa, false);
 	});
 
+	it("si el bloque es más alto que lo que queda de ventana, los mensajes toman el alto que sobra y se desplazan por dentro; las píldoras quedan fuera de esa zona, enteras al pie", async (t) => {
+		const medidas = window as unknown as { innerWidth?: number; innerHeight?: number };
+		const previas = [medidas.innerWidth, medidas.innerHeight];
+		medidas.innerWidth = 1280;
+		medidas.innerHeight = 600;
+		t.after(() => { [medidas.innerWidth, medidas.innerHeight] = previas; });
+		await montar();
+		await tecla(bocadillo(), "x");
+		const ALTO = 900, ANCHO = 600;
+		const evidencia = { izquierda: CAJA.left, arriba: CAJA.top, derecha: CAJA.right, abajo: CAJA.bottom };
+		ventana.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+			if (this.hasAttribute("data-evidencia-del-tutor")) return CAJA;
+			return this.getAttribute("data-testid") === "recomendacion-del-tutor" ? { ...SIN_CAJA, width: ANCHO, height: ALTO, right: ANCHO, bottom: ALTO } : SIN_CAJA;
+		};
+		await act(async () => { observadores.forEach((f) => f()); });
+		const esperada = colocarTutor({ ancho: window.innerWidth, alto: window.innerHeight, hueco: evidencia, fila: evidencia, bloque: { ancho: ANCHO, alto: ALTO } });
+		assert.ok(esperada.altoMaximo < ALTO);
+		assert.equal(bocadillo().style.maxHeight, `${esperada.altoMaximo}px`);
+		const mensajes = document.querySelector("[data-mensajes]")!;
+		assert.match(mensajes.getAttribute("class")!, /overflow-y-auto/);
+		assert.ok(mensajes.querySelector("[data-mensaje=visto]") && mensajes.querySelector("[data-mensaje=recomendado]"));
+		const pildoras = document.querySelector("[aria-label='Qué hacer con la recomendación']")!;
+		assert.equal(mensajes.contains(pildoras), false, "las píldoras no se desplazan con los mensajes");
+		assert.ok(bocadillo().contains(pildoras));
+		// El lector de pantalla sigue recibiendo el texto completo una sola vez.
+		assert.equal(document.getElementById(dialogo().getAttribute("aria-describedby")!)!.textContent, TEXTO_COMPLETO);
+		assert.equal(document.querySelectorAll("[aria-live], [role=status]").length, 0);
+		// El teclado sigue: las flechas arriba y abajo desplazan los mensajes y las laterales siguen moviendo entre píldoras.
+		const desplazamientos: number[] = [];
+		(mensajes as unknown as { scrollBy: (o: { top: number }) => void }).scrollBy = (o) => { desplazamientos.push(o.top); };
+		await tecla(bocadillo(), "ArrowDown");
+		await tecla(bocadillo(), "ArrowUp");
+		assert.deepEqual(desplazamientos, [40, -40]);
+	});
+
 	it("destaca cada una de las filas de la recomendación (el hito y sus elementos débiles), cada una con su contorno", async () => {
 		superficie = { ...DATOS, elementos: ["e1", "e2", "e3", "no-esta"] };
 		await montar();
