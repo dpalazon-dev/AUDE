@@ -17,6 +17,7 @@ import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.share
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { EntradaDelTutor } from "../components/estudio/entrada-del-tutor.tsx";
 import { recomendacionDelTutor } from "../src/core/a2ui/recomendacion-del-tutor.ts";
+import { ServerEventsProvider } from "../components/server-events.tsx";
 import { HostDialog } from "../components/host-dialog.tsx";
 import { installModalDom } from "./modal-dom.ts";
 
@@ -282,6 +283,36 @@ describe("fuera de la página del ancla: ilumina la línea de la barra lateral",
 	});
 });
 
+describe("la anotación de «mostrada»", () => {
+	it("si falla no entra ni se da por gastada: se reintenta con la siguiente lectura", async () => {
+		await pintarLinea();
+		const anterior = globalThis.fetch;
+		let falla = true;
+		globalThis.fetch = (async (url: string, init?: RequestInit) => {
+			const op = JSON.parse(String(init?.body)).operation;
+			if (op === "mostrada-recomendacion" && falla) return Response.json({ error: "no" }, { status: 500 });
+			return anterior(url, init);
+		}) as typeof fetch;
+		const emitir: Record<string, (d: string) => void> = {};
+		const fuente = { close() {}, onOpen() {}, onEvent: (n: string, cb: (d: string) => void) => { emitir[n] = cb; } };
+		const host = document.createElement("div") as unknown as HTMLElement;
+		document.body.append(host);
+		const { createRoot } = await import("react-dom/client");
+		const root = createRoot(host);
+		roots.push({ root, host });
+		const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };
+		await act(async () => {
+			root.render(<ServerEventsProvider connect={() => fuente}><InteractionLayersProvider><AppRouterContext.Provider value={router as never}><PathnameContext.Provider value="/"><EntradaDelTutor /></PathnameContext.Provider></AppRouterContext.Provider></InteractionLayersProvider></ServerEventsProvider>);
+		});
+		await pausa();
+		assert.equal(dialogo(), null);
+		falla = false;
+		await act(async () => { emitir["estudio-changed"]!("{}"); });
+		await esperar(dialogo);
+		globalThis.fetch = anterior;
+	});
+});
+
 describe("reabrir desde la línea de la barra lateral", () => {
 	const reabrir = () => act(async () => { window.dispatchEvent(new window.CustomEvent("estudio-reabrir-recomendacion", { detail: { id: "r1" } })); });
 
@@ -299,6 +330,33 @@ describe("reabrir desde la línea de la barra lateral", () => {
 		await esperar(() => dialogo() === null);
 		await reabrir();
 		await esperar(dialogo);
+	});
+
+	it("al reabrir, mensajes y píldoras salen completos, sin «escribiendo»: la secuencia es solo de la primera vez", async () => {
+		ventana.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+		await pintarLinea();
+		await montar("/");
+		await esperar(dialogo);
+		assert.ok(document.querySelector("[data-escribiendo]"), "la primera vez, la secuencia");
+		await clic(document.querySelector("[data-penumbra]")!.parentElement!.querySelector("[role=group]")!);
+		await esperar(() => pildora("Más tarde"));
+		await clic(pildora("Más tarde"));
+		await esperar(() => dialogo() === null);
+		await reabrir();
+		await esperar(dialogo);
+		assert.equal(document.querySelector("[data-escribiendo]"), null);
+		assert.ok(document.querySelector("[data-mensaje=recomendado]"));
+		assert.ok(pildora("Hablarlo"));
+	});
+
+	it("en la página del ancla, aunque su evidencia no esté a la vista, no ofrece «Ver»", async () => {
+		vigente!.aplazadaEn = "2026-11-30T09:00:00.000Z";
+		await pintarLinea();
+		await montar("/plan/p1");
+		await reabrir();
+		await esperar(dialogo);
+		await esperar(() => pildora("Más tarde"));
+		assert.equal(Array.from(document.querySelectorAll("button")).some((b) => b.textContent?.startsWith("Ver ")), false);
 	});
 
 	it("desde otra página ofrece «Ver <objeto>» sobre la línea, sin esperar a nada ni anotar otra vez", async () => {

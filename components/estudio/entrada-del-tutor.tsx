@@ -127,17 +127,23 @@ export function EntradaDelTutor() {
 	// «mostrada» antes de poder mostrarla.
 	const sitioListo = enSuAncla ? evidencia : !sinBarraLateral(pathname);
 	const puedeAbrir = !!recomendacion && sitioListo && !esperaASalir(pathname) && !edicionReciente && !recomendacion.aplazadaEn && !recomendacion.mostradaEn && !retiradas.has(recomendacion.id) && !hayModal && !escribiendo;
+	const anotando = useRef<string | null>(null);
 	useEffect(() => {
-		if (!puedeAbrir || !id || abierta?.id === id) return;
-		setAbierta({ id, reabierta: false });
-		// Una sola entrada también tras recargar: queda en el registro (y es lo que pinta la línea de la barra). Si falla, solo se arriesga a entrar otra vez.
-		void llamarEstudio("mostrada-recomendacion", { id }).catch(() => undefined);
-	}, [puedeAbrir, id, abierta]);
+		if (!puedeAbrir || !id || abierta?.id === id || anotando.current === id) return;
+		anotando.current = id;
+		// Una sola entrada también tras recargar: queda en el registro (y es lo que pinta la línea de la barra). Solo entra si la
+		// anotación sale bien; si falla, se reintenta con la siguiente lectura de la recomendación.
+		llamarEstudio("mostrada-recomendacion", { id }).then(
+			() => setAbierta((previa) => previa?.id === id ? previa : { id, reabierta: false }),
+			() => { anotando.current = null; },
+		);
+	}, [puedeAbrir, id, abierta, recomendacion]);
 	// Fuera de la página del ancla, la línea llega con la relectura que trae `mostradaEn`: hasta entonces no hay nada que iluminar.
 	const lineaPintada = useEvidenciaPintada(abierta ? "[data-linea-del-tutor]" : null);
+	const reabierta = abierta?.reabierta ?? false;
 	const contexto = useMemo(() => enLinea
-		? { enLinea: true, ver: { objeto, ir: () => { if (id && ancla) { setRetiradas((previas) => new Set(previas).add(id)); router.push(rutaPlan(ancla)); } } } }
-		: { enLinea: false }, [enLinea, objeto, id, ancla, router]);
+		? { enLinea: true, reabierta, ver: enSuAncla ? undefined : { objeto, ir: () => { if (id && ancla) { setRetiradas((previas) => new Set(previas).add(id)); router.push(rutaPlan(ancla)); } } } }
+		: { enLinea: false, reabierta }, [enLinea, enSuAncla, reabierta, objeto, id, ancla, router]);
 	if (!recomendacion || abierta?.id !== recomendacion.id || retiradas.has(recomendacion.id)) return null;
 	if (recomendacion.aplazadaEn && !abierta.reabierta) return null;
 	if (enLinea && !lineaPintada) return null;

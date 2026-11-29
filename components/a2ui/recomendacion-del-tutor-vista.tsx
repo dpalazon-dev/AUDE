@@ -103,13 +103,14 @@ export function RecomendacionDelTutorVista(p: RecomendacionDelTutorVistaProps) {
 }
 
 function Spotlight({ ancla, elemento: elementoDelPlan, visto, recomendado, ocupado = false, error, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
-	const { enLinea, ver } = useContextoDelTutor();
+	const { enLinea, ver, reabierta = false } = useContextoDelTutor();
 	const evidencia = selectorDeEvidencia(ancla, enLinea);
 	// Fuera de la página del ancla no hay fila que no tapar.
 	const elemento = enLinea ? "" : elementoDelPlan;
 	const idDescripcion = useId();
 	const idMascara = `penumbra-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
-	const [sinMovimiento] = useState(() => window.matchMedia(MOVIMIENTO_REDUCIDO).matches);
+	// Reabierta o con movimiento reducido: sin secuencia (la entrada animada es solo la primera vez).
+	const [sinMovimiento] = useState(() => reabierta || window.matchMedia(MOVIMIENTO_REDUCIDO).matches);
 	// 0: escribe el primer mensaje · 1: primero + escribe · 2: los dos · 3: con las píldoras.
 	const [paso, setPaso] = useState<0 | 1 | 2 | 3>(sinMovimiento ? 3 : 0);
 	const [medida, setMedida] = useState(() => medir(evidencia, elemento));
