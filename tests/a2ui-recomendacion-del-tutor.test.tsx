@@ -25,7 +25,7 @@ const restaurarDom = installModalDom({ window, document } as unknown as Paramete
 const ventana = window as unknown as Record<string, unknown> & { HTMLElement: { prototype: Record<string, unknown> } };
 
 const DATOS: DatosDeRecomendacionDelTutor = {
-	id: "r1", estado: "vigente", ancla: "p1", titulo: "Resolver la hoja 1",
+	id: "r1", estado: "vigente", ancla: "p1", elemento: "e1", titulo: "Resolver la hoja 1",
 	visto: "«Resolver la hoja 1» sigue pendiente en «Dominar álgebra» y no tiene una conversación abierta.",
 	recomendado: "Te recomiendo plantearla con el tutor antes de empezar.",
 };

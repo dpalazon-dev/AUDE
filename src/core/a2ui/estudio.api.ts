@@ -124,6 +124,8 @@ export const RecomendacionDelTutorApi = {
 	schema: z.object({
 		estado: z.enum(["vigente", "aceptada", "descartada", "caducada"]),
 		ancla: z.string(),
+		/** El elemento recomendado dentro de la evidencia (su fila se distingue y nunca se tapa); vacío si habla del plan entero. */
+		elemento: z.string(),
 		/** De qué habla (la tarea): el título de la conversación que abre «Hablarlo». */
 		titulo: z.string(),
 		/** Lo visto, con la evidencia entre «», y lo recomendado. */

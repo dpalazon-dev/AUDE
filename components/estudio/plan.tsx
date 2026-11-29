@@ -504,6 +504,7 @@ function FilaItinerario({ elemento: e, indice, anterior, siguiente, ocupado, pro
 			id={idFila(e.id)}
 			tabIndex={-1}
 			data-elemento={e.tipo}
+			data-elemento-id={e.id}
 			// El estado del ciclo no se pierde cuando la segunda línea es el subtítulo.
 			title={partido.subtitulo && estadoReal ? `${e.titulo}. ${estadoReal}` : undefined}
 			draggable={!ocupado && !renombrando && !fechando}

@@ -547,7 +547,7 @@ test('la superficie de la recomendación es su proyección: vigente con sus func
   const vigente = await leer();
   assert.equal(vigente.surfaceId, `RecomendacionDelTutor:${r.id}`);
   const raiz = vigente.components[0]!;
-  assert.deepEqual([raiz.estado, raiz.ancla, raiz.titulo, raiz.visto, raiz.recomendado], ['vigente', p.id, 'Resolver la hoja 1', r.motivo.visto, r.motivo.recomendado]);
+  assert.deepEqual([raiz.estado, raiz.ancla, raiz.elemento, raiz.titulo, raiz.visto, raiz.recomendado], ['vigente', p.id, r.elementoId, 'Resolver la hoja 1', r.motivo.visto, r.motivo.recomendado]);
   assert.deepEqual(vigente.dataModel, { ocupado: false, error: '' });
   assert.deepEqual(llamadaDe(raiz.hablar), { '@call': 'hablarRecomendacion', args: { id: r.id, titulo: 'Resolver la hoja 1' } });
   assert.deepEqual(llamadaDe(raiz.masTarde), { '@call': 'aplazarRecomendacion', args: { id: r.id } });
