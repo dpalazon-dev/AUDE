@@ -38,7 +38,14 @@ export interface DetalleDeDecision {
 /** El evento de ventana con que una función de dominio avisa de que va a decidir: quien tiene algo sin guardar que la decisión
  *  toca lo guarda antes (empuja su promesa en `esperar`) y la decisión no sale hasta que acaba. Sin oyentes, no espera a nadie. */
 export const EVENTO_ANTES_DE_DECIDIR = "estudio-antes-de-decidir";
-export interface DetalleDeAntesDeDecidir { operacion: string; id: string; esperar: Promise<unknown>[] }
+export interface DetalleDeAntesDeDecidir {
+	operacion: string;
+	id: string;
+	esperar: Promise<unknown>[];
+	/** La cola de escrituras de quien guarda (el editor): si la ofrece, la llamada a Estudio sale dentro de ella, detrás de lo ya encolado,
+	 *  para que ningún autoguardado se cuele entre el guardado previo y la decisión. Sin ella, la llamada es directa. */
+	enCola?: <T>(trabajo: () => Promise<T>) => Promise<T>;
+}
 
 /** El evento de ventana con que la función `abrirPlan` pide navegar al plan: lo atiende quien muestra la superficie (la que
  *  lleva ese `surfaceId`), que es quien conoce el router. Navegar no abre turno ni toca Estudio. */
