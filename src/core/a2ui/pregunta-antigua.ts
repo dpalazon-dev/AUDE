@@ -10,7 +10,7 @@ import { answerForPresentation } from "../answer-presentation.ts";
 import type { QuestionAnswerData } from "../question-core.ts";
 import { parseAskInput, parseQuizInput } from "../tool-parts.ts";
 import { NUCLEO_CATALOG_ID, type A2uiCreateSurface } from "./protocolo.ts";
-import { etiquetaDe, modoDe, type HerramientaDePregunta } from "./pregunta.ts";
+import { etiquetaDe, modoDe, razonamientosDe, type HerramientaDePregunta } from "./pregunta.ts";
 
 const idDeOpcion = (index: number) => `opcion-${index}`;
 
@@ -34,7 +34,10 @@ export function preguntaResueltaAntigua(herramienta: HerramientaDePregunta, tool
 		const texto = herramienta === "ask_user_question" ? answer.text : undefined;
 		// Una elección que no se ve en las opciones guardadas no se inventa: mejor la tarjeta de siempre.
 		const conocidas = new Set(opciones.map((o) => idDeOpcion(o.index)));
+		if (conocidas.size !== opciones.length) return undefined; // índices repetidos: valores repetidos
 		if (!elegidas.every((id) => conocidas.has(id))) return undefined;
+		// Un quiz sin calificación registrada no se declara «Incorrecto»: la tarjeta de siempre.
+		if (herramienta === "quiz" && !answer.dontKnow && typeof answer.correct !== "boolean") return undefined;
 		if (!answer.dontKnow && elegidas.length === 0 && !otra && !texto) return undefined;
 
 		const ask = herramienta === "ask_user_question" ? parseAskInput(input) : undefined;
@@ -50,10 +53,12 @@ export function preguntaResueltaAntigua(herramienta: HerramientaDePregunta, tool
 						correcta: answer.correct === true,
 						noLoSe: answer.dontKnow,
 						...(answer.explanation ? { explicacion: answer.explanation } : {}),
+						...razonamientosDe(answer),
 					}
 				: {
 						elegidas,
 						noLoSe: answer.dontKnow,
+						...razonamientosDe(answer),
 						...(otra ? { otra } : {}),
 						...(texto ? { texto } : {}),
 					};

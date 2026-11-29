@@ -41,6 +41,11 @@ export const PreguntaApi = {
 				otra: z.string().optional(),
 				texto: z.string().optional(),
 				explicacion: z.string().optional(),
+				/** El razonamiento de David sobre la pregunta y el que escribió mientras leía; se ven al desplegar. */
+				razonamiento: z.string().optional(),
+				lectura: z.string().optional(),
+				/** Una pregunta que quedó sin responder (la conversación siguió): línea neutra, sin veredicto. */
+				sinRespuesta: z.boolean().optional(),
 			})
 			.optional(),
 	}),

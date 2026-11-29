@@ -840,6 +840,11 @@ export function hasUnresolvedQuestion(messages: readonly LhMessage[]): boolean {
 	return questionCallsOf(messages).length > 0;
 }
 
+/** Every unanswered question call the server still treats as live (any status), client placeholders aside. */
+export function unansweredQuestionsOf(messages: readonly LhMessage[]): QuestionCall[] {
+	return questionCallsOf(messages.filter(message => !isLiveQuestionPlaceholder(message)));
+}
+
 /** Client placeholders are loop acknowledgements, not learner answers. */
 export function malformedQuestionsOf(messages: readonly LhMessage[]): QuestionCall[] {
 	return questionCallsOf(messages.filter(message => !isLiveQuestionPlaceholder(message))).filter(call => call.status === "malformed");
