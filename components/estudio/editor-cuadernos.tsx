@@ -564,7 +564,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 			</ol>
 			<div aria-hidden="true" className="h-40 cursor-text" onClick={() => aplicarFoco(focoAlFinal(vista[vista.length - 1]!))} />
 			</div>
-			{conMargen && <Margen puestos={puestos} lista={lista} resaltado={resaltado} resaltar={setResaltado} quitar={quitarDelMargen} hilos={hilos} acciones={accionesHilo} propuestas={accionesPropuestas} dibujos={accionesDibujos} voz={voz} recomendacion={recomendacion} />}
+			{conMargen && <Margen puestos={puestos} lista={lista} resaltado={resaltado} resaltar={setResaltado} quitar={quitarDelMargen} hilos={hilos} acciones={accionesHilo} propuestas={accionesPropuestas} dibujos={accionesDibujos} voz={voz} recomendacion={recomendacion && { vigente: recomendacion, abrir: acciones.navegar }} />}
 			</div>
 
 			<Sheet open={propiedades} onOpenChange={setPropiedades}>
