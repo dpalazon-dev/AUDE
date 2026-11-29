@@ -14,10 +14,10 @@
 
 import { ESTUDIO_CATALOG_ID, type A2uiCreateSurface } from "./protocolo.ts";
 
-/** Los componentes del catálogo `estudio` que proyectan un registro de Estudio (plan, unidad o base de conocimiento). */
-export type ComponenteDeRegistro = "PropuestaDePlan" | "CambioDelPlan" | "PropuestaDeCapacidad" | "CierreDeBloque" | "BorradorDeConocimiento";
+/** Los componentes del catálogo `estudio` que proyectan un registro de Estudio (plan, unidad, base de conocimiento o comentario del margen). */
+export type ComponenteDeRegistro = "PropuestaDePlan" | "CambioDelPlan" | "PropuestaDeCapacidad" | "CierreDeBloque" | "BorradorDeConocimiento" | "OfertaDelMargen";
 
-export const COMPONENTES_DE_REGISTRO: readonly ComponenteDeRegistro[] = ["PropuestaDePlan", "CambioDelPlan", "PropuestaDeCapacidad", "CierreDeBloque", "BorradorDeConocimiento"];
+export const COMPONENTES_DE_REGISTRO: readonly ComponenteDeRegistro[] = ["PropuestaDePlan", "CambioDelPlan", "PropuestaDeCapacidad", "CierreDeBloque", "BorradorDeConocimiento", "OfertaDelMargen"];
 
 export const esComponenteDeRegistro = (value: unknown): value is ComponenteDeRegistro =>
 	typeof value === "string" && (COMPONENTES_DE_REGISTRO as readonly string[]).includes(value);
@@ -28,7 +28,17 @@ export const surfaceIdDeRegistro = (componente: ComponenteDeRegistro, id: string
 /** El evento de ventana con que una función de dominio avisa de que su decisión ya respondió bien: quien muestra el registro
  *  lo relee en el acto, sin esperar al aviso `estudio-changed` (que solo refleja lo hecho en otro sitio). */
 export const EVENTO_DECISION = "estudio-decision";
-export interface DetalleDeDecision { operacion: string; id: string }
+export interface DetalleDeDecision {
+	operacion: string;
+	id: string;
+	/** Lo que respondió Estudio, para quien deba reflejarlo en lo que tiene en pantalla (el editor, con la página del cuaderno). */
+	resultado?: unknown;
+}
+
+/** El evento de ventana con que una función de dominio avisa de que va a decidir: quien tiene algo sin guardar que la decisión
+ *  toca lo guarda antes (empuja su promesa en `esperar`) y la decisión no sale hasta que acaba. Sin oyentes, no espera a nadie. */
+export const EVENTO_ANTES_DE_DECIDIR = "estudio-antes-de-decidir";
+export interface DetalleDeAntesDeDecidir { operacion: string; id: string; esperar: Promise<unknown>[] }
 
 /** El evento de ventana con que la función `abrirPlan` pide navegar al plan: lo atiende quien muestra la superficie (la que
  *  lleva ese `surfaceId`), que es quien conoce el router. Navegar no abre turno ni toca Estudio. */
@@ -37,6 +47,9 @@ export interface DetalleDeAbrirPlan { surfaceId: string; planId: string }
 /** Lo mismo para `abrirUnidad`: navegar a la unidad de la propuesta o del cierre. */
 export const EVENTO_ABRIR_UNIDAD = "estudio-abrir-unidad";
 export interface DetalleDeAbrirUnidad { surfaceId: string; unitId: string }
+/** Lo mismo para `abrirDestino`: navegar a una ruta de la app (la unidad o el cuaderno de una conexión del margen). */
+export const EVENTO_ABRIR_RUTA = "estudio-abrir-ruta";
+export interface DetalleDeAbrirRuta { surfaceId: string; ruta: string }
 
 export interface ElementoDePropuesta { tipo: "tema" | "tarea" | "hito"; titulo: string; fecha?: string }
 

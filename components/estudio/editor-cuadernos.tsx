@@ -27,6 +27,7 @@ import { BandaSuperior, CabeceraPagina, MARCO_LISTA } from "./marco";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useServerEvent, useServerResync } from "@/components/server-events";
+import { EVENTO_ANTES_DE_DECIDIR, EVENTO_DECISION, type DetalleDeAntesDeDecidir, type DetalleDeDecision } from "@/src/core";
 import { cn } from "@/lib/utils";
 import { llamarEstudio } from "./llamar";
 import { camposDe, useRecorridoCampos } from "./recorrido-campos";
@@ -42,7 +43,7 @@ import { firmaDe, personajeDeCuaderno, tintaDeComentario, todos, type ListaPerso
 import { colorDeTinta } from "./tintas";
 import { CONFIG_PROACTIVA, abiertosSinAtender, comentadosPorElTutor, decidirLectura, estadoInicialLectura, parrafosParaLeer } from "./proactivo";
 import { SIN_HILOS, anclaDeSeleccion, colocar, conRespuestaNueva, segmentos, sinRespuestaNueva, visibles, type EstadoHilos } from "./margen";
-import type { AccionesPropuestas, EstadoDecision } from "./propuestas-margen";
+import type { AccionesPropuestas } from "./ofertas-margen";
 import { BarraSeleccion, COLUMNAS_PAGINA, COLUMNA_TEXTO, Margen, claseMarca, type AccionesDibujos, type AccionesHilo, type ItemMargen, type PeticionMargen } from "./margen-cuaderno";
 import { DibujoMermaid } from "./dibujo-mermaid";
 import {
@@ -158,9 +159,6 @@ export interface AccionesEditor {
 	reintentarHilo?(comentarioId: string): void;
 	/** Marca el comentario como atendido; false si no se pudo y el hilo debe seguir abierto. */
 	atender?(comentarioId: string): Promise<boolean>;
-	/** Propuestas del tutor (ticket 12d): aceptar o descartar una. Sin `aceptar` el margen no las muestra. */
-	aceptarPropuesta?(comentarioId: string, propuestaId: string): void;
-	descartarPropuesta?(comentarioId: string, propuestaId: string): void;
 	/** Quita un dibujo del tutor (ticket 12h); sin esta acción los dibujos se ven pero no se pueden quitar. */
 	quitarDibujo?(comentarioId: string, dibujoId: string): void;
 	/** El modo del tutor en este cuaderno (ticket 12e). Sin esta acción la cabecera no muestra el interruptor. */
@@ -264,7 +262,7 @@ export function PropiedadesCuaderno({ cuaderno: c, unidades, documentos, ocupado
 	);
 }
 
-export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guardado, ocupado, enfocarTitulo = false, insertar, truncado, peticiones = [], hilos = SIN_HILOS, decisiones = {}, proactivo, personajes, voz, acciones }: {
+export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guardado, ocupado, enfocarTitulo = false, insertar, truncado, peticiones = [], hilos = SIN_HILOS, proactivo, personajes, voz, acciones }: {
 	cuaderno: Cuaderno;
 	/** Las unidades activas del espacio; la vinculada se añade aunque no lo esté. */
 	unidades: Vinculable[];
@@ -282,8 +280,6 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	peticiones?: PeticionMargen[];
 	/** Qué hilo está abierto, lo escrito sin enviar y lo que se espera de cada uno (ticket 12c). */
 	hilos?: EstadoHilos;
-	/** Lo que pasa con las propuestas del tutor fuera de lo guardado, por id de propuesta (ticket 12d). */
-	decisiones?: Readonly<Record<string, EstadoDecision>>;
 	/** El modo del tutor y su gasto (ticket 12e); sin esto no se pinta el interruptor. */
 	proactivo?: ProactivoVista;
 	/** Los personajes del tutor (ticket 12g); sin ellos no hay selector ni «Preguntar a…» y los comentarios usan la tinta del cuaderno. */
@@ -470,9 +466,8 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 			})();
 		},
 	} : undefined;
-	const accionesPropuestas: AccionesPropuestas | undefined = acciones.aceptarPropuesta && acciones.descartarPropuesta ? {
-		aceptar: acciones.aceptarPropuesta, descartar: acciones.descartarPropuesta, abrir: acciones.navegar, estado: decisiones,
-	} : undefined;
+	// Lo que el tutor ofrece en el margen son superficies `OfertaDelMargen` (ticket 24): se leen del registro y deciden solas.
+	const accionesPropuestas: AccionesPropuestas = { cuadernoId: c.id, abrir: acciones.navegar };
 	/* Los dibujos del tutor (ticket 12h) cuelgan de su párrafo, en la columna del texto, y no son texto de David: cada uno es de un
 	 * comentario que no esté descartado y se pinta con la tinta del personaje que lo dibujó, o la del cuaderno. */
 	const accionesDibujos: AccionesDibujos = { quitar: acciones.quitarDibujo, clave: c.tinta ?? "" };
@@ -861,8 +856,6 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 	const [errorModo, setErrorModo] = useState<string | null>(null);
 	/** Los personajes del tutor (ticket 12g); null hasta que llegan. */
 	const [personajes, setPersonajes] = useState<ListaPersonajes | null>(null);
-	/** Las propuestas del tutor que se están aceptando o fallaron, por id de propuesta (ticket 12d). */
-	const [decisiones, setDecisiones] = useState<Record<string, EstadoDecision>>({});
 	/** Sube al vencer la pausa, para volver a preguntar a la regla. */
 	const [reloj, setReloj] = useState(0);
 
@@ -1014,12 +1007,10 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 		});
 	};
 
-	/* Propuestas del tutor (ticket 12d). Aceptar una pregunta es lo único que escribe en la página de David, y solo porque él pulsó:
-	 * se guarda antes lo suyo, el servidor inserta el bloque tras su párrafo y aquí se mete el mismo bloque en la página que David
-	 * tiene delante, sin tocar lo que haya escrito entre medias (que se guarda después, ya con el bloque). */
-	const decidiendo = useRef(new Set<string>());
-	const marcarDecision = (propuestaId: string, estado: EstadoDecision | null) =>
-		setDecisiones(d => { const { [propuestaId]: _antes, ...resto } = d; return estado ? { ...resto, [propuestaId]: estado } : resto; });
+	/* Propuestas del tutor (ticket 12d, ticket 24). La oferta es una superficie `OfertaDelMargen` que decide por su cuenta contra
+	 * Estudio, sin turno; aquí solo se cuida la página de David. Aceptar una pregunta es lo único que escribe en ella, y solo porque
+	 * él pulsó: antes se guarda lo suyo; el servidor inserta el bloque tras su párrafo y, con la respuesta, se mete el mismo bloque en la
+	 * página que David tiene delante, sin tocar lo que haya escrito entre medias (que se guarda después, ya con el bloque). */
 	const metiendoBloque = (out: Cuaderno, bloqueId: string) => {
 		const i = out.blocks.findIndex(b => b.id === bloqueId);
 		const nuevo = out.blocks[i];
@@ -1035,25 +1026,28 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 		huella.current = huellaDePagina(out);
 		adoptar(out);
 	};
-	const decidirPropuesta = (propuestaId: string, trabajo: () => Promise<void>) => {
-		if (decidiendo.current.has(propuestaId)) return;
-		decidiendo.current.add(propuestaId);
-		marcarDecision(propuestaId, { enviando: true });
-		void (async () => {
-			try { await trabajo(); marcarDecision(propuestaId, null); }
-			catch (e) { marcarDecision(propuestaId, { error: mensaje(e) }); }
-			finally { decidiendo.current.delete(propuestaId); }
-		})();
-	};
-	const aceptarPropuesta = (comentarioId: string, propuestaId: string) => decidirPropuesta(propuestaId, async () => {
-		await guardar();
-		const out = await enCola(() => llamarEstudio<Cuaderno>("aceptar-propuesta", { id, commentId: comentarioId, propuestaId }));
-		const p = out.comments?.find(c => c.id === comentarioId)?.propuestas?.find(x => x.id === propuestaId);
-		if (p?.tipo === "recuperacion" && p.bloqueId) metiendoBloque(out, p.bloqueId); else adoptar(out);
-	});
-	const descartarPropuesta = (comentarioId: string, propuestaId: string) => decidirPropuesta(propuestaId, async () => {
-		adoptar(await enCola(() => llamarEstudio<Cuaderno>("descartar-propuesta", { id, commentId: comentarioId, propuestaId })));
-	});
+	const deEstaPagina = (ofertaId: string) => ofertaId.startsWith(`${id}:`);
+	const decisionesRef = useRef({ guardar, metiendoBloque, adoptar });
+	decisionesRef.current = { guardar, metiendoBloque, adoptar };
+	useEffect(() => {
+		const antes = (e: Event) => {
+			const d = (e as CustomEvent<DetalleDeAntesDeDecidir>).detail;
+			if (d.operacion === "aceptar-propuesta" && deEstaPagina(d.id)) d.esperar.push(decisionesRef.current.guardar());
+		};
+		const despues = (e: Event) => {
+			const d = (e as CustomEvent<DetalleDeDecision>).detail;
+			if ((d.operacion !== "aceptar-propuesta" && d.operacion !== "descartar-propuesta") || !deEstaPagina(d.id)) return;
+			const out = d.resultado as Cuaderno | undefined;
+			if (!out?.blocks) return;
+			const [, comentarioId, propuestaId] = d.id.split(":");
+			const p = out.comments?.find(c => c.id === comentarioId)?.propuestas?.find(x => x.id === propuestaId);
+			if (d.operacion === "aceptar-propuesta" && p?.tipo === "recuperacion" && p.bloqueId) decisionesRef.current.metiendoBloque(out, p.bloqueId);
+			else decisionesRef.current.adoptar(out);
+		};
+		window.addEventListener(EVENTO_ANTES_DE_DECIDIR, antes);
+		window.addEventListener(EVENTO_DECISION, despues);
+		return () => { window.removeEventListener(EVENTO_ANTES_DE_DECIDIR, antes); window.removeEventListener(EVENTO_DECISION, despues); };
+	}, [id]);
 
 	/** Quitar un dibujo: el comentario, su hilo y la página no se tocan. */
 	const quitarDibujo = (comentarioId: string, dibujoId: string) => {
@@ -1232,12 +1226,11 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 				truncado={truncado}
 				peticiones={peticiones}
 				hilos={hilos}
-				decisiones={decisiones}
 				proactivo={{ estado: estadoProactivo, leyendo, error: errorModo }}
 				personajes={personajes}
 				voz={voz}
 				acciones={{
-					cambiar, comentar, descartar, atender, aceptarPropuesta, descartarPropuesta, quitarDibujo, cambiarModo, fijarTope, fijarProposito, elegirPersona, guardarPersonaje, borrarPersonaje,
+					cambiar, comentar, descartar, atender, quitarDibujo, cambiarModo, fijarTope, fijarProposito, elegirPersona, guardarPersonaje, borrarPersonaje,
 						abrirHilo: (comentarioId) => setHilos(h => ({ ...sinRespuestaNueva(h, comentarioId), abierto: comentarioId })),
 						cerrarHilo: (comentarioId) => setHilos(h => (h.abierto === comentarioId ? { ...h, abierto: null } : h)),
 						borradorHilo: (comentarioId, texto) => { voz.parar(); setHilos(h => ({ ...h, borradores: { ...h.borradores, [comentarioId]: texto } })); },

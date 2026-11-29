@@ -11,6 +11,8 @@
  */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
+// Primero: `next/dynamic` (el renderer de las ofertas del margen) decide si está en el servidor al cargar su módulo.
+import "./helpers/linkedom-global.ts";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { createRoot, type Root } from "react-dom/client";
@@ -20,6 +22,8 @@ import { EditorCuaderno } from "../components/estudio/editor-cuadernos.tsx";
 import type { Cuaderno } from "../components/estudio/cuadernos.ts";
 import { TextSelection, Selection } from "@tiptap/pm/state";
 import { posDeOffset, serializarMd } from "../components/estudio/editor-cuaderno-nucleo.ts";
+import { createSuperficies } from "../src/estudio/superficies.ts";
+import type { StudyStore } from "../src/estudio/study/store.ts";
 import { editorDe, instalarProseMirror, pulsar as pulsarEditor } from "./helpers/prosemirror-dom.ts";
 
 const T = "2026-11-17T10:00:00.000Z";
@@ -37,6 +41,8 @@ function servidor(nb: Cuaderno, ops: Record<string, Operacion> = {}): Servidor {
 			cuadernos: () => [s.nb],
 			estado: () => ({ units: [] }),
 			documentos: () => [],
+			// La proyección de la oferta del margen es la de Estudio, sobre el cuaderno de este servidor de mentira.
+			superficie: (i) => createSuperficies({ getNotebook: (id: string) => (id === s.nb.id ? s.nb : null) } as unknown as StudyStore, () => null, "UTC").leer(i),
 			"estado-proactivo": () => ({ tope: 40, usadas: 0, modeloEconomico: false }),
 			personajes: () => ({ predefinidos: [{ id: "profesor", nombre: "Profesor", descripcion: "Porqués", tinta: "acento", predefinido: true }], propios: [], max: { personajes: 12, nombre: 40, descripcion: 400 } }),
 			"guardar-cuaderno": (i) => {
@@ -665,13 +671,15 @@ const decide = (estado: string, extra: Record<string, unknown> = {}) => (i: Reco
 	srv.nb = { ...srv.nb, revision: srv.nb.revision + 1, comments: [{ ...c, propuestas: c.propuestas!.map(x => (x.id === i.propuestaId ? { ...x, estado, ...extra } : x)) as never }] };
 	return srv.nb;
 };
+/** Las ofertas son superficies A2UI que se leen de Estudio y bajan su renderer a demanda: hay que darles un momento. */
+const conOfertas = async (s: Servidor) => { const p = await montar(s); await p.esperar(400); return p; };
 const pulsar = (p: Awaited<ReturnType<typeof montar>>, selector: string) =>
 	act(async () => { p.doc.querySelector<HTMLElement>(selector)!.dispatchEvent(p.evento("click")); });
 
 describe("propuestas del tutor en el margen (12d)", () => {
 	it("la tarjeta ofrece la pregunta, el hecho y la conexión sin tocar la página, cada una con su botón", async () => {
 		const s = servidor(CON_PROPUESTAS);
-		const p = await montar(s);
+		const p = await conOfertas(s);
 		const tarjeta = p.doc.querySelector('[data-margen-id="c1"]')!;
 		assert.deepEqual([...tarjeta.querySelectorAll("[data-propuesta]")].map(x => x.getAttribute("data-propuesta")), ["recuperacion", "hecho", "conexion"]);
 		assert.equal(tarjeta.querySelectorAll("[data-aceptar-propuesta]").length, 2, "la conexión no se acepta");
@@ -684,7 +692,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 
 	it("aceptar la pregunta mete su bloque tras el párrafo, editable, y la tarjeta lo dice", async () => {
 		const s = servidor(CON_PROPUESTAS, { "aceptar-propuesta": aceptaPregunta });
-		const p = await montar(s);
+		const p = await conOfertas(s);
 		await pulsar(p, '[data-propuesta="recuperacion"] [data-aceptar-propuesta]');
 		await p.esperar(50);
 		assert.deepEqual(s.llamadas.filter(l => l.op === "aceptar-propuesta").map(l => l.input), [{ id: "nb1", commentId: "c1", propuestaId: "p1" }]);
@@ -698,7 +706,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 	it("lo que David escribió mientras se aceptaba no se pierde y se guarda con el bloque ya dentro", async () => {
 		const g = puerta();
 		const s = servidor(CON_PROPUESTAS, { "aceptar-propuesta": async (i, srv) => { await g.espera; return aceptaPregunta(i, srv); } });
-		const p = await montar(s);
+		const p = await conOfertas(s);
 		await pulsar(p, '[data-propuesta="recuperacion"] [data-aceptar-propuesta]');
 		await p.escribir(p.parrafos()[0]!, "uno y más");
 		g.soltar();
@@ -711,7 +719,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 	it("aceptar dos veces seguidas manda una sola petición", async () => {
 		const g = puerta();
 		const s = servidor(CON_PROPUESTAS, { "aceptar-propuesta": async (i, srv) => { await g.espera; return aceptaPregunta(i, srv); } });
-		const p = await montar(s);
+		const p = await conOfertas(s);
 		await pulsar(p, '[data-propuesta="recuperacion"] [data-aceptar-propuesta]');
 		await pulsar(p, '[data-propuesta="recuperacion"] [data-aceptar-propuesta]');
 		g.soltar();
@@ -721,7 +729,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 
 	it("descartar una propuesta no deja rastro en la página y la quita de la tarjeta", async () => {
 		const s = servidor(CON_PROPUESTAS, { "descartar-propuesta": decide("descartada") });
-		const p = await montar(s);
+		const p = await conOfertas(s);
 		await pulsar(p, '[data-propuesta="recuperacion"] [data-descartar-propuesta]');
 		await p.esperar(50);
 		assert.equal(p.doc.querySelector('[data-propuesta="recuperacion"]'), null);
@@ -732,7 +740,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 
 	it("si el servidor rechaza la propuesta, la tarjeta dice por qué y la deja pendiente", async () => {
 		const s = servidor(CON_PROPUESTAS, { "aceptar-propuesta": () => { throw new Error("La cita no se verifica: no aparece en la página"); } });
-		const p = await montar(s);
+		const p = await conOfertas(s);
 		await pulsar(p, '[data-propuesta="hecho"] [data-aceptar-propuesta]');
 		await p.esperar(50);
 		assert.match(p.doc.querySelector('[data-propuesta="hecho"] [role="alert"]')!.textContent!, /La cita no se verifica/);
@@ -741,7 +749,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 
 	it("un hecho aceptado dice dónde quedó el borrador y no toca la página", async () => {
 		const s = servidor(CON_PROPUESTAS, { "aceptar-propuesta": decide("aceptada", { borradorId: "b1" }) });
-		const p = await montar(s);
+		const p = await conOfertas(s);
 		await pulsar(p, '[data-propuesta="hecho"] [data-aceptar-propuesta]');
 		await p.esperar(50);
 		assert.match(p.doc.querySelector('[data-propuesta="hecho"][data-estado="aceptada"]')!.textContent!, /Por decidir/);
@@ -750,7 +758,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 
 	it("la conexión abre la unidad enlazada", async () => {
 		const s = servidor(CON_PROPUESTAS);
-		const p = await montar(s);
+		const p = await conOfertas(s);
 		assert.equal(p.doc.querySelector("[data-abrir-conexion]")!.textContent, "Conteo");
 		await pulsar(p, "[data-abrir-conexion]");
 		assert.deepEqual(s.llamadas.filter(l => l.op === "push").map(l => l.input.ruta), ["/unidad/u9"]);
@@ -759,7 +767,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 	it("la conexión a un cuaderno abre ese cuaderno", async () => {
 		const nb = { ...CON_PROPUESTAS, comments: [{ ...COMENTARIO, propuestas: [{ id: "p3", tipo: "conexion", estado: "pendiente", destino: { tipo: "cuaderno", id: "n7" }, titulo: "Otro", motivo: "" }] }] } as Cuaderno;
 		const s = servidor(nb);
-		const p = await montar(s);
+		const p = await conOfertas(s);
 		await pulsar(p, "[data-abrir-conexion]");
 		assert.deepEqual(s.llamadas.filter(l => l.op === "push").map(l => l.input.ruta), ["/cuadernos/n7"]);
 	});
@@ -768,7 +776,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 describe("propuestas en un comentario atendido (12d)", () => {
 	it("volver a la nota no esconde lo que el tutor ofreció y David aún no decidió", async () => {
 		const atendido = { ...CON_PROPUESTAS, comments: [{ ...COMENTARIO, state: "atendido", propuestas: PROPUESTAS }] } as Cuaderno;
-		const p = await montar(servidor(atendido));
+		const p = await conOfertas(servidor(atendido));
 		const tarjeta = p.doc.querySelector('[data-margen-id="c1"]')!;
 		assert.equal(tarjeta.getAttribute("data-estado"), "atendido");
 		assert.deepEqual([...tarjeta.querySelectorAll("[data-propuesta]")].map(x => x.getAttribute("data-propuesta")), ["recuperacion", "hecho", "conexion"]);

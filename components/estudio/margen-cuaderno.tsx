@@ -17,7 +17,7 @@ import type { AnclaComentario, Comentario, TipoComentario } from "./cuadernos";
 import { PETICIONES, apilar, type EstadoHilos, type Puesto } from "./margen";
 import { colorDePersonaje, firmaDe, type Personaje } from "./personajes";
 import { EstadoEspera, HiloMargen } from "./hilo-margen";
-import { PropuestasMargen, type AccionesPropuestas } from "./propuestas-margen";
+import { OfertasDelMargen, type AccionesPropuestas } from "./ofertas-margen";
 import { DibujoMermaid } from "./dibujo-mermaid";
 import { BotonEscuchar, type AccionesVoz } from "./escuchar-cuaderno";
 import { colorDeTinta } from "./tintas";
@@ -203,7 +203,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 					{nueva && <span aria-hidden="true" data-sin-leer className="size-1.5 rounded-full" style={{ backgroundColor: TINTA_MARGEN }} />}
 				</button>
 				{/* Lo que el tutor ofreció y David aún no decidió no se esconde con el hilo. */}
-				{propuestas && c.propuestas?.some(x => x.estado === "pendiente") && <PropuestasMargen comentario={c} acciones={propuestas} soloPendientes />}
+				{propuestas && c.propuestas?.some(x => x.estado === "pendiente") && <OfertasDelMargen comentario={c} acciones={propuestas} soloPendientes />}
 			</article>
 		);
 	}
@@ -242,7 +242,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 						dibujos={dibujos && c.dibujos ? { lista: c.dibujos, ...dibujos } : undefined}
 				/>
 			)}
-			{c && abierto && propuestas && <PropuestasMargen comentario={c} acciones={propuestas} />}
+			{c && abierto && propuestas && <OfertasDelMargen comentario={c} acciones={propuestas} />}
 			{c && !abierto && (
 				<>
 					<p className="mt-1 whitespace-pre-wrap">{tutor?.text ?? ""}</p>
@@ -250,7 +250,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 						<DibujoMermaid key={d.id} id={d.id} codigo={d.mermaid} firma={item.firma ?? firmaDe(c)} clave={dibujos.clave} compacto quitar={dibujos.quitar && (() => dibujos.quitar!(c.id, d.id))} />
 					))}
 					{espera && <EstadoEspera espera={espera} />}
-					{propuestas && <PropuestasMargen comentario={c} acciones={propuestas} />}
+					{propuestas && <OfertasDelMargen comentario={c} acciones={propuestas} />}
 					{acciones && (
 						<button
 							type="button" data-recorrido data-abrir-hilo onClick={() => acciones.abrir(c.id)}
@@ -288,7 +288,7 @@ export function Margen({ puestos, lista, resaltado, resaltar, quitar, hilos, acc
 	const columna = useRef<HTMLElement>(null);
 	const [tops, setTops] = useState<Record<string, number>>({});
 
-	const huella = puestos.map(p => `${p.item.id}:${p.sitio ? `${p.sitio.blockId}.${p.sitio.start}` : "-"}:${p.item.comentario?.thread.length ?? 0}:${p.item.comentario?.state ?? "-"}:${hilos?.abierto === p.item.id ? "a" : "c"}:${hilos?.espera[p.item.id]?.estado ?? "-"}:${(p.item.comentario?.propuestas ?? []).map(x => `${x.id}${x.estado[0]}${propuestas?.estado[x.id]?.error ? "e" : ""}`).join(",")}:${p.item.comentario?.dibujos?.length ?? 0}`).join("|");
+	const huella = puestos.map(p => `${p.item.id}:${p.sitio ? `${p.sitio.blockId}.${p.sitio.start}` : "-"}:${p.item.comentario?.thread.length ?? 0}:${p.item.comentario?.state ?? "-"}:${hilos?.abierto === p.item.id ? "a" : "c"}:${hilos?.espera[p.item.id]?.estado ?? "-"}:${(p.item.comentario?.propuestas ?? []).map(x => `${x.id}${x.estado[0]}`).join(",")}:${p.item.comentario?.dibujos?.length ?? 0}`).join("|");
 	useLayoutEffect(() => {
 		const col = columna.current, pagina = lista.current;
 		if (!col || !pagina) return;

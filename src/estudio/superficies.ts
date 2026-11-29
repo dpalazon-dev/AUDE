@@ -1,5 +1,6 @@
 import { borradorDeConocimiento } from '../core/a2ui/borrador-de-conocimiento.ts';
 import { cierreDeBloque } from '../core/a2ui/cierre-de-bloque.ts';
+import { ofertaDelMargen, partesDeOferta } from '../core/a2ui/oferta-del-margen.ts';
 import { propuestaDeCapacidad } from '../core/a2ui/propuesta-de-capacidad.ts';
 import { cambioDelPlan, esComponenteDeRegistro, propuestaDePlan } from '../core/a2ui/propuestas-del-plan.ts';
 import type { A2uiCreateSurface } from '../core/a2ui/protocolo.ts';
@@ -76,15 +77,36 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     });
   }
 
+  function oferta(ofertaId: string): A2uiCreateSurface | null {
+    const partes = partesDeOferta(ofertaId);
+    const notebook = partes && store.getNotebook(partes.cuadernoId);
+    const comentario = notebook?.comments?.find(c => c.id === partes!.comentarioId);
+    const propuesta = comentario?.propuestas?.find(p => p.id === partes!.propuestaId);
+    if (!partes || !notebook || !comentario || !propuesta) return null;
+    // Caduca cuando deja de aplicar (lo mismo que rechaza aceptarla): el comentario se descartó o el párrafo del que cuelga ya no está.
+    const caducada = propuesta.estado !== 'pendiente' ? null
+      : comentario.state === 'descartado' ? 'El comentario se descartó.'
+      : propuesta.tipo === 'recuperacion' && !notebook.blocks.some(b => b.id === comentario.anchor.blockId) ? 'El párrafo de este comentario ya no está en la página.'
+      : null;
+    const base = { ...partes, estado: propuesta.estado, caducada };
+    return ofertaDelMargen(propuesta.tipo === 'recuperacion' ? { ...base, tipo: 'recuperacion', pregunta: propuesta.pregunta, respuesta: propuesta.respuesta }
+      : propuesta.tipo === 'hecho' ? { ...base, tipo: 'hecho', afirmacion: propuesta.afirmacion, cita: propuesta.cita, pagina: propuesta.pagina }
+      : {
+        ...base, tipo: 'conexion', titulo: propuesta.titulo, motivo: propuesta.motivo, destino: propuesta.destino.tipo,
+        ruta: propuesta.destino.tipo === 'unidad' ? `/unidad/${encodeURIComponent(propuesta.destino.id)}` : `/cuadernos/${encodeURIComponent(propuesta.destino.id)}`,
+      });
+  }
+
   return {
     leer(input) {
       const r = fields(input, ['componente', 'id'], 'input');
       if (!esComponenteDeRegistro(r.componente)) throw new StudyError('INVALID_INPUT', 'componente no es una superficie de Estudio');
-      const clave = r.componente === 'CierreDeBloque' ? text(r.id, 200, 'input.id', { required: true }) : id(r.id, 'input.id');
+      const clave = r.componente === 'CierreDeBloque' || r.componente === 'OfertaDelMargen' ? text(r.id, 200, 'input.id', { required: true }) : id(r.id, 'input.id');
       const surface = r.componente === 'PropuestaDePlan' ? propuesta(clave)
         : r.componente === 'CambioDelPlan' ? cambio(clave)
         : r.componente === 'PropuestaDeCapacidad' ? capacidad(clave)
         : r.componente === 'CierreDeBloque' ? cierre(clave)
+        : r.componente === 'OfertaDelMargen' ? oferta(clave)
         : borrador(clave);
       return surface ? { surface } : null;
     },

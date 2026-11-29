@@ -5,8 +5,8 @@ import { useNotifyHub } from "@/components/server-events";
 import { llamarEstudio } from "@/components/estudio/llamar";
 import type { A2uiCreateSurface, ComponenteDeRegistro } from "@/src/core";
 import {
-	EVENTO_ABRIR_PLAN, EVENTO_ABRIR_UNIDAD, EVENTO_DECISION, surfaceIdDeRegistro,
-	type DetalleDeAbrirPlan, type DetalleDeAbrirUnidad, type DetalleDeDecision,
+	EVENTO_ABRIR_PLAN, EVENTO_ABRIR_RUTA, EVENTO_ABRIR_UNIDAD, EVENTO_DECISION, surfaceIdDeRegistro,
+	type DetalleDeAbrirPlan, type DetalleDeAbrirRuta, type DetalleDeAbrirUnidad, type DetalleDeDecision,
 } from "@/src/core";
 import { AnfitrionDeSuperficies, EsqueletoDeSuperficie } from "./anfitrion-de-superficies";
 
@@ -22,7 +22,7 @@ const ENLAZAN_A_UNIDAD: ReadonlySet<ComponenteDeRegistro> = new Set(["PropuestaD
  * Mientras no hay lectura, una línea atenuada; si Estudio no tiene ese registro o no responde y no hay lectura anterior,
  * `fallback` (en el chat, la traza de la herramienta). Una lectura que falla después de otra buena deja la buena.
  */
-export function SuperficieDeRegistro({ componente, id, fallback = null, navegar, navegarUnidad }: {
+export function SuperficieDeRegistro({ componente, id, fallback = null, navegar, navegarUnidad, navegarRuta }: {
 	componente: ComponenteDeRegistro;
 	id: string;
 	fallback?: ReactNode;
@@ -32,6 +32,8 @@ export function SuperficieDeRegistro({ componente, id, fallback = null, navegar,
 	/** Lo mismo con la unidad (recibe su id): «Abrir la unidad» de la capacidad propuesta y la unidad del cierre. Sin ella no se ofrece
 	 *  (la página de la unidad). */
 	navegarUnidad?: (unitId: string) => void;
+	/** Lo mismo con una ruta de la app: el destino de una conexión del margen. Sin ella no se ofrece abrirla. */
+	navegarRuta?: (ruta: string) => void;
 }) {
 	const hub = useNotifyHub();
 	// undefined = leyendo; null = Estudio no tiene ese registro.
@@ -77,6 +79,16 @@ export function SuperficieDeRegistro({ componente, id, fallback = null, navegar,
 		window.addEventListener(EVENTO_ABRIR_UNIDAD, alAbrir);
 		return () => window.removeEventListener(EVENTO_ABRIR_UNIDAD, alAbrir);
 	}, [surfaceId]);
+	const navegarRutaRef = useRef(navegarRuta);
+	navegarRutaRef.current = navegarRuta;
+	useEffect(() => {
+		const alAbrir = (e: Event) => {
+			const d = (e as CustomEvent<DetalleDeAbrirRuta>).detail;
+			if (d?.surfaceId === surfaceId) navegarRutaRef.current?.(d.ruta);
+		};
+		window.addEventListener(EVENTO_ABRIR_RUTA, alAbrir);
+		return () => window.removeEventListener(EVENTO_ABRIR_RUTA, alAbrir);
+	}, [surfaceId]);
 	useEffect(() => {
 		if (!hub) return;
 		const sin = [hub.subscribe("estudio-changed", () => void leer()), hub.onResync(() => void leer())];
@@ -88,7 +100,7 @@ export function SuperficieDeRegistro({ componente, id, fallback = null, navegar,
 	return (
 		<AnfitrionDeSuperficies
 			key={version}
-			mensaje={(ENLAZAN_A_UNIDAD.has(componente) ? navegarUnidad : navegar) ? mensaje : sinAbrir(mensaje)}
+			mensaje={(componente === "OfertaDelMargen" ? navegarRuta : ENLAZAN_A_UNIDAD.has(componente) ? navegarUnidad : navegar) ? mensaje : sinAbrir(mensaje)}
 			surfaceId={surfaceId}
 			activa
 			// Sus acciones son funciones de dominio locales: nunca un `event` hacia el agente.
