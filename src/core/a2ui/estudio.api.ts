@@ -1,7 +1,7 @@
 /**
  * API del catálogo `estudio` (ADR 0008, spec «Contratos»): los esquemas zod 3 de sus componentes y de las funciones de
- * dominio, sin React. Como `nucleo.api.ts`, fuera del barril (zod 3 llega por el alias `zod3`); el servidor y el cliente
- * importan este módulo, y la implementación React está en `components/a2ui/catalogo-estudio.ts`.
+ * dominio, sin React. Como `nucleo.api.ts`, fuera del barril (zod 3 llega por el alias `zod3`); solo lo importa el catálogo del
+ * cliente (`catalogo-estudio.ts`; el servidor no valida con zod), y la implementación React está en `components/a2ui/catalogo-estudio.ts`.
  *
  * Las superficies de este catálogo son la proyección de un registro de dominio de Estudio (spec, decisión de cierre 5):
  * su estado se lee del registro. Sus acciones son funciones locales `rendererOnly` con `requiresUserActivation`, que

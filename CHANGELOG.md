@@ -4,6 +4,11 @@ All notable changes to HarnessAcademico. The format follows [Keep a Changelog](h
 
 ## Unreleased
 
+### Changed
+
+- Removing the plugin system: the startup migration deletes `plugins/`, `plugins-state.json` and the data of plugins in `core-plugin-data/*` except `estudio` (for example flashcard decks), per [ADR 0009](docs/adr/0009-sin-sistema-de-plugins-estudio-en-el-nucleo.md).
+- Tutor recommendations ship switched off by default; turn them on in Settings.
+
 ## [0.1.1] - 2026-11-23
 
 ### Changed

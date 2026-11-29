@@ -26,3 +26,4 @@ xai-credentials.json*
 # local issue tracker and design scratch: kept out of the public repository
 .scratch/
 docs/superpowers/
+.claude/worktrees/

@@ -121,16 +121,6 @@ export function PanelLateral({ titulo, idTitulo, cerrar, etiquetaCerrar, childre
 	);
 }
 
-/** Una sección de `PanelLateral`: título discreto y separador fino arriba, como las del panel de Claude Code. */
-export function SeccionPanel({ titulo, id, children, className }: { titulo: ReactNode; id?: string; children: ReactNode; className?: string }) {
-	return (
-		<section aria-labelledby={id} className={cn("border-t border-border px-5 py-4", className)}>
-			<h3 id={id} className="mb-2 text-base text-foreground">{titulo}</h3>
-			{children}
-		</section>
-	);
-}
-
 /** El botón «Más acciones» con su menú. El contenido son `DropdownMenuItem` y compañía. */
 export function MenuMas({ etiqueta = "Más acciones", children, className, disabled, variante = "discreta" }: {
 	etiqueta?: string; children: ReactNode; className?: string; disabled?: boolean;
