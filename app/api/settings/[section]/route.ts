@@ -150,7 +150,11 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 	// limit immediately drains queued requests; decreasing never cancels active work.
 	refreshWorkerRequestAdmission();
 	// El interruptor de las recomendaciones del tutor vive en la sección del agente: Estudio reevalúa al guardarla.
-	if (section === "agent") estudio().alCambiarAjustes();
+	// Solo si cambió ese interruptor; un fallo de Estudio no deshace un ajuste ya guardado.
+	if (section === "agent" && (record.agent?.tutorRecommendations?.enabled ?? true) !== ((parsed.settings as AgentSettings).tutorRecommendations?.enabled ?? true)) {
+		try { estudio().alCambiarAjustes(); }
+		catch (error) { console.error("[settings] Estudio no pudo reevaluar las recomendaciones del tutor:", error); }
+	}
 	const fileAccessError = fileAccessConfigurationError();
 	return Response.json({ settings: stored, ...(fileAccessError ? { fileAccessError } : {}) });
 }
