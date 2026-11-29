@@ -11,10 +11,11 @@
  * se pasan a Mermaid como variables de su tema base, para que el trazo, las flechas y el texto se lean en claro y en oscuro.
  * Un diagrama que no compila no rompe nada: muestra el error y el texto del diagrama.
  */
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { XIcon } from "lucide-react";
 import { useAppearance } from "@/components/settings/appearance";
 import { colorDeTinta } from "@/components/estudio/tintas";
+import { FirmaDelDibujo } from "./firma-del-dibujo";
 
 const TINTA = `var(--tinta-margen, ${colorDeTinta(undefined)})`;
 
@@ -149,7 +150,8 @@ export interface DibujoDelTutorVistaProps { codigo: string; firma: string; ocupa
 
 /** El dibujo conectado: lo pinta con el renderizador de la aplicación, en el modo del tema, y vuelve a pintarlo si cambian el
  * tema o el código. La tinta es la de quien lo monta (`--tinta-margen`): si cambia, quien lo monta lo vuelve a montar. */
-export function DibujoDelTutorVista({ codigo, firma, ocupado, error, quitar }: DibujoDelTutorVistaProps) {
+export function DibujoDelTutorVista({ codigo, firma: firmaDeLaSuperficie, ocupado, error, quitar }: DibujoDelTutorVistaProps) {
+	const firma = useContext(FirmaDelDibujo) ?? firmaDeLaSuperficie;
 	const { resolvedMode, colors } = useAppearance();
 	const marco = useRef<HTMLElement>(null);
 	const [estado, setEstado] = useState<EstadoDibujo>(null);
