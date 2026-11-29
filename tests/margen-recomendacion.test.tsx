@@ -65,7 +65,7 @@ function Arnes({ proposito }: { proposito?: string }) {
 		<div>
 			<ol ref={lista} />
 			<button data-recorrido data-otro>Otro control</button>
-			{recomendacion && <Margen puestos={[]} lista={lista} resaltado={null} resaltar={() => {}} quitar={() => {}} propuestas={{ cuadernoId: "n1", abrir: (r) => { rutas.push(r); } }} recomendacion={recomendacion} />}
+			{recomendacion && <Margen puestos={[]} lista={lista} resaltado={null} resaltar={() => {}} quitar={() => {}} recomendacion={{ vigente: recomendacion, abrir: (r) => { rutas.push(r); } }} />}
 		</div>
 	);
 }

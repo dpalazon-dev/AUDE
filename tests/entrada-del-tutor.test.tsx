@@ -261,6 +261,27 @@ describe("fuera de la página del ancla: ilumina la línea de la barra lateral",
 		await esperar(dialogo);
 	});
 
+	it("si el margen del cuaderno ya la mostró (mostradaEn puesto), al salir del cuaderno el spotlight no repite", async () => {
+		await pintarLinea();
+		vigente!.mostradaEn = "2026-11-30T09:00:00.000Z";
+		await montar("/cuadernos/n1");
+		await pausa();
+		await volver("/");
+		await pausa();
+		assert.ok(dialogo() === null, "no repite");
+		assert.equal(mostradas(), 0);
+	});
+
+	it("en «Solo escucha» el margen calla y no la anota: al salir del cuaderno el spotlight entra y la anota", async () => {
+		await pintarLinea();
+		await montar("/cuadernos/n1");
+		await pausa();
+		assert.equal(mostradas(), 0);
+		await volver("/");
+		await esperar(dialogo);
+		assert.equal(mostradas(), 1);
+	});
+
 	it("tras editar un cuaderno guarda los ocho segundos de pausa antes de entrar", async () => {
 		await pintarLinea();
 		const original = globalThis.setTimeout;
