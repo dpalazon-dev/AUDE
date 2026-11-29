@@ -550,7 +550,7 @@ test('la superficie de la recomendación es su proyección: vigente con sus func
   const vigente = await leer();
   assert.equal(vigente.surfaceId, `RecomendacionDelTutor:${r.id}`);
   const raiz = vigente.components[0]!;
-  assert.deepEqual([raiz.estado, raiz.ancla, raiz.elemento, raiz.titulo, raiz.visto, raiz.recomendado], ['vigente', p.id, r.elementoId, 'Resolver la hoja 1', r.motivo.visto, r.motivo.recomendado]);
+  assert.deepEqual([raiz.estado, raiz.ancla, raiz.elementos, raiz.titulo, raiz.visto, raiz.recomendado], ['vigente', p.id, [r.elementoId], 'Resolver la hoja 1', r.motivo.visto, r.motivo.recomendado]);
   assert.deepEqual(vigente.dataModel, { ocupado: false, error: '' });
   assert.deepEqual(llamadaDe(raiz.hablar), { '@call': 'hablarRecomendacion', args: { id: r.id, titulo: 'Resolver la hoja 1' } });
   assert.deepEqual(llamadaDe(raiz.masTarde), { '@call': 'aplazarRecomendacion', args: { id: r.id } });
@@ -762,7 +762,7 @@ test('la superficie de «Cambiar de enfoque» se ancla a la unidad y no tiene el
   const r = (await f.vigente())!;
   const superficie = (await f.call<{ surface: { createSurface: { components: Record<string, unknown>[] } } }>('superficie', { componente: 'RecomendacionDelTutor', id: r.id })).surface.createSurface;
   const raiz = superficie.components[0]!;
-  assert.deepEqual([raiz.estado, raiz.ancla, raiz.elemento, raiz.titulo, raiz.visto], ['vigente', u.id, '', 'Vectores', r.motivo.visto]);
+  assert.deepEqual([raiz.estado, raiz.ancla, raiz.elementos, raiz.titulo, raiz.visto], ['vigente', u.id, [], 'Vectores', r.motivo.visto]);
 });
 
 test('una unidad archivada no recomienda', async t => {
@@ -783,4 +783,205 @@ test('el registro exige que el ancla corresponda al tipo', () => {
   assert.equal(parseRecomendacion(base).ancla.tipo, 'unidad');
   assert.throws(() => parseRecomendacion({ ...base, ancla: { tipo: 'plan', id: 'p1' } }), /does not match the recommendation type/);
   assert.throws(() => parseRecomendacion({ ...base, tipo: 'planificar-tarea' }), /does not match the recommendation type/);
+});
+
+// ——— «Preparar un hito» (ticket 21 de agente-proactivo) ———
+
+/** La fecha local (YYYY-MM-DD) a tantos días de hoy. */
+const fechaEn = (dias: number) => new Date(AHORA + dias * DIA).toISOString().slice(0, 10);
+
+/** Un plan activo cuyos hitos pueden llevar fecha: `hito:Parcial@2026-12-10`. */
+async function planConFechas(f: F, goal: string, elementos: string[]) {
+  const creado = await f.call<Plan>('crear-plan', { goal });
+  const hecho = await f.call<{ id: string; revision: number; elementos: { id: string; titulo: string }[] }>('cambiar-plan', {
+    id: creado.id, expectedRevision: creado.revision,
+    ops: elementos.map(e => {
+      const tipo = e.slice(0, e.indexOf(':'));
+      const [titulo, fecha] = e.slice(e.indexOf(':') + 1).split('@');
+      return { op: 'add', tipo, titulo, ...(fecha ? { fecha } : {}) };
+    }),
+  });
+  return { id: hecho.id, revision: hecho.revision, ids: Object.fromEntries(hecho.elementos.map(e => [e.titulo, e.id])) };
+}
+
+/** El tema pasa a ser una unidad y se le siembran intentos calificados (ninguno si no se indican). */
+async function trabajar(f: F, p: { id: string; ids: Record<string, string> }, tema: string, intentos: Sembrado[] = []) {
+  const u = await f.call<{ id: string; revision: number }>('trabajar-tema', { planId: p.id, elementoId: p.ids[tema] });
+  if (intentos.length) await sembrar(f, u.id, intentos);
+  return u;
+}
+
+const hito = async (f: F) => { const r = await f.vigente(); return r && r.tipo === 'preparar-hito' ? r : null; };
+const filasDe = (r: unknown) => (r as { filas: string[] }).filas;
+
+test('un hito en diez días con un tema sin trabajar y una unidad sin práctica con éxito antes de él recomienda prepararlo, anclado al plan y citando lo débil', async t => {
+  const f = await fixture(t);
+  const p = await planConFechas(f, 'Dominar álgebra lineal', [
+    'tema:Listo', 'tema:Vectores', 'tema:Matrices', 'tarea:Resolver la hoja 1', `hito:Parcial@${fechaEn(10)}`, 'tema:Después',
+  ]);
+  await trabajar(f, p, 'Listo', [{ fidelidad: 3, pistas: 0 }]);
+  await trabajar(f, p, 'Matrices', [{ fidelidad: 2 }, { fidelidad: 3, pistas: 1 }]);
+  const r = (await hito(f))!;
+  assert.ok(r, 'el hito próximo gana a «Planificar una tarea»');
+  assert.deepEqual(r.ancla, { tipo: 'plan', id: p.id });
+  assert.equal(r.elementoId, p.ids['Parcial']);
+  assert.deepEqual(filasDe(r), [p.ids['Vectores'], p.ids['Matrices']], 'los débiles, en el orden del plan: ni el logrado, ni la tarea, ni lo posterior al hito');
+  assert.match(r.motivo.visto, new RegExp(`^El hito «Parcial» de «Dominar álgebra lineal» es dentro de 10 días \\(${fechaEn(10)}\\) y, antes de él en el plan, `));
+  assert.match(r.motivo.visto, /sigue sin trabajar «Vectores»/);
+  assert.match(r.motivo.visto, /no tiene aún práctica con éxito «Matrices»/);
+  assert.doesNotMatch(r.motivo.visto, /Listo|Resolver|Después/);
+  for (const frase of [r.motivo.visto, r.motivo.recomendado]) assert.doesNotMatch(frase, /ponte con|empieza por|ahora toca|te toca|toca hacer/i);
+  assert.deepEqual([(r as unknown as { titulo: string }).titulo, (r as unknown as { objeto: string }).objeto], ['Parcial', 'Dominar álgebra lineal']);
+  assert.equal(f.usosDelModelo(), 0);
+  assert.equal(f.registro().length, 1);
+});
+
+test('frontera de los días: el hito de hoy y el de catorce días cuentan; el de quince y el de ayer no', async t => {
+  const f = await fixture(t);
+  await planConFechas(f, 'Quince', ['tema:Sin trabajar', `hito:Lejano@${fechaEn(15)}`]);
+  await planConFechas(f, 'Ayer', ['tema:Sin trabajar', `hito:Pasado@${fechaEn(-1)}`]);
+  assert.equal(await hito(f), null, 'a quince días y ayer: nada');
+  assert.equal(f.registro().length, 0);
+  const catorce = await planConFechas(f, 'Catorce', ['tema:Sin trabajar', `hito:Justo@${fechaEn(14)}`]);
+  const r = (await hito(f))!;
+  assert.equal(r.ancla.id, catorce.id);
+  assert.match(r.motivo.visto, /es dentro de 14 días/);
+  await f.call('descartar-recomendacion', { id: r.id });
+  f.avanzar(HORA);
+  const hoy = await planConFechas(f, 'Hoy', ['tema:Sin trabajar', `hito:Ahora@${fechaEn(0)}`]);
+  const deHoy = (await hito(f))!;
+  assert.equal(deHoy.ancla.id, hoy.id);
+  assert.match(deHoy.motivo.visto, /es hoy/);
+});
+
+test('sin un hito con fecha, o sin nada débil antes de él, o con el hito ya hecho, no recomienda nada', async t => {
+  const f = await fixture(t);
+  await planConFechas(f, 'Sin fecha', ['tema:Sin trabajar', 'hito:Sin fecha']);
+  const bien = await planConFechas(f, 'Todo bien', ['tema:Logrado', 'tarea:Leer', `hito:Parcial@${fechaEn(5)}`]);
+  await trabajar(f, bien, 'Logrado', [{ fidelidad: 3 }]);
+  const hecho = await planConFechas(f, 'Hito hecho', ['tema:Sin trabajar', `hito:Entregado@${fechaEn(5)}`]);
+  await marcarHecho(f, hecho, hecho.ids['Entregado']!);
+  await planConFechas(f, 'Lo débil, después', [`hito:Parcial@${fechaEn(5)}`, 'tema:Sin trabajar']);
+  assert.equal(await hito(f), null);
+  assert.equal(f.registro().filter(r => r.tipo === 'preparar-hito').length, 0);
+});
+
+test('un éxito es acceso pleno y fidelidad completa: con pistas o a medias la unidad sigue débil; el tema cuya unidad se archivó no cuenta', async t => {
+  const f = await fixture(t);
+  const p = await planConFechas(f, 'Plan', ['tema:Primero', 'tema:Con pistas', 'tema:A medias', 'tema:Archivado', `hito:Parcial@${fechaEn(3)}`]);
+  // El primero es el paso propuesto (sin volcado) y además está logrado: no cuenta.
+  await trabajar(f, p, 'Primero', [{ fidelidad: 3 }]);
+  await trabajar(f, p, 'Con pistas', [{ fidelidad: 3, pistas: 1 }]);
+  await trabajar(f, p, 'A medias', [{ fidelidad: 2 }]);
+  const archivada = await trabajar(f, p, 'Archivado');
+  await f.call('archivar-unidad', { id: archivada.id, expectedRevision: archivada.revision });
+  const r = (await hito(f))!;
+  assert.deepEqual(filasDe(r), [p.ids['Con pistas'], p.ids['A medias']]);
+});
+
+test('no repite el paso propuesto ni los repasos de hoy', async t => {
+  const f = await fixture(t);
+  const p = await planConFechas(f, 'Plan', ['tema:Paso', 'tema:Repaso', 'tema:Libre', `hito:Parcial@${fechaEn(6)}`]);
+  // El primero no tiene volcado: es el paso propuesto principal. El segundo tiene volcado y un fallo antiguo: su repaso vence hoy.
+  await trabajar(f, p, 'Paso');
+  const repaso = await trabajar(f, p, 'Repaso');
+  await f.call('guardar-volcado', { unitId: repaso.id, texto: 'Lo que sabía' });
+  await sembrar(f, repaso.id, [{ fidelidad: 0, haceDias: 5 }]);
+  const inicio = await f.call<{ paso: { titulo: string } | null; repasos: { titulo: string }[] }>('inicio');
+  assert.equal(inicio.paso?.titulo, 'Paso');
+  assert.deepEqual(inicio.repasos.map(x => x.titulo), ['Repaso']);
+  const r = (await hito(f))!;
+  assert.deepEqual(filasDe(r), [p.ids['Libre']], 'solo lo que el inicio no muestra');
+  assert.doesNotMatch(r.motivo.visto, /Paso|Repaso/);
+});
+
+test('caduca si lo débil se trabaja o si el hito pasa', async t => {
+  const f = await fixture(t);
+  const p = await planConFechas(f, 'Plan', ['tema:Vectores', `hito:Parcial@${fechaEn(3)}`]);
+  const r = (await hito(f))!;
+  await trabajar(f, p, 'Vectores', [{ fidelidad: 3 }]);
+  assert.equal(await hito(f), null);
+  assert.deepEqual(f.registro().map(x => [x.id, x.estado, x.caducidad]), [[r.id, 'caducada', 'disparador']]);
+  // Otro plan; esta vez es el paso del tiempo el que retira el hito (antes de los siete días).
+  f.avanzar(HORA);
+  const q = await planConFechas(f, 'Otro', ['tema:Sin trabajar', `hito:Entrega@${fechaEn(5)}`]);
+  const segunda = (await hito(f))!;
+  assert.equal(segunda.ancla.id, q.id);
+  f.avanzar(6 * DIA);
+  assert.equal(await hito(f), null, 'el hito ya pasó');
+  const cerrada = f.registro().find(x => x.id === segunda.id)!;
+  assert.deepEqual([cerrada.estado, cerrada.caducidad], ['caducada', 'disparador']);
+});
+
+test('descartarla la silencia en ese plan hasta que el plan cambie', async t => {
+  const f = await fixture(t);
+  const p = await planConFechas(f, 'Plan', ['tema:Vectores', `hito:Parcial@${fechaEn(4)}`]);
+  const r = (await hito(f))!;
+  await f.call('descartar-recomendacion', { id: r.id });
+  f.avanzar(2 * HORA);
+  assert.equal(await hito(f), null);
+  f.avanzar(HORA);
+  assert.equal(await hito(f), null, 'el paso del tiempo no la devuelve');
+  const otro = await planConFechas(f, 'Otro plan', ['tema:Probabilidad', `hito:Examen@${fechaEn(8)}`]);
+  const deOtro = (await hito(f))!;
+  assert.equal(deOtro.ancla.id, otro.id, 'otro plan no está silenciado');
+  await f.call('descartar-recomendacion', { id: deOtro.id });
+  f.avanzar(2 * HORA);
+  // Un cambio en el plan es evidencia nueva.
+  await f.call('cambiar-plan', { id: p.id, expectedRevision: p.revision, ops: [{ op: 'add', tipo: 'tema', titulo: 'Un tema más', index: 1 }] });
+  const vuelve = (await hito(f))!;
+  assert.equal(vuelve.ancla.id, p.id);
+  assert.notEqual(vuelve.id, r.id);
+});
+
+test('convive con los otros tipos: una vigente; la unidad atascada va antes que el hito y el hito antes que «Planificar una tarea»', async t => {
+  const f = await fixture(t);
+  const p = await planConFechas(f, 'Plan', ['tema:Sin trabajar', 'tarea:Resolver la hoja 1', `hito:Parcial@${fechaEn(7)}`]);
+  const u = await unidad(f, 'Vectores');
+  await sembrar(f, u.id, [{ fallo: 'precision' }, { fallo: 'precision' }, { fallo: 'precision' }]);
+  const primera = (await f.vigente())!;
+  assert.equal(primera.tipo, 'cambiar-enfoque');
+  assert.equal(f.registro().length, 1, 'la que espera no se guarda');
+  await f.call('descartar-recomendacion', { id: primera.id });
+  assert.equal(await f.vigente(), null, 'la hora de separación separa también este tipo');
+  f.avanzar(HORA);
+  const segunda = (await f.vigente())!;
+  assert.equal(segunda.tipo, 'preparar-hito');
+  assert.equal(segunda.ancla.id, p.id);
+  await f.call('descartar-recomendacion', { id: segunda.id });
+  f.avanzar(HORA);
+  assert.equal((await f.vigente())!.tipo, 'planificar-tarea');
+  assert.equal(f.registro().length, 3, 'las tres cuentan para el tope diario');
+});
+
+test('«Hablarlo» abre una conversación con el hito, su fecha y lo que el tutor vio, y la superficie destaca las filas débiles y el hito', async t => {
+  const f = await fixture(t);
+  const p = await planConFechas(f, 'Dominar álgebra lineal', ['tema:Vectores', 'tema:Matrices', `hito:Parcial@${fechaEn(9)}`]);
+  const r = (await hito(f))!;
+  const superficie = await f.call<{ surface: { createSurface: { components: Record<string, unknown>[] } } }>('superficie', { componente: 'RecomendacionDelTutor', id: r.id });
+  const raiz = superficie.surface.createSurface.components[0]!;
+  assert.deepEqual([raiz.ancla, raiz.elementos, raiz.titulo], [p.id, [p.ids['Vectores'], p.ids['Matrices'], p.ids['Parcial']], 'Parcial']);
+  const contexto = await f.hablarlo('chat-hito', r.id);
+  assert.equal(contexto.details.tipo, 'recomendacion');
+  assert.equal(contexto.details.titulo, 'Preparar «Parcial»');
+  assert.equal(contexto.details.unidadId, null);
+  assert.match(contexto.content, new RegExp(`Milestone: Parcial \\(${fechaEn(9)}\\)`));
+  assert.match(contexto.content, /What the tutor saw: El hito «Parcial»/);
+  assert.match(contexto.content, /- tema: Vectores\n- tema: Matrices\n- hito: Parcial/);
+  assert.match(contexto.content, /do not apply it/);
+  const aceptada = f.registro().find(x => x.id === r.id)!;
+  assert.deepEqual([aceptada.estado, aceptada.conversacionId], ['aceptada', 'chat-hito']);
+});
+
+test('el registro: «preparar-hito» se ancla a un plan, trae sus filas, y los registros anteriores a las filas se leen con ninguna', async t => {
+  const f = await fixture(t);
+  await planConFechas(f, 'Plan', ['tema:Vectores', `hito:Parcial@${fechaEn(2)}`]);
+  const vigente = (await hito(f))!;
+  const r = f.registro().find(x => x.id === vigente.id)!;
+  assert.equal(r.tipo, 'preparar-hito');
+  assert.deepEqual(parseRecomendacion(JSON.parse(JSON.stringify(r))), r);
+  const { filas: _filas, ...antiguo } = JSON.parse(JSON.stringify(r)) as Record<string, unknown>;
+  assert.deepEqual(parseRecomendacion(antiguo).filas, []);
+  assert.throws(() => parseRecomendacion({ ...r, ancla: { tipo: 'unidad', id: r.ancla.id } }), /does not match the recommendation type/);
+  assert.throws(() => parseRecomendacion({ ...r, filas: 'x' }), /filas must be an array/);
 });

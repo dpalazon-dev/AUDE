@@ -1,5 +1,7 @@
+import { daysBetween } from '../assessment/calendar.ts';
+import { accessFromCue } from '../practice/policy.ts';
 import type { FailureType } from '../practice/types.ts';
-import type { IntentoEnEstado, ResumenDeEstado, UnidadEnEstado } from './estado.ts';
+import type { ElementoDelPlan, IntentoEnEstado, PlanEnEstado, ResumenDeEstado, UnidadEnEstado } from './estado.ts';
 import type { AnclaRecomendacion, MotivoRecomendacion, RecomendacionTutor, TipoRecomendacion } from './registro.ts';
 
 /** El catálogo: qué recomendaciones merecen existir sobre un resumen de estado. Es determinista y no usa ningún modelo;
@@ -10,6 +12,7 @@ export interface Candidata {
   tipo: TipoRecomendacion;
   ancla: AnclaRecomendacion;
   elementoId: string | null;
+  filas: string[];
   areaId: string | null;
   motivo: MotivoRecomendacion;
 }
@@ -26,7 +29,7 @@ function planificarTarea(estado: ResumenDeEstado): Candidata[] {
     const tarea = plan.pendientes.find(e => e.tipo === 'tarea');
     if (!tarea || estado.conversaciones.some(c => c.planId === plan.id && c.elementoId === tarea.id)) return [];
     return [{
-      tipo: 'planificar-tarea' as const, ancla: { tipo: 'plan' as const, id: plan.id }, elementoId: tarea.id, areaId: plan.areaId,
+      tipo: 'planificar-tarea' as const, ancla: { tipo: 'plan' as const, id: plan.id }, elementoId: tarea.id, filas: [], areaId: plan.areaId,
       motivo: {
         visto: `«${tarea.titulo}» sigue pendiente en «${plan.objetivo}» y no tiene una conversación abierta desde aquí en las últimas cuatro semanas.`,
         recomendado: 'Te recomiendo plantearla con el tutor antes de empezar: qué pide exactamente, en qué partes dividirla y cómo comprobarás que está hecha.',
@@ -78,14 +81,84 @@ function cambiarEnfoque(estado: ResumenDeEstado): Candidata[] {
     const fechas = recientes.map(i => i.abiertoEn.slice(0, 10)).join(', ');
     const visto = PATRONES.map(patron => patron(recientes, unidad, fechas)).find(motivo => motivo !== null);
     return visto ? [{
-      tipo: 'cambiar-enfoque' as const, ancla: { tipo: 'unidad' as const, id: unidad.id }, elementoId: null, areaId: unidad.areaId,
+      tipo: 'cambiar-enfoque' as const, ancla: { tipo: 'unidad' as const, id: unidad.id }, elementoId: null, filas: [], areaId: unidad.areaId,
       motivo: { visto, recomendado: RECOMENDADO_DEL_ENFOQUE },
     }] : [];
   });
 }
 
-/** Las candidatas en el orden de preferencia: primero las unidades atascadas (hay evidencia de dificultad) y después las
- * tareas de los planes del espacio, el último actualizado primero. */
+/** «Preparar un hito»: un Hito con fecha en los próximos días con trabajo flojo antes de él en el plan.
+ * Cuántos días locales de antelación: el hito de hoy cuenta y el de ayer no; a 14 días sí y a 15 no. Cifra inicial, ajustable. */
+export const DIAS_DE_ANTELACION = 14;
+/** Cuántos elementos débiles se nombran en el motivo; el resto se cuenta. */
+const DEBILES_NOMBRADOS = 3;
+
+/** Lo débil, con lo que el dominio ya expone: un tema sin trabajar es el que aún no tiene unidad; una unidad sin práctica con éxito es la
+ * activa del tema sin ningún intento calificado con acceso pleno (sin pistas de nivel 1 o más) y fidelidad 3, el mismo éxito que cuenta el regulador.
+ * Un tema hecho, una tarea u otro hito no entran, ni el tema cuya unidad está archivada (David ya la dejó). */
+type Debil = { elemento: ElementoDelPlan; motivo: 'sin-trabajar' | 'sin-exito' };
+
+function debilesDe(elemento: ElementoDelPlan, estado: ResumenDeEstado): Debil | null {
+  if (elemento.tipo !== 'tema' || elemento.hecho) return null;
+  if (elemento.unitId === null) return { elemento, motivo: 'sin-trabajar' };
+  const unidad = estado.unidades.find(u => u.id === elemento.unitId);
+  return unidad && !unidad.intentos.some(i => accessFromCue(i.pistas) === 3 && i.fidelidad === 3) ? { elemento, motivo: 'sin-exito' } : null;
+}
+
+const enPalabras = (titulos: string[]): string => {
+  const nombrados = titulos.slice(0, DEBILES_NOMBRADOS).map(t => `«${t}»`);
+  const resto = titulos.length - nombrados.length;
+  const lista = resto > 0 ? [...nombrados, `${resto} más`] : nombrados;
+  return lista.length > 1 ? `${lista.slice(0, -1).join(', ')} y ${lista.at(-1)}` : lista[0]!;
+};
+
+/** El primer hito (por fecha) de un plan que cumple el disparador, con sus elementos débiles. */
+function hitoPreparable(plan: PlanEnEstado, estado: ResumenDeEstado, repetidos: () => Set<string>): { hito: ElementoDelPlan; dias: number; debiles: Debil[] } | null {
+  const candidatos = plan.elementos.flatMap((hito, indice) => {
+    if (hito.tipo !== 'hito' || hito.hecho || hito.fecha === null) return [];
+    const dias = daysBetween(estado.hoy, hito.fecha);
+    if (dias < 0 || dias > DIAS_DE_ANTELACION) return [];
+    // No repite lo que el inicio ya muestra: la unidad del paso propuesto ni las de los repasos de hoy.
+    const debiles = plan.elementos.slice(0, indice).flatMap(e => {
+      const debil = debilesDe(e, estado);
+      return debil && !(e.unitId !== null && repetidos().has(e.unitId)) ? [debil] : [];
+    });
+    return debiles.length > 0 ? [{ hito, dias, debiles }] : [];
+  });
+  return candidatos.sort((a, b) => a.dias - b.dias)[0] ?? null;
+}
+
+function prepararHito(estado: ResumenDeEstado): Candidata[] {
+  // Solo se calculan si hay algún elemento débil que comparar: recorren las unidades.
+  let repetidos: Set<string> | undefined;
+  const repetidosDe = () => repetidos ??= (pasos => new Set([...(pasos[0] ? [pasos[0].unitId] : []), ...pasos.filter(p => p.tipo === 'repasar').map(p => p.unitId)]))(estado.pasos());
+  return estado.planes.flatMap(plan => {
+    const preparable = hitoPreparable(plan, estado, repetidosDe);
+    if (!preparable) return [];
+    const { hito, dias, debiles } = preparable;
+    const cuando = dias === 0 ? 'es hoy' : dias === 1 ? 'es mañana' : `es dentro de ${dias} días (${hito.fecha})`;
+    const sinTrabajar = debiles.filter(d => d.motivo === 'sin-trabajar').map(d => d.elemento.titulo);
+    const sinExito = debiles.filter(d => d.motivo === 'sin-exito').map(d => d.elemento.titulo);
+    const partes = [
+      ...(sinTrabajar.length ? [`${sinTrabajar.length === 1 ? 'sigue sin trabajar' : 'siguen sin trabajar'} ${enPalabras(sinTrabajar)}`] : []),
+      ...(sinExito.length ? [`${sinExito.length === 1 ? 'no tiene' : 'no tienen'} aún práctica con éxito ${enPalabras(sinExito)}`] : []),
+    ];
+    return [{
+      dias,
+      candidata: {
+        tipo: 'preparar-hito' as const, ancla: { tipo: 'plan' as const, id: plan.id }, elementoId: hito.id, filas: debiles.map(d => d.elemento.id), areaId: plan.areaId,
+        motivo: {
+          visto: `El hito «${hito.titulo}» de «${plan.objetivo}» ${cuando} y, antes de él en el plan, ${partes.join(' y ')}.`,
+          recomendado: 'Te recomiendo repasar con el tutor qué cubre el hito, qué llevas ya y qué te falta, y cómo repartir el tiempo hasta su fecha.',
+        },
+      } satisfies Candidata,
+    }];
+  }).sort((a, b) => a.dias - b.dias).map(x => x.candidata);
+}
+
+/** Las candidatas en el orden de preferencia: primero las unidades atascadas (hay evidencia de dificultad), después los hitos
+ * próximos (un plazo con trabajo flojo antes, el más cercano primero) y al final las tareas de los planes del espacio,
+ * el último actualizado primero (una señal solo estructural). */
 export function candidatasDe(estado: ResumenDeEstado): Candidata[] {
-  return [...cambiarEnfoque(estado), ...planificarTarea(estado)];
+  return [...cambiarEnfoque(estado), ...prepararHito(estado), ...planificarTarea(estado)];
 }

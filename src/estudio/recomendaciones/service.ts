@@ -25,7 +25,7 @@ export const SILENCIO_CUADERNO_MS = 8000;
 const AGRUPAR_MS = 250;
 const DIA_MS = 86_400_000;
 
-export interface DepsRecomendaciones extends Omit<FuentesDeEstado, 'recomendaciones' | 'now'> {
+export interface DepsRecomendaciones extends Omit<FuentesDeEstado, 'recomendaciones' | 'now' | 'timeZone'> {
   /** El espacio activo, o null con «Todos»: el tutor solo mira ese. */
   filter: () => AreaFilter;
   /** El interruptor «Recomendaciones del tutor» de Ajustes, leído en cada evaluación. */
@@ -37,8 +37,8 @@ export interface DepsRecomendaciones extends Omit<FuentesDeEstado, 'recomendacio
   avisar: () => void;
 }
 
-/** De qué habla una recomendación aceptada: una tarea de su plan, o una unidad. */
-export type SobreLoQueHabla = { tipo: 'tarea'; plan: StudyPlan; tarea: ElementoPlan } | { tipo: 'unidad'; unidad: StudyUnit };
+/** De qué habla una recomendación aceptada: una tarea o un hito de su plan, o una unidad. */
+export type SobreLoQueHabla = { tipo: 'tarea'; plan: StudyPlan; tarea: ElementoPlan } | { tipo: 'hito'; plan: StudyPlan; hito: ElementoPlan } | { tipo: 'unidad'; unidad: StudyUnit };
 
 export interface Recomendaciones {
   /** Algo cambió: se evalúa en cuanto pasen las evaluaciones seguidas. */
@@ -233,8 +233,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       } else {
         const plan = store.getPlan(r.ancla.id);
         const tarea = plan?.elementos.find(e => e.id === r.elementoId);
-        if (!plan || !tarea) throw new StudyError('NOT_FOUND', 'La tarea de esta recomendación ya no está en el plan');
-        sobre = { tipo: 'tarea', plan, tarea };
+        if (!plan || !tarea) throw new StudyError('NOT_FOUND', r.tipo === 'preparar-hito' ? 'El hito de esta recomendación ya no está en el plan' : 'La tarea de esta recomendación ya no está en el plan');
+        sobre = r.tipo === 'preparar-hito' ? { tipo: 'hito', plan, hito: tarea } : { tipo: 'tarea', plan, tarea };
       }
       return { recomendacion: guardar(r, { estado: 'aceptada', cerradaEn: now(), conversacionId: chatId }), sobre };
     },

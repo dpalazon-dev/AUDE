@@ -3,6 +3,7 @@ import type { Aprendizaje } from '../entorno.ts';
 import type { AreaFilter } from '../study/areas.ts';
 import type { FailureType, PracticeAttempt } from '../practice/types.ts';
 import type { StudyPlan, StudyUnit, TipoElemento } from '../study/types.ts';
+import { localDate } from '../assessment/calendar.ts';
 import type { RecomendacionTutor } from './registro.ts';
 
 /** El resumen de estado sobre el que el tutor recomienda (spec, «Qué observa»): derivado por código al leer y nunca
@@ -24,7 +25,12 @@ export interface PlanEnEstado {
   /** La última edición del plan: lo que cambia su evidencia. */
   actualizado: string;
   pendientes: ElementoPendiente[];
+  /** Todos los elementos en el orden del plan, hechos o no: «Preparar un hito» mira lo que queda antes del hito. */
+  elementos: ElementoDelPlan[];
 }
+
+/** Un elemento del plan con lo que los disparadores miran de él: si está hecho, la unidad de un tema y la fecha de un hito. */
+export interface ElementoDelPlan { id: string; tipo: TipoElemento; titulo: string; hecho: boolean; unitId: string | null; fecha: string | null }
 
 /** Una conversación de las últimas cuatro semanas que habla de una tarea de un plan: la que «Hablarlo» abrió desde su recomendación. */
 export interface ConversacionSobreTarea { id: string; actualizada: string; planId: string; elementoId: string }
@@ -51,11 +57,13 @@ export interface UnidadEnEstado { id: string; areaId: string | null; titulo: str
 
 export interface ResumenDeEstado {
   ahora: string;
+  /** El día local de `ahora` (YYYY-MM-DD): los hitos se miden en días locales. */
+  hoy: string;
   planes: PlanEnEstado[];
   unidades: UnidadEnEstado[];
   conversaciones: ConversacionSobreTarea[];
-  /** El paso propuesto principal, solo para no repetirlo. Se calcula al pedirlo: recorre las unidades y ningún tipo lo usa aún. */
-  paso: () => PasoDeUnidad | null;
+  /** Los pasos propuestos de las unidades (el primero es el principal; los de tipo `repasar` son los repasos de hoy), solo para no repetirlos. Se calculan al pedirlos: recorren las unidades. */
+  pasos: () => PasoDeUnidad[];
   /** Todas las que hizo el tutor, con su destino. */
   recomendaciones: RecomendacionTutor[];
 }
@@ -67,10 +75,12 @@ export interface FuentesDeEstado {
   unidades: (filter: AreaFilter) => StudyUnit[];
   /** Todos los intentos de práctica de una unidad. */
   intentos: (unitId: string) => PracticeAttempt[];
-  paso: (filter: AreaFilter) => PasoDeUnidad | null;
+  pasos: (filter: AreaFilter) => PasoDeUnidad[];
   recomendaciones: () => RecomendacionTutor[];
   sesiones: () => ReturnType<Aprendizaje['listSessions']>;
   now: () => string;
+  /** La zona horaria del día local. */
+  timeZone: string;
 }
 
 /** Los intentos calificados, del más antiguo al más reciente por congelación, como los repasa el regulador. */
@@ -93,16 +103,18 @@ export function leerEstado(fuentes: FuentesDeEstado, filter: AreaFilter): Resume
   const sesiones = abiertas.length > 0 ? new Map(fuentes.sesiones().filter(s => s.messageCount > 0).map(s => [s.id, s])) : new Map();
   return {
     ahora,
+    hoy: localDate(ahora, fuentes.timeZone),
     planes: fuentes.planes(filter).filter(p => p.estado === 'activo').map(p => ({
       id: p.id, areaId: p.areaId, objetivo: p.goal, actualizado: p.updatedAt,
       pendientes: p.elementos.filter(e => !e.hecho).map(e => ({ id: e.id, tipo: e.tipo, titulo: e.titulo })),
+      elementos: p.elementos.map(e => ({ id: e.id, tipo: e.tipo, titulo: e.titulo, hecho: e.hecho, unitId: e.unitId ?? null, fecha: e.fecha ?? null })),
     })),
     unidades: fuentes.unidades(filter).map(u => ({ id: u.id, areaId: u.areaId, titulo: u.title, intentos: intentosCalificados(fuentes.intentos(u.id)) })),
     conversaciones: abiertas.flatMap(r => {
       const sesion = sesiones.get(r.conversacionId!);
       return sesion && Date.parse(sesion.updatedAt) >= desde ? [{ id: sesion.id, actualizada: sesion.updatedAt, planId: r.ancla.id, elementoId: r.elementoId! }] : [];
     }),
-    paso: () => fuentes.paso(filter),
+    pasos: () => fuentes.pasos(filter),
     recomendaciones,
   };
 }

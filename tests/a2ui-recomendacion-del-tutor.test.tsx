@@ -26,7 +26,7 @@ const restaurarDom = installModalDom({ window, document } as unknown as Paramete
 const ventana = window as unknown as Record<string, unknown> & { HTMLElement: { prototype: Record<string, unknown> } };
 
 const DATOS: DatosDeRecomendacionDelTutor = {
-	id: "r1", estado: "vigente", ancla: "p1", elemento: "e1", titulo: "Resolver la hoja 1",
+	id: "r1", estado: "vigente", ancla: "p1", elementos: ["e1"], titulo: "Resolver la hoja 1",
 	visto: "«Resolver la hoja 1» sigue pendiente en «Dominar álgebra» y no tiene una conversación abierta.",
 	recomendado: "Te recomiendo plantearla con el tutor antes de empezar.",
 };
@@ -260,6 +260,28 @@ describe("lo que cambia con el diálogo abierto", () => {
 		const bloque = { izquierda: esperada.izquierda, arriba: esperada.arriba, derecha: esperada.izquierda + ANCHO, abajo: esperada.arriba + ALTO };
 		const solapa = bloque.izquierda < evidencia.derecha && evidencia.izquierda < bloque.derecha && bloque.arriba < evidencia.abajo && evidencia.arriba < bloque.abajo;
 		assert.equal(solapa, false);
+	});
+
+	it("destaca cada una de las filas de la recomendación (el hito y sus elementos débiles), cada una con su contorno", async () => {
+		superficie = { ...DATOS, elementos: ["e1", "e2", "e3", "no-esta"] };
+		await montar();
+		const filas = ["e1", "e2", "e3"].map((id, i) => {
+			const fila = document.createElement("li") as unknown as HTMLElement;
+			fila.setAttribute("data-elemento-id", id);
+			fila.setAttribute("data-y", String(210 + i * 60));
+			document.body.append(fila);
+			return fila;
+		});
+		ventana.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+			if (this.hasAttribute("data-evidencia-del-tutor")) return CAJA;
+			const y = Number(this.getAttribute("data-y"));
+			return y ? { ...SIN_CAJA, left: 110, right: 490, top: y, bottom: y + 50, width: 380, height: 50 } : SIN_CAJA;
+		};
+		await act(async () => { observadores.forEach((f) => f()); });
+		const contornos = Array.from(document.querySelectorAll("[data-fila]"));
+		assert.equal(contornos.length, 3, "una por fila a la vista; la que la página no pinta se ignora");
+		assert.deepEqual(contornos.map((c) => Number(c.getAttribute("y"))), [206, 266, 326]);
+		filas.forEach((f) => f.remove());
 	});
 
 	it("si se activa el movimiento reducido a mitad de la secuencia, termina en el acto", async () => {

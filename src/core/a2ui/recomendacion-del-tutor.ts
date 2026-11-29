@@ -18,8 +18,8 @@ export interface DatosDeRecomendacionDelTutor {
 	estado: "vigente" | "aceptada" | "descartada" | "caducada";
 	/** El id del objeto al que se ancla (el plan o la unidad). */
 	ancla: string;
-	/** El id del elemento recomendado, o vacío. */
-	elemento: string;
+	/** Los ids de las filas destacadas, o vacío. */
+	elementos: string[];
 	titulo: string;
 	visto: string;
 	recomendado: string;
@@ -28,7 +28,7 @@ export interface DatosDeRecomendacionDelTutor {
 const funcion = (nombre: string, args: Record<string, unknown>) => ({ functionCall: { "@call": nombre, args } });
 
 export function recomendacionDelTutor(d: DatosDeRecomendacionDelTutor): A2uiCreateSurface {
-	const contenido = { id: "root", component: "RecomendacionDelTutor", estado: d.estado, ancla: d.ancla, elemento: d.elemento, titulo: d.titulo, visto: d.visto, recomendado: d.recomendado };
+	const contenido = { id: "root", component: "RecomendacionDelTutor", estado: d.estado, ancla: d.ancla, elementos: d.elementos, titulo: d.titulo, visto: d.visto, recomendado: d.recomendado };
 	const vigente = d.estado === "vigente";
 	return {
 		version: "1.0",

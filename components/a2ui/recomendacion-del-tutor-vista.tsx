@@ -18,7 +18,7 @@
  * catálogo conecta las funciones; quien la monta decide cuándo (una sola entrada por recomendación).
  */
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { HostDialog } from "@/components/host-dialog";
 import { Button } from "@/components/ui/button";
 import { colocarTutor, MARGEN_DEL_HUECO, SEPARACION, type Caja } from "./colocar-tutor";
@@ -27,8 +27,8 @@ import { useContextoDelTutor } from "./contexto-del-tutor";
 export interface RecomendacionDelTutorVistaProps {
 	estado: "vigente" | "aceptada" | "descartada" | "caducada";
 	ancla: string;
-	/** El elemento recomendado (su fila lleva `data-elemento-id`): el bloque del tutor nunca la tapa. Vacío si habla del plan entero. */
-	elemento: string;
+	/** Las filas destacadas (cada una lleva `data-elemento-id`): el bloque del tutor nunca las tapa. Vacío si habla del plan o la unidad entera. */
+	elementos: string[];
 	titulo: string;
 	visto: string;
 	recomendado: string;
@@ -52,19 +52,20 @@ function conEvidencia(texto: string) {
 }
 
 /** `hueco` es la evidencia recortada a la ventana (lo que se dibuja); `bruto`, su caja real, que puede estar por debajo o por encima de la ventana. */
-interface Medida { ancho: number; alto: number; hueco: Caja | null; bruto: Caja | null; fila: Caja | null }
+/** `filas` son las cajas de las filas destacadas y `fila`, su unión (lo que el bloque no debe tapar). */
+interface Medida { ancho: number; alto: number; hueco: Caja | null; bruto: Caja | null; filas: Caja[]; fila: Caja | null }
 
 const aCaja = (c: DOMRect): Caja => ({ izquierda: c.left, arriba: c.top, derecha: c.right, abajo: c.bottom });
 
 /** La evidencia: en la página del ancla, la suya; fuera de ella, la línea de la barra lateral. */
 const selectorDeEvidencia = (ancla: string, enLinea: boolean) => (enLinea ? "[data-linea-del-tutor]" : `[data-evidencia-del-tutor="${ancla}"]`);
 
-/** La evidencia (la unión de sus cajas, recortada a la ventana) y la fila del elemento recomendado (solo en la página del ancla). */
-function medir(evidencia: string, elemento: string): Medida {
+/** La evidencia (la unión de sus cajas, recortada a la ventana) y las filas destacadas (solo en la página del ancla). */
+function medir(evidencia: string, elementos: string[]): Medida {
 	const ancho = window.innerWidth, alto = window.innerHeight;
 	const cajas = Array.from(document.querySelectorAll<HTMLElement>(evidencia))
 		.map((e) => e.getBoundingClientRect()).filter((c) => c.width > 0 && c.height > 0);
-	if (cajas.length === 0) return { ancho, alto, hueco: null, bruto: null, fila: null };
+	if (cajas.length === 0) return { ancho, alto, hueco: null, bruto: null, filas: [], fila: null };
 	const hueco = {
 		izquierda: Math.max(0, Math.min(...cajas.map((c) => c.left))), arriba: Math.max(0, Math.min(...cajas.map((c) => c.top))),
 		derecha: Math.min(ancho, Math.max(...cajas.map((c) => c.right))), abajo: Math.min(alto, Math.max(...cajas.map((c) => c.bottom))),
@@ -73,8 +74,15 @@ function medir(evidencia: string, elemento: string): Medida {
 		izquierda: Math.min(...cajas.map((c) => c.left)), arriba: Math.min(...cajas.map((c) => c.top)),
 		derecha: Math.max(...cajas.map((c) => c.right)), abajo: Math.max(...cajas.map((c) => c.bottom)),
 	};
-	const caja = elemento ? document.querySelector<HTMLElement>(`[data-elemento-id="${elemento}"]`)?.getBoundingClientRect() : undefined;
-	return { ancho, alto, hueco, bruto, fila: caja && caja.height > 0 ? aCaja(caja) : null };
+	const filas = elementos.flatMap((e) => {
+		const caja = document.querySelector<HTMLElement>(`[data-elemento-id="${e}"]`)?.getBoundingClientRect();
+		return caja && caja.height > 0 ? [aCaja(caja)] : [];
+	});
+	const fila = filas.length === 0 ? null : {
+		izquierda: Math.min(...filas.map((c) => c.izquierda)), arriba: Math.min(...filas.map((c) => c.arriba)),
+		derecha: Math.max(...filas.map((c) => c.derecha)), abajo: Math.max(...filas.map((c) => c.abajo)),
+	};
+	return { ancho, alto, hueco, bruto, filas, fila };
 }
 
 /** Lo que ocupa el bloque del tutor, estimado con las mismas medidas relativas a la ventana que lo dibujan. */
@@ -109,18 +117,19 @@ export function RecomendacionDelTutorVista(p: RecomendacionDelTutorVistaProps) {
 	return p.estado === "vigente" ? <Spotlight {...p} /> : null;
 }
 
-function Spotlight({ ancla, elemento: elementoDelPlan, visto, recomendado, ocupado = false, error, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
+function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, ocupado = false, error, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
 	const { enLinea, ver, reabierta = false } = useContextoDelTutor();
 	const evidencia = selectorDeEvidencia(ancla, enLinea);
 	// Fuera de la página del ancla no hay fila que no tapar.
-	const elemento = enLinea ? "" : elementoDelPlan;
+	const elementos = useMemo(() => (enLinea ? [] : elementosDelPlan), [enLinea, elementosDelPlan]);
+	const clave = elementos.join(" ");
 	const idDescripcion = useId();
 	const idMascara = `penumbra-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
 	// Reabierta o con movimiento reducido: sin secuencia (la entrada animada es solo la primera vez).
 	const [sinMovimiento] = useState(() => reabierta || window.matchMedia(MOVIMIENTO_REDUCIDO).matches);
 	// 0: escribe el primer mensaje · 1: primero + escribe · 2: los dos · 3: con las píldoras.
 	const [paso, setPaso] = useState<0 | 1 | 2 | 3>(sinMovimiento ? 3 : 0);
-	const [medida, setMedida] = useState(() => medir(evidencia, elemento));
+	const [medida, setMedida] = useState(() => medir(evidencia, elementos));
 	// El tamaño real del bloque (personaje, mensajes y píldoras): crece con la secuencia y nunca se encoge, para que no se mueva de un lado a otro.
 	const [bloque, setBloque] = useState<{ ancho: number; alto: number } | null>(null);
 	const observadorDelBloque = useRef<ResizeObserver | null>(null);
@@ -144,19 +153,19 @@ function Spotlight({ ancla, elemento: elementoDelPlan, visto, recomendado, ocupa
 
 	// El hueco sigue a la ventana y a la propia evidencia (carga tardía, cambios de alto).
 	useLayoutEffect(() => {
-		const alRedimensionar = () => setMedida(medir(evidencia, elemento));
+		const alRedimensionar = () => setMedida(medir(evidencia, elementos));
 		window.addEventListener("resize", alRedimensionar);
 		const observador = new ResizeObserver(alRedimensionar);
 		document.querySelectorAll(evidencia).forEach((e) => observador.observe(e));
 		// La fila recomendada y el bloque a la vez: si hace falta, se desplaza la página y se vuelve a medir.
-		const dy = enLinea ? 0 : colocacionDe(medir(evidencia, elemento), bloque)?.desplazar ?? 0;
+		const dy = enLinea ? 0 : colocacionDe(medir(evidencia, elementos), bloque)?.desplazar ?? 0;
 		if (dy) {
-			const fila = elemento ? document.querySelector(`[data-elemento-id="${elemento}"]`) : null;
+			const fila = elementos[0] ? document.querySelector(`[data-elemento-id="${elementos[0]}"]`) : null;
 			desplazarPagina(fila ?? document.querySelector(evidencia) ?? document.body, dy);
-			setMedida(medir(evidencia, elemento));
+			setMedida(medir(evidencia, elementos));
 		}
 		return () => { window.removeEventListener("resize", alRedimensionar); observador.disconnect(); };
-	}, [evidencia, elemento, enLinea, bloque]);
+	}, [evidencia, clave, enLinea, bloque]); // eslint-disable-line react-hooks/exhaustive-deps -- `clave` identifica a `elementos`
 
 	// Si se activa el movimiento reducido con el diálogo abierto, la secuencia termina en el acto.
 	useEffect(() => {
@@ -187,7 +196,7 @@ function Spotlight({ ancla, elemento: elementoDelPlan, visto, recomendado, ocupa
 		else botones[Math.max(0, Math.min(botones.length - 1, actual + (e.key === "ArrowRight" ? 1 : -1)))]!.focus();
 	};
 
-	const { ancho, alto, hueco, fila } = medida;
+	const { ancho, alto, hueco, filas } = medida;
 	return (
 		<HostDialog
 			open
@@ -209,7 +218,7 @@ function Spotlight({ ancla, elemento: elementoDelPlan, visto, recomendado, ocupa
 					</mask>
 				</defs>
 				<rect width={ancho} height={alto} className="fill-black/65" mask={`url(#${idMascara})`} />
-				{fila && <rect data-fila x={fila.izquierda - 4} y={fila.arriba - 4} width={fila.derecha - fila.izquierda + 8} height={fila.abajo - fila.arriba + 8} rx={10} fill="none" strokeWidth={3} className="stroke-warning" />}
+				{filas.map((fila, i) => <rect key={i} data-fila x={fila.izquierda - 4} y={fila.arriba - 4} width={fila.derecha - fila.izquierda + 8} height={fila.abajo - fila.arriba + 8} rx={10} fill="none" strokeWidth={3} className="stroke-warning" />)}
 				{hueco && <rect data-hueco x={hueco.izquierda - MARGEN_DEL_HUECO} y={hueco.arriba - MARGEN_DEL_HUECO} width={hueco.derecha - hueco.izquierda + 2 * MARGEN_DEL_HUECO} height={hueco.abajo - hueco.arriba + 2 * MARGEN_DEL_HUECO} rx={14} fill="none" strokeWidth={2} className="stroke-warning/70" />}
 			</svg>
 			{/* eslint-disable-next-line @next/next/no-img-element -- render fijo y local, sin optimizador */}

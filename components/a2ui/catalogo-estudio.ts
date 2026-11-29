@@ -183,7 +183,7 @@ const RecomendacionDelTutor = createComponentImplementation(RecomendacionDelTuto
 	createElement(RecomendacionDelTutorVista, {
 		estado: props.estado,
 		ancla: props.ancla,
-		elemento: props.elemento,
+		elementos: props.elementos,
 		titulo: props.titulo,
 		visto: props.visto,
 		recomendado: props.recomendado,
