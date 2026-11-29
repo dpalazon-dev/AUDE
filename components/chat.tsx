@@ -29,6 +29,7 @@ import { ReasoningPart } from "@/components/ai-elements/reasoning";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { ToolPartRenderer } from "@/components/tool-part-renderer";
+import { PreguntaDeCodigoRetirada } from "@/components/artifacts/pregunta-de-codigo-retirada";
 import { Separator } from "@/components/ui/separator";
 import { AnsweredCard } from "@/components/answered-card";
 import { MalformedQuestion } from "@/components/malformed-question";
@@ -36,7 +37,6 @@ import { SubagentSteerCard } from "@/components/artifacts/steer-card";
 import { ChatSessionComposer } from "@/components/composer";
 import { useEnterSubmits } from "@/components/enter-submits";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
-import { dockStateKey } from "@/components/dock-state-key";
 import { clearOpeningPrompt, readOpeningPromptEntry, stashOpeningPrompt, OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { forwardDockWheel, useDockHeight } from "@/components/dock-height";
 import { createDockMorph } from "@/components/dock-morph";
@@ -57,7 +57,7 @@ import {
 	sideSegmentId,
 	textPartMessageId,
 	kbdEventForAction as kbdEventForChat,
-	type ChatInput,
+	type EntradaDeCliente,
 	type ChatSettings,
 	type LhMessage,
 	type ModelSlotName,
@@ -204,7 +204,7 @@ export function parseProviderKeyRefusal(message: string | undefined): boolean {
  * Retire that fallback synchronously, never when the async Retry settles:
  * a later ordinary send may own a new recovery draft by then. */
 export function retryFailedResponse(
-	send: (input: ChatInput) => void,
+	send: (input: EntradaDeCliente) => void,
 	submittedDraft: { current: string | null },
 ): void {
 	submittedDraft.current = null;
@@ -704,7 +704,7 @@ export function Chat({
 		}, () => !busyRef.current && JSON.stringify(activeProblemOccurrenceOf(submissionLive.current.nativeMessages)) === JSON.stringify(occurrence), async (content, attempt) => {
 			if (!content.text.trim() && !content.images.length) throw new Error("Se necesita el texto o las imágenes del razonamiento. Your input has been kept.");
 			attempt.deliver();
-			return send({ type: "a2ui-action", action, occurrence, ...(content.images.length ? { images: content.images.map(image => ({ ...image })) } : {}) }, () => { if (capturedDrawing) dibujo.descartarSiIgual(capturedDrawing); alAceptar?.(); attempt.accepted(); }, undefined, attempt.refused);
+			return send({ type: "a2ui-action", action, occurrence, ...(content.images.length ? { images: content.images.map(image => ({ ...image })) } : {}) }, () => { if (capturedDrawing) dibujo.descartarSiIgual(capturedDrawing); alAceptar?.(); attempt.accepted(); }, attempt.refused);
 		});
 	};
 	const prepareText = (supplied?: string, openingAccepted?: () => void, beforePost?: (captured: string) => boolean) => {
@@ -734,7 +734,7 @@ export function Chat({
 			const accepted = () => { if (composerEditRevision.current === capturedRevision && textRef.current.trim() === captured) applyText(""); if (capturedDrawing) dibujo.descartarSiIgual(capturedDrawing); openingAccepted?.(); attempt.accepted(); };
 			attempt.deliver();
 			if (busyRef.current) return steer(prepared.text, prepared.images, accepted, attempt.refused);
-			return send({ type: "text", text: prepared.text, ...(prepared.images.length ? { images: prepared.images.map(image => ({ ...image })) } : {}) }, accepted, undefined, attempt.refused);
+			return send({ type: "text", text: prepared.text, ...(prepared.images.length ? { images: prepared.images.map(image => ({ ...image })) } : {}) }, accepted, attempt.refused);
 		});
 	};
 
@@ -1902,8 +1902,8 @@ ${m.texto}` : m.texto);
 														);
 														// Una de superficie sin superficie válida no queda invisible: respaldo mínimo.
 														if (vista.tipo === "respaldo") return <Fragment key={pi}>{respaldo(vista.descartable)}</Fragment>;
-														// Las pendientes de explain/recall viven en el dock; las respondidas
-														// sin superficie (descartes, explain/recall) salen como tarjeta.
+														// Las respondidas sin superficie (descartes, respuestas guardadas antes de A2UI)
+														// salen como tarjeta.
 														if (vista.tipo === "tarjeta") {
 															return (
 																<AnsweredCard key={pi} answer={part.output as QuestionAnswerData} input={part.input} />
@@ -1958,6 +1958,10 @@ ${m.texto}` : m.texto);
 														if (!registro) return <ToolPartRenderer key={pi} part={part} />;
 														return <SuperficieDeRegistro key={pi} componente={registro.componente} id={registro.id} navegar={(planId) => router.push(`/plan/${planId}`)} navegarUnidad={(unitId) => router.push(`/unidad/${unitId}`)} fallback={<ToolPartRenderer part={part} />} />;
 													}
+													case "tool-coding_question":
+													case "tool-coding_problem":
+														// Conversaciones guardadas con el plugin de preguntas de código (retirado): una línea de traza.
+														return <PreguntaDeCodigoRetirada key={pi} input={part.input} />;
 													case "tool-problem": {
 														// El problema (A2UI, ticket 20): terminado, su línea «Problema · resultado» en el sitio de la llamada;
 														// activo, nada aquí: el campo de intento se pinta una sola vez, al final del hilo.
@@ -2320,21 +2324,6 @@ export function escAbortTarget(s: {
 	return null;
 }
 
-/**
- * The geometry-mute's growth rule (flicker round, 2026-09-26): a reserve
- * GROWTH while a question is pending is the dock stretching (the dictation
- * flush landing many lines at once) — the spacer lands in that commit, the
- * smooth catch-up lags by exactly the growth, and that lag is our own
- * motion, not the learner leaving, so the fold machine ignores scroll
- * events for the mute window after (reproduced d≈152 > COLLAPSE_DIST).
- * Shrinks never stamp — that path self-muted the at-bottom re-expand and
- * left the box stuck collapsed (resize round, verified live). Pure for
- * tests.
- */
-export function shouldStampGeometryMute(nextH: number, prevH: number, pending: boolean): boolean {
-	return pending && nextH > prevH + 1;
-}
-
 /** Reports the transcript's scroll element once StickToBottom attaches it
  *  (its ref lands after first render, like SessionMessageNavigation's). */
 function TranscriptElementReporter({ onElement }: { onElement: (element: HTMLElement | null) => void }) {
@@ -2411,8 +2400,6 @@ export function DockOverlay({
 }) {
 	const { scrollRef } = useStickToBottomContext();
 	// Las preguntas y los problemas se responden en el hilo: el dock solo deja una línea de estado y no se pliega por scroll.
-	// El dock abierto sigue siendo una constante del morfeo de altura (`dockStateKey`, `useDockHeight`); su limpieza es del ticket 26.
-	const expanded = true;
 	const ownsDock = !!pending || !!practice;
 	// Dock ownership (the reserve immunity, the arrival states): a pending question OR an active practice problem —
 	// either replaces the composer and owns the band.
@@ -2476,14 +2463,14 @@ export function DockOverlay({
 	// effect below. Short windows scroll the reading/question/answer body;
 	// the stats/model toolbar remains outside that overflow viewport.
 	const [sbInset, setSbInset] = useState(0);
-	const stateKey = dockStateKey(mode, ownsDock, expanded);
+	const stateKey = mode; // the height morph retargets when the variant (composer, question, practice) changes
 	const heightMorphRef = useRef<ReturnType<typeof createDockMorph> | null>(null);
 	if (!heightMorphRef.current) heightMorphRef.current = createDockMorph();
 	const retargetOpening = useCallback(() => heightMorphRef.current?.retarget(stateKey), [stateKey]);
 	useIsoLayoutEffect(() => () => heightMorphRef.current?.dispose(), []);
 	useDockHeight({
 		scrollRef, blockRef, viewportRef, bodyRef, shellRef, contentRef,
-		expanded, enabled: ownsDock, mode, onScrollbarInset: setSbInset, onHeight: offer,
+		enabled: ownsDock, mode, onScrollbarInset: setSbInset, onHeight: offer,
 		onLayout: retargetOpening,
 	});
 
@@ -2516,19 +2503,15 @@ export function DockOverlay({
 	const initialModeRef = useRef(mode);
 
 	// Height morph: animate the shell from its previous height to its new one
-	// whenever the variant (chat ↔ question ↔ collapsed bar) changes. Typing
+	// whenever the variant (composer ↔ question ↔ practice) changes. Typing
 	// growth keeps the same stateKey and is NOT animated.
-	// The height-morph key (components/dock-state-key.ts): the expanded
-	// term (the fold) belongs to EVERY docked variant — question AND
-	// practice (owner fix, 2026-10-06). Typing growth keeps the key and
-	// never animates; the fold/unfold morphs like teaching always has.
 	useIsoLayoutEffect(() => {
 		const el = shellRef.current;
 		if (!el) return;
 		// The private controller owns only this shell's height animation. Late
 		// child layout can retarget an opening over its remaining original time;
 		// closing and ordinary typing retain their existing behavior.
-		heightMorphRef.current?.layout(el, stateKey, ownsDock && expanded, measureBlock);
+		heightMorphRef.current?.layout(el, stateKey, ownsDock, measureBlock);
 	});
 
 	return (
@@ -2607,7 +2590,7 @@ export function DockOverlay({
 						onClick={onOpenPlan}
 						style={{ left: `calc(50% + ${DOCK_W / 2 + MARGIN_GAP}px)` }}
 						className={`absolute bottom-5 right-4 top-0 cursor-pointer transition-[filter,opacity] duration-300 ease-out ${
-							expanded && flankW >= MARGIN_MIN_W
+							flankW >= MARGIN_MIN_W
 								? "pointer-events-auto opacity-100 blur-0"
 								: "pointer-events-none opacity-0 blur-md"
 						}`}

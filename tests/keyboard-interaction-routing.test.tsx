@@ -12,8 +12,6 @@ import { isInteractionScopeEligible, isInputShortcutScopeEligible } from "../com
 import { useFieldCycle } from "../components/field-cycle.ts";
 import { useEnterSubmits } from "../components/enter-submits.ts";
 import { useChainNavigation, chainRow } from "../components/chain-navigation.ts";
-import { QuestionDock } from "../components/question-dock.tsx";
-import { ReadingThinkingField } from "../components/reading-thinking.tsx";
 import { SessionFind } from "../components/session-find.tsx";
 
 let root: Root | undefined;
@@ -124,27 +122,6 @@ it("global Enter submits only its eligible owner and never repeats an already-ha
 	const event = new f.dom.window.Event("keydown", { bubbles: true, cancelable: true }); Object.assign(event, { key: "Enter" }); event.preventDefault();
 	await act(async () => { document.body.dispatchEvent(event); }); assert.equal(foreground, 1);
 	remove();
-});
-
-it("question's visible plain-Tab row/thinking cycle survives native Tab prevention, but does nothing behind a modal", async () => {
-	const f = fixture();
-	await f.render(<><QuestionDock toolName="quiz" toolCallId="q" input={{ question: "Pick", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }], correctAnswer: "yes", explanation: "Yes" }} expanded onExpand={() => {}} onSubmit={() => {}} dictationClaim={false} /><div data-testid="modal" tabIndex={-1} /></>);
-	const first = await f.key(document.body, "Tab"); assert.equal(first.defaultPrevented, true);
-	assert.ok(f.focus().closest("[data-kbdrow]"));
-	await f.key(f.focus(), "Tab"); assert.ok(f.focus().closest("[data-testid='thinking-field']"));
-	const remove = f.addLayer("modal", "modal", get("modal")); get("modal").focus();
-	await f.key(get("modal"), "Tab"); assert.equal(f.focus(), get("modal"));
-	remove();
-});
-
-it("ReadingThinking intentionally claims Escape even with no callback, without closing its containing modal", async () => {
-	const f = fixture();
-	await f.render(<div data-testid="modal"><ReadingThinkingField value="" revision={0} onChange={() => {}} claim={false} /></div>);
-	let closes = 0;
-	f.controller().register({ id: "modal", kind: "modal", rootRef: { current: get("modal") }, onClose: () => { closes++; return "blocked"; } });
-	const field = document.querySelector<HTMLElement>("[data-file-path-input]")!;
-	const event = await f.key(field, "Escape"); assert.equal(event.defaultPrevented, true); assert.equal(closes, 0);
-	assert.equal(f.controller().isEscapeOwned(event as unknown as KeyboardEvent), true);
 });
 
 it("Chains Find/arrows work inside its OWN modal and are blocked by a child modal", async () => {

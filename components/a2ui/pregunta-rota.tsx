@@ -2,9 +2,10 @@
 
 import { Button } from "@/components/ui/button";
 
-/** Respaldo mínimo de una pregunta pendiente cuya superficie no valida o no se puede pintar: sin el dock, no puede
- *  quedar invisible ni sin salida. El enunciado va en texto plano (no hay renderer en el que fiarse) y se puede
- *  descartar; el resto de la pregunta no se enseña. */
+/** Respaldo mínimo de una pregunta cuya superficie no valida o no se puede pintar: no puede quedar invisible. El
+ *  enunciado va en texto plano (no hay renderer en el que fiarse); el resto de la pregunta no se enseña. Solo la
+ *  pendiente que retiene el turno promete salida: se pasa `onDescartar` y se ofrece «Descartar». Una que ya no
+ *  retiene el turno (huérfana, sin llamada pendiente) se ve sin esa salida, porque no hay nada que descartar. */
 export function PreguntaRota({ input, onDescartar }: { input: unknown; onDescartar?: () => void }) {
 	const pregunta = (input as { question?: unknown } | null)?.question;
 	const enunciado = typeof pregunta === "string" && pregunta.trim() !== "" ? pregunta.trim() : "Esta pregunta no se puede mostrar.";

@@ -4,7 +4,7 @@ import type { ImageContent } from "@earendil-works/pi-ai";
 import { parseChatInput } from "../src/core/input-events.ts";
 import { atajoDeTecla } from "../components/dibujar/atajos.ts";
 import { contenidoConDibujo } from "../components/dibujar/contenido.ts";
-import { ESTADO_INICIAL, hayTinta, panelVisible, puedeAbrirConAtajo, reducirDibujo } from "../components/dibujar/estado.ts";
+import { ESTADO_INICIAL, hayTinta, reducirDibujo } from "../components/dibujar/estado.ts";
 import { ESCALA_EXPORTACION, limitesDeExportacion, limitesDeTinta, origenDeVista, planDeExportacion, tramaDeExportacion } from "../components/dibujar/geometria.ts";
 import { anchoDeTrazo, trazosVisibles, type Trazo } from "../components/dibujar/trazos.ts";
 
@@ -111,13 +111,7 @@ test("sin dibujo no se añade ninguna imagen, y no se exporta nada", () => {
 	assert.equal(exportado, 0);
 });
 
-test("con el dock colapsado el panel no se ve y el atajo de abrir no actúa; el dibujo no se toca", () => {
-	assert.equal(panelVisible(true, true, false), true);
-	assert.equal(panelVisible(true, true, true), false);
-	assert.equal(panelVisible(true, false, false), false);
-	assert.equal(puedeAbrirConAtajo(true, false), true);
-	assert.equal(puedeAbrirConAtajo(true, true), false);
-	assert.equal(puedeAbrirConAtajo(false, false), false);
+test("un trazo hecho cuenta como tinta", () => {
 	const con = reducirDibujo(ESTADO_INICIAL, { tipo: "trazo", trazo: lapiz([0, 0], [5, 5]) });
 	assert.equal(hayTinta(con.strokes), true);
 });

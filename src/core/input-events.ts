@@ -77,6 +77,10 @@ export type ChatInput =
 	 *  the action message cannot carry bytes. */
 	| { type: "a2ui-action"; action: A2uiActionMessage; images?: ImageContent[]; occurrence?: ToolCallOccurrence };
 
+/** Lo que envía el navegador. `answer` y `thinking` ya no salen de él: los produce el servidor al despachar un `a2ui-action`
+ *  a la herramienta dueña de su superficie (`despacharAccionA2ui`), y siguen siendo la entrada con la que se compone el turno. */
+export type EntradaDeCliente = Exclude<ChatInput, { type: "answer" | "thinking" }>;
+
 /** A wake-pipeline steer delivery — same turn composition, server-origin.
  *  Wave C (2026-09-26): the idle wake carries EVERY queued marker as its
  *  input appends — with claimSteers deleted, the pump's wake is the only

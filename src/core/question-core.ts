@@ -504,29 +504,10 @@ export interface AnswerRequest {
 export const CONFIDENCE_STOPS: readonly number[] = [0, 30, 50, 70, 90, 100];
 export const DEFAULT_CONFIDENCE_INDEX = 2;
 
-// ─── dock selection (the client state machine, pure for tests) ─────────────
-
-/** The question dock's selection state (0-based indices in display order). */
-export interface DockSelection {
-	selected: Set<number>;
-	otherSelected: boolean;
-	dontKnow: boolean;
-}
-
-export const emptyDockSelection = (): DockSelection => ({ selected: new Set(), otherSelected: false, dontKnow: false });
-
-/** In-memory submission snapshot: survives the question form's optimistic
- * unmount, never written to storage. Indices use the call's stable shuffle. */
-export interface QuestionFormDraft {
-	selection: DockSelection;
-	thinking: string;
-	other: string;
-	text: string;
-	confidenceIndex: number;
-}
+// ─── borradores de las superficies A2UI (en memoria) ──────────────────────────
 
 /** Lo que David lleva escrito en una superficie A2UI pendiente (texto de `Explicacion`, razonamiento, «Otra…» de
- *  `Pregunta`): sobrevive a navegar y volver, por llamada, en el mismo almacén de borradores del dock. */
+ *  `Pregunta`): sobrevive a navegar y volver, por llamada, en el almacén de borradores de la sesión. */
 export interface BorradorDeSuperficie {
 	texto?: string;
 	razonamiento?: string;
@@ -539,36 +520,7 @@ export function trabajoEnCurso(b: BorradorDeSuperficie | undefined): string {
 }
 
 export interface QuestionDraft {
-	form?: QuestionFormDraft;
-	readingThinking?: string;
 	superficie?: BorradorDeSuperficie;
-}
-
-/**
- * Toggling a listed option. Single-select: the option becomes THE answer and
- * displaces "Other". Multi-select: the option toggles alongside its siblings
- * AND "Other" — selections are independent (picking options must never clear
- * a custom answer, and picking the custom row must never clear them).
- */
-export function toggleOption(mode: SelectMode, sel: DockSelection, idx: number): DockSelection {
-	if (mode === "multi-select") {
-		const selected = new Set(sel.selected);
-		if (selected.has(idx)) selected.delete(idx);
-		else selected.add(idx);
-		return { selected, otherSelected: sel.otherSelected, dontKnow: false };
-	}
-	return { selected: new Set([idx]), otherSelected: false, dontKnow: false };
-}
-
-/**
- * Toggling the ask "Other…" row. Single-select: picking it makes it THE
- * answer, displacing the listed options (the typed text always survives).
- * Multi-select: it toggles alongside the listed selections and clears
- * nothing.
- */
-export function toggleOther(mode: SelectMode, sel: DockSelection): DockSelection {
-	if (mode === "multi-select") return { ...sel, otherSelected: !sel.otherSelected, dontKnow: false };
-	return { selected: new Set(), otherSelected: true, dontKnow: false };
 }
 
 // ─── options ────────────────────────────────────────────────────────────────

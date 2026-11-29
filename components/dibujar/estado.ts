@@ -12,10 +12,6 @@ export type AccionDibujo =
 	| { tipo: "alternar-lapiz-goma" }
 	| { tipo: "mover"; pan: Desplazamiento };
 
-/** El panel solo se ve si hay donde adjuntar y su dock no está colapsado; el atajo de abrir obedece lo mismo. */
-export const panelVisible = (abierto: boolean, disponible: boolean, suspendido: boolean): boolean => abierto && disponible && !suspendido;
-export const puedeAbrirConAtajo = (disponible: boolean, suspendido: boolean): boolean => disponible && !suspendido;
-
 export const hayTinta = (trazos: readonly Trazo[]): boolean => trazosVisibles(trazos).length > 0;
 
 export function reducirDibujo(estado: EstadoDibujo, accion: AccionDibujo): EstadoDibujo {

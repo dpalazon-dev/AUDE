@@ -6,7 +6,6 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { MessageResponse, ToolContentResponse } from "../components/ai-elements/message.tsx";
-import { QuestionDock } from "../components/question-dock.tsx";
 import { AnsweredCard } from "../components/answered-card.tsx";
 import { answerForPresentation, buildAnswer, normalizeOptions, parseAskInput, parseExplainInput, parseQuizInput,
 	repairMathForDisplay, resolveCorrect, type QuestionAnswerData, type QuestionData } from "../src/core/index.ts";
@@ -98,14 +97,6 @@ test("shape parsers retain source text and identities; recovery is presentation 
 	assert.deepEqual(tex(render(doubled)), [String.raw`\nabla f`]);
 	assert.deepEqual(tex(render(doubled, false)), [String.raw`\\nabla f`]);
 	assert.deepEqual({ quiz, ask, explain }, before);
-});
-
-test("the live dock recovers only its rendering, including question, context and option labels", () => {
-	const source = { question: doubled, details: doubled, options: [{ label: doubled }, { label: "no" }] };
-	const before = structuredClone(source);
-	const html = renderToStaticMarkup(<QuestionDock toolName="ask_user_question" toolCallId="source_q" input={source} expanded onExpand={() => {}} onSubmit={() => {}} />);
-	assert.deepEqual(tex(html), Array(3).fill(String.raw`\nabla f`));
-	assert.deepEqual(source, before);
 });
 
 test("answers snapshot source text, not recovered labels or identities", () => {

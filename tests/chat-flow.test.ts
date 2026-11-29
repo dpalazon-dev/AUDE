@@ -867,7 +867,7 @@ describe("canonical persistence failures", () => {
 			if (running) await new Response(running.subscribe()).text();
 			assert.equal(res.status, 500);
 			const client = new SessionModel({ chatId: chat.id, initialMessages: before, fetch: async () => res.clone() });
-			await client.submitAnswer("quiz", "call-1", gradedAnswer(QUIZ_INPUT, ["Mercury"]));
+			await client.send({ type: "text", text: "Mercury" });
 			assert.equal(client.getState().error?.message, "No se pudo guardar tu mensaje. Inténtalo de nuevo.");
 			assert.equal(await res.text(), "No se pudo guardar tu mensaje. Inténtalo de nuevo.");
 			assert.equal(builds, 0);
