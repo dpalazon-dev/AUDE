@@ -113,7 +113,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const agenda = createAgenda(fuentesAgenda, hecho);
   // El ritmo (ticket 06 de la segunda ronda), con la misma definición de día estudiado que la agenda.
   const ritmo = createRitmo({ hecho, trazas: f => practice.progress(f).units.map(u => [...u.trace].reverse()), now, timeZone: TIME_ZONE });
-  const superficies = createSuperficies(study, ops.staleReason);
+  const superficies = createSuperficies(study, ops.staleReason, TIME_ZONE);
   const contexto = createContextos({ store: study, lecturas, espacioActivo: filter, registrar: (chatId, vinculo) => sessions.register(chatId, vinculo) });
   const notebooks = createNotebookService(study, { now, newId: randomUUID, area: filter });
   const kbSearch = createKbSearch({

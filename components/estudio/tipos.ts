@@ -107,7 +107,8 @@ export type PendienteAgenda =
 	| { tipo: "paso"; unitId: string; titulo: string; paso: PasoDeUnidad };
 export type HechoAgenda =
 	| { tipo: "intento"; unitId: string; titulo: string; tarea: Tarea; intentoId: string }
-	| { tipo: "volcado" | "fuente-trabajada" | "cierre-bloque"; unitId: string; titulo: string }
+	| { tipo: "volcado" | "fuente-trabajada"; unitId: string; titulo: string }
+	| { tipo: "cierre-bloque"; unitId: string; titulo: string; delta?: string }
 	| { tipo: "conversacion"; chatId: string; titulo: string; unitId: string | null };
 export interface DiaAgenda { dia: string; pendientes: PendienteAgenda[]; hecho: HechoAgenda[] }
 export interface LecturaAgenda { hoy: string; desde: string; hasta: string; dias: DiaAgenda[] }

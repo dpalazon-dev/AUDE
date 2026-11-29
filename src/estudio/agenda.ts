@@ -15,7 +15,9 @@ import type { PasoDeUnidad } from './armazon.ts';
 /** Lo hecho un día. */
 export type HechoAgenda =
   | { tipo: 'intento'; unitId: string; titulo: string; tarea: TaskKind; intentoId: string }
-  | { tipo: 'volcado' | 'fuente-trabajada' | 'cierre-bloque'; unitId: string; titulo: string }
+  | { tipo: 'volcado' | 'fuente-trabajada'; unitId: string; titulo: string }
+  /** `delta`: la línea de cambio que David dio al cerrar, si la dio. */
+  | { tipo: 'cierre-bloque'; unitId: string; titulo: string; delta?: string }
   | { tipo: 'conversacion'; chatId: string; titulo: string; unitId: string | null };
 
 /** Lo pendiente un día: los repasos que el regulador fijó para él y, hoy, también los vencidos, el intento a medias
@@ -111,7 +113,7 @@ export function createHecho(f: Pick<FuentesAgenda, 'store' | 'sesiones' | 'sesio
     for (const u of unidades) {
       for (const h of f.store.getHechos(u.id)?.hechos ?? []) {
         const d = diaDe(h.fecha);
-        if (enRango(d)) anotar(d, { tipo: h.tipo, unitId: u.id, titulo: u.title });
+        if (enRango(d)) anotar(d, h.tipo === 'cierre-bloque' ? { tipo: h.tipo, unitId: u.id, titulo: u.title, ...(h.delta ? { delta: h.delta } : {}) } : { tipo: h.tipo, unitId: u.id, titulo: u.title });
       }
     }
 

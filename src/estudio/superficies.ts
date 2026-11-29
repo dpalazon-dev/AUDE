@@ -3,6 +3,7 @@ import { cierreDeBloque } from '../core/a2ui/cierre-de-bloque.ts';
 import { propuestaDeCapacidad } from '../core/a2ui/propuesta-de-capacidad.ts';
 import { cambioDelPlan, esComponenteDeRegistro, propuestaDePlan } from '../core/a2ui/propuestas-del-plan.ts';
 import type { A2uiCreateSurface } from '../core/a2ui/protocolo.ts';
+import { localDate } from './assessment/calendar.ts';
 import { parsePdfAnchor } from './documents/citas.ts';
 import { describirOp } from './study/proposals.ts';
 import { fields, id, text } from './study/schema.ts';
@@ -18,7 +19,7 @@ export interface Superficies {
   leer(input: unknown): { surface: A2uiCreateSurface } | null;
 }
 
-export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanProposal) => string | null): Superficies {
+export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanProposal) => string | null, timeZone: string): Superficies {
   function propuesta(planId: string): A2uiCreateSurface | null {
     const plan: StudyPlan | null = store.getPlan(planId);
     // Descartar un plan propuesto lo lleva a la papelera: sin registro vivo, una copia ahí es un plan descartado.
@@ -48,7 +49,8 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     if (!unit?.sugerencia) return null;
     return propuestaDeCapacidad({
       id: unit.id, revision: unit.revision, unidad: unit.title, capacidad: unit.sugerencia.capability, criterio: unit.sugerencia.criterion,
-      estado: unit.sugerencia.estado,
+      // Una unidad archivada ya no puede aceptar la sugerencia: la que seguía pendiente se lee como descartada.
+      estado: unit.sugerencia.estado === 'pendiente' && unit.status === 'archivada' ? 'descartada' : unit.sugerencia.estado,
     });
   }
 
@@ -58,17 +60,17 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     const unit = store.getUnit(m[1]!);
     const hecho = store.getHechos(m[1]!)?.hechos[Number(m[2])];
     if (!unit || hecho?.tipo !== 'cierre-bloque') return null;
-    return cierreDeBloque({ id: cierreId, unitId: unit.id, unidad: unit.title, fecha: hecho.fecha.slice(0, 10), delta: hecho.delta, dudas: hecho.dudas });
+    return cierreDeBloque({ id: cierreId, unitId: unit.id, unidad: unit.title, fecha: localDate(hecho.fecha, timeZone), delta: hecho.delta, dudas: hecho.dudas });
   }
 
   function borrador(draftId: string): A2uiCreateSurface | null {
     const draft = store.getDraft(draftId);
     if (!draft) return null;
-    const principal = draft.records[0]!.record as { description?: unknown; afirmacion?: unknown; sources?: { contexto?: string; ancla?: string }[] };
+    const principal = draft.records[0]!.record as { description?: unknown; sources?: { contexto?: string; ancla?: string }[] };
     const fuente = draft.kind === 'hecho' ? principal.sources?.find(s => s.contexto) : undefined;
     const pagina = fuente?.ancla ? parsePdfAnchor(fuente.ancla)?.p : undefined;
     return borradorDeConocimiento({
-      id: draft.id, tipo: draft.kind, estado: draft.status, resumen: draft.summary,
+      id: draft.id, tipo: draft.kind, origen: draft.origin, estado: draft.status, resumen: draft.summary,
       formulacion: draft.kind !== 'hecho' && typeof principal.description === 'string' ? principal.description : undefined,
       cita: fuente?.contexto ? { texto: fuente.contexto, pagina } : undefined,
     });

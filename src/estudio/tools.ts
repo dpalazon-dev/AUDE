@@ -3,6 +3,7 @@ import type { StudyOperations } from './operations.ts';
 import type { KbService } from './kb/service.ts';
 import type { SearchResult } from './kb/search.ts';
 import { StudyError } from './study/types.ts';
+import { CIERRE_LINEA_MAX } from './study/hechos.ts';
 
 type AgentTool = ReturnType<Herramientas['create']>[number];
 type ToolResult = Awaited<ReturnType<AgentTool['execute']>>;
@@ -63,6 +64,9 @@ export function describeState(ops: StudyOperations, filter: string | null = null
   }
   return parts.join('\n\n');
 }
+
+/** Un texto de más de 500 caracteres se corta en vez de hacer fallar el cierre entero. */
+const corto = (v: unknown) => (typeof v === 'string' ? v.slice(0, CIERRE_LINEA_MAX) : v);
 
 /** Records a block closing (ADR 0004) on a unit; `unidad` is the unit the conversation was opened about. */
 export interface CierreBloque {
@@ -196,8 +200,8 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
         type: 'object',
         properties: {
           unitId: { type: 'string' },
-          delta: { type: 'string', maxLength: 500, description: 'What changed in his understanding, in his words.' },
-          dudas: { type: 'string', maxLength: 500, description: 'The doubts still open, in his words.' },
+          delta: { type: 'string', description: 'What changed in his understanding, in his words (at most 500 characters; more is cut).' },
+          dudas: { type: 'string', description: 'The doubts still open, in his words (at most 500 characters; more is cut).' },
         },
         additionalProperties: false,
       } as never,
@@ -207,7 +211,7 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
         const unitId = given ?? cierre.unidad();
         if (typeof unitId !== 'string') return refused(new StudyError('INVALID_INPUT', 'This conversation is not about a unit: give its unitId'));
         try {
-          const n = cierre.registrar(unitId, context.chatId, { delta, dudas });
+          const n = cierre.registrar(unitId, context.chatId, { delta: corto(delta), dudas: corto(dudas) });
           return ok('Block closing recorded on the unit.', { ok: true, unitId, cierreId: `${unitId}:${n}` });
         } catch (error) { return refused(error); }
       },

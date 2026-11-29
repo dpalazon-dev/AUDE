@@ -147,6 +147,15 @@ describe("vistas", () => {
 		assert.match(pregunta, /Pregunta para la base de conocimiento[\s\S]*¿Por qué\?[\s\S]*Falla en WADI\./);
 	});
 
+	it("un borrador del tutor lo dice en la cabecera y en la línea resuelta; uno de David, no", () => {
+		const tutor = renderToStaticMarkup(<BorradorDeConocimientoVista estado="pendiente" origen="tutor" {...BORRADOR} confirmar={() => {}} descartar={() => {}} />);
+		assert.match(tutor, /Hecho para la base de conocimiento · del tutor/);
+		assert.match(renderToStaticMarkup(<BorradorDeConocimientoVista estado="confirmado" origen="tutor" {...BORRADOR} />), /Hecho para la base, del tutor ·/);
+		assert.doesNotMatch(renderToStaticMarkup(<BorradorDeConocimientoVista estado="pendiente" origen="david" {...BORRADOR} />), /del tutor/);
+		assert.equal((raiz(borradorDeConocimiento({ ...BORRADOR, estado: "pendiente", origen: "tutor" })) as Record<string, unknown>).origen, "tutor");
+		assert.ok(crearProcesador(borradorDeConocimiento({ ...BORRADOR, estado: "pendiente", origen: "tutor" }), "BorradorDeConocimiento:d1", () => {}));
+	});
+
 	it("BorradorDeConocimiento resuelto: una línea con el estado y el resumen", () => {
 		const html = renderToStaticMarkup(<BorradorDeConocimientoVista estado="confirmado" {...BORRADOR} />);
 		assert.match(html, /Hecho para la base ·[\s\S]*confirmado:[\s\S]*GDN obtiene F1 0,81 en SWaT\./);

@@ -130,6 +130,15 @@ describe("ProgresoEstudio", () => {
 		assert.deepEqual(recientes(AGENDA, 1).map(r => r.hecho.titulo), ["Caminos mínimos"]);
 	});
 
+	it("un cierre de bloque con Δ la enseña atenuada en su fila; sin ella, solo «Cierre de bloque»", () => {
+		const con: LecturaAgenda = { ...AGENDA, dias: [{ dia: AGENDA.hoy, pendientes: [], hecho: [{ tipo: "cierre-bloque", unitId: "u1", titulo: "Flujo", delta: "Distingo la cadena del producto" }] }] };
+		assert.match(pintar({ agenda: con }), /Cierre de bloque · Δ Distingo la cadena del producto/);
+		const sin: LecturaAgenda = { ...con, dias: [{ ...con.dias[0]!, hecho: [{ tipo: "cierre-bloque", unitId: "u1", titulo: "Flujo" }] }] };
+		const html = pintar({ agenda: sin });
+		assert.match(html, /Cierre de bloque</);
+		assert.doesNotMatch(html, /Δ/);
+	});
+
 	it("no repite el historial de cada unidad", () => {
 		const html = pintar();
 		assert.doesNotMatch(html, /Historial/);
