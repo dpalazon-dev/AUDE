@@ -9,10 +9,10 @@ This reference describes the [repository source](README.md#about-these-docs). Se
 | Area | Responsibility / starting points |
 | --- | --- |
 | `app/` | Pages and HTTP transport; `api/chat/route.ts`, `api/chats/` |
-| `components/` | Browser state and presentation; `session-core.ts`, `chat.tsx`, `graph-view.tsx` |
+| `components/` | Browser state and presentation; `session-core.ts`, `chat.tsx`, `graph-view.tsx`, `a2ui/` (the surface renderer and the components of the A2UI catalogs) |
 | `src/server/` | Composition, admission, liveness, HTTP-facing services; `chat-handler.ts`, `jobs.ts`, `stores.ts` |
 | `src/agent/` | Agent construction, tools, provider streams, workers; `teacher-agent.ts`, `models.ts`, `tools.ts`, `subagents/` |
-| `src/core/` | Contracts, record/view projections, domain algorithms; `input-events.ts`, `native-messages.ts`, `view.ts`, `graph.ts` |
+| `src/core/` | Contracts, record/view projections, domain algorithms; `input-events.ts`, `native-messages.ts`, `view.ts`, `graph.ts`, `a2ui/` (surface templates, owners and the protocol types) |
 | `src/store/` | Filesystem adapters for chats, jobs, graph, settings, and credentials |
 | `electron/` | Desktop launch, navigation/permission guards, credential transport, browser helper, updater |
 
@@ -41,7 +41,7 @@ flowchart LR
 The stored record has two projections:
 
 - [`toLlmMessages`](../src/core/native-messages.ts) strips app metadata, flattens model-facing markers, applies the active compaction cut, and repairs eligible interrupted tool pairs at the provider boundary.
-- [`projectView`](../src/core/view.ts) derives UI messages, question/problem docks, and artifacts. It is not the stored format or provider wire.
+- [`projectView`](../src/core/view.ts) derives UI messages, tool parts and markers; the transcript then paints them as [A2UI surfaces](#agent-ui-a2ui-surfaces), traces or cards. It is not the stored format or provider wire.
 
 Pi seeds the system prompt/tools at construction; that synthetic system message is not persisted. New turns therefore get current instructions. The app does not use the AI SDK's client-transcript replacement or `addToolOutput` loop.
 
@@ -53,7 +53,7 @@ Settlement persists new native messages, plan snapshots, and usage, including pa
 
 Disconnecting a browser detaches a view, not the agent. Explicit abort is separate. [`session-core.ts`](../components/session-core.ts) owns reattachment, bounded 409 recovery, and adoption of canonical state. One recovery attachment is allowed after premature EOF/read failure; repeated transport failure shows an error.
 
-Question drafts survive optimistic unmount in memory. Uncertain submissions reconcile the saved record and running state before resending, scoped to the same question occurrence. Provider-response retry is explicit: it preserves failed attempts on disk while omitting the eligible failed tail from temporary model context. It is not mount-time replay or automatic retry of arbitrary failures.
+What David has typed into a pending surface (answer text, reasoning, "Otra…") survives navigating away in memory, per call. Provider-response retry is explicit: it preserves failed attempts on disk while omitting the eligible failed tail from temporary model context. It is not mount-time replay or automatic retry of arbitrary failures.
 
 ### Side questions
 
@@ -75,7 +75,7 @@ A side answer is **not an application turn**. [`server/side-chat.ts`](../src/ser
 
 Mechanic choices, settings toggles, and readiness affect availability. Practice side tools are composed separately from teaching toggles. Claude-family agents can receive `send_to_user`. Argument healing precedes semantic validation; invalid calls return errors the model can correct.
 
-Question tools validate and execute server-side, returning a synthetic terminating placeholder. It stops a clean question pose, including mixed tool batches, but is not saved. The actual learner answer becomes the call's result later. The browser shuffles options and grades select questions; free recall exposes the committed answer for model judgment. Sibling pending questions are answered without inference until the last is resolved.
+Question tools validate and execute server-side, returning a synthetic terminating placeholder. It stops a clean question pose, including mixed tool batches, but is not saved. The actual learner answer becomes the call's result later: it arrives as an A2UI `action`, and the server validates and grades it (see below). `quiz`/`probe` options are shuffled with a seed derived from the call id; `explain`/`recall` are not graded in the client and expose the committed answer for model judgment. Sibling pending questions are answered without inference until the last is resolved.
 
 A matching successful `probe_done` result selects the teacher and queues a fresh-agent handoff. A bare/refused call does not. Planning begins at that seam; displayed teaching begins at the first node-tagged `quiz`/`explain`, not `plan_init`. The plan is a validated Mermaid DAG, replaceable through `plan_init`. Current/visited positions derive from tagged calls, not grades. Waiting for the learner's natural reply to the plan is prompt doctrine, not an acceptance transaction.
 
@@ -178,13 +178,25 @@ The **sensitive-path guard** refuses known private home locations, `.env` files,
 
 File/PDF/visual images share image postprocessing. Search supports Tavily, Brave, Exa, Firecrawl, and hosted Ollama adapters; page fetching is independent and does not need a search key. Dictation mints short-lived tokens server-side and streams audio browser → Deepgram. These external effects are not isolated by a scratch data directory alone.
 
+## Agent UI: A2UI surfaces
+
+Everything structured the agent shows David goes through [A2UI](https://github.com/a2ui-project/a2ui) v1.0 or is a trace; there is no per-tool card dispatch and no question or practice dock any more ([ADR 0008](adr/0008-superficies-a2ui-en-el-resultado-de-la-herramienta.md)). The model never composes UI: it presents with Markdown, and everything interactive comes from typed tools whose server-side template builds the surface.
+
+- **Catalogs.** Two catalogs of high-level components, defined with zod in `src/core/a2ui/*.api.ts` (content and actions only) and implemented in React in `components/a2ui/`. `nucleo`: `Pregunta` (`quiz`, `probe`, `ask_user_question`), `Explicacion` (`explain`, `recall`), `Problema`, `Trabajo` (research, PDF, demo and visual dispatch) and `Imagen`. `estudio`: the tutor's proposals and drawings (`PropuestaDePlan`, `CambioDelPlan`, `PropuestaDeCapacidad`, `CierreDeBloque`, `BorradorDeConocimiento`, `OfertaDelMargen`, `DibujoDelTutor`). There is no catalog API for plugins.
+- **Transport.** A surface is a self-contained `createSurface` with `surfaceId` equal to the `toolCallId` (for `Problema` and `Trabajo`, the id of the call that originates it, carried by a later result). The SSE gets no new events. The pending version of a question is not saved: the client derives it from the call's arguments with a template shared with the server. The answered version travels in the `details` of the answer's result, and the transcript paints the last version of each `surfaceId` ([`propietarios.ts`](../src/core/a2ui/propietarios.ts) selects it). The model reads only the result's text `content`, never a surface.
+- **Actions.** The renderer's `action` message goes to the server as the one client input `a2ui-action`. Before composing the turn, `despacharAccionA2ui` hands it to the tool that owns the surface, which validates and grades it, and the turn then composes with that tool's result (internally a native `answer`, or for a `Problema` attempt a `thinking` marker). The browser does not send `answer` or `thinking` itself (`EntradaDeCliente` in [`input-events.ts`](../src/core/input-events.ts)). Domain actions with no turn (accept or discard a proposal) are local `rendererOnly` functions that call the app's API.
+- **Outside a turn.** Estudio proposals and drawings are the projection of their domain record: the surface is built from the record and its state (pending, accepted, discarded, expired) is read from it, in the chat and on the plan, unit and notebook pages alike. A change announces itself on `/api/events` and the page re-reads.
+- **One renderer per surface.** Each mounted surface owns a `MessageProcessor` ([`anfitrion-de-superficies.tsx`](../components/a2ui/anfitrion-de-superficies.tsx)); the renderer is loaded with `next/dynamic({ ssr: false })`, and Markdown inside a surface uses the chat's own sanitizing pipeline.
+- **Traces stay traces.** `probe_done`, `conclude`, a subagent abort or delivery failure, and the generic tool-call card are transcript chrome, not surfaces. A call whose surface cannot be painted falls back to a minimal card (`PreguntaRota`, with "Descartar" only for the pending question that holds the turn).
+- **Old conversations** are read through adapters from the old part to a surface (`pregunta-antigua.ts`, `explicacion-antigua.ts`, `trabajo-antiguo.ts`) without rewriting the record.
+
 ## Estudio in the core
 
 Estudio is part of the core, not an extension ([ADR 0009](adr/0009-sin-sistema-de-plugins-estudio-en-el-nucleo.md)): there is no plugin host, no `ctx.*` API and no community origin. Its domain code lives in `src/estudio`; the server composition in `src/server/estudio.ts` hands it the core's conversation store, model calls and event bus, and the frontend reaches its operations through the `/api/estudio` RPC route. Its records live in `<learning data>/estudio/`; installations that still have the old `core-plugin-data/estudio/` folder are migrated at startup by `src/server/migrar-datos-estudio.ts`, which also removes the leftovers of the retired plugin system.
 
 Estudio adds per-turn instructions and its own Pi tools to the agent without replacing the builtin ones. It listens to `chats-changed` and `turn-settled` on the core event bus and announces its own writes with the `estudio-changed` event, so open screens re-read their authoritative state.
 
-Questions and practice problems are native: the question dock, the practice dock and the submission runner (reservation, stale checks, model-epoch cancellation) work on the builtin tools only. Old conversations that still carry parts of retired tools render through the generic tool card.
+Questions and practice problems are native and painted as A2UI surfaces; the submission runner (reservation, stale checks, model-epoch cancellation) guards the composer's sends. Old conversations that still carry parts of retired tools render through the generic tool card, and the `coding_question` and `coding_problem` calls of the retired coding-questions plugin render as one trace line, "Pregunta de código (ya no disponible)", with the statement when the call has one.
 
 ## Shared dialog and interaction foundation
 
