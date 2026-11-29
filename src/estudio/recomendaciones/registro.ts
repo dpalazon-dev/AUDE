@@ -46,8 +46,10 @@ export interface RecomendacionTutor {
   mostradaEn: string | null;
   /** Solo si caducó. */
   caducidad: CausaDeCaducidad | null;
-  /** Solo si se aceptó: la conversación que «Hablarlo» abrió. */
+  /** Solo si se aceptó con «Hablarlo»: la conversación que abrió. */
   conversacionId: string | null;
+  /** El cambio de plan del tutor (`PlanProposal`) que esta recomendación trae, o null: es un registro real de los de siempre, no una copia. Mientras ella está vigente, «Por decidir» no lo lista. */
+  propuestaId: string | null;
 }
 
 function invalid(message: string): never { throw new StudyError('INVALID_INPUT', message); }
@@ -67,8 +69,9 @@ const nullableInstant = (value: unknown, path: string) => (value === null ? null
 export function parseRecomendacion(value: unknown): RecomendacionTutor {
   // Los registros anteriores a `mostradaEn` no lo traen: nunca se mostraron.
   // Los registros anteriores a `filas` no lo traen: no tenían más evidencia que su elemento.
-  const antiguo = value && typeof value === 'object' ? { ...(!('mostradaEn' in value) ? { mostradaEn: null } : {}), ...(!('filas' in value) ? { filas: [] } : {}) } : {};
-  const r = fields(value && typeof value === 'object' ? { ...value, ...antiguo } : value, ['id', 'revision', 'tipo', 'ancla', 'elementoId', 'filas', 'areaId', 'motivo', 'estado', 'creadaEn', 'cerradaEn', 'aplazadaEn', 'mostradaEn', 'caducidad', 'conversacionId'], 'recomendacion');
+  // Los registros anteriores a `propuestaId` no lo traen: no tenían Propuesta.
+  const antiguo = value && typeof value === 'object' ? { ...(!('mostradaEn' in value) ? { mostradaEn: null } : {}), ...(!('filas' in value) ? { filas: [] } : {}), ...(!('propuestaId' in value) ? { propuestaId: null } : {}) } : {};
+  const r = fields(value && typeof value === 'object' ? { ...value, ...antiguo } : value, ['id', 'revision', 'tipo', 'ancla', 'elementoId', 'filas', 'areaId', 'motivo', 'estado', 'creadaEn', 'cerradaEn', 'aplazadaEn', 'mostradaEn', 'caducidad', 'conversacionId', 'propuestaId'], 'recomendacion');
   if (!Number.isSafeInteger(r.revision) || (r.revision as number) < 1) invalid('recomendacion.revision must be a positive integer');
   const ancla = fields(r.ancla, ['tipo', 'id'], 'recomendacion.ancla');
   const tipoDeAncla = member(ancla.tipo, TIPOS_DE_ANCLA, 'recomendacion.ancla.tipo');
@@ -91,10 +94,13 @@ export function parseRecomendacion(value: unknown): RecomendacionTutor {
     mostradaEn: nullableInstant(r.mostradaEn, 'recomendacion.mostradaEn'),
     caducidad: r.caducidad === null ? null : member(r.caducidad, CAUSAS_DE_CADUCIDAD, 'recomendacion.caducidad'),
     conversacionId: r.conversacionId === null ? null : id(r.conversacionId, 'recomendacion.conversacionId'),
+    propuestaId: r.propuestaId === null ? null : id(r.propuestaId, 'recomendacion.propuestaId'),
   };
   if (ANCLA_DEL_TIPO[recomendacion.tipo] !== tipoDeAncla) invalid('recomendacion.ancla.tipo does not match the recommendation type');
   if ((recomendacion.estado === 'vigente') !== (recomendacion.cerradaEn === null)) invalid('recomendacion.cerradaEn is set exactly when it is no longer vigente');
   if ((recomendacion.estado === 'caducada') !== (recomendacion.caducidad !== null)) invalid('recomendacion.caducidad is set exactly when it expired');
-  if ((recomendacion.estado === 'aceptada') !== (recomendacion.conversacionId !== null)) invalid('recomendacion.conversacionId is set exactly when it was accepted');
+  // Se acepta con «Hablarlo» (la conversación) o aplicando su Propuesta (sin conversación); la conversación solo existe si se aceptó.
+  if (recomendacion.conversacionId !== null && recomendacion.estado !== 'aceptada') invalid('recomendacion.conversacionId is set only when it was accepted');
+  if (recomendacion.estado === 'aceptada' && recomendacion.conversacionId === null && recomendacion.propuestaId === null) invalid('recomendacion accepted without a conversation needs a propuestaId');
   return recomendacion;
 }

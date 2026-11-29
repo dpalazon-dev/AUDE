@@ -115,3 +115,9 @@ export function rejectProposal(store: StudyStore, proposalId: string, now: strin
   const stale = !plan || staleReason(proposal, plan, store.listProposals()) !== null;
   return decide(store, proposal, stale ? 'obsoleta' : 'rechazada', now);
 }
+
+/** The change is withdrawn without touching the plan: its recommendation expired, so it has nothing left to decide. */
+export function retirarPropuesta(store: StudyStore, proposalId: string, now: string): PlanProposal | null {
+  const proposal = store.getProposal(proposalId);
+  return proposal && proposal.status === 'pendiente' ? decide(store, proposal, 'obsoleta', now) : proposal;
+}

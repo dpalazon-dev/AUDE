@@ -31,6 +31,8 @@ import { createNotebookService } from './notebooks/service.ts';
 import { createAceptacion } from './notebooks/aceptar.ts';
 import { createMargen } from './notebooks/margen.ts';
 import { createLibro } from './notebooks/libro-proactivo.ts';
+import { createLibroDeRecomendaciones } from './recomendaciones/libro-recomendaciones.ts';
+import { createGeneradorDePropuestas } from './recomendaciones/propuesta.ts';
 import { createPersonajes } from './notebooks/personajes.ts';
 import { createGeneradorPreguntas } from './notebooks/generar-preguntas.ts';
 import { documentLinks, removeDocument } from './documents/borrar.ts';
@@ -120,7 +122,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   // El ritmo (ticket 06 de la segunda ronda), con la misma definición de día estudiado que la agenda.
   const ritmo = createRitmo({ hecho, trazas: f => practice.progress(f).units.map(u => [...u.trace].reverse()), now, timeZone: TIME_ZONE });
   // Las recomendaciones del tutor: se evalúan tras cada escritura (`changed`), cada turno asentado y cada cambio de día.
+  const propuestas = createGeneradorDePropuestas({ inference: deps.inference, signal: deps.signal, now, libro: createLibroDeRecomendaciones(deps.dataDirectory, { now, timeZone: TIME_ZONE }) });
   const recomendaciones = createRecomendaciones(study, {
+    propuestas, proponer: ops.proposePlanChange, caducidad: ops.staleReason,
     planes: f => ops.plans(f), unidades: f => study.listUnits().filter(u => u.status === 'activa' && inArea(u, f)), intentos: unitId => study.listAttempts(unitId), pasos: f => lecturas.pasos(f), sesiones: () => deps.learning.listSessions(), filter, now, newId: randomUUID, timeZone: TIME_ZONE, activas: deps.recomendacionesActivas,
     avisar: () => { if (!disposed && !deps.signal.aborted) deps.avisar(CHANGED_TOPIC); },
   });
@@ -182,7 +186,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     },
     'por-decidir': () => {
       assertActive();
-      return leerPorDecidir({ estado: f => ops.state(f), borradores: () => kb.drafts(), caducidad: ops.staleReason }, filter());
+      return leerPorDecidir({ estado: f => ops.state(f), borradores: () => kb.drafts(), caducidad: ops.staleReason, recomendaciones: () => study.listRecomendaciones() }, filter());
     },
     'agenda': input => { assertActive(); return agenda(input, filter()); },
     'ritmo': () => { assertActive(); return ritmo(filter()); },

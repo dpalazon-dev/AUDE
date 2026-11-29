@@ -115,7 +115,11 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     if (!r) return null;
     // De qué habla: la tarea o el hito (o, si ya no está, el plan). Las filas destacadas: los elementos débiles y, al final, el hito o la tarea.
     const { titulo } = describirRecomendacion(store, r);
-    return recomendacionDelTutor({ id: r.id, estado: r.estado, ancla: r.ancla.id, elementos: [...r.filas, ...(r.elementoId ? [r.elementoId] : [])], titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado });
+    // La Propuesta, mientras la recomendación está vigente y el cambio sigue pendiente: sus líneas son las de «Por decidir».
+    const cambioPendiente = r.estado === 'vigente' && r.propuestaId ? store.getProposal(r.propuestaId) : null;
+    const plan = cambioPendiente?.status === 'pendiente' ? store.getPlan(cambioPendiente.planId) : null;
+    const propuesta = cambioPendiente && plan ? { id: cambioPendiente.id, lineas: cambioPendiente.ops.map(op => describirOp(op, plan.elementos)) } : undefined;
+    return recomendacionDelTutor({ id: r.id, estado: r.estado, ancla: r.ancla.id, elementos: [...r.filas, ...(r.elementoId ? [r.elementoId] : [])], titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado, ...(propuesta ? { propuesta } : {}) });
   }
 
   return {
