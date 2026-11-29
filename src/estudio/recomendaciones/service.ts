@@ -46,6 +46,8 @@ export interface Recomendaciones {
   descartar(input: unknown): RecomendacionTutor;
   /** «Más tarde»: sigue vigente; queda anotado cuándo la dejó para luego. */
   aplazar(input: unknown): RecomendacionTutor;
+  /** El spotlight se abrió: queda anotado (la primera vez); sigue vigente. */
+  mostrada(input: unknown): RecomendacionTutor;
   /** «Hablarlo»: la marca aceptada con la conversación que se abre y devuelve de qué habla. */
   aceptar(recomendacionId: string, chatId: string): { recomendacion: RecomendacionTutor; plan: StudyPlan; tarea: ElementoPlan };
   detener(): void;
@@ -131,7 +133,7 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       return cambio;
     }
     store.saveRecomendacion({
-      id: deps.newId(), revision: 1, ...candidata, estado: 'vigente', creadaEn: estado.ahora, cerradaEn: null, aplazadaEn: null, caducidad: null, conversacionId: null,
+      id: deps.newId(), revision: 1, ...candidata, estado: 'vigente', creadaEn: estado.ahora, cerradaEn: null, aplazadaEn: null, mostradaEn: null, caducidad: null, conversacionId: null,
     }, null);
     return true;
   }
@@ -202,6 +204,11 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     aplazar(input) {
       const r = vigenteDe(existente(fields(input, ['id'], 'input').id));
       return r.aplazadaEn ? r : guardar(r, { aplazadaEn: now() });
+    },
+
+    mostrada(input) {
+      const r = vigenteDe(existente(fields(input, ['id'], 'input').id));
+      return r.mostradaEn ? r : guardar(r, { mostradaEn: now() });
     },
 
     aceptar(recomendacionId, chatId) {

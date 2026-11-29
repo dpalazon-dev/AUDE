@@ -200,6 +200,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'recomendacion': () => { assertActive(); return recomendaciones.vigente(); },
     'descartar-recomendacion': write(recomendaciones.descartar),
     'aplazar-recomendacion': write(recomendaciones.aplazar),
+    'mostrada-recomendacion': write(recomendaciones.mostrada),
     'aceptar-sugerencia': write(ops.acceptSuggestion),
     'descartar-sugerencia': write(ops.discardSuggestion),
     'crear-unidad': write(input => ops.createUnit(input, undefined, undefined, filter())),

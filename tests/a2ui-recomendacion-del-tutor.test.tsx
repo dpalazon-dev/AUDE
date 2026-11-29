@@ -38,12 +38,27 @@ const fetchOriginal = globalThis.fetch;
 let llamadas: { url: string; operation?: string; input?: unknown; body?: unknown }[] = [];
 let responder: (operation: string) => { status?: number; body: unknown } = () => ({ body: { result: {} } });
 let superficie: DatosDeRecomendacionDelTutor = DATOS;
+/** Lo que el navegador da y linkedom no: `matchMedia` con su cambio y `ResizeObserver` que se dispara a mano. */
+let cambiosDeMovimiento: Array<() => void> = [];
+let preferencia = { reducido: false };
+let observadores: Array<() => void> = [];
+function simularNavegador(reducido: boolean) {
+	preferencia = { reducido };
+	cambiosDeMovimiento = [];
+	observadores = [];
+	ventana.matchMedia = () => ({
+		get matches() { return preferencia.reducido; },
+		addEventListener: (_: string, f: () => void) => { cambiosDeMovimiento.push(f); },
+		removeEventListener: (_: string, f: () => void) => { cambiosDeMovimiento = cambiosDeMovimiento.filter((x) => x !== f); },
+	});
+	(globalThis as Record<string, unknown>).ResizeObserver = class { constructor(f: () => void) { observadores.push(f); } observe() {} disconnect() {} };
+}
 
 beforeEach(() => {
 	llamadas = [];
 	superficie = DATOS;
 	responder = () => ({ body: { result: {} } });
-	ventana.matchMedia = () => ({ matches: false });
+	simularNavegador(false);
 	ventana.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) { return this.hasAttribute("data-evidencia-del-tutor") ? CAJA : SIN_CAJA; };
 	globalThis.fetch = (async (url: string, init?: RequestInit) => {
 		const cuerpo = JSON.parse(String(init?.body)) as { operation?: string; input?: unknown; title?: string; studyContext?: unknown };
@@ -163,7 +178,7 @@ describe("la secuencia y el foco", () => {
 	});
 
 	it("con movimiento reducido no hay secuencia ni «escribiendo»: todo de golpe y el foco en la principal", async () => {
-		ventana.matchMedia = (consulta: string) => ({ matches: /prefers-reduced-motion: reduce/.test(consulta) });
+		simularNavegador(true);
 		await montar();
 		assert.equal(escribiendo(), null);
 		assert.ok(document.querySelector("[data-mensaje=visto]") && document.querySelector("[data-mensaje=recomendado]"));
@@ -208,6 +223,35 @@ describe("la evidencia y la penumbra", () => {
 		const letra = marco.getAttribute("style")!.match(/font-size:\s*clamp\(([\d.]+)rem,[^;]*vw[^;]*,\s*([\d.]+)rem\)/)!;
 		assert.ok(letra && Number(letra[1]) * 16 >= 12, "el mínimo de la letra es ≥ 12 px");
 		assert.match(document.querySelector("img")!.getAttribute("class")!, /h-\[clamp\([\d.]+rem,[\d.]+vh,[\d.]+rem\)\]/);
+	});
+});
+
+describe("lo que cambia con el diálogo abierto", () => {
+	it("el hueco sigue a la evidencia cuando cambia de tamaño (ResizeObserver)", async () => {
+		await montar();
+		const alto = () => Number(document.querySelector("[data-hueco]")!.getAttribute("height"));
+		assert.equal(alto(), CAJA.height + 24);
+		ventana.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) { return this.hasAttribute("data-evidencia-del-tutor") ? { ...CAJA, bottom: 520, height: 320 } : SIN_CAJA; };
+		await act(async () => { observadores.forEach((f) => f()); });
+		assert.equal(alto(), 320 + 24);
+	});
+
+	it("si se activa el movimiento reducido a mitad de la secuencia, termina en el acto", async () => {
+		await montar();
+		assert.ok(escribiendo());
+		preferencia.reducido = true;
+		await act(async () => { cambiosDeMovimiento.forEach((f) => f()); });
+		assert.equal(escribiendo(), null);
+		assert.equal(activo(), pildora("Hablarlo"));
+	});
+
+	it("Hablarlo con un título vacío pone uno de respaldo a la conversación", async () => {
+		superficie = { ...DATOS, titulo: "" };
+		const m = await montar();
+		await tecla(bocadillo(), "x");
+		await clic(pildora("Hablarlo"));
+		await esperar(() => m.rutas.length > 0);
+		assert.equal((llamadas.find((l) => l.url === "/api/chats")!.body as { title: string }).title, "Recomendación del tutor");
 	});
 });
 

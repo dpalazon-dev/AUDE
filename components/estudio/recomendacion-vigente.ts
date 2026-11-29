@@ -12,6 +12,8 @@ export interface RecomendacionVigente {
 	elementoId: string | null;
 	/** Cuándo David la dejó para más tarde (la primera vez); null si aún no hubo entrada. */
 	aplazadaEn: string | null;
+	/** Cuándo se abrió el spotlight (la primera vez); null si nunca. */
+	mostradaEn: string | null;
 }
 
 /** La recomendación vigente, releída con cada aviso `estudio-changed` y al reconectar. Una lectura que falla deja la anterior. */

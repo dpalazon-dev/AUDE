@@ -36,6 +36,8 @@ export interface RecomendacionTutor {
   cerradaEn: string | null;
   /** Cuándo David la dejó para más tarde (la primera vez); la recomendación sigue vigente. */
   aplazadaEn: string | null;
+  /** Cuándo se abrió el spotlight (la primera vez): una sola entrada por recomendación, también tras recargar. */
+  mostradaEn: string | null;
   /** Solo si caducó. */
   caducidad: CausaDeCaducidad | null;
   /** Solo si se aceptó: la conversación que «Hablarlo» abrió. */
@@ -52,7 +54,8 @@ function member<T extends string>(value: unknown, allowed: readonly T[], path: s
 const nullableInstant = (value: unknown, path: string) => (value === null ? null : instant(value, path));
 
 export function parseRecomendacion(value: unknown): RecomendacionTutor {
-  const r = fields(value, ['id', 'revision', 'tipo', 'ancla', 'elementoId', 'areaId', 'motivo', 'estado', 'creadaEn', 'cerradaEn', 'aplazadaEn', 'caducidad', 'conversacionId'], 'recomendacion');
+  // Los registros anteriores a `mostradaEn` no lo traen: nunca se mostraron.
+  const r = fields(value && typeof value === 'object' && !('mostradaEn' in value) ? { ...value, mostradaEn: null } : value, ['id', 'revision', 'tipo', 'ancla', 'elementoId', 'areaId', 'motivo', 'estado', 'creadaEn', 'cerradaEn', 'aplazadaEn', 'mostradaEn', 'caducidad', 'conversacionId'], 'recomendacion');
   if (!Number.isSafeInteger(r.revision) || (r.revision as number) < 1) invalid('recomendacion.revision must be a positive integer');
   const ancla = fields(r.ancla, ['tipo', 'id'], 'recomendacion.ancla');
   if (ancla.tipo !== 'plan') invalid('recomendacion.ancla.tipo has an unsupported value');
@@ -71,6 +74,7 @@ export function parseRecomendacion(value: unknown): RecomendacionTutor {
     creadaEn: instant(r.creadaEn, 'recomendacion.creadaEn'),
     cerradaEn: nullableInstant(r.cerradaEn, 'recomendacion.cerradaEn'),
     aplazadaEn: nullableInstant(r.aplazadaEn, 'recomendacion.aplazadaEn'),
+    mostradaEn: nullableInstant(r.mostradaEn, 'recomendacion.mostradaEn'),
     caducidad: r.caducidad === null ? null : member(r.caducidad, CAUSAS_DE_CADUCIDAD, 'recomendacion.caducidad'),
     conversacionId: r.conversacionId === null ? null : id(r.conversacionId, 'recomendacion.conversacionId'),
   };

@@ -64,7 +64,7 @@ async function hablar(context: DataContext, id: string, titulo: string): Promise
 	context.set("/ocupado", true);
 	context.set("/error", "");
 	try {
-		const chatId = await crearConversacion(titulo, { tipo: "recomendacion", recomendacionId: id });
+		const chatId = await crearConversacion(titulo || "Recomendación del tutor", { tipo: "recomendacion", recomendacionId: id });
 		window.dispatchEvent(new CustomEvent<DetalleDeAbrirRuta>(EVENTO_ABRIR_RUTA, { detail: { surfaceId: context.surface?.id ?? "", ruta: `/chat/${chatId}` } }));
 	} catch (e) {
 		context.set("/error", e instanceof Error ? e.message : "No se pudo abrir la conversación.");
