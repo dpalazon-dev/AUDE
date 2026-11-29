@@ -525,9 +525,23 @@ export interface QuestionFormDraft {
 	confidenceIndex: number;
 }
 
+/** Lo que David lleva escrito en una superficie A2UI pendiente (texto de `Explicacion`, razonamiento, «Otra…» de
+ *  `Pregunta`): sobrevive a navegar y volver, por llamada, en el mismo almacén de borradores del dock. */
+export interface BorradorDeSuperficie {
+	texto?: string;
+	razonamiento?: string;
+	otra?: string;
+}
+
+/** Lo que el hilo lateral recibe como «lo que llevo escrito»: el texto, si no el razonamiento, si no la «Otra…». */
+export function trabajoEnCurso(b: BorradorDeSuperficie | undefined): string {
+	return b?.texto?.trim() || b?.razonamiento?.trim() || b?.otra?.trim() || "";
+}
+
 export interface QuestionDraft {
 	form?: QuestionFormDraft;
 	readingThinking?: string;
+	superficie?: BorradorDeSuperficie;
 }
 
 /**

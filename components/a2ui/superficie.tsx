@@ -9,7 +9,7 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { A2uiSurface, MarkdownComponentContext } from "@a2ui/react";
-import type { A2uiActionMessage, A2uiCreateSurface } from "@/src/core";
+import type { A2uiActionMessage, A2uiCreateSurface, BorradorDeSuperficie } from "@/src/core";
 import { SuperficieContext } from "./contexto";
 import { Markdown } from "./markdown";
 import { crearProcesador } from "./procesador";
@@ -27,9 +27,12 @@ export interface SuperficieProps {
 	plegable?: boolean;
 	/** Descarta la pregunta pendiente (el mismo efecto que el diálogo de abortar). */
 	onDescartar?: () => void;
+	/** Lo que David dejó escrito y dónde se guarda lo que escribe (solo la pregunta activa). */
+	borrador?: BorradorDeSuperficie;
+	onBorrador?: (cambio: Partial<BorradorDeSuperficie>) => void;
 }
 
-export default function Superficie({ mensaje, surfaceId, activa, onAction, fallback = null, plegable = false, onDescartar }: SuperficieProps) {
+export default function Superficie({ mensaje, surfaceId, activa, onAction, fallback = null, plegable = false, onDescartar, borrador, onBorrador }: SuperficieProps) {
 	const onActionRef = useRef(onAction);
 	onActionRef.current = onAction;
 	const [enviando, setEnviando] = useState(false);
@@ -53,7 +56,7 @@ export default function Superficie({ mensaje, surfaceId, activa, onAction, fallb
 	const surface = processor?.model.surfacesMap.get(surfaceId);
 	if (!surface) return <>{fallback}</>;
 	return (
-		<SuperficieContext.Provider value={{ activa, enviando, plegada: plegable && !abierta, abrir: () => setAbierta(true), descartar: activa ? onDescartar : undefined }}>
+		<SuperficieContext.Provider value={{ activa, enviando, plegada: plegable && !abierta, abrir: () => setAbierta(true), descartar: activa ? onDescartar : undefined, borrador: activa ? borrador : undefined, guardarBorrador: activa ? onBorrador : undefined }}>
 			<MarkdownComponentContext.Provider value={Markdown}>
 				<div className="my-3" data-a2ui-surface={surfaceId}>
 					<A2uiSurface surface={surface} />

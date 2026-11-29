@@ -99,10 +99,11 @@ export function explicacionSinRespuesta(herramienta: HerramientaDeExplicacion, t
 }
 
 /** Lo que lleva la resuelta: el texto de David, la respuesta comprometida del tutor y su razonamiento mientras leía. */
-export function resultadoDeExplicacion(answer: QuestionAnswerData, comprometida: string | undefined) {
+export function resultadoDeExplicacion(herramienta: HerramientaDeExplicacion, answer: QuestionAnswerData, comprometida: string | undefined) {
 	return {
 		texto: answer.text ?? "",
-		...(comprometida ? { comprometida } : {}),
+		// `recall` es el recuerdo libre del sondeo (decisión de cierre 3): no revela la solución. El tutor sí la tiene.
+		...(comprometida && herramienta === "explain" ? { comprometida } : {}),
 		...razonamientosDe(answer),
 	};
 }
@@ -116,7 +117,7 @@ export function explicacionResuelta(herramienta: HerramientaDeExplicacion, toolC
 		createSurface: {
 			surfaceId: toolCallId,
 			catalogId: NUCLEO_CATALOG_ID,
-			components: [{ ...contenido(herramienta, qd), estado: "resuelta", resultado: resultadoDeExplicacion(answer, answer.committed ?? qd.committedAnswer) }],
+			components: [{ ...contenido(herramienta, qd), estado: "resuelta", resultado: resultadoDeExplicacion(herramienta, answer, answer.committed ?? qd.committedAnswer) }],
 			dataModel: {},
 		},
 	};
@@ -125,8 +126,9 @@ export function explicacionResuelta(herramienta: HerramientaDeExplicacion, toolC
 function textoDe(raw: unknown, campo: string): string {
 	if (raw === undefined || raw === null || raw === "") return "";
 	if (typeof raw !== "string") throw new A2uiActionError(`${campo} no es texto`);
-	if (raw.length > MAX_TEXTO_PREGUNTA) throw new A2uiActionError(`${campo} demasiado largo`);
-	return raw.trim();
+	const texto = raw.trim();
+	if (texto.length > MAX_TEXTO_PREGUNTA) throw new A2uiActionError(`${campo} demasiado largo`);
+	return texto;
 }
 
 /** La acción `responder` → el registro de respuesta (la misma `buildAnswer` del dock: sin calificar, con la respuesta

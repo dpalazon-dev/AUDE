@@ -359,7 +359,8 @@ function answeredQuestionMarkdown(result: ToolResultMessage, input: Record<strin
 	const thinking = answer.thinking ?? answer.note;
 	if (typeof thinking === "string" && thinking.trim()) lines.push(`*The learner's thinking:* ${thinking.trim()}`);
 	if (answer.explanation) lines.push(`**Explanation shown to the learner:** ${answer.explanation}`);
-	if (answer.committed) lines.push(`**The teacher's committed answer, shown to the learner:** ${answer.committed}`);
+	// `recall` no enseña la respuesta comprometida a David (sondeo sin revelar): el ayudante tampoco puede dársela.
+	if (answer.committed && result.toolName !== "recall") lines.push(`**The teacher's committed answer, shown to the learner:** ${answer.committed}`);
 	return lines.join("\n\n");
 }
 

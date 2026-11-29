@@ -36,7 +36,7 @@ export function explicacionResueltaAntigua(herramienta: HerramientaDeExplicacion
 						enunciado: answer.questionText,
 						...(contextoDe(input) ? { detalles: contextoDe(input) } : {}),
 						estado: "resuelta",
-						resultado: resultadoDeExplicacion(answer, answer.committed),
+						resultado: resultadoDeExplicacion(herramienta, answer, answer.committed),
 					},
 				],
 				dataModel: {},

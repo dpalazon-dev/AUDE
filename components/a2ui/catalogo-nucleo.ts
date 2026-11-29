@@ -78,7 +78,7 @@ export function accionesDeExplicacion(props: PropsDeExplicacion, enviando: boole
 }
 
 const Pregunta = createComponentImplementation(PreguntaApi, ({ props }) => {
-	const { activa, enviando, plegada, abrir, descartar } = useContext(SuperficieContext);
+	const { activa, enviando, plegada, abrir, descartar, borrador, guardarBorrador } = useContext(SuperficieContext);
 	const Md = useContext(MarkdownComponentContext) ?? Markdown;
 	return createElement(PreguntaVista, {
 		modo: props.modo,
@@ -95,13 +95,15 @@ const Pregunta = createComponentImplementation(PreguntaApi, ({ props }) => {
 		plegada,
 		abrir,
 		descartar,
+		borrador,
+		guardarBorrador,
 		Md,
 		...accionesDePregunta(props as unknown as PropsDePregunta, enviando),
 	});
 });
 
 const Explicacion = createComponentImplementation(ExplicacionApi, ({ props }) => {
-	const { activa, enviando, plegada, abrir, descartar } = useContext(SuperficieContext);
+	const { activa, enviando, plegada, abrir, descartar, borrador, guardarBorrador } = useContext(SuperficieContext);
 	const Md = useContext(MarkdownComponentContext) ?? Markdown;
 	return createElement(ExplicacionVista, {
 		etiqueta: props.etiqueta,
@@ -114,6 +116,8 @@ const Explicacion = createComponentImplementation(ExplicacionApi, ({ props }) =>
 		plegada,
 		abrir,
 		descartar,
+		borrador,
+		guardarBorrador,
 		Md,
 		...accionesDeExplicacion(props as unknown as PropsDeExplicacion, enviando),
 	});
