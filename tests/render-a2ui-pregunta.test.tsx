@@ -428,7 +428,7 @@ describe("Pregunta pendiente: acciones y modos", () => {
 		assert.equal(html.includes("No lo sé"), false);
 		assert.match(html, /Enviar\s*<kbd[^>]*>Enter<\/kbd>/);
 		assert.match(html, /data-otra/);
-		const fila = html.slice(html.indexOf("data-otra"), html.indexOf("<input"));
+		const fila = html.slice(html.indexOf("data-otra"), html.indexOf("data-file-path-input"));
 		assert.match(fila, /<kbd[^>]*>3<\/kbd>/, "Otra… lleva el siguiente dígito");
 		assert.match(html, /placeholder="Escribe tu propia respuesta…"/);
 		assert.match(html, /text-xs font-normal text-muted-foreground.*>demostraciones<\/strong>/s);
@@ -437,13 +437,13 @@ describe("Pregunta pendiente: acciones y modos", () => {
 	it("preguntar con más de 8 opciones: «Otra…» sin dígito", () => {
 		const opciones = Array.from({ length: 9 }, (_, i) => ({ label: `O${i}`, value: `o${i}` }));
 		const html = renderToStaticMarkup(<PreguntaVista {...ask({ opciones })} />);
-		const fila = html.slice(html.indexOf("data-otra"), html.indexOf("<input"));
+		const fila = html.slice(html.indexOf("data-otra"), html.indexOf("data-file-path-input"));
 		assert.equal(fila.includes("<kbd"), false, "sin dígito: se llega con clic o Tab");
 	});
 
 	it("preguntar sin opciones: solo el campo de texto, sin lista", () => {
 		const html = renderToStaticMarkup(<PreguntaVista {...ask({ opciones: [] })} />);
-		assert.match(html, /<textarea/);
+		assert.match(html, /role="textbox"/);
 		assert.equal(html.includes("<ol"), false);
 		assert.equal(html.includes("data-otra"), false);
 	});
