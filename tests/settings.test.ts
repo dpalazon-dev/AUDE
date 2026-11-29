@@ -223,7 +223,7 @@ describe("sanitizeUserSettings", () => {
 		assert.equal(notObject?.agent?.search, undefined);
 	});
 
-	it("graphTools subsection: boolean survives; bad shapes drop (default ON resumes) — wave 7, 2026-09-23", () => {
+	it("graphTools subsection: boolean survives; bad shapes drop (default OFF resumes) — wave 7, 2026-09-23", () => {
 		const on = sanitizeUserSettings({ version: 1, agent: { graphTools: { enabled: true } } });
 		assert.deepEqual(on?.agent?.graphTools, { enabled: true });
 		const off = sanitizeUserSettings({ version: 1, agent: { graphTools: { enabled: false } } });
@@ -254,7 +254,7 @@ describe("sanitizeUserSettings", () => {
 	});
 });
 
-it("tutorRecommendations subsection: boolean survives; bad shapes drop (default ON resumes)", () => {
+it("tutorRecommendations subsection: boolean survives; bad shapes drop (default OFF resumes)", () => {
 	assert.deepEqual(sanitizeUserSettings({ version: 1, agent: { tutorRecommendations: { enabled: false } } })?.agent?.tutorRecommendations, { enabled: false });
 	assert.deepEqual(sanitizeUserSettings({ version: 1, agent: { tutorRecommendations: {} } })?.agent?.tutorRecommendations, {});
 	assert.equal(sanitizeUserSettings({ version: 1, agent: { tutorRecommendations: "off" } })?.agent?.tutorRecommendations, undefined);

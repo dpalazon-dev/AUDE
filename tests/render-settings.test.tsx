@@ -267,13 +267,13 @@ describe("AgentSection (thin SSR)", () => {
 		assert.ok(row.includes('aria-checked="false"'), "stored-off renders off");
 	});
 
-	it("el interruptor «Recomendaciones del tutor»: en el grupo Estudio de la sección Agente, encendido por defecto, y apagado si el registro lo dice", () => {
+	it("el interruptor «Recomendaciones del tutor»: en el grupo Estudio de la sección Agente, apagado por defecto, y encendido si el registro lo dice", () => {
 		const on = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
 		const grupo = on.split('data-testid="group-study"')[1] ?? "";
 		assert.ok(grupo.includes("Recomendaciones del tutor"));
-		assert.ok((grupo.split('data-testid="tutor-recommendations-row"')[1] ?? "").includes('aria-checked="true"'), "ausente = encendido");
-		const off = renderToStaticMarkup(<AgentSection agent={{ tutorRecommendations: { enabled: false } }} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
-		assert.ok((off.split('data-testid="tutor-recommendations-row"')[1] ?? "").includes('aria-checked="false"'), "apagado explícito");
+		assert.ok((grupo.split('data-testid="tutor-recommendations-row"')[1] ?? "").includes('aria-checked="false"'), "ausente = apagado");
+		const off = renderToStaticMarkup(<AgentSection agent={{ tutorRecommendations: { enabled: true } }} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
+		assert.ok((off.split('data-testid="tutor-recommendations-row"')[1] ?? "").includes('aria-checked="true"'), "encendido explícito");
 	});
 
 	it("renders the owner's FINAL tool list — research, demo, visual, pdf", () => {

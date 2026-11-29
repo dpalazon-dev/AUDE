@@ -302,9 +302,9 @@ describe("the graph channel gates (the wave's seam honoring)", () => {
 });
 
 describe("tutorRecommendationsEnabled", () => {
-	it("ausente = encendido; apagado solo si el registro lo dice", () => {
-		assert.equal(tutorRecommendationsEnabled(resolveSettings(null)), true);
-		assert.equal(tutorRecommendationsEnabled(resolveSettings({ version: 1, agent: { tutorRecommendations: {} } })), true);
+	it("ausente = apagado; encendido solo si el registro lo dice explícitamente", () => {
+		assert.equal(tutorRecommendationsEnabled(resolveSettings(null)), false);
+		assert.equal(tutorRecommendationsEnabled(resolveSettings({ version: 1, agent: { tutorRecommendations: {} } })), false);
 		assert.equal(tutorRecommendationsEnabled(resolveSettings({ version: 1, agent: { tutorRecommendations: { enabled: true } } })), true);
 		assert.equal(tutorRecommendationsEnabled(resolveSettings({ version: 1, agent: { tutorRecommendations: { enabled: false } } })), false);
 	});

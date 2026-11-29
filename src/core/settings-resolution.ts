@@ -88,7 +88,7 @@ export interface EffectiveSettings {
 		/** Prober graph tools (wave 7): passthrough delta as stored —
 		 * absent/undefined enabled = ON; consumers use graphToolsEnabled. */
 		graphTools: { enabled?: boolean };
-		/** Recomendaciones del tutor: absent/undefined enabled = ON; consumers use tutorRecommendationsEnabled. */
+		/** Recomendaciones del tutor: absent/undefined enabled = OFF (aparcadas por defecto); consumers use tutorRecommendationsEnabled. */
 		tutorRecommendations: { enabled?: boolean };
 	};
 	/** The resolved strong/cheap/vision slots: each tier's concrete model or
@@ -292,7 +292,7 @@ export function graphToolsEnabled(effective: {
 	return effective.graph.enabled && (effective.agent.graphTools.enabled ?? true);
 }
 
-/** Las recomendaciones del tutor están encendidas salvo que el ajuste diga lo contrario. */
+/** Las recomendaciones del tutor están apagadas (aparcadas) salvo que el ajuste diga explícitamente que sí. */
 export function tutorRecommendationsEnabled(effective: { agent: { tutorRecommendations: { enabled?: boolean } } }): boolean {
-	return effective.agent.tutorRecommendations.enabled ?? true;
+	return effective.agent.tutorRecommendations.enabled ?? false;
 }
