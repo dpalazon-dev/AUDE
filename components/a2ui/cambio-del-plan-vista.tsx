@@ -23,6 +23,8 @@ export interface CambioDelPlanVistaProps {
 	caducado?: string;
 	ocupado?: boolean;
 	error?: string;
+	/** Navega al plan para retocarlo antes de decidir; ausente donde ya se está en el plan. */
+	abrir?: () => unknown;
 	aplicar?: () => unknown;
 	descartar?: () => unknown;
 }
@@ -49,6 +51,7 @@ export function CambioDelPlanVista(v: CambioDelPlanVistaProps) {
 				{/* Caducado: la superficie no lleva «aplicar»; solo queda descartar. */}
 				{!v.caducado && v.aplicar && <Button size="sm" disabled={ocupado} onClick={() => void v.aplicar?.()}>{ocupado ? "Un momento…" : "Aplicar"}</Button>}
 				<Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" disabled={ocupado || !v.descartar} onClick={() => void v.descartar?.()}>Descartar</Button>
+				{v.abrir && <Button variant="link" size="sm" className="h-auto px-0 text-muted-foreground" onClick={() => void v.abrir?.()}>Abrir el plan</Button>}
 			</div>
 		</div>
 	);

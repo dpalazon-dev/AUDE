@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useNotifyHub } from "@/components/server-events";
 import { llamarEstudio } from "@/components/estudio/llamar";
 import type { A2uiCreateSurface, ComponenteDeRegistro } from "@/src/core";
-import { EVENTO_DECISION, surfaceIdDeRegistro, type DetalleDeDecision } from "@/src/core";
+import { EVENTO_ABRIR_PLAN, EVENTO_DECISION, surfaceIdDeRegistro, type DetalleDeAbrirPlan, type DetalleDeDecision } from "@/src/core";
 import { AnfitrionDeSuperficies, EsqueletoDeSuperficie } from "./anfitrion-de-superficies";
 
 /**
@@ -16,7 +16,14 @@ import { AnfitrionDeSuperficies, EsqueletoDeSuperficie } from "./anfitrion-de-su
  * Mientras no hay lectura, una línea atenuada; si Estudio no tiene ese registro o no responde y no hay lectura anterior,
  * `fallback` (en el chat, la traza de la herramienta). Una lectura que falla después de otra buena deja la buena.
  */
-export function SuperficieDeRegistro({ componente, id, fallback = null }: { componente: ComponenteDeRegistro; id: string; fallback?: ReactNode }) {
+export function SuperficieDeRegistro({ componente, id, fallback = null, navegar }: {
+	componente: ComponenteDeRegistro;
+	id: string;
+	fallback?: ReactNode;
+	/** Abre la página del plan (recibe su id), para retocarlo antes de decidir. Sin ella, la superficie no ofrece «Abrir el plan»:
+	 *  es lo que hace la propia página del plan. */
+	navegar?: (planId: string) => void;
+}) {
 	const hub = useNotifyHub();
 	// undefined = leyendo; null = Estudio no tiene ese registro.
 	const [mensaje, setMensaje] = useState<A2uiCreateSurface | null | undefined>(undefined);
@@ -40,6 +47,17 @@ export function SuperficieDeRegistro({ componente, id, fallback = null }: { comp
 		window.addEventListener(EVENTO_DECISION, alDecidir);
 		return () => window.removeEventListener(EVENTO_DECISION, alDecidir);
 	}, [id, leer]);
+	const navegarRef = useRef(navegar);
+	navegarRef.current = navegar;
+	const surfaceId = surfaceIdDeRegistro(componente, id);
+	useEffect(() => {
+		const alAbrir = (e: Event) => {
+			const d = (e as CustomEvent<DetalleDeAbrirPlan>).detail;
+			if (d?.surfaceId === surfaceId) navegarRef.current?.(d.planId);
+		};
+		window.addEventListener(EVENTO_ABRIR_PLAN, alAbrir);
+		return () => window.removeEventListener(EVENTO_ABRIR_PLAN, alAbrir);
+	}, [surfaceId]);
 	useEffect(() => {
 		if (!hub) return;
 		const sin = [hub.subscribe("estudio-changed", () => void leer()), hub.onResync(() => void leer())];
@@ -51,12 +69,17 @@ export function SuperficieDeRegistro({ componente, id, fallback = null }: { comp
 	return (
 		<AnfitrionDeSuperficies
 			key={version}
-			mensaje={mensaje}
-			surfaceId={surfaceIdDeRegistro(componente, id)}
+			mensaje={navegar ? mensaje : sinAbrir(mensaje)}
+			surfaceId={surfaceId}
 			activa
 			// Sus acciones son funciones de dominio locales: nunca un `event` hacia el agente.
 			onAction={() => Promise.resolve(false)}
 			fallback={fallback}
 		/>
 	);
+}
+
+/** La misma superficie sin la acción de abrir el plan. */
+function sinAbrir(mensaje: A2uiCreateSurface): A2uiCreateSurface {
+	return { ...mensaje, createSurface: { ...mensaje.createSurface, components: mensaje.createSurface.components.map(({ abrir: _abrir, ...resto }) => resto as typeof mensaje.createSurface.components[number]) } };
 }

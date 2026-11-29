@@ -28,11 +28,11 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
 
   function cambio(proposalId: string): A2uiCreateSurface | null {
     const proposal = store.getProposal(proposalId);
-    if (!proposal) return null;
+    if (!proposal || proposal.author !== 'tutor') return null;
     const plan = store.getPlan(proposal.planId);
     const pendiente = proposal.status === 'pendiente';
     return cambioDelPlan({
-      id: proposal.id, objetivo: plan?.goal ?? '', cambios: proposal.ops.map(op => describirOp(op, plan?.elementos ?? [])), motivo: proposal.rationale,
+      id: proposal.id, planId: proposal.planId, objetivo: plan?.goal ?? '', cambios: proposal.ops.map(op => describirOp(op, plan?.elementos ?? [])), motivo: proposal.rationale,
       estado: pendiente ? 'pendiente' : proposal.status === 'aplicada' ? 'aplicado' : proposal.status === 'rechazada' ? 'descartado' : 'caducado',
       caducado: pendiente ? (plan ? caducidad(proposal) : 'el plan ya no existe') : null,
     });

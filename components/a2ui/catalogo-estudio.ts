@@ -14,9 +14,9 @@
 import { createElement } from "react";
 import { createComponentImplementation } from "@a2ui/react";
 import { Catalog, createFunctionImplementation, type DataContext } from "@a2ui/web_core";
-import { ESTUDIO_CATALOG_ID, EVENTO_DECISION, type DetalleDeDecision } from "@/src/core";
+import { ESTUDIO_CATALOG_ID, EVENTO_ABRIR_PLAN, EVENTO_DECISION, type DetalleDeAbrirPlan, type DetalleDeDecision } from "@/src/core";
 import {
-	AceptarPlanFn, AplicarCambioFn, CambioDelPlanApi, DescartarCambioFn, DescartarPlanFn, PropuestaDePlanApi,
+	AbrirPlanFn, AceptarPlanFn, AplicarCambioFn, CambioDelPlanApi, DescartarCambioFn, DescartarPlanFn, PropuestaDePlanApi,
 } from "@/src/core/a2ui/estudio.api";
 import { llamarEstudio } from "@/components/estudio/llamar";
 import { CambioDelPlanVista } from "./cambio-del-plan-vista";
@@ -26,6 +26,8 @@ import { PropuestaDePlanVista } from "./propuesta-de-plan-vista";
  *  responde bien, lo anuncia en la ventana y quien muestra el registro lo relee en el acto (y la superficie nueva nace
  *  desbloqueada); si falla, la superficie vuelve a su estado con el error visible. */
 async function decidir(context: DataContext, operacion: string, input: { id: string }, enviado: unknown = input): Promise<void> {
+	// Una decisión en vuelo: un segundo clic no lanza otra.
+	if (context.dataModel.get("/ocupado") === true) return;
 	context.set("/ocupado", true);
 	context.set("/error", "");
 	try {
@@ -38,6 +40,9 @@ async function decidir(context: DataContext, operacion: string, input: { id: str
 	window.dispatchEvent(new CustomEvent<DetalleDeDecision>(EVENTO_DECISION, { detail: { operacion, id: input.id } }));
 }
 
+export const abrirPlan = createFunctionImplementation(AbrirPlanFn, ({ id }, context) => {
+	window.dispatchEvent(new CustomEvent<DetalleDeAbrirPlan>(EVENTO_ABRIR_PLAN, { detail: { surfaceId: context.surface?.id ?? "", planId: id } }));
+});
 export const aceptarPlan = createFunctionImplementation(AceptarPlanFn, ({ id, revision }, context) =>
 	decidir(context, "aceptar-plan", { id }, { id, expectedRevision: revision }) as never);
 export const descartarPlan = createFunctionImplementation(DescartarPlanFn, ({ id, revision }, context) =>
@@ -54,6 +59,7 @@ const PropuestaDePlan = createComponentImplementation(PropuestaDePlanApi, ({ pro
 		elementos: props.elementos,
 		ocupado: props.ocupado as boolean | undefined,
 		error: props.error as string | undefined,
+		abrir: props.abrir as (() => unknown) | undefined,
 		aceptar: props.aceptar as (() => unknown) | undefined,
 		descartar: props.descartar as (() => unknown) | undefined,
 	}),
@@ -68,10 +74,11 @@ const CambioDelPlan = createComponentImplementation(CambioDelPlanApi, ({ props }
 		caducado: props.caducado,
 		ocupado: props.ocupado as boolean | undefined,
 		error: props.error as string | undefined,
+		abrir: props.abrir as (() => unknown) | undefined,
 		aplicar: props.aplicar as (() => unknown) | undefined,
 		descartar: props.descartar as (() => unknown) | undefined,
 	}),
 );
 
 /** El catálogo `estudio`. Sin catálogo básico, sin primitivas y sin composición libre. */
-export const estudio = new Catalog(ESTUDIO_CATALOG_ID, "1.0", [PropuestaDePlan, CambioDelPlan], [aceptarPlan, descartarPlan, aplicarCambio, descartarCambio]);
+export const estudio = new Catalog(ESTUDIO_CATALOG_ID, "1.0", [PropuestaDePlan, CambioDelPlan], [abrirPlan, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio]);

@@ -17,6 +17,7 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import { SuperficieDeRegistro } from "@/components/a2ui/superficie-de-registro";
 import { llamarEstudio } from "./llamar";
+import { rutaPlan } from "./plan";
 import { ErrorDeLectura } from "./error-lectura";
 import type { LecturaPorDecidir } from "./tipos";
 
@@ -24,6 +25,7 @@ export type PlanPropuesto = LecturaPorDecidir["planes"][number];
 export type Sugerencia = LecturaPorDecidir["sugerencias"][number];
 
 export interface AccionesPorDecidir {
+	abrirPlan(planId: string): void;
 	abrirUnidad(unitId: string): void;
 	aceptarSugerencia(s: Sugerencia): void;
 	descartarSugerencia(s: Sugerencia): void;
@@ -59,10 +61,10 @@ export function ListaPorDecidir({ lectura, ocupado, error, errorLectura = false,
 				<ul className="space-y-2">
 					{/* Las propuestas del plan son el componente de A2UI, el mismo que en el chat y en la página del plan (ticket 22). */}
 					{lectura.planes.map(p => (
-						<li key={p.id} className="rounded-lg border border-border p-3 text-sm"><SuperficieDeRegistro componente="PropuestaDePlan" id={p.id} /></li>
+						<li key={p.id} className="rounded-lg border border-border p-3 text-sm"><SuperficieDeRegistro componente="PropuestaDePlan" id={p.id} navegar={acciones.abrirPlan} /></li>
 					))}
 					{lectura.cambios.map(c => (
-						<li key={c.id} className="rounded-lg border border-border p-3 text-sm"><SuperficieDeRegistro componente="CambioDelPlan" id={c.id} /></li>
+						<li key={c.id} className="rounded-lg border border-border p-3 text-sm"><SuperficieDeRegistro componente="CambioDelPlan" id={c.id} navegar={acciones.abrirPlan} /></li>
 					))}
 					{lectura.sugerencias.map(x => (
 						<Decision key={x.unitId} ocupado={ocupado} confirmarTexto="Aceptar" confirmar={() => acciones.aceptarSugerencia(x)} descartar={() => acciones.descartarSugerencia(x)}>
@@ -189,6 +191,7 @@ export function usePorDecidir() {
 
 	const acciones: AccionesPorDecidir = {
 		abrirUnidad: (id) => { setAbierto(false); router.push(`/unidad/${id}`); },
+		abrirPlan: (id) => { setAbierto(false); router.push(rutaPlan(id)); },
 		aceptarSugerencia: (x) => decidir(() => llamarEstudio("aceptar-sugerencia", { id: x.unitId, expectedRevision: x.revision })),
 		descartarSugerencia: (x) => decidir(() => llamarEstudio("descartar-sugerencia", { id: x.unitId, expectedRevision: x.revision })),
 		confirmarBorrador: (id) => decidir(() => llamarEstudio("kb-confirmar", { draftIds: [id] })),

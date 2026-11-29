@@ -30,6 +30,11 @@ export const surfaceIdDeRegistro = (componente: ComponenteDeRegistro, id: string
 export const EVENTO_DECISION = "estudio-decision";
 export interface DetalleDeDecision { operacion: string; id: string }
 
+/** El evento de ventana con que la función `abrirPlan` pide navegar al plan: lo atiende quien muestra la superficie (la que
+ *  lleva ese `surfaceId`), que es quien conoce el router. Navegar no abre turno ni toca Estudio. */
+export const EVENTO_ABRIR_PLAN = "estudio-abrir-plan";
+export interface DetalleDeAbrirPlan { surfaceId: string; planId: string }
+
 export interface ElementoDePropuesta { tipo: "tema" | "tarea" | "hito"; titulo: string; fecha?: string }
 
 export interface DatosDePropuestaDePlan {
@@ -45,6 +50,8 @@ export interface DatosDePropuestaDePlan {
 export interface DatosDeCambioDelPlan {
 	/** El id de la propuesta de cambio. */
 	id: string;
+	/** El id del plan al que se aplicaría. */
+	planId: string;
 	objetivo: string;
 	cambios: readonly string[];
 	motivo: string;
@@ -76,6 +83,7 @@ export function propuestaDePlan(d: DatosDePropuestaDePlan): A2uiCreateSurface {
 					? {
 							...contenido,
 							...enlaces,
+							abrir: funcion("abrirPlan", { id: d.id }),
 							aceptar: funcion("aceptarPlan", { id: d.id, revision: d.revision }),
 							descartar: funcion("descartarPlan", { id: d.id, revision: d.revision }),
 						}
@@ -91,6 +99,7 @@ export function cambioDelPlan(d: DatosDeCambioDelPlan): A2uiCreateSurface {
 	const contenido = {
 		id: "root",
 		component: "CambioDelPlan",
+		planId: d.planId,
 		estado: d.estado,
 		objetivo: d.objetivo,
 		cambios: [...d.cambios],
@@ -107,6 +116,7 @@ export function cambioDelPlan(d: DatosDeCambioDelPlan): A2uiCreateSurface {
 					? {
 							...contenido,
 							...enlaces,
+							abrir: funcion("abrirPlan", { id: d.planId }),
 							// Un cambio caducado solo admite descartarse: no lleva la acción de aplicar.
 							...(caducado ? {} : { aplicar: funcion("aplicarCambio", { id: d.id }) }),
 							descartar: funcion("descartarCambio", { id: d.id }),

@@ -24,6 +24,7 @@ export const PropuestaDePlanApi = {
 		objetivo: z.string(),
 		elementos: z.array(z.object({ tipo: z.enum(["tema", "tarea", "hito"]), titulo: z.string(), fecha: z.string().optional() })),
 		...INTERACCION,
+		abrir: CommonSchemas.Action.optional(),
 		aceptar: CommonSchemas.Action.optional(),
 		descartar: CommonSchemas.Action.optional(),
 	}),
@@ -33,6 +34,7 @@ export const CambioDelPlanApi = {
 	name: "CambioDelPlan",
 	schema: z.object({
 		estado: z.enum(["pendiente", "aplicado", "descartado", "caducado"]),
+		planId: z.string(),
 		/** El objetivo del plan al que se aplicaría. */
 		objetivo: z.string(),
 		/** Qué cambia, una línea por cambio. */
@@ -41,6 +43,7 @@ export const CambioDelPlanApi = {
 		/** Solo pendiente: por qué ya no se puede aplicar; entonces solo admite descartarse. */
 		caducado: z.string().optional(),
 		...INTERACCION,
+		abrir: CommonSchemas.Action.optional(),
 		aplicar: CommonSchemas.Action.optional(),
 		descartar: CommonSchemas.Action.optional(),
 	}),
@@ -81,4 +84,14 @@ export const DescartarCambioFn = {
 	requiresUserActivation: true,
 	schema: z.object({ id: z.string() }),
 	description: "Descarta un cambio del plan propuesto por el tutor (uno caducado solo admite esto), sin abrir turno.",
+};
+
+/** Navegar al plan, para retocarlo antes de decidir: local, sin turno y sin tocar Estudio. */
+export const AbrirPlanFn = {
+	name: "abrirPlan",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string() }),
+	description: "Abre la página del plan, sin abrir turno.",
 };
