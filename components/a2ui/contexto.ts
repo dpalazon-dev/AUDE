@@ -3,6 +3,7 @@
 import { createContext } from "react";
 import type { BorradorDeSuperficie } from "@/src/core";
 import type { Dibujo } from "@/components/dibujar/use-dibujo";
+import type { DatosDeTrabajo } from "./trabajo-vista";
 
 /** Lo que el anfitrión de superficies da a los componentes del catálogo y ellos no pueden saber por sí solos. */
 export interface ContextoDeSuperficie {
@@ -26,6 +27,8 @@ export interface ContextoDeSuperficie {
 	bloqueo?: string;
 	/** El lienzo «Dibujar» de la sesión, para las superficies que adjuntan un dibujo (el intento de un problema). */
 	dibujo?: Dibujo;
+	/** Solo `Trabajo` resuelta: el resultado del mismo mensaje (el steer) y dónde está. La superficie lleva solo la referencia. */
+	trabajo?: DatosDeTrabajo;
 }
 
 export const SuperficieContext = createContext<ContextoDeSuperficie>({ activa: true, enviando: false, plegada: false, abrir: () => {}, envios: 0 });

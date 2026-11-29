@@ -48,6 +48,7 @@ import type { PiEngine } from "../src/agent/models.ts";
 import { chatStore } from "../src/store/chats.ts";
 import { jobStore } from "../src/store/jobs.ts";
 import { VisualOutputCard } from "../components/artifacts/visual-card.tsx";
+import { imagenResuelta } from "../src/core/a2ui/imagen.ts";
 import { ImageCard, ImagePresentation, imageDownloadName, imageSvgDocument } from "../components/artifacts/image-card.tsx";
 import { artifactRenderers } from "../components/artifacts/index.ts";
 
@@ -250,6 +251,8 @@ describe("show_image", () => {
 			snapshotId: image.snapshotId,
 			width: 40,
 			height: 30,
+			// A2UI (ticket 21): la superficie `Imagen`, con la referencia al snapshot y el surfaceId de la llamada.
+			a2ui: imagenResuelta("call-s1", { path: expectedPath, caption: "The breadboard, top view", mimeType: "image/png", snapshotId: image.snapshotId, width: 40, height: 30 }),
 		});
 	});
 

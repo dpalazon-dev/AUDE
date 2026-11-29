@@ -9,7 +9,7 @@ import { SubmittedImages } from "./submitted-images";
 import { useDibujo } from "./dibujar/use-dibujo";
 import { contenidoConDibujo } from "./dibujar/contenido";
 import type { Trazo } from "./dibujar/trazos";
-import { activeProblemOccurrenceOf, claveDeBorradorDeProblema, problemaPendiente, resolucionesDeProblemas, textoDeIntento, toClientQuestion, trabajoEnCurso, vistaDeProblema, type A2uiActionMessage, type BorradorDeSuperficie, type QuestionData } from "@/src/core";
+import { activeProblemOccurrenceOf, claveDeBorradorDeProblema, esHerramientaDeTrabajo, imagenResueltaAntigua, superficieDeSteer, surfaceOfDetails, trabajoPendiente, problemaPendiente, resolucionesDeProblemas, textoDeIntento, toClientQuestion, trabajoEnCurso, vistaDeProblema, type A2uiActionMessage, type BorradorDeSuperficie, type QuestionData } from "@/src/core";
 import { newMessageId } from "@/src/core";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
@@ -116,6 +116,8 @@ import {
 } from "@/src/core";
 import { AnfitrionDeSuperficies } from "@/components/a2ui/anfitrion-de-superficies";
 import { PreguntaRota } from "@/components/a2ui/pregunta-rota";
+import { DispatchCard } from "@/components/artifacts/dispatch-card";
+import { ImageCard } from "@/components/artifacts/image-card";
 import { currentUserThinkingOpen, setAllUserThinkingOpen } from "@/components/thinking-block";
 
 /** One width for everything: transcript, cards, and the bottom blob share this column. */
@@ -250,6 +252,25 @@ export function localizeFixedNotice(message: string): string {
 
 function isSubagentSteer(m: LhViewMessage): boolean {
 	return (m.metadata as { subagentResult?: unknown } | undefined)?.subagentResult != null;
+}
+
+/** El steer de un trabajo (A2UI, ticket 21): si entrega un resultado legible se pinta como la superficie `Trabajo` resuelta (el
+ *  resultado sale del `details` del propio mensaje); un aborto, un fallo de entrega o un steer ilegible siguen como traza. */
+function SteerDeTrabajo({ message, ultimoTurno }: { message: LhViewMessage; ultimoTurno: boolean }) {
+	const meta = (message.metadata as { subagentResult?: { jobId?: string; toolCallId?: string; kind?: string } } | undefined)?.subagentResult;
+	const data = message.parts.find(p => p.type === "data-subagent-artifact")?.data as { kind?: string; result?: unknown; ui?: { inverted?: boolean }; a2ui?: unknown } | undefined;
+	const mensaje = data ? superficieDeSteer({ ...meta, kind: data.kind, result: data.result, a2ui: data.a2ui }) : undefined;
+	if (!data || !mensaje) return <SubagentSteerCard message={message} />;
+	return (
+		<AnfitrionDeSuperficies
+			mensaje={mensaje}
+			surfaceId={meta!.toolCallId!}
+			activa={false}
+			onAction={() => Promise.resolve(false)}
+			trabajo={{ resultado: data.result, messageId: message.id, invertida: data.ui?.inverted ?? false, abierto: ultimoTurno }}
+			fallback={<SubagentSteerCard message={message} />}
+		/>
+	);
 }
 
 /**
@@ -558,6 +579,17 @@ export function Chat({
 	activeProblemRef.current = activeProblem;
 	// Los problemas ya terminados (A2UI, ticket 20): la resuelta del servidor o, para los antiguos, la derivada de la transcripción.
 	const problemasResueltos = useMemo(() => resolucionesDeProblemas(nativeMessages), [nativeMessages]);
+	// Trabajos (A2UI, ticket 21): la superficie de cada trabajo se pinta SOLO en el sitio de quien porta su última versión. La
+	// pendiente (la llamada) cede cuando llega el steer con el resultado; el resultado abre `demo` y `visual` solo si es del último turno.
+	const trabajosEntregados = useMemo(() => {
+		const ids = new Set<string>();
+		for (const m of messages) {
+			const meta = (m.metadata as { subagentResult?: { toolCallId?: string } } | undefined)?.subagentResult;
+			if (meta?.toolCallId && m.parts.some(p => p.type === "data-subagent-artifact")) ids.add(meta.toolCallId);
+		}
+		return ids;
+	}, [messages]);
+	const ultimoMensajeDeDavid = messages.findLastIndex(m => m.role === "user" && !isSubagentSteer(m) && m.parts.some(p => p.type === "text"));
 
 	const localStream = status === "submitted" || status === "streaming";
 	const busy = localStream || turnInFlight || reconciliation !== "ready";
@@ -1656,7 +1688,7 @@ ${m.texto}` : m.texto);
 									// and centered like the teacher's artifacts (contracts.ts "THE ASYNC
 									// PROTOCOL" §4). Key fallback: legacy transcripts (pre id-hygiene)
 									// can still hold empty ids — the index keeps keys unique for them.
-									<SubagentSteerCard key={m.id || `m-${mi}`} message={m} />
+									<SteerDeTrabajo key={m.id || `m-${mi}`} message={m} ultimoTurno={mi > ultimoMensajeDeDavid} />
 								) : m.role === "user" && m.parts.some((p) => p.type === "data-probe-handoff") ? (
 								// The probe→teach handoff wake (custom-message scheme): the
 								// PLANNING DIVIDER IS the seam (owner ruling 2026-09-26 — it
@@ -1877,6 +1909,42 @@ ${m.texto}` : m.texto);
 															);
 														}
 														return null;
+													}
+													case "tool-research":
+													case "tool-pdf":
+													case "tool-demo":
+													case "tool-visual": {
+														// El trabajo (A2UI, ticket 21): su estado en el sitio de la llamada; el resultado, en el del steer.
+														const tipo = part.type.slice("tool-".length);
+														// Aún sin acuse (o una llamada fallida): la traza de siempre.
+														if (part.state !== "output-available" || !esHerramientaDeTrabajo(tipo)) return <ToolPartRenderer key={pi} part={part} />;
+														if (trabajosEntregados.has(part.toolCallId as string)) return null;
+														return (
+															<AnfitrionDeSuperficies
+																key={pi}
+																mensaje={trabajoPendiente(tipo, part.toolCallId as string)}
+																surfaceId={part.toolCallId as string}
+																activa={false}
+																onAction={() => Promise.resolve(false)}
+																fallback={<DispatchCard toolCallId={part.toolCallId as string} kind={tipo} />}
+															/>
+														);
+													}
+													case "tool-show_image": {
+														// La imagen (A2UI, ticket 21): su resultado ya es una referencia al snapshot.
+														if (part.state !== "output-available") return <ToolPartRenderer key={pi} part={part} />;
+														const mensaje = surfaceOfDetails(part.output) ?? imagenResueltaAntigua(part.toolCallId as string, part.output);
+														if (!mensaje) return <ToolPartRenderer key={pi} part={part} />;
+														return (
+															<AnfitrionDeSuperficies
+																key={pi}
+																mensaje={mensaje}
+																surfaceId={part.toolCallId as string}
+																activa={false}
+																onAction={() => Promise.resolve(false)}
+																fallback={<ImageCard part={part as never} />}
+															/>
+														);
 													}
 													case "tool-problem": {
 														// El problema (A2UI, ticket 20): terminado, su línea «Problema · resultado» en el sitio de la llamada;

@@ -11,6 +11,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { A2uiSurface, MarkdownComponentContext } from "@a2ui/react";
 import type { A2uiActionMessage, A2uiCreateSurface, BorradorDeSuperficie } from "@/src/core";
 import type { Dibujo } from "@/components/dibujar/use-dibujo";
+import type { DatosDeTrabajo } from "./trabajo-vista";
 import { SuperficieContext } from "./contexto";
 import { Markdown } from "./markdown";
 import { crearProcesador } from "./procesador";
@@ -39,9 +40,11 @@ export interface SuperficieProps {
 	/** Lo que David dejó escrito y dónde se guarda lo que escribe (solo la pregunta activa). */
 	borrador?: BorradorDeSuperficie;
 	onBorrador?: (cambio: Partial<BorradorDeSuperficie>) => void;
+	/** Solo `Trabajo` resuelta: el resultado del mensaje que la porta (la superficie nunca lo lleva). */
+	trabajo?: DatosDeTrabajo;
 }
 
-export default function Superficie({ mensaje, surfaceId, activa, onAction, fallback = null, plegable = false, onDescartar, borrador, onBorrador, multiturno = false, dibujo, bloqueo }: SuperficieProps) {
+export default function Superficie({ mensaje, surfaceId, activa, onAction, fallback = null, plegable = false, onDescartar, borrador, onBorrador, multiturno = false, dibujo, bloqueo, trabajo }: SuperficieProps) {
 	const onActionRef = useRef(onAction);
 	onActionRef.current = onAction;
 	const [enviando, setEnviando] = useState(false);
@@ -66,7 +69,7 @@ export default function Superficie({ mensaje, surfaceId, activa, onAction, fallb
 	const surface = processor?.model.surfacesMap.get(surfaceId);
 	if (!surface) return <>{fallback}</>;
 	return (
-		<SuperficieContext.Provider value={{ activa, enviando, plegada: plegable && !abierta, abrir: () => setAbierta(true), descartar: activa ? onDescartar : undefined, borrador: activa ? borrador : undefined, guardarBorrador: activa ? onBorrador : undefined, envios, dibujo, bloqueo }}>
+		<SuperficieContext.Provider value={{ activa, enviando, plegada: plegable && !abierta, abrir: () => setAbierta(true), descartar: activa ? onDescartar : undefined, borrador: activa ? borrador : undefined, guardarBorrador: activa ? onBorrador : undefined, envios, dibujo, bloqueo, trabajo }}>
 			<MarkdownComponentContext.Provider value={Markdown}>
 				<div className="my-3" data-a2ui-surface={surfaceId}>
 					<A2uiSurface surface={surface} />

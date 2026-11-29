@@ -9,6 +9,8 @@
 import type { CallUsage } from "./chat.ts";
 import type { LhMessage, LhMarkerMessage } from "../native-messages.ts";
 import { newHandoffMessage } from "../native-messages.ts";
+import { trabajoResuelta } from "../a2ui/trabajo.ts";
+import type { A2uiCreateSurface } from "../a2ui/protocolo.ts";
 
 // ─── Async sub-agent jobs (docs/archive/vision.md §2.5; docs/archive/plan.md Wave 0 protocol) ────────────
 
@@ -297,6 +299,8 @@ export interface SubagentArtifactData {
 	result: JobResult;
 	/** The learner's pinned UI state (invert switch) riding the record. */
 	ui?: { inverted?: boolean };
+	/** A2UI (ADR 0008): the resolved `Trabajo` surface (reference only; the result stays in `result`). Absent on old steers. */
+	a2ui?: A2uiCreateSurface;
 }
 
 /** A result steer's marker details: the UI's meta + artifact in one
@@ -308,6 +312,7 @@ export interface SteerDetails extends SubagentResultMeta {
 	 *  restarting) keeps it. A VIEW preference — never enters the teacher's
 	 *  context, never exports (the markdown engine reads `result` only). */
 	ui?: { inverted?: boolean };
+	a2ui?: A2uiCreateSurface;
 }
 
 /** Set a steer message's ui.inverted (pure): returns a NEW message array
@@ -401,6 +406,8 @@ export function buildSubagentSteer(
 			kind: job.kind,
 			toolCallId: job.toolCallId,
 			result,
+			// A2UI (ADR 0008): la superficie resuelta de `Trabajo`, solo con la referencia; el resultado va en `result`.
+			a2ui: trabajoResuelta(job, isSubagentFailure(job.kind, result)),
 		},
 		timestamp: Date.now(),
 	};

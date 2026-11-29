@@ -99,3 +99,29 @@ export const ProblemaApi = {
 			.optional(),
 	}),
 };
+
+export const TrabajoApi = {
+	name: "Trabajo",
+	schema: z.object({
+		estado: z.enum(["pendiente", "resuelta"]),
+		tipo: z.enum(["research", "pdf", "demo", "visual"]),
+		/** Pendiente: el `toolCallId` con el que la vista lee el estado vivo del trabajo (el feed de trabajos). */
+		llamada: z.string().optional(),
+		/** Resuelta: la referencia al trabajo. El resultado (HTML, SVG, informe) nunca viaja en la superficie: la vista lo lee del steer. */
+		jobId: z.string().optional(),
+		fallo: z.boolean().optional(),
+	}),
+};
+
+export const ImagenApi = {
+	name: "Imagen",
+	schema: z.object({
+		/** La referencia a la copia guardada de la imagen (nunca los bytes). */
+		snapshotId: z.string(),
+		ruta: z.string(),
+		mimeType: z.enum(["image/png", "image/jpeg"]),
+		ancho: z.number(),
+		alto: z.number(),
+		leyenda: z.string().optional(),
+	}),
+};
