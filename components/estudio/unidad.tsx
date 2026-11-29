@@ -41,6 +41,7 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import { cn } from "@/lib/utils";
 import { GRUPOS, TEXTO_ESTADO } from "./ciclo";
+import { SuperficieDeRegistro } from "@/components/a2ui/superficie-de-registro";
 import { llamarEstudio } from "./llamar";
 import { fechaDeSesion, textosDeSesion } from "./conversaciones";
 import { rutaPlan } from "./plan";
@@ -68,8 +69,6 @@ export interface AccionesUnidad {
 	confirmar(): void;
 	archivar(): void;
 	/** Copia a la unidad la capacidad y el criterio que sugirió el tutor. */
-	aceptarSugerencia(): void;
-	descartarSugerencia(): void;
 	/** Lleva la unidad a otro espacio; null la deja sin espacio. */
 	moverAEspacio(areaId: string | null): void;
 	/** Abre una conversación nueva con la unidad como contexto. */
@@ -315,13 +314,8 @@ export function PaginaUnidadEstudio({
 							)}
 							{u.sugerencia && u.estado !== "archivada" && (
 								<Aviso testid="sugerencia">
-									<div className="min-w-0 flex-1 space-y-1 text-sm">
-										<p className="text-sm text-muted-foreground">El tutor sugiere</p>
-										<p>{u.sugerencia.capacidad}</p>
-										<p className="text-muted-foreground">Sabrás que puedes cuando: {u.sugerencia.criterio}</p>
-									</div>
-									<Button size="sm" disabled={ocupado} onClick={acciones.aceptarSugerencia}>Aceptar</Button>
-									<Button size="sm" variant="ghost" disabled={ocupado} onClick={acciones.descartarSugerencia}>Descartar</Button>
+									{/* La capacidad propuesta es el componente de A2UI, el mismo que en el chat y en «Por decidir» (ticket 23). */}
+									<div className="min-w-0 flex-1 text-sm"><SuperficieDeRegistro componente="PropuestaDeCapacidad" id={u.id} /></div>
 								</Aviso>
 							)}
 
@@ -1071,8 +1065,6 @@ export function PaginaUnidad({ id, initialConfigured }: { id: string; initialCon
 						ajustar: (cambios) => void operar("editar-unidad", cambios),
 						confirmar: () => void operar("confirmar-unidad", {}),
 						archivar: () => void operar("archivar-unidad", {}),
-						aceptarSugerencia: () => void operar("aceptar-sugerencia", {}),
-						descartarSugerencia: () => void operar("descartar-sugerencia", {}),
 						moverAEspacio: (areaId) => void operar("mover-a-espacio", { areaId }),
 						nuevoCuaderno: () => void nuevoCuaderno(),
 						nuevaNota: () => void nuevoBloqueEnCuaderno("nota"),

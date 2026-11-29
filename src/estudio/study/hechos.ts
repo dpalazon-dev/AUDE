@@ -11,7 +11,9 @@ export interface HechoVolcado { tipo: 'volcado'; fecha: string; texto: string; o
 /** Se cerró el lector de una fuente de la unidad con capturas nuevas: queda pendiente reconstruirla. */
 export interface HechoFuenteTrabajada { tipo: 'fuente-trabajada'; fecha: string; documentoId: string; capturas: number }
 /** Reconstrucción sin mirar al terminar un bloque de trabajo, con contraste, reparación, Δ y dudas. */
-export interface HechoCierreBloque { tipo: 'cierre-bloque'; fecha: string; chatId: string | null }
+export interface HechoCierreBloque { tipo: 'cierre-bloque'; fecha: string; chatId: string | null; delta?: string; dudas?: string }
+/** La línea de cambio (Δ) y las dudas (?) de David, tal como las dijo: la reconstrucción, el contraste y la reparación se quedan en la conversación. */
+export const CIERRE_LINEA_MAX = 500;
 export type HechoCiclo = HechoVolcado | HechoFuenteTrabajada | HechoCierreBloque;
 
 export interface HechosUnidad { id: string; revision: number; hechos: HechoCiclo[] }
@@ -22,6 +24,13 @@ const MAX_CAPTURAS = 10000;
 
 function invalid(message: string): never { throw new StudyError('INVALID_INPUT', message); }
 
+/** Opcional y de texto corto; los cierres guardados antes no la tienen. Vacía es como ausente. */
+export function lineaDeCierre<K extends 'delta' | 'dudas'>(value: unknown, clave: K, path: string): { [P in K]?: string } {
+  if (value === undefined || value === null) return {};
+  const t = text(value, CIERRE_LINEA_MAX, `${path}.${clave}`).trim();
+  return t ? { [clave]: t } as { [P in K]?: string } : {};
+}
+
 const chatRef = (value: unknown, path: string) => (value === undefined || value === null ? null : id(value, path));
 
 export function capturas(value: unknown, path: string): number {
@@ -30,14 +39,14 @@ export function capturas(value: unknown, path: string): number {
 }
 
 function parseHecho(value: unknown, path: string): HechoCiclo {
-  const r = fields(value, ['tipo', 'fecha', 'texto', 'origen', 'chatId', 'documentoId', 'capturas'], path);
+  const r = fields(value, ['tipo', 'fecha', 'texto', 'origen', 'chatId', 'documentoId', 'capturas', 'delta', 'dudas'], path);
   const fecha = instant(r.fecha, `${path}.fecha`);
   if (r.tipo === 'volcado') {
     if (r.origen !== 'pagina' && r.origen !== 'sondeo') invalid(`${path}.origen has an unsupported value`);
     return { tipo: 'volcado', fecha, texto: text(r.texto, VOLCADO_MAX, `${path}.texto`, { required: true }), origen: r.origen, chatId: chatRef(r.chatId, `${path}.chatId`) };
   }
   if (r.tipo === 'fuente-trabajada') return { tipo: 'fuente-trabajada', fecha, documentoId: id(r.documentoId, `${path}.documentoId`), capturas: capturas(r.capturas, `${path}.capturas`) };
-  if (r.tipo === 'cierre-bloque') return { tipo: 'cierre-bloque', fecha, chatId: chatRef(r.chatId, `${path}.chatId`) };
+  if (r.tipo === 'cierre-bloque') return { tipo: 'cierre-bloque', fecha, chatId: chatRef(r.chatId, `${path}.chatId`), ...lineaDeCierre(r.delta, 'delta', path), ...lineaDeCierre(r.dudas, 'dudas', path) };
   return invalid(`${path}.tipo has an unsupported value`);
 }
 

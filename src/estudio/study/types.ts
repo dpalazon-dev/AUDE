@@ -34,11 +34,13 @@ export interface StudyUnit {
   notes: string;
   /** Space the unit belongs to; null when it belongs to none (records older than spaces read as null). */
   areaId: string | null;
-  /** Capability and criterion the tutor suggested from a conversation about the unit; David accepts or discards it. */
+  /** Capability and criterion the tutor suggested from a conversation about the unit; David accepts or discards it (it stays, with its estado). */
   sugerencia?: SugerenciaUnidad;
 }
 
-export interface SugerenciaUnidad { capability: string; criterion: string; chatId: string; createdAt: string }
+export type EstadoSugerencia = 'pendiente' | 'aceptada' | 'descartada';
+/** Se conserva con su estado tras decidirla, hasta que otra la sustituya: la superficie de `PropuestaDeCapacidad` se lee de ahí. */
+export interface SugerenciaUnidad { capability: string; criterion: string; chatId: string; createdAt: string; estado: EstadoSugerencia }
 
 export type PlanEstado = 'propuesto' | 'activo' | 'archivado';
 export type TipoElemento = 'tema' | 'tarea' | 'hito';

@@ -234,7 +234,7 @@ test('el tutor registra el cierre de bloque en la unidad de la conversación o e
   assert.equal(sinUnidad.isError, true);
   await f.call('contexto-conversacion', { chatId: 'chat-u', tipo: 'unidad', unitId: unit.id });
   const hecho = await f.herramienta('chat-u', 'estudio_cerrar_bloque').execute('c1', {});
-  assert.deepEqual(hecho.details, { ok: true, unitId: unit.id });
+  assert.deepEqual(hecho.details, { ok: true, unitId: unit.id, cierreId: `${unit.id}:1` });
   assert.equal((await leer(f, unit)).ciclo.reconstruir, 'hecho');
 
   const otra = await f.call<Unit>('crear-unidad', { title: 'Recorridos' });

@@ -14,10 +14,10 @@
 
 import { ESTUDIO_CATALOG_ID, type A2uiCreateSurface } from "./protocolo.ts";
 
-/** Los componentes del catálogo `estudio` que proyectan un registro del plan. */
-export type ComponenteDeRegistro = "PropuestaDePlan" | "CambioDelPlan";
+/** Los componentes del catálogo `estudio` que proyectan un registro de Estudio (plan, unidad o base de conocimiento). */
+export type ComponenteDeRegistro = "PropuestaDePlan" | "CambioDelPlan" | "PropuestaDeCapacidad" | "CierreDeBloque" | "BorradorDeConocimiento";
 
-export const COMPONENTES_DE_REGISTRO: readonly ComponenteDeRegistro[] = ["PropuestaDePlan", "CambioDelPlan"];
+export const COMPONENTES_DE_REGISTRO: readonly ComponenteDeRegistro[] = ["PropuestaDePlan", "CambioDelPlan", "PropuestaDeCapacidad", "CierreDeBloque", "BorradorDeConocimiento"];
 
 export const esComponenteDeRegistro = (value: unknown): value is ComponenteDeRegistro =>
 	typeof value === "string" && (COMPONENTES_DE_REGISTRO as readonly string[]).includes(value);
@@ -34,6 +34,9 @@ export interface DetalleDeDecision { operacion: string; id: string }
  *  lleva ese `surfaceId`), que es quien conoce el router. Navegar no abre turno ni toca Estudio. */
 export const EVENTO_ABRIR_PLAN = "estudio-abrir-plan";
 export interface DetalleDeAbrirPlan { surfaceId: string; planId: string }
+/** Lo mismo para `abrirUnidad`: navegar a la unidad de la propuesta o del cierre. */
+export const EVENTO_ABRIR_UNIDAD = "estudio-abrir-unidad";
+export interface DetalleDeAbrirUnidad { surfaceId: string; unitId: string }
 
 export interface ElementoDePropuesta { tipo: "tema" | "tarea" | "hito"; titulo: string; fecha?: string }
 
@@ -128,15 +131,24 @@ export function cambioDelPlan(d: DatosDeCambioDelPlan): A2uiCreateSurface {
 	};
 }
 
-/** El registro al que remite el resultado de una herramienta de propuestas del tutor, o `undefined` si no remite a ninguno.
- *  El resultado lleva solo el id (`{ok, planId}` o `{ok, proposalId}`). Adaptador de lectura: una conversación guardada
- *  antes de A2UI tiene el mismo resultado, y una propuesta de la primera versión (`estudio_proponer_plan` con
- *  `proposalId`) era ya un cambio sobre el plan. Un resultado rechazado (`ok: false`) o sin id no es una propuesta. */
+/** El registro al que remite el resultado de una herramienta de propuestas de Estudio, o `undefined` si no remite a ninguno.
+ *  El resultado lleva solo el id (`{ok, planId}`, `{ok, proposalId}`, `{ok, unitId}`, `{ok, draftId}` o `{ok, unitId, cierreId}`).
+ *  Adaptador de lectura: una conversación guardada antes de A2UI tiene el mismo resultado, y una propuesta de la primera
+ *  versión (`estudio_proponer_plan` con `proposalId`) era ya un cambio sobre el plan. Un cierre guardado antes de que
+ *  llevara `cierreId` no dice qué hecho de la unidad era: queda como traza. Un resultado rechazado (`ok: false`) o sin id
+ *  no es una propuesta. */
 export function registroDeHerramienta(herramienta: string, output: unknown): { componente: ComponenteDeRegistro; id: string } | undefined {
-	if (herramienta !== "estudio_proponer_plan" && herramienta !== "estudio_cambiar_plan") return undefined;
-	const o = output as { ok?: unknown; planId?: unknown; proposalId?: unknown } | null | undefined;
+	const o = output as { ok?: unknown; planId?: unknown; proposalId?: unknown; unitId?: unknown; draftId?: unknown; cierreId?: unknown } | null | undefined;
 	if (!o || typeof o !== "object" || o.ok === false) return undefined;
-	if (herramienta === "estudio_proponer_plan" && typeof o.planId === "string" && o.planId) return { componente: "PropuestaDePlan", id: o.planId };
-	if (typeof o.proposalId === "string" && o.proposalId) return { componente: "CambioDelPlan", id: o.proposalId };
-	return undefined;
+	const id = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+	switch (herramienta) {
+		case "estudio_proponer_plan":
+			if (id(o.planId)) return { componente: "PropuestaDePlan", id: id(o.planId)! };
+			return id(o.proposalId) ? { componente: "CambioDelPlan", id: id(o.proposalId)! } : undefined;
+		case "estudio_cambiar_plan": return id(o.proposalId) ? { componente: "CambioDelPlan", id: id(o.proposalId)! } : undefined;
+		case "estudio_proponer_capacidad": return id(o.unitId) ? { componente: "PropuestaDeCapacidad", id: id(o.unitId)! } : undefined;
+		case "estudio_cerrar_bloque": return id(o.cierreId) ? { componente: "CierreDeBloque", id: id(o.cierreId)! } : undefined;
+		case "estudio_proponer_hecho": return id(o.draftId) ? { componente: "BorradorDeConocimiento", id: id(o.draftId)! } : undefined;
+		default: return undefined;
+	}
 }

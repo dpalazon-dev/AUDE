@@ -102,9 +102,9 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
     const r = fields(input, ['id', 'expectedRevision'], 'input');
     const unit = existingUnit(id(r.id, 'input.id'));
     const expected = revisionOf(r.expectedRevision);
-    if (!unit.sugerencia) throw new StudyError('INVALID_TRANSITION', 'Esta unidad no tiene ninguna sugerencia pendiente');
-    const { sugerencia, ...rest } = unit;
-    const next: StudyUnit = { ...rest, revision: expected + 1, updatedAt: now() };
+    const sugerencia = unit.sugerencia;
+    if (!sugerencia || sugerencia.estado !== 'pendiente') throw new StudyError('INVALID_TRANSITION', 'Esta unidad no tiene ninguna sugerencia pendiente');
+    const next: StudyUnit = { ...unit, revision: expected + 1, updatedAt: now(), sugerencia: { ...sugerencia, estado: keep ? 'aceptada' : 'descartada' } };
     if (keep) { next.capability = sugerencia.capability; next.criterion = sugerencia.criterion; }
     return store.saveUnit(next, expected);
   }
@@ -277,7 +277,7 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
         sugerencia: {
           capability: text(r.capability, LIMITS.capability, 'input.capability', { required: true }),
           criterion: text(r.criterion, LIMITS.criterion, 'input.criterion', { required: true }),
-          chatId, createdAt: at,
+          chatId, createdAt: at, estado: 'pendiente',
         },
       }, unit.revision);
     },

@@ -1,7 +1,11 @@
+import { borradorDeConocimiento } from '../core/a2ui/borrador-de-conocimiento.ts';
+import { cierreDeBloque } from '../core/a2ui/cierre-de-bloque.ts';
+import { propuestaDeCapacidad } from '../core/a2ui/propuesta-de-capacidad.ts';
 import { cambioDelPlan, esComponenteDeRegistro, propuestaDePlan } from '../core/a2ui/propuestas-del-plan.ts';
 import type { A2uiCreateSurface } from '../core/a2ui/protocolo.ts';
+import { parsePdfAnchor } from './documents/citas.ts';
 import { describirOp } from './study/proposals.ts';
-import { fields, id } from './study/schema.ts';
+import { fields, id, text } from './study/schema.ts';
 import type { StudyStore } from './study/store.ts';
 import { StudyError, type PlanProposal, type StudyPlan } from './study/types.ts';
 
@@ -9,7 +13,8 @@ import { StudyError, type PlanProposal, type StudyPlan } from './study/types.ts'
  * mismo, con el estado que tenga el registro al leerlo. Las plantillas son las del núcleo; aquí solo se elige el
  * estado. El aviso de que algo cambió es el de siempre (`estudio-changed`): quien pinta relee. */
 export interface Superficies {
-  /** `{ componente, id }` → la superficie del registro, o null si ese registro no existe (o no es una propuesta del tutor). */
+  /** `{ componente, id }` → la superficie del registro, o null si ese registro no existe (o no es una propuesta del tutor).
+   *  El id es el del plan, el del cambio, el de la unidad (capacidad), `<unidad>:<n>` (cierre) o el del borrador. */
   leer(input: unknown): { surface: A2uiCreateSurface } | null;
 }
 
@@ -38,11 +43,47 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     });
   }
 
+  function capacidad(unitId: string): A2uiCreateSurface | null {
+    const unit = store.getUnit(unitId);
+    if (!unit?.sugerencia) return null;
+    return propuestaDeCapacidad({
+      id: unit.id, revision: unit.revision, unidad: unit.title, capacidad: unit.sugerencia.capability, criterio: unit.sugerencia.criterion,
+      estado: unit.sugerencia.estado,
+    });
+  }
+
+  function cierre(cierreId: string): A2uiCreateSurface | null {
+    const m = /^([A-Za-z0-9_-]+):(\d+)$/.exec(cierreId);
+    if (!m) return null;
+    const unit = store.getUnit(m[1]!);
+    const hecho = store.getHechos(m[1]!)?.hechos[Number(m[2])];
+    if (!unit || hecho?.tipo !== 'cierre-bloque') return null;
+    return cierreDeBloque({ id: cierreId, unitId: unit.id, unidad: unit.title, fecha: hecho.fecha.slice(0, 10), delta: hecho.delta, dudas: hecho.dudas });
+  }
+
+  function borrador(draftId: string): A2uiCreateSurface | null {
+    const draft = store.getDraft(draftId);
+    if (!draft) return null;
+    const principal = draft.records[0]!.record as { description?: unknown; afirmacion?: unknown; sources?: { contexto?: string; ancla?: string }[] };
+    const fuente = draft.kind === 'hecho' ? principal.sources?.find(s => s.contexto) : undefined;
+    const pagina = fuente?.ancla ? parsePdfAnchor(fuente.ancla)?.p : undefined;
+    return borradorDeConocimiento({
+      id: draft.id, tipo: draft.kind, estado: draft.status, resumen: draft.summary,
+      formulacion: draft.kind !== 'hecho' && typeof principal.description === 'string' ? principal.description : undefined,
+      cita: fuente?.contexto ? { texto: fuente.contexto, pagina } : undefined,
+    });
+  }
+
   return {
     leer(input) {
       const r = fields(input, ['componente', 'id'], 'input');
       if (!esComponenteDeRegistro(r.componente)) throw new StudyError('INVALID_INPUT', 'componente no es una superficie de Estudio');
-      const surface = r.componente === 'PropuestaDePlan' ? propuesta(id(r.id, 'input.id')) : cambio(id(r.id, 'input.id'));
+      const clave = r.componente === 'CierreDeBloque' ? text(r.id, 200, 'input.id', { required: true }) : id(r.id, 'input.id');
+      const surface = r.componente === 'PropuestaDePlan' ? propuesta(clave)
+        : r.componente === 'CambioDelPlan' ? cambio(clave)
+        : r.componente === 'PropuestaDeCapacidad' ? capacidad(clave)
+        : r.componente === 'CierreDeBloque' ? cierre(clave)
+        : borrador(clave);
       return surface ? { surface } : null;
     },
   };

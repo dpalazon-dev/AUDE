@@ -103,14 +103,15 @@ test("the tutor's capability and criterion wait on the unit until David accepts 
   const { store, ops } = setup(t, () => LATER);
   store.saveUnit(unit({ id: 'u1', capability: '', criterion: '' }), null);
   const suggested = ops.suggestCapability('u1', { capability: 'Ajustar una recta', criterion: 'Sin mirar' }, 'chat1');
-  assert.deepEqual(suggested.sugerencia, { capability: 'Ajustar una recta', criterion: 'Sin mirar', chatId: 'chat1', createdAt: LATER });
+  assert.deepEqual(suggested.sugerencia, { capability: 'Ajustar una recta', criterion: 'Sin mirar', chatId: 'chat1', createdAt: LATER, estado: 'pendiente' });
   assert.equal(suggested.capability, '');
   const accepted = ops.acceptSuggestion({ id: 'u1', expectedRevision: 2 });
-  assert.deepEqual([accepted.capability, accepted.criterion, accepted.sugerencia], ['Ajustar una recta', 'Sin mirar', undefined]);
+  assert.deepEqual([accepted.capability, accepted.criterion, accepted.sugerencia?.estado], ['Ajustar una recta', 'Sin mirar', 'aceptada']);
   assert.throws(() => ops.acceptSuggestion({ id: 'u1', expectedRevision: 3 }), /ninguna sugerencia/);
   ops.suggestCapability('u1', { capability: 'Otra', criterion: 'Otro' }, 'chat1');
   const discarded = ops.discardSuggestion({ id: 'u1', expectedRevision: 4 });
-  assert.deepEqual([discarded.capability, discarded.sugerencia], ['Ajustar una recta', undefined]);
+  assert.deepEqual([discarded.capability, discarded.sugerencia?.estado, discarded.sugerencia?.capability], ['Ajustar una recta', 'descartada', 'Otra']);
+  assert.throws(() => ops.discardSuggestion({ id: 'u1', expectedRevision: 5 }), /ninguna sugerencia/);
   assert.throws(() => ops.suggestCapability('u1', { capability: '', criterion: 'x' }, 'c'), /must not be empty/);
 });
 

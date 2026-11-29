@@ -65,7 +65,11 @@ export function describeState(ops: StudyOperations, filter: string | null = null
 }
 
 /** Records a block closing (ADR 0004) on a unit; `unidad` is the unit the conversation was opened about. */
-export interface CierreBloque { registrar(unitId: string, chatId: string): void; unidad(): string | null }
+export interface CierreBloque {
+  /** Devuelve la posición del hecho nuevo entre los de la unidad: con la unidad, el id de la superficie `CierreDeBloque`. */
+  registrar(unitId: string, chatId: string, linea: { delta?: unknown; dudas?: unknown }): number;
+  unidad(): string | null;
+}
 
 /** `area` is the conversation's space (or the active one): the plan the tutor reads and what it proposes belong to it. */
 export function createStudyTools(ops: StudyOperations, context: ContextoHerramientas, active: () => void, kb?: KbService, searchKb?: (input: unknown) => SearchResult,
@@ -187,15 +191,24 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
       },
     } as AgentTool, {
       name: 'estudio_cerrar_bloque', label: 'Record block closing',
-      description: "Record on a study unit that a work block was closed: his reconstruction without looking, your contrast, his repair and his line of change (Δ) and doubts (?). Call it once, after he gave that line. Without unitId it records it on the unit this conversation was opened about.",
-      parameters: { type: 'object', properties: { unitId: { type: 'string' } }, additionalProperties: false } as never,
+      description: "Record on a study unit that a work block was closed: his reconstruction without looking, your contrast, his repair and his line of change (Δ) and doubts (?). Pass his line of change (delta) and his open doubts (dudas) as he said them; never invent them. Call it once, after he gave that line. Without unitId it records it on the unit this conversation was opened about.",
+      parameters: {
+        type: 'object',
+        properties: {
+          unitId: { type: 'string' },
+          delta: { type: 'string', maxLength: 500, description: 'What changed in his understanding, in his words.' },
+          dudas: { type: 'string', maxLength: 500, description: 'The doubts still open, in his words.' },
+        },
+        additionalProperties: false,
+      } as never,
       execute: async (_id: string, input: unknown, signal?: AbortSignal) => {
         guard(signal);
-        const unitId = (input as { unitId?: unknown } | null)?.unitId ?? cierre.unidad();
+        const { unitId: given, delta, dudas } = (input ?? {}) as { unitId?: unknown; delta?: unknown; dudas?: unknown };
+        const unitId = given ?? cierre.unidad();
         if (typeof unitId !== 'string') return refused(new StudyError('INVALID_INPUT', 'This conversation is not about a unit: give its unitId'));
         try {
-          cierre.registrar(unitId, context.chatId);
-          return ok('Block closing recorded on the unit.', { ok: true, unitId });
+          const n = cierre.registrar(unitId, context.chatId, { delta, dudas });
+          return ok('Block closing recorded on the unit.', { ok: true, unitId, cierreId: `${unitId}:${n}` });
         } catch (error) { return refused(error); }
       },
     } as AgentTool] : []),
