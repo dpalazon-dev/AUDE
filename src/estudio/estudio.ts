@@ -37,6 +37,7 @@ import { documentLinks, removeDocument } from './documents/borrar.ts';
 
 import { CHANGED_TOPIC } from './topics.ts';
 import { createSuperficies } from './superficies.ts';
+import { createRecomendaciones } from './recomendaciones/service.ts';
 const TIME_ZONE = 'Europe/Madrid';
 /** Characters of source text handed to the model per task. */
 const EXCERPT_MAX = 12000;
@@ -83,7 +84,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const filter = () => areas.activeId();
   let disposed = false;
   let invalidateSearch = () => {};
-  const changed = () => { invalidateSearch(); if (!disposed && !deps.signal.aborted) deps.avisar(CHANGED_TOPIC); };
+  const changed = () => { invalidateSearch(); recomendaciones.pedir(); if (!disposed && !deps.signal.aborted) deps.avisar(CHANGED_TOPIC); };
   const docConfig = documentConfig();
   const documents = createDocumentService(study, { config: docConfig, now, newId: randomUUID, signal: deps.signal, onChange: changed, area: filter });
   const sourceExcerpt = (unit: StudyUnit): string | null => {
@@ -113,8 +114,13 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const agenda = createAgenda(fuentesAgenda, hecho);
   // El ritmo (ticket 06 de la segunda ronda), con la misma definición de día estudiado que la agenda.
   const ritmo = createRitmo({ hecho, trazas: f => practice.progress(f).units.map(u => [...u.trace].reverse()), now, timeZone: TIME_ZONE });
+  // Las recomendaciones del tutor: se evalúan tras cada escritura (`changed`), cada turno asentado y cada cambio de día.
+  const recomendaciones = createRecomendaciones(study, {
+    planes: f => ops.plans(f), paso: f => lecturas.pasos(f)[0] ?? null, sesiones: () => deps.learning.listSessions(), filter, now, newId: randomUUID, timeZone: TIME_ZONE,
+    avisar: () => { if (!disposed && !deps.signal.aborted) deps.avisar(CHANGED_TOPIC); },
+  });
   const superficies = createSuperficies(study, ops.staleReason, TIME_ZONE);
-  const contexto = createContextos({ store: study, lecturas, espacioActivo: filter, registrar: (chatId, vinculo) => sessions.register(chatId, vinculo) });
+  const contexto = createContextos({ store: study, lecturas, espacioActivo: filter, registrar: (chatId, vinculo) => sessions.register(chatId, vinculo), recomendaciones });
   const notebooks = createNotebookService(study, { now, newId: randomUUID, area: filter });
   const kbSearch = createKbSearch({
     records: () => kbRepo.list(), documents: () => study.listDocuments(), almacen: docConfig.almacen,
@@ -186,6 +192,10 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'descartar-plan': write(input => { ops.discardPlan(input); return null; }),
     'cambiar-plan': write(ops.changePlan),
     'trabajar-tema': write(ops.workOnTema),
+    // Las recomendaciones del tutor: la vigente del espacio activo y lo que David hace con ella. «Hablarlo» es `contexto-conversacion` con tipo «recomendacion».
+    'recomendacion': () => { assertActive(); return recomendaciones.vigente(); },
+    'descartar-recomendacion': write(recomendaciones.descartar),
+    'aplazar-recomendacion': write(recomendaciones.aplazar),
     'aceptar-sugerencia': write(ops.acceptSuggestion),
     'descartar-sugerencia': write(ops.discardSuggestion),
     'crear-unidad': write(input => ops.createUnit(input, undefined, undefined, filter())),
@@ -322,12 +332,14 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     alCambiarChats() {
       if (disposed) return;
       invalidateSearch();
+      recomendaciones.pedir();
       if (sessions.forgetDeleted()) changed();
     },
     alTerminarTurno(chatId) {
       if (disposed) return;
       sessions.onTurnSettled(chatId);
       invalidateSearch();
+      recomendaciones.pedir();
       const record = deps.learning.getSession(chatId);
       if (!record) return;
       const dump = extractProbeDump(record);
@@ -337,6 +349,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     },
     detener() {
       disposed = true;
+      recomendaciones.detener();
       sessions.dispose();
     },
   };

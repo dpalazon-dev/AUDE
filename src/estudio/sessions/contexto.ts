@@ -2,13 +2,14 @@ import type { LecturasArmazon, EstadoGrupo } from '../armazon.ts';
 import { fields, id, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { StudyError } from '../study/types.ts';
+import type { Recomendaciones } from '../recomendaciones/service.ts';
 import type { Origen } from './types.ts';
 
 /** Conversaciones con contexto (ADR 0003): «Estudiar con el tutor», «Preguntar al tutor» por un pasaje y «Discutir»
  * un intento abren una conversación nueva cuyo primer mensaje lleva ese contexto. El núcleo crea la conversación y
  * escribe el mensaje; aquí se compone su texto y se registra la conversación en su espacio y con su unidad. */
 
-export type TipoContexto = Exclude<Origen, 'libre'>;
+export type TipoContexto = Exclude<Origen, 'libre'> | 'recomendacion';
 
 /** Lo que el núcleo escribe como mensaje de contexto: `content` lo lee el modelo; `details`, la tarjeta del chat. */
 export interface ContextoConversacion {
@@ -22,6 +23,7 @@ const ANSWER_MAX = 4000;
 const DUMP_MAX = 8000;
 const REFERENCE_MAX = 4000;
 const ATTEMPTS = 5;
+const PLAN_ITEMS = 12;
 
 const GRUPO_EN: Record<EstadoGrupo, string> = { hecho: 'done', pendiente: 'pending', vacio: 'not started' };
 const GRUPO_ES: Record<EstadoGrupo, string> = { hecho: 'hecho', pendiente: 'pendiente', vacio: 'sin empezar' };
@@ -35,7 +37,9 @@ export interface DepsContexto {
   lecturas: LecturasArmazon;
   /** El espacio activo, o null con «Todos»: la conversación queda en él cuando su contexto no tiene espacio propio. */
   espacioActivo: () => string | null;
-  registrar: (chatId: string, vinculo: { areaId: string | null; unitId: string | null; origen: TipoContexto }) => void;
+  registrar: (chatId: string, vinculo: { areaId: string | null; unitId: string | null; origen: Origen }) => void;
+  /** «Hablarlo» marca aceptada la recomendación de la que se abre la conversación. */
+  recomendaciones: Pick<Recomendaciones, 'aceptar'>;
 }
 
 export function createContextos(deps: DepsContexto): (input: unknown) => ContextoConversacion {
@@ -141,8 +145,27 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
     return { content, areaId: unit?.areaId ?? null, details: { tipo: 'intento', titulo: `Intento sobre ${title}`, lineas, unidadId: attempt.unitId } };
   }
 
+  /** Una recomendación del tutor, aceptada al abrirla: la tarea de la que habla, lo que el tutor vio y lo que recomendó. */
+  function deRecomendacion(recomendacionId: string, chatId: string): ContextoConversacion & { areaId: string | null } {
+    const { recomendacion: r, plan, tarea } = deps.recomendaciones.aceptar(recomendacionId, chatId);
+    const content = [
+      `[Study context] — the learner opened this conversation from a tutor recommendation about how to approach a task of his plan «${plan.goal}».`,
+      `Task: ${tarea.titulo}`,
+      `What the tutor saw: ${r.motivo.visto}`,
+      `What the tutor recommended: ${r.motivo.recomendado}`,
+      'Pending elements of the plan, in order:',
+      ...plan.elementos.filter(e => !e.hecho).slice(0, PLAN_ITEMS).map(e => `- ${e.tipo}: ${e.titulo}`),
+      '',
+      'He wants to talk through how to tackle this task, not to be told what to study next. Ask him first what he thinks the task asks for; then help him break it into parts and agree how he will know it is done.',
+    ].join('\n');
+    return {
+      content, areaId: plan.areaId,
+      details: { tipo: 'recomendacion', titulo: `Planificar «${tarea.titulo}»`, lineas: [r.motivo.visto, r.motivo.recomendado], unidadId: null },
+    };
+  }
+
   return input => {
-    const r = fields(input, ['chatId', 'tipo', 'unitId', 'documentId', 'page', 'quote', 'attemptId'], 'input');
+    const r = fields(input, ['chatId', 'tipo', 'unitId', 'documentId', 'page', 'quote', 'attemptId', 'recomendacionId'], 'input');
     const chatId = id(r.chatId, 'input.chatId');
     let contexto: ContextoConversacion;
     let areaId: string | null;
@@ -153,9 +176,13 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
       ({ areaId, ...contexto } = dePasaje(r));
     } else if (r.tipo === 'intento') {
       ({ areaId, ...contexto } = deIntento(id(r.attemptId, 'input.attemptId')));
-    } else throw new StudyError('INVALID_INPUT', 'input.tipo must be unidad, pasaje or intento');
+    } else if (r.tipo === 'recomendacion') {
+      ({ areaId, ...contexto } = deRecomendacion(id(r.recomendacionId, 'input.recomendacionId'), chatId));
+    } else throw new StudyError('INVALID_INPUT', 'input.tipo must be unidad, pasaje, intento or recomendacion');
     // La conversación queda en el espacio de lo que la origina; sin espacio propio, en el activo.
-    deps.registrar(chatId, { areaId: areaId ?? deps.espacioActivo(), unitId: contexto.details.unidadId, origen: contexto.details.tipo });
+    // Una conversación que nace de una recomendación no es de una unidad ni de un pasaje: en la lista es una libre.
+    const origen = contexto.details.tipo === 'recomendacion' ? 'libre' : contexto.details.tipo;
+    deps.registrar(chatId, { areaId: areaId ?? deps.espacioActivo(), unitId: contexto.details.unidadId, origen });
     return contexto;
   };
 }
