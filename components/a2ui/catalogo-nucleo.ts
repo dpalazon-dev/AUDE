@@ -50,6 +50,7 @@ const Pregunta = createComponentImplementation(PreguntaApi, ({ props }) => {
 	const { activa, enviando } = useContext(SuperficieContext);
 	const Md = useContext(MarkdownComponentContext) ?? Markdown;
 	return createElement(PreguntaVista, {
+		modo: props.modo,
 		etiqueta: props.etiqueta,
 		enunciado: props.enunciado,
 		detalles: props.detalles,

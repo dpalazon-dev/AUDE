@@ -8,24 +8,47 @@
  */
 
 import { danglingQuestionOf, type LhMessage } from "../native-messages.ts";
-import { A2uiActionError, surfaceOfDetails, type A2uiActionMessage, type A2uiCreateSurface } from "./protocolo.ts";
-import { preguntaPendiente, resolverPreguntaDesdeAccion, type PreguntaAnswerDetails } from "./pregunta.ts";
+import type { QuestionAnswerData } from "../question-core.ts";
+import { A2uiActionError, surfaceOfDetails, type A2uiActionMessage, type A2uiCreateSurface, type DetallesA2ui } from "./protocolo.ts";
+import { preguntaPendiente, resolverPreguntaDesdeAccion } from "./pregunta.ts";
+
+/** `details` del resultado de una respuesta que se pintó como superficie: el registro de respuesta de siempre
+ *  (con `text` y `other` para las respuestas de texto libre de `ask_user_question`) más la superficie resuelta y la
+ *  acción. No depende de ninguna plantilla: cada herramienta dueña produce el suyo. */
+export type DetallesDeRespuesta = QuestionAnswerData & DetallesA2ui;
 
 export interface PropietarioDeSuperficie {
 	/** La superficie pendiente que sale de los argumentos de la llamada; `undefined` si no se puede pintar. */
 	pendiente(toolCallId: string, input: unknown): A2uiCreateSurface | undefined;
 	/** Valida y califica la acción: el registro de respuesta, con la superficie resuelta. Lanza `A2uiActionError`. */
-	resolver(toolCallId: string, input: unknown, action: A2uiActionMessage): PreguntaAnswerDetails;
+	resolver(toolCallId: string, input: unknown, action: A2uiActionMessage): DetallesDeRespuesta;
 }
 
-/** Por nombre de herramienta. De momento solo `quiz` (ticket 16). */
+/** Por nombre de herramienta. `quiz` (comprobar) y `probe` (sondear) comparten esquema y calificación. */
 export const PROPIETARIOS: Readonly<Record<string, PropietarioDeSuperficie>> = {
-	quiz: { pendiente: preguntaPendiente, resolver: resolverPreguntaDesdeAccion },
+	quiz: {
+		pendiente: (id, input) => preguntaPendiente("quiz", id, input),
+		resolver: (id, input, action) => resolverPreguntaDesdeAccion("quiz", id, input, action),
+	},
+	probe: {
+		pendiente: (id, input) => preguntaPendiente("probe", id, input),
+		resolver: (id, input, action) => resolverPreguntaDesdeAccion("probe", id, input, action),
+	},
 };
 
 /** La superficie pendiente de una llamada, si su herramienta es dueña de superficie y la llamada se puede pintar. */
 export function superficiePendienteDe(tool: string, toolCallId: string, input: unknown): A2uiCreateSurface | undefined {
 	return Object.hasOwn(PROPIETARIOS, tool) ? PROPIETARIOS[tool]!.pendiente(toolCallId, input) : undefined;
+}
+
+/** ¿La pregunta pendiente se responde en el hilo, como superficie? No si su herramienta no es dueña, si la llamada no
+ *  se puede pintar o si el cliente ya vio fallar su superficie (`rotas`, por `surfaceId`): entonces se responde en el
+ *  dock de siempre. Mientras el dock exista, es lo que evita una pregunta invisible e irrespondible. */
+export function pendienteSeRespondeEnElHilo(
+	pending: { tool: string; toolCallId: string; input: unknown } | null,
+	rotas: ReadonlySet<string>,
+): boolean {
+	return pending !== null && !rotas.has(pending.toolCallId) && superficiePendienteDe(pending.tool, pending.toolCallId, pending.input) !== undefined;
 }
 
 /** Despacha un `a2ui-action` a la herramienta dueña de su superficie (`surfaceId` = id de la llamada pendiente) y

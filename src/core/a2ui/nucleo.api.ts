@@ -14,8 +14,8 @@ import { CommonSchemas } from "@a2ui/web_core/v1_0";
 export const PreguntaApi = {
 	name: "Pregunta",
 	schema: z.object({
-		/** comprobar = `quiz`, con revelado. `sondear` y `preguntar` llegan con sus herramientas. */
-		modo: z.enum(["comprobar"]),
+		/** comprobar = `quiz`, con revelado; sondear = `probe`, sin veredicto ni solución. `preguntar` llega con `ask_user_question`. */
+		modo: z.enum(["comprobar", "sondear"]),
 		estado: z.enum(["pendiente", "resuelta"]),
 		etiqueta: z.string(),
 		enunciado: z.string(),
@@ -27,12 +27,13 @@ export const PreguntaApi = {
 		noLoSe: CommonSchemas.DynamicBoolean.optional(),
 		legible: CommonSchemas.DynamicString.optional(),
 		responder: CommonSchemas.Action.optional(),
-		// Solo resuelta: la respuesta calificada por el servidor.
+		// Solo resuelta: la respuesta calificada por el servidor. En sondeo solo `elegidas` y `noLoSe`: la solución
+		// y el veredicto no viajan en la superficie.
 		resultado: z
 			.object({
 				elegidas: z.array(z.string()),
-				correctas: z.array(z.string()),
-				correcta: z.boolean(),
+				correctas: z.array(z.string()).optional(),
+				correcta: z.boolean().optional(),
 				noLoSe: z.boolean(),
 				explicacion: z.string().optional(),
 			})

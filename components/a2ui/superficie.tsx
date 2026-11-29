@@ -7,7 +7,7 @@
  * se carga con `next/dynamic({ ssr: false })` desde `anfitrion-de-superficies.tsx`.
  */
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { A2uiSurface, MarkdownComponentContext } from "@a2ui/react";
 import type { A2uiActionMessage, A2uiCreateSurface } from "@/src/core";
 import { SuperficieContext } from "./contexto";
@@ -23,11 +23,16 @@ export interface SuperficieProps {
 	onAction: (action: A2uiActionMessage) => Promise<boolean>;
 	/** Lo que se pinta si la superficie no valida o su renderer falla (por ejemplo, la tarjeta resuelta de siempre). */
 	fallback?: ReactNode;
+	/** Avisa de que la superficie no se pudo pintar (no valida o su renderer falla), para que quien la aloja ofrezca
+	 *  otra vía; sobre todo cuando espera una respuesta y `fallback` no basta. */
+	onFallo?: () => void;
 }
 
-export default function Superficie({ mensaje, surfaceId, activa, onAction, fallback = null }: SuperficieProps) {
+export default function Superficie({ mensaje, surfaceId, activa, onAction, fallback = null, onFallo }: SuperficieProps) {
 	const onActionRef = useRef(onAction);
 	onActionRef.current = onAction;
+	const onFalloRef = useRef(onFallo);
+	onFalloRef.current = onFallo;
 	const [enviando, setEnviando] = useState(false);
 
 	// La misma superficie vuelve a llegar con otra identidad en cada render del padre: el procesador solo se rehace
@@ -45,6 +50,10 @@ export default function Superficie({ mensaje, surfaceId, activa, onAction, fallb
 	);
 
 	const surface = processor?.model.surfacesMap.get(surfaceId);
+	const pintable = surface !== undefined;
+	useEffect(() => {
+		if (!pintable) onFalloRef.current?.();
+	}, [pintable]);
 	if (!surface) return <>{fallback}</>;
 	return (
 		<SuperficieContext.Provider value={{ activa, enviando }}>

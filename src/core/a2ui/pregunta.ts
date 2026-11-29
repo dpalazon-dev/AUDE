@@ -1,6 +1,7 @@
 /**
- * Plantilla del componente `Pregunta` del catálogo `nucleo`, en modo comprobar
- * (`quiz`). Pura y determinista, sin React ni zod: la usan el servidor (la
+ * Plantilla del componente `Pregunta` del catálogo `nucleo`, en sus modos
+ * comprobar (`quiz`) y sondear (`probe`, que comparte esquema y calificación con
+ * `quiz`; ADR 0008, decisión de cierre 3). Pura y determinista, sin React ni zod: la usan el servidor (la
  * superficie resuelta del resultado de la respuesta y la calificación de la
  * acción) y el cliente (la superficie pendiente, derivada de los argumentos de
  * la llamada, porque el resultado de plantear una pregunta nunca se guarda en
@@ -18,14 +19,18 @@ import {
 	type QuestionData,
 } from "../question-core.ts";
 import { parseQuizInput } from "../tool-parts.ts";
-import { A2uiActionError, NUCLEO_CATALOG_ID, type A2uiActionMessage, type A2uiCreateSurface } from "./protocolo.ts";
+import { A2uiActionError, NUCLEO_CATALOG_ID, type A2uiActionMessage, type A2uiCreateSurface, type DetallesA2ui } from "./protocolo.ts";
+
+/** Las herramientas de elegir con respuesta correcta: comparten esquema y calificación, y solo cambia el modo. */
+export type HerramientaDeComprobar = "quiz" | "probe";
+
+/** El modo de `Pregunta` de cada herramienta: `quiz` comprueba con revelado; `probe` sondea sin revelar nada. */
+function modoDe(herramienta: HerramientaDeComprobar): "comprobar" | "sondear" {
+	return herramienta === "probe" ? "sondear" : "comprobar";
+}
 
 /** El nombre de la acción de `Pregunta` que abre turno con el tutor. */
 export const PREGUNTA_RESPONDER = "responder";
-
-/** `details` del resultado de una respuesta que se pintó como superficie: el registro de siempre, la superficie
- *  resuelta (mismo `surfaceId`) y la acción tal cual. */
-export type PreguntaAnswerDetails = QuestionAnswerData & { a2ui: A2uiCreateSurface; a2uiAction: A2uiActionMessage };
 
 /** QuestionData canónica de un `quiz`: el mismo barajado sembrado por el id de la llamada que el dock, para que la
  *  calificación del servidor y lo que ve el cliente coincidan. `undefined` si la llamada no se puede calificar. */
@@ -53,12 +58,12 @@ export function quizQuestionData(toolCallId: string, rawInput: unknown): Questio
 	}
 }
 
-function contenido(qd: QuestionData) {
+function contenido(herramienta: HerramientaDeComprobar, qd: QuestionData) {
 	return {
 		id: "root",
 		component: "Pregunta",
-		modo: "comprobar",
-		etiqueta: qd.questionType === "predict" ? "Predicción" : "Comprobación",
+		modo: modoDe(herramienta),
+		etiqueta: herramienta === "probe" ? "Sondeo" : qd.questionType === "predict" ? "Predicción" : "Comprobación",
 		enunciado: qd.question,
 		...(qd.context ? { detalles: qd.context } : {}),
 		opciones: qd.options.map((o) => ({ label: o.label, value: o.value })),
@@ -68,7 +73,7 @@ function contenido(qd: QuestionData) {
 
 /** Superficie PENDIENTE: el contenido y la acción `responder`. La solución (respuesta correcta, explicación) nunca
  *  viaja en ella. */
-export function preguntaPendiente(toolCallId: string, rawInput: unknown): A2uiCreateSurface | undefined {
+export function preguntaPendiente(herramienta: HerramientaDeComprobar, toolCallId: string, rawInput: unknown): A2uiCreateSurface | undefined {
 	const qd = quizQuestionData(toolCallId, rawInput);
 	if (!qd) return undefined;
 	return {
@@ -78,7 +83,7 @@ export function preguntaPendiente(toolCallId: string, rawInput: unknown): A2uiCr
 			catalogId: NUCLEO_CATALOG_ID,
 			components: [
 				{
-					...contenido(qd),
+					...contenido(herramienta, qd),
 					estado: "pendiente",
 					seleccion: { "@path": "/seleccion" },
 					noLoSe: { "@path": "/noLoSe" },
@@ -97,8 +102,10 @@ export function preguntaPendiente(toolCallId: string, rawInput: unknown): A2uiCr
 	};
 }
 
-/** Superficie RESUELTA: mismo `surfaceId`, con el resultado calificado por el servidor en línea. */
-export function preguntaResuelta(toolCallId: string, rawInput: unknown, answer: QuestionAnswerData): A2uiCreateSurface | undefined {
+/** Superficie RESUELTA: mismo `surfaceId`, con el resultado calificado por el servidor en línea. En sondeo lleva solo
+ *  lo que David eligió: ni veredicto, ni respuestas correctas, ni explicación (el tutor sí recibe el veredicto, por el
+ *  `content` del resultado y el registro de la respuesta). */
+export function preguntaResuelta(herramienta: HerramientaDeComprobar, toolCallId: string, rawInput: unknown, answer: QuestionAnswerData): A2uiCreateSurface | undefined {
 	const qd = quizQuestionData(toolCallId, rawInput);
 	if (!qd) return undefined;
 	const valueAt = (i: number) => qd.options[i - 1]?.value ?? "";
@@ -109,15 +116,18 @@ export function preguntaResuelta(toolCallId: string, rawInput: unknown, answer: 
 			catalogId: NUCLEO_CATALOG_ID,
 			components: [
 				{
-					...contenido(qd),
+					...contenido(herramienta, qd),
 					estado: "resuelta",
-					resultado: {
-						elegidas: answer.answers.map((a) => a.value),
-						correctas: (answer.correctIndices ?? qd.correctIndices ?? []).map(valueAt),
-						correcta: answer.correct === true,
-						noLoSe: answer.dontKnow,
-						...(answer.explanation ? { explicacion: answer.explanation } : {}),
-					},
+					resultado:
+						herramienta === "probe"
+							? { elegidas: answer.answers.map((a) => a.value), noLoSe: answer.dontKnow }
+							: {
+									elegidas: answer.answers.map((a) => a.value),
+									correctas: (answer.correctIndices ?? qd.correctIndices ?? []).map(valueAt),
+									correcta: answer.correct === true,
+									noLoSe: answer.dontKnow,
+									...(answer.explanation ? { explicacion: answer.explanation } : {}),
+								},
 				},
 			],
 			dataModel: {},
@@ -128,7 +138,7 @@ export function preguntaResuelta(toolCallId: string, rawInput: unknown, answer: 
 /** La acción `responder` → el registro de respuesta calificado en el servidor (la misma `buildAnswer` del dock), con
  *  la superficie resuelta y la acción tal cual. Rechaza sin escribir nada una acción desconocida, una respuesta vacía,
  *  una opción desconocida o repetida y, en selección única, más de una opción. */
-export function resolverPreguntaDesdeAccion(toolCallId: string, rawInput: unknown, action: A2uiActionMessage): PreguntaAnswerDetails {
+export function resolverPreguntaDesdeAccion(herramienta: HerramientaDeComprobar, toolCallId: string, rawInput: unknown, action: A2uiActionMessage): QuestionAnswerData & DetallesA2ui {
 	if (action.name !== PREGUNTA_RESPONDER) throw new A2uiActionError(`acción desconocida: ${action.name}`);
 	if (action.sourceComponentId !== "root") throw new A2uiActionError("componente de origen desconocido");
 	const qd = quizQuestionData(toolCallId, rawInput);
@@ -143,8 +153,8 @@ export function resolverPreguntaDesdeAccion(toolCallId: string, rawInput: unknow
 		if (new Set(values).size !== values.length) throw new A2uiActionError("opción repetida");
 		if (qd.mode === "single-select" && values.length !== 1) throw new A2uiActionError("una sola opción");
 	}
-	const answer = buildAnswer(qd, { dontKnow: noLoSe, values: noLoSe ? [] : values }, "quiz");
-	const a2ui = preguntaResuelta(toolCallId, rawInput, answer);
+	const answer = buildAnswer(qd, { dontKnow: noLoSe, values: noLoSe ? [] : values }, herramienta);
+	const a2ui = preguntaResuelta(herramienta, toolCallId, rawInput, answer);
 	if (!a2ui) throw new A2uiActionError("la pregunta no se puede calificar");
 	return { ...answer, a2ui, a2uiAction: action };
 }
