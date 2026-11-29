@@ -15,9 +15,9 @@
 import { ESTUDIO_CATALOG_ID, type A2uiCreateSurface } from "./protocolo.ts";
 
 /** Los componentes del catálogo `estudio` que proyectan un registro de Estudio (plan, unidad, base de conocimiento o comentario del margen). */
-export type ComponenteDeRegistro = "PropuestaDePlan" | "CambioDelPlan" | "PropuestaDeCapacidad" | "CierreDeBloque" | "BorradorDeConocimiento" | "OfertaDelMargen" | "DibujoDelTutor";
+export type ComponenteDeRegistro = "PropuestaDePlan" | "CambioDelPlan" | "PropuestaDeCapacidad" | "CierreDeBloque" | "BorradorDeConocimiento" | "OfertaDelMargen" | "DibujoDelTutor" | "RecomendacionDelTutor";
 
-export const COMPONENTES_DE_REGISTRO: readonly ComponenteDeRegistro[] = ["PropuestaDePlan", "CambioDelPlan", "PropuestaDeCapacidad", "CierreDeBloque", "BorradorDeConocimiento", "OfertaDelMargen", "DibujoDelTutor"];
+export const COMPONENTES_DE_REGISTRO: readonly ComponenteDeRegistro[] = ["PropuestaDePlan", "CambioDelPlan", "PropuestaDeCapacidad", "CierreDeBloque", "BorradorDeConocimiento", "OfertaDelMargen", "DibujoDelTutor", "RecomendacionDelTutor"];
 
 export const esComponenteDeRegistro = (value: unknown): value is ComponenteDeRegistro =>
 	typeof value === "string" && (COMPONENTES_DE_REGISTRO as readonly string[]).includes(value);

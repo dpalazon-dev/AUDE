@@ -1,0 +1,148 @@
+/**
+ * La entrada de la Recomendación del tutor (ticket 18 de agente-proactivo), montada de verdad (linkedom) en su sitio: solo en
+ * la página del ancla, con la evidencia ya pintada y una sola vez por recomendación («Más tarde» deja anotado `aplazadaEn`);
+ * al decidir se retira en el acto y «Hablarlo» navega a la conversación. Estudio (`fetch`) y la ruta se simulan.
+ */
+
+import React, { act } from "react";
+(globalThis as Record<string, unknown>).React = React;
+(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
+import { document, window } from "./helpers/linkedom-global.ts";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import type { Root } from "react-dom/client";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
+import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
+import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
+import { EntradaDelTutor } from "../components/estudio/entrada-del-tutor.tsx";
+import { recomendacionDelTutor } from "../src/core/a2ui/recomendacion-del-tutor.ts";
+import { installModalDom } from "./modal-dom.ts";
+
+const restaurarDom = installModalDom({ window, document } as unknown as Parameters<typeof installModalDom>[0]);
+process.on("exit", restaurarDom);
+const ventana = window as unknown as { matchMedia?: unknown; HTMLElement: { prototype: Record<string, unknown> } };
+
+const VIGENTE = { id: "r1", tipo: "planificar-tarea", ancla: { tipo: "plan", id: "p1" }, elementoId: "e1", aplazadaEn: null as string | null };
+const SUPERFICIE = recomendacionDelTutor({ id: "r1", estado: "vigente", ancla: "p1", titulo: "Hoja 1", visto: "He visto «Hoja 1».", recomendado: "Te recomiendo plantearla." });
+const CAJA = { left: 100, top: 200, right: 500, bottom: 420, width: 400, height: 220, x: 100, y: 200 };
+
+const roots: { root: Root; host: HTMLElement }[] = [];
+const fetchOriginal = globalThis.fetch;
+let vigente: typeof VIGENTE | null;
+let llamadas: { url: string; operation?: string }[];
+
+beforeEach(() => {
+	vigente = { ...VIGENTE };
+	llamadas = [];
+	ventana.matchMedia = () => ({ matches: true });
+	ventana.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) { return this.hasAttribute("data-evidencia-del-tutor") ? CAJA : { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; };
+	globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		const cuerpo = JSON.parse(String(init?.body)) as { operation?: string; title?: string };
+		llamadas.push({ url, operation: cuerpo.operation });
+		if (url === "/api/chats") return Response.json({ id: "c9", title: cuerpo.title });
+		if (cuerpo.operation === "recomendacion") return Response.json({ result: vigente });
+		if (cuerpo.operation === "superficie") return Response.json({ result: { surface: SUPERFICIE } });
+		return Response.json({ result: {} });
+	}) as typeof fetch;
+});
+
+afterEach(async () => {
+	for (const { root, host } of roots.splice(0)) {
+		await act(async () => { root.unmount(); });
+		host.remove();
+	}
+	document.querySelectorAll("[data-evidencia-del-tutor]").forEach((e) => e.remove());
+	globalThis.fetch = fetchOriginal;
+});
+
+async function montar(pathname: string) {
+	const rutas: string[] = [];
+	const host = document.createElement("div") as unknown as HTMLElement;
+	document.body.append(host);
+	const { createRoot } = await import("react-dom/client");
+	const root = createRoot(host);
+	roots.push({ root, host });
+	const router = { push: (r: string) => { rutas.push(r); }, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };
+	await act(async () => {
+		root.render(<InteractionLayersProvider><AppRouterContext.Provider value={router as never}><PathnameContext.Provider value={pathname}><EntradaDelTutor /></PathnameContext.Provider></AppRouterContext.Provider></InteractionLayersProvider>);
+	});
+	return { host, rutas };
+}
+
+const pintarEvidencia = async () => {
+	await act(async () => {
+		const ol = document.createElement("ol");
+		ol.setAttribute("data-evidencia-del-tutor", "p1");
+		document.body.append(ol);
+	});
+};
+const dialogo = () => document.querySelector("[role=dialog]");
+async function esperar(condicion: () => unknown, intentos = 200) {
+	for (let i = 0; i < intentos; i++) {
+		if (condicion()) return;
+		await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+	}
+	assert.fail("la condición no se cumplió a tiempo");
+}
+const pausa = () => act(async () => { await new Promise((r) => setTimeout(r, 150)); });
+const clic = async (el: Element) => { await act(async () => { (el as HTMLElement).click(); }); };
+const pildora = (texto: string) => Array.from(document.querySelectorAll("button")).find((b) => b.textContent === texto)!;
+
+describe("cuándo entra el tutor", () => {
+	it("en la página de su ancla, con la evidencia pintada y sin haberla aplazado, abre el spotlight", async () => {
+		await pintarEvidencia();
+		await montar("/plan/p1");
+		await esperar(dialogo);
+	});
+
+	it("espera a que la página pinte la evidencia (carga asíncrona o otra pestaña de la página)", async () => {
+		await montar("/plan/p1");
+		await pausa();
+		assert.equal(dialogo(), null);
+		await pintarEvidencia();
+		await esperar(dialogo);
+	});
+
+	it("en otra página, o sin recomendación, no hace nada", async () => {
+		await pintarEvidencia();
+		await montar("/planes");
+		await pausa();
+		assert.equal(dialogo(), null);
+		vigente = null;
+		await montar("/plan/p1");
+		await pausa();
+		assert.equal(dialogo(), null);
+	});
+
+	it("una sola entrada: con «Más tarde» ya anotado no vuelve a entrar sola", async () => {
+		vigente!.aplazadaEn = "2026-11-30T09:00:00.000Z";
+		await pintarEvidencia();
+		await montar("/plan/p1");
+		await pausa();
+		assert.equal(dialogo(), null);
+	});
+});
+
+describe("decidir desde la entrada", () => {
+	it("«Más tarde» la retira en el acto, aunque la relectura tarde en reflejarlo", async () => {
+		await pintarEvidencia();
+		await montar("/plan/p1");
+		await esperar(dialogo);
+		await clic(pildora("Más tarde"));
+		await esperar(() => dialogo() === null);
+		assert.ok(llamadas.some((l) => l.operation === "aplazar-recomendacion"));
+		await pausa();
+		assert.equal(dialogo(), null, "no reentra mientras la lectura aún dice que está vigente sin aplazar");
+	});
+
+	it("«Hablarlo» abre la conversación y navega a ella", async () => {
+		await pintarEvidencia();
+		const m = await montar("/plan/p1");
+		await esperar(dialogo);
+		await clic(pildora("Hablarlo"));
+		await esperar(() => m.rutas.length > 0);
+		assert.deepEqual(m.rutas, ["/chat/c9"]);
+		await esperar(() => dialogo() === null);
+	});
+});

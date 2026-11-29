@@ -20,9 +20,10 @@ import {
 } from "@/src/core";
 import {
 	AbrirDestinoFn, AbrirPlanFn, AbrirUnidadFn, AceptarCapacidadFn, AceptarOfertaFn, AceptarPlanFn, AplicarCambioFn, BorradorDeConocimientoApi, CambioDelPlanApi,
-	CierreDeBloqueApi, ConfirmarBorradorFn, DibujoDelTutorApi, DescartarBorradorFn, DescartarCambioFn, DescartarCapacidadFn, DescartarOfertaFn, DescartarPlanFn, OfertaDelMargenApi,
-	PropuestaDeCapacidadApi, PropuestaDePlanApi, QuitarDibujoFn,
+	CierreDeBloqueApi, ConfirmarBorradorFn, DibujoDelTutorApi, DescartarBorradorFn, DescartarCambioFn, DescartarCapacidadFn, DescartarOfertaFn, DescartarPlanFn, DescartarRecomendacionFn, HablarRecomendacionFn, OfertaDelMargenApi,
+	AplazarRecomendacionFn, PropuestaDeCapacidadApi, PropuestaDePlanApi, QuitarDibujoFn, RecomendacionDelTutorApi,
 } from "@/src/core/a2ui/estudio.api";
+import { crearConversacion } from "@/components/estudio/abrir-conversacion";
 import { llamarEstudio } from "@/components/estudio/llamar";
 import { BorradorDeConocimientoVista } from "./borrador-de-conocimiento-vista";
 import { CambioDelPlanVista } from "./cambio-del-plan-vista";
@@ -31,6 +32,7 @@ import { DibujoDelTutorVista } from "./dibujo-del-tutor-vista";
 import { OfertaDelMargenVista } from "./oferta-del-margen-vista";
 import { PropuestaDeCapacidadVista } from "./propuesta-de-capacidad-vista";
 import { PropuestaDePlanVista } from "./propuesta-de-plan-vista";
+import { RecomendacionDelTutorVista } from "./recomendacion-del-tutor-vista";
 
 /** Una decisión sobre un registro de Estudio: bloquea la superficie mientras sale y deja el fallo a la vista. Si Estudio
  *  responde bien, lo anuncia en la ventana y quien muestra el registro lo relee en el acto (y la superficie nueva nace
@@ -54,6 +56,28 @@ async function decidir(context: DataContext, operacion: string, input: { id: str
 	}
 	window.dispatchEvent(new CustomEvent<DetalleDeDecision>(EVENTO_DECISION, { detail: { operacion, id: input.id, resultado } }));
 }
+
+/** «Hablarlo»: abre una conversación nueva con el contexto de la recomendación (ADR 0003) y va a ella. Estudio la marca aceptada al
+ *  componer el contexto. Primero navega y luego anuncia la decisión, para que la navegación salga antes de que se retire la superficie. */
+async function hablar(context: DataContext, id: string, titulo: string): Promise<void> {
+	if (context.dataModel.get("/ocupado") === true) return;
+	context.set("/ocupado", true);
+	context.set("/error", "");
+	try {
+		const chatId = await crearConversacion(titulo, { tipo: "recomendacion", recomendacionId: id });
+		window.dispatchEvent(new CustomEvent<DetalleDeAbrirRuta>(EVENTO_ABRIR_RUTA, { detail: { surfaceId: context.surface?.id ?? "", ruta: `/chat/${chatId}` } }));
+	} catch (e) {
+		context.set("/error", e instanceof Error ? e.message : "No se pudo abrir la conversación.");
+		context.set("/ocupado", false);
+		return;
+	}
+	window.dispatchEvent(new CustomEvent<DetalleDeDecision>(EVENTO_DECISION, { detail: { operacion: "contexto-conversacion", id } }));
+}
+export const hablarRecomendacion = createFunctionImplementation(HablarRecomendacionFn, ({ id, titulo }, context) => hablar(context, id, titulo) as never);
+export const aplazarRecomendacion = createFunctionImplementation(AplazarRecomendacionFn, ({ id }, context) =>
+	decidir(context, "aplazar-recomendacion", { id }) as never);
+export const descartarRecomendacion = createFunctionImplementation(DescartarRecomendacionFn, ({ id }, context) =>
+	decidir(context, "descartar-recomendacion", { id }) as never);
 
 export const abrirPlan = createFunctionImplementation(AbrirPlanFn, ({ id }, context) => {
 	window.dispatchEvent(new CustomEvent<DetalleDeAbrirPlan>(EVENTO_ABRIR_PLAN, { detail: { surfaceId: context.surface?.id ?? "", planId: id } }));
@@ -155,6 +179,21 @@ const OfertaDelMargen = createComponentImplementation(OfertaDelMargenApi, ({ pro
 	}),
 );
 
+const RecomendacionDelTutor = createComponentImplementation(RecomendacionDelTutorApi, ({ props }) =>
+	createElement(RecomendacionDelTutorVista, {
+		estado: props.estado,
+		ancla: props.ancla,
+		titulo: props.titulo,
+		visto: props.visto,
+		recomendado: props.recomendado,
+		ocupado: props.ocupado as boolean | undefined,
+		error: props.error as string | undefined,
+		hablar: props.hablar as (() => unknown) | undefined,
+		masTarde: props.masTarde as (() => unknown) | undefined,
+		descartar: props.descartar as (() => unknown) | undefined,
+	}),
+);
+
 const DibujoDelTutor = createComponentImplementation(DibujoDelTutorApi, ({ props }) =>
 	createElement(DibujoDelTutorVista, {
 		codigo: props.codigo,
@@ -193,6 +232,6 @@ const CierreDeBloque = createComponentImplementation(CierreDeBloqueApi, ({ props
 /** El catálogo `estudio`. Sin catálogo básico, sin primitivas y sin composición libre. */
 export const estudio = new Catalog(
 	ESTUDIO_CATALOG_ID, "1.0",
-	[PropuestaDePlan, CambioDelPlan, PropuestaDeCapacidad, CierreDeBloque, BorradorDeConocimiento, OfertaDelMargen, DibujoDelTutor],
-	[abrirPlan, abrirUnidad, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio, aceptarCapacidad, descartarCapacidad, confirmarBorrador, descartarBorrador, abrirDestino, aceptarOferta, descartarOferta, quitarDibujo],
+	[PropuestaDePlan, CambioDelPlan, PropuestaDeCapacidad, CierreDeBloque, BorradorDeConocimiento, OfertaDelMargen, DibujoDelTutor, RecomendacionDelTutor],
+	[abrirPlan, abrirUnidad, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio, aceptarCapacidad, descartarCapacidad, confirmarBorrador, descartarBorrador, abrirDestino, aceptarOferta, descartarOferta, quitarDibujo, hablarRecomendacion, aplazarRecomendacion, descartarRecomendacion],
 );

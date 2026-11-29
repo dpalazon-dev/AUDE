@@ -2,6 +2,7 @@ import { borradorDeConocimiento } from '../core/a2ui/borrador-de-conocimiento.ts
 import { cierreDeBloque } from '../core/a2ui/cierre-de-bloque.ts';
 import { dibujoDelTutor, partesDeDibujo } from '../core/a2ui/dibujo-del-tutor.ts';
 import { ofertaDelMargen, partesDeOferta } from '../core/a2ui/oferta-del-margen.ts';
+import { recomendacionDelTutor } from '../core/a2ui/recomendacion-del-tutor.ts';
 import { propuestaDeCapacidad } from '../core/a2ui/propuesta-de-capacidad.ts';
 import { cambioDelPlan, esComponenteDeRegistro, propuestaDePlan } from '../core/a2ui/propuestas-del-plan.ts';
 import type { A2uiCreateSurface } from '../core/a2ui/protocolo.ts';
@@ -108,6 +109,15 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     return dibujoDelTutor({ ...partes, codigo: d.mermaid, firma: comentario.firma ?? (comentario.persona === 'tutor' ? 'Tutor' : 'Personaje borrado') });
   }
 
+  function recomendacion(recomendacionId: string): A2uiCreateSurface | null {
+    const r = store.getRecomendacion(recomendacionId);
+    if (!r) return null;
+    const plan = store.getPlan(r.ancla.id);
+    // De qué habla: la tarea (o, si ya no está, el plan).
+    const titulo = plan?.elementos.find(e => e.id === r.elementoId)?.titulo ?? plan?.goal ?? '';
+    return recomendacionDelTutor({ id: r.id, estado: r.estado, ancla: r.ancla.id, titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado });
+  }
+
   return {
     leer(input) {
       const r = fields(input, ['componente', 'id'], 'input');
@@ -119,6 +129,7 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
         : r.componente === 'CierreDeBloque' ? cierre(clave)
         : r.componente === 'OfertaDelMargen' ? oferta(clave)
         : r.componente === 'DibujoDelTutor' ? dibujo(clave)
+        : r.componente === 'RecomendacionDelTutor' ? recomendacion(clave)
         : borrador(clave);
       return surface ? { surface } : null;
     },
