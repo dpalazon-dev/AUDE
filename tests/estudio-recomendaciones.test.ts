@@ -519,6 +519,24 @@ test('con el interruptor apagado desde el principio no nace ninguna, ni al abrir
   assert.equal(f.registro().length, 0);
 });
 
+test('«mostrada» anota la primera apertura del spotlight y la recomendación sigue vigente', async t => {
+  const f = await fixture(t);
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  const r = (await f.vigente())!;
+  assert.equal((r as { mostradaEn?: string | null }).mostradaEn, null);
+  f.avanzar(1000);
+  const primera = await f.call<{ mostradaEn: string | null }>('mostrada-recomendacion', { id: r.id });
+  assert.equal(primera.mostradaEn, new Date(AHORA + 1000).toISOString());
+  f.avanzar(1000);
+  assert.equal((await f.call<{ mostradaEn: string }>('mostrada-recomendacion', { id: r.id })).mostradaEn, primera.mostradaEn, 'solo la primera vez');
+  const vigente = (await f.vigente())!;
+  assert.equal(vigente.estado, 'vigente');
+  assert.equal(vigente.id, r.id);
+  assert.equal(vigente.aplazadaEn, null);
+  await f.call('descartar-recomendacion', { id: r.id });
+  await assert.rejects(f.call('mostrada-recomendacion', { id: r.id }), /ya no está vigente/);
+});
+
 test('la superficie de la recomendación es su proyección: vigente con sus funciones sin turno y, cerrada, solo el contenido', async t => {
   const f = await fixture(t);
   const p = await plan(f, 'Dominar álgebra lineal', ['tarea:Resolver la hoja 1']);

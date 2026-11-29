@@ -38,7 +38,7 @@ export interface RecomendacionDelTutorVistaProps {
 /** Cuánto «escribe» el tutor antes de cada mensaje y la pausa antes de las píldoras. */
 export const PAUSAS_DEL_TUTOR_MS = { primero: 900, segundo: 1300, acciones: 700 } as const;
 
-const reducido = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+const MOVIMIENTO_REDUCIDO = "(prefers-reduced-motion: reduce)";
 
 /** La evidencia que el texto cita va entre «»: se resalta (con peso y fondo, no solo color). */
 function conEvidencia(texto: string) {
@@ -86,7 +86,7 @@ export function RecomendacionDelTutorVista(p: RecomendacionDelTutorVistaProps) {
 function Spotlight({ ancla, visto, recomendado, ocupado = false, error, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
 	const idDescripcion = useId();
 	const idMascara = `penumbra-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
-	const [sinMovimiento] = useState(reducido);
+	const [sinMovimiento] = useState(() => window.matchMedia(MOVIMIENTO_REDUCIDO).matches);
 	// 0: escribe el primer mensaje · 1: primero + escribe · 2: los dos · 3: con las píldoras.
 	const [paso, setPaso] = useState<0 | 1 | 2 | 3>(sinMovimiento ? 3 : 0);
 	const [medida, setMedida] = useState(() => medir(ancla));
@@ -95,11 +95,22 @@ function Spotlight({ ancla, visto, recomendado, ocupado = false, error, hablar, 
 	// Con las píldoras ya a la vista, el foco inicial es la principal; si no, el bocadillo (y luego la principal).
 	const [focoInicial] = useState(() => (sinMovimiento ? principalRef : bocadilloRef));
 
+	// El hueco sigue a la ventana y a la propia evidencia (carga tardía, cambios de alto).
 	useLayoutEffect(() => {
 		const alRedimensionar = () => setMedida(medir(ancla));
 		window.addEventListener("resize", alRedimensionar);
-		return () => window.removeEventListener("resize", alRedimensionar);
+		const observador = new ResizeObserver(alRedimensionar);
+		document.querySelectorAll(`[data-evidencia-del-tutor="${ancla}"]`).forEach((e) => observador.observe(e));
+		return () => { window.removeEventListener("resize", alRedimensionar); observador.disconnect(); };
 	}, [ancla]);
+
+	// Si se activa el movimiento reducido con el diálogo abierto, la secuencia termina en el acto.
+	useEffect(() => {
+		const consulta = window.matchMedia(MOVIMIENTO_REDUCIDO);
+		const alCambiar = () => { if (consulta.matches) setPaso(3); };
+		consulta.addEventListener("change", alCambiar);
+		return () => consulta.removeEventListener("change", alCambiar);
+	}, []);
 
 	useEffect(() => {
 		if (paso === 3) return;

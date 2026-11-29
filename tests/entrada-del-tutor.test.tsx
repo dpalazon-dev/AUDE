@@ -17,13 +17,14 @@ import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.share
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { EntradaDelTutor } from "../components/estudio/entrada-del-tutor.tsx";
 import { recomendacionDelTutor } from "../src/core/a2ui/recomendacion-del-tutor.ts";
+import { HostDialog } from "../components/host-dialog.tsx";
 import { installModalDom } from "./modal-dom.ts";
 
 const restaurarDom = installModalDom({ window, document } as unknown as Parameters<typeof installModalDom>[0]);
 process.on("exit", restaurarDom);
 const ventana = window as unknown as { matchMedia?: unknown; HTMLElement: { prototype: Record<string, unknown> } };
 
-const VIGENTE = { id: "r1", tipo: "planificar-tarea", ancla: { tipo: "plan", id: "p1" }, elementoId: "e1", aplazadaEn: null as string | null };
+const VIGENTE = { id: "r1", tipo: "planificar-tarea", ancla: { tipo: "plan", id: "p1" }, elementoId: "e1", aplazadaEn: null as string | null, mostradaEn: null as string | null };
 const SUPERFICIE = recomendacionDelTutor({ id: "r1", estado: "vigente", ancla: "p1", titulo: "Hoja 1", visto: "He visto «Hoja 1».", recomendado: "Te recomiendo plantearla." });
 const CAJA = { left: 100, top: 200, right: 500, bottom: 420, width: 400, height: 220, x: 100, y: 200 };
 
@@ -35,12 +36,14 @@ let llamadas: { url: string; operation?: string }[];
 beforeEach(() => {
 	vigente = { ...VIGENTE };
 	llamadas = [];
-	ventana.matchMedia = () => ({ matches: true });
+	ventana.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+	(globalThis as Record<string, unknown>).ResizeObserver = class { observe() {} disconnect() {} };
 	ventana.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) { return this.hasAttribute("data-evidencia-del-tutor") ? CAJA : { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; };
 	globalThis.fetch = (async (url: string, init?: RequestInit) => {
 		const cuerpo = JSON.parse(String(init?.body)) as { operation?: string; title?: string };
 		llamadas.push({ url, operation: cuerpo.operation });
 		if (url === "/api/chats") return Response.json({ id: "c9", title: cuerpo.title });
+		if (cuerpo.operation === "mostrada-recomendacion" && vigente) vigente.mostradaEn = "2026-11-30T09:00:00.000Z";
 		if (cuerpo.operation === "recomendacion") return Response.json({ result: vigente });
 		if (cuerpo.operation === "superficie") return Response.json({ result: { surface: SUPERFICIE } });
 		return Response.json({ result: {} });
@@ -56,7 +59,7 @@ afterEach(async () => {
 	globalThis.fetch = fetchOriginal;
 });
 
-async function montar(pathname: string) {
+async function montar(pathname: string, extra: React.ReactNode = null) {
 	const rutas: string[] = [];
 	const host = document.createElement("div") as unknown as HTMLElement;
 	document.body.append(host);
@@ -65,7 +68,7 @@ async function montar(pathname: string) {
 	roots.push({ root, host });
 	const router = { push: (r: string) => { rutas.push(r); }, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };
 	await act(async () => {
-		root.render(<InteractionLayersProvider><AppRouterContext.Provider value={router as never}><PathnameContext.Provider value={pathname}><EntradaDelTutor /></PathnameContext.Provider></AppRouterContext.Provider></InteractionLayersProvider>);
+		root.render(<InteractionLayersProvider><AppRouterContext.Provider value={router as never}><PathnameContext.Provider value={pathname}><EntradaDelTutor />{extra}</PathnameContext.Provider></AppRouterContext.Provider></InteractionLayersProvider>);
 	});
 	return { host, rutas };
 }
@@ -121,6 +124,58 @@ describe("cuándo entra el tutor", () => {
 		await montar("/plan/p1");
 		await pausa();
 		assert.equal(dialogo(), null);
+	});
+});
+
+describe("una sola entrada, también tras recargar", () => {
+	it("al abrirse anota que se mostró y, aunque siga vigente y se recargue la página, no vuelve a entrar", async () => {
+		await pintarEvidencia();
+		await montar("/plan/p1");
+		await esperar(dialogo);
+		assert.equal(llamadas.filter((l) => l.operation === "mostrada-recomendacion").length, 1);
+		await pausa();
+		assert.ok(dialogo(), "sigue abierta tras la relectura, que ya dice mostradaEn");
+		for (const { root, host } of roots.splice(0)) { await act(async () => { root.unmount(); }); host.remove(); }
+		assert.ok(vigente!.mostradaEn);
+		await montar("/plan/p1");
+		await pausa();
+		assert.equal(dialogo(), null);
+		assert.equal(llamadas.filter((l) => l.operation === "mostrada-recomendacion").length, 1);
+	});
+});
+
+describe("no interrumpe", () => {
+	const Otro = ({ abierto }: { abierto: boolean }) => <HostDialog open={abierto} onClose={() => "closed"} aria-label="Otro"><button>dentro</button></HostDialog>;
+	const suyo = () => document.querySelector("[role=dialog][aria-label='Recomendación del tutor']");
+
+	it("con otro diálogo modal abierto espera y entra al cerrarse", async () => {
+		await pintarEvidencia();
+		await montar("/plan/p1", <Otro abierto />);
+		await pausa();
+		assert.equal(suyo(), null);
+		assert.equal(llamadas.filter((l) => l.operation === "mostrada-recomendacion").length, 0);
+		const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };
+		await act(async () => {
+			roots[0]!.root.render(<InteractionLayersProvider><AppRouterContext.Provider value={router as never}><PathnameContext.Provider value="/plan/p1"><EntradaDelTutor /><Otro abierto={false} /></PathnameContext.Provider></AppRouterContext.Provider></InteractionLayersProvider>);
+		});
+		await esperar(suyo);
+	});
+
+	it("con el foco en un campo editable espera y entra cuando el foco sale de él", async () => {
+		await pintarEvidencia();
+		const campo = document.createElement("input") as unknown as HTMLElement;
+		document.body.append(campo);
+		campo.focus();
+		await montar("/plan/p1");
+		await pausa();
+		assert.equal(dialogo(), null);
+		await act(async () => {
+			const e = new window.Event("focusout", { bubbles: true });
+			Object.assign(e, { relatedTarget: null });
+			campo.dispatchEvent(e);
+		});
+		await esperar(dialogo);
+		campo.remove();
 	});
 });
 
