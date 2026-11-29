@@ -7,10 +7,10 @@
  * Para registrar una herramienta nueva: añadir una entrada a `PROPIETARIOS`.
  */
 
-import { danglingQuestionOf, type LhMessage } from "../native-messages.ts";
+import { danglingQuestionOf, unansweredQuestionsOf, type LhMessage } from "../native-messages.ts";
 import type { QuestionAnswerData } from "../question-core.ts";
 import { A2uiActionError, surfaceOfDetails, type A2uiActionMessage, type A2uiCreateSurface, type DetallesA2ui } from "./protocolo.ts";
-import { preguntaPendiente, resolverPreguntaDesdeAccion, type HerramientaDePregunta } from "./pregunta.ts";
+import { preguntaPendiente, preguntaSinRespuesta, resolverPreguntaDesdeAccion, type HerramientaDePregunta } from "./pregunta.ts";
 import { preguntaResueltaAntigua } from "./pregunta-antigua.ts";
 
 /** `details` del resultado de una respuesta que se pintó como superficie: el registro de respuesta de siempre
@@ -74,4 +74,42 @@ export function superficieDeParte(part: { type: string; toolCallId: string; stat
 	}
 	if (part.state === "input-available") return superficiePendienteDe(tool, part.toolCallId, part.input);
 	return undefined;
+}
+
+/** Cómo se pinta en el hilo una parte de pregunta (`tool-quiz`, `tool-probe`, ...), dado el id de la pregunta que el
+ *  servidor da por pendiente (`pendingQuestionOf`: la única que espera respuesta). Las demás sin resultado son
+ *  preguntas que quedaron sin responder: salen resueltas como «sin respuesta», nunca respondibles.
+ *  - `superficie`: se pinta la superficie; `respaldo` dice si, al fallar, cae al respaldo mínimo (la pendiente).
+ *  - `respaldo`: una de superficie sin superficie válida: enunciado en texto plano (y descartar solo si es la pendiente).
+ *  - `tarjeta`: respondida sin superficie (descartes, explain/recall): la tarjeta de siempre.
+ *  - `nada`: lo demás (explain/recall pendientes viven en el dock). */
+export type VistaDePregunta =
+	| { tipo: "superficie"; mensaje: A2uiCreateSurface; respaldo: boolean }
+	| { tipo: "respaldo"; descartable: boolean }
+	| { tipo: "tarjeta" }
+	| { tipo: "nada" };
+
+/** Los ids de las preguntas que el servidor aún trata como suyas: las llamadas sin resultado del último mensaje del
+ *  tutor (`questionCallsOf`, la misma lógica con la que decide si una pregunta sigue pendiente). Una llamada sin
+ *  resultado fuera de ese mensaje quedó sin responder. */
+export function idsDePreguntasAbiertas(messages: readonly LhMessage[]): ReadonlySet<string> {
+	return new Set(unansweredQuestionsOf(messages).map((c) => c.toolCallId));
+}
+
+export function vistaDePregunta(
+	part: { type: string; toolCallId: string; state?: string; input?: unknown; output?: unknown },
+	pendienteId: string | null,
+	abiertas: ReadonlySet<string>,
+): VistaDePregunta {
+	const tool = part.type.slice("tool-".length);
+	const propia = esHerramientaDeSuperficie(tool);
+	const sinResultado = part.state === "input-available";
+	const esPendiente = propia && sinResultado && pendienteId === part.toolCallId;
+	const sinRespuesta = propia && sinResultado && !abiertas.has(part.toolCallId);
+	const mensaje = sinRespuesta
+		? preguntaSinRespuesta(tool as HerramientaDePregunta, part.toolCallId, part.input)
+		: superficieDeParte(part);
+	if (mensaje) return { tipo: "superficie", mensaje, respaldo: esPendiente };
+	if (propia && sinResultado) return { tipo: "respaldo", descartable: esPendiente };
+	return part.state === "output-available" ? { tipo: "tarjeta" } : { tipo: "nada" };
 }

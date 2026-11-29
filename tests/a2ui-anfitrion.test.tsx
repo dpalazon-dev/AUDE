@@ -115,6 +115,20 @@ describe("respaldo de una pendiente que no se puede pintar", () => {
 		assert.equal(descartes, 1);
 	});
 
+	it("una superficie pendiente que no valida cae al respaldo y se puede descartar", async () => {
+		const corrupta: A2uiCreateSurface = {
+			version: "1.0",
+			createSurface: { surfaceId: "call-1", catalogId: "harnessacademico.app:nucleo/v1", components: [{ id: "root", component: "Pregunta" }] },
+		};
+		let descartes = 0;
+		const host = await sinRuidoDeConsola(() =>
+			montar(<Superficie mensaje={corrupta} surfaceId="call-1" activa onAction={async () => true} fallback={<PreguntaRota input={{ question: "¿Cuál es la capital?" }} onDescartar={() => { descartes++; }} />} />),
+		);
+		assert.match(host.textContent ?? "", /¿Cuál es la capital\?/);
+		await act(async () => { (host.querySelector("button") as unknown as HTMLElement).click(); });
+		assert.equal(descartes, 1);
+	});
+
 	it("sin enunciado legible dice que no se puede mostrar, y sigue pudiéndose descartar", async () => {
 		const host = await montar(<PreguntaRota input={null} onDescartar={() => {}} />);
 		assert.match(host.textContent ?? "", /no se puede mostrar/);

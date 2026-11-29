@@ -36,6 +36,11 @@ export type ResultadoPregunta = {
 	correcta?: boolean;
 	noLoSe: boolean;
 	explicacion?: string;
+	/** El razonamiento de David (sobre la pregunta y mientras leía): se ve al desplegar. */
+	razonamiento?: string;
+	lectura?: string;
+	/** Quedó sin responder: línea neutra, sin veredicto. */
+	sinRespuesta?: boolean;
 	/** ask: el texto de «Otra…». */
 	otra?: string;
 	/** ask sin opciones: la respuesta escrita. */
@@ -542,7 +547,7 @@ function PreguntaPendiente(v: PreguntaVistaProps & { razon: Razon }) {
 
 function PreguntaResuelta(v: PreguntaVistaProps & { resultado: ResultadoPregunta }) {
 	const r = v.resultado;
-	const neutra = v.modo !== "comprobar";
+	const neutra = v.modo !== "comprobar" || !!r.sinRespuesta;
 	const ver = veredicto(r);
 	const elegidas = [...v.opciones.filter((o) => r.elegidas.includes(o.value)).map((o) => o.label), ...(r.otra ? [r.otra] : [])];
 	const eleccion = r.texto ? `respondiste «${r.texto}»` : `elegiste «${elegidas.join("», «")}»`;
@@ -553,7 +558,9 @@ function PreguntaResuelta(v: PreguntaVistaProps & { resultado: ResultadoPregunta
 				<span className="shrink-0 text-muted-foreground">{v.etiqueta} ·</span>
 				{neutra ? (
 					// Sondeo y pregunta: solo lo elegido, sin veredicto ni marca de acierto.
-					hayEleccion ? (
+					r.sinRespuesta ? (
+						<span className="shrink-0 text-muted-foreground">sin respuesta</span>
+					) : hayEleccion ? (
 						<EnLinea Md={v.Md} md={eleccion} className="text-foreground" />
 					) : (
 						<span className="shrink-0 text-muted-foreground">No lo sabías</span>
@@ -578,8 +585,36 @@ function PreguntaResuelta(v: PreguntaVistaProps & { resultado: ResultadoPregunta
 /** Lo que se ve al desplegar una pregunta resuelta: el enunciado, las opciones con ✓/✗ y la explicación. En sondeo y
  *  en pregunta, el enunciado y las opciones con lo elegido señalado, sin ✓/✗ ni explicación. */
 export function DetalleDePregunta(v: PreguntaVistaProps & { resultado: ResultadoPregunta }) {
+	return (
+		<>
+			<DetalleDeResultado {...v} />
+			<RazonamientoDeDavid resultado={v.resultado} />
+		</>
+	);
+}
+
+/** El razonamiento que David escribió, tal cual (texto plano), primero el de la lectura (es anterior a la pregunta). */
+function RazonamientoDeDavid({ resultado: r }: { resultado: ResultadoPregunta }) {
+	const bloques = [
+		...(r.lectura ? [{ clave: "lectura", titulo: "Razonamiento mientras lees", texto: r.lectura }] : []),
+		...(r.razonamiento ? [{ clave: "razonamiento", titulo: "Tu razonamiento", texto: r.razonamiento }] : []),
+	];
+	if (bloques.length === 0) return null;
+	return (
+		<div className="flex flex-col gap-2 pt-2 text-sm" data-razonamiento="">
+			{bloques.map((b) => (
+				<div key={b.clave} data-razonamiento-de={b.clave}>
+					<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{b.titulo}</div>
+					<p className="whitespace-pre-wrap">{b.texto}</p>
+				</div>
+			))}
+		</div>
+	);
+}
+
+function DetalleDeResultado(v: PreguntaVistaProps & { resultado: ResultadoPregunta }) {
 	const r = v.resultado;
-	if (v.modo !== "comprobar") {
+	if (v.modo !== "comprobar" || r.sinRespuesta) {
 		const filas = [...v.opciones.map((o) => ({ clave: o.value, label: o.label, elegida: r.elegidas.includes(o.value) })), ...(r.otra ? [{ clave: "__otra", label: r.otra, elegida: true }] : [])];
 		return (
 			<div className="flex flex-col gap-2 pt-2 text-sm">

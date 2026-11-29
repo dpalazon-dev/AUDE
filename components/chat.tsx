@@ -115,7 +115,8 @@ import {
 	teachStepIndex,
 	toolQuestionKind,
 	questionNeedsReveal,
-	superficieDeParte,
+	vistaDePregunta,
+	idsDePreguntasAbiertas,
 	esHerramientaDeSuperficie,
 } from "@/src/core";
 import { AnfitrionDeSuperficies } from "@/components/a2ui/anfitrion-de-superficies";
@@ -559,6 +560,7 @@ export function Chat({
 
 	const pending = findPendingToolCall(messages, pendingQuestionOf(nativeMessages));
 	const malformedQuestions = malformedQuestionsOf(nativeMessages);
+	const preguntasAbiertas = idsDePreguntasAbiertas(nativeMessages);
 	// The abort handler reads the pending question from a ref (the window
 	// listener is mount-scoped; the value it needs is render-scoped).
 	const pendingRef = useRef(pending);
@@ -1920,26 +1922,25 @@ ${m.texto}` : m.texto);
 														// A2UI surfaces (ADR 0008): the pending one is derived from
 														// the call's arguments, the answered one rides the result's
 														// details; the last version wins.
-														const surface = superficieDeParte(part as never);
-														const esPendiente = part.state === "input-available" && pending !== null && pending.toolCallId === part.toolCallId && esHerramientaDeSuperficie(pending.tool);
-														const respaldo = esPendiente ? <PreguntaRota input={part.input} onDescartar={() => setAbortAsk("question")} /> : null;
-														if (surface) return (
+														const vista = vistaDePregunta(part as never, pending?.toolCallId ?? null, preguntasAbiertas);
+														const respaldo = (descartable: boolean) => <PreguntaRota input={part.input} onDescartar={descartable ? () => setAbortAsk("question") : undefined} />;
+														if (vista.tipo === "superficie") return (
 															<AnfitrionDeSuperficies
 																key={pi}
-																mensaje={surface}
+																mensaje={vista.mensaje}
 																surfaceId={part.toolCallId as string}
 																activa={pending?.toolCallId === part.toolCallId}
 																onAction={(action) => send({ type: "a2ui-action", action })}
-																fallback={part.state === "output-available" ? <AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} /> : respaldo}
+																fallback={part.state === "output-available" ? <AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} /> : respaldo(vista.respaldo)}
 																plegable={part.state === "input-available" && pending !== null && pending.toolCallId === part.toolCallId && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages))}
 																onDescartar={() => setAbortAsk("question")}
 															/>
 														);
-														// Una pendiente sin superficie (no valida) no queda invisible: respaldo mínimo.
-														if (respaldo) return <Fragment key={pi}>{respaldo}</Fragment>;
+														// Una de superficie sin superficie válida no queda invisible: respaldo mínimo.
+														if (vista.tipo === "respaldo") return <Fragment key={pi}>{respaldo(vista.descartable)}</Fragment>;
 														// Las pendientes de explain/recall viven en el dock; las respondidas
 														// sin superficie (descartes, explain/recall) salen como tarjeta.
-														if (part.state === "output-available") {
+														if (vista.tipo === "tarjeta") {
 															return (
 																<AnsweredCard key={pi} answer={part.output as QuestionAnswerData} input={part.input} />
 															);

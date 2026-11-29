@@ -156,6 +156,29 @@ export function preguntaPendiente(herramienta: HerramientaDePregunta, toolCallId
 	};
 }
 
+/** Lo que David razonó, de una respuesta registrada: sobre la pregunta (`thinking`, antes `note`) y mientras leía. */
+export function razonamientosDe(answer: QuestionAnswerData) {
+	const razonamiento = (answer.thinking ?? answer.note)?.trim();
+	const lectura = answer.readingThinking?.trim();
+	return { ...(razonamiento ? { razonamiento } : {}), ...(lectura ? { lectura } : {}) };
+}
+
+/** Superficie de una pregunta que quedó sin responder (la conversación siguió y el servidor ya no la da por
+ *  pendiente): resuelta y neutra, sin veredicto ni solución. `undefined` si la llamada no se puede pintar. */
+export function preguntaSinRespuesta(herramienta: HerramientaDePregunta, toolCallId: string, rawInput: unknown): A2uiCreateSurface | undefined {
+	const qd = questionDataDe(herramienta, toolCallId, rawInput);
+	if (!qd) return undefined;
+	return {
+		version: "1.0",
+		createSurface: {
+			surfaceId: toolCallId,
+			catalogId: NUCLEO_CATALOG_ID,
+			components: [{ ...contenido(herramienta, qd), estado: "resuelta", resultado: { elegidas: [], noLoSe: false, sinRespuesta: true } }],
+			dataModel: {},
+		},
+	};
+}
+
 /** Superficie RESUELTA: mismo `surfaceId`, con el resultado calificado por el servidor en línea. En sondeo lleva solo
  *  lo que David eligió: ni veredicto, ni respuestas correctas, ni explicación (el tutor sí recibe el veredicto, por el
  *  `content` del resultado y el registro de la respuesta). En ask, lo elegido y el texto libre, sin veredicto. */
@@ -172,10 +195,12 @@ export function preguntaResuelta(herramienta: HerramientaDePregunta, toolCallId:
 					correcta: answer.correct === true,
 					noLoSe: answer.dontKnow,
 					...(answer.explanation ? { explicacion: answer.explanation } : {}),
+					...razonamientosDe(answer),
 				}
 			: {
 					elegidas,
 					noLoSe: answer.dontKnow,
+					...razonamientosDe(answer),
 					...(herramienta === "ask_user_question" ? { ...(answer.other ? { otra: answer.other } : {}), ...(answer.text ? { texto: answer.text } : {}) } : {}),
 				};
 	return {

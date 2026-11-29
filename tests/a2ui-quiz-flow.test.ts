@@ -506,7 +506,7 @@ describe("quiz como superficie A2UI", () => {
 			assert.equal(result.details.kind, "ask");
 			assert.equal(result.details.thinking, "me gusta entender");
 			const resuelta = surfaceOfDetails(result.details)!.createSurface.components[0] as Record<string, any>;
-			assert.deepEqual(resuelta.resultado, { elegidas: ["Teoría"], noLoSe: false });
+			assert.deepEqual(resuelta.resultado, { elegidas: ["Teoría"], noLoSe: false, razonamiento: "me gusta entender" });
 			const sent = JSON.stringify(seen[1]!.messages.find((m) => m.role === "toolResult")!.content);
 			assert.match(sent, /Teor/);
 			assert.doesNotMatch(sent, /correct/);
