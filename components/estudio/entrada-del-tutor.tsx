@@ -43,8 +43,9 @@ function esCampoEditable(el: unknown): boolean {
 
 /** Si David está escribiendo: el foco está en un campo editable. Se actualiza con los eventos de foco. */
 function useEscribiendo(): boolean {
-	const [escribiendo, setEscribiendo] = useState(() => esCampoEditable(document.activeElement));
+	const [escribiendo, setEscribiendo] = useState(false);
 	useEffect(() => {
+		setEscribiendo(esCampoEditable(document.activeElement));
 		const alEntrar = (e: FocusEvent) => setEscribiendo(esCampoEditable(e.target));
 		const alSalir = (e: FocusEvent) => setEscribiendo(esCampoEditable(e.relatedTarget));
 		document.addEventListener("focusin", alEntrar);
