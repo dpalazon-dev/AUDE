@@ -115,6 +115,36 @@ describe("colocarTutor", () => {
 		});
 	});
 
+	describe("con la página ya en su último desplazamiento (medido en la app real, ventana de 1024×768)", () => {
+		const fila = (arriba: number, abajo: number): Caja => ({ izquierda: 100, derecha: 900, arriba, abajo });
+		// Vectores, Sistemas, Determinantes, Matrices y, el último, el hito «Control 1»; «Resolver 10 sistemas» queda entre ellos sin destacar.
+		const filas = [fila(-184, -117), fila(-117, -31), fila(-31, 35), fila(35, 102), fila(187, 254)];
+		const hito = filas[4]!;
+		const medido = { ancho: 1024, alto: 768, hueco: { izquierda: 100, arriba: -184, derecha: 900, abajo: 671 }, fila: { ...fila(-184, 254) }, filas, bloque: { ancho: 500, alto: 515 } };
+
+		it("sin recorrido que desplazar, el bloque va debajo del hito real y no lo tapa (con el fallo: empezaba en 147, sobre el hito)", () => {
+			const c = colocarTutor({ ...medido, restante: 0 });
+			assert.equal(c.desplazar, 0, "no hay nada que desplazar");
+			assert.equal(solapa(caja(c, medido.bloque), hito), false, `el bloque empieza en ${c.arriba} y el hito acaba en ${hito.abajo}`);
+			assert.ok(c.arriba >= hito.abajo + SEPARACION);
+		});
+
+		it("con recorrido de sobra, desplaza lo que haga falta y el bloque queda debajo del hito desplazado", () => {
+			const c = colocarTutor({ ...medido, restante: 1000 });
+			const despues = { ...hito, arriba: hito.arriba - c.desplazar, abajo: hito.abajo - c.desplazar };
+			assert.ok(c.desplazar > 0);
+			assert.ok(despues.arriba >= MARGEN_SUPERIOR);
+			assert.equal(solapa(caja(c, medido.bloque), despues), false);
+			assert.ok(c.arriba >= despues.abajo + SEPARACION);
+		});
+
+		it("con recorrido para la mitad, desplaza solo eso y cuenta con la posición que de verdad queda", () => {
+			const c = colocarTutor({ ...medido, restante: 60 });
+			assert.equal(c.desplazar, 60);
+			assert.ok(c.arriba >= hito.abajo - 60 + SEPARACION);
+		});
+	});
+
 	describe("sin fila recomendada la evidencia entera hace de fila", () => {
 		const ventana = { ancho: 1024, alto: 768 };
 
