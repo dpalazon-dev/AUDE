@@ -1,0 +1,169 @@
+import { localDate } from '../assessment/calendar.ts';
+import { fields, id } from '../study/schema.ts';
+import { inArea, type AreaFilter } from '../study/areas.ts';
+import type { StudyStore } from '../study/store.ts';
+import { StudyError, type ElementoPlan, type StudyPlan } from '../study/types.ts';
+import { candidatasDe, mismaClave } from './catalogo.ts';
+import { leerEstado, type FuentesDeEstado, type ResumenDeEstado } from './estado.ts';
+import type { RecomendacionTutor } from './registro.ts';
+
+/** Las recomendaciones del tutor en el servidor: el registro de dominio y su ciclo de vida. Detectar, elegir y
+ * dosificar es determinista y no usa ningún modelo (spec, «Motor y coste»). Se evalúa por eventos, nunca por un reloj
+ * periódico: tras una escritura del dominio, al asentarse un turno, al abrir la aplicación y al cambiar de día local.
+ * Las evaluaciones seguidas se agrupan, y una lectura evalúa antes lo que esté pendiente. */
+
+/** Una recomendación sin atender caduca a los siete días. */
+export const CADUCA_DIAS = 7;
+/** Lo que se espera a más eventos antes de evaluar. */
+const AGRUPAR_MS = 250;
+const DIA_MS = 86_400_000;
+
+export interface DepsRecomendaciones extends Omit<FuentesDeEstado, 'recomendaciones' | 'now'> {
+  /** El espacio activo, o null con «Todos»: el tutor solo mira ese. */
+  filter: () => AreaFilter;
+  now: () => string;
+  newId: () => string;
+  timeZone: string;
+  /** Avisa a las pantallas de que una recomendación nació o se cerró. */
+  avisar: () => void;
+}
+
+export interface Recomendaciones {
+  /** Algo cambió: se evalúa en cuanto pasen las evaluaciones seguidas. */
+  pedir(): void;
+  /** La vigente del espacio activo, o null. */
+  vigente(): RecomendacionTutor | null;
+  /** «Descartar»: se cierra y calla ese tipo sobre su plan hasta que el plan cambie. */
+  descartar(input: unknown): RecomendacionTutor;
+  /** «Más tarde»: sigue vigente; queda anotado cuándo la dejó para luego. */
+  aplazar(input: unknown): RecomendacionTutor;
+  /** «Hablarlo»: la marca aceptada con la conversación que se abre y devuelve de qué habla. */
+  aceptar(recomendacionId: string, chatId: string): { recomendacion: RecomendacionTutor; plan: StudyPlan; tarea: ElementoPlan };
+  detener(): void;
+}
+
+export function createRecomendaciones(store: StudyStore, deps: DepsRecomendaciones): Recomendaciones {
+  const { now } = deps;
+  const fuentes: FuentesDeEstado = { ...deps, recomendaciones: () => store.listRecomendaciones() };
+  let pendiente = false;
+  let detenido = false;
+  let diaEvaluado: string | null = null;
+  let agrupar: ReturnType<typeof setTimeout> | undefined;
+  let cambioDeDia: ReturnType<typeof setTimeout> | undefined;
+
+  const hoy = () => localDate(now(), deps.timeZone);
+
+  function guardar(r: RecomendacionTutor, cambios: Partial<RecomendacionTutor>): RecomendacionTutor {
+    return store.saveRecomendacion({ ...r, ...cambios, revision: r.revision + 1 }, r.revision);
+  }
+
+  function existente(value: unknown): RecomendacionTutor {
+    const r = store.getRecomendacion(id(value, 'input.id'));
+    if (!r) throw new StudyError('NOT_FOUND', 'La recomendación no existe');
+    return r;
+  }
+
+  function vigenteDe(r: RecomendacionTutor): RecomendacionTutor {
+    if (r.estado !== 'vigente') throw new StudyError('INVALID_TRANSITION', 'Esta recomendación ya no está vigente');
+    return r;
+  }
+
+  /** Descartar y caducar por tiempo callan ese tipo sobre su plan hasta que el plan se edite: la evidencia que cambia.
+   * (La otra evidencia de «Planificar una tarea», una conversación sobre la tarea, ya quita su disparador.) */
+  function silenciada(candidata: { tipo: RecomendacionTutor['tipo']; ancla: { id: string } }, estado: ResumenDeEstado, cerradas: RecomendacionTutor[]): boolean {
+    const plan = estado.planes.find(p => p.id === candidata.ancla.id);
+    return !!plan && cerradas.some(r => r.tipo === candidata.tipo && r.ancla.id === candidata.ancla.id
+      && (r.estado === 'descartada' || (r.estado === 'caducada' && r.caducidad === 'tiempo')) && r.cerradaEn !== null && plan.actualizado <= r.cerradaEn);
+  }
+
+  /** Caduca las vigentes que ya no se justifican o llevan siete días, y da vigencia a la candidata si no queda ninguna. */
+  function evaluar(): boolean {
+    const estado = leerEstado(fuentes, deps.filter());
+    const candidatas = candidatasDe(estado);
+    let cambio = false;
+    for (const r of estado.recomendaciones.filter(x => x.estado === 'vigente')) {
+      const vencida = Date.parse(estado.ahora) - Date.parse(r.creadaEn) >= CADUCA_DIAS * DIA_MS;
+      if (!vencida && candidatas.some(c => mismaClave(c, r))) continue;
+      guardar(r, { estado: 'caducada', cerradaEn: estado.ahora, caducidad: vencida ? 'tiempo' : 'disparador' });
+      cambio = true;
+    }
+    const todas = store.listRecomendaciones();
+    if (todas.some(r => r.estado === 'vigente')) return cambio;
+    const cerradas = todas.filter(r => r.estado !== 'vigente');
+    const candidata = candidatas.find(c => !silenciada(c, estado, cerradas));
+    if (!candidata) return cambio;
+    store.saveRecomendacion({
+      id: deps.newId(), revision: 1, ...candidata, estado: 'vigente', creadaEn: estado.ahora, cerradaEn: null, aplazadaEn: null, caducidad: null, conversacionId: null,
+    }, null);
+    return true;
+  }
+
+  /** Evalúa lo pendiente, y lo que el cambio de día deja pendiente aunque su evento no haya llegado. */
+  function alDia(): void {
+    if (detenido) return;
+    const dia = hoy();
+    if (dia !== diaEvaluado) pendiente = true;
+    if (!pendiente) return;
+    pendiente = false;
+    diaEvaluado = dia;
+    let cambio = false;
+    // Un fallo al evaluar no debe tumbar la lectura ni el proceso: el siguiente evento lo reintenta.
+    try { cambio = evaluar(); } catch { /* se reintenta */ }
+    if (cambio) deps.avisar();
+  }
+
+  function pedir(): void {
+    if (detenido) return;
+    pendiente = true;
+    if (agrupar) return;
+    agrupar = setTimeout(() => { agrupar = undefined; alDia(); }, AGRUPAR_MS);
+    agrupar.unref?.();
+  }
+
+  /** El evento de cambio de día local: un solo aviso hasta la siguiente medianoche, que vuelve a armarse. */
+  function armarCambioDeDia(): void {
+    const partes = new Intl.DateTimeFormat('en-GB', { timeZone: deps.timeZone, hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(Date.parse(now()));
+    const [h, m, s] = (['hour', 'minute', 'second'] as const).map(t => Number(partes.find(p => p.type === t)?.value ?? 0));
+    const hasta = DIA_MS - ((h! * 60 + m!) * 60 + s!) * 1000 + 1000;
+    cambioDeDia = setTimeout(() => { pedir(); armarCambioDeDia(); }, hasta);
+    cambioDeDia.unref?.();
+  }
+
+  // La apertura de la aplicación es un evento más; el siguiente cambio de día ya queda esperándose.
+  armarCambioDeDia();
+  pedir();
+
+  return {
+    pedir,
+
+    vigente() {
+      alDia();
+      return store.listRecomendaciones().find(r => r.estado === 'vigente' && inArea(r, deps.filter())) ?? null;
+    },
+
+    descartar(input) {
+      const r = vigenteDe(existente(fields(input, ['id'], 'input').id));
+      return guardar(r, { estado: 'descartada', cerradaEn: now() });
+    },
+
+    aplazar(input) {
+      const r = vigenteDe(existente(fields(input, ['id'], 'input').id));
+      return r.aplazadaEn ? r : guardar(r, { aplazadaEn: now() });
+    },
+
+    aceptar(recomendacionId, chatId) {
+      alDia();
+      const r = vigenteDe(existente(recomendacionId));
+      const plan = store.getPlan(r.ancla.id);
+      const tarea = plan?.elementos.find(e => e.id === r.elementoId);
+      if (!plan || !tarea) throw new StudyError('NOT_FOUND', 'La tarea de esta recomendación ya no está en el plan');
+      return { recomendacion: guardar(r, { estado: 'aceptada', cerradaEn: now(), conversacionId: chatId }), plan, tarea };
+    },
+
+    detener() {
+      detenido = true;
+      clearTimeout(agrupar);
+      clearTimeout(cambioDeDia);
+    },
+  };
+}

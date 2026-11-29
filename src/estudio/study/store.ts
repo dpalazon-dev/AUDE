@@ -11,8 +11,9 @@ import { parseDraft, type KbDraft } from '../kb/drafts.ts';
 import { parseConversation, type ConversationRecord } from '../sessions/types.ts';
 import { parseNotebook, type Notebook } from '../notebooks/types.ts';
 import { parseHechos, type HechosUnidad } from './hechos.ts';
+import { parseRecomendacion, type RecomendacionTutor } from '../recomendaciones/registro.ts';
 
-const COLLECTIONS = ['units', 'plans', 'proposals', 'tasks', 'attempts', 'exposures', 'documents', 'kbDrafts', 'conversations', 'notebooks', 'areas', 'preferences', 'hechos'] as const;
+const COLLECTIONS = ['units', 'plans', 'proposals', 'tasks', 'attempts', 'exposures', 'documents', 'kbDrafts', 'conversations', 'notebooks', 'areas', 'preferences', 'hechos', 'recomendaciones'] as const;
 type Collection = typeof COLLECTIONS[number];
 type Versioned = { id: string; revision: number };
 
@@ -67,6 +68,9 @@ export interface StudyStore {
   /** Hechos del ciclo de una unidad, por su id; null si no tiene ninguno. */
   getHechos(unitId: string): HechosUnidad | null;
   saveHechos(hechos: HechosUnidad, expectedRevision: number | null): HechosUnidad;
+  getRecomendacion(id: string): RecomendacionTutor | null;
+  listRecomendaciones(): RecomendacionTutor[];
+  saveRecomendacion(recomendacion: RecomendacionTutor, expectedRevision: number | null): RecomendacionTutor;
   getPreferences(): StudyPreferences | null;
   savePreferences(preferences: StudyPreferences, expectedRevision: number | null): StudyPreferences;
 }
@@ -184,6 +188,9 @@ export function openStudyStore(root: string): StudyStore {
     saveArea: (area, expected) => save('areas', area, expected, parseArea),
     getHechos: unitId => read('hechos', unitId, parseHechos),
     saveHechos: (hechos, expected) => save('hechos', hechos, expected, parseHechos),
+    getRecomendacion: id => read('recomendaciones', id, parseRecomendacion),
+    listRecomendaciones: () => list('recomendaciones', parseRecomendacion),
+    saveRecomendacion: (recomendacion, expected) => save('recomendaciones', recomendacion, expected, parseRecomendacion),
     getPreferences: () => read('preferences', 'estudio', parsePreferences),
     savePreferences: (preferences, expected) => save('preferences', preferences, expected, parsePreferences),
   };

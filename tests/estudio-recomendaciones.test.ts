@@ -1,0 +1,321 @@
+/**
+ * Recomendaciones del tutor, «Planificar una tarea» (ticket 15 de agente-proactivo): el registro de dominio, su ciclo de
+ * vida y la evaluación por eventos, con Estudio construido y sus operaciones llamadas por nombre, el almacén real en una
+ * carpeta temporal y solo el reloj y la inferencia simulados.
+ */
+import assert from 'node:assert/strict';
+import { test, type TestContext } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { crearEstudio } from '../src/estudio/estudio.ts';
+import { openStudyStore } from '../src/estudio/study/store.ts';
+
+interface Chat { id: string; title: string; updatedAt: string; messages: number }
+interface Recomendacion {
+  id: string; tipo: string; ancla: { tipo: string; id: string }; elementoId: string | null; areaId: string | null;
+  motivo: { visto: string; recomendado: string }; estado: string; creadaEn: string; cerradaEn: string | null;
+  aplazadaEn: string | null; caducidad: string | null; conversacionId: string | null;
+}
+interface Contexto { content: string; details: { tipo: string; titulo: string; lineas: string[]; unidadId: string | null } }
+interface Plan { id: string; revision: number }
+
+const HORA = 3_600_000;
+const DIA = 24 * HORA;
+const AHORA = Date.parse('2026-11-30T09:00:00.000Z');
+
+async function fixture(t: TestContext) {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: AHORA });
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-recomendaciones-'));
+  const chats = new Map<string, Chat>();
+  const avisos: string[] = [];
+  let modelo = 0;
+  const dataDirectory = path.join(root, 'data');
+  const estudio = crearEstudio({
+    dataDirectory, signal: new AbortController().signal, avisar: (topic: string) => { avisos.push(topic); },
+    learning: {
+      getSession: (id: string) => {
+        const c = chats.get(id);
+        return c ? { id: c.id, title: c.title, createdAt: c.updatedAt, updatedAt: c.updatedAt, messages: [] } : null;
+      },
+      listSessions: () => [...chats.values()].map(c => ({ id: c.id, title: c.title, createdAt: c.updatedAt, updatedAt: c.updatedAt, kind: 'teach', messageCount: c.messages, busy: false })),
+    },
+    inference: { async catalog() { modelo++; return { slots: {} }; }, async complete() { modelo++; throw new Error('sin modelo en estas pruebas'); } },
+  } as unknown as Parameters<typeof crearEstudio>[0]);
+  const store = openStudyStore(path.join(dataDirectory, 'study'));
+  t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
+  const call = async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
+  const vigente = () => call<Recomendacion | null>('recomendacion');
+  const avanzar = (ms: number) => t.mock.timers.tick(ms);
+  /** Lo que hace el núcleo al abrir «Hablarlo»: crea la conversación con su mensaje de contexto y pide el contexto. */
+  const hablarlo = async (chatId: string, recomendacionId: string) => {
+    const contexto = await call<Contexto>('contexto-conversacion', { chatId, tipo: 'recomendacion', recomendacionId });
+    chats.set(chatId, { id: chatId, title: contexto.details.titulo, updatedAt: new Date().toISOString(), messages: 1 });
+    return contexto;
+  };
+  const registro = () => store.listRecomendaciones();
+  return { call, store, vigente, avanzar, hablarlo, registro, avisos, chats, estudio, usosDelModelo: () => modelo };
+}
+type F = Awaited<ReturnType<typeof fixture>>;
+
+/** Un plan activo con los elementos dados, en ese orden: `tema:Vectores`, `tarea:Resolver la hoja 1`… */
+async function plan(f: F, goal: string, elementos: string[]): Promise<Plan & { ids: Record<string, string> }> {
+  const creado = await f.call<Plan>('crear-plan', { goal });
+  const hecho = await f.call<{ id: string; revision: number; elementos: { id: string; titulo: string }[] }>('cambiar-plan', {
+    id: creado.id, expectedRevision: creado.revision,
+    ops: elementos.map(e => ({ op: 'add', tipo: e.slice(0, e.indexOf(':')), titulo: e.slice(e.indexOf(':') + 1) })),
+  });
+  return { id: hecho.id, revision: hecho.revision, ids: Object.fromEntries(hecho.elementos.map(e => [e.titulo, e.id])) };
+}
+
+const marcarHecho = (f: F, p: Plan, elementoId: string) =>
+  f.call<Plan>('cambiar-plan', { id: p.id, expectedRevision: p.revision, ops: [{ op: 'edit', elementoId, hecho: true }] });
+
+test('la primera tarea pendiente del plan activo recibe una recomendación vigente, anclada al plan, con su evidencia y sin usar ningún modelo', async t => {
+  const f = await fixture(t);
+  const p = await plan(f, 'Dominar álgebra lineal', ['tema:Vectores', 'tarea:Resolver la hoja 1', 'tarea:Leer el capítulo 2']);
+  const r = (await f.vigente())!;
+  assert.equal(r.tipo, 'planificar-tarea');
+  assert.deepEqual(r.ancla, { tipo: 'plan', id: p.id });
+  assert.equal(r.elementoId, p.ids['Resolver la hoja 1']);
+  assert.equal(r.estado, 'vigente');
+  assert.equal(r.creadaEn, new Date(AHORA).toISOString());
+  assert.equal(r.cerradaEn, null);
+  assert.equal(r.aplazadaEn, null);
+  assert.match(r.motivo.visto, /«Resolver la hoja 1».*«Dominar álgebra lineal»/);
+  assert.match(r.motivo.visto, /cuatro semanas/);
+  assert.equal(f.usosDelModelo(), 0);
+  // El registro es de dominio: queda en el almacén, no solo en lo que se lee.
+  assert.deepEqual(f.registro().map(x => x.id), [r.id]);
+});
+
+test('el motivo dice cómo abordar la tarea: nunca «ponte con X» ni repite el paso propuesto', async t => {
+  const f = await fixture(t);
+  // Un paso propuesto en el mismo espacio: una unidad propuesta que David aún no ha decidido.
+  await f.call('crear-unidad', { title: 'Producto escalar' });
+  const inicio = await f.call<{ paso: { accion: string; motivo: string; titulo: string } | null }>('inicio');
+  assert.ok(inicio.paso, 'hay un paso propuesto que la recomendación no debe repetir');
+  await plan(f, 'Dominar álgebra lineal', ['tarea:Resolver la hoja 1']);
+  const { motivo } = (await f.vigente())!;
+  for (const frase of [motivo.visto, motivo.recomendado]) {
+    assert.doesNotMatch(frase, /ponte con|empieza por|ahora toca|te toca|toca hacer/i);
+    assert.ok(!frase.includes(inicio.paso!.accion) && !frase.includes(inicio.paso!.motivo), 'no repite el paso propuesto');
+  }
+  assert.match(motivo.recomendado, /^Te recomiendo/);
+});
+
+test('sin plan activo, sin tareas pendientes o con el plan propuesto o archivado no hay recomendación', async t => {
+  const f = await fixture(t);
+  assert.equal(await f.vigente(), null, 'sin planes');
+  await plan(f, 'Solo temas', ['tema:Vectores', 'hito:Examen']);
+  assert.equal(await f.vigente(), null, 'sin tareas');
+  // Un plan que el tutor propuso y David aún no aceptó.
+  const ahora = new Date().toISOString();
+  f.store.savePlan({
+    id: 'plan-propuesto', revision: 1, createdAt: ahora, updatedAt: ahora, goal: 'Lo propone el tutor', estado: 'propuesto',
+    elementos: [{ id: 'e1', tipo: 'tarea', titulo: 'Tarea del tutor', hecho: false }], origen: 'tutor', areaId: null,
+  }, null);
+  await f.call('crear-espacio', { name: 'Otro' }); // cualquier escritura: un evento
+  assert.equal(await f.vigente(), null, 'un plan que David aún no aceptó no recomienda');
+  const conTarea = await plan(f, 'Con tarea', ['tarea:Hoja 1']);
+  assert.ok(await f.vigente());
+  await f.call('editar-plan', { id: conTarea.id, expectedRevision: conTarea.revision, estado: 'archivado' });
+  assert.equal(await f.vigente(), null, 'un plan archivado no recomienda');
+});
+
+test('hay como mucho una vigente: la candidata de otro plan espera sin mostrarse hasta que la vigente se cierra', async t => {
+  const f = await fixture(t);
+  const a = await plan(f, 'Plan A', ['tarea:Tarea de A']);
+  const b = await plan(f, 'Plan B', ['tarea:Tarea de B']);
+  const primera = (await f.vigente())!;
+  assert.equal(primera.ancla.id, b.id, 'el plan editado más recientemente va primero');
+  await f.call('cambiar-plan', { id: a.id, expectedRevision: a.revision, ops: [{ op: 'add', tipo: 'tarea', titulo: 'Otra de A' }] });
+  assert.equal((await f.vigente())!.id, primera.id);
+  assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
+  assert.equal(f.registro().length, 1, 'la candidata que espera no se guarda: no hay cola');
+  await f.call('descartar-recomendacion', { id: primera.id });
+  const siguiente = (await f.vigente())!;
+  assert.equal(siguiente.ancla.id, a.id);
+  assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
+});
+
+test('descartar cierra la recomendación y calla ese tipo sobre ese plan hasta que el plan se edite', async t => {
+  const f = await fixture(t);
+  const p = await plan(f, 'Dominar álgebra lineal', ['tarea:Resolver la hoja 1', 'tarea:Leer el capítulo 2']);
+  const r = (await f.vigente())!;
+  t.mock.timers.tick(HORA);
+  const cerrada = await f.call<Recomendacion>('descartar-recomendacion', { id: r.id });
+  assert.equal(cerrada.estado, 'descartada');
+  assert.equal(cerrada.cerradaEn, new Date(AHORA + HORA).toISOString());
+  assert.equal(await f.vigente(), null);
+  // Otros eventos no la devuelven: la evidencia no cambió.
+  await f.call('crear-espacio', { name: 'Física' });
+  await f.call('activar-espacio', { areaId: null });
+  f.avanzar(2 * DIA);
+  assert.equal(await f.vigente(), null);
+  // Editar el plan es evidencia nueva: vuelve a ser candidato (la primera tarea sigue pendiente).
+  await f.call('cambiar-plan', { id: p.id, expectedRevision: p.revision, ops: [{ op: 'add', tipo: 'tarea', titulo: 'Entregar la hoja' }] });
+  const nueva = (await f.vigente())!;
+  assert.notEqual(nueva.id, r.id);
+  assert.equal(nueva.ancla.id, p.id);
+  assert.equal(f.registro().find(x => x.id === r.id)!.estado, 'descartada', 'lo descartado se recuerda');
+});
+
+test('una recomendación que ya no es vigente no admite descartarse, aplazarse ni abrirse', async t => {
+  const f = await fixture(t);
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  const r = (await f.vigente())!;
+  await f.call('descartar-recomendacion', { id: r.id });
+  for (const op of ['descartar-recomendacion', 'aplazar-recomendacion']) {
+    await assert.rejects(() => f.call(op, { id: r.id }), /ya no está vigente/);
+  }
+  await assert.rejects(() => f.hablarlo('chat-1', r.id), /ya no está vigente/);
+  await assert.rejects(() => f.call('descartar-recomendacion', { id: 'no-existe' }), /no existe/);
+  assert.equal(f.chats.size, 0);
+});
+
+test('«Más tarde» sigue vigente y anota la primera vez que se dejó para luego', async t => {
+  const f = await fixture(t);
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  const r = (await f.vigente())!;
+  f.avanzar(HORA);
+  const aplazada = await f.call<Recomendacion>('aplazar-recomendacion', { id: r.id });
+  assert.equal(aplazada.estado, 'vigente');
+  assert.equal(aplazada.aplazadaEn, new Date(AHORA + HORA).toISOString());
+  f.avanzar(HORA);
+  assert.equal((await f.call<Recomendacion>('aplazar-recomendacion', { id: r.id })).aplazadaEn, aplazada.aplazadaEn);
+  const leida = (await f.vigente())!;
+  assert.equal(leida.id, r.id);
+  assert.equal(leida.aplazadaEn, aplazada.aplazadaEn);
+});
+
+test('caduca en silencio cuando su disparador deja de cumplirse, y la siguiente tarea toma su sitio', async t => {
+  const f = await fixture(t);
+  const p = await plan(f, 'Plan', ['tarea:Hoja 1', 'tarea:Hoja 2']);
+  const r = (await f.vigente())!;
+  f.avanzar(HORA);
+  const p2 = await marcarHecho(f, p, p.ids['Hoja 1']!);
+  const siguiente = (await f.vigente())!;
+  assert.equal(siguiente.elementoId, p.ids['Hoja 2']);
+  const caducada = f.registro().find(x => x.id === r.id)!;
+  assert.deepEqual([caducada.estado, caducada.caducidad, caducada.cerradaEn], ['caducada', 'disparador', new Date(AHORA + HORA).toISOString()]);
+  await marcarHecho(f, p2, p.ids['Hoja 2']!);
+  assert.equal(await f.vigente(), null);
+  assert.equal(f.registro().find(x => x.id === siguiente.id)!.estado, 'caducada');
+  // Marcarla otra vez como pendiente cambia la situación: ya no hay nada que silenciar y vuelve a ser candidata.
+  assert.equal(f.registro().filter(x => x.estado === 'descartada').length, 0, 'caducar no es descartar');
+});
+
+test('caduca a los siete días con el cambio de día como único evento, sin volver a nacer hasta que el plan cambie', async t => {
+  const f = await fixture(t);
+  const p = await plan(f, 'Plan', ['tarea:Hoja 1']);
+  const r = (await f.vigente())!;
+  const antes = f.avisos.length;
+  f.avanzar(6 * DIA);
+  assert.equal(f.registro()[0]!.estado, 'vigente', 'a los seis días sigue vigente');
+  f.avanzar(2 * DIA);
+  const caducada = f.registro().find(x => x.id === r.id)!;
+  assert.deepEqual([caducada.estado, caducada.caducidad], ['caducada', 'tiempo']);
+  assert.ok(f.avisos.length > antes, 'avisa a las pantallas sin que nadie la lea');
+  assert.equal(f.registro().length, 1, 'una ignorada no se repone mientras nada cambie');
+  assert.equal(await f.vigente(), null);
+  f.avanzar(1000);
+  await f.call('cambiar-plan', { id: p.id, expectedRevision: p.revision, ops: [{ op: 'add', tipo: 'tarea', titulo: 'Hoja 2' }] });
+  assert.ok(await f.vigente());
+});
+
+test('«Hablarlo» abre una conversación con el contexto de la recomendación y la marca aceptada', async t => {
+  const f = await fixture(t);
+  const area = await f.call<{ id: string }>('crear-espacio', { name: 'Matemáticas' });
+  await f.call('activar-espacio', { areaId: area.id });
+  await plan(f, 'Dominar álgebra lineal', ['tema:Vectores', 'tarea:Resolver la hoja 1', 'tarea:Leer el capítulo 2']);
+  const r = (await f.vigente())!;
+  f.avanzar(HORA);
+  const contexto = await f.hablarlo('chat-hablarlo', r.id);
+  assert.match(contexto.content, /^\[Study context\] — the learner opened this conversation from a tutor recommendation about how to approach a task of his plan «Dominar álgebra lineal»/);
+  assert.match(contexto.content, /Task: Resolver la hoja 1\nWhat the tutor saw: «Resolver la hoja 1»/);
+  assert.match(contexto.content, /- tarea: Leer el capítulo 2/);
+  assert.deepEqual([contexto.details.tipo, contexto.details.titulo, contexto.details.unidadId], ['recomendacion', 'Planificar «Resolver la hoja 1»', null]);
+  assert.deepEqual(contexto.details.lineas, [r.motivo.visto, r.motivo.recomendado]);
+  const aceptada = f.registro().find(x => x.id === r.id)!;
+  assert.deepEqual([aceptada.estado, aceptada.conversacionId, aceptada.cerradaEn], ['aceptada', 'chat-hablarlo', new Date(AHORA + HORA).toISOString()]);
+  // La conversación queda en el espacio del plan, y ya hay conversación sobre la tarea: no se repite, pero la siguiente tarea no la tiene.
+  assert.equal(f.store.getConversation('chat-hablarlo')!.areaId, area.id);
+  assert.equal(f.store.getConversation('chat-hablarlo')!.unitId, null);
+  assert.equal(await f.vigente(), null, 'la tarea sigue siendo la primera, pero ya se habló de ella');
+});
+
+test('tras cuatro semanas sin tocar la conversación, la tarea vuelve a ser candidata', async t => {
+  const f = await fixture(t);
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  const r = (await f.vigente())!;
+  await f.hablarlo('chat-viejo', r.id);
+  f.avanzar(27 * DIA);
+  assert.equal(await f.vigente(), null, 'a los 27 días aún cuenta');
+  f.avanzar(2 * DIA);
+  const nueva = (await f.vigente())!;
+  assert.notEqual(nueva.id, r.id);
+  assert.equal(nueva.elementoId, r.elementoId);
+  // Hablar de nuevo de la tarea la mantiene callada: cuenta la última actividad de la conversación.
+  await f.hablarlo('chat-reciente', nueva.id);
+  f.avanzar(10 * DIA);
+  assert.equal(await f.vigente(), null);
+});
+
+test('borrar la conversación de la tarea la devuelve a ser candidata', async t => {
+  const f = await fixture(t);
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  const r = (await f.vigente())!;
+  await f.hablarlo('chat-borrada', r.id);
+  assert.equal(await f.vigente(), null);
+  f.chats.delete('chat-borrada');
+  f.estudio.alCambiarChats();
+  assert.ok(await f.vigente());
+});
+
+test('solo mira el espacio activo: al cambiar de espacio la recomendación de otro caduca y se lee la del activo', async t => {
+  const f = await fixture(t);
+  const a = await f.call<{ id: string }>('crear-espacio', { name: 'A' });
+  const b = await f.call<{ id: string }>('crear-espacio', { name: 'B' });
+  await f.call('activar-espacio', { areaId: a.id });
+  await plan(f, 'Plan de A', ['tarea:Tarea de A']);
+  const deA = (await f.vigente())!;
+  assert.equal(deA.areaId, a.id);
+  await f.call('activar-espacio', { areaId: b.id });
+  assert.equal(await f.vigente(), null);
+  assert.equal(f.registro().find(x => x.id === deA.id)!.estado, 'caducada');
+  await plan(f, 'Plan de B', ['tarea:Tarea de B']);
+  assert.equal((await f.vigente())!.areaId, b.id);
+});
+
+test('se evalúa por eventos y agrupadas: varias escrituras seguidas, una sola evaluación, que avisa sin esperar a una lectura', async t => {
+  const f = await fixture(t);
+  f.avanzar(1000);
+  const p = await plan(f, 'Plan', ['tarea:Hoja 1']);
+  await f.call('editar-plan', { id: p.id, expectedRevision: p.revision, goal: 'Plan con otro nombre' });
+  assert.equal(f.registro().length, 0, 'aún no se ha evaluado: las escrituras seguidas esperan');
+  const antes = f.avisos.length;
+  f.avanzar(1000);
+  assert.equal(f.registro().length, 1, 'tras la espera se evalúa sin que nadie lea');
+  assert.equal(f.avisos.length, antes + 1, 'y avisa una sola vez de que nació');
+  assert.match(f.registro()[0]!.motivo.visto, /«Plan con otro nombre»/, 'con el estado de después de todas las escrituras');
+  f.avanzar(1000);
+  assert.equal(f.avisos.length, antes + 1, 'sin eventos no se vuelve a evaluar ni a avisar');
+});
+
+test('un turno asentado es un evento: la conversación que vuelve a tener actividad le quita la recomendación a su tarea', async t => {
+  const f = await fixture(t);
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  const primera = (await f.vigente())!;
+  await f.hablarlo('chat-tarea', primera.id);
+  f.avanzar(29 * DIA);
+  const nueva = (await f.vigente())!;
+  assert.notEqual(nueva.id, primera.id, 'pasadas las cuatro semanas, la tarea vuelve a ser candidata');
+  // David retoma la conversación y el núcleo anuncia el fin del turno.
+  f.chats.get('chat-tarea')!.updatedAt = new Date().toISOString();
+  f.estudio.alTerminarTurno('chat-tarea');
+  f.avanzar(1000);
+  const caducada = f.registro().find(x => x.id === nueva.id)!;
+  assert.deepEqual([caducada.estado, caducada.caducidad], ['caducada', 'disparador']);
+  assert.equal(await f.vigente(), null);
+});

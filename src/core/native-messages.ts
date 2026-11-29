@@ -347,7 +347,7 @@ export function newGraphContextMessage(picks: readonly GraphContextPick[], chain
  *  what the conversation was opened about — a unit, a passage or an
  *  attempt — with its title and the lines its card shows. */
 export interface StudyContextDetails {
-	tipo: "unidad" | "pasaje" | "intento";
+	tipo: "unidad" | "pasaje" | "intento" | "recomendacion";
 	titulo: string;
 	lineas: string[];
 	unidadId: string | null;

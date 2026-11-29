@@ -12,7 +12,7 @@ import type { StudyContextDetails } from "@/src/core";
  * Estudio compuso para David. El modelo lee el texto del propio mensaje.
  */
 
-const ETIQUETA: Record<StudyContextDetails["tipo"], string> = { unidad: "Unidad", pasaje: "Pasaje", intento: "Intento" };
+const ETIQUETA: Record<StudyContextDetails["tipo"], string> = { unidad: "Unidad", pasaje: "Pasaje", intento: "Intento", recomendacion: "Recomendación" };
 
 export function StudyContextCard({ data }: { data: StudyContextDetails }) {
 	const [open, setOpen] = useState(false);
