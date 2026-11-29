@@ -216,7 +216,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'cuadernos': () => { assertActive(); const f = filter(); return notebooks.list().filter(n => inArea(n, f)); },
     'crear-cuaderno': write(notebooks.create),
     // Saving is frequent while David writes: it refreshes search, but does not make every open view re-read the state.
-    'guardar-cuaderno': input => { assertActive(); const nb = notebooks.save(input); invalidateSearch(); return nb; },
+    'guardar-cuaderno': input => { assertActive(); const nb = notebooks.save(input); invalidateSearch(); recomendaciones.pedir(); return nb; },
     // Margin (ticket 12b): the tutor comments on a fragment on request; the comment lives in the notebook, never in the page.
     'comentar-cuaderno': writeAsync(margen.comentar),
     'descartar-comentario': write(margen.descartar),

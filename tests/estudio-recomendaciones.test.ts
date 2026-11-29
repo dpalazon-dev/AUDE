@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { crearEstudio } from '../src/estudio/estudio.ts';
+import { answerHash } from '../src/estudio/practice/schema.ts';
 import { openStudyStore } from '../src/estudio/study/store.ts';
 
 interface Chat { id: string; title: string; updatedAt: string; messages: number }
@@ -28,6 +29,7 @@ async function fixture(t: TestContext) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: AHORA });
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-recomendaciones-'));
   const chats = new Map<string, Chat>();
+  const ocupados = new Set<string>();
   const avisos: string[] = [];
   let modelo = 0;
   const dataDirectory = path.join(root, 'data');
@@ -38,7 +40,7 @@ async function fixture(t: TestContext) {
         const c = chats.get(id);
         return c ? { id: c.id, title: c.title, createdAt: c.updatedAt, updatedAt: c.updatedAt, messages: [] } : null;
       },
-      listSessions: () => [...chats.values()].map(c => ({ id: c.id, title: c.title, createdAt: c.updatedAt, updatedAt: c.updatedAt, kind: 'teach', messageCount: c.messages, busy: false })),
+      listSessions: () => [...chats.values()].map(c => ({ id: c.id, title: c.title, createdAt: c.updatedAt, updatedAt: c.updatedAt, kind: 'teach', messageCount: c.messages, busy: ocupados.has(c.id) })),
     },
     inference: { async catalog() { modelo++; return { slots: {} }; }, async complete() { modelo++; throw new Error('sin modelo en estas pruebas'); } },
   } as unknown as Parameters<typeof crearEstudio>[0]);
@@ -54,7 +56,8 @@ async function fixture(t: TestContext) {
     return contexto;
   };
   const registro = () => store.listRecomendaciones();
-  return { call, store, vigente, avanzar, hablarlo, registro, avisos, chats, estudio, usosDelModelo: () => modelo };
+  const ocupar = (id: string, ocupado: boolean) => { if (ocupado) ocupados.add(id); else ocupados.delete(id); };
+  return { ocupar, call, store, vigente, avanzar, hablarlo, registro, avisos, chats, estudio, usosDelModelo: () => modelo };
 }
 type F = Awaited<ReturnType<typeof fixture>>;
 
@@ -137,6 +140,7 @@ test('hay como mucho una vigente: la candidata de otro plan espera sin mostrarse
   assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
   assert.equal(f.registro().length, 1, 'la candidata que espera no se guarda: no hay cola');
   await f.call('descartar-recomendacion', { id: primera.id });
+  f.avanzar(HORA);
   const siguiente = (await f.vigente())!;
   assert.equal(siguiente.ancla.id, a.id);
   assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
@@ -198,6 +202,8 @@ test('caduca en silencio cuando su disparador deja de cumplirse, y la siguiente 
   const r = (await f.vigente())!;
   f.avanzar(HORA);
   const p2 = await marcarHecho(f, p, p.ids['Hoja 1']!);
+  assert.equal(await f.vigente(), null, 'la siguiente espera la hora de separación');
+  f.avanzar(HORA);
   const siguiente = (await f.vigente())!;
   assert.equal(siguiente.elementoId, p.ids['Hoja 2']);
   const caducada = f.registro().find(x => x.id === r.id)!;
@@ -224,6 +230,9 @@ test('caduca a los siete días con el cambio de día como único evento, sin vol
   assert.equal(await f.vigente(), null);
   f.avanzar(1000);
   await f.call('cambiar-plan', { id: p.id, expectedRevision: p.revision, ops: [{ op: 'add', tipo: 'tarea', titulo: 'Hoja 2' }] });
+  assert.equal(await f.vigente(), null, 'con el plan editado vuelve a ser candidata, pero respeta la hora desde el cierre');
+  f.avanzar(HORA);
+  f.avanzar(300);
   assert.ok(await f.vigente());
 });
 
@@ -273,6 +282,7 @@ test('borrar la conversación de la tarea la devuelve a ser candidata', async t 
   assert.equal(await f.vigente(), null);
   f.chats.delete('chat-borrada');
   f.estudio.alCambiarChats();
+  f.avanzar(HORA);
   assert.ok(await f.vigente());
 });
 
@@ -322,4 +332,120 @@ test('un turno asentado es un evento: la conversación que vuelve a tener activi
   const caducada = f.registro().find(x => x.id === nueva.id)!;
   assert.deepEqual([caducada.estado, caducada.caducidad], ['caducada', 'disparador']);
   assert.equal(await f.vigente(), null);
+});
+
+test('como mucho tres nuevas por día local: la cuarta espera al día siguiente aunque pase la hora de separación', async t => {
+  const f = await fixture(t);
+  for (const n of ['A', 'B', 'C', 'D']) { f.avanzar(100); await plan(f, `Plan ${n}`, [`tarea:Tarea ${n}`]); }
+  assert.ok(await f.vigente());
+  for (let i = 0; i < 2; i++) {
+    f.avanzar(HORA);
+    await f.call('descartar-recomendacion', { id: (await f.vigente())!.id });
+    f.avanzar(HORA);
+    assert.ok(await f.vigente(), `la ${i + 2}ª aparece`);
+  }
+  await f.call('descartar-recomendacion', { id: (await f.vigente())!.id });
+  f.avanzar(3 * HORA);
+  assert.equal(await f.vigente(), null, 'la cuarta, el mismo día, calla');
+  assert.equal(f.registro().length, 3);
+  // El cambio de día local (en Madrid son las 10:00 del 30; la medianoche, en 14 h) es el único evento: la cuarta aparece sin que nadie la pida.
+  f.avanzar(14 * HORA);
+  f.avanzar(300); // el reloj simulado ejecuta el aviso al final del salto: el agrupado de 250 ms pide un paso más
+  assert.equal(f.registro().length, 4);
+  assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
+});
+
+test('al menos una hora entre el cierre de una y la vigencia de la siguiente, sin que nadie la pida al pasar la hora', async t => {
+  const f = await fixture(t);
+  await plan(f, 'Plan A', ['tarea:Tarea de A']);
+  f.avanzar(100);
+  await plan(f, 'Plan B', ['tarea:Tarea de B']);
+  const primera = (await f.vigente())!;
+  f.avanzar(HORA);
+  await f.call('descartar-recomendacion', { id: primera.id });
+  f.avanzar(HORA - 2000);
+  assert.equal(await f.vigente(), null, 'a falta de dos segundos sigue callada');
+  assert.equal(f.registro().length, 1);
+  const antes = f.avisos.length;
+  f.avanzar(3000);
+  f.avanzar(300);
+  assert.equal(f.registro().length, 2, 'al cumplirse la hora aparece por sí sola');
+  assert.ok(f.avisos.length > antes);
+  assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
+});
+
+test('el cierre por cambio de espacio no impone la hora de separación', async t => {
+  const f = await fixture(t);
+  const a = await f.call<{ id: string }>('crear-espacio', { name: 'A' });
+  const b = await f.call<{ id: string }>('crear-espacio', { name: 'B' });
+  await f.call('activar-espacio', { areaId: a.id });
+  await plan(f, 'Plan de A', ['tarea:Tarea de A']);
+  f.avanzar(100);
+  assert.ok(await f.vigente());
+  await f.call('activar-espacio', { areaId: b.id });
+  assert.equal(await f.vigente(), null);
+  await plan(f, 'Plan de B', ['tarea:Tarea de B']);
+  f.avanzar(100);
+  assert.equal((await f.vigente())!.areaId, b.id, 'aparece enseguida, sin esperar una hora');
+});
+
+test('descartar sigue callando pase lo que pase con el tiempo mientras no cambie la evidencia', async t => {
+  const f = await fixture(t);
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  const r = (await f.vigente())!;
+  f.avanzar(HORA);
+  await f.call('descartar-recomendacion', { id: r.id });
+  f.avanzar(3 * DIA);
+  assert.equal(await f.vigente(), null);
+  assert.equal(f.registro().length, 1);
+});
+
+test('no se hace vigente con un intento abierto: la candidata aparece al cerrarlo', async t => {
+  const f = await fixture(t);
+  const unidad = await f.call<{ id: string }>('crear-unidad', { title: 'Producto escalar' });
+  const ahora = new Date().toISOString();
+  f.store.saveTask({ id: 't-1', revision: 1, unitId: unidad.id, kind: 'libre', prompt: 'Explica', cues: ['1', '2', '3', '4', '5'], reference: 'r', rubric: ['r'], createdAt: ahora, model: { provider: 'p', id: 'm' } }, null);
+  const base = {
+    id: 'i-1', unitId: unidad.id, taskId: 't-1', taskKind: 'libre', openedAt: ahora, confidence: 50, cueLevel: 0, cueLevelAtFreeze: 0,
+    answer: 'a', answerHash: answerHash('a'), frozenAt: ahora, contextLabel: 'libre', judgments: [],
+  } as const;
+  const abierto = f.store.saveAttempt({ ...base, revision: 1, status: 'frozen', grades: [] } as never, null);
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  f.avanzar(1000);
+  assert.equal(await f.vigente(), null, 'con el intento abierto calla');
+  f.avanzar(HORA);
+  assert.equal(await f.vigente(), null, 'por más que pase el tiempo');
+  assert.equal(f.registro().length, 0);
+  f.store.saveAttempt({ ...base, revision: 2, status: 'graded', grades: [{ fidelity: 3, use: null, failureType: null, gradedAt: new Date().toISOString(), correction: false }] } as never, abierto.revision);
+  await f.call('crear-unidad', { title: 'Otra' }); // el cierre del intento llega como una escritura del dominio
+  f.avanzar(1000);
+  assert.ok(await f.vigente(), 'al cerrarse el intento, aparece');
+});
+
+test('no se hace vigente con un turno en curso: la candidata aparece cuando el turno termina', async t => {
+  const f = await fixture(t);
+  f.chats.set('chat-ocupado', { id: 'chat-ocupado', title: 'Hablando', updatedAt: new Date().toISOString(), messages: 2 });
+  f.ocupar('chat-ocupado', true);
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  f.avanzar(1000);
+  assert.equal(await f.vigente(), null, 'con el turno en curso calla');
+  f.avanzar(HORA);
+  assert.equal(await f.vigente(), null);
+  f.ocupar('chat-ocupado', false);
+  f.estudio.alTerminarTurno('chat-ocupado');
+  f.avanzar(1000);
+  assert.ok(await f.vigente(), 'al terminar el turno aparece');
+});
+
+test('no se hace vigente en los ocho segundos siguientes a la última edición de un cuaderno', async t => {
+  const f = await fixture(t);
+  const cuaderno = await f.call<{ id: string; revision: number }>('crear-cuaderno', { title: 'Apuntes', kind: 'libre' });
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  f.avanzar(1000);
+  await f.call('guardar-cuaderno', { id: cuaderno.id, expectedRevision: cuaderno.revision, title: 'Apuntes', kind: 'libre', blocks: [] });
+  f.avanzar(5000);
+  assert.equal(await f.vigente(), null, 'a los cinco segundos de editar calla');
+  assert.equal(f.registro().length, 0);
+  f.avanzar(4000);
+  assert.ok(await f.vigente(), 'pasados los ocho segundos aparece sin más eventos');
 });
