@@ -518,3 +518,27 @@ test('con el interruptor apagado desde el principio no nace ninguna, ni al abrir
   assert.equal(await f.vigente(), null);
   assert.equal(f.registro().length, 0);
 });
+
+test('la superficie de la recomendación es su proyección: vigente con sus funciones sin turno y, cerrada, solo el contenido', async t => {
+  const f = await fixture(t);
+  const p = await plan(f, 'Dominar álgebra lineal', ['tarea:Resolver la hoja 1']);
+  const r = (await f.vigente())!;
+  const leer = async () => (await f.call<{ surface: { createSurface: { surfaceId: string; dataModel?: unknown; components: Record<string, unknown>[] } } } | null>('superficie', { componente: 'RecomendacionDelTutor', id: r.id }))!.surface.createSurface;
+  const llamadaDe = (accion: unknown) => (accion as { functionCall: { '@call': string; args: Record<string, unknown> } }).functionCall;
+
+  const vigente = await leer();
+  assert.equal(vigente.surfaceId, `RecomendacionDelTutor:${r.id}`);
+  const raiz = vigente.components[0]!;
+  assert.deepEqual([raiz.estado, raiz.ancla, raiz.titulo, raiz.visto, raiz.recomendado], ['vigente', p.id, 'Resolver la hoja 1', r.motivo.visto, r.motivo.recomendado]);
+  assert.deepEqual(vigente.dataModel, { ocupado: false, error: '' });
+  assert.deepEqual(llamadaDe(raiz.hablar), { '@call': 'hablarRecomendacion', args: { id: r.id, titulo: 'Resolver la hoja 1' } });
+  assert.deepEqual(llamadaDe(raiz.masTarde), { '@call': 'aplazarRecomendacion', args: { id: r.id } });
+  assert.deepEqual(llamadaDe(raiz.descartar), { '@call': 'descartarRecomendacion', args: { id: r.id } });
+
+  await f.call('descartar-recomendacion', { id: r.id });
+  const cerrada = await leer();
+  const resuelta = cerrada.components[0]!;
+  assert.equal(resuelta.estado, 'descartada');
+  assert.deepEqual([resuelta.hablar, resuelta.masTarde, resuelta.descartar, cerrada.dataModel], [undefined, undefined, undefined, undefined]);
+  assert.equal(await f.call('superficie', { componente: 'RecomendacionDelTutor', id: 'no-existe' }), null);
+});

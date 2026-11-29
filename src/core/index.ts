@@ -39,6 +39,7 @@ export * from "./a2ui/propuesta-de-capacidad.ts";
 export * from "./a2ui/cierre-de-bloque.ts";
 export * from "./a2ui/borrador-de-conocimiento.ts";
 export * from "./a2ui/oferta-del-margen.ts";
+export * from "./a2ui/recomendacion-del-tutor.ts";
 export * from "./a2ui/dibujo-del-tutor.ts";
 export * from "./a2ui/propietarios.ts";
 export { MAX_TEXTO_PREGUNTA } from "./a2ui/pregunta.ts";

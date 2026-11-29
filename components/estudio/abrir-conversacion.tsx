@@ -16,7 +16,8 @@ import { stashOpeningPrompt } from "@/components/opening-prompt";
 export type ContextoEstudio =
 	| { tipo: "unidad"; unitId: string }
 	| { tipo: "pasaje"; documentId: string; page: number; quote: string; unitId?: string }
-	| { tipo: "intento"; attemptId: string };
+	| { tipo: "intento"; attemptId: string }
+	| { tipo: "recomendacion"; recomendacionId: string };
 
 /** Crea la conversación con su contexto; devuelve su id o lanza con el motivo. */
 export async function crearConversacion(titulo: string, contexto: ContextoEstudio): Promise<string> {

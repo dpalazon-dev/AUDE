@@ -117,6 +117,25 @@ export const DibujoDelTutorApi = {
 	}),
 };
 
+/** La Recomendación del tutor vigente (spec «Recomendaciones del tutor»): el spotlight sobre la evidencia de la página de su ancla.
+ *  El ancla es el objeto de la recomendación (el plan); su página marca la evidencia con `data-evidencia-del-tutor="<ancla>"`. */
+export const RecomendacionDelTutorApi = {
+	name: "RecomendacionDelTutor",
+	schema: z.object({
+		estado: z.enum(["vigente", "aceptada", "descartada", "caducada"]),
+		ancla: z.string(),
+		/** De qué habla (la tarea): el título de la conversación que abre «Hablarlo». */
+		titulo: z.string(),
+		/** Lo visto, con la evidencia entre «», y lo recomendado. */
+		visto: z.string(),
+		recomendado: z.string(),
+		...INTERACCION,
+		hablar: CommonSchemas.Action.optional(),
+		masTarde: CommonSchemas.Action.optional(),
+		descartar: CommonSchemas.Action.optional(),
+	}),
+};
+
 /** Solo resuelto: la constancia de un cierre de bloque con su Δ y sus dudas. */
 export const CierreDeBloqueApi = {
 	name: "CierreDeBloque",
@@ -260,4 +279,31 @@ export const QuitarDibujoFn = {
 	requiresUserActivation: true,
 	schema: z.object({ cuadernoId: z.string(), comentarioId: z.string(), dibujoId: z.string() }),
 	description: "Quita un dibujo del tutor del margen; el comentario, su hilo y la página no se tocan. No abre turno.",
+};
+
+export const HablarRecomendacionFn = {
+	name: "hablarRecomendacion",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string(), titulo: z.string() }),
+	description: "Abre una conversación nueva con el contexto de la recomendación del tutor y la lleva a ella, sin abrir turno.",
+};
+
+export const AplazarRecomendacionFn = {
+	name: "aplazarRecomendacion",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string() }),
+	description: "Deja la recomendación del tutor para más tarde: sigue vigente, sin abrir turno.",
+};
+
+export const DescartarRecomendacionFn = {
+	name: "descartarRecomendacion",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string() }),
+	description: "Descarta la recomendación del tutor, sin abrir turno.",
 };

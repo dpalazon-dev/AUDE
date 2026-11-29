@@ -1,0 +1,296 @@
+/**
+ * `RecomendacionDelTutor` (ticket 18 de agente-proactivo), montada de verdad (linkedom) con el renderer A2UI, el catálogo
+ * `estudio` y las capas de interacción de la app (`HostDialog`): el spotlight como diálogo modal con el resto inerte, el foco
+ * al bocadillo y luego a la píldora principal, las flechas y Intro entre píldoras, Esc y clic en la penumbra como «Más tarde»,
+ * saltar la secuencia con una tecla o un clic, el anuncio único para el lector de pantalla y el movimiento reducido. Las
+ * decisiones salen por `/api/estudio` y «Hablarlo» por `/api/chats` (el cliente externo, `fetch`, se simula); el diseño de
+ * la caja de la evidencia se simula con lo que el navegador daría (`getBoundingClientRect`, `matchMedia`).
+ */
+
+import React, { act } from "react";
+(globalThis as Record<string, unknown>).React = React;
+(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
+import { document, window } from "./helpers/linkedom-global.ts";
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import type { Root } from "react-dom/client";
+import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
+import { SuperficieDeRegistro } from "../components/a2ui/superficie-de-registro.tsx";
+import { PAUSAS_DEL_TUTOR_MS } from "../components/a2ui/recomendacion-del-tutor-vista.tsx";
+import { recomendacionDelTutor, type DatosDeRecomendacionDelTutor } from "../src/core/a2ui/recomendacion-del-tutor.ts";
+import { installModalDom } from "./modal-dom.ts";
+
+const restaurarDom = installModalDom({ window, document } as unknown as Parameters<typeof installModalDom>[0]);
+const ventana = window as unknown as Record<string, unknown> & { HTMLElement: { prototype: Record<string, unknown> } };
+
+const DATOS: DatosDeRecomendacionDelTutor = {
+	id: "r1", estado: "vigente", ancla: "p1", titulo: "Resolver la hoja 1",
+	visto: "«Resolver la hoja 1» sigue pendiente en «Dominar álgebra» y no tiene una conversación abierta.",
+	recomendado: "Te recomiendo plantearla con el tutor antes de empezar.",
+};
+const TEXTO_COMPLETO = `El tutor: ${DATOS.visto} ${DATOS.recomendado}`;
+const CAJA = { left: 100, top: 200, right: 500, bottom: 420, width: 400, height: 220, x: 100, y: 200 };
+const SIN_CAJA = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 };
+
+const roots: { root: Root; host: HTMLElement }[] = [];
+const fetchOriginal = globalThis.fetch;
+let llamadas: { url: string; operation?: string; input?: unknown; body?: unknown }[] = [];
+let responder: (operation: string) => { status?: number; body: unknown } = () => ({ body: { result: {} } });
+let superficie: DatosDeRecomendacionDelTutor = DATOS;
+
+beforeEach(() => {
+	llamadas = [];
+	superficie = DATOS;
+	responder = () => ({ body: { result: {} } });
+	ventana.matchMedia = () => ({ matches: false });
+	ventana.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) { return this.hasAttribute("data-evidencia-del-tutor") ? CAJA : SIN_CAJA; };
+	globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		const cuerpo = JSON.parse(String(init?.body)) as { operation?: string; input?: unknown; title?: string; studyContext?: unknown };
+		llamadas.push({ url, operation: cuerpo.operation, input: cuerpo.input, body: url === "/api/chats" ? cuerpo : undefined });
+		if (url === "/api/chats") return Response.json({ id: "c9", title: cuerpo.title });
+		if (cuerpo.operation === "superficie") return Response.json({ result: { surface: recomendacionDelTutor(superficie) } });
+		const r = responder(cuerpo.operation!);
+		return Response.json(r.body, { status: r.status ?? 200 });
+	}) as typeof fetch;
+});
+
+afterEach(async () => {
+	for (const { root, host } of roots.splice(0)) {
+		await act(async () => { root.unmount(); });
+		host.remove();
+	}
+	globalThis.fetch = fetchOriginal;
+});
+process.on("exit", restaurarDom);
+
+const pestana = (children: React.ReactNode) => <InteractionLayersProvider>{children}</InteractionLayersProvider>;
+
+/** La página (con su evidencia marcada y un control propio) y, a su lado, la superficie de la recomendación. */
+async function montar({ conPagina = true, rutas = [] as string[] } = {}) {
+	const host = document.createElement("div") as unknown as HTMLElement;
+	const origen = document.createElement("button") as unknown as HTMLElement;
+	origen.id = "origen";
+	document.body.append(origen, host);
+	origen.focus();
+	const { createRoot } = await import("react-dom/client");
+	const root = createRoot(host);
+	roots.push({ root, host });
+	const arbol = (con: boolean) => pestana(
+		<>
+			{conPagina && <ol data-evidencia-del-tutor="p1"><li><button id="en-la-pagina">Marcar hecha</button></li></ol>}
+			{con && <SuperficieDeRegistro componente="RecomendacionDelTutor" id="r1" navegarRuta={(r) => rutas.push(r)} />}
+		</>,
+	);
+	await act(async () => { root.render(arbol(true)); });
+	await esperar(() => document.querySelector("[data-testid=recomendacion-del-tutor]"));
+	const quitar = async () => { await act(async () => { root.render(arbol(false)); }); };
+	return { host, origen, quitar, rutas };
+}
+
+const dialogo = () => document.querySelector<HTMLElement>("[role=dialog]")!;
+const bocadillo = () => document.querySelector<HTMLElement>("[role=group][aria-label='El tutor']")!;
+const pildora = (texto: string) => Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => b.textContent === texto)!;
+const activo = () => document.activeElement as HTMLElement;
+const escribiendo = () => document.querySelector("[data-escribiendo]");
+
+async function tecla(destino: Element, key: string) {
+	await act(async () => {
+		const e = new window.Event("keydown", { bubbles: true, cancelable: true });
+		Object.assign(e, { key });
+		destino.dispatchEvent(e);
+	});
+}
+async function evento(destino: Element, tipo: string) {
+	await act(async () => {
+		const e = new window.Event(tipo, { bubbles: true, cancelable: true });
+		Object.assign(e, { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, detail: 1 });
+		destino.dispatchEvent(e);
+	});
+}
+const clic = async (destino: Element) => { for (const tipo of ["pointerdown", "pointerup", "click"]) await evento(destino, tipo); };
+const operaciones = () => llamadas.filter((l) => l.operation && l.operation !== "superficie");
+
+async function esperar(condicion: () => unknown, intentos = 200) {
+	for (let i = 0; i < intentos; i++) {
+		if (condicion()) return;
+		await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+	}
+	assert.fail("la condición no se cumplió a tiempo");
+}
+
+describe("la secuencia y el foco", () => {
+	it("abre como diálogo modal con el resto inerte, el foco en el bocadillo y el «escribiendo» oculto; los mensajes llegan uno a uno y las píldoras al final", async () => {
+		const m = await montar();
+		assert.equal(dialogo().getAttribute("aria-modal"), "true");
+		assert.equal(dialogo().getAttribute("aria-label"), "Recomendación del tutor");
+		assert.equal(m.host.getAttribute("aria-hidden"), "true", "la página queda fuera del árbol de accesibilidad");
+		assert.equal(activo(), bocadillo());
+		assert.equal(escribiendo()?.getAttribute("aria-hidden"), "true");
+		assert.equal(document.querySelectorAll("[data-mensaje]").length, 0);
+		assert.equal(pildora("Hablarlo"), undefined);
+
+		await esperar(() => document.querySelector("[data-mensaje=visto]"), (PAUSAS_DEL_TUTOR_MS.primero + 400) / 10);
+		assert.ok(escribiendo(), "sigue escribiendo el segundo");
+		assert.equal(document.querySelector("[data-mensaje=recomendado]"), null);
+		await esperar(() => document.querySelector("[data-mensaje=recomendado]"), (PAUSAS_DEL_TUTOR_MS.segundo + 400) / 10);
+		assert.equal(escribiendo(), null);
+		assert.equal(pildora("Hablarlo"), undefined, "las píldoras esperan su pausa");
+		await esperar(() => pildora("Hablarlo"), (PAUSAS_DEL_TUTOR_MS.acciones + 400) / 10);
+		assert.equal(activo(), pildora("Hablarlo"), "al aparecer las píldoras, el foco pasa a la principal");
+	});
+
+	it("una tecla en el bocadillo salta la secuencia: todo a la vista y el foco en la principal", async () => {
+		await montar();
+		await tecla(bocadillo(), "x");
+		assert.ok(document.querySelector("[data-mensaje=visto]") && document.querySelector("[data-mensaje=recomendado]"));
+		assert.equal(escribiendo(), null);
+		assert.equal(activo(), pildora("Hablarlo"));
+	});
+
+	it("un clic en el bocadillo también la salta", async () => {
+		await montar();
+		await evento(bocadillo(), "click");
+		assert.ok(pildora("Hablarlo"));
+		assert.equal(activo(), pildora("Hablarlo"));
+	});
+
+	it("Esc no salta la secuencia: cierra como «Más tarde»", async () => {
+		await montar();
+		await tecla(bocadillo(), "Escape");
+		assert.equal(document.querySelector("[data-mensaje]"), null);
+		assert.deepEqual(operaciones().map((o) => [o.operation, o.input]), [["aplazar-recomendacion", { id: "r1" }]]);
+	});
+
+	it("con movimiento reducido no hay secuencia ni «escribiendo»: todo de golpe y el foco en la principal", async () => {
+		ventana.matchMedia = (consulta: string) => ({ matches: /prefers-reduced-motion: reduce/.test(consulta) });
+		await montar();
+		assert.equal(escribiendo(), null);
+		assert.ok(document.querySelector("[data-mensaje=visto]") && document.querySelector("[data-mensaje=recomendado]"));
+		assert.equal(activo(), pildora("Hablarlo"));
+		assert.equal(document.querySelector("[class*='animate-in']") !== null, true, "las clases de transición están, pero solo con `motion-safe`");
+		for (const el of Array.from(document.querySelectorAll("[class*='animate-']"))) {
+			for (const clase of (el.getAttribute("class") ?? "").split(/\s+/).filter((c) => /animate-|fade-in|slide-in|duration-/.test(c))) assert.match(clase, /^motion-safe:/, `${clase} debe ir tras motion-safe`);
+		}
+	});
+
+	it("el lector recibe el texto completo una sola vez, como descripción del diálogo, y no hay regiones vivas", async () => {
+		await montar();
+		const descripcion = document.getElementById(dialogo().getAttribute("aria-describedby")!)!;
+		assert.equal(descripcion.textContent, TEXTO_COMPLETO);
+		assert.equal(document.querySelectorAll("[aria-live], [role=status], [role=alert]").length, 0);
+		await tecla(bocadillo(), "x");
+		assert.equal(document.querySelectorAll("[aria-live], [role=status], [role=alert]").length, 0);
+		assert.equal(descripcion.textContent, TEXTO_COMPLETO);
+	});
+});
+
+describe("la evidencia y la penumbra", () => {
+	it("deja visible la evidencia de la página del ancla, con su margen, y resalta lo que el texto cita entre «»", async () => {
+		await montar();
+		await tecla(bocadillo(), "x");
+		const hueco = document.querySelector("[data-hueco]")!;
+		assert.deepEqual(["x", "y", "width", "height"].map((a) => Number(hueco.getAttribute(a))), [CAJA.left - 12, CAJA.top - 12, CAJA.width + 24, CAJA.height + 24]);
+		assert.deepEqual(Array.from(document.querySelectorAll("[data-mensaje=visto] mark")).map((x) => x.textContent), ["«Resolver la hoja 1»", "«Dominar álgebra»"]);
+		assert.equal(document.querySelectorAll("[data-mensaje=recomendado] mark").length, 0);
+		assert.match(document.querySelector("mark")!.getAttribute("class")!, /font-semibold/, "se distingue también por el peso");
+	});
+
+	it("sin la evidencia en la página no hay hueco: penumbra entera", async () => {
+		await montar({ conPagina: false });
+		assert.ok(document.querySelector("[data-penumbra]"));
+		assert.equal(document.querySelector("[data-hueco]"), null);
+	});
+
+	it("tamaños relativos a la ventana y nunca por debajo de 12 px", async () => {
+		await montar();
+		const marco = document.querySelector<HTMLElement>("[data-testid=recomendacion-del-tutor]")!;
+		const letra = marco.getAttribute("style")!.match(/font-size:\s*clamp\(([\d.]+)rem,[^;]*vw[^;]*,\s*([\d.]+)rem\)/)!;
+		assert.ok(letra && Number(letra[1]) * 16 >= 12, "el mínimo de la letra es ≥ 12 px");
+		assert.match(document.querySelector("img")!.getAttribute("class")!, /h-\[clamp\([\d.]+rem,[\d.]+vh,[\d.]+rem\)\]/);
+	});
+});
+
+describe("las píldoras", () => {
+	it("flechas entre ellas (sin salir por los extremos) e Intro activa la que tiene el foco", async () => {
+		await montar();
+		await tecla(bocadillo(), "x");
+		assert.equal(activo(), pildora("Hablarlo"));
+		await tecla(activo(), "ArrowLeft");
+		assert.equal(activo(), pildora("Hablarlo"));
+		await tecla(activo(), "ArrowRight");
+		assert.equal(activo(), pildora("Más tarde"));
+		await tecla(activo(), "ArrowRight");
+		assert.equal(activo(), pildora("Descartar"));
+		await tecla(activo(), "ArrowRight");
+		assert.equal(activo(), pildora("Descartar"));
+		await tecla(activo(), "ArrowLeft");
+		assert.equal(activo(), pildora("Más tarde"));
+		assert.deepEqual(operaciones(), []);
+		await tecla(activo(), "Enter");
+		assert.deepEqual(operaciones().map((o) => [o.operation, o.input]), [["aplazar-recomendacion", { id: "r1" }]]);
+	});
+
+	it("Descartar llama a descartar-recomendacion", async () => {
+		await montar();
+		await tecla(bocadillo(), "x");
+		await clic(pildora("Descartar"));
+		assert.deepEqual(operaciones().map((o) => [o.operation, o.input]), [["descartar-recomendacion", { id: "r1" }]]);
+	});
+
+	it("Hablarlo abre una conversación con el contexto de la recomendación y va a ella", async () => {
+		const m = await montar();
+		await tecla(bocadillo(), "x");
+		await clic(pildora("Hablarlo"));
+		await esperar(() => m.rutas.length > 0);
+		assert.deepEqual(llamadas.find((l) => l.url === "/api/chats")!.body, { title: "Resolver la hoja 1", studyContext: { tipo: "recomendacion", recomendacionId: "r1" } });
+		assert.deepEqual(m.rutas, ["/chat/c9"]);
+		assert.deepEqual(operaciones(), [], "no pasa por ninguna operación de decisión: el contexto marca la aceptada");
+	});
+
+	it("un fallo se dice en el bocadillo y deja volver a decidir", async () => {
+		responder = () => ({ status: 500, body: { error: "Estudio no responde." } });
+		await montar();
+		await tecla(bocadillo(), "x");
+		await clic(pildora("Más tarde"));
+		await esperar(() => document.querySelector("[role=alert]"));
+		assert.equal(document.querySelector("[role=alert]")!.textContent, "Estudio no responde.");
+		responder = () => ({ body: { result: {} } });
+		await clic(pildora("Descartar"));
+		await esperar(() => operaciones().some((o) => o.operation === "descartar-recomendacion"));
+	});
+});
+
+describe("cerrar", () => {
+	it("el clic en la penumbra es «Más tarde»; un clic dentro del bocadillo no", async () => {
+		await montar();
+		await tecla(bocadillo(), "x");
+		await clic(pildora("Hablarlo").parentElement!);
+		assert.deepEqual(operaciones(), []);
+		await clic(document.querySelector("[data-testid=penumbra-del-tutor]")!);
+		assert.deepEqual(operaciones().map((o) => [o.operation, o.input]), [["aplazar-recomendacion", { id: "r1" }]]);
+	});
+
+	it("al retirarla quien la monta, el foco vuelve a donde estaba", async () => {
+		const m = await montar();
+		assert.notEqual(activo(), m.origen);
+		await m.quitar();
+		await esperar(() => activo() === m.origen);
+		assert.equal(document.querySelector("[role=dialog]"), null);
+	});
+
+	for (const estado of ["aceptada", "descartada", "caducada"] as const) {
+		it(`una recomendación ${estado} no pinta nada`, async () => {
+			superficie = { ...DATOS, estado };
+			const host = document.createElement("div") as unknown as HTMLElement;
+			document.body.append(host);
+			const { createRoot } = await import("react-dom/client");
+			const root = createRoot(host);
+			roots.push({ root, host });
+			await act(async () => { root.render(pestana(<SuperficieDeRegistro componente="RecomendacionDelTutor" id="r1" />)); });
+			await esperar(() => llamadas.some((l) => l.operation === "superficie"));
+			await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+			assert.equal(document.querySelector("[role=dialog]"), null);
+		});
+	}
+});
