@@ -14,7 +14,15 @@ export interface RecomendacionVigente {
 	aplazadaEn: string | null;
 	/** Cuándo se abrió el spotlight (la primera vez); null si nunca. */
 	mostradaEn: string | null;
+	/** De qué habla: la tarea (o, si ya no está, el plan). */
+	titulo: string;
+	/** El objeto al que se ancla (el plan): «Ver <objeto>». */
+	objeto: string;
 }
+
+/** La línea de la barra lateral pide reabrir el spotlight de la recomendación (detalle: `{ id }`). */
+export const EVENTO_REABRIR_RECOMENDACION = "estudio-reabrir-recomendacion";
+export interface DetalleDeReabrirRecomendacion { id: string }
 
 /** La recomendación vigente, releída con cada aviso `estudio-changed` y al reconectar. Una lectura que falla deja la anterior. */
 export function useRecomendacionVigente(): RecomendacionVigente | null {

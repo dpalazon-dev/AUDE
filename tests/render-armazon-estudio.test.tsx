@@ -128,6 +128,22 @@ describe("BarraLateralEstudio", () => {
 		assert.doesNotMatch(html, /Unidades sin plan|Flujo máximo/);
 	});
 
+	it("sin recomendación del tutor, la barra no muestra hueco ni icono", () => {
+		assert.doesNotMatch(barra(), /linea-del-tutor|profesor-cara|Recomendación del tutor/);
+		assert.doesNotMatch(barra({ recomendacion: null }), /linea-del-tutor/);
+	});
+
+	it("con una recomendación aparcada, su línea es un botón con la cara y el título, y nombre «Recomendación del tutor: <título>», entre la navegación y Favoritos", () => {
+		const html = barra({ recomendacion: { titulo: "Resolver la hoja 1" } });
+		assert.match(html, /<button[^>]*aria-label="Recomendación del tutor: Resolver la hoja 1"[^>]*data-testid="linea-del-tutor"|<button[^>]*data-testid="linea-del-tutor"[^>]*aria-label="Recomendación del tutor: Resolver la hoja 1"/);
+		assert.match(html, /<img[^>]*src="\/tutor\/profesor-cara\.png"[^>]*alt=""/);
+		assert.match(html, /data-linea-del-tutor/);
+		assert.ok(html.indexOf("data-testid=\"progreso\"") < html.indexOf("linea-del-tutor") && html.indexOf("linea-del-tutor") < html.indexOf("data-testid=\"favoritos\""));
+		// El foco es el de las filas de lista: el mismo botón de la barra, sin foco propio.
+		assert.doesNotMatch(html, /tabindex="-1"[^>]*data-testid="linea-del-tutor"/);
+		assert.ok(barra({ recomendacion: { titulo: "Resolver la hoja 1" } }, false).includes("linea-del-tutor"), "plegada a iconos sigue ahí");
+	});
+
 	it("la actividad en segundo plano solo aparece mientras hay procesos, encima de Ajustes, y se oculta con la barra plegada", () => {
 		assert.doesNotMatch(barra(), /data-testid="activity-section"/);
 		const feed = { jobs: [], extractions: [{ id: "x1", chatId: "c1", title: "Qué es un grafo", phase: "extracting", startedAt: Date.now() - 5000 }] };

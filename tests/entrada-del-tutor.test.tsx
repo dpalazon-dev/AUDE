@@ -24,7 +24,7 @@ const restaurarDom = installModalDom({ window, document } as unknown as Paramete
 process.on("exit", restaurarDom);
 const ventana = window as unknown as { matchMedia?: unknown; HTMLElement: { prototype: Record<string, unknown> } };
 
-const VIGENTE = { id: "r1", tipo: "planificar-tarea", ancla: { tipo: "plan", id: "p1" }, elementoId: "e1", aplazadaEn: null as string | null, mostradaEn: null as string | null };
+const VIGENTE = { id: "r1", tipo: "planificar-tarea", ancla: { tipo: "plan", id: "p1" }, elementoId: "e1", aplazadaEn: null as string | null, mostradaEn: null as string | null, titulo: "Hoja 1", objeto: "Dominar grafos" };
 const SUPERFICIE = recomendacionDelTutor({ id: "r1", estado: "vigente", ancla: "p1", elemento: "e1", titulo: "Hoja 1", visto: "He visto «Hoja 1».", recomendado: "Te recomiendo plantearla." });
 const CAJA = { left: 100, top: 200, right: 500, bottom: 420, width: 400, height: 220, x: 100, y: 200 };
 
@@ -38,7 +38,7 @@ beforeEach(() => {
 	llamadas = [];
 	ventana.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
 	(globalThis as Record<string, unknown>).ResizeObserver = class { observe() {} disconnect() {} };
-	ventana.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) { return this.hasAttribute("data-evidencia-del-tutor") ? CAJA : { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; };
+	ventana.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) { return this.hasAttribute("data-evidencia-del-tutor") || this.hasAttribute("data-linea-del-tutor") ? CAJA : { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; };
 	globalThis.fetch = (async (url: string, init?: RequestInit) => {
 		const cuerpo = JSON.parse(String(init?.body)) as { operation?: string; title?: string };
 		llamadas.push({ url, operation: cuerpo.operation });
@@ -55,7 +55,7 @@ afterEach(async () => {
 		await act(async () => { root.unmount(); });
 		host.remove();
 	}
-	document.querySelectorAll("[data-evidencia-del-tutor]").forEach((e) => e.remove());
+	document.querySelectorAll("[data-evidencia-del-tutor], [data-linea-del-tutor]").forEach((e) => e.remove());
 	globalThis.fetch = fetchOriginal;
 });
 
@@ -80,6 +80,19 @@ const pintarEvidencia = async () => {
 		document.body.append(ol);
 	});
 };
+const pintarLinea = async () => {
+	await act(async () => {
+		const linea = document.createElement("button");
+		linea.setAttribute("data-linea-del-tutor", "");
+		document.body.append(linea);
+	});
+};
+async function volver(pathname: string, extra: React.ReactNode = null) {
+	const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };
+	await act(async () => {
+		roots[0]!.root.render(<InteractionLayersProvider><AppRouterContext.Provider value={router as never}><PathnameContext.Provider value={pathname}><EntradaDelTutor />{extra}</PathnameContext.Provider></AppRouterContext.Provider></InteractionLayersProvider>);
+	});
+}
 const dialogo = () => document.querySelector("[role=dialog]");
 async function esperar(condicion: () => unknown, intentos = 200) {
 	for (let i = 0; i < intentos; i++) {
@@ -199,5 +212,102 @@ describe("decidir desde la entrada", () => {
 		await esperar(() => m.rutas.length > 0);
 		assert.deepEqual(m.rutas, ["/chat/c9"]);
 		await esperar(() => dialogo() === null);
+	});
+});
+
+describe("fuera de la página del ancla: ilumina la línea de la barra lateral", () => {
+	const mostradas = () => llamadas.filter((l) => l.operation === "mostrada-recomendacion").length;
+
+	it("entra sobre la línea (sin fila que no tapar) y añade «Ver <objeto>», que lleva al ancla y retira el spotlight", async () => {
+		await pintarLinea();
+		const m = await montar("/");
+		await esperar(dialogo);
+		assert.ok(document.querySelector("[data-hueco]"));
+		assert.equal(document.querySelector("[data-fila]"), null);
+		assert.equal(mostradas(), 1);
+		await clic(pildora("Ver Dominar grafos"));
+		assert.deepEqual(m.rutas, ["/plan/p1"]);
+		await esperar(() => dialogo() === null);
+	});
+
+	it("en la página del ancla ilumina la evidencia y no ofrece «Ver»", async () => {
+		await pintarEvidencia();
+		await pintarLinea();
+		await montar("/plan/p1");
+		await esperar(dialogo);
+		await esperar(() => pildora("Más tarde"));
+		assert.equal(Array.from(document.querySelectorAll("button")).some((b) => b.textContent?.startsWith("Ver ")), false);
+	});
+
+	it("sin barra lateral (practicar, un intento) no entra ni se anota", async () => {
+		await montar("/practicar/u1");
+		await pausa();
+		assert.equal(dialogo(), null);
+		assert.equal(mostradas(), 0);
+	});
+
+	it("en un cuaderno o una conversación espera a que David salga", async () => {
+		await pintarLinea();
+		await montar("/cuadernos/n1");
+		await pausa();
+		assert.equal(dialogo(), null);
+		assert.equal(mostradas(), 0);
+		await volver("/chat/c1");
+		await pausa();
+		assert.equal(dialogo(), null);
+		await volver("/");
+		await esperar(dialogo);
+	});
+
+	it("tras editar un cuaderno guarda los ocho segundos de pausa antes de entrar", async () => {
+		await pintarLinea();
+		const original = globalThis.setTimeout;
+		const pausas: (() => void)[] = [];
+		// Solo el reloj de la pausa: el resto de temporizadores sigue su curso.
+		globalThis.setTimeout = ((f: () => void, ms?: number, ...a: unknown[]) => {
+			if (ms === 8000) { pausas.push(f); return 0 as never; }
+			return original(f, ms, ...a);
+		}) as typeof setTimeout;
+		try {
+			await montar("/cuadernos/n1");
+			await act(async () => { document.dispatchEvent(new window.Event("input", { bubbles: true })); });
+			assert.equal(pausas.length, 1);
+			await volver("/");
+			await pausa();
+			assert.equal(dialogo(), null);
+			assert.equal(mostradas(), 0);
+			await act(async () => { pausas[0]!(); });
+		} finally { globalThis.setTimeout = original; }
+		await esperar(dialogo);
+	});
+});
+
+describe("reabrir desde la línea de la barra lateral", () => {
+	const reabrir = () => act(async () => { window.dispatchEvent(new window.CustomEvent("estudio-reabrir-recomendacion", { detail: { id: "r1" } })); });
+
+	it("aplazada, no entra sola; al pulsar la línea reabre el spotlight sobre la evidencia, cada vez que se pida", async () => {
+		vigente!.aplazadaEn = "2026-11-30T09:00:00.000Z";
+		await pintarEvidencia();
+		await pintarLinea();
+		await montar("/plan/p1");
+		await pausa();
+		assert.equal(dialogo(), null);
+		await reabrir();
+		await esperar(dialogo);
+		assert.ok(document.querySelector("[data-hueco]"));
+		await clic(pildora("Más tarde"));
+		await esperar(() => dialogo() === null);
+		await reabrir();
+		await esperar(dialogo);
+	});
+
+	it("desde otra página ofrece «Ver <objeto>» sobre la línea, sin esperar a nada ni anotar otra vez", async () => {
+		vigente!.aplazadaEn = vigente!.mostradaEn = "2026-11-30T09:00:00.000Z";
+		await pintarLinea();
+		await montar("/");
+		await reabrir();
+		await esperar(dialogo);
+		await esperar(() => pildora("Ver Dominar grafos"));
+		assert.equal(llamadas.filter((l) => l.operation === "mostrada-recomendacion").length, 0);
 	});
 });
