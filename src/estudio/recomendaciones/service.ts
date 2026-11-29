@@ -154,6 +154,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
 
   /** Caduca las vigentes que ya no se justifican o llevan siete días, y da vigencia a la candidata si no queda ninguna. */
   function evaluar(): boolean {
+    // Apagado y sin ninguna vigente que retirar, no hay nada que hacer: no se lee el estado en cada evento.
+    if (!deps.activas() && !store.listRecomendaciones().some(r => r.estado === 'vigente')) return false;
     const estado = leerEstado(fuentes, deps.filter());
     // Apagado, no hay candidatas: la vigente se retira como caducada (nunca descartada, así que no calla nada) y no nace ninguna.
     const activas = deps.activas();
@@ -338,6 +340,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
 
     vigente() {
       alDia();
+      // Con el interruptor apagado no se sirve ninguna, aunque quede una guardada (p. ej. si evaluar falló al retirarla).
+      if (!deps.activas()) return null;
       return store.listRecomendaciones().find(r => r.estado === 'vigente' && inArea(r, deps.filter())) ?? null;
     },
 

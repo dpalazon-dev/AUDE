@@ -503,6 +503,16 @@ test('apagar «Recomendaciones del tutor» retira la vigente como caducada, sin 
   assert.equal(f.registro().length, 1);
 });
 
+test('con el interruptor apagado y una vigente guardada, la lectura devuelve null sin esperar a evaluar', async t => {
+  const f = await fixture(t);
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  const r = (await f.vigente())!;
+  // Se apaga sin avisar del cambio de ajustes: nada reevalúa, y la vigente guardada no debe servirse.
+  f.ajustes.recomendaciones = false;
+  assert.equal(await f.vigente(), null);
+  assert.equal(f.registro().find(x => x.id === r.id)!.estado, 'vigente');
+});
+
 test('encender de nuevo reevalúa desde cero: la retirada por el interruptor no calla ni impone la hora de separación', async t => {
   const f = await fixture(t);
   await plan(f, 'Plan', ['tarea:Hoja 1']);

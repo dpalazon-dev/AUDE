@@ -134,7 +134,7 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.Comm
 ## Pruebas en Windows
 
 - `npm test` funciona en Windows desde el ticket 11a (`scripts/run-tests.mjs`). Antes no: usaba sintaxis POSIX y la línea de comandos superaba el límite de `cmd`.
-- Con `v0.6.0` + `estudio`, el 11 de noviembre de 2026: 5.230 pruebas en verde, 7 omitidas y 32 fallos en 22 archivos ajenos a Estudio. Las causas observadas son propias del entorno Windows: finales de línea CRLF por `core.autocrlf`, permisos de archivo `0600`, comandos que exigen ejecutarse dentro de npm y rutas. Las dos pruebas raíz que toca este fork (`desktop-payload`, `core-plugin-build`) pasan.
+- Con `v0.6.0` + `estudio`, el 11 de noviembre de 2026: 5.230 pruebas en verde, 7 omitidas y 32 fallos en 22 archivos ajenos a Estudio. Las causas observadas son propias del entorno Windows: finales de línea CRLF por `core.autocrlf`, permisos de archivo `0600`, comandos que exigen ejecutarse dentro de npm y rutas. La prueba raíz que toca este fork (`desktop-payload`) pasa.
 
 ## Cuadernos: limitaciones de los tickets 12a a 12g (17-nov-2026)
 

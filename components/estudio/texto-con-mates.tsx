@@ -12,6 +12,3 @@ import { cn } from "@/lib/utils";
 export function TextoConMates({ children, className }: { children: string; className?: string }) {
 	return <MessageResponse className={cn("[&_.katex]:text-[1.05em]", className)}>{children}</MessageResponse>;
 }
-
-/** ¿Hay algo que KaTeX pintaría? Basta un delimitador: la vista previa de la respuesta solo aparece entonces. */
-export const tieneMates = (texto: string): boolean => /\$[^$\n]+\$|\\\(|\\\[/.test(texto);
