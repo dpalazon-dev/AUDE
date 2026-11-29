@@ -109,7 +109,7 @@ test('la operación paleta de Estudio busca notas y conversaciones del espacio a
   process.env.ESTUDIO_KB_DIR = kbDir;
   const chats = [{ id: 'chat-grafos', title: 'Dijkstra paso a paso', createdAt: AT, updatedAt: AT, kind: 'teach', messageCount: 2, busy: false }];
   const estudio = crearEstudio({
-    dataDirectory: path.join(root, 'data'), signal: new AbortController().signal, avisar() {},
+    dataDirectory: path.join(root, 'data'), signal: new AbortController().signal, avisar() {}, recomendacionesActivas: () => true,
     learning: { getSession: (id: string) => (id === 'chat-grafos' ? { ...chats[0], messages: [] } : null), listSessions: () => chats },
     inference: { async catalog() { return { slots: {} }; }, async complete() { throw new Error('sin modelo'); } },
   } as unknown as Parameters<typeof crearEstudio>[0]);

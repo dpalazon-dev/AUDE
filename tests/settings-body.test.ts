@@ -343,3 +343,16 @@ describe("parseModelsSettingsBody (model slots wave, 2026-09-20)", () => {
 		assert.equal(parseModelsSettingsBody("nope").ok, false);
 	});
 });
+
+describe("tutorRecommendations", () => {
+	it("subsección estricta: objeto, con `enabled` booleano si está", () => {
+		const off = parseAgentSettingsBody({ tutorRecommendations: { enabled: false } });
+		assert.ok(off.ok);
+		assert.deepEqual(off.settings.tutorRecommendations, { enabled: false });
+		const bare = parseAgentSettingsBody({ tutorRecommendations: {} });
+		assert.ok(bare.ok);
+		assert.deepEqual(bare.settings.tutorRecommendations, {});
+		assert.equal(parseAgentSettingsBody({ tutorRecommendations: "off" }).ok, false);
+		assert.equal(parseAgentSettingsBody({ tutorRecommendations: { enabled: "yes" } }).ok, false);
+	});
+});

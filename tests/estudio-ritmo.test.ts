@@ -26,7 +26,7 @@ async function fixture(t: TestContext) {
   const ultimo = (c: Chat) => c.mensajes.map(m => m.at).sort().at(-1) ?? new Date().toISOString();
   const dataDirectory = path.join(root, 'data');
   const estudio = crearEstudio({
-    dataDirectory, signal: controller.signal, avisar() {},
+    dataDirectory, signal: controller.signal, avisar() {}, recomendacionesActivas: () => true,
     learning: {
       getSession: (id: string) => {
         const c = chats.get(id);

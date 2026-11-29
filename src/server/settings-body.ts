@@ -218,6 +218,15 @@ export function parseAgentSettingsBody(body: unknown): SettingsBodyResult<AgentS
 		}
 		settings.graphTools = graphTools.enabled === undefined ? {} : { enabled: graphTools.enabled };
 	}
+	// Recomendaciones del tutor: subsección propia, escritura estricta (objeto; `enabled` booleano si está). Ausente = encendido.
+	if (raw.tutorRecommendations !== undefined) {
+		const tutorRecommendations = asRecord(raw.tutorRecommendations);
+		if (!tutorRecommendations) return { ok: false, error: "tutorRecommendations must be an object" };
+		if (tutorRecommendations.enabled !== undefined && typeof tutorRecommendations.enabled !== "boolean") {
+			return { ok: false, error: "tutorRecommendations.enabled must be a boolean" };
+		}
+		settings.tutorRecommendations = tutorRecommendations.enabled === undefined ? {} : { enabled: tutorRecommendations.enabled };
+	}
 	if (raw.fileAccess !== undefined) {
 		const parsed = parseFileAccessSettings(raw.fileAccess);
 		if (!parsed.ok) return parsed;

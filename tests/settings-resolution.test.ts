@@ -13,6 +13,7 @@ import {
 	extractionEnabled,
 	graphToolsEnabled,
 	renderingEnabled,
+	tutorRecommendationsEnabled,
 	resolveConversationSpec,
 	resolveModelSpec,
 	resolveRoleSpec,
@@ -297,5 +298,14 @@ describe("the graph channel gates (the wave's seam honoring)", () => {
 		assert.deepEqual(eff.agent.graphTools, {});
 		const off = resolveSettings({ version: 1, agent: { graphTools: { enabled: false } } });
 		assert.deepEqual(off.agent.graphTools, { enabled: false });
+	});
+});
+
+describe("tutorRecommendationsEnabled", () => {
+	it("ausente = encendido; apagado solo si el registro lo dice", () => {
+		assert.equal(tutorRecommendationsEnabled(resolveSettings(null)), true);
+		assert.equal(tutorRecommendationsEnabled(resolveSettings({ version: 1, agent: { tutorRecommendations: {} } })), true);
+		assert.equal(tutorRecommendationsEnabled(resolveSettings({ version: 1, agent: { tutorRecommendations: { enabled: true } } })), true);
+		assert.equal(tutorRecommendationsEnabled(resolveSettings({ version: 1, agent: { tutorRecommendations: { enabled: false } } })), false);
 	});
 });

@@ -11,7 +11,7 @@ function dependencias(root: string, controller = new AbortController()) {
   const emitted: string[] = [];
   const sessions = new Map<string, unknown>();
   const deps = {
-    dataDirectory: path.join(root, 'data'), signal: controller.signal, avisar: (topic: string) => { emitted.push(topic); },
+    dataDirectory: path.join(root, 'data'), signal: controller.signal, avisar: (topic: string) => { emitted.push(topic); }, recomendacionesActivas: () => true,
     learning: { getSession: (id: string) => sessions.get(id) ?? null, listSessions: () => [] },
     inference: {
       async catalog() { return { slots: { strong: { model: { provider: 'test', id: 'strong' } } } }; },

@@ -28,6 +28,8 @@ const DIA_MS = 86_400_000;
 export interface DepsRecomendaciones extends Omit<FuentesDeEstado, 'recomendaciones' | 'now'> {
   /** El espacio activo, o null con «Todos»: el tutor solo mira ese. */
   filter: () => AreaFilter;
+  /** El interruptor «Recomendaciones del tutor» de Ajustes, leído en cada evaluación. */
+  activas: () => boolean;
   now: () => string;
   newId: () => string;
   timeZone: string;
@@ -90,7 +92,7 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
 
   /** Lo que impide ahora que una nueva se haga vigente: null si nada; si no, los milisegundos tras los que reintentar, o 0
    * si solo lo libera un evento que ya llega (terminar el intento o el turno, o el cambio de día). Un cierre por cambio de
-   * espacio no cuenta para la separación: no es David dejando de atender, y el tope por día sí lo cuenta. */
+   * espacio o por apagar el interruptor no cuenta para la separación: no es David dejando de atender, y el tope por día sí lo cuenta. */
   function bloqueo(ahora: string, todas: RecomendacionTutor[]): number | null {
     if (store.listAttempts().some(a => a.status === 'open' || a.status === 'frozen')) return 0;
     if (fuentes.sesiones().some(s => s.busy)) return 0;
@@ -99,20 +101,22 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     if (t - editado < SILENCIO_CUADERNO_MS) return editado + SILENCIO_CUADERNO_MS - t;
     const dia = localDate(ahora, deps.timeZone);
     if (todas.filter(r => localDate(r.creadaEn, deps.timeZone) === dia).length >= TOPE_POR_DIA) return 0;
-    const cierre = Math.max(0, ...todas.filter(r => r.cerradaEn !== null && !(r.estado === 'caducada' && r.caducidad === 'espacio')).map(r => Date.parse(r.cerradaEn!)));
+    const cierre = Math.max(0, ...todas.filter(r => r.cerradaEn !== null && !(r.estado === 'caducada' && (r.caducidad === 'espacio' || r.caducidad === 'ajuste'))).map(r => Date.parse(r.cerradaEn!)));
     return t - cierre < SEPARACION_MS ? cierre + SEPARACION_MS - t : null;
   }
 
   /** Caduca las vigentes que ya no se justifican o llevan siete días, y da vigencia a la candidata si no queda ninguna. */
   function evaluar(): boolean {
     const estado = leerEstado(fuentes, deps.filter());
-    const candidatas = candidatasDe(estado);
+    // Apagado, no hay candidatas: la vigente se retira como caducada (nunca descartada, así que no calla nada) y no nace ninguna.
+    const activas = deps.activas();
+    const candidatas = activas ? candidatasDe(estado) : [];
     let cambio = false;
     for (const r of estado.recomendaciones.filter(x => x.estado === 'vigente')) {
       const vencida = Date.parse(estado.ahora) - Date.parse(r.creadaEn) >= CADUCA_DIAS * DIA_MS;
       if (!vencida && candidatas.some(c => mismaClave(c, r))) continue;
-      // El tiempo manda; si no, un espacio que ya no es el activo se distingue de un disparador que dejó de cumplirse.
-      guardar(r, { estado: 'caducada', cerradaEn: estado.ahora, caducidad: vencida ? 'tiempo' : !inArea(r, deps.filter()) ? 'espacio' : 'disparador' });
+      // El interruptor apagado manda; después el tiempo; si no, un espacio que ya no es el activo se distingue de un disparador que dejó de cumplirse.
+      guardar(r, { estado: 'caducada', cerradaEn: estado.ahora, caducidad: !activas ? 'ajuste' : vencida ? 'tiempo' : !inArea(r, deps.filter()) ? 'espacio' : 'disparador' });
       cambio = true;
     }
     const todas = store.listRecomendaciones();

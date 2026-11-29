@@ -23,7 +23,7 @@ async function fixture(t: TestContext) {
   const chats = new Map<string, Chat>();
   const dataDirectory = path.join(root, 'data');
   const estudio = crearEstudio({
-    dataDirectory, signal: controller.signal, avisar() {},
+    dataDirectory, signal: controller.signal, avisar() {}, recomendacionesActivas: () => true,
     learning: {
       getSession: (id: string) => {
         const c = chats.get(id);

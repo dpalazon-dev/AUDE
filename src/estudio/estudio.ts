@@ -55,6 +55,8 @@ export interface EstudioDeps {
   learning: Pick<Aprendizaje, 'listSessions' | 'getSession'>;
   /** Avisa a las pantallas abiertas de que algo cambió. */
   avisar(tema: string): void;
+  /** El interruptor «Recomendaciones del tutor» de Ajustes; se lee al evaluar. */
+  recomendacionesActivas(): boolean;
 }
 
 export interface Estudio {
@@ -68,6 +70,8 @@ export interface Estudio {
   alCambiarChats(): void;
   /** Terminó un turno de la conversación. */
   alTerminarTurno(chatId: string): void;
+  /** Se guardaron los ajustes: se reevalúan las recomendaciones del tutor (apagadas se retiran; encendidas, desde cero). */
+  alCambiarAjustes(): void;
   detener(): void;
 }
 
@@ -116,7 +120,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const ritmo = createRitmo({ hecho, trazas: f => practice.progress(f).units.map(u => [...u.trace].reverse()), now, timeZone: TIME_ZONE });
   // Las recomendaciones del tutor: se evalúan tras cada escritura (`changed`), cada turno asentado y cada cambio de día.
   const recomendaciones = createRecomendaciones(study, {
-    planes: f => ops.plans(f), paso: f => lecturas.pasos(f)[0] ?? null, sesiones: () => deps.learning.listSessions(), filter, now, newId: randomUUID, timeZone: TIME_ZONE,
+    planes: f => ops.plans(f), paso: f => lecturas.pasos(f)[0] ?? null, sesiones: () => deps.learning.listSessions(), filter, now, newId: randomUUID, timeZone: TIME_ZONE, activas: deps.recomendacionesActivas,
     avisar: () => { if (!disposed && !deps.signal.aborted) deps.avisar(CHANGED_TOPIC); },
   });
   const superficies = createSuperficies(study, ops.staleReason, TIME_ZONE);
@@ -346,6 +350,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
       const dumped = dump !== null && ciclo.volcadoDelSondeo(dump.unitId, dump.texto, chatId);
       const exposed = practice.recordSessionExposure(chatId);
       if (dumped || exposed > 0) changed();
+    },
+    alCambiarAjustes() {
+      if (!disposed) recomendaciones.pedir();
     },
     detener() {
       disposed = true;

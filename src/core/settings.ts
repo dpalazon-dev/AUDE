@@ -380,6 +380,8 @@ export interface AgentSettings {
 	 *  tool-toggles map. Absent = enabled (the toggle discipline); the
 	 *  effective gate composes graph.enabled AND this switch. */
 	graphTools?: { enabled?: boolean };
+	/** Recomendaciones del tutor (Estudio): un único interruptor. Ausente = encendido. */
+	tutorRecommendations?: { enabled?: boolean };
 	/** System-prompt override SWITCHES keyed by segment path (absent key =
 	 *  off). Switch-on requires the override file to exist (enforced by the
 	 *  route); the switch is explicit so users keep a file on disk but run
@@ -771,6 +773,12 @@ function sanitizeAgent(raw: Record<string, unknown>): AgentSettings {
 		const enabled = (raw.graphTools as Record<string, unknown>).enabled;
 		if (enabled === undefined) out.graphTools = {};
 		else if (typeof enabled === "boolean") out.graphTools = { enabled };
+	}
+	// Recomendaciones del tutor: misma lectura indulgente (una forma mala se descarta y vuelve el encendido por defecto).
+	if (raw.tutorRecommendations !== null && typeof raw.tutorRecommendations === "object" && !Array.isArray(raw.tutorRecommendations)) {
+		const enabled = (raw.tutorRecommendations as Record<string, unknown>).enabled;
+		if (enabled === undefined) out.tutorRecommendations = {};
+		else if (typeof enabled === "boolean") out.tutorRecommendations = { enabled };
 	}
 	// Never drop a malformed access policy into the unrestricted default.
 	// The strict store reader separately reports its configuration error;

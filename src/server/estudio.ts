@@ -1,10 +1,11 @@
 import { PATHS } from "../../config.ts";
+import { tutorRecommendationsEnabled } from "../core/settings-resolution.ts";
 import { emit, subscribe } from "../core/events.ts";
 import { crearEstudio, type Estudio } from "../estudio/estudio.ts";
 import { compactionInFlight } from "./compaction.ts";
 import { crearInferenciaEstudio } from "./estudio-inferencia.ts";
 import { migrarDatosDeEstudio } from "./migrar-datos-estudio.ts";
-import { stores } from "./stores.ts";
+import { effectiveSettings, stores } from "./stores.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
 
 
@@ -31,6 +32,7 @@ export function estudio(): Estudio {
 			},
 		},
 		avisar: (topic) => emit("estudio-changed", { topic }),
+		recomendacionesActivas: () => tutorRecommendationsEnabled(effectiveSettings()),
 	});
 	// Lo que el núcleo anuncia por el bus de eventos: cambios en la lista de conversaciones y turnos terminados.
 	subscribe((event) => {

@@ -32,9 +32,11 @@ async function fixture(t: TestContext) {
   const ocupados = new Set<string>();
   const avisos: string[] = [];
   let modelo = 0;
+  const ajustes = { recomendaciones: true };
   const dataDirectory = path.join(root, 'data');
   const estudio = crearEstudio({
     dataDirectory, signal: new AbortController().signal, avisar: (topic: string) => { avisos.push(topic); },
+    recomendacionesActivas: () => ajustes.recomendaciones,
     learning: {
       getSession: (id: string) => {
         const c = chats.get(id);
@@ -57,7 +59,7 @@ async function fixture(t: TestContext) {
   };
   const registro = () => store.listRecomendaciones();
   const ocupar = (id: string, ocupado: boolean) => { if (ocupado) ocupados.add(id); else ocupados.delete(id); };
-  return { ocupar, call, store, vigente, avanzar, hablarlo, registro, avisos, chats, estudio, usosDelModelo: () => modelo };
+  return { ajustes, ocupar, call, store, vigente, avanzar, hablarlo, registro, avisos, chats, estudio, usosDelModelo: () => modelo };
 }
 type F = Awaited<ReturnType<typeof fixture>>;
 
@@ -468,4 +470,51 @@ test('descartar sigue callando aunque haya actividad en una conversación sobre 
   f.avanzar(3 * HORA);
   assert.equal(await f.vigente(), null);
   assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 0);
+});
+
+test('apagar «Recomendaciones del tutor» retira la vigente como caducada, sin callar nada, y apagado no nace ninguna', async t => {
+  const f = await fixture(t);
+  const p = await plan(f, 'Plan', ['tarea:Hoja 1']);
+  const r = (await f.vigente())!;
+  f.avanzar(100);
+  f.ajustes.recomendaciones = false;
+  f.estudio.alCambiarAjustes();
+  const antes = f.avisos.length;
+  f.avanzar(300);
+  assert.equal(await f.vigente(), null);
+  const cerrada = f.registro().find(x => x.id === r.id)!;
+  assert.deepEqual([cerrada.estado, cerrada.caducidad, cerrada.cerradaEn], ['caducada', 'ajuste', new Date(AHORA + 100 + 300).toISOString()]);
+  assert.ok(f.avisos.length > antes, 'avisa a las pantallas de que se retiró');
+  // Apagado, ni un cambio del plan ni el paso del tiempo hacen nacer otra.
+  await plan(f, 'Otro plan', ['tarea:Hoja 2']);
+  await marcarHecho(f, p, p.ids['Hoja 1']!);
+  f.avanzar(2 * HORA);
+  assert.equal(await f.vigente(), null);
+  assert.equal(f.registro().length, 1);
+});
+
+test('encender de nuevo reevalúa desde cero: la retirada por el interruptor no calla ni impone la hora de separación', async t => {
+  const f = await fixture(t);
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  const primera = (await f.vigente())!;
+  f.ajustes.recomendaciones = false;
+  f.estudio.alCambiarAjustes();
+  f.avanzar(300);
+  assert.equal(await f.vigente(), null);
+  f.ajustes.recomendaciones = true;
+  f.estudio.alCambiarAjustes();
+  f.avanzar(300);
+  const nueva = (await f.vigente())!;
+  assert.notEqual(nueva.id, primera.id);
+  assert.equal(nueva.elementoId, primera.elementoId, 'la misma tarea, porque no se descartó');
+  assert.equal(nueva.estado, 'vigente');
+});
+
+test('con el interruptor apagado desde el principio no nace ninguna, ni al abrir ni al leer', async t => {
+  const f = await fixture(t);
+  f.ajustes.recomendaciones = false;
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
+  f.avanzar(2000);
+  assert.equal(await f.vigente(), null);
+  assert.equal(f.registro().length, 0);
 });
