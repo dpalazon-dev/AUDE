@@ -15,23 +15,18 @@ import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useServerEvent, useServerResync } from "@/components/server-events";
+import { SuperficieDeRegistro } from "@/components/a2ui/superficie-de-registro";
 import { llamarEstudio } from "./llamar";
 import { ErrorDeLectura } from "./error-lectura";
 import type { LecturaPorDecidir } from "./tipos";
-import { rutaPlan } from "./plan";
 
 export type PlanPropuesto = LecturaPorDecidir["planes"][number];
 export type Sugerencia = LecturaPorDecidir["sugerencias"][number];
 
 export interface AccionesPorDecidir {
 	abrirUnidad(unitId: string): void;
-	abrirPlan(planId: string): void;
-	aceptarPlan(p: PlanPropuesto): void;
-	descartarPlan(p: PlanPropuesto): void;
 	aceptarSugerencia(s: Sugerencia): void;
 	descartarSugerencia(s: Sugerencia): void;
-	aplicarCambio(id: string): void;
-	rechazarCambio(id: string): void;
 	confirmarBorrador(id: string): void;
 	descartarBorrador(id: string): void;
 }
@@ -62,22 +57,12 @@ export function ListaPorDecidir({ lectura, ocupado, error, errorLectura = false,
 				<p className="text-sm text-muted-foreground">Nada pendiente de tu decisión.</p>
 			) : (
 				<ul className="space-y-2">
+					{/* Las propuestas del plan son el componente de A2UI, el mismo que en el chat y en la página del plan (ticket 22). */}
 					{lectura.planes.map(p => (
-						<Decision key={p.id} ocupado={ocupado} confirmarTexto="Aceptar" confirmar={() => acciones.aceptarPlan(p)} descartar={() => acciones.descartarPlan(p)}>
-							<p className="text-xs text-muted-foreground">Plan propuesto por el tutor · {p.elementos === 1 ? "1 elemento" : `${p.elementos} elementos`}</p>
-							<button type="button" onClick={() => acciones.abrirPlan(p.id)} className="anillo-foco text-left font-medium hover:underline">{p.objetivo}</button>
-						</Decision>
+						<li key={p.id} className="rounded-lg border border-border p-3 text-sm"><SuperficieDeRegistro componente="PropuestaDePlan" id={p.id} /></li>
 					))}
 					{lectura.cambios.map(c => (
-						<Decision key={c.id} ocupado={ocupado} confirmarTexto="Aplicar" descartarTexto={c.caducado ? "Descartar" : "Rechazar"}
-							confirmar={c.caducado ? undefined : () => acciones.aplicarCambio(c.id)} descartar={() => acciones.rechazarCambio(c.id)}>
-							<p className="text-xs text-muted-foreground">
-								Cambio del plan <button type="button" onClick={() => acciones.abrirPlan(c.planId)} className="hover:underline">«{c.objetivo}»</button>
-							</p>
-							{c.descripcion.map(d => <p key={d}>{d}</p>)}
-							{c.motivo && <p className="text-muted-foreground">{c.motivo}</p>}
-							{c.caducado && <p className="text-destructive">Ya no se puede aplicar: {c.caducado}.</p>}
-						</Decision>
+						<li key={c.id} className="rounded-lg border border-border p-3 text-sm"><SuperficieDeRegistro componente="CambioDelPlan" id={c.id} /></li>
 					))}
 					{lectura.sugerencias.map(x => (
 						<Decision key={x.unitId} ocupado={ocupado} confirmarTexto="Aceptar" confirmar={() => acciones.aceptarSugerencia(x)} descartar={() => acciones.descartarSugerencia(x)}>
@@ -204,13 +189,8 @@ export function usePorDecidir() {
 
 	const acciones: AccionesPorDecidir = {
 		abrirUnidad: (id) => { setAbierto(false); router.push(`/unidad/${id}`); },
-		abrirPlan: (id) => { setAbierto(false); router.push(rutaPlan(id)); },
-		aceptarPlan: (p) => decidir(() => llamarEstudio("aceptar-plan", { id: p.id, expectedRevision: p.revision })),
-		descartarPlan: (p) => decidir(() => llamarEstudio("descartar-plan", { id: p.id, expectedRevision: p.revision })),
 		aceptarSugerencia: (x) => decidir(() => llamarEstudio("aceptar-sugerencia", { id: x.unitId, expectedRevision: x.revision })),
 		descartarSugerencia: (x) => decidir(() => llamarEstudio("descartar-sugerencia", { id: x.unitId, expectedRevision: x.revision })),
-		aplicarCambio: (id) => decidir(() => llamarEstudio("aplicar-propuesta", { id })),
-		rechazarCambio: (id) => decidir(() => llamarEstudio("rechazar-propuesta", { id })),
 		confirmarBorrador: (id) => decidir(() => llamarEstudio("kb-confirmar", { draftIds: [id] })),
 		descartarBorrador: (id) => decidir(() => llamarEstudio("kb-descartar", { draftId: id })),
 	};

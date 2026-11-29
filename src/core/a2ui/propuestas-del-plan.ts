@@ -25,6 +25,11 @@ export const esComponenteDeRegistro = (value: unknown): value is ComponenteDeReg
 /** El `surfaceId` fuera de un turno: `<componente>:<id del registro>`. */
 export const surfaceIdDeRegistro = (componente: ComponenteDeRegistro, id: string) => `${componente}:${id}`;
 
+/** El evento de ventana con que una función de dominio avisa de que su decisión ya respondió bien: quien muestra el registro
+ *  lo relee en el acto, sin esperar al aviso `estudio-changed` (que solo refleja lo hecho en otro sitio). */
+export const EVENTO_DECISION = "estudio-decision";
+export interface DetalleDeDecision { operacion: string; id: string }
+
 export interface ElementoDePropuesta { tipo: "tema" | "tarea" | "hito"; titulo: string; fecha?: string }
 
 export interface DatosDePropuestaDePlan {

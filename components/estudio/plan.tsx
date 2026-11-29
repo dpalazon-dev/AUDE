@@ -34,6 +34,7 @@ import { useServerEvent, useServerResync } from "@/components/server-events";
 import { SuperficieDeRegistro } from "@/components/a2ui/superficie-de-registro";
 import { cn } from "@/lib/utils";
 import { GRUPOS, TEXTO_ESTADO } from "./ciclo";
+import { EVENTO_DECISION, type DetalleDeDecision } from "@/src/core";
 import { cambiarPlan, llamarEstudio, type CambioDelPlan } from "./llamar";
 import { BandaSuperior, BarraProgreso, MenuMas, Migas, Vacio, useConfirmar } from "./marco";
 import { esFavorito, useFavoritos } from "./favoritos";
@@ -1031,6 +1032,15 @@ export function PaginaPlan({ id }: { id: string }) {
 	useEffect(() => { void leer(); }, [leer]);
 	useServerEvent("estudio-changed", () => { void leer(); });
 	useServerResync(() => void leer());
+	// Descartar el plan propuesto (la propuesta de A2UI) lleva a Inicio, como cuando era un botón de la página.
+	useEffect(() => {
+		const alDecidir = (e: Event) => {
+			const d = (e as CustomEvent<DetalleDeDecision>).detail;
+			if (d?.operacion === "descartar-plan" && d.id === id) router.push("/");
+		};
+		window.addEventListener(EVENTO_DECISION, alDecidir);
+		return () => window.removeEventListener(EVENTO_DECISION, alDecidir);
+	}, [id, router]);
 
 	const operar = async (fn: (p: PlanLeido) => Promise<unknown>, despues?: (r: unknown) => void) => {
 		if (!plan) return;

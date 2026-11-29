@@ -3,7 +3,7 @@ import { parseHTML } from "linkedom";
 /** Un documento linkedom como globales del navegador. Se importa el primero: `next/dynamic` decide si está en el servidor
  *  (`typeof window`) cuando se carga su módulo, y los imports se evalúan antes que el cuerpo del test. */
 const dom = parseHTML("<html><body></body></html>");
-Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event });
+Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, Event: dom.window.Event, CustomEvent: dom.window.CustomEvent });
 
 export const { window, document } = dom;
 
