@@ -5,8 +5,11 @@
  * cliente.
  */
 
-/** Identificador del catálogo `nucleo` (versionado). El catálogo `estudio` tendrá el suyo propio. */
+/** Identificador del catálogo `nucleo` (versionado). */
 export const NUCLEO_CATALOG_ID = "harnessacademico.app:nucleo/v1";
+
+/** Identificador del catálogo `estudio` (versionado, propio: no reutiliza el de `nucleo`). */
+export const ESTUDIO_CATALOG_ID = "harnessacademico.app:estudio/v1";
 
 /** v1.0 `createSurface` autocontenido: componentes y modelo de datos en línea. */
 export interface A2uiCreateSurface {

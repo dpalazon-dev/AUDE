@@ -197,7 +197,7 @@ describe("«Más acciones del plan»: favoritos", () => {
 		const m = montar();
 		const llamadas: string[] = [];
 		const acciones = {
-			cambiar: nada, editarObjetivo: nada, aceptar: nada, descartar: nada, archivar: nada, trabajar: nada, aplicarCambio: nada, rechazarCambio: nada,
+			cambiar: nada, editarObjetivo: nada, archivar: nada, trabajar: nada,
 			moverAEspacio: nada, navegar: nada, alternarFavorito: () => { llamadas.push("favorito"); },
 		};
 		await act(async () => { root!.render(<PaginaPlanEstudio plan={PLAN} favorito={favorito} ocupado={false} error={null} acciones={acciones} />); });

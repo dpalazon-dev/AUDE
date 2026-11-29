@@ -10,7 +10,7 @@ const Superficie = dynamic(() => import("./superficie"), { ssr: false, loading: 
 
 /** Mientras baja el chunk diferido: una línea atenuada del alto de la línea de la pregunta (la prosa del tutor: tamaño por interlineado) y con el
  *  mismo margen que la superficie, para que no salte el hilo al llegar. */
-function EsqueletoDeSuperficie() {
+export function EsqueletoDeSuperficie() {
 	return <div aria-hidden data-a2ui-esqueleto="" className="my-3 h-[calc(var(--lh-prose-size)*var(--lh-prose-leading))] rounded bg-muted/60 motion-safe:animate-pulse" />;
 }
 

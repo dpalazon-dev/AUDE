@@ -14,8 +14,7 @@ import type { ElementoPlan, PlanLeido } from "../components/estudio/tipos.ts";
 
 const nada = () => {};
 const acciones = {
-	cambiar: nada, editarObjetivo: nada, aceptar: nada, descartar: nada, archivar: nada, trabajar: nada,
-	aplicarCambio: nada, rechazarCambio: nada, moverAEspacio: nada, navegar: nada,
+	cambiar: nada, editarObjetivo: nada, archivar: nada, trabajar: nada, moverAEspacio: nada, navegar: nada,
 };
 const ciclo = { orientar: "hecho", exponer: "pendiente", reconstruir: "vacio", mantener: "vacio" } as const;
 const PLAN: PlanLeido = {
@@ -81,22 +80,24 @@ describe("PaginaPlanEstudio", () => {
 		assert.match(pagina({ elementos: [e3] }), /<button[^>]*disabled=""[^>]*title="Todos los elementos están marcados"[^>]*data-continuar="nada"/);
 	});
 
-	it("un plan propuesto se acepta o se descarta entero, y sus temas no se trabajan hasta aceptarlo", () => {
+	it("un plan propuesto monta la propuesta del registro (A2UI), y sus temas no se trabajan hasta aceptarlo", () => {
 		const html = pagina({ estado: "propuesto" });
-		assert.match(html, /data-testid="plan-propuesto"[\s\S]*>Aceptar<[\s\S]*>Descartar</);
+		// La propuesta es el componente `PropuestaDePlan`, leído de Estudio: en estático solo está su sitio y el esqueleto.
+		assert.match(html, /data-testid="plan-propuesto"[^>]*>\s*<div[^>]*data-a2ui-esqueleto/);
 		assert.match(html, /<button[^>]*disabled=""[^>]*title="Acepta primero el plan"[^>]*>Trabajar<svg/);
 		assert.doesNotMatch(html, /Más acciones del plan/);
 		assert.doesNotMatch(html, /data-continuar/);
 		assert.doesNotMatch(pagina(), /data-testid="plan-propuesto"/);
 	});
 
-	it("los cambios del tutor se aplican o se rechazan; uno caducado solo se descarta", () => {
+	it("cada cambio pendiente del tutor monta su `CambioDelPlan` (A2UI); sin cambios no hay sección", () => {
 		const html = pagina({ cambios: [
 			{ id: "c1", descripcion: ["Añadir el tema «SVM»"], motivo: "Te falta un clasificador de margen", caducado: null },
 			{ id: "c2", descripcion: ["Quitar el tema «Regresión lineal»"], motivo: "", caducado: "otro cambio del plan ya tocó el tema «Regresión lineal»" },
 		] });
-		assert.match(html, /Añadir el tema «SVM»[\s\S]*Te falta un clasificador de margen[\s\S]*>Aplicar<[\s\S]*>Rechazar</);
-		assert.match(html, /Ya no se puede aplicar: otro cambio[\s\S]*>Descartar</);
+		assert.equal(html.match(/data-a2ui-esqueleto/g)?.length, 2);
+		assert.match(html, /data-testid="cambios-propuestos"/);
+		assert.doesNotMatch(pagina(), /data-testid="cambios-propuestos"/);
 	});
 
 	it("se añade desde el botón del itinerario; un plan vacío lo dice y ofrece añadir un tema", () => {

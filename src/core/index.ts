@@ -34,6 +34,7 @@ export * from "./a2ui/problema.ts";
 export * from "./a2ui/trabajo.ts";
 export * from "./a2ui/trabajo-antiguo.ts";
 export * from "./a2ui/imagen.ts";
+export * from "./a2ui/propuestas-del-plan.ts";
 export * from "./a2ui/propietarios.ts";
 export { MAX_TEXTO_PREGUNTA } from "./a2ui/pregunta.ts";
 // The event bus (push architecture, 2026-10-02): vocabulary + emit/subscribe

@@ -28,6 +28,8 @@ export interface StudyStore {
   savePlan(plan: StudyPlan, expectedRevision: number | null): StudyPlan;
   /** Moves a discarded plan to `plans/.papelera`. */
   trashPlan(id: string, expectedRevision: number): void;
+  /** The last copy of a discarded plan in `plans/.papelera`, or null if it was never discarded. */
+  getTrashedPlan(id: string): StudyPlan | null;
   getProposal(id: string): PlanProposal | null;
   listProposals(planId?: string): PlanProposal[];
   saveProposal(proposal: PlanProposal, expectedRevision: number | null): PlanProposal;
@@ -98,6 +100,19 @@ export function openStudyStore(root: string): StudyStore {
     fs.renameSync(file(collection, id), path.join(bin, `${id}-${Date.now()}.json`));
   }
 
+  /** The newest binned copy of a record: `<collection>/.papelera/<id>-<ms>.json`. */
+  function binned<T>(collection: Collection, id: string, parse: (v: unknown) => T): T | null {
+    const bin = path.join(root, collection, '.papelera');
+    let names: string[];
+    try { names = fs.readdirSync(bin); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error; }
+    const prefix = `${id}-`;
+    const newest = names.filter(n => n.startsWith(prefix) && /^\d+\.json$/.test(n.slice(prefix.length))).sort((a, b) => Number.parseInt(a.slice(prefix.length), 10) - Number.parseInt(b.slice(prefix.length), 10)).at(-1);
+    if (!newest) return null;
+    try { return parse(JSON.parse(fs.readFileSync(path.join(bin, newest), 'utf8'))); }
+    catch { return null; }
+  }
+
   /** Lists valid records; temporary files are skipped and a corrupt record does not hide the rest. */
   function list<T>(collection: Collection, parse: (v: unknown) => T): T[] {
     const records: T[] = [];
@@ -137,6 +152,7 @@ export function openStudyStore(root: string): StudyStore {
     listPlans: () => list('plans', parsePlan),
     savePlan: (plan, expected) => save('plans', plan, expected, parsePlan),
     trashPlan: (id, expected) => trash('plans', id, expected, parsePlan),
+    getTrashedPlan: id => binned('plans', id, parsePlan),
     getProposal: id => read('proposals', id, parseProposal),
     listProposals: planId => list('proposals', parseProposal).filter(p => planId === undefined || p.planId === planId),
     saveProposal: (proposal, expected) => save('proposals', proposal, expected, parseProposal),
