@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { Button } from "@/components/ui/button";
+import { PathInput } from "@/components/path-input";
 import { Kbd } from "@/components/ui/kbd";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useOptionalInteractionLayers } from "@/components/interaction-layers";
@@ -25,7 +26,7 @@ import type { Dibujo } from "@/components/dibujar/use-dibujo";
 import { cn } from "@/lib/utils";
 import { MAX_TEXTO_PREGUNTA, type BorradorDeSuperficie } from "@/src/core";
 import { accionDeTeclaExplicacion } from "./explicacion-vista";
-import { escDeCampo, FOCO, useTeclado } from "./pregunta-vista";
+import { AvisoDeLongitud, escDeCampo, FOCO, useTeclado } from "./pregunta-vista";
 
 export type ResultadoProblema = {
 	/** El resultado de `conclude`: solved, solvedWithHints, movedOn, surrendered o dismissed. */
@@ -37,6 +38,8 @@ export interface ProblemaVistaProps {
 	enunciado: string;
 	estado: "pendiente" | "resuelta";
 	resultado?: ResultadoProblema;
+	/** Por qué ahora no se puede enviar (compactación, un turno ajeno en marcha): «Enviar» se deshabilita y lo dice. */
+	bloqueo?: string;
 	/** El problema espera intentos (es el activo): responde al teclado y al ratón. */
 	activa: boolean;
 	/** Un intento ya salió y su turno sigue en marcha: no se envía otro hasta que termine. */
@@ -68,13 +71,14 @@ const RESULTADOS: Record<string, string> = {
 export const resultadoDeProblema = (resultado: string) => RESULTADOS[resultado] ?? (resultado || "concluido");
 
 export function ProblemaVista(v: ProblemaVistaProps) {
-	if (v.estado === "resuelta" && v.resultado) return <ProblemaResuelto {...v} resultado={v.resultado} />;
+	// Una resuelta guardada sin resultado (malformada) se lee como concluida, no como un campo inerte.
+	if (v.estado === "resuelta") return <ProblemaResuelto {...v} resultado={v.resultado ?? { resultado: "", intentos: [] }} />;
 	return <ProblemaPendiente {...v} />;
 }
 
 function ProblemaPendiente(v: ProblemaVistaProps) {
 	const raiz = useRef<HTMLDivElement>(null);
-	const campo = useRef<HTMLTextAreaElement>(null);
+	const campo = useRef<HTMLDivElement>(null);
 	const controller = useOptionalInteractionLayers();
 	const [texto, setTexto] = useState(v.borrador?.texto ?? "");
 	// El texto vive también en una referencia: un envío que espera a que termine el dictado lee el último.
@@ -105,7 +109,8 @@ function ProblemaPendiente(v: ProblemaVistaProps) {
 	const largo = texto.trim().length;
 	const demasiado = largo > MAX_TEXTO_PREGUNTA;
 	const conDibujo = !!v.dibujo?.tiene;
-	const puedeEnviar = (largo > 0 || conDibujo) && !demasiado;
+	const puedeEnviar = (largo > 0 || conDibujo) && !demasiado && !v.bloqueo;
+	const bloqueada = !v.activa;
 
 	// El campo nace enfocado, sin robar el foco a otro campo ni desplazar el hilo.
 	useEffect(() => {
@@ -149,28 +154,24 @@ function ProblemaPendiente(v: ProblemaVistaProps) {
 				<v.Md markdown={v.enunciado} />
 			</div>
 			{v.dibujo?.abierto && <PanelDibujo dibujo={v.dibujo} />}
-			<textarea
+			<PathInput
 				ref={campo}
 				value={texto}
-				rows={3}
+				inert={bloqueada || undefined}
 				placeholder="Trabaja aquí, piensa en voz alta."
 				aria-label="Tu razonamiento"
-				onChange={(e) => cambiarTexto(e.target.value)}
+				onValueChange={cambiarTexto}
 				onKeyDown={(e) => {
 					if (e.key === "Escape") return escDeCampo(e, controller);
 					if (e.key !== "Enter" || composingQuestionKey(e) || (e.shiftKey && !e.metaKey && !e.ctrlKey)) return;
 					e.preventDefault();
 					if (puedeEnviar) enviar();
 				}}
-				className={cn("field-sizing-content max-h-72 min-h-20 w-full resize-none rounded-md border border-border/70 bg-transparent px-2 py-1.5 text-sm placeholder:text-muted-foreground", FOCO)}
+				className={cn("max-h-72 min-h-20 rounded-md border border-border/70 bg-transparent px-2 py-1.5 text-sm", FOCO)}
 			/>
 			<p className="text-xs text-muted-foreground" data-pista="">
-				Enter envía · Shift+Enter salto de línea
-				{largo > MAX_TEXTO_PREGUNTA * 0.9 && (
-					<span role={demasiado ? "alert" : undefined} className={cn("ml-3", demasiado && "text-error")}>
-						{largo}/{MAX_TEXTO_PREGUNTA}{demasiado ? ": demasiado largo, acórtalo para enviar" : ""}
-					</span>
-				)}
+				{v.bloqueo ?? "Enter envía · Shift+Enter salto de línea"}
+				<span className="ml-3"><AvisoDeLongitud largo={largo} /></span>
 			</p>
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
 				<Button variant="link" size="sm" className="h-auto px-0" disabled={v.enviando || !v.activa || !puedeEnviar} onClick={enviar}>

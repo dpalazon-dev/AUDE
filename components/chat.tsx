@@ -142,6 +142,8 @@ const MARGIN_GAP = 16;
 const MARGIN_MIN_W = 220;
 // The dock overlay's gradient band (h-24) — part of the reserved tail.
 const GRADIENT_H = 96;
+/** Lo que dicen las superficies mientras no se puede enviar porque la sesión se está compactando. */
+const AVISO_COMPACTANDO = "Compactando la sesión…";
 
 /**
  * Server-sync channel for artifact renderers: the CENTRAL jobs poll in Chat
@@ -822,8 +824,8 @@ export function Chat({
 	const cycleChatFields = useCallback((): readonly HTMLElement[] => {
 		const pick = (sel: string) => Array.from(document.querySelectorAll<HTMLElement>(sel));
 		return [
-			...pick('[data-testid="reading-thinking-field"] [data-file-path-input]'),
-			...pick('[data-testid="question-dock"] [data-file-path-input]'),
+			// Los campos de las superficies A2UI pendientes (intento, respuesta, «Otra…», «Razonar»): son PathInput, reciben Citar y rutas.
+			...pick('[data-a2ui-surface] [data-file-path-input]'),
 			...pick('[data-testid="composer"] [data-file-path-input]'),
 		];
 	}, []);
@@ -1862,6 +1864,7 @@ ${m.texto}` : m.texto);
 																onDescartar={() => setAbortAsk("question")}
 																borrador={pending && pending.toolCallId === part.toolCallId ? questionDraft(pending.key)?.superficie : undefined}
 																onBorrador={guardarBorrador}
+																bloqueo={compacting ? AVISO_COMPACTANDO : undefined}
 															/>
 														);
 														// Una de superficie sin superficie válida no queda invisible: respaldo mínimo.
@@ -1927,6 +1930,7 @@ ${m.texto}` : m.texto);
 									onDescartar={() => setAbortAsk("problem")}
 									borrador={questionDraft(claveDeBorradorDeProblema(activeProblem.toolCallId))?.superficie}
 									onBorrador={guardarBorrador}
+									bloqueo={compacting ? AVISO_COMPACTANDO : busy && !submissionRunner.occupied ? "Esperando al tutor…" : undefined}
 									fallback={<PreguntaRota input={{ question: (activeProblem.input as { statement?: unknown } | null)?.statement }} onDescartar={() => setAbortAsk("problem")} />}
 								/>
 							)}

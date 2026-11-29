@@ -18,6 +18,8 @@ import { parseHTML } from "linkedom";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Root } from "react-dom/client";
 import { DataContext } from "@a2ui/web_core";
+import { INSERT_CITATION_EVENT, INSERT_FILE_PATHS_EVENT } from "../components/path-input.tsx";
+import { serializeCitation } from "../src/core/citations.ts";
 import { DetalleDeProblema, ProblemaVista, resultadoDeProblema, type ProblemaVistaProps } from "../components/a2ui/problema-vista.tsx";
 import { accionesDeProblema, type PropsDeProblema } from "../components/a2ui/catalogo-nucleo.ts";
 import { Markdown } from "../components/a2ui/markdown.tsx";
@@ -30,10 +32,13 @@ const { window, document } = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window, document, Element: window.Element, HTMLElement: window.HTMLElement, Event: window.Event });
 let activo: Element = document.body;
 Object.defineProperty(document, "activeElement", { get: () => activo });
-const seleccion = { anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0, rangeCount: 0 };
+const seleccion = { anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0, rangeCount: 0, setBaseAndExtent() {}, removeAllRanges() {}, addRange() {}, getRangeAt() { return null; } };
 Object.assign(document, { getSelection: () => seleccion });
 Object.assign(window, { getSelection: () => seleccion });
 Object.assign(window.HTMLElement.prototype, { attachEvent() {}, detachEvent() {} });
+// linkedom guarda el atributo como `contentEditable` (React lo escribe así) y el teclado de las superficies reconoce los campos por `[contenteditable]`.
+const setAttribute = window.Element.prototype.setAttribute;
+window.Element.prototype.setAttribute = function (nombre: string, valor: string) { return setAttribute.call(this, nombre === "contentEditable" ? "contenteditable" : nombre, valor); };
 window.HTMLElement.prototype.focus = function () {
 	activo = this;
 	this.dispatchEvent(new window.Event("focusin", { bubbles: true }));
@@ -183,7 +188,7 @@ async function montar(base: Partial<ProblemaVistaProps> = {}) {
 		assert.ok(campo, "el campo existe");
 		await act(async () => { (campo as HTMLElement).focus(); });
 		await act(async () => {
-			Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")!.set!.call(campo, texto);
+			campo.textContent = texto;
 			campo.dispatchEvent(new window.Event("input", { bubbles: true }));
 			campo.dispatchEvent(Object.assign(new window.Event("keyup", { bubbles: true }), { key: "s" }));
 		});
@@ -191,7 +196,7 @@ async function montar(base: Partial<ProblemaVistaProps> = {}) {
 	const tecla = async (campo: Element, key: string, over: Record<string, unknown> = {}) => {
 		await act(async () => { campo.dispatchEvent(Object.assign(new window.Event("keydown", { bubbles: true, cancelable: true }), { key, ...over })); });
 	};
-	const campo = () => host.querySelector("textarea") as HTMLTextAreaElement;
+	const campo = () => host.querySelector("[role='textbox']") as HTMLElement;
 	return { host, envios, descartes, guardados, boton, pulsar, escribir, tecla, pintar, campo };
 }
 
@@ -203,7 +208,7 @@ describe("pendiente: escribir y enviar", () => {
 	it("enunciado, un campo con su rótulo y «Enviar» deshabilitado sin texto; «Descartar» y la pista de teclas a la vista", async () => {
 		const m = await montar();
 		assert.match(m.host.textContent ?? "", /Problema/);
-		assert.ok(m.host.querySelector("textarea[aria-label='Tu razonamiento']"));
+		assert.ok(m.host.querySelector("[role='textbox'][aria-label='Tu razonamiento']"));
 		assert.equal((m.boton(/Enviar/) as HTMLButtonElement).disabled, true);
 		assert.match(m.host.textContent ?? "", /Descartar/);
 		assert.match(m.host.textContent ?? "", /Enter envía · Shift\+Enter salto de línea/);
@@ -258,11 +263,11 @@ describe("pendiente: escribir y enviar", () => {
 		const m = await montar();
 		await m.escribir(m.campo(), "intento 1");
 		await m.tecla(m.campo(), "Enter");
-		assert.equal(m.campo().value, "intento 1", "enviado pero sin aceptar: se conserva");
+		assert.equal(m.campo().textContent, "intento 1", "enviado pero sin aceptar: se conserva");
 		await m.pintar({ enviando: false }); // rechazado: ningún `envios` nuevo
-		assert.equal(m.campo().value, "intento 1");
+		assert.equal(m.campo().textContent, "intento 1");
 		await m.pintar({ envios: 1 }); // aceptado
-		assert.equal(m.campo().value, "");
+		assert.equal(m.campo().textContent, "");
 		assert.deepEqual(m.guardados.at(-1), { texto: "" }, "el borrador también se vacía");
 	});
 
@@ -272,7 +277,7 @@ describe("pendiente: escribir y enviar", () => {
 		await m.tecla(m.campo(), "Enter");
 		await m.escribir(m.campo(), "ya pienso en el siguiente");
 		await m.pintar({ envios: 1 });
-		assert.equal(m.campo().value, "ya pienso en el siguiente");
+		assert.equal(m.campo().textContent, "ya pienso en el siguiente");
 	});
 
 	it("«Descartar» y Esc fuera del campo llaman al descarte", async () => {
@@ -296,6 +301,31 @@ describe("pendiente: escribir y enviar", () => {
 		await m.escribir(m.campo(), "x".repeat(4001));
 		assert.match(m.host.textContent ?? "", /demasiado largo/);
 		assert.equal((m.boton(/Enviar/) as HTMLButtonElement).disabled, true);
+		await m.tecla(m.campo(), "Enter");
+		assert.equal(m.envios.length, 0);
+	});
+});
+
+describe("el campo del intento es un PathInput: Citar y rutas de archivo entran como en el dock", () => {
+	it("recibe Citar y las rutas insertadas, y lo guarda en el borrador; es un campo de la lista de Tab", async () => {
+		const m = await montar();
+		const campo = m.campo();
+		assert.equal(campo.hasAttribute("data-file-path-input"), true, "lo ve el ciclo de campos y el destino de Citar");
+		await m.escribir(campo, "ab");
+		const link = serializeCitation({ version: 1, chatId: "c", messageId: "m", text: "una pista", prefix: "", suffix: "" } as never);
+		let insertada = false;
+		await act(async () => { campo.dispatchEvent(Object.assign(new window.Event(INSERT_CITATION_EVENT), { detail: { link, onInserted: () => { insertada = true; } } })); });
+		assert.equal(insertada, true);
+		assert.ok((m.guardados.at(-1) as { texto: string }).texto.includes(link), "la cita queda en el borrador");
+		await act(async () => { campo.dispatchEvent(Object.assign(new window.Event(INSERT_FILE_PATHS_EVENT), { detail: ["/notas.pdf"] })); });
+		assert.match((m.guardados.at(-1) as { texto: string }).texto, /notas\.pdf/);
+	});
+
+	it("durante la compactación (bloqueo) no se envía, ni con Enter, y lo dice", async () => {
+		const m = await montar({ bloqueo: "Compactando la sesión…" });
+		await m.escribir(m.campo(), "algo");
+		assert.equal((m.boton(/Enviar/) as HTMLButtonElement).disabled, true);
+		assert.match(m.host.textContent ?? "", /Compactando la sesión…/);
 		await m.tecla(m.campo(), "Enter");
 		assert.equal(m.envios.length, 0);
 	});

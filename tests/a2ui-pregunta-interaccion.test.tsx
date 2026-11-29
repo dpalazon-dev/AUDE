@@ -22,10 +22,13 @@ let activo: Element = document.body;
 Object.defineProperty(document, "activeElement", { get: () => activo });
 // linkedom no mueve el foco ni lo anuncia: React sigue el campo activo por `focusin` (y, sin `input` nativo, por
 // `attachEvent`) para detectar lo que se escribe.
-const seleccion = { anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0, rangeCount: 0 };
+const seleccion = { anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0, rangeCount: 0, setBaseAndExtent() {}, removeAllRanges() {}, addRange() {}, getRangeAt() { return null; } };
 Object.assign(document, { getSelection: () => seleccion });
 Object.assign(window, { getSelection: () => seleccion });
 Object.assign(window.HTMLElement.prototype, { attachEvent() {}, detachEvent() {} });
+// linkedom guarda el atributo como `contentEditable` (React lo escribe así) y el teclado de las superficies reconoce los campos por `[contenteditable]`.
+const setAttribute = window.Element.prototype.setAttribute;
+window.Element.prototype.setAttribute = function (nombre: string, valor: string) { return setAttribute.call(this, nombre === "contentEditable" ? "contenteditable" : nombre, valor); };
 window.HTMLElement.prototype.focus = function () {
 	activo = this;
 	this.dispatchEvent(new window.Event("focusin", { bubbles: true }));
@@ -102,10 +105,10 @@ describe("comprobar y sondear: dos pasos", () => {
 	it("pulsar un número de la escala envía a la vez con esa seguridad y el razonamiento escrito", async () => {
 		const m = await montar();
 		await m.pulsar(m.boton(/Razonar/));
-		const campo = m.host.querySelector("textarea")!;
+		const campo = m.host.querySelector("[role='textbox']")!;
 		assert.ok(campo, "«Razonar» despliega el campo");
 		await act(async () => {
-			Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")!.set!.call(campo, "porque sí");
+			campo.textContent = "porque sí";
 			campo.dispatchEvent(new window.Event("input", { bubbles: true }));
 			// Sobre linkedom, React detecta el cambio al soltar la tecla.
 			campo.dispatchEvent(Object.assign(new window.Event("keyup", { bubbles: true }), { key: "s" }));
@@ -148,8 +151,33 @@ describe("preguntar: sin seguridad", () => {
 		const m = await montar({ modo: "preguntar", etiqueta: "Pregunta" });
 		assert.equal((m.boton(/Enviar/) as HTMLButtonElement).disabled, true);
 		const libre = await montar({ modo: "preguntar", opciones: [] });
-		assert.ok(libre.host.querySelector("textarea[aria-label='Tu respuesta']"));
+		assert.ok(libre.host.querySelector("[role='textbox'][aria-label='Tu respuesta']"));
 		assert.equal(libre.host.querySelector("ol"), null);
+	});
+});
+
+describe("campos libres: PathInput, límite y compactación", () => {
+	it("la respuesta libre, «Otra…» y «Razonar» son PathInput (Citar y rutas) y no admiten un texto desmesurado", async () => {
+		const libre = await montar({ modo: "preguntar", opciones: [] });
+		assert.equal(libre.host.querySelector("[role='textbox'][aria-label='Tu respuesta']")?.hasAttribute("data-file-path-input"), true);
+		const otra = await montar({ modo: "preguntar" });
+		assert.equal(otra.host.querySelector("[role='textbox'][aria-label='Otra respuesta']")?.hasAttribute("data-file-path-input"), true);
+		const razonar = await montar({ plegada: true });
+		await razonar.pulsar(razonar.boton(/Razonar/));
+		assert.equal(razonar.host.querySelector("[role='textbox'][aria-label='Razonamiento']")?.hasAttribute("data-file-path-input"), true);
+	});
+
+	it("pasarse del límite avisa y bloquea el envío; con el bloqueo de la compactación tampoco se envía y se dice", async () => {
+		const m = await montar({ modo: "preguntar", opciones: [] });
+		const campo = m.host.querySelector("[role='textbox']")!;
+		await act(async () => { campo.textContent = "x".repeat(4001); campo.dispatchEvent(new window.Event("input", { bubbles: true })); });
+		assert.match(m.host.textContent ?? "", /demasiado largo/);
+		assert.equal((m.boton(/Enviar/) as HTMLButtonElement).disabled, true);
+		const b = await montar({ modo: "preguntar", opciones: [], bloqueo: "Compactando la sesión…" });
+		const c = b.host.querySelector("[role='textbox']")!;
+		await act(async () => { c.textContent = "hola"; c.dispatchEvent(new window.Event("input", { bubbles: true })); });
+		assert.equal((b.boton(/Enviar/) as HTMLButtonElement).disabled, true);
+		assert.match(b.host.textContent ?? "", /Compactando la sesión…/);
 	});
 });
 
@@ -169,11 +197,11 @@ describe("comprobación plegada", () => {
 		assert.equal(abiertas, 0, "razonar no abre la comprobación");
 		assert.equal(m.host.querySelector("[data-estado='plegada']") !== null, true);
 		assert.equal(m.host.querySelector("ol"), null, "la pregunta sigue sin verse");
-		const campo = m.host.querySelector("textarea")!;
-		assert.equal(campo.getAttribute("placeholder"), "Lo que se te ocurra mientras lees.");
+		const campo = m.host.querySelector("[role='textbox']")!;
+		assert.equal(campo.getAttribute("data-placeholder"), "Lo que se te ocurra mientras lees.");
 		assert.equal(document.activeElement, campo, "«Razonar» enfoca el campo");
 		await act(async () => {
-			Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")!.set!.call(campo, "pienso que sí");
+			campo.textContent = "pienso que sí";
 			campo.dispatchEvent(new window.Event("input", { bubbles: true }));
 			campo.dispatchEvent(Object.assign(new window.Event("keyup", { bubbles: true }), { key: "s" }));
 		});
@@ -183,8 +211,8 @@ describe("comprobación plegada", () => {
 		});
 		assert.equal(abiertas, 1);
 		assert.equal(m.host.querySelector("[data-estado='pendiente']") !== null, true, "la pregunta se ve");
-		const ahora = m.host.querySelector("textarea") as HTMLTextAreaElement;
-		assert.equal(ahora.getAttribute("placeholder"), "¿Por qué esta respuesta? Lo que se te ocurra.");
+		const ahora = m.host.querySelector("[role='textbox']") as HTMLElement;
+		assert.equal(ahora.getAttribute("data-placeholder"), "¿Por qué esta respuesta? Lo que se te ocurra.");
 		assert.notEqual(document.activeElement, ahora, "no roba el foco al abrir");
 		await m.pulsar(m.boton(/Alfa/));
 		await m.pulsar(m.boton(/Comprobar/));
