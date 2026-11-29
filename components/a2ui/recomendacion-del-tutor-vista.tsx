@@ -51,7 +51,8 @@ function conEvidencia(texto: string) {
 		: trozo);
 }
 
-interface Medida { ancho: number; alto: number; hueco: Caja | null; fila: Caja | null }
+/** `hueco` es la evidencia recortada a la ventana (lo que se dibuja); `bruto`, su caja real, que puede estar por debajo o por encima de la ventana. */
+interface Medida { ancho: number; alto: number; hueco: Caja | null; bruto: Caja | null; fila: Caja | null }
 
 const aCaja = (c: DOMRect): Caja => ({ izquierda: c.left, arriba: c.top, derecha: c.right, abajo: c.bottom });
 
@@ -63,13 +64,17 @@ function medir(evidencia: string, elemento: string): Medida {
 	const ancho = window.innerWidth, alto = window.innerHeight;
 	const cajas = Array.from(document.querySelectorAll<HTMLElement>(evidencia))
 		.map((e) => e.getBoundingClientRect()).filter((c) => c.width > 0 && c.height > 0);
-	if (cajas.length === 0) return { ancho, alto, hueco: null, fila: null };
+	if (cajas.length === 0) return { ancho, alto, hueco: null, bruto: null, fila: null };
 	const hueco = {
 		izquierda: Math.max(0, Math.min(...cajas.map((c) => c.left))), arriba: Math.max(0, Math.min(...cajas.map((c) => c.top))),
 		derecha: Math.min(ancho, Math.max(...cajas.map((c) => c.right))), abajo: Math.min(alto, Math.max(...cajas.map((c) => c.bottom))),
 	};
+	const bruto = {
+		izquierda: Math.min(...cajas.map((c) => c.left)), arriba: Math.min(...cajas.map((c) => c.top)),
+		derecha: Math.max(...cajas.map((c) => c.right)), abajo: Math.max(...cajas.map((c) => c.bottom)),
+	};
 	const caja = elemento ? document.querySelector<HTMLElement>(`[data-elemento-id="${elemento}"]`)?.getBoundingClientRect() : undefined;
-	return { ancho, alto, hueco, fila: caja && caja.height > 0 ? aCaja(caja) : null };
+	return { ancho, alto, hueco, bruto, fila: caja && caja.height > 0 ? aCaja(caja) : null };
 }
 
 /** Lo que ocupa el bloque del tutor, estimado con las mismas medidas relativas a la ventana que lo dibujan. */
@@ -78,7 +83,8 @@ function tamanoDelBloque({ ancho, alto }: Medida) {
 	return { ancho: personaje * 0.75 + 12 + Math.min(448, ancho * 0.55), alto: Math.max(personaje, 240) };
 }
 
-const colocacionDe = (m: Medida) => m.hueco ? colocarTutor({ ancho: m.ancho, alto: m.alto, hueco: m.hueco, fila: m.fila ?? m.hueco, bloque: tamanoDelBloque(m) }) : null;
+// Sin fila recomendada, la evidencia entera hace de fila: si no está a la vista, se desplaza la página hasta traer su principio arriba.
+const colocacionDe = (m: Medida) => m.bruto ? colocarTutor({ ancho: m.ancho, alto: m.alto, hueco: m.bruto, fila: m.fila ?? m.bruto, bloque: tamanoDelBloque(m) }) : null;
 
 /** Desplaza la página (su contenedor con scroll, o la ventana) `dy` píxeles. */
 function desplazarPagina(desde: Element, dy: number) {
@@ -129,7 +135,7 @@ function Spotlight({ ancla, elemento: elementoDelPlan, visto, recomendado, ocupa
 		const dy = enLinea ? 0 : colocacionDe(medir(evidencia, elemento))?.desplazar ?? 0;
 		if (dy) {
 			const fila = elemento ? document.querySelector(`[data-elemento-id="${elemento}"]`) : null;
-			desplazarPagina(fila ?? document.body, dy);
+			desplazarPagina(fila ?? document.querySelector(evidencia) ?? document.body, dy);
 			setMedida(medir(evidencia, elemento));
 		}
 		return () => { window.removeEventListener("resize", alRedimensionar); observador.disconnect(); };
