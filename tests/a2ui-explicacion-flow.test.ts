@@ -153,7 +153,9 @@ for (const [tool, input, etiqueta, secreto] of [
 			const raiz = resuelta.createSurface.components[0] as Record<string, any>;
 			assert.equal(raiz.component, "Explicacion");
 			assert.equal(raiz.estado, "resuelta");
-			assert.deepEqual(raiz.resultado, { texto: "Porque orbita cerca.", comprometida: input.correctAnswer, lectura: "pensaba en el Sol" });
+			// `recall` es recuerdo libre del sondeo: la superficie no revela la solución (el registro y el tutor, sí).
+			assert.deepEqual(raiz.resultado, { texto: "Porque orbita cerca.", ...(tool === "explain" ? { comprometida: input.correctAnswer } : {}), lectura: "pensaba en el Sol" });
+			assert.equal(JSON.stringify(resuelta).includes(secreto), tool === "explain");
 
 			// El modelo recibe el resultado estructurado del servidor; nunca userMessage ni superficies.
 			const sent = JSON.stringify(seen[1]!.messages.find((m) => m.role === "toolResult")!.content);
@@ -190,6 +192,7 @@ for (const [tool, input, etiqueta, secreto] of [
 				responder("call-1", {}),
 				responder("call-1", { texto: 42 }),
 				responder("call-1", { texto: "x".repeat(4001) }),
+				responder("call-1", { texto: "  " + "x".repeat(4001) + "  " }),
 				responder("call-1", { texto: "ok", razonamiento: "y".repeat(4001) }),
 				responder("call-1", { texto: "ok", razonamiento: ["no"] }),
 				{ ...responder("call-1", { texto: "ok" }), name: "otra" },

@@ -22,7 +22,7 @@ import { useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { composingQuestionKey } from "@/components/question-keys";
 import { finishDictation, isDictationActive, joinDictation, useDictationTarget } from "@/components/dictation";
 import { cn } from "@/lib/utils";
-import { MAX_TEXTO_PREGUNTA } from "@/src/core";
+import { MAX_TEXTO_PREGUNTA, type BorradorDeSuperficie } from "@/src/core";
 import { CampoDeRazonamiento, EnLinea, escDeCampo, FOCO, PreguntaPlegada, RazonamientoDeDavid, useTeclado, type Razon, type TeclaDePregunta } from "./pregunta-vista";
 
 export type ResultadoExplicacion = {
@@ -52,6 +52,9 @@ export interface ExplicacionVistaProps {
 	abrir: () => void;
 	/** Descarta la pregunta (el mismo efecto que el diálogo de abortar). */
 	descartar?: () => void;
+	/** Lo que David dejó escrito (texto, razonamiento) y dónde guardar lo que escribe. */
+	borrador?: BorradorDeSuperficie;
+	guardarBorrador?: (cambio: Partial<BorradorDeSuperficie>) => void;
 	/** Dispara `responder` con el texto y el razonamiento de la lectura. */
 	enviar: (opts: { texto: string; razonamiento?: string }) => void;
 	/** El Markdown de la app (con KaTeX), el mismo de la prosa del tutor. */
@@ -81,14 +84,17 @@ export function accionDeTeclaExplicacion(e: TeclaDePregunta, v: EstadoDeTecladoE
 // ─── la vista ────────────────────────────────────────────────────────────────
 
 export function ExplicacionVista(v: ExplicacionVistaProps) {
-	const [razonando, setRazonando] = useState(false);
-	const [razonamiento, setRazonamiento] = useState("");
+	const [razonando, setRazonando] = useState(!!v.borrador?.razonamiento);
+	const [razonamiento, setRazonamiento] = useState(v.borrador?.razonamiento ?? "");
 	const [enfocar, setEnfocar] = useState(false);
 	// Lo que se dicta mientras la comprobación está plegada es lo que se piensa al leer: el campo lo reclama.
-	const razonRef = useRef("");
+	const razonRef = useRef(v.borrador?.razonamiento ?? "");
+	const guardarRef = useRef(v.guardarBorrador);
+	guardarRef.current = v.guardarBorrador;
 	const cambiar = useCallback((texto: string) => {
 		razonRef.current = texto;
 		setRazonamiento(texto);
+		guardarRef.current?.({ razonamiento: texto });
 	}, []);
 	useDictationTarget(useCallback((t: string) => { setRazonando(true); cambiar(joinDictation(razonRef.current, t)); }, [cambiar]), v.plegada && v.activa);
 	const razon: Razon = {
@@ -109,18 +115,28 @@ function ExplicacionPendiente(v: ExplicacionVistaProps & { razon: Razon }) {
 	const raiz = useRef<HTMLDivElement>(null);
 	const campo = useRef<HTMLTextAreaElement>(null);
 	const controller = useOptionalInteractionLayers();
-	const [texto, setTexto] = useState("");
+	const [texto, setTexto] = useState(v.borrador?.texto ?? "");
 	// El texto vive también en una referencia: un envío que espera a que termine el dictado lee el último.
-	const textoRef = useRef("");
+	const textoRef = useRef(v.borrador?.texto ?? "");
+	const guardarRef = useRef(v.guardarBorrador);
+	guardarRef.current = v.guardarBorrador;
 	const cambiarTexto = useCallback((t: string) => {
 		textoRef.current = t;
 		setTexto(t);
+		guardarRef.current?.({ texto: t });
 	}, []);
+	// Un solo envío en vuelo: un Enter repetido o uno durante el dictado no encola otro. Se libera si el envío se rechaza.
+	const enVuelo = useRef(false);
+	useEffect(() => {
+		if (!v.enviando) enVuelo.current = false;
+	}, [v.enviando]);
 	// Pendiente y abierta, el campo recibe lo que se dicta.
 	useDictationTarget(useCallback((t: string) => cambiarTexto(joinDictation(textoRef.current, t)), [cambiarTexto]), v.activa);
 
 	const bloqueada = !v.activa || v.enviando;
-	const puedeEnviar = texto.trim() !== "";
+	const largo = texto.trim().length;
+	const demasiado = largo > MAX_TEXTO_PREGUNTA;
+	const puedeEnviar = largo > 0 && !demasiado;
 	const { razonando, razonamiento } = v.razon;
 
 	// El campo nace enfocado cuando la pregunta espera respuesta, sin robar el foco a otro campo ni desplazar el hilo.
@@ -129,10 +145,15 @@ function ExplicacionPendiente(v: ExplicacionVistaProps & { razon: Razon }) {
 	}, [v.activa]);
 
 	const enviar = () => {
-		if (v.enviando) return;
+		if (v.enviando || enVuelo.current) return;
+		enVuelo.current = true;
 		const hacerlo = () => {
-			if (textoRef.current.trim() === "") return;
-			v.enviar({ texto: textoRef.current, razonamiento });
+			const t = textoRef.current.trim();
+			if (t === "" || t.length > MAX_TEXTO_PREGUNTA) {
+				enVuelo.current = false;
+				return;
+			}
+			v.enviar({ texto: t, razonamiento });
 		};
 		// Un dictado en marcha termina primero: lo último que se dijo no se pierde.
 		if (isDictationActive()) void finishDictation().then(hacerlo);
@@ -167,7 +188,6 @@ function ExplicacionPendiente(v: ExplicacionVistaProps & { razon: Razon }) {
 				value={texto}
 				disabled={bloqueada}
 				rows={3}
-				maxLength={MAX_TEXTO_PREGUNTA}
 				placeholder="Explícalo con tus palabras…"
 				aria-label="Tu explicación"
 				onChange={(e) => cambiarTexto(e.target.value)}
@@ -179,6 +199,16 @@ function ExplicacionPendiente(v: ExplicacionVistaProps & { razon: Razon }) {
 				}}
 				className={cn("field-sizing-content max-h-72 min-h-20 w-full resize-none rounded-md border border-border/70 bg-transparent px-2 py-1.5 text-sm placeholder:text-muted-foreground", FOCO)}
 			/>
+			{v.activa && (
+				<p className="text-xs text-muted-foreground" data-pista="">
+					Enter envía · Shift+Enter salto de línea
+					{largo > MAX_TEXTO_PREGUNTA * 0.9 && (
+						<span role={demasiado ? "alert" : undefined} className={cn("ml-3", demasiado && "text-error")}>
+							{largo}/{MAX_TEXTO_PREGUNTA}{demasiado ? ": demasiado largo, acórtalo para enviar" : ""}
+						</span>
+					)}
+				</p>
+			)}
 			{v.activa && (
 				<div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
 					<Button variant="link" size="sm" className="h-auto px-0" disabled={v.enviando || !puedeEnviar} onClick={enviar}>

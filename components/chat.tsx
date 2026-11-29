@@ -10,7 +10,7 @@ import { SubmittedImages } from "./submitted-images";
 import { useDibujo, type Dibujo } from "./dibujar/use-dibujo";
 import { contenidoConDibujo } from "./dibujar/contenido";
 import type { Trazo } from "./dibujar/trazos";
-import { activeProblemOccurrenceOf, toClientQuestion, type QuestionData } from "@/src/core";
+import { activeProblemOccurrenceOf, toClientQuestion, trabajoEnCurso, type BorradorDeSuperficie, type QuestionData } from "@/src/core";
 import { newMessageId } from "@/src/core";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
@@ -319,7 +319,7 @@ export function Chat({
 	// (core/view.ts projectView); sends are ONE explicit input event each
 	// ({chatId, input} — the stash indirection died with the SDK), and the
 	// turn stream is the VERBATIM AgentEvent passthrough the server emits.
-	const { canonicalMessages, reconciliation, reconcile, readRecord, messages, nativeMessages, hasConfirmedConversation, contextTokens, send, continueIfOwed, steer, steerQueue, dismissQuestion, dismissProblem, status, error, stop, clearError, resumeStream, setReattachSettled } =
+	const { canonicalMessages, reconciliation, reconcile, readRecord, messages, nativeMessages, hasConfirmedConversation, contextTokens, send, continueIfOwed, steer, steerQueue, dismissQuestion, dismissProblem, questionDraft, saveQuestionDraft, status, error, stop, clearError, resumeStream, setReattachSettled } =
 		useChatSession({ chatId, initialMessages, initialError, initiallyInFlight });
 
 	const controller = useOptionalInteractionLayers();
@@ -892,6 +892,18 @@ export function Chat({
 	// One durable companion per explanation/check, in teaching AND practice.
 	// Main requests append new raw exchanges from every thread; closing only hides the UI.
 	const workingRef = useRef("");
+	// Lo que David lleva escrito en la pregunta pendiente (`Explicacion`, `Pregunta`): se guarda por llamada en el almacén
+	// de borradores de la sesión (sobrevive a navegar y volver) y alimenta al hilo lateral (`workingRef`).
+	const pendingKeyDeBorrador = pending?.key ?? null;
+	const guardarBorrador = useCallback((cambio: Partial<BorradorDeSuperficie>) => {
+		if (!pendingKeyDeBorrador) return;
+		const superficie = { ...questionDraft(pendingKeyDeBorrador)?.superficie, ...cambio };
+		saveQuestionDraft(pendingKeyDeBorrador, { superficie });
+		workingRef.current = trabajoEnCurso(superficie);
+	}, [pendingKeyDeBorrador, questionDraft, saveQuestionDraft]);
+	useEffect(() => {
+		workingRef.current = pendingKeyDeBorrador ? trabajoEnCurso(questionDraft(pendingKeyDeBorrador)?.superficie) : "";
+	}, [pendingKeyDeBorrador, questionDraft]);
 	const sideThread = useSideThread(chatId, nativeMessages, () => {
 		return workingRef.current;
 	});
@@ -1866,6 +1878,8 @@ ${m.texto}` : m.texto);
 																fallback={part.state === "output-available" ? <AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} /> : respaldo(vista.respaldo)}
 																plegable={part.state === "input-available" && pending !== null && pending.toolCallId === part.toolCallId && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages))}
 																onDescartar={() => setAbortAsk("question")}
+																borrador={pending && pending.toolCallId === part.toolCallId ? questionDraft(pending.key)?.superficie : undefined}
+																onBorrador={guardarBorrador}
 															/>
 														);
 														// Una de superficie sin superficie válida no queda invisible: respaldo mínimo.

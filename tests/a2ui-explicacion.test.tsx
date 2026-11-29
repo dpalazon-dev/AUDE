@@ -27,7 +27,10 @@ import { danglingQuestionOf, type LhMessage } from "../src/core/native-messages.
 import { idsDePreguntasAbiertas, superficieDeParte, vistaDePregunta } from "../src/core/a2ui/propietarios.ts";
 import { explicacionPendiente, explicacionResuelta, explicacionSinRespuesta, explainQuestionData } from "../src/core/a2ui/explicacion.ts";
 import { explicacionResueltaAntigua } from "../src/core/a2ui/explicacion-antigua.ts";
-import { buildAnswer } from "../src/core/question-core.ts";
+import { buildAnswer, trabajoEnCurso, type QuestionAnswerData } from "../src/core/question-core.ts";
+import { sideChatLessonDocument } from "../src/core/side-chat.ts";
+import { AnsweredCard } from "../components/answered-card.tsx";
+import { PreguntaVista, type PreguntaVistaProps } from "../components/a2ui/pregunta-vista.tsx";
 
 const { window, document } = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window, document, Element: window.Element, HTMLElement: window.HTMLElement, Event: window.Event });
@@ -84,7 +87,8 @@ describe("las explain/recall guardadas de una conversación real salen resueltas
 			assert.equal(r.estado, "resuelta");
 			assert.equal(r.etiqueta, p.type === "tool-recall" ? "Recuerdo" : "Explicación");
 			assert.equal(r.resultado.texto, guardada.text, "el texto de David, tal cual");
-			assert.equal(r.resultado.comprometida, guardada.committed, "la comprometida del registro");
+			if (p.type === "tool-recall") assert.equal(r.resultado.comprometida, undefined, "recall no revela la solución");
+			else assert.equal(r.resultado.comprometida, guardada.committed, "la comprometida del registro");
 			assert.equal(r.resultado.lectura, guardada.readingThinking);
 			assert.ok(crearProcesador(superficieDeParte(p)!, p.toolCallId, () => {})?.model.surfacesMap.get(p.toolCallId), "valida contra el catálogo");
 		}
@@ -118,8 +122,12 @@ describe("las explain/recall guardadas de una conversación real salen resueltas
 		const input = { question: "¿?", correctAnswer: "De la llamada." };
 		const valida = { kind: "explain", questionText: "¿?", dontKnow: false, answers: [], text: "mi texto", answeredAt: "x" };
 		const r = explicacionResueltaAntigua("recall", "c", input, valida)!.createSurface.components[0] as Record<string, any>;
-		assert.equal(r.resultado.comprometida, "De la llamada.");
+		assert.equal(r.resultado.comprometida, undefined, "recall no revela la solución, ni la de la llamada ni la del registro");
 		assert.equal(r.etiqueta, "Recuerdo");
+		const e = explicacionResueltaAntigua("explain", "c", input, valida)!.createSurface.components[0] as Record<string, any>;
+		assert.equal(e.resultado.comprometida, "De la llamada.");
+		const conRegistro = explicacionResueltaAntigua("recall", "c", input, { ...valida, committed: "DEL-REGISTRO" })!;
+		assert.equal(JSON.stringify(conRegistro).includes("DEL-REGISTRO"), false);
 	});
 });
 
@@ -319,8 +327,10 @@ describe("pendiente: escribir y enviar", () => {
 		assert.equal(m.envios.length, 0, "Shift+Enter es un salto de línea");
 		await m.tecla(campo, "Enter");
 		assert.equal(m.envios.length, 1);
-		await m.tecla(campo, "Enter", { ctrlKey: true });
-		assert.equal(m.envios.length, 2);
+		const c = await montar();
+		await c.escribir(c.host.querySelector("textarea"), "algo");
+		await c.tecla(c.host.querySelector("textarea")!, "Enter", { ctrlKey: true });
+		assert.equal(c.envios.length, 1);
 	});
 
 	it("Enter con el campo vacío no envía", async () => {
@@ -395,5 +405,108 @@ describe("resuelta", () => {
 	it("un descarte o sin razonamiento no añade bloques vacíos", () => {
 		const html = renderToStaticMarkup(<ExplicacionVista {...vista({ etiqueta: "Explicación", enunciado: "¿?", estado: "resuelta", resultado: { texto: "x" } })} />);
 		assert.equal(/data-razonamiento|Respuesta del tutor/.test(html), false);
+	});
+});
+
+// ─── revisión: borradores, hilo lateral, recall sin revelar, protecciones del campo ───
+
+describe("recall no revela la solución por ningún camino", () => {
+	const recall = respondidas("recall").find((p) => (p.output as { text?: string }).text)!;
+	const guardada = recall.output as QuestionAnswerData;
+
+	it("la tarjeta de respaldo de un recall no enseña la respuesta comprometida; la de un explain sí", () => {
+		assert.ok(guardada.committed);
+		const html = renderToStaticMarkup(<AnsweredCard answer={guardada} input={recall.input} />);
+		assert.equal(html.includes("La respuesta: "), false);
+		assert.match(html, /Recuerdo/);
+		const explain = respondidas("explain")[0]!;
+		assert.match(renderToStaticMarkup(<AnsweredCard answer={explain.output as QuestionAnswerData} input={explain.input} />), /La respuesta: /);
+	});
+
+	it("el hilo lateral no recibe la comprometida de un recall (David no la vio) y sí la de un explain", () => {
+		const doc = sideChatLessonDocument(chat.messages);
+		assert.equal(doc.includes((guardada.committed as string).slice(0, 80)), false);
+		const explain = respondidas("explain")[0]!.output as QuestionAnswerData;
+		assert.equal(doc.includes((explain.committed as string).slice(0, 80)), true);
+	});
+
+	it("la superficie resuelta y la sin respuesta de recall no llevan la comprometida", () => {
+		const input = { question: "¿?", correctAnswer: "SOLUCION-SECRETA" };
+		const answer = buildAnswer(explainQuestionData("c", input)!, { dontKnow: false, text: "mi texto" }, "recall");
+		assert.equal(answer.committed, "SOLUCION-SECRETA", "el registro la conserva para el tutor");
+		assert.equal(JSON.stringify(explicacionResuelta("recall", "c", input, answer)).includes("SECRETA"), false);
+		assert.equal(JSON.stringify(explicacionSinRespuesta("recall", "c", input)).includes("SECRETA"), false);
+		assert.equal(JSON.stringify(explicacionResuelta("explain", "c", input, answer)).includes("SECRETA"), true);
+	});
+});
+
+describe("lo que David lleva escrito (hilo lateral)", () => {
+	it("trabajoEnCurso: el texto, si no el razonamiento, si no «Otra…»", () => {
+		assert.equal(trabajoEnCurso(undefined), "");
+		assert.equal(trabajoEnCurso({ texto: " hola ", razonamiento: "r", otra: "o" }), "hola");
+		assert.equal(trabajoEnCurso({ texto: "  ", razonamiento: " r " }), "r");
+		assert.equal(trabajoEnCurso({ otra: "o" }), "o");
+	});
+});
+
+describe("el borrador sobrevive a desmontar y volver a montar", () => {
+	it("Explicacion: lo escrito se guarda en cada cambio y se restaura al montar", async () => {
+		const guardados: unknown[] = [];
+		const m = await montar({ guardarBorrador: (b) => guardados.push(b) });
+		await m.escribir(m.host.querySelector("textarea"), "a medias");
+		assert.deepEqual(guardados.at(-1), { texto: "a medias" });
+		assert.equal(renderToStaticMarkup(<ExplicacionVista {...vista({ etiqueta: "Explicación", enunciado: "¿?", estado: "pendiente" })} activa borrador={{ texto: "a medias", razonamiento: "leyendo" }} />).includes("a medias"), true);
+		const otra = await montar({ borrador: { texto: "a medias" } });
+		await otra.pulsar(otra.boton(/Enviar/));
+		assert.deepEqual(otra.envios, [{ texto: "a medias", razonamiento: "" }], "montada con el borrador, ya se puede enviar");
+	});
+
+	it("Explicacion plegada: el razonamiento guardado reaparece con su campo abierto y viaja con el envío", async () => {
+		const m = await montar({ plegada: true, borrador: { razonamiento: "pensaba" } });
+		assert.ok(m.host.querySelector("textarea[aria-label='Razonamiento']"));
+		await m.pulsar(m.boton(/Comprobar lo entendido/));
+		await m.escribir(m.host.querySelector("textarea[aria-label='Tu explicación']"), "texto");
+		await m.pulsar(m.boton(/Enviar/));
+		assert.deepEqual(m.envios, [{ texto: "texto", razonamiento: "pensaba" }]);
+	});
+
+	it("Pregunta: el razonamiento y «Otra…» se guardan y se restauran", async () => {
+		const base: PreguntaVistaProps = {
+			modo: "preguntar", etiqueta: "Pregunta", enunciado: "¿?", opciones: [{ label: "A", value: "a" }], multiple: false, estado: "pendiente",
+			seleccion: [], activa: true, enviando: false, plegada: false, abrir: () => {}, fijarSeleccion: () => {}, enviar: () => {}, Md: Markdown,
+		};
+		const html = renderToStaticMarkup(<PreguntaVista {...base} borrador={{ otra: "mi idea", razonamiento: "porque" }} />);
+		assert.match(html, /mi idea/);
+		assert.ok(html.includes('aria-label="Razonamiento"'), "el campo de razonamiento vuelve abierto");
+		assert.match(html, /porque/);
+		assert.equal(renderToStaticMarkup(<PreguntaVista {...base} />).includes("mi idea"), false);
+	});
+});
+
+describe("protecciones del campo de Explicacion", () => {
+	it("un Enter repetido no envía dos veces; se libera si el envío se rechaza", async () => {
+		const m = await montar();
+		const campo = m.host.querySelector("textarea")!;
+		await m.escribir(campo, "algo");
+		await m.tecla(campo, "Enter");
+		await m.tecla(campo, "Enter");
+		assert.equal(m.envios.length, 1);
+	});
+
+	it("muestra la pista y mide la longitud tras recortar; pasado el límite avisa y no deja enviar", async () => {
+		const m = await montar();
+		assert.match(m.host.textContent ?? "", /Enter envía · Shift\+Enter salto de línea/);
+		assert.equal(m.host.querySelector("[role=alert]"), null);
+		const campo = m.host.querySelector("textarea")!;
+		await m.escribir(campo, "  " + "x".repeat(4000) + "  ");
+		assert.equal(m.host.querySelector("[role=alert]"), null, "4000 tras recortar cabe");
+		await m.pulsar(m.boton(/Enviar/));
+		assert.equal(m.envios[0]?.texto.length, 4000);
+		const n = await montar();
+		await n.escribir(n.host.querySelector("textarea"), "y".repeat(4001));
+		assert.match(n.host.querySelector("[role=alert]")?.textContent ?? "", /4001\/4000.*demasiado largo/);
+		assert.equal((n.boton(/Enviar/) as HTMLButtonElement).disabled, true);
+		await n.tecla(n.host.querySelector("textarea")!, "Enter");
+		assert.equal(n.envios.length, 0);
 	});
 });

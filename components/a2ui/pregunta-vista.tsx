@@ -27,7 +27,7 @@ import { useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { isInteractionScopeEligible } from "@/components/interaction-scope";
 import { composingQuestionKey } from "@/components/question-keys";
 import { cn } from "@/lib/utils";
-import { CONFIDENCE_STOPS, MAX_TEXTO_PREGUNTA } from "@/src/core";
+import { CONFIDENCE_STOPS, MAX_TEXTO_PREGUNTA, type BorradorDeSuperficie } from "@/src/core";
 import { isDictationActive } from "@/components/dictation";
 
 export type ResultadoPregunta = {
@@ -69,6 +69,9 @@ export interface PreguntaVistaProps {
 	abrir: () => void;
 	/** Descarta la pregunta (el mismo efecto que el diálogo de abortar). */
 	descartar?: () => void;
+	/** Lo que David dejó escrito (razonamiento, «Otra…») y dónde guardar lo que escribe. */
+	borrador?: BorradorDeSuperficie;
+	guardarBorrador?: (cambio: Partial<BorradorDeSuperficie>) => void;
 	fijarSeleccion: (values: string[]) => void;
 	/** Dispara `responder` con lo que se pasa (más la selección, que ya está en el modelo de datos). */
 	enviar: (opts?: { noLoSe?: boolean; confianza?: number; razonamiento?: string; otra?: string }) => void;
@@ -231,9 +234,13 @@ export type Razon = {
 };
 
 export function PreguntaVista(v: PreguntaVistaProps) {
-	const [razonando, setRazonando] = useState(false);
-	const [razonamiento, cambiar] = useState("");
+	const [razonando, setRazonando] = useState(!!v.borrador?.razonamiento);
+	const [razonamiento, setRazonamiento] = useState(v.borrador?.razonamiento ?? "");
 	const [enfocar, setEnfocar] = useState(false);
+	const cambiar = (texto: string) => {
+		setRazonamiento(texto);
+		v.guardarBorrador?.({ razonamiento: texto });
+	};
 	const razon: Razon = {
 		razonando,
 		razonamiento,
@@ -325,8 +332,12 @@ function PreguntaPendiente(v: PreguntaVistaProps & { razon: Razon }) {
 	const conConfianza = !ask;
 	const [paso, setPaso] = useState<1 | 2>(1);
 	const { razonando, razonamiento } = v.razon;
-	const [otraElegida, setOtraElegida] = useState(false);
-	const [otra, setOtra] = useState("");
+	const [otraElegida, setOtraElegida] = useState(!!v.borrador?.otra);
+	const [otra, setOtraTexto] = useState(v.borrador?.otra ?? "");
+	const setOtra = (texto: string) => {
+		setOtraTexto(texto);
+		v.guardarBorrador?.({ otra: texto });
+	};
 	const otraRef = useRef<HTMLInputElement>(null);
 	const libreRef = useRef<HTMLTextAreaElement>(null);
 
