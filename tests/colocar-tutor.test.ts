@@ -129,6 +129,18 @@ describe("colocarTutor", () => {
 			assert.ok(c.arriba >= hito.abajo + SEPARACION);
 		});
 
+		it("cuando el bloque no cabe en lo que queda de ventana, el alto máximo es el que sobra y es menor que el del bloque", () => {
+			const c = colocarTutor({ ...medido, restante: 0 });
+			assert.equal(c.altoMaximo, 768 - c.arriba - SEPARACION);
+			assert.ok(c.altoMaximo < medido.bloque.alto, `${c.altoMaximo} < ${medido.bloque.alto}`);
+			assert.ok(c.arriba + c.altoMaximo <= 768 - SEPARACION, "con ese alto las píldoras quedan dentro de la ventana");
+		});
+
+		it("cuando el bloque cabe, el alto máximo no lo recorta", () => {
+			const c = colocarTutor({ ...medido, alto: 1400, restante: 0 });
+			assert.ok(c.altoMaximo >= medido.bloque.alto);
+		});
+
 		it("con recorrido de sobra, desplaza lo que haga falta y el bloque queda debajo del hito desplazado", () => {
 			const c = colocarTutor({ ...medido, restante: 1000 });
 			const despues = { ...hito, arriba: hito.arriba - c.desplazar, abajo: hito.abajo - c.desplazar };

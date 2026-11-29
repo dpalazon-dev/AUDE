@@ -8,7 +8,13 @@
  */
 
 export interface Caja { izquierda: number; arriba: number; derecha: number; abajo: number }
-export interface Colocacion { izquierda: number; arriba: number; desplazar: number }
+export interface Colocacion {
+	izquierda: number; arriba: number; desplazar: number;
+	/** El alto que le queda al bloque desde su posición hasta el borde de la ventana: si es menor que el suyo, la zona de mensajes se desplaza por dentro y las píldoras quedan enteras al pie. */
+	altoMaximo: number;
+}
+/** Un bloque nunca se achica por debajo de esto (las píldoras y un par de líneas de mensaje). */
+export const ALTO_MINIMO_DEL_BLOQUE = 160;
 
 /** Margen entre la evidencia y su contorno, y entre elementos y bordes. */
 export const MARGEN_DEL_HUECO = 12;
@@ -16,7 +22,12 @@ export const SEPARACION = 16;
 /** Lo que tapa por arriba la banda superior de la página. */
 export const MARGEN_SUPERIOR = 64;
 
-export function colocarTutor({ ancho, alto, hueco, fila, filas = [fila], bloque, restante = Infinity }: {
+export function colocarTutor(entrada: Parameters<typeof ubicar>[0]): Colocacion {
+	const c = ubicar(entrada);
+	return { ...c, altoMaximo: Math.max(ALTO_MINIMO_DEL_BLOQUE, entrada.alto - c.arriba - SEPARACION) };
+}
+
+function ubicar({ ancho, alto, hueco, fila, filas = [fila], bloque, restante = Infinity }: {
 	ancho: number; alto: number; hueco: Caja;
 	/** La unión de las filas destacadas (lo que decide si están a la vista). */
 	fila: Caja;
@@ -25,13 +36,13 @@ export function colocarTutor({ ancho, alto, hueco, fila, filas = [fila], bloque,
 	bloque: { ancho: number; alto: number };
 	/** Cuánto puede desplazarse aún la página hacia abajo (la que está en su final no llega a dejar el hito arriba). */
 	restante?: number;
-}): Colocacion {
+}): Omit<Colocacion, "altoMaximo"> {
 	const visible = fila.arriba >= MARGEN_SUPERIOR && fila.abajo <= alto - SEPARACION;
 	const horizontal = (referencia: number) => Math.max(SEPARACION, Math.min(referencia, ancho - bloque.ancho - SEPARACION));
 	const derecha = ancho - (hueco.derecha + MARGEN_DEL_HUECO) - SEPARACION;
 	const izquierda = hueco.izquierda - MARGEN_DEL_HUECO - SEPARACION;
 	const cabeDerecha = derecha >= bloque.ancho + SEPARACION, cabeIzquierda = izquierda >= bloque.ancho + SEPARACION;
-	const lateral = (arriba: number): Colocacion => {
+	const lateral = (arriba: number): Omit<Colocacion, "altoMaximo"> => {
 		const aLaDerecha = cabeDerecha && (!cabeIzquierda || derecha >= izquierda);
 		return {
 			izquierda: aLaDerecha ? hueco.derecha + MARGEN_DEL_HUECO + SEPARACION : hueco.izquierda - MARGEN_DEL_HUECO - SEPARACION - bloque.ancho,
