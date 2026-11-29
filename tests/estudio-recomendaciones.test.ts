@@ -662,7 +662,7 @@ test('frontera de la confianza: 50 puntos por encima del juicio (cant = 0, fluen
   await sembrar(f, cincuenta.id, [{ confianza: 0, fidelidad: 3 }, { confianza: 50, fidelidad: 0 }, { confianza: 90, fidelidad: 1 }, { confianza: 100, fidelidad: 0 }]);
   const r = (await enfoque(f))!;
   assert.equal(r.ancla.id, cincuenta.id);
-  assert.ok(r.motivo.visto.includes('50, 90, 100 sobre 100, con fidelidad 0, 1, 0 de 3'), r.motivo.visto);
+  assert.ok(r.motivo.visto.includes('dijiste estar seguro al 50 %, 90 %, 100 % y los valoraste como «No lo tenía», «Errores importantes», «No lo tenía».'), r.motivo.visto);
 });
 
 test('mira la historia de práctica entera de la unidad, no solo las últimas cuatro semanas', async t => {

@@ -51,6 +51,9 @@ const FALLO_EN_PALABRAS: Record<FailureType, string> = {
   discriminacion: 'distinguir unas ideas de otras', aplicacion: 'aplicarlo a un caso', transferencia: 'llevarlo a un contexto nuevo',
 };
 
+/** Las palabras con que David valora un intento al contrastar (fidelidad 0–3). */
+const FIDELIDAD_EN_PALABRAS = ['No lo tenía', 'Errores importantes', 'Incompleto', 'Completo'];
+
 type Patron = (recientes: IntentoEnEstado[], unidad: UnidadEnEstado, fechas: string) => string | null;
 
 /** Los patrones, en orden de preferencia: el primero que se cumple da el motivo. Ninguno habla de tipos de tarea: eso es del regulador. */
@@ -63,7 +66,7 @@ const PATRONES: Patron[] = [
   (r, u, fechas) => r.every(i => i.pistas >= NIVEL_DE_PISTA_ALTO)
     ? `Los tres últimos intentos de «${u.titulo}» (${fechas}) necesitaron pistas de nivel ${NIVEL_DE_PISTA_ALTO} o más: información parcial, reconocimiento o abrir la fuente.` : null,
   (r, u, fechas) => r.every(i => i.confianza - juicioDe(i) >= DIFERENCIA_DE_CONFIANZA)
-    ? `En los tres últimos intentos de «${u.titulo}» (${fechas}) tu confianza fue muy superior a tu valoración: ${r.map(i => i.confianza).join(', ')} sobre 100, con fidelidad ${r.map(i => i.fidelidad).join(', ')} de 3.` : null,
+    ? `En los tres últimos intentos de «${u.titulo}» (${fechas}) dijiste estar seguro al ${r.map(i => `${i.confianza} %`).join(', ')} y los valoraste como ${r.map(i => `«${FIDELIDAD_EN_PALABRAS[i.fidelidad]}»`).join(', ')}.` : null,
 ];
 
 const RECOMENDADO_DEL_ENFOQUE = 'Te recomiendo cambiar de enfoque fuera de la práctica: leerla en otra fuente, ver ejemplos resueltos o repasarla en una conversación con el tutor; y, si el problema es la definición, revisar la capacidad y el criterio.';

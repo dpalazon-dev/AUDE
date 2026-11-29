@@ -47,6 +47,7 @@ import { fechaDeSesion, textosDeSesion } from "./conversaciones";
 import { rutaPlan } from "./plan";
 import { useAbrirConversacion } from "./abrir-conversacion";
 import { FIDELIDAD, TAREA, rutaIntento, rutaPracticar } from "./intento";
+import { EVENTO_VER_INTENTOS } from "./recomendacion-vigente";
 import type { CicloUnidad, EstadoGrupo, LecturaUnidad, Paso, PracticaUnidad, TipoUnidad } from "./tipos";
 import { ANCLA_VOLCADO, destinoDelPaso } from "./paso";
 import { RUTA_BIBLIOTECA, rutaLector } from "./documentos";
@@ -172,6 +173,12 @@ export function PaginaUnidadEstudio({
 		: GRUPOS.some(g => u.ciclo[g.id] !== "vacio") ? "En progreso" : "Sin empezar";
 
 	const irA = (g: Grupo) => { setPestana(g); if (g !== "reconstruir") setSinAyudas(false); };
+	// El tutor (spotlight de «Cambiar de enfoque») pide ver los intentos: se abre su pestaña.
+	useEffect(() => {
+		const verIntentos = () => { setPestana("mantener"); setSinAyudas(false); };
+		window.addEventListener(EVENTO_VER_INTENTOS, verIntentos);
+		return () => window.removeEventListener(EVENTO_VER_INTENTOS, verIntentos);
+	}, []);
 	const ejecutarPaso = (p: Paso) => {
 		if (p.tipo === "volcado") { irA("orientar"); requestAnimationFrame(enfocarVolcado); return; }
 		if (p.tipo === "reconstruir") irA("reconstruir");
