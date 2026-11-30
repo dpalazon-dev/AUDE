@@ -29,17 +29,20 @@ const fetchOriginal = globalThis.fetch;
 let vigente: typeof VIGENTE | null;
 let llamadas: string[];
 let rutas: string[];
+/** Retiene la lectura de la recomendación hasta que el test la abre. */
+let puerta: Promise<void>;
 
 beforeEach(() => {
 	vigente = { ...VIGENTE };
 	llamadas = [];
 	rutas = [];
+	puerta = Promise.resolve();
 	ventana.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 	globalThis.fetch = (async (_url: string, init?: RequestInit) => {
 		const op = (JSON.parse(String(init?.body)) as { operation?: string }).operation ?? "";
 		llamadas.push(op);
 		if (op === "mostrada-recomendacion" && vigente) vigente.mostradaEn = "2026-11-30T09:00:00.000Z";
-		if (op === "recomendacion") return Response.json({ result: vigente });
+		if (op === "recomendacion") { await puerta; return Response.json({ result: vigente }); }
 		if (op === "superficie") return Response.json({ result: { surface: SUPERFICIE } });
 		return Response.json({ result: {} });
 	}) as typeof fetch;
@@ -106,6 +109,38 @@ describe("la recomendación en el lateral de la conversación", () => {
 		await cambiar(false);
 		await esperar(lateral);
 		assert.equal(mostradas(), 1);
+	});
+
+	it("mientras David escribe en el compositor no entra: guarda los ocho segundos de pausa tras teclear", async () => {
+		const original = globalThis.setTimeout;
+		const pausas: (() => void)[] = [];
+		globalThis.setTimeout = ((f: () => void, ms?: number, ...a: unknown[]) => {
+			if (ms === 8000) { pausas.push(f); return 0 as never; }
+			return original(f, ms, ...a);
+		}) as typeof setTimeout;
+		// La lectura espera a que David haya tecleado: la columna no puede haber entrado antes.
+		let abrir!: () => void;
+		puerta = new Promise<void>((r) => { abrir = r; });
+		try {
+			await montar();
+			await act(async () => { document.dispatchEvent(new window.Event("input", { bubbles: true })); });
+			abrir();
+			assert.equal(pausas.length, 1);
+			await pausa();
+			assert.ok(lateral() === null, "no debería estar");
+			assert.equal(mostradas(), 0);
+			await act(async () => { pausas[0]!(); });
+		} finally { globalThis.setTimeout = original; }
+		await esperar(lateral);
+		assert.equal(mostradas(), 1);
+	});
+
+	it("una vez mostrada no se retira al seguir tecleando", async () => {
+		await montar();
+		await esperar(lateral);
+		await act(async () => { document.dispatchEvent(new window.Event("input", { bubbles: true })); });
+		await pausa();
+		assert.ok(lateral() !== null, "sigue");
 	});
 
 	it("una vez mostrada no se retira al empezar otro turno", async () => {
