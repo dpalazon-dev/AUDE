@@ -853,11 +853,18 @@ async function trabajar(f: F, p: { id: string; ids: Record<string, string> }, te
   return u;
 }
 
+/** Un ritmo de estudio de cuatro semanas seguidas (28 días estudiados, en una unidad que luego se archiva): lo que queda antes de cualquier hito de estas pruebas cabe, y «Plan en riesgo» no se adelanta a «Preparar un hito». */
+async function conRitmo(f: F): Promise<void> {
+  const u = await f.call<{ id: string; revision: number }>('crear-unidad', { title: 'Ritmo' });
+  await sembrar(f, u.id, Array.from({ length: 28 }, (_, d) => ({ fidelidad: 3, haceDias: d })));
+}
+
 const hito = async (f: F) => { const r = await f.vigente(); return r && r.tipo === 'preparar-hito' ? r : null; };
 const filasDe = (r: unknown) => (r as { filas: string[] }).filas;
 
 test('un hito en diez días con un tema sin trabajar y una unidad sin práctica con éxito antes de él recomienda prepararlo, anclado al plan y citando lo débil', async t => {
   const f = await fixture(t);
+  await conRitmo(f);
   const p = await planConFechas(f, 'Dominar álgebra lineal', [
     'tema:Listo', 'tema:Vectores', 'tema:Matrices', 'tarea:Resolver la hoja 1', `hito:Parcial@${fechaEn(10)}`, 'tema:Después',
   ]);
@@ -910,7 +917,8 @@ test('sin un hito con fecha, o sin nada débil antes de él, o con el hito ya he
 
 test('un éxito es acceso pleno y fidelidad completa: con pistas o a medias la unidad sigue débil; el tema cuya unidad se archivó no cuenta', async t => {
   const f = await fixture(t);
-  const p = await planConFechas(f, 'Plan', ['tema:Primero', 'tema:Con pistas', 'tema:A medias', 'tema:Archivado', `hito:Parcial@${fechaEn(3)}`]);
+  await conRitmo(f);
+  const p = await planConFechas(f, 'Plan', ['tema:Primero', 'tema:Con pistas', 'tema:A medias', 'tema:Archivado', `hito:Parcial@${fechaEn(14)}`]);
   // El primero es el paso propuesto (sin volcado) y además está logrado: no cuenta.
   await trabajar(f, p, 'Primero', [{ fidelidad: 3 }]);
   await trabajar(f, p, 'Con pistas', [{ fidelidad: 3, pistas: 1 }]);
@@ -923,6 +931,7 @@ test('un éxito es acceso pleno y fidelidad completa: con pistas o a medias la u
 
 test('no repite el paso propuesto ni los repasos de hoy', async t => {
   const f = await fixture(t);
+  await conRitmo(f);
   const p = await planConFechas(f, 'Plan', ['tema:Paso', 'tema:Repaso', 'tema:Libre', `hito:Parcial@${fechaEn(6)}`]);
   // El primero no tiene volcado: es el paso propuesto principal. El segundo tiene volcado y un fallo antiguo: su repaso vence hoy.
   await trabajar(f, p, 'Paso');
@@ -939,6 +948,7 @@ test('no repite el paso propuesto ni los repasos de hoy', async t => {
 
 test('caduca si lo débil se trabaja o si el hito pasa', async t => {
   const f = await fixture(t);
+  await conRitmo(f);
   const p = await planConFechas(f, 'Plan', ['tema:Vectores', `hito:Parcial@${fechaEn(3)}`]);
   const r = (await hito(f))!;
   await trabajar(f, p, 'Vectores', [{ fidelidad: 3 }]);
@@ -978,6 +988,7 @@ test('descartarla la silencia en ese plan hasta que el plan cambie', async t => 
 
 test('convive con los otros tipos: la unidad y el hito vigentes, y la tarea del mismo plan espera', async t => {
   const f = await fixture(t);
+  await conRitmo(f);
   const p = await planConFechas(f, 'Plan', ['tema:Sin trabajar', 'tarea:Resolver la hoja 1', `hito:Parcial@${fechaEn(7)}`]);
   const u = await unidad(f, 'Vectores');
   await sembrar(f, u.id, [{ fallo: 'precision' }, { fallo: 'precision' }, { fallo: 'precision' }]);
@@ -1035,6 +1046,7 @@ test('tras «Hablarlo» con una conversación sobre el hito en las últimas cuat
 
 test('el silencio tras descartar se levanta con un intento calificado nuevo en la unidad de un elemento débil citado, y no con uno ajeno', async t => {
   const f = await fixture(t);
+  await conRitmo(f);
   const p = await planConFechas(f, 'Plan', ['tema:Primero', 'tema:Vectores', 'tema:Matrices', 'tema:Ajeno', `hito:Parcial@${fechaEn(8)}`]);
   await trabajar(f, p, 'Primero', [{ fidelidad: 3 }]);
   const matrices = await trabajar(f, p, 'Matrices', [{ fidelidad: 1 }]);

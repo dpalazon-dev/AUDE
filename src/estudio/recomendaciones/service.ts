@@ -405,8 +405,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       } else {
         const plan = store.getPlan(r.ancla.id);
         const tarea = plan?.elementos.find(e => e.id === r.elementoId);
-        if (!plan || !tarea) throw new StudyError('NOT_FOUND', r.tipo === 'preparar-hito' ? 'El hito de esta recomendación ya no está en el plan' : r.tipo === 'priorizar-area' ? 'El tema de esta recomendación ya no está en el plan' : 'La tarea de esta recomendación ya no está en el plan');
-        sobre = r.tipo === 'preparar-hito' ? { tipo: 'hito', plan, hito: tarea } : r.tipo === 'priorizar-area' ? { tipo: 'tema', plan, tema: tarea } : { tipo: 'tarea', plan, tarea };
+        if (!plan || !tarea) throw new StudyError('NOT_FOUND', r.tipo === 'preparar-hito' || r.tipo === 'plan-en-riesgo' ? 'El hito de esta recomendación ya no está en el plan' : r.tipo === 'priorizar-area' ? 'El tema de esta recomendación ya no está en el plan' : 'La tarea de esta recomendación ya no está en el plan');
+        sobre = r.tipo === 'preparar-hito' || r.tipo === 'plan-en-riesgo' ? { tipo: 'hito', plan, hito: tarea } : r.tipo === 'priorizar-area' ? { tipo: 'tema', plan, tema: tarea } : { tipo: 'tarea', plan, tarea };
       }
       return { recomendacion: guardar(r, { estado: 'aceptada', cerradaEn: now(), conversacionId: chatId }), sobre };
     },

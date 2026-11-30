@@ -125,7 +125,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const propuestas = createGeneradorDePropuestas({ inference: deps.inference, signal: deps.signal, now, libro: createLibroDeRecomendaciones(deps.dataDirectory, { now, timeZone: TIME_ZONE }) });
   const recomendaciones = createRecomendaciones(study, {
     propuestas, proponer: ops.proposePlanChange, sugerir: ops.suggestCapability, caducidad: ops.staleReason,
-    planes: f => ops.plans(f), unidades: f => study.listUnits().filter(u => u.status === 'activa' && inArea(u, f)), intentos: unitId => study.listAttempts(unitId), pasos: f => lecturas.pasos(f), sesiones: () => deps.learning.listSessions(), filter, now, newId: randomUUID, timeZone: TIME_ZONE, activas: deps.recomendacionesActivas,
+    planes: f => ops.plans(f), unidades: f => study.listUnits().filter(u => u.status === 'activa' && inArea(u, f)), intentos: unitId => study.listAttempts(unitId), pasos: f => lecturas.pasos(f), ritmo: f => ritmo(f), sesiones: () => deps.learning.listSessions(), filter, now, newId: randomUUID, timeZone: TIME_ZONE, activas: deps.recomendacionesActivas,
     avisar: () => { if (!disposed && !deps.signal.aborted) deps.avisar(CHANGED_TOPIC); },
   });
   const superficies = createSuperficies(study, ops.staleReason, TIME_ZONE);
