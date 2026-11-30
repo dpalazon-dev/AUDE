@@ -1,6 +1,7 @@
 /**
- * Recomendaciones del tutor, «Tema abandonado»: una unidad empezada, sin práctica con éxito y sin actividad en dos semanas mientras se
- * avanza en otras. Estudio construido y sus operaciones llamadas por nombre, el almacén real en una carpeta temporal y solo el reloj y la
+ * Recomendaciones del tutor, «Tema abandonado» (una unidad empezada, sin práctica con éxito y sin actividad en dos semanas mientras se
+ * avanza en otras) y «Priorizar un área» (el tema con peor dominio mientras la práctica va sobre todo a otro, con un cambio del plan que
+ * lo sube, sin modelo). Estudio construido y sus operaciones llamadas por nombre, el almacén real en una carpeta temporal y solo el reloj y la
  * inferencia simulados.
  */
 import assert from 'node:assert/strict';
@@ -14,7 +15,7 @@ import { openStudyStore } from '../src/estudio/study/store.ts';
 
 interface Recomendacion {
   id: string; tipo: string; ancla: { tipo: string; id: string }; elementoId: string | null; estado: string;
-  motivo: { visto: string; recomendado: string }; conversacionId: string | null;
+  motivo: { visto: string; recomendado: string }; conversacionId: string | null; propuestaId: string | null;
 }
 interface Contexto { content: string; details: { tipo: string; titulo: string; lineas: string[]; unidadId: string | null } }
 interface Chat { id: string; title: string; updatedAt: string; messages: number }
@@ -59,7 +60,11 @@ async function fixture(t: TestContext, { economico = true }: { economico?: boole
     chats.set(chatId, { id: chatId, title: contexto.details.titulo, updatedAt: new Date().toISOString(), messages: 1 });
     return contexto;
   };
-  return { call, store, vigentes, hablarlo, usosDelModelo: () => modelo };
+  const libro = (): unknown[] => {
+    try { return fs.readFileSync(path.join(dataDirectory, 'propuestas-del-tutor.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l) as unknown); } catch { return []; }
+  };
+  const cambios = () => store.listProposals() as unknown as { id: string; ops: unknown[]; rationale: string; status: string }[];
+  return { call, store, vigentes, hablarlo, usosDelModelo: () => modelo, libro, cambios };
 }
 type F = Awaited<ReturnType<typeof fixture>>;
 
@@ -150,4 +155,106 @@ test('«Hablarlo» abre una conversación sobre retomar la unidad, vinculada a e
   assert.match(contexto.content, /Matrices/);
   assert.match(contexto.content, /why he left it/i);
   assert.doesNotMatch(contexto.content, /change approach|getting stuck/);
+});
+
+interface Plan { id: string; ids: Record<string, string> }
+/** Un plan activo con los elementos dados («tema:A», «tarea:Leer»), en ese orden y ninguno hecho; cada tema tiene ya su unidad. */
+async function planCon(f: F, objetivo: string, elementos: string[]): Promise<Plan> {
+  const creado = await f.call<{ id: string; revision: number }>('crear-plan', { goal: objetivo });
+  const hecho = await f.call<{ id: string; elementos: { id: string; titulo: string }[] }>('cambiar-plan', {
+    id: creado.id, expectedRevision: creado.revision,
+    ops: elementos.map(e => ({ op: 'add', tipo: e.split(':')[0], titulo: e.split(':')[1] })),
+  });
+  const ids = Object.fromEntries(hecho.elementos.map(e => [e.titulo, e.id]));
+  for (const e of elementos.filter(x => x.startsWith('tema:'))) await f.call('trabajar-tema', { planId: hecho.id, elementoId: ids[e.split(':')[1]!] });
+  return { id: hecho.id, ids };
+}
+/** Intentos calificados en la unidad del tema; salvo que se diga otra cosa, con éxito (fidelidad 3). */
+async function trabajar(f: F, plan: Plan, tema: string, intentos: Sembrado[]): Promise<void> {
+  const unidad = f.store.getPlan(plan.id)!.elementos.find(e => e.id === plan.ids[tema])!.unitId!;
+  await sembrar(f, unidad, intentos.map(i => ({ fidelidad: 3, ...i })));
+}
+const priorizar = async (f: F, plan: Plan) => (await f.vigentes()).find(v => v.ancla.id === plan.id && v.tipo === 'priorizar-area') ?? null;
+const malo = (haceDias: number): Sembrado => ({ fidelidad: 1, haceDias });
+const casiTodoAA: Sembrado[] = [{ haceDias: 5 }, { haceDias: 4 }, { haceDias: 3 }, { haceDias: 2 }, { haceDias: 1 }];
+
+test('si casi toda la práctica va a un tema y otro tiene el peor dominio, propone subirlo al principio de lo pendiente, sin modelo', async t => {
+  const f = await fixture(t);
+  const p = await planCon(f, 'Álgebra', ['tarea:Leer', 'tema:A', 'tema:B']);
+  await trabajar(f, p, 'A', casiTodoAA);
+  await trabajar(f, p, 'B', [malo(12), malo(10)]);
+  const r = (await priorizar(f, p))!;
+  assert.ok(r, 'hay recomendación de priorizar un área');
+  assert.deepEqual(r.ancla, { tipo: 'plan', id: p.id });
+  assert.equal(r.elementoId, p.ids['B']);
+  assert.match(r.motivo.visto, /5 de tus 7 intentos en «Álgebra» fueron de «A», mientras «B» es el tema con menos práctica con éxito: 0 de sus 2 últimos intentos/);
+  assert.match(r.motivo.recomendado, /subir «B» al principio de lo pendiente/);
+  assert.deepEqual(f.cambios().find(c => c.id === r.propuestaId)!.ops, [{ op: 'move', elementoId: p.ids['B'], index: 0 }]);
+  assert.equal(f.usosDelModelo(), 0);
+  assert.deepEqual(f.libro(), []);
+});
+
+test('fronteras: la mitad exacta no basta; con tres intentos en la ventana no, con cuatro sí; si el peor ya es el primer pendiente no', async t => {
+  const mitad = await fixture(t);
+  const pm = await planCon(mitad, 'Álgebra', ['tema:A', 'tema:B']);
+  await trabajar(mitad, pm, 'A', [{ haceDias: 3 }, { haceDias: 2 }, { haceDias: 1 }]);
+  await trabajar(mitad, pm, 'B', [malo(6), malo(5), malo(4)]);
+  assert.equal(await priorizar(mitad, pm), null, 'con la mitad exacta no hay tema dominante');
+
+  const tres = await fixture(t);
+  const pt = await planCon(tres, 'Álgebra', ['tarea:Leer', 'tema:A', 'tema:B']);
+  await trabajar(tres, pt, 'A', [{ haceDias: 2 }, { haceDias: 1 }]);
+  await trabajar(tres, pt, 'B', [malo(3)]);
+  assert.equal(await priorizar(tres, pt), null, 'con tres intentos no basta');
+
+  const fuera = await fixture(t);
+  const pf = await planCon(fuera, 'Álgebra', ['tarea:Leer', 'tema:A', 'tema:B']);
+  await trabajar(fuera, pf, 'A', [{ haceDias: 3 }, { haceDias: 2 }, { haceDias: 1 }]);
+  await trabajar(fuera, pf, 'B', [malo(40)]);
+  assert.equal(await priorizar(fuera, pf), null, 'un intento fuera de la ventana no cuenta');
+
+  const cuatro = await fixture(t);
+  const pc = await planCon(cuatro, 'Álgebra', ['tarea:Leer', 'tema:A', 'tema:B']);
+  await trabajar(cuatro, pc, 'A', [{ haceDias: 3 }, { haceDias: 2 }, { haceDias: 1 }]);
+  await trabajar(cuatro, pc, 'B', [malo(3)]);
+  assert.ok(await priorizar(cuatro, pc), 'con cuatro intentos sí');
+
+  const primero = await fixture(t);
+  const pp = await planCon(primero, 'Álgebra', ['tema:B', 'tema:A']);
+  await trabajar(primero, pp, 'A', casiTodoAA);
+  await trabajar(primero, pp, 'B', [malo(12), malo(10)]);
+  assert.equal(await priorizar(primero, pp), null, 'el peor ya es el primer pendiente');
+});
+
+test('aplicar su Propuesta acepta la recomendación y no toca la vigente de otro plan', async t => {
+  const f = await fixture(t, { economico: false });
+  const otro = await planCon(f, 'Geometría', ['tarea:Dibujar']);
+  const p = await planCon(f, 'Álgebra', ['tarea:Leer', 'tema:A', 'tema:B']);
+  await trabajar(f, p, 'A', casiTodoAA);
+  await trabajar(f, p, 'B', [malo(12), malo(10)]);
+  const vigentes = await f.vigentes();
+  const r = vigentes.find(v => v.tipo === 'priorizar-area')!;
+  const ajena = vigentes.find(v => v.ancla.id === otro.id)!;
+  assert.ok(r && ajena, 'cada plan tiene la suya');
+  await f.call('aplicar-propuesta', { id: r.propuestaId });
+  const despues = await f.call<Recomendacion[]>('recomendaciones');
+  assert.equal(despues.some(v => v.id === r.id), false, 'ya no está vigente');
+  assert.equal(f.store.getRecomendacion(r.id)!.estado, 'aceptada');
+  assert.equal(despues.some(v => v.id === ajena.id), true, 'la del otro plan sigue vigente');
+  assert.deepEqual(f.store.getPlan(p.id)!.elementos.map(e => e.titulo), ['B', 'Leer', 'A']);
+});
+
+test('«Hablarlo» habla del tema y del cambio pendiente', async t => {
+  const f = await fixture(t);
+  const p = await planCon(f, 'Álgebra', ['tarea:Leer', 'tema:A', 'tema:B']);
+  await trabajar(f, p, 'A', casiTodoAA);
+  await trabajar(f, p, 'B', [malo(12), malo(10)]);
+  const r = (await priorizar(f, p))!;
+  const contexto = await f.hablarlo('chat-2', r.id);
+  assert.equal(contexto.details.titulo, 'Priorizar «B»');
+  assert.equal(contexto.details.tipo, 'recomendacion');
+  assert.equal(contexto.details.unidadId, null);
+  assert.match(contexto.content, /«Álgebra»/);
+  assert.match(contexto.content, /still pending his decision/);
+  assert.equal(f.store.getRecomendacion(r.id)!.estado, 'aceptada');
 });

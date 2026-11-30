@@ -201,6 +201,25 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
         details: { tipo: 'recomendacion', titulo: `Preparar «${hito.titulo}»`, lineas, unidadId: null },
       };
     }
+    if (sobre.tipo === 'tema') {
+      const { plan, tema } = sobre;
+      // La Propuesta de la recomendación: el cambio que el tutor redactó y que sigue esperando a David (ahora en «Por decidir»).
+      const cambio = r.propuestaId ? store.getProposal(r.propuestaId) : null;
+      const content = [
+        `[Study context] — the learner opened this conversation from a tutor recommendation to give priority to a topic of his plan «${plan.goal}» that is falling behind the rest.`,
+        `Topic: ${tema.titulo}`,
+        ...visto,
+        'Pending elements of the plan, in order:',
+        ...plan.elementos.filter(e => !e.hecho).slice(0, PLAN_ITEMS).map(e => `- ${e.tipo}: ${e.titulo}`),
+        ...(cambio?.status === 'pendiente' ? ['The tutor also drafted this change to the plan, still pending his decision:', ...cambio.ops.map(op => `- ${describirOp(op, plan.elementos)}`), ...(cambio.rationale ? [`Why: ${cambio.rationale}`] : [])] : []),
+        '',
+        'He wants to talk about where his practice is going, not to be told what to study next. Ask him first why he has been practising the other topic and what he thinks of this one; then help him see what each needs from him. Any change to the plan is his to make: you may suggest one, but do not apply it.',
+      ].join('\n');
+      return {
+        content, areaId: plan.areaId,
+        details: { tipo: 'recomendacion', titulo: `Priorizar «${tema.titulo}»`, lineas, unidadId: null },
+      };
+    }
     const { plan, tarea } = sobre;
     const content = [
       `[Study context] — the learner opened this conversation from a tutor recommendation about how to approach a task of his plan «${plan.goal}».`,

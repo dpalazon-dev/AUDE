@@ -60,8 +60,8 @@ export interface DepsRecomendaciones extends Omit<FuentesDeEstado, 'recomendacio
   avisar: () => void;
 }
 
-/** De qué habla una recomendación aceptada: una tarea o un hito de su plan, o una unidad. */
-export type SobreLoQueHabla = { tipo: 'tarea'; plan: StudyPlan; tarea: ElementoPlan } | { tipo: 'hito'; plan: StudyPlan; hito: ElementoPlan } | { tipo: 'unidad'; unidad: StudyUnit };
+/** De qué habla una recomendación aceptada: una tarea, un hito o un tema de su plan, o una unidad. */
+export type SobreLoQueHabla = { tipo: 'tarea'; plan: StudyPlan; tarea: ElementoPlan } | { tipo: 'hito'; plan: StudyPlan; hito: ElementoPlan } | { tipo: 'tema'; plan: StudyPlan; tema: ElementoPlan } | { tipo: 'unidad'; unidad: StudyUnit };
 
 export interface Recomendaciones {
   /** Algo cambió: se evalúa en cuanto pasen las evaluaciones seguidas. */
@@ -197,12 +197,13 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       // Todas esperan a lo que redacta el modelo (el cambio, los pasos, el diagnóstico): se pide ahora, sin esperar aquí, y vuelve a evaluarse cuando llegue.
       const recomendacionId = deps.newId();
       const clave = claveDe(candidata);
-      const hecha = generadas.get(clave);
+      // El cambio de «Priorizar un área» ya viene hecho por código: ni modelo ni libro.
+      const hecha = candidata.cambio ? { generada: { resultado: 'propuesta', ...candidata.cambio } as ResultadoDeGenerar } : generadas.get(clave);
       if (!hecha) { if (!enVuelo.has(clave)) lanzarGeneracion(candidata, clave, estado); continue; }
       // Se conserva para reutilizarla si esta recomendación se cierra y la candidata vuelve con la misma clave; sin llamada no hay nada que guardar.
       if (hecha.generada.resultado === 'no-llamado') generadas.delete(clave);
       const propuestaId = crearPropuesta(candidata, hecha.generada, recomendacionId);
-      const { definicion: _definicion, ...registro } = candidata;
+      const { definicion: _definicion, cambio: _cambio, ...registro } = candidata;
       registro.motivo = conLoRedactado(registro.motivo, hecha.generada, propuestaId);
       store.saveRecomendacion({
         id: recomendacionId, revision: 1, ...registro, estado: 'vigente', creadaEn: estado.ahora, cerradaEn: null, aplazadaEn: null, mostradaEn: null, caducidad: null, conversacionId: null, propuestaId,
@@ -404,8 +405,8 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       } else {
         const plan = store.getPlan(r.ancla.id);
         const tarea = plan?.elementos.find(e => e.id === r.elementoId);
-        if (!plan || !tarea) throw new StudyError('NOT_FOUND', r.tipo === 'preparar-hito' ? 'El hito de esta recomendación ya no está en el plan' : 'La tarea de esta recomendación ya no está en el plan');
-        sobre = r.tipo === 'preparar-hito' ? { tipo: 'hito', plan, hito: tarea } : { tipo: 'tarea', plan, tarea };
+        if (!plan || !tarea) throw new StudyError('NOT_FOUND', r.tipo === 'preparar-hito' ? 'El hito de esta recomendación ya no está en el plan' : r.tipo === 'priorizar-area' ? 'El tema de esta recomendación ya no está en el plan' : 'La tarea de esta recomendación ya no está en el plan');
+        sobre = r.tipo === 'preparar-hito' ? { tipo: 'hito', plan, hito: tarea } : r.tipo === 'priorizar-area' ? { tipo: 'tema', plan, tema: tarea } : { tipo: 'tarea', plan, tarea };
       }
       return { recomendacion: guardar(r, { estado: 'aceptada', cerradaEn: now(), conversacionId: chatId }), sobre };
     },

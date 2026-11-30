@@ -1,7 +1,9 @@
 import { daysBetween } from '../assessment/calendar.ts';
 import { accessFromCue } from '../practice/policy.ts';
 import type { FailureType } from '../practice/types.ts';
+import { VENTANA_DIAS } from './estado.ts';
 import type { ElementoDelPlan, IntentoEnEstado, PlanEnEstado, ResumenDeEstado, UnidadEnEstado } from './estado.ts';
+import type { PlanOp } from '../study/types.ts';
 import type { AnclaRecomendacion, MotivoRecomendacion, RecomendacionTutor, TipoRecomendacion } from './registro.ts';
 
 /** El catálogo: qué recomendaciones merecen existir sobre un resumen de estado. Es determinista y no usa ningún modelo;
@@ -17,6 +19,8 @@ export interface Candidata {
   motivo: MotivoRecomendacion;
   /** «Cambiar de enfoque» cuyo problema es cómo está definida la unidad: trae una Propuesta de capacidad y criterio. No es parte del registro. */
   definicion?: true;
+  /** «Priorizar un área» trae su cambio del plan ya redactado por código: no se pide a ningún modelo y no es parte del registro. */
+  cambio?: { ops: PlanOp[]; rationale: string };
 }
 
 type Clave = Pick<RecomendacionTutor, 'tipo' | 'ancla' | 'elementoId'>;
@@ -196,25 +200,66 @@ function temaAbandonado(estado: ResumenDeEstado): Candidata[] {
     return [{
       tipo: 'tema-abandonado' as const, ancla: { tipo: 'unidad' as const, id: unidad.id }, elementoId: null, filas: [], areaId: unidad.areaId,
       motivo: {
-        visto: `«${unidad.titulo}» lleva ${Math.floor(parado / 86_400_000)} días sin actividad (desde ${unidad.ultimaActividad.slice(0, 10)}) y aún sin una práctica con éxito, y en ese tiempo has hecho ${enOtras} intentos en otras unidades.`,
+        visto: `«${unidad.titulo}» lleva ${Math.floor(parado / 86_400_000)} días sin actividad (desde ${unidad.ultimaActividad.slice(0, 10)}) y aún sin una práctica con éxito, y en las dos últimas semanas has hecho ${enOtras} intentos en otras unidades.`,
         recomendado: 'Te recomiendo retomarla con una práctica corta antes de que se te olvide lo que ya trabajaste.',
       },
     }];
   });
 }
 
+/** «Priorizar un área»: en las últimas cuatro semanas casi toda la práctica de un plan va a un tema y otro tema del plan, con práctica, tiene peor dominio.
+ * Cuentan los temas sin hacer con unidad activa y algún intento calificado; el dominio de un tema son los éxitos de sus últimos `INTENTOS_DEL_PATRON`
+ * intentos entre ese número. Hace falta un volumen mínimo en la ventana y un tema dominante con más de la mitad de ese volumen. Cifra inicial, ajustable. */
+export const MINIMO_EN_LA_VENTANA = 4;
+
+function priorizarArea(estado: ResumenDeEstado): Candidata[] {
+  const ahora = Date.parse(estado.ahora);
+  return estado.planes.flatMap(plan => {
+    // Sin apilar: si el plan ya tiene un cambio del tutor esperando a David, esa decisión ya está en «Por decidir».
+    if (estado.cambiosPendientes.some(c => c.planId === plan.id)) return [];
+    const temas = plan.elementos.flatMap(elemento => {
+      const unidad = elemento.tipo === 'tema' && !elemento.hecho ? estado.unidades.find(u => u.id === elemento.unitId) : undefined;
+      if (!unidad || unidad.intentos.length === 0) return [];
+      const recientes = unidad.intentos.slice(-INTENTOS_DEL_PATRON);
+      return [{
+        elemento, exitos: recientes.filter(i => accessFromCue(i.pistas) === 3 && i.fidelidad === 3).length, ultimos: recientes.length,
+        enLaVentana: unidad.intentos.filter(i => ahora - Date.parse(i.congeladoEn) <= VENTANA_DIAS * 86_400_000).length,
+      }];
+    });
+    const total = temas.reduce((n, t) => n + t.enLaVentana, 0);
+    if (total < MINIMO_EN_LA_VENTANA) return [];
+    const dominante = temas.reduce((a, b) => (b.enLaVentana > a.enLaVentana ? b : a));
+    if (2 * dominante.enLaVentana <= total) return [];
+    // El de peor dominio entre los demás; en empate, el primero del plan.
+    const rezagado = temas.filter(t => t !== dominante).reduce<typeof dominante | null>((a, b) => (a === null || b.exitos < a.exitos ? b : a), null);
+    if (!rezagado || rezagado.exitos >= dominante.exitos) return [];
+    // Va al principio de lo pendiente: el lugar del primer elemento sin hacer.
+    const destino = plan.elementos.findIndex(e => !e.hecho);
+    if (plan.elementos[destino]!.id === rezagado.elemento.id) return [];
+    const recomendado = `Te propongo subir «${rezagado.elemento.titulo}» al principio de lo pendiente del plan para que no se quede atrás.`;
+    return [{
+      tipo: 'priorizar-area' as const, ancla: { tipo: 'plan' as const, id: plan.id }, elementoId: rezagado.elemento.id, filas: [], areaId: plan.areaId,
+      motivo: {
+        visto: `En las últimas cuatro semanas, ${dominante.enLaVentana} de tus ${total} intentos en «${plan.objetivo}» fueron de «${dominante.elemento.titulo}», mientras «${rezagado.elemento.titulo}» es el tema con menos práctica con éxito: ${rezagado.exitos} de sus ${rezagado.ultimos} últimos intentos.`,
+        recomendado,
+      },
+      cambio: { ops: [{ op: 'move' as const, elementoId: rezagado.elemento.id, index: destino }], rationale: recomendado },
+    }];
+  });
+}
+
 /** El orden de preferencia de los tipos: dentro de un mismo objeto solo nace el primero que tenga candidata, y la lista de vigentes sale en este orden. */
-export const ORDEN_DE_TIPOS: readonly TipoRecomendacion[] = ['cambiar-enfoque', 'preparar-hito', 'tema-abandonado', 'planificar-tarea'];
+export const ORDEN_DE_TIPOS: readonly TipoRecomendacion[] = ['priorizar-area', 'cambiar-enfoque', 'preparar-hito', 'tema-abandonado', 'planificar-tarea'];
 
 /** El objeto al que se ancla una recomendación: de él cuelga como mucho una vigente. */
 export const objetoDe = (r: Pick<RecomendacionTutor, 'ancla'>): string => `${r.ancla.tipo}:${r.ancla.id}`;
 
-/** Las candidatas en el orden de preferencia: primero las unidades atascadas (hay evidencia de dificultad), después los hitos
+/** Las candidatas en el orden de preferencia: primero el tema que se queda atrás de un plan, después las unidades atascadas (hay evidencia de dificultad), luego los hitos
  * próximos (un plazo con trabajo flojo antes, el más cercano primero), los temas abandonados y al final las tareas de los planes del espacio,
  * el último actualizado primero (una señal solo estructural). */
 export function candidatasDe(estado: ResumenDeEstado): Candidata[] {
   const porTipo: Record<TipoRecomendacion, (estado: ResumenDeEstado) => Candidata[]> = {
-    'cambiar-enfoque': cambiarEnfoque, 'preparar-hito': prepararHito, 'tema-abandonado': temaAbandonado, 'planificar-tarea': planificarTarea,
+    'cambiar-enfoque': cambiarEnfoque, 'preparar-hito': prepararHito, 'tema-abandonado': temaAbandonado, 'priorizar-area': priorizarArea, 'planificar-tarea': planificarTarea,
   };
   return ORDEN_DE_TIPOS.flatMap(tipo => porTipo[tipo](estado));
 }
