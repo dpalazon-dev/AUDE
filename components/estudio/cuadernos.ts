@@ -85,6 +85,19 @@ export const SOLO_ESCUCHA = "Solo escucha";
 /** Las propuestas de un clic; elegir una rellena la línea, que David edita libremente. */
 export const PROPUESTAS_PROPOSITO = ["Pregúntame antes del examen", "Busca mis errores", "Conéctalo con lo que ya sé", SOLO_ESCUCHA] as const;
 
+/** Un pasaje de una nota de fuente al que se puede enlazar una nota: su cita, de qué fuente es y dónde está. */
+export interface Pasaje {
+	notebookId: string; blockId: string; cita: string; localizador: string; fuente: string;
+	/** El documento del cuaderno del pasaje, para abrir el lector en su página. */
+	documentId: string | null;
+}
+
+/** Los pasajes (notas con cita) de las notas de fuente de estos cuadernos, en el orden de la página. */
+export function pasajesDe(cuadernos: readonly Cuaderno[]): Pasaje[] {
+	return cuadernos.filter(c => c.kind === "fuente").flatMap(c => c.blocks.flatMap(b =>
+		b.kind === "nota" && b.quote.trim() ? [{ notebookId: c.id, blockId: b.id, cita: b.quote.trim(), localizador: b.locator, fuente: c.title, documentId: c.documentId }] : []));
+}
+
 /** `Notebook`. */
 export interface Cuaderno {
 	id: string;
