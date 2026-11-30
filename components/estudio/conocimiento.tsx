@@ -31,6 +31,22 @@ const PELDANOS: { id: Peldano; titulo: string; pista: string }[] = [
 ];
 const TIPO: Record<TipoNodoGrafo, string> = { hecho: "Hecho", sintesis: "Síntesis", pregunta: "Pregunta", entidad: "Entidad" };
 
+const TIPO_DETALLE: Record<TipoNodoGrafo, string> = { hecho: "hecho", sintesis: "síntesis", pregunta: "pregunta", entidad: "entidad" };
+
+/** El texto de cerca cabe en unas dos líneas de 170 px a 11 px. */
+const MAX_DETALLE = 110;
+
+/** El detalle de un nodo: su tipo en minúscula, un salto de línea y el texto recortado a unas dos líneas. */
+export function detalleDe(n: Pick<NodoGrafo, "tipo" | "texto">): string {
+	const texto = n.texto.replace(/\s+/g, " ").trim();
+	let corto = texto;
+	if (texto.length > MAX_DETALLE) {
+		const corte = texto.slice(0, MAX_DETALLE);
+		corto = `${corte.slice(0, Math.max(corte.lastIndexOf(" "), MAX_DETALLE / 2)).trimEnd()}…`;
+	}
+	return `${TIPO_DETALLE[n.tipo]}\n${corto}`;
+}
+
 /** Las áreas anidadas, en una lista con su nivel de anidamiento. */
 function aplanar(areas: AreaLectura[], nivel = 0): CanvasCluster[] {
 	return areas.flatMap(a => [
@@ -48,7 +64,7 @@ export function aCanvas(lectura: LecturaGrafo, posiciones: Map<string, Position>
 	return {
 		nodes: lectura.nodos.map(n => ({
 			id: n.id, x: posiciones.get(n.id)?.x ?? 0, y: posiciones.get(n.id)?.y ?? 0,
-			label: n.titulo, detail: n.texto, mark: MARCA[n.peldano],
+			label: n.titulo, detail: detalleDe(n), mark: MARCA[n.peldano],
 		})),
 		edges: lectura.aristas.filter(a => ids.has(a.desde) && ids.has(a.hacia)).map(a => ({ from: a.desde, to: a.hacia })),
 		clusters: aplanar(lectura.areas),
@@ -73,7 +89,7 @@ export function textBandsPorDefecto(profundidades: number): number[] {
 	return [...areas, 0.5, 0.2];
 }
 
-const sinAcentos = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const sinAcentos = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** Un nodo coincide con la búsqueda si su título o su texto la contienen, sin distinguir mayúsculas ni acentos. */
 export function coincide(n: Pick<NodoGrafo, "titulo" | "texto">, consulta: string): boolean {
@@ -107,6 +123,7 @@ export function ConocimientoEstudio({ lectura, error }: { lectura: LecturaGrafo 
 	const lienzo = useRef<HTMLCanvasElement>(null);
 	const renderer = useRef<GraphCanvasRenderer | null>(null);
 	const nodos = useRef<Map<string, NodoGrafo>>(new Map());
+	const encuadrado = useRef(false);
 	const [consulta, setConsulta] = useState("");
 	const [peldano, setPeldano] = useState<Peldano | "todos">("todos");
 	const [seleccion, setSeleccion] = useState<Seleccion | null>(null);
@@ -140,6 +157,7 @@ export function ConocimientoEstudio({ lectura, error }: { lectura: LecturaGrafo 
 			onCommit: () => {},
 		});
 		renderer.current = r;
+		encuadrado.current = false;
 		return () => { renderer.current = null; r.destroy(); };
 	}, [hayLienzo]);
 
@@ -152,6 +170,12 @@ export function ConocimientoEstudio({ lectura, error }: { lectura: LecturaGrafo 
 			hoverText: tokenHex("--foreground"),
 			clusterLightness: CLUSTER_LIGHTNESS[resolvedMode],
 		}, getComputedStyle(document.body).fontFamily));
+		// Primer encuadre: con los nodos ya colocados y el lienzo con su tamaño real (tras el primer pintado).
+		if (!encuadrado.current) {
+			encuadrado.current = true;
+			const r = renderer.current;
+			requestAnimationFrame(() => requestAnimationFrame(() => { if (renderer.current === r) r.fit(); }));
+		}
 	}, [lectura, posiciones, resolvedMode, colors, hayLienzo]);
 
 	useEffect(() => { renderer.current?.setSettings(ajustes); }, [ajustes, hayLienzo]);
