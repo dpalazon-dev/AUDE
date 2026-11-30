@@ -6,7 +6,7 @@ import { EVENTO_DECISION, type DetalleDeDecision } from "@/src/core";
 import { llamarEstudio } from "./llamar";
 import { CONFIG_PROACTIVA } from "./proactivo";
 
-/** Lo que el cliente lee de la Recomendación del tutor vigente del espacio activo (operación `recomendacion` de Estudio). */
+/** Lo que el cliente lee de la Recomendación del tutor vigente del espacio activo (la primera de la operación `recomendaciones` de Estudio). */
 export interface RecomendacionVigente {
 	id: string;
 	tipo: string;
@@ -40,8 +40,8 @@ export function useRecomendacionVigente(): RecomendacionVigente | null {
 	const leer = useCallback(async () => {
 		const esta = ++ultima.current;
 		try {
-			const r = await llamarEstudio<RecomendacionVigente | null>("recomendacion");
-			if (esta === ultima.current) setVigente(r ?? null);
+			const r = await llamarEstudio<RecomendacionVigente[]>("recomendaciones");
+			if (esta === ultima.current) setVigente(r[0] ?? null);
 		} catch { /* se queda la lectura anterior */ }
 	}, []);
 	useEffect(() => { void leer(); }, [leer]);

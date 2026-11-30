@@ -45,8 +45,8 @@ beforeEach(() => {
 		const op = (JSON.parse(String(init?.body)) as { operation?: string }).operation ?? "";
 		llamadas.push(op);
 		if (op === "mostrada-recomendacion" && vigente) vigente.mostradaEn = "2026-11-30T09:00:00.000Z";
-		if (op === "recomendacion" && puerta) await puerta;
-		if (op === "recomendacion") return Response.json({ result: vigente });
+		if (op === "recomendaciones" && puerta) await puerta;
+		if (op === "recomendaciones") return Response.json({ result: vigente ? [vigente] : [] });
 		if (op === "superficie") return Response.json({ result: { surface: SUPERFICIE } });
 		return Response.json({ result: {} });
 	}) as typeof fetch;

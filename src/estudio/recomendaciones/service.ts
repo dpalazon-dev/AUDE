@@ -5,7 +5,7 @@ import type { StudyStore } from '../study/store.ts';
 import { rejectProposal, retirarPropuesta } from '../study/proposals.ts';
 import { StudyError, type ElementoPlan, type PlanProposal, type StudyPlan, type StudyUnit } from '../study/types.ts';
 import type { GeneradorDePropuestas, ResultadoDeGenerar } from './propuesta.ts';
-import { candidatasDe, mismaClave, RECOMENDADO_CON_PASOS, RECOMENDADO_CON_PROPUESTA_DE_CAPACIDAD, type Candidata } from './catalogo.ts';
+import { candidatasDe, mismaClave, objetoDe, ORDEN_DE_TIPOS, RECOMENDADO_CON_PASOS, RECOMENDADO_CON_PROPUESTA_DE_CAPACIDAD, type Candidata } from './catalogo.ts';
 import { leerEstado, type FuentesDeEstado, type ResumenDeEstado } from './estado.ts';
 import { llevaLaMarca, marcaDeRecomendacion, type RecomendacionTutor } from './registro.ts';
 
@@ -66,8 +66,8 @@ export type SobreLoQueHabla = { tipo: 'tarea'; plan: StudyPlan; tarea: ElementoP
 export interface Recomendaciones {
   /** Algo cambió: se evalúa en cuanto pasen las evaluaciones seguidas. */
   pedir(): void;
-  /** La vigente del espacio activo, o null. */
-  vigente(): RecomendacionTutor | null;
+  /** Las vigentes del espacio activo (una por objeto como mucho), por orden de tipos y después por creación; vacío con el interruptor apagado. */
+  vigentes(): RecomendacionTutor[];
   /** «Descartar»: se cierra y calla ese tipo sobre su plan hasta que el plan cambie. */
   descartar(input: unknown): RecomendacionTutor;
   /** «Más tarde»: sigue vigente; queda anotado cuándo la dejó para luego. */
@@ -156,7 +156,7 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     return t - cierre < SEPARACION_MS ? cierre + SEPARACION_MS - t : null;
   }
 
-  /** Caduca las vigentes que ya no se justifican o llevan siete días, y da vigencia a la candidata si no queda ninguna. */
+  /** Caduca las vigentes que ya no se justifican o llevan siete días, y da vigencia a las candidatas de los objetos que no tienen vigente, hasta el tope del día. */
   function evaluar(): boolean {
     // Apagado y sin ninguna vigente que retirar, no hay nada que hacer: no se lee el estado en cada evento.
     if (!deps.activas() && !store.listRecomendaciones().some(r => r.estado === 'vigente')) return false;
@@ -177,30 +177,39 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     // Lo generado en días anteriores no vale.
     for (const [clave, { dia }] of [...generadas]) if (dia !== estado.hoy) generadas.delete(clave);
     const todas = store.listRecomendaciones();
-    if (todas.some(r => r.estado === 'vigente')) return cambio;
     const cerradas = todas.filter(r => r.estado !== 'vigente');
-    const candidata = candidatas.find(c => !silenciada(c, estado, cerradas));
-    if (!candidata) return cambio;
+    // Como mucho una vigente por objeto: el objeto que ya tiene una espera a que se cierre, y de los demás nace la primera candidata del orden.
+    const ocupados = new Set(todas.filter(r => r.estado === 'vigente').map(objetoDe));
+    const elegidas = candidatas.filter(c => {
+      if (silenciada(c, estado, cerradas) || ocupados.has(objetoDe(c))) return false;
+      ocupados.add(objetoDe(c));
+      return true;
+    });
+    if (elegidas.length === 0) return cambio;
     const espera = bloqueo(estado.ahora, todas);
     if (espera !== null) {
-      // La candidata no se guarda: espera y se hace vigente en cuanto nada la frene, con el estado de entonces.
+      // Las candidatas no se guardan: esperan y se hacen vigentes en cuanto nada las frene, con el estado de entonces.
       if (espera > 0) { clearTimeout(reintento); reintento = setTimeout(pedir, espera); reintento.unref?.(); }
       return cambio;
     }
-    // Todas esperan a lo que redacta el modelo (el cambio, los pasos, el diagnóstico): se pide ahora, sin esperar aquí, y vuelve a evaluarse cuando llegue.
-    const recomendacionId = deps.newId();
-    const clave = claveDe(candidata);
-    const hecha = generadas.get(clave);
-    if (!hecha) { if (!enVuelo.has(clave)) lanzarGeneracion(candidata, clave, estado); return cambio; }
-    // Se conserva para reutilizarla si esta recomendación se cierra y la candidata vuelve con la misma clave; sin llamada no hay nada que guardar.
-    if (hecha.generada.resultado === 'no-llamado') generadas.delete(clave);
-    const propuestaId = crearPropuesta(candidata, hecha.generada, recomendacionId);
-    const { definicion: _definicion, ...registro } = candidata;
-    registro.motivo = conLoRedactado(registro.motivo, hecha.generada, propuestaId);
-    store.saveRecomendacion({
-      id: recomendacionId, revision: 1, ...registro, estado: 'vigente', creadaEn: estado.ahora, cerradaEn: null, aplazadaEn: null, mostradaEn: null, caducidad: null, conversacionId: null, propuestaId,
-    }, null);
-    return true;
+    const creadasHoy = todas.filter(r => localDate(r.creadaEn, deps.timeZone) === estado.hoy).length;
+    for (const candidata of elegidas.slice(0, Math.max(TOPE_POR_DIA - creadasHoy, 0))) {
+      // Todas esperan a lo que redacta el modelo (el cambio, los pasos, el diagnóstico): se pide ahora, sin esperar aquí, y vuelve a evaluarse cuando llegue.
+      const recomendacionId = deps.newId();
+      const clave = claveDe(candidata);
+      const hecha = generadas.get(clave);
+      if (!hecha) { if (!enVuelo.has(clave)) lanzarGeneracion(candidata, clave, estado); continue; }
+      // Se conserva para reutilizarla si esta recomendación se cierra y la candidata vuelve con la misma clave; sin llamada no hay nada que guardar.
+      if (hecha.generada.resultado === 'no-llamado') generadas.delete(clave);
+      const propuestaId = crearPropuesta(candidata, hecha.generada, recomendacionId);
+      const { definicion: _definicion, ...registro } = candidata;
+      registro.motivo = conLoRedactado(registro.motivo, hecha.generada, propuestaId);
+      store.saveRecomendacion({
+        id: recomendacionId, revision: 1, ...registro, estado: 'vigente', creadaEn: estado.ahora, cerradaEn: null, aplazadaEn: null, mostradaEn: null, caducidad: null, conversacionId: null, propuestaId,
+      }, null);
+      cambio = true;
+    }
+    return cambio;
   }
 
   /** La segunda frase de la recomendación con lo que redactó el modelo: los pasos (con su frase de introducción), el diagnóstico o, con una Propuesta de
@@ -355,11 +364,12 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
   return {
     pedir,
 
-    vigente() {
+    vigentes() {
       alDia();
       // Con el interruptor apagado no se sirve ninguna, aunque quede una guardada (p. ej. si evaluar falló al retirarla).
-      if (!deps.activas()) return null;
-      return store.listRecomendaciones().find(r => r.estado === 'vigente' && inArea(r, deps.filter())) ?? null;
+      if (!deps.activas()) return [];
+      return store.listRecomendaciones().filter(r => r.estado === 'vigente' && inArea(r, deps.filter()))
+        .sort((a, b) => ORDEN_DE_TIPOS.indexOf(a.tipo) - ORDEN_DE_TIPOS.indexOf(b.tipo) || a.creadaEn.localeCompare(b.creadaEn));
     },
 
     descartar(input) {

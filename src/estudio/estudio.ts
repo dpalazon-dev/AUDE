@@ -201,9 +201,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'descartar-plan': write(input => { ops.discardPlan(input); return null; }),
     'cambiar-plan': write(ops.changePlan),
     'trabajar-tema': write(ops.workOnTema),
-    // Las recomendaciones del tutor: la vigente del espacio activo y lo que David hace con ella. «Hablarlo» es `contexto-conversacion` con tipo «recomendacion».
+    // Las recomendaciones del tutor: las vigentes del espacio activo y lo que David hace con ellas. «Hablarlo» es `contexto-conversacion` con tipo «recomendacion».
     // Con el título de lo que habla y el objeto al que se ancla: la línea de la barra lateral los muestra.
-    'recomendacion': () => { assertActive(); const r = recomendaciones.vigente(); return r && { ...r, ...describirRecomendacion(study, r) }; },
+    'recomendaciones': () => { assertActive(); return recomendaciones.vigentes().map(r => ({ ...r, ...describirRecomendacion(study, r) })); },
     'descartar-recomendacion': write(recomendaciones.descartar),
     'aplazar-recomendacion': write(recomendaciones.aplazar),
     'mostrada-recomendacion': write(recomendaciones.mostrada),
