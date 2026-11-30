@@ -165,7 +165,7 @@ function contextoDeLosPasos(plan: StudyPlan, c: Candidata, vinculada: { unidad: 
 const limpio = (texto: string) => texto.replace(/\s+/g, ' ').trim();
 
 /** Un paso sin la numeración o la viñeta que el modelo pudiera añadir. */
-const sinNumerar = (paso: string) => limpio(paso).replace(/^(?:\d+\s*[.)\-:]|[-*•])\s*/, '');
+const sinNumerar = (paso: string) => limpio(paso).replace(/^(?:\d+\s*[.)]\s+|\d+\s+-\s+|[-*•]\s+)/, '');
 
 /** Entre tres y cuatro pasos, cada uno corto; cualquier otra forma se descarta entera. La lista vacía significa que no hay nada concreto que decir. */
 function leerPasos(texto: string): Leido {
@@ -187,7 +187,7 @@ function leerDiagnostico(texto: string, unidad: StudyUnit, conDefinicion: boolea
   const frase = typeof crudo.diagnosis === 'string' ? limpio(crudo.diagnosis) : '';
   const diagnostico = frase !== '' && frase.length <= LIMITE_DE_DIAGNOSTICO ? frase : undefined;
   if (!conDefinicion) return diagnostico ? { resultado: 'diagnostico', diagnostico } : { resultado: 'fallo' };
-  if (typeof crudo.capability !== 'string' || typeof crudo.criterion !== 'string') return { resultado: 'fallo' };
+  if (typeof crudo.capability !== 'string' || typeof crudo.criterion !== 'string') return diagnostico ? { resultado: 'diagnostico', diagnostico } : { resultado: 'fallo' };
   const capacidad = crudo.capability.trim();
   const criterio = crudo.criterion.trim();
   // Lo mismo que ya tiene no es una propuesta.

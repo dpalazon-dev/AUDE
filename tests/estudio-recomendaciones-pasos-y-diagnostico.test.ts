@@ -29,7 +29,7 @@ const AHORA = Date.parse('2026-11-30T09:00:00.000Z');
 
 type Respuesta = string | Error;
 
-async function fixture(t: TestContext, { economico = true, antes }: { economico?: boolean; antes?: (dataDirectory: string) => void } = {}) {
+async function fixture(t: TestContext, { economico = true, activas = true, antes }: { economico?: boolean; activas?: boolean; antes?: (dataDirectory: string) => void } = {}) {
   t.mock.timers.reset();
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: AHORA });
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-recomendaciones-pasos-'));
@@ -38,7 +38,7 @@ async function fixture(t: TestContext, { economico = true, antes }: { economico?
   const peticiones: { purpose: string; model: { provider: string; id: string }; user: string; system: string }[] = [];
   const respuestas: (() => Respuesta)[] = [];
   const estudio = crearEstudio({
-    dataDirectory, signal: new AbortController().signal, avisar: () => {}, recomendacionesActivas: () => true,
+    dataDirectory, signal: new AbortController().signal, avisar: () => {}, recomendacionesActivas: () => activas,
     learning: { getSession: () => null, listSessions: () => [] },
     inference: {
       async catalog() { return { slots: economico ? { cheap: { model: { provider: 'test', id: 'barato' } } } : {} }; },
@@ -165,6 +165,18 @@ test('un paso numerado por el modelo se limpia; una respuesta con otro número d
   await limpia.vigente();
   assert.deepEqual((await limpia.asentar())!.motivo.pasos, ['Lee el enunciado', 'Divide la hoja', 'Comprueba el resultado']);
 
+  // Un rango, una hora o un decimal al inicio son del paso, no numeración.
+  const conNumeros = await fixture(t);
+  conNumeros.respuestas.push(() => pasos('5-10 min: lee el enunciado', '10:30 h para la hoja', '1 - Comprueba el resultado'));
+  await conTarea(conNumeros);
+  await conNumeros.vigente();
+  assert.deepEqual((await conNumeros.asentar())!.motivo.pasos, ['5-10 min: lee el enunciado', '10:30 h para la hoja', 'Comprueba el resultado']);
+  const decimal = await fixture(t);
+  decimal.respuestas.push(() => pasos('1.5 h para la hoja', '2) Divide la hoja', '3. Comprueba el resultado'));
+  await conTarea(decimal);
+  await decimal.vigente();
+  assert.deepEqual((await decimal.asentar())!.motivo.pasos, ['1.5 h para la hoja', 'Divide la hoja', 'Comprueba el resultado']);
+
   const malas: [string, string][] = [
     ['dos pasos', pasos('Uno', 'Dos')],
     ['cinco pasos', pasos('Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco')],
@@ -284,6 +296,27 @@ test('si la definición está bien, el diagnóstico sale sin Propuesta; sin diag
   const b = (await mal.asentar())!;
   assert.match(b.motivo.recomendado, /^Te recomiendo cambiar de enfoque fuera de la práctica/);
   assert.deepEqual(mal.libro().map(l => l.resultado), ['fallo']);
+});
+
+test('un diagnóstico válido sin capacidad ni criterio en modo definición se muestra, sin Propuesta de capacidad y criterio', async t => {
+  const f = await fixture(t);
+  f.respuestas.push(() => JSON.stringify({ diagnosis: DIAGNOSTICO }));
+  await atascada(f, 'discriminacion');
+  await f.vigente();
+  const r = (await f.asentar())!;
+  assert.deepEqual([r.motivo.recomendado, r.propuestaId], [DIAGNOSTICO, null]);
+  assert.deepEqual(f.libro().map(l => l.resultado), ['propuesta']);
+});
+
+test('con modelo económico y las recomendaciones apagadas no se llama al modelo, ni para pasos ni para diagnóstico', async t => {
+  const f = await fixture(t, { activas: false });
+  f.respuestas.push(() => pasos(...TRES), () => conDefinicion());
+  await conTarea(f);
+  await atascada(f, 'discriminacion');
+  assert.equal(await f.vigente(), null);
+  assert.equal(await f.asentar(), null);
+  assert.equal(f.peticiones.length, 0);
+  assert.equal(f.libro().length, 0);
 });
 
 test('sin modelo económico, o si la llamada falla, «Cambiar de enfoque» sale con la frase de plantilla y sin aviso', async t => {
