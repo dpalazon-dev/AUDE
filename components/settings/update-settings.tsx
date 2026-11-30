@@ -15,7 +15,7 @@ export type UpdateState = {
 export const APP_VERSION = process.env.LH_VERSION ?? "";
 const HOMEPAGE = process.env.LH_HOMEPAGE ?? "";
 export const UPDATE_DISABLED = "Esta app no se actualiza sola. Para cambiar de versión, instala la nueva encima: tus datos se conservan.";
-export const MANUAL_UPDATE_HINT ="Al buscar se descargan las actualizaciones disponibles, que se instalan al salir de la app.";
+export const MANUAL_UPDATE_HINT = "Al buscar se descargan las actualizaciones disponibles, que se instalan al salir de la app.";
 export const AUTO_UPDATE_HINT = "Busca al arrancar y cada 24 horas. Desactivarlo no detiene una actualización en curso ni una lista para instalar.";
 const UPDATE_ERROR = "No se pudo buscar actualizaciones. Inténtalo más tarde.";
 
