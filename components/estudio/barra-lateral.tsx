@@ -7,7 +7,8 @@
  *   «Por decidir» (ticket 02 de la segunda ronda), que abre su panel y avisa si hay decisiones pendientes.
  * - El buscador de la paleta de búsqueda y acciones, con su atajo (⌘K, ticket 08).
  * - La navegación: Inicio, Planes (con el árbol de cada plan: sus temas en orden, hasta cuatro y «Ver todo»),
- *   Biblioteca (ticket 05), Cuadernos (ticket 09), Conversaciones y Progreso.
+ *   Biblioteca (ticket 05), Cuadernos (ticket 09), Conversaciones, Progreso y Recomendaciones
+ *   (con un aviso con las que aún no se han visto).
  * - Favoritos: planes, documentos y cuadernos marcados (`favoritos.ts`), plegable.
  * - Abajo, Ajustes; la actividad en segundo plano solo aparece mientras hay procesos en marcha.
  *
@@ -21,7 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-	BellIcon, CalendarIcon, ChartLineIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, FileTextIcon, HomeIcon, LayersIcon, LibraryBigIcon,
+	BellIcon, CalendarIcon, ChartLineIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, FileTextIcon, HomeIcon, LayersIcon, LibraryBigIcon, LightbulbIcon,
 	MessageCircleIcon, MoreHorizontalIcon, SearchIcon, SettingsIcon, StarIcon,
 } from "lucide-react";
 import {
@@ -44,6 +45,7 @@ import { rutaPlan } from "./plan";
 import { RUTA_PLANES } from "./planes";
 import { RUTA_CONVERSACIONES } from "./conversaciones";
 import { usePorDecidir } from "./por-decidir";
+import { contarNuevas, RUTA_RECOMENDACIONES, useRecomendaciones } from "./recomendacion-vigente";
 import { RUTA_BIBLIOTECA } from "./documentos";
 import { RUTA_CUADERNOS } from "./cuadernos";
 import { rutaFavorito, useFavoritos, type Favorito } from "./favoritos";
@@ -71,6 +73,8 @@ export interface DatosBarraLateral {
 	plegadas?: readonly IdSeccion[];
 	/** Cuántas decisiones esperan a David en el espacio activo; sin ninguna, o mientras se leen, la campana no avisa. */
 	porDecidir?: number;
+	/** Cuántas recomendaciones vigentes del tutor aún no se han visto; sin ninguna, el enlace no avisa. */
+	recomendacionesNuevas?: number;
 	/** Los favoritos marcados, en el orden en que se marcaron. */
 	favoritos?: readonly Favorito[];
 	/** Los planes del árbol que David desplegó o plegó a mano; el resto, por defecto (el primero, desplegado). */
@@ -132,7 +136,7 @@ const FILA_FAVORITO = "h-8 hover:bg-foreground/[0.04] data-[active=true]:bg-fore
 const ETIQUETA = "truncate group-data-[collapsible=icon]:hidden";
 
 export function BarraLateralEstudio({
-	espacios, planes, ruta, error, atajoPaleta = "Ctrl+K", plegadas = [], porDecidir = 0, favoritos = [], desplegados = {}, actividad, acciones,
+	espacios, planes, ruta, error, atajoPaleta = "Ctrl+K", plegadas = [], porDecidir = 0, recomendacionesNuevas = 0, favoritos = [], desplegados = {}, actividad, acciones,
 }: DatosBarraLateral & { acciones: AccionesBarraLateral }) {
 	const [edicion, setEdicion] = useState<Edicion>(null);
 	/** Al elegir «Nuevo» o «Renombrar», el menú no devuelve el foco a su botón: va al campo. */
@@ -305,6 +309,23 @@ export function BarraLateralEstudio({
 						<SidebarMenuItem>
 							<SidebarMenuButton isActive={ruta.startsWith(RUTA_PROGRESO)} onClick={() => acciones.navegar(RUTA_PROGRESO)} tooltip="Progreso" data-testid="progreso" className={FILA}>
 								<ChartLineIcon /><span className={ETIQUETA}>Progreso</span>
+							</SidebarMenuButton>
+						</SidebarMenuItem>
+						<SidebarMenuItem>
+							<SidebarMenuButton
+								isActive={ruta.startsWith(RUTA_RECOMENDACIONES)}
+								onClick={() => acciones.navegar(RUTA_RECOMENDACIONES)}
+								tooltip="Recomendaciones"
+								aria-label={recomendacionesNuevas > 0 ? `Recomendaciones: ${recomendacionesNuevas} ${recomendacionesNuevas === 1 ? "nueva" : "nuevas"}` : undefined}
+								data-testid="recomendaciones"
+								className={FILA}
+							>
+								<LightbulbIcon /><span className={ETIQUETA}>Recomendaciones</span>
+								{recomendacionesNuevas > 0 && (
+									<span aria-hidden data-testid="recomendaciones-aviso" className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs leading-none text-primary-foreground tabular-nums group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:right-0.5 group-data-[collapsible=icon]:top-0.5 group-data-[collapsible=icon]:ml-0">
+										{recomendacionesNuevas > 9 ? "9+" : recomendacionesNuevas}
+									</span>
+								)}
 							</SidebarMenuButton>
 						</SidebarMenuItem>
 					</SidebarMenu>
@@ -538,6 +559,7 @@ export function BarraLateral() {
 	const [espacios, setEspacios] = useState<DatosBarraLateral["espacios"]>(null);
 	const [planes, setPlanes] = useState<LecturaPlanes | null>(null);
 	const porDecidir = usePorDecidir();
+	const recomendaciones = useRecomendaciones();
 	const [error, setError] = useState<string | null>(null);
 	const guardados = useFavoritos();
 	// Como la preferencia de la barra del núcleo: se lee al montar, porque el servidor no ve el almacenamiento.
@@ -604,6 +626,7 @@ export function BarraLateral() {
 			atajoPaleta={atajoPaleta}
 			plegadas={plegadas}
 			porDecidir={porDecidir.total}
+			recomendacionesNuevas={contarNuevas(recomendaciones)}
 			favoritos={favoritos}
 			desplegados={desplegados}
 			acciones={{

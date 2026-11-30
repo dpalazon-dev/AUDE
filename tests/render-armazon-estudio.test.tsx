@@ -12,6 +12,7 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SidebarProvider } from "../components/ui/sidebar.tsx";
 import { BarraLateralEstudio, MAXIMO_TEMAS_ARBOL, RUTA_PROGRESO, temasDelArbol, type DatosBarraLateral } from "../components/estudio/barra-lateral.tsx";
+import { contarNuevas } from "../components/estudio/recomendacion-vigente.ts";
 import { planesDesplegados, recordarPlanesDesplegados, recordarPlegadas, seccionesPlegadas } from "../components/estudio/secciones.ts";
 import { InicioEstudio } from "../components/estudio/inicio.tsx";
 import { ActivitySection } from "../components/activity-dock.tsx";
@@ -469,5 +470,28 @@ describe("InicioEstudio", () => {
 		for (const fuera of ["home-mode-switch", "home-mode-practice", "open-chain-table", "knowledge-summary", "Import", "Chains", "graph"]) {
 			assert.doesNotMatch(html, new RegExp(fuera), fuera);
 		}
+	});
+});
+
+describe("Recomendaciones en la barra", () => {
+	it("el enlace «Recomendaciones» va tras Progreso y, con nuevas, muestra el aviso con su número", () => {
+		const html = barra({ recomendacionesNuevas: 2 });
+		assert.ok(html.indexOf('data-testid="progreso"') < html.indexOf('data-testid="recomendaciones"'));
+		assert.match(html, /aria-label="Recomendaciones: 2 nuevas"/);
+		assert.match(html, /data-testid="recomendaciones-aviso"[^>]*>2</);
+		assert.doesNotMatch(barra({ recomendacionesNuevas: 0 }), /recomendaciones-aviso/);
+		assert.match(barra({ recomendacionesNuevas: 1 }), /aria-label="Recomendaciones: 1 nueva"/);
+		assert.match(barra({ recomendacionesNuevas: 12 }), /data-testid="recomendaciones-aviso"[^>]*>9\+</);
+	});
+
+	it("sin nuevas, el enlace no lleva número en su etiqueta; con la ruta, se marca activo", () => {
+		assert.doesNotMatch(barra(), /aria-label="Recomendaciones:/);
+		assert.ok(activo(barra({ ruta: "/recomendaciones" }), "Recomendaciones"));
+	});
+
+	it("contarNuevas: null y lista vacía dan 0; cuenta las que no se han mostrado", () => {
+		assert.equal(contarNuevas(null), 0);
+		assert.equal(contarNuevas([]), 0);
+		assert.equal(contarNuevas([{ mostradaEn: null }, { mostradaEn: "2026-11-30T10:00:00.000Z" }, { mostradaEn: null }]), 2);
 	});
 });
