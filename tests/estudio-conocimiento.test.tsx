@@ -7,7 +7,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { aCanvas, coincide, textBandsPorDefecto, ConocimientoEstudio } from "../components/estudio/conocimiento.tsx";
+import { aCanvas, coincide, detalleDe, textBandsPorDefecto, ConocimientoEstudio } from "../components/estudio/conocimiento.tsx";
 import { RUTA_CONOCIMIENTO } from "../components/estudio/conocimiento-ruta.ts";
 import type { AreaLectura, LecturaGrafo, NodoGrafo, Peldano } from "../components/estudio/tipos.ts";
 
@@ -47,9 +47,25 @@ describe("aCanvas", () => {
 			areas: [],
 		};
 		const datos = aCanvas(lectura, POS, COLORES, "sans");
-		assert.deepEqual(datos.nodes[1], { id: "b", x: 10, y: 5, label: "Título b", detail: "Texto b", mark: "outline" });
+		assert.deepEqual(datos.nodes[1], { id: "b", x: 10, y: 5, label: "Título b", detail: "hecho\nTexto b", mark: "outline" });
 		assert.deepEqual(datos.edges, [{ from: "a", to: "b" }]);
 		assert.equal(datos.fontFamily, "sans");
+	});
+});
+
+describe("detalleDe", () => {
+	it("empieza por el tipo en minúscula, un salto de línea y el texto", () => {
+		assert.equal(detalleDe({ tipo: "sintesis", texto: "Una afirmación." }), "síntesis\nUna afirmación.");
+		assert.ok(!detalleDe({ tipo: "hecho", texto: "x" }).includes("·"));
+	});
+	it("recorta el texto largo en una palabra entera y con puntos suspensivos", () => {
+		const d = detalleDe({ tipo: "pregunta", texto: "palabra ".repeat(60) });
+		const [tipo, texto] = d.split("\n");
+		assert.equal(tipo, "pregunta");
+		assert.ok(texto!.endsWith("palabra…") && texto!.length <= 111);
+	});
+	it("junta los saltos de línea del texto", () => {
+		assert.equal(detalleDe({ tipo: "entidad", texto: "a\n\nb" }), "entidad\na b");
 	});
 });
 

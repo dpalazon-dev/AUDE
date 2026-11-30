@@ -588,6 +588,37 @@ function wrapLabel(context: CanvasRenderingContext2D, text: string, maxWidth: nu
 	return lines;
 }
 
+/** Con `textBands` el texto de nodo tiene tamano constante en pantalla (px a DPR 1), no escala con el zoom:
+ *  titulo 12, detalle 11 (el area usa `clusterLabelSize`, 14 por defecto). Las bandas deciden que se ve, no a que tamano. */
+const TEXT_TITLE_PX = 12;
+const TEXT_DETAIL_PX = 11;
+const TEXT_MAX_WIDTH_PX = 170;
+const TEXT_GAP_PX = 4;
+
+/** Dibuja lineas de texto de tamano constante en pantalla bajo un nodo: `sizePx / k` en unidades de mundo, la primera
+ *  linea a `offsetPx` pixeles bajo el borde del disco. Devuelve el alto usado en pixeles. */
+function drawScreenLines(
+	context: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	lines: string[],
+	nodeR: number,
+	k: number,
+	sizePx: number,
+	offsetPx: number,
+	color: string,
+	fontFamily: string,
+): number {
+	context.font = `${LABEL_WEIGHT} ${sizePx / k}px ${fontFamily}`;
+	context.fillStyle = color;
+	context.textAlign = "center";
+	context.textBaseline = "top";
+	const top = y + nodeR + (TEXT_GAP_PX + offsetPx) / k;
+	const lineH = (sizePx * LABEL_LINE_HEIGHT) / k;
+	for (let i = 0; i < lines.length; i++) context.fillText(lines[i]!, x, top + i * lineH);
+	return lines.length * sizePx * LABEL_LINE_HEIGHT;
+}
+
 /** Opacidad del relleno de un disco `light`. */
 const MARK_LIGHT_ALPHA = 0.4;
 /** Contorno discontinuo de las areas, en pixeles del mapa de regiones. */
@@ -1375,12 +1406,25 @@ export class GraphCanvasRenderer {
 		this.detailLines = new Map();
 		const ctx = this.ctx;
 		const prevFont = ctx.font;
-		ctx.font = this.worldLabelFont;
-		const maxW = LABEL_MAX_WIDTH * (settings.labelSize / LABEL_SIZE);
-		for (const n of data.nodes) {
-			if (!isVisible(n.id) || isImpNodeId(n.id)) continue;
-			this.labelLines.set(n.id, wrapLabel(ctx, n.label, maxW));
-			if (n.detail) this.detailLines.set(n.id, wrapLabel(ctx, n.detail, maxW));
+		if (settings.textBands) {
+			// Texto de tamano constante en pantalla: se parte en pixeles de pantalla; el detalle respeta sus saltos de linea.
+			for (const n of data.nodes) {
+				if (!isVisible(n.id) || isImpNodeId(n.id)) continue;
+				ctx.font = `${LABEL_WEIGHT} ${TEXT_TITLE_PX}px ${data.fontFamily}`;
+				this.labelLines.set(n.id, wrapLabel(ctx, n.label, TEXT_MAX_WIDTH_PX));
+				if (n.detail) {
+					ctx.font = `${LABEL_WEIGHT} ${TEXT_DETAIL_PX}px ${data.fontFamily}`;
+					this.detailLines.set(n.id, n.detail.split("\n").flatMap((l) => wrapLabel(ctx, l, TEXT_MAX_WIDTH_PX)));
+				}
+			}
+		} else {
+			ctx.font = this.worldLabelFont;
+			const maxW = LABEL_MAX_WIDTH * (settings.labelSize / LABEL_SIZE);
+			for (const n of data.nodes) {
+				if (!isVisible(n.id) || isImpNodeId(n.id)) continue;
+				this.labelLines.set(n.id, wrapLabel(ctx, n.label, maxW));
+				if (n.detail) this.detailLines.set(n.id, wrapLabel(ctx, n.detail, maxW));
+			}
 		}
 		ctx.font = prevFont;
 	}
@@ -1838,16 +1882,24 @@ export class GraphCanvasRenderer {
 		ctx.lineWidth = Math.max(settings.edgeWidth, 1) / k;
 		ctx.stroke(this.outlinePath);
 
-		// 6. Node labels — one global gate, faded together. World-scaled
-		// with the graph (they grow as you zoom in, Obsidian-style).
+		// 6. Node labels — one global gate, faded together. Sin `textBands`
+		// escalan con el grafo (Obsidian); con ellas, tamano constante en pantalla.
 		if (nodeAlpha > 0.01) {
 			ctx.save();
 			ctx.globalAlpha = nodeAlpha;
-			ctx.font = this.worldLabelFont;
-			for (const [id, lines] of this.labelLines) {
-				const n = this.nodeById.get(id);
-				if (!n) continue;
-				drawNameLines(ctx, n.x, n.y, lines, this.world, data.colors.label);
+			if (bands) {
+				for (const [id, lines] of this.labelLines) {
+					const n = this.nodeById.get(id);
+					if (!n) continue;
+					drawScreenLines(ctx, n.x, n.y, lines, nodeR, k, TEXT_TITLE_PX, 0, data.colors.hoverText, data.fontFamily);
+				}
+			} else {
+				ctx.font = this.worldLabelFont;
+				for (const [id, lines] of this.labelLines) {
+					const n = this.nodeById.get(id);
+					if (!n) continue;
+					drawNameLines(ctx, n.x, n.y, lines, this.world, data.colors.label);
+				}
 			}
 			ctx.restore();
 		}
@@ -1855,13 +1907,22 @@ export class GraphCanvasRenderer {
 		if (detailAlpha > 0.01) {
 			ctx.save();
 			ctx.globalAlpha = detailAlpha;
-			ctx.font = this.worldLabelFont;
-			const lineH = this.world.labelSize * LABEL_LINE_HEIGHT;
-			for (const [id, lines] of this.detailLines) {
-				const n = this.nodeById.get(id);
-				if (!n) continue;
-				const below = (this.labelLines.get(id)?.length ?? 0) * lineH;
-				drawNameLines(ctx, n.x, n.y + below, lines, this.world, data.colors.label);
+			if (bands) {
+				for (const [id, lines] of this.detailLines) {
+					const n = this.nodeById.get(id);
+					if (!n) continue;
+					const below = (this.labelLines.get(id)?.length ?? 0) * TEXT_TITLE_PX * LABEL_LINE_HEIGHT + 2;
+					drawScreenLines(ctx, n.x, n.y, lines, nodeR, k, TEXT_DETAIL_PX, below, data.colors.label, data.fontFamily);
+				}
+			} else {
+				ctx.font = this.worldLabelFont;
+				const lineH = this.world.labelSize * LABEL_LINE_HEIGHT;
+				for (const [id, lines] of this.detailLines) {
+					const n = this.nodeById.get(id);
+					if (!n) continue;
+					const below = (this.labelLines.get(id)?.length ?? 0) * lineH;
+					drawNameLines(ctx, n.x, n.y + below, lines, this.world, data.colors.label);
+				}
 			}
 			ctx.restore();
 		}
@@ -1885,8 +1946,11 @@ export class GraphCanvasRenderer {
 				ctx.fill("evenodd");
 				ctx.save();
 				ctx.globalAlpha = this.hoverFade;
-				ctx.font = this.worldLabelFont;
-				drawNameLines(ctx, n.x, n.y, this.labelLines.get(n.id) ?? [], this.world, data.colors.hoverText);
+				if (bands) drawScreenLines(ctx, n.x, n.y, this.labelLines.get(n.id) ?? [], nodeR, k, TEXT_TITLE_PX, 0, data.colors.hoverText, data.fontFamily);
+				else {
+					ctx.font = this.worldLabelFont;
+					drawNameLines(ctx, n.x, n.y, this.labelLines.get(n.id) ?? [], this.world, data.colors.hoverText);
+				}
 				ctx.restore();
 			}
 		}
@@ -1909,6 +1973,10 @@ export class GraphCanvasRenderer {
 			// Screen px ÷ k = world units — the lines stay evenly spaced
 			// at a constant on-screen pitch at any zoom.
 			const lineH = (settings.clusterLabelSize * REGION_LABEL_LINE_HEIGHT) / k;
+			// Con `textBands`, dos etiquetas del mismo nivel que se solaparian en pantalla: la segunda baja
+			// lo justo para no pisar a la anterior (rectangulos en pixeles de pantalla).
+			const placed: { depth: number; l: number; r: number; t: number; b: number }[] = [];
+			const hPx = (lineH * k);
 			for (const rm of this.regionMeta) {
 				if (!rm.lines) continue;
 				// Areas: fundido cruzado entre profundidades. La mas honda
@@ -1922,8 +1990,19 @@ export class GraphCanvasRenderer {
 				ctx.globalAlpha = alpha;
 				ctx.fillStyle = `hsla(${rm.hue}, 55%, ${data.colors.clusterLightness.label}%, 0.85)`;
 				const firstOffset = (-(rm.lines.length - 1) / 2) * lineH;
+				let cy = rm.cy;
+				if (bands) {
+					const halfW = (Math.max(...rm.lines.map((l) => ctx.measureText(l).width)) * k) / 2;
+					const halfH = (rm.lines.length * hPx) / 2;
+					const sx = rm.cx * k + tx;
+					let sy = cy * k + ty;
+					const hit = () => placed.find((p) => p.depth === rm.depth && sx - halfW < p.r && sx + halfW > p.l && sy - halfH < p.b && sy + halfH > p.t);
+					for (let guard = 0, h = hit(); h && guard < 20; guard++, h = hit()) sy = h.b + halfH;
+					placed.push({ depth: rm.depth, l: sx - halfW, r: sx + halfW, t: sy - halfH, b: sy + halfH });
+					cy = (sy - ty) / k;
+				}
 				for (let i = 0; i < rm.lines.length; i++) {
-					ctx.fillText(rm.lines[i]!, rm.cx, rm.cy + firstOffset + i * lineH);
+					ctx.fillText(rm.lines[i]!, rm.cx, cy + firstOffset + i * lineH);
 				}
 			}
 			ctx.restore();
