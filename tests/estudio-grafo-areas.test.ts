@@ -144,3 +144,24 @@ test('grupos grandes por cita con 2000 nodos terminan en menos de 5 s', () => {
   assert.ok(ms < 5000, `tardo ${ms} ms`);
   assert.equal(new Set(areas.flatMap(a => a.miembros)).size, total);
 });
+
+test('500 y 501 nodos con la misma cita dan un area cada uno, no «Sin agrupar»', () => {
+  for (const total of [60, 61, 500, 501]) {
+    const nodos = Array.from({ length: total }, (_, i) => nodo(`C${String(i).padStart(4, '0')}`, `Titulo ${i}`, `unico${i}`, ['F-1']));
+    const areas = agruparAreas(nodos, []);
+    assert.equal(areas.length, 1, `${total} nodos`);
+    assert.ok(areas[0]!.id !== 'sin-agrupar', `${total} nodos no caen en sin-agrupar`);
+    assert.equal(areas[0]!.miembros.length, total);
+  }
+});
+
+test('20000 nodos en 40 grupos de cita de 500 terminan en menos de 10 s', () => {
+  const total = 20000;
+  const nodos = Array.from({ length: total }, (_, i) => nodo(`P${String(i).padStart(6, '0')}`, `Titulo ${i}`, `unico${i}`, [`F-${i % 40}`]));
+  const t0 = Date.now();
+  const areas = agruparAreas(nodos, []);
+  const ms = Date.now() - t0;
+  assert.ok(ms < 10000, `tardo ${ms} ms`);
+  assert.equal(areas.length, 40);
+  assert.ok(areas.every(a => a.miembros.length === 500), 'un area de 500 por cita');
+});

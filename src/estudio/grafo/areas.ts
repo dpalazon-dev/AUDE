@@ -21,9 +21,6 @@ const NIVELES_UMBRAL = 6;
 const VECINOS_TEXTO = 2;
 const COSENO_MIN = 0.2;
 const POSTING_MAX = 200;
-// A key (citation or context) shared by more nodes than this says nothing about any of them, like a stopword: it is ignored.
-const GRUPO_MAX = 500;
-
 const porId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 interface Dendro { id: number; hojas: number[]; altura: number; izq: Dendro | null; der: Dendro | null }
@@ -58,14 +55,6 @@ class Pesos {
     this.aristas.set(k, Math.max(this.aristas.get(k) ?? 0, peso));
   }
   extremos(k: number): [number, number] { return [Math.floor(k / this.n), k % this.n]; }
-}
-
-/** Every pair that shares a key gets the full weight, so a group holds together whatever its size and no id order matters. */
-function enlazarGrupos(pesos: Pesos, grupos: Map<string, number[]>, peso: number): void {
-  for (const miembros of grupos.values()) {
-    if (miembros.length > GRUPO_MAX) continue;
-    for (let a = 0; a < miembros.length; a++) for (let b = a + 1; b < miembros.length; b++) pesos.sumar(miembros[a]!, miembros[b]!, peso);
-  }
 }
 
 /** TF-IDF cosine over title and text; only each node's closest neighbours become edges. */
@@ -104,84 +93,83 @@ function enlazarTexto(pesos: Pesos, nodos: readonly NodoGrafo[]): void {
   }
 }
 
-interface Candidato { sim: number; a: number; b: number }
+/** A shared key (a source or a context) with its affinity weight; its pairs are never materialised. */
+interface Claves { peso: number[]; porNodo: number[][] }
 
-/** Max-heap by similarity; ties go to the lowest cluster ids so the merge order is deterministic. */
-class Monton {
-  private readonly d: Candidato[] = [];
-  private static antes(x: Candidato, y: Candidato): boolean {
-    return x.sim !== y.sim ? x.sim > y.sim : x.a !== y.a ? x.a < y.a : x.b < y.b;
-  }
-  push(sim: number, a: number, b: number): void {
-    const d = this.d;
-    d.push({ sim, a: Math.min(a, b), b: Math.max(a, b) });
-    for (let i = d.length - 1; i > 0;) {
-      const p = (i - 1) >> 1;
-      if (!Monton.antes(d[i]!, d[p]!)) break;
-      [d[i], d[p]] = [d[p]!, d[i]!];
-      i = p;
-    }
-  }
-  pop(): Candidato | undefined {
-    const d = this.d;
-    const top = d[0];
-    const ultimo = d.pop();
-    if (top && ultimo && d.length > 0) {
-      d[0] = ultimo;
-      for (let i = 0;;) {
-        const l = 2 * i + 1;
-        let m = i;
-        if (l < d.length && Monton.antes(d[l]!, d[m]!)) m = l;
-        if (l + 1 < d.length && Monton.antes(d[l + 1]!, d[m]!)) m = l + 1;
-        if (m === i) break;
-        [d[i], d[m]] = [d[m]!, d[i]!];
-        i = m;
-      }
-    }
-    return top;
-  }
-}
+interface Cluster { id: number; tam: number; dendro: Dendro; adj: Map<number, number>; claves: Map<number, number> }
 
-/** Average-linkage agglomeration over the sparse affinity graph; returns the roots of the forest it builds. */
-function aglomerar(n: number, pesos: Pesos): Dendro[] {
-  const vivos = new Map<number, Dendro>();
-  const adj = new Map<number, Map<number, number>>();
+/**
+ * Average-linkage agglomeration (nearest-neighbour chain; the linkage is reducible, so it builds the same
+ * dendrogram as the greedy order). The affinity between clusters A and B is
+ * (explicit(A,B) + sum over shared keys k of w_k * nA_k * nB_k) / (|A| * |B|): every cluster keeps a histogram
+ * of how many of its members carry each key and merging adds histograms, so no pair of a key is enumerated.
+ * Returns the roots of the forest.
+ */
+function aglomerar(n: number, pesos: Pesos, claves: Claves): Dendro[] {
+  const vivos = new Map<number, Cluster>();
+  const miembrosClave: Set<number>[] = claves.peso.map(() => new Set<number>());
   for (let i = 0; i < n; i++) {
-    vivos.set(i, { id: i, hojas: [i], altura: Infinity, izq: null, der: null });
-    adj.set(i, new Map());
+    const hist = new Map(claves.porNodo[i]!.map(k => [k, 1] as const));
+    for (const k of hist.keys()) miembrosClave[k]!.add(i);
+    vivos.set(i, { id: i, tam: 1, dendro: { id: i, hojas: [i], altura: Infinity, izq: null, der: null }, adj: new Map(), claves: hist });
   }
-  const monton = new Monton();
   for (const [k, w] of pesos.aristas) {
     const [i, j] = pesos.extremos(k);
-    adj.get(i)!.set(j, w);
-    adj.get(j)!.set(i, w);
-    monton.push(w, i, j);
+    vivos.get(i)!.adj.set(j, w);
+    vivos.get(j)!.adj.set(i, w);
   }
+
+  // Affinities are rounded so that A to B and B to A compare equal despite the order of the float sums.
+  const redondear = (x: number): number => Math.round(x * 1e9) / 1e9;
+  /** Closest cluster to `a` (ties: the previous one in the chain, then the lowest id), or null if none is tied to it. */
+  const vecino = (a: Cluster, previo: number): { b: number; sim: number } | null => {
+    const acumulado = new Map(a.adj);
+    for (const [k, na] of a.claves) {
+      const w = claves.peso[k]! * na;
+      for (const b of miembrosClave[k]!) if (b !== a.id) acumulado.set(b, (acumulado.get(b) ?? 0) + w * vivos.get(b)!.claves.get(k)!);
+    }
+    let mejor: { b: number; sim: number } | null = null;
+    for (const [b, w] of acumulado) {
+      if (w <= 0) continue;
+      const sim = redondear(w / (a.tam * vivos.get(b)!.tam));
+      if (!mejor || sim > mejor.sim || (sim === mejor.sim && mejor.b !== previo && (b === previo || b < mejor.b))) mejor = { b, sim };
+    }
+    return mejor;
+  };
+
   let siguiente = n;
-  for (let e = monton.pop(); e; e = monton.pop()) {
-    const A = vivos.get(e.a);
-    const B = vivos.get(e.b);
-    if (!A || !B) continue;
-    if (adj.get(e.a)!.get(e.b)! / (A.hojas.length * B.hojas.length) !== e.sim) continue;
+  const fusionar = (a: Cluster, b: Cluster, sim: number): Cluster => {
     const id = siguiente++;
-    const fusion: Dendro = { id, hojas: [...A.hojas, ...B.hojas], altura: e.sim, izq: A, der: B };
-    const vecinos = new Map<number, number>();
-    for (const origen of [e.a, e.b]) {
-      for (const [c, wc] of adj.get(origen)!) if (c !== e.a && c !== e.b) vecinos.set(c, (vecinos.get(c) ?? 0) + wc);
-    }
-    for (const origen of [e.a, e.b]) {
-      for (const c of adj.get(origen)!.keys()) adj.get(c)?.delete(origen);
-      adj.delete(origen);
-      vivos.delete(origen);
-    }
+    const adj = new Map<number, number>();
+    for (const origen of [a, b]) for (const [c, w] of origen.adj) if (c !== a.id && c !== b.id) adj.set(c, (adj.get(c) ?? 0) + w);
+    for (const [c, w] of adj) { const vecino = vivos.get(c)!.adj; vecino.delete(a.id); vecino.delete(b.id); vecino.set(id, w); }
+    const hist = new Map(a.claves);
+    for (const [k, c] of b.claves) hist.set(k, (hist.get(k) ?? 0) + c);
+    for (const k of hist.keys()) { const m = miembrosClave[k]!; m.delete(a.id); m.delete(b.id); m.add(id); }
+    vivos.delete(a.id);
+    vivos.delete(b.id);
+    const dendro: Dendro = { id, hojas: [...a.dendro.hojas, ...b.dendro.hojas], altura: sim, izq: a.dendro, der: b.dendro };
+    const fusion: Cluster = { id, tam: a.tam + b.tam, dendro, adj, claves: hist };
     vivos.set(id, fusion);
-    adj.set(id, vecinos);
-    for (const [c, wc] of vecinos) {
-      adj.get(c)!.set(id, wc);
-      monton.push(wc / (fusion.hojas.length * vivos.get(c)!.hojas.length), id, c);
+    return fusion;
+  };
+
+  const pendientes = new Set(vivos.keys());
+  while (pendientes.size > 0) {
+    const cadena = [pendientes.values().next().value as number];
+    while (cadena.length > 0) {
+      const a = vivos.get(cadena[cadena.length - 1]!)!;
+      const previo = cadena.length > 1 ? cadena[cadena.length - 2]! : -1;
+      const v = vecino(a, previo);
+      if (!v) { pendientes.delete(a.id); break; }
+      if (v.b !== previo) { cadena.push(v.b); continue; }
+      cadena.length -= 2;
+      pendientes.delete(a.id);
+      pendientes.delete(v.b);
+      pendientes.add(fusionar(a, vivos.get(v.b)!, v.sim).id);
     }
   }
-  return [...vivos.values()].sort((a, b) => a.id - b.id);
+  return [...vivos.values()].map(c => c.dendro).sort((a, b) => a.id - b.id);
 }
 
 /** Highest subtrees whose merge keeps an average affinity of at least `umbral` (merge heights never grow downwards). */
@@ -194,7 +182,8 @@ function cortar(d: Dendro, umbral: number, salida: Dendro[] = []): Dendro[] {
 /**
  * Hierarchical areas over the visible nodes. Deterministic (input order does not matter): average-linkage
  * agglomeration over a weighted affinity graph, cut at doubling thresholds per level. Weights: KBOL edge 1,
- * shared citation 0.6, shared context 0.4, text 0.3 x TF-IDF cosine (closest neighbours only).
+ * shared citation 0.6, shared context 0.4, text 0.3 x TF-IDF cosine (closest neighbours only, never added on top
+ * of an edge or a citation: it fills gaps).
  */
 export function agruparAreas(
   nodos: readonly NodoGrafo[],
@@ -214,16 +203,26 @@ export function agruparAreas(
     const j = indice.get(a.hacia);
     if (i !== undefined && j !== undefined) pesos.fijarMax(i, j, PESO_ARISTA);
   }
-  const porClave = (claves: (nodo: NodoGrafo) => readonly string[]): Map<string, number[]> => {
-    const grupos = new Map<string, number[]>();
-    ordenados.forEach((nodo, i) => {
-      for (const c of new Set(claves(nodo))) { const g = grupos.get(c); if (g) g.push(i); else grupos.set(c, [i]); }
-    });
-    return grupos;
-  };
-  enlazarGrupos(pesos, porClave(nodo => nodo.citas), PESO_CITA);
+  // Shared keys (cited source, birth context) stay as keys: a key carried by a single node is dropped.
   const contextos = extra.contextos;
-  if (contextos) enlazarGrupos(pesos, porClave(nodo => contextos.get(nodo.id) ?? []), PESO_CONTEXTO);
+  const porClave = new Map<string, { peso: number; nodos: number[] }>();
+  ordenados.forEach((nodo, i) => {
+    const propias = [
+      ...nodo.citas.map(c => ({ clave: `cita:${c}`, peso: PESO_CITA })),
+      ...(contextos?.get(nodo.id) ?? []).map(c => ({ clave: `contexto:${c}`, peso: PESO_CONTEXTO })),
+    ];
+    for (const { clave, peso } of propias) {
+      const g = porClave.get(clave);
+      if (!g) porClave.set(clave, { peso, nodos: [i] });
+      else if (g.nodos[g.nodos.length - 1] !== i) g.nodos.push(i);
+    }
+  });
+  const claves: Claves = { peso: [], porNodo: Array.from({ length: n }, () => [] as number[]) };
+  for (const { peso, nodos: miembros } of porClave.values()) {
+    if (miembros.length < 2) continue;
+    const k = claves.peso.push(peso) - 1;
+    for (const i of miembros) claves.porNodo[i]!.push(k);
+  }
   enlazarTexto(pesos, ordenados);
 
   const adyacencia: Map<number, number>[] = Array.from({ length: n }, () => new Map());
@@ -233,10 +232,20 @@ export function agruparAreas(
     adyacencia[j]!.set(i, w);
   }
 
-  const cortes = aglomerar(n, pesos).flatMap(r => cortar(r, UMBRAL_BASE));
+  const cortes = aglomerar(n, pesos, claves).flatMap(r => cortar(r, UMBRAL_BASE));
   const grandes: Grande[] = cortes.filter(c => c.hojas.length >= tamanoMin).map(dendro => ({ dendro, extra: [] }));
   const pertenece = new Map<number, number>();
-  grandes.forEach((g, gi) => { for (const h of g.dendro.hojas) pertenece.set(h, gi); });
+  const clavesDeGrande = new Map<number, Map<number, number>>();
+  grandes.forEach((g, gi) => {
+    for (const h of g.dendro.hojas) {
+      pertenece.set(h, gi);
+      for (const k of claves.porNodo[h]!) {
+        const por = clavesDeGrande.get(k) ?? new Map<number, number>();
+        por.set(gi, (por.get(gi) ?? 0) + 1);
+        clavesDeGrande.set(k, por);
+      }
+    }
+  });
 
   // A small group joins the big one it is most tied to; whatever has no tie goes to «Sin agrupar».
   const sueltos: number[] = [];
@@ -244,6 +253,9 @@ export function agruparAreas(
     const afinidad = new Map<number, number>();
     for (const h of pequeno.hojas) {
       for (const [v, w] of adyacencia[h]!) { const gi = pertenece.get(v); if (gi !== undefined) afinidad.set(gi, (afinidad.get(gi) ?? 0) + w); }
+      for (const k of claves.porNodo[h]!) {
+        for (const [gi, cuenta] of clavesDeGrande.get(k) ?? []) afinidad.set(gi, (afinidad.get(gi) ?? 0) + claves.peso[k]! * cuenta);
+      }
     }
     let mejor = -1;
     let mejorPeso = 0;
@@ -255,11 +267,14 @@ export function agruparAreas(
   /** The title of the member most tied to the rest of the group. */
   const nombreDe = (hojas: number[]): string => {
     const dentro = new Set(hojas);
+    const cuentas = new Map<number, number>();
+    for (const h of hojas) for (const k of claves.porNodo[h]!) cuentas.set(k, (cuentas.get(k) ?? 0) + 1);
     let mejor = -1;
     let mejorPeso = -1;
     for (const h of [...hojas].sort((a, b) => a - b)) {
       let peso = 0;
       for (const [v, w] of adyacencia[h]!) if (dentro.has(v)) peso += w;
+      for (const k of claves.porNodo[h]!) peso += claves.peso[k]! * (cuentas.get(k)! - 1);
       if (peso > mejorPeso) { mejor = h; mejorPeso = peso; }
     }
     const elegido = ordenados[mejor]!;
