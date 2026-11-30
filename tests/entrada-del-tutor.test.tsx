@@ -46,7 +46,7 @@ beforeEach(() => {
 		llamadas.push({ url, operation: cuerpo.operation });
 		if (url === "/api/chats") return Response.json({ id: "c9", title: cuerpo.title });
 		if (cuerpo.operation === "mostrada-recomendacion" && vigente) vigente.mostradaEn = "2026-11-30T09:00:00.000Z";
-		if (cuerpo.operation === "recomendacion") return Response.json({ result: vigente });
+		if (cuerpo.operation === "recomendaciones") return Response.json({ result: vigente ? [vigente] : [] });
 		if (cuerpo.operation === "superficie") return Response.json({ result: { surface: vigente?.ancla.tipo === "unidad" ? SUPERFICIE_UNIDAD : SUPERFICIE } });
 		return Response.json({ result: {} });
 	}) as typeof fetch;

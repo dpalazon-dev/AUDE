@@ -52,12 +52,13 @@ async function fixture(t: TestContext) {
   t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
   const call = async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
   // «Preparar un hito» consulta si hay modelo económico antes de hacerse vigente (ticket 22): sin él, lo averigua en un instante y sigue sin Propuesta.
-  const vigente = async () => {
-    const r = await call<Recomendacion | null>('recomendacion');
-    if (r) return r;
+  const vigentes = async () => {
+    const r = await call<Recomendacion[]>('recomendaciones');
+    if (r.length) return r;
     for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve));
-    return call<Recomendacion | null>('recomendacion');
+    return call<Recomendacion[]>('recomendaciones');
   };
+  const vigente = async () => (await vigentes())[0] ?? null;
   const avanzar = (ms: number) => t.mock.timers.tick(ms);
   /** Avanza el reloj y deja que termine lo asíncrono de cada evaluación (averiguar si hay modelo económico) y su agrupado de 250 ms, para lo que ocurre sin que nadie lea. */
   const avanzarYAsentar = async (ms: number) => {
@@ -76,7 +77,7 @@ async function fixture(t: TestContext) {
   };
   const registro = () => store.listRecomendaciones();
   const ocupar = (id: string, ocupado: boolean) => { if (ocupado) ocupados.add(id); else ocupados.delete(id); };
-  return { ajustes, ocupar, call, store, vigente, avanzar, avanzarYAsentar, hablarlo, registro, avisos, chats, estudio, usosDelModelo: () => modelo };
+  return { ajustes, ocupar, call, store, vigentes, vigente, avanzar, avanzarYAsentar, hablarlo, registro, avisos, chats, estudio, usosDelModelo: () => modelo };
 }
 type F = Awaited<ReturnType<typeof fixture>>;
 
@@ -148,23 +149,34 @@ test('sin plan activo, sin tareas pendientes o con el plan propuesto o archivado
   assert.equal(await f.vigente(), null, 'un plan archivado no recomienda');
 });
 
-test('hay como mucho una vigente: la candidata de otro plan espera sin mostrarse hasta que la vigente se cierra', async t => {
+test('varias vigentes a la vez: una por plan', async t => {
   const f = await fixture(t);
-  const a = await plan(f, 'Plan A', ['tarea:Tarea de A']);
-  f.avanzar(100); // menos que la espera de agrupado: aún no se ha evaluado, pero los planes ya no empatan en `updatedAt`
-  const b = await plan(f, 'Plan B', ['tarea:Tarea de B']);
-  const primera = (await f.vigente())!;
-  assert.equal(primera.ancla.id, b.id, 'el plan editado más recientemente va primero');
+  const a = await plan(f, 'Plan A', ['tarea:Hoja A']);
+  const b = await plan(f, 'Plan B', ['tarea:Hoja B']);
+  assert.deepEqual((await f.vigentes()).map(r => r.ancla.id).sort(), [a.id, b.id].sort());
+  assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 2);
+});
+
+test('en un mismo objeto solo nace la primera del orden; la otra espera a que se cierre', async t => {
+  const f = await fixture(t);
+  const p = await planConFechas(f, 'Plan', ['tema:Vectores', 'tarea:Hoja 1', `hito:Parcial@${fechaEn(10)}`]);
+  const [r] = await f.vigentes();
+  assert.equal((await f.vigentes()).length, 1);
+  assert.equal(r!.tipo, 'preparar-hito');
+  assert.equal(f.registro().length, 1, 'la que espera no se guarda');
+  await f.call('descartar-recomendacion', { id: r!.id });
+  await f.avanzarYAsentar(HORA);
+  assert.deepEqual((await f.vigentes()).map(x => [x.tipo, x.ancla.id]), [['planificar-tarea', p.id]]);
+});
+
+test('la lista sale en el orden de los tipos', async t => {
+  const f = await fixture(t);
+  // El plan se crea antes que la unidad: por creación iría primero, pero «Cambiar de enfoque» va antes por su tipo.
+  await plan(f, 'Plan', ['tarea:Hoja 1']);
   f.avanzar(100);
-  await f.call('cambiar-plan', { id: a.id, expectedRevision: a.revision, ops: [{ op: 'add', tipo: 'tarea', titulo: 'Otra de A' }] });
-  assert.equal((await f.vigente())!.id, primera.id);
-  assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
-  assert.equal(f.registro().length, 1, 'la candidata que espera no se guarda: no hay cola');
-  await f.call('descartar-recomendacion', { id: primera.id });
-  f.avanzar(HORA);
-  const siguiente = (await f.vigente())!;
-  assert.equal(siguiente.ancla.id, a.id);
-  assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
+  const u = await unidad(f, 'Vectores');
+  await sembrar(f, u.id, [{ fallo: 'precision' }, { fallo: 'precision' }, { fallo: 'precision' }]);
+  assert.deepEqual((await f.vigentes()).map(r => r.tipo), ['cambiar-enfoque', 'planificar-tarea']);
 });
 
 test('descartar cierra la recomendación y calla ese tipo sobre ese plan hasta que el plan se edite', async t => {
@@ -307,6 +319,25 @@ test('borrar la conversación de la tarea la devuelve a ser candidata', async t 
   assert.ok(await f.vigente());
 });
 
+test('al cambiar de espacio caducan todas las del anterior y se leen solo las del activo', async t => {
+  const f = await fixture(t);
+  const a = await f.call<{ id: string }>('crear-espacio', { name: 'A' });
+  const b = await f.call<{ id: string }>('crear-espacio', { name: 'B' });
+  await f.call('activar-espacio', { areaId: a.id });
+  await plan(f, 'Plan de A1', ['tarea:Tarea de A1']);
+  await plan(f, 'Plan de A2', ['tarea:Tarea de A2']);
+  const deA = await f.vigentes();
+  assert.equal(deA.length, 2);
+  await f.call('activar-espacio', { areaId: b.id });
+  assert.deepEqual(await f.vigentes(), []);
+  for (const r of deA) {
+    const cerrada = f.registro().find(x => x.id === r.id)!;
+    assert.deepEqual([cerrada.estado, cerrada.caducidad], ['caducada', 'espacio']);
+  }
+  await plan(f, 'Plan de B', ['tarea:Tarea de B']);
+  assert.deepEqual((await f.vigentes()).map(r => r.areaId), [b.id]);
+});
+
 test('solo mira el espacio activo: al cambiar de espacio la recomendación de otro caduca y se lee la del activo', async t => {
   const f = await fixture(t);
   const a = await f.call<{ id: string }>('crear-espacio', { name: 'A' });
@@ -355,19 +386,14 @@ test('un turno asentado es un evento: la conversación que vuelve a tener activi
   assert.equal(await f.vigente(), null);
 });
 
-test('como mucho tres nuevas por día local: la cuarta espera al día siguiente aunque pase la hora de separación', async t => {
+test('como mucho tres nuevas por día local, aunque sean de objetos distintos: la cuarta espera al día siguiente', async t => {
   const f = await fixture(t);
   for (const n of ['A', 'B', 'C', 'D']) { f.avanzar(100); await plan(f, `Plan ${n}`, [`tarea:Tarea ${n}`]); }
-  assert.ok(await f.vigente());
-  for (let i = 0; i < 2; i++) {
-    f.avanzar(HORA);
-    await f.call('descartar-recomendacion', { id: (await f.vigente())!.id });
-    f.avanzar(HORA);
-    assert.ok(await f.vigente(), `la ${i + 2}ª aparece`);
-  }
-  await f.call('descartar-recomendacion', { id: (await f.vigente())!.id });
+  await f.avanzarYAsentar(0);
+  assert.equal((await f.vigentes()).length, 3);
+  for (const r of await f.vigentes()) await f.call('descartar-recomendacion', { id: r.id });
   f.avanzar(3 * HORA);
-  assert.equal(await f.vigente(), null, 'la cuarta, el mismo día, calla');
+  assert.deepEqual(await f.vigentes(), [], 'la cuarta, el mismo día, calla');
   assert.equal(f.registro().length, 3);
   // El cambio de día local (en Madrid son las 10:00 del 30; la medianoche, en 14 h) es el único evento: la cuarta aparece sin que nadie la pida.
   await f.avanzarYAsentar(14 * HORA);
@@ -375,12 +401,11 @@ test('como mucho tres nuevas por día local: la cuarta espera al día siguiente 
   assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
 });
 
-test('al menos una hora entre el cierre de una y la vigencia de la siguiente, sin que nadie la pida al pasar la hora', async t => {
+test('al menos una hora entre el cierre de una y la vigencia de la siguiente del mismo plan, sin que nadie la pida al pasar la hora', async t => {
   const f = await fixture(t);
-  await plan(f, 'Plan A', ['tarea:Tarea de A']);
-  f.avanzar(100);
-  await plan(f, 'Plan B', ['tarea:Tarea de B']);
+  await planConFechas(f, 'Plan', ['tema:Vectores', 'tarea:Hoja 1', `hito:Parcial@${fechaEn(10)}`]);
   const primera = (await f.vigente())!;
+  assert.equal(primera.tipo, 'preparar-hito');
   f.avanzar(HORA);
   await f.call('descartar-recomendacion', { id: primera.id });
   f.avanzar(HORA - 2000);
@@ -740,20 +765,13 @@ test('descartar silencia esa unidad hasta un intento calificado nuevo, y otras u
   assert.equal(f.registro().find(x => x.id === r.id)!.estado, 'descartada', 'lo descartado se recuerda');
 });
 
-test('convive con «Planificar una tarea»: una sola vigente, la otra espera, y las dos gastan el mismo presupuesto', async t => {
+test('convive con «Planificar una tarea»: son objetos distintos, así que las dos están vigentes, y las dos gastan el mismo presupuesto', async t => {
   const f = await fixture(t);
   await plan(f, 'Dominar álgebra lineal', ['tarea:Resolver la hoja 1']);
   const u = await unidad(f, 'Vectores');
   await sembrar(f, u.id, [{ fallo: 'precision' }, { fallo: 'precision' }, { fallo: 'precision' }]);
-  const primera = (await f.vigente())!;
-  assert.equal(primera.tipo, 'cambiar-enfoque', 'la evidencia de dificultad va antes que la estructura del plan');
-  assert.equal(f.registro().length, 1, 'la que espera no se guarda');
-  await f.call('descartar-recomendacion', { id: primera.id });
-  assert.equal(await f.vigente(), null, 'la hora de separación también separa un tipo del otro');
-  f.avanzar(HORA);
-  const segunda = (await f.vigente())!;
-  assert.equal(segunda.tipo, 'planificar-tarea');
-  assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
+  const vigentes = await f.vigentes();
+  assert.deepEqual(vigentes.map(r => r.tipo), ['cambiar-enfoque', 'planificar-tarea'], 'la evidencia de dificultad va antes que la estructura del plan');
   assert.equal(f.registro().length, 2, 'las dos cuentan para el tope diario');
 });
 
@@ -958,23 +976,18 @@ test('descartarla la silencia en ese plan hasta que el plan cambie', async t => 
   assert.notEqual(vuelve.id, r.id);
 });
 
-test('convive con los otros tipos: una vigente; la unidad atascada va antes que el hito y el hito antes que «Planificar una tarea»', async t => {
+test('convive con los otros tipos: la unidad y el hito vigentes, y la tarea del mismo plan espera', async t => {
   const f = await fixture(t);
   const p = await planConFechas(f, 'Plan', ['tema:Sin trabajar', 'tarea:Resolver la hoja 1', `hito:Parcial@${fechaEn(7)}`]);
   const u = await unidad(f, 'Vectores');
   await sembrar(f, u.id, [{ fallo: 'precision' }, { fallo: 'precision' }, { fallo: 'precision' }]);
-  const primera = (await f.vigente())!;
-  assert.equal(primera.tipo, 'cambiar-enfoque');
-  assert.equal(f.registro().length, 1, 'la que espera no se guarda');
-  await f.call('descartar-recomendacion', { id: primera.id });
-  assert.equal(await f.vigente(), null, 'la hora de separación separa también este tipo');
-  f.avanzar(HORA);
-  const segunda = (await f.vigente())!;
-  assert.equal(segunda.tipo, 'preparar-hito');
-  assert.equal(segunda.ancla.id, p.id);
-  await f.call('descartar-recomendacion', { id: segunda.id });
-  f.avanzar(HORA);
-  assert.equal((await f.vigente())!.tipo, 'planificar-tarea');
+  const vigentes = await f.vigentes();
+  assert.deepEqual(vigentes.map(r => [r.tipo, r.ancla.id]), [['cambiar-enfoque', u.id], ['preparar-hito', p.id]]);
+  assert.equal(f.registro().length, 2, 'la tarea que espera no se guarda');
+  await f.call('descartar-recomendacion', { id: vigentes[1]!.id });
+  assert.deepEqual((await f.vigentes()).map(r => r.tipo), ['cambiar-enfoque'], 'la hora de separación también separa un tipo del otro');
+  await f.avanzarYAsentar(HORA);
+  assert.deepEqual((await f.vigentes()).map(r => r.tipo), ['cambiar-enfoque', 'planificar-tarea']);
   assert.equal(f.registro().length, 3, 'las tres cuentan para el tope diario');
 });
 

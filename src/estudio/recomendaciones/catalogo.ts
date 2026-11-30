@@ -177,9 +177,18 @@ function prepararHito(estado: ResumenDeEstado): Candidata[] {
   }).sort((a, b) => a.dias - b.dias).map(x => x.candidata);
 }
 
+/** El orden de preferencia de los tipos: dentro de un mismo objeto solo nace el primero que tenga candidata, y la lista de vigentes sale en este orden. */
+export const ORDEN_DE_TIPOS: readonly TipoRecomendacion[] = ['cambiar-enfoque', 'preparar-hito', 'planificar-tarea'];
+
+/** El objeto al que se ancla una recomendación: de él cuelga como mucho una vigente. */
+export const objetoDe = (r: Pick<RecomendacionTutor, 'ancla'>): string => `${r.ancla.tipo}:${r.ancla.id}`;
+
 /** Las candidatas en el orden de preferencia: primero las unidades atascadas (hay evidencia de dificultad), después los hitos
  * próximos (un plazo con trabajo flojo antes, el más cercano primero) y al final las tareas de los planes del espacio,
  * el último actualizado primero (una señal solo estructural). */
 export function candidatasDe(estado: ResumenDeEstado): Candidata[] {
-  return [...cambiarEnfoque(estado), ...prepararHito(estado), ...planificarTarea(estado)];
+  const porTipo: Record<TipoRecomendacion, (estado: ResumenDeEstado) => Candidata[]> = {
+    'cambiar-enfoque': cambiarEnfoque, 'preparar-hito': prepararHito, 'planificar-tarea': planificarTarea,
+  };
+  return ORDEN_DE_TIPOS.flatMap(tipo => porTipo[tipo](estado));
 }

@@ -57,7 +57,8 @@ async function fixture(t: TestContext, { economico = true, antes }: { economico?
   const store = openStudyStore(path.join(dataDirectory, 'study'));
   t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
   const call = async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
-  const vigente = () => call<Recomendacion | null>('recomendacion');
+  const vigentes = () => call<Recomendacion[]>('recomendaciones');
+  const vigente = async () => (await vigentes())[0] ?? null;
   /** Deja que termine la llamada simulada y vuelve a leer: la recomendación se hace vigente cuando la Propuesta está o falla. */
   const asentar = async () => { for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r)); return vigente(); };
   const libro = (): Record<string, unknown>[] => {
