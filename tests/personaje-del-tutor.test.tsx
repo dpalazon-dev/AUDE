@@ -118,26 +118,24 @@ describe("el personaje del tutor", () => {
 		assert.equal(imagen()!.getAttribute("src"), ASSETS_DEL_TUTOR.cuerpo);
 	});
 
-	it("al retirarse el clip lo pausa, sin quitarle la fuente ni recargarlo", async () => {
-		const { desmontar } = await montar(nueva());
-		const clip = video()! as unknown as { pause: () => void; load: () => void; removeAttribute: (n: string) => void };
-		const llamadas: string[] = [];
-		clip.pause = () => { llamadas.push("pause"); };
-		clip.load = () => { llamadas.push("load"); };
-		clip.removeAttribute = (n) => { llamadas.push(`quita ${n}`); };
-		await desmontar();
-		assert.deepEqual(llamadas, ["pause"]);
-	});
-
-	it("dentro de StrictMode (montar, limpiar y volver a montar la ref) el vídeo conserva su fuente", async () => {
-		const host = document.createElement("div") as unknown as HTMLElement;
-		document.body.append(host);
-		const { createRoot } = await import("react-dom/client");
-		const root = createRoot(host);
-		roots.push({ root, host });
-		await act(async () => { root.render(<React.StrictMode><Personaje clave={nueva()} /></React.StrictMode>); });
-		assert.ok(video() !== null, "el clip");
-		assert.equal(String(video()!.getAttribute("src")), String(ASSETS_DEL_TUTOR.entrada));
+	it("dentro de StrictMode el vídeo conserva su fuente y no se pausa durante el montaje", async () => {
+		const proto = Object.getPrototypeOf(document.createElement("video")) as { pause: () => void };
+		const pausaOriginal = proto.pause;
+		let pausas = 0;
+		proto.pause = function () { pausas += 1; };
+		try {
+			const host = document.createElement("div") as unknown as HTMLElement;
+			document.body.append(host);
+			const { createRoot } = await import("react-dom/client");
+			const root = createRoot(host);
+			roots.push({ root, host });
+			await act(async () => { root.render(<React.StrictMode><Personaje clave={nueva()} /></React.StrictMode>); });
+			assert.ok(video() !== null, "el clip");
+			assert.equal(String(video()!.getAttribute("src")), String(ASSETS_DEL_TUTOR.entrada));
+			assert.equal(pausas, 0, "ninguna pausa durante el montaje");
+		} finally {
+			proto.pause = pausaOriginal;
+		}
 	});
 
 	it("si el vídeo falla, cae a la imagen fija", async () => {

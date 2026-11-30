@@ -15,7 +15,7 @@
  *   fuera de ella.
  * El vídeo es decorativo: sin audio, oculto para el lector de pantalla y fuera del recorrido de teclado.
  */
-import { useEffect, useState, type RefCallback } from "react";
+import { useEffect, useState } from "react";
 import { ASSETS_DEL_TUTOR } from "./assets-del-tutor";
 
 const MOVIMIENTO_REDUCIDO = "(prefers-reduced-motion: reduce)";
@@ -27,16 +27,6 @@ export const ESPERA_AL_CLIP_MS = 2000;
 const entradasReproducidas = new Set<string>();
 
 const movimientoReducido = () => typeof window !== "undefined" && window.matchMedia(MOVIMIENTO_REDUCIDO).matches;
-
-/**
- * Al retirarse el vídeo (acabó, falló o se desmonta) solo se pausa: el navegador libera el decodificador al sacar el elemento del
- * DOM. No se quita `src` ni se recarga: con StrictMode (desarrollo) React monta, limpia y vuelve a montar la ref, y como la prop
- * `src` no cambia no la repondría, dejando el vídeo sin fuente.
- */
-const liberarVideo: RefCallback<HTMLVideoElement> = (video) => {
-	if (!video) return;
-	return () => { video.pause(); };
-};
 
 /**
  * Caja del personaje: la misma para el clip y para la imagen fija (3:4), que así se relevan sin moverse. Es `relative` para
@@ -66,7 +56,7 @@ export function PersonajeDelTutor({ clave, animado, entrada }: { clave: string; 
 	if (conVideo) {
 		return (
 			<video
-				ref={liberarVideo} src={ASSETS_DEL_TUTOR.entrada} muted playsInline autoPlay preload="auto" aria-hidden="true" tabIndex={-1} data-entrada-del-tutor
+				src={ASSETS_DEL_TUTOR.entrada} muted playsInline autoPlay preload="auto" aria-hidden="true" tabIndex={-1} data-entrada-del-tutor
 				disablePictureInPicture disableRemotePlayback
 				onPlaying={() => { entradasReproducidas.add(clave); setArrancado(true); }}
 				onEnded={() => setConVideo(false)} onError={() => setConVideo(false)}
