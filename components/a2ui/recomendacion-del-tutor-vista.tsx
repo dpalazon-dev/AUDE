@@ -7,7 +7,8 @@
  *
  * - La penumbra: toda la ventana oscurecida salvo la evidencia de la página del ancla (`[data-evidencia-del-tutor="<ancla>"]`),
  *   que queda visible y con un contorno del color con que se resalta en el texto.
- * - El tutor, una imagen fija (render provisional del modelo de Blender, ticket 10), junto a la evidencia.
+ * - El tutor, junto a la evidencia: entra animado una sola vez con un clip provisional del modelo de Blender (ticket 10) y queda como
+ *   imagen fija; con movimiento reducido, reabierta o si el clip falla, solo la imagen (`PersonajeDelTutor`).
  * - Los mensajes en secuencia, estilo chat: «escribiendo», lo visto (con la evidencia entre «» resaltada) y lo recomendado.
  * - Las píldoras: Hablarlo (principal), Más tarde y Descartar; con una Propuesta (el cambio de plan, en las líneas legibles de «Por decidir», o la capacidad y el criterio de la unidad), la principal es Aplicar (Aceptar, en la capacidad y el criterio) y Hablarlo pasa a secundaria. Se navega entre ellas con ← y →, sin Tab.
  *
@@ -22,7 +23,9 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { HostDialog } from "@/components/host-dialog";
 import { Button } from "@/components/ui/button";
 import { colocarTutor, MARGEN_DEL_HUECO, SEPARACION, type Caja } from "./colocar-tutor";
+import { ASSETS_DEL_TUTOR } from "./assets-del-tutor";
 import { useContextoDelTutor } from "./contexto-del-tutor";
+import { PersonajeDelTutor } from "./personaje-del-tutor";
 
 export interface RecomendacionDelTutorVistaProps {
 	estado: "vigente" | "aceptada" | "descartada" | "caducada";
@@ -152,7 +155,7 @@ function EnElMargen({ visto, recomendado, propuesta = [], propuestaDe = "plan", 
 			<p role="status" aria-live="polite" data-anuncio className="sr-only">{anuncio}</p>
 			<div className="flex items-center gap-1.5 font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">
 				{/* eslint-disable-next-line @next/next/no-img-element -- render fijo y local, sin optimizador */}
-				<img src="/tutor/profesor-cara.png" alt="" aria-hidden="true" draggable={false} className="size-5 rounded-full" />
+				<img src={ASSETS_DEL_TUTOR.cara} alt="" aria-hidden="true" draggable={false} className="size-5 rounded-full" />
 				<span>Tutor</span><span aria-hidden="true">·</span><span>Recomendación</span>
 			</div>
 			<p data-mensaje="visto" className={mensaje}>{conEvidencia(visto)}</p>
@@ -287,8 +290,7 @@ function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, pro
 				{filas.map((fila, i) => <rect key={i} data-fila x={fila.izquierda - 4} y={fila.arriba - 4} width={fila.derecha - fila.izquierda + 8} height={fila.abajo - fila.arriba + 8} rx={10} fill="none" strokeWidth={3} className="stroke-warning" />)}
 				{hueco && <rect data-hueco x={hueco.izquierda - MARGEN_DEL_HUECO} y={hueco.arriba - MARGEN_DEL_HUECO} width={hueco.derecha - hueco.izquierda + 2 * MARGEN_DEL_HUECO} height={hueco.abajo - hueco.arriba + 2 * MARGEN_DEL_HUECO} rx={14} fill="none" strokeWidth={2} className="stroke-warning/70" />}
 			</svg>
-			{/* eslint-disable-next-line @next/next/no-img-element -- render fijo y local, sin optimizador */}
-			<img src="/tutor/profesor-cuerpo.png" alt="" aria-hidden="true" draggable={false} className={`pointer-events-none h-[clamp(10rem,30vh,18rem)] w-auto shrink-0 select-none drop-shadow-lg ${ENTRADA}`} />
+			<PersonajeDelTutor clave={`${ancla}|${clave}|${visto}`} animado={!sinMovimiento} entrada={ENTRADA} />
 			<div
 				ref={bocadilloRef} role="group" aria-label="El tutor" tabIndex={-1}
 				onKeyDown={alTeclear} onClick={saltar} style={altoMaximo === undefined ? undefined : { maxHeight: altoMaximo }}
