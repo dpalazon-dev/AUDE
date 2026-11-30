@@ -14,9 +14,15 @@ import type { StudyContextDetails } from "@/src/core";
 
 const ETIQUETA: Record<StudyContextDetails["tipo"], string> = { unidad: "Unidad", pasaje: "Pasaje", intento: "Intento", recomendacion: "Recomendación" };
 
+const INTENCION: Record<NonNullable<StudyContextDetails["intencion"]>, string> = {
+	entender: "Quieres entender este pasaje.",
+	contrastar: "Quieres contrastar tu explicación con el pasaje.",
+	contradiccion: "Quieres investigar si este pasaje se contradice con otro.",
+};
+
 export function StudyContextCard({ data }: { data: StudyContextDetails }) {
 	const [open, setOpen] = useState(false);
-	const { tipo = "unidad", titulo = "", lineas = [] } = data ?? {};
+	const { tipo = "unidad", titulo = "", lineas = [], intencion, aviso } = data ?? {};
 	return (
 		<div data-testid="study-context-card" className="my-1 font-prose">
 			<button
@@ -29,6 +35,8 @@ export function StudyContextCard({ data }: { data: StudyContextDetails }) {
 				<span className="font-medium">Contexto · {ETIQUETA[tipo] ?? tipo}</span>
 				<span className="min-w-0 flex-1 truncate">{titulo}</span>
 			</button>
+			{intencion && INTENCION[intencion] && <p data-testid="study-context-intencion" className="mt-1 px-3 text-xs text-muted-foreground">{INTENCION[intencion]}</p>}
+			{aviso && <p role="note" data-testid="study-context-aviso" className="mt-1 px-3 text-xs text-warning">{aviso}</p>}
 			{open && lineas.length > 0 && (
 				<div data-testid="study-context-body" className="mt-1 space-y-1 rounded-lg border border-dashed border-border/70 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
 					{lineas.map((l, i) => (

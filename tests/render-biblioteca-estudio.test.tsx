@@ -160,15 +160,15 @@ describe("LectorEstudio", () => {
 		assert.match(html, /Leyendo para «Caminos mínimos»\. Lo que anotes queda en la unidad; llevas 2 capturas nuevas en esta lectura\./);
 	});
 
-	it("con un pasaje seleccionado ofrece preguntar al tutor, guardarlo como hecho, añadirlo a las notas y copiarlo", () => {
+	it("con un pasaje seleccionado ofrece entender, contrastar su explicación, guardarlo como hecho, añadirlo a las notas y copiarlo", () => {
 		const html = lector({ seleccionInicial: "Dijkstra relaja cada arista una vez." });
 		assert.match(html, /aria-label="Pasaje seleccionado"/);
 		assert.match(html, /<blockquote[^>]*>Dijkstra relaja cada arista una vez\.<\/blockquote>/);
-		for (const salida of ["Preguntar al tutor", "Guardar como hecho", "Añadir a mis notas", "Copiar con referencia", "Descartar"]) assert.match(html, new RegExp(`>${salida}<`));
+		for (const salida of ["Entender", "Contrastar mi explicación", "Guardar como hecho", "Añadir a mis notas", "Copiar con referencia", "Descartar"]) assert.match(html, new RegExp(`>${salida}<`));
 	});
 
 	it("sin selección no ofrece las salidas del pasaje", () => {
-		assert.doesNotMatch(lector(), /Preguntar al tutor/);
+		assert.doesNotMatch(lector(), /Entender|Contrastar mi explicación/);
 	});
 
 	it("una página sin texto extraído lo dice", () => {

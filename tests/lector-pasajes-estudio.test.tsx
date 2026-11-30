@@ -196,7 +196,7 @@ describe("pulsar un pasaje resaltado y anotar con símbolo", () => {
 			assert.equal(n.querySelector("[data-simbolo]")!.textContent, "?");
 			assert.match(n.textContent ?? "", /¿Y si hay empates\?/);
 			assert.equal(n.querySelector("[data-resolucion]"), null, "una nota abierta no tiene resolución");
-			assert.ok(boton(p.doc, "Abrir en el cuaderno") && boton(p.doc, "Preguntar al tutor"));
+			assert.ok(boton(p.doc, "Abrir en el cuaderno") && boton(p.doc, "Entender"));
 			assert.equal(boton(p.doc, "Añadir a mis notas"), undefined);
 			assert.equal(p.doc.querySelectorAll("[data-anotar-simbolo]").length, 0);
 		} finally { p.restaurar(); }
@@ -263,6 +263,72 @@ describe("pulsar un pasaje resaltado y anotar con símbolo", () => {
 			assert.equal(p.doc.querySelectorAll("[data-anotar-simbolo]").length, 0);
 			assert.ok(!(p.doc.body.textContent ?? "").includes("Escribe allí qué significa para ti"), "tras anotar no hay aviso antiguo");
 			assert.equal(anotadas, 1);
+		} finally { p.restaurar(); }
+	});
+});
+
+/* ---------- Marcas propias, ticket 05: las tres intenciones ---------- */
+
+describe("las tres intenciones del panel", () => {
+	const SELECCION = "Una selección cualquiera";
+	const textos = (doc: Document) => [...(panel(doc)?.querySelectorAll("button") ?? [])].map(b => b.textContent);
+
+	it("«Preguntar al tutor» ya no existe; con una selección suelta quedan «Entender» y «Contrastar mi explicación», y no «Investigar la contradicción»", () => {
+		const doc = pintar({ seleccionInicial: SELECCION });
+		const botones = [...doc.querySelectorAll('[aria-label="Pasaje seleccionado"] button')].map(b => b.textContent);
+		assert.ok(!botones.includes("Preguntar al tutor"));
+		assert.deepEqual(botones.slice(0, 2), ["Entender", "Contrastar mi explicación"]);
+		assert.ok(!botones.includes("Investigar la contradicción"));
+	});
+
+	it("«Entender» es el principal (relleno) y las otras dos llevan borde, con colores y tamaños del tema", () => {
+		const doc = pintar({ seleccionInicial: SELECCION, pasajes: [] });
+		const por = (t: string) => clases([...doc.querySelectorAll("button")].find(b => b.textContent === t)!);
+		assert.ok(por("Entender").includes("bg-primary") && !por("Entender").includes("border"));
+		assert.ok(por("Contrastar mi explicación").includes("border") && !por("Contrastar mi explicación").includes("bg-primary"));
+		assert.ok(por("Entender").includes("h-8") && por("Contrastar mi explicación").includes("h-8"), "mismo tamaño pequeño que los demás botones del panel");
+	});
+
+	it("sobre una nota activa aparece «Investigar la contradicción», con borde, también sin pasaje enlazado", async () => {
+		const p = await montar({ pasajes: [DUDA] });
+		try {
+			await p.pulsar(marca(p.doc, "b1")[0]!);
+			assert.deepEqual(textos(p.doc).slice(0, 3), ["Entender", "Contrastar mi explicación", "Investigar la contradicción"]);
+			assert.ok(clases(boton(p.doc, "Investigar la contradicción")!).includes("border"));
+		} finally { p.restaurar(); }
+	});
+
+	it("cada botón pasa su intención; con selección suelta sin nota, y con nota activa con su referencia", async () => {
+		const llamadas: unknown[][] = [];
+		const p = await montar({ seleccionInicial: SELECCION, pasajes: [DUDA], acciones: { ...acciones, preguntar: (...a) => { llamadas.push(a); } } });
+		try {
+			await p.pulsar(boton(p.doc, "Entender")!);
+			await p.pulsar(boton(p.doc, "Contrastar mi explicación")!);
+			assert.deepEqual(llamadas, [[41, SELECCION, "entender", undefined], [41, SELECCION, "contrastar", undefined]]);
+			llamadas.length = 0;
+			await p.pulsar(marca(p.doc, "b1")[0]!);
+			const nota = { notebookId: "f1", blockId: "b1" };
+			await p.pulsar(boton(p.doc, "Entender")!);
+			await p.pulsar(boton(p.doc, "Contrastar mi explicación")!);
+			await p.pulsar(boton(p.doc, "Investigar la contradicción")!);
+			assert.deepEqual(llamadas, [
+				[41, DUDA.cita, "entender", nota], [41, DUDA.cita, "contrastar", nota], [41, DUDA.cita, "contradiccion", nota],
+			]);
+		} finally { p.restaurar(); }
+	});
+
+	it("tras anotar, la nota recién creada es la activa: se ofrece investigar la contradicción y se pasa su referencia", async () => {
+		const nueva = pasaje("b9", SELECCION, { simbolo: "?", estado: "abierta" });
+		const llamadas: unknown[][] = [];
+		const p = await montar({
+			seleccionInicial: SELECCION, pasajes: [nueva],
+			acciones: { ...acciones, anotar: () => Promise.resolve({ id: "f1", title: "Cormen", blockId: "b9" }), preguntar: (...a) => { llamadas.push(a); } },
+		});
+		try {
+			assert.equal(boton(p.doc, "Investigar la contradicción"), undefined);
+			await p.pulsar(p.doc.querySelector('[data-anotar-simbolo="?"]')!);
+			await p.pulsar(boton(p.doc, "Investigar la contradicción")!);
+			assert.deepEqual(llamadas, [[41, SELECCION, "contradiccion", { notebookId: "f1", blockId: "b9" }]]);
 		} finally { p.restaurar(); }
 	});
 });

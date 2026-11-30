@@ -3,6 +3,7 @@ import { fields, id, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { describirOp } from '../study/proposals.ts';
 import { StudyError } from '../study/types.ts';
+import { noteState } from '../notebooks/types.ts';
 import type { Recomendaciones } from '../recomendaciones/service.ts';
 import type { Origen } from './types.ts';
 
@@ -15,8 +16,25 @@ export type TipoContexto = Exclude<Origen, 'libre'> | 'recomendacion';
 /** Lo que el núcleo escribe como mensaje de contexto: `content` lo lee el modelo; `details`, la tarjeta del chat. */
 export interface ContextoConversacion {
   content: string;
-  details: { tipo: TipoContexto; titulo: string; lineas: string[]; unidadId: string | null };
+  details: {
+    tipo: TipoContexto; titulo: string; lineas: string[]; unidadId: string | null;
+    /** Solo un pasaje del lector: qué quiere David del tutor, la nota sobre la que preguntó y lo que falta. */
+    intencion?: Intencion; nota?: { notebookId: string; blockId: string }; aviso?: string;
+  };
 }
+
+/** Las tres intenciones con las que David pregunta por un pasaje; sin ninguna, el tutor empieza preguntándole qué entiende. */
+export const INTENCIONES = ['entender', 'contrastar', 'contradiccion'] as const;
+export type Intencion = typeof INTENCIONES[number];
+
+/** Lo que el tutor debe hacer en cada intención, y la variante cuando falta lo que la intención necesita. */
+const INSTRUCCION = {
+  entender: 'He wants to understand this passage. Explain the specific point it makes, state the assumptions it rests on and close by checking his understanding with one short question. Cite the page when you use it.',
+  contrastar: "He wants to check his own explanation of this passage against it, and his explanation is the text of his note above. Examine it: say what it gets right, point out the gaps, imprecisions and conditions it leaves out, and ask him to revise it. Never write a corrected or improved version of his explanation for him to copy; show him where it falls short and let him rewrite it himself. Cite the page when you use it.",
+  contrastarSinExplicacion: "He wants to check his own explanation of this passage, but he has not written one yet. Do not explain the passage and do not offer an explanation of your own. First ask him to put it in his own words; once he has, examine it: say what it gets right and point out the gaps and conditions it leaves out, asking him to revise it. Never write a corrected or improved version of his explanation for him to copy.",
+  contradiccion: "He suspects that this passage contradicts another one, the linked passage above. Compare the two claims: what each says, its scope and the conditions under which it holds. Do not take for granted that either is false; they may differ in scope, definitions or conditions, and he must see where. Cite the page of each.",
+  contradiccionSinSegundo: "He suspects that this passage contradicts another one, but his note is not linked to a second passage yet. Do not invent that passage or guess what it says. Help him find where the other claim is (which source, which section, what to look for) and ask him to link it from his note. Meanwhile you may say which scope and conditions of this claim are worth checking against it.",
+};
 
 /** Una cita se copia entera hasta este tamaño; el tutor puede leer el resto con estudio_buscar. */
 const PASSAGE_MAX = 2000;
@@ -96,6 +114,23 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
     return { content, details: { tipo: 'unidad', titulo: u.titulo, lineas, unidadId: u.id } };
   }
 
+  /** La nota del lector sobre la que se pregunta, leída aquí y no recibida: su texto, su símbolo, su estado y el pasaje con el que contrasta. */
+  function deNota(raw: unknown, documentId: string) {
+    const ref = fields(raw, ['notebookId', 'blockId'], 'input.nota');
+    const nota = { notebookId: id(ref.notebookId, 'input.nota.notebookId'), blockId: id(ref.blockId, 'input.nota.blockId') };
+    const nb = store.getNotebook(nota.notebookId);
+    const block = nb?.blocks.find(b => b.id === nota.blockId);
+    if (!nb || block?.kind !== 'nota') throw new StudyError('NOT_FOUND', 'La nota no existe');
+    if (nb.documentId && nb.documentId !== documentId) throw new StudyError('INVALID_INPUT', 'La nota no es de este documento');
+    const otro = block.contrasta ? store.getNotebook(block.contrasta.notebookId) : null;
+    const enlazada = otro?.blocks.find(b => b.id === block.contrasta?.blockId);
+    // Un enlace cuyo pasaje ya no existe cuenta como si faltara.
+    const segundo = otro && enlazada?.kind === 'nota' && enlazada.quote.trim()
+      ? { cuaderno: otro.title, fuente: (otro.documentId ? store.getDocument(otro.documentId)?.title : null) ?? null, pagina: enlazada.locator.trim(), cita: cut(enlazada.quote.trim(), PASSAGE_MAX) }
+      : null;
+    return { ref: nota, simbolo: block.symbol, texto: block.text.trim(), estado: noteState(block), segundo };
+  }
+
   function dePasaje(r: Record<string, unknown>): ContextoConversacion & { areaId: string | null } {
     const doc = store.getDocument(id(r.documentId, 'input.documentId'));
     if (!doc || doc.status !== 'listo') throw new StudyError('INVALID_TRANSITION', 'El documento no está disponible');
@@ -103,16 +138,48 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
     const page = r.page as number;
     const quote = cut(text(r.quote, 8000, 'input.quote', { required: true }).trim(), PASSAGE_MAX);
     const unit = r.unitId === undefined || r.unitId === null ? null : unidadActiva(id(r.unitId, 'input.unitId'));
+    if (r.intencion !== undefined && !INTENCIONES.includes(r.intencion as Intencion)) throw new StudyError('INVALID_INPUT', `input.intencion must be ${INTENCIONES.join(', ')}`);
+    const intencion = r.intencion as Intencion | undefined;
+    const nota = r.nota === undefined || r.nota === null ? null : deNota(r.nota, doc.id);
+    const estadoEn = nota?.estado === 'abierta' ? 'open' : nota?.estado === 'resuelta' ? 'resolved' : null;
+    const sinExplicacion = !nota || nota.texto === '';
+    const sinSegundo = !nota?.segundo;
+    const instruccion = intencion === 'entender' ? INSTRUCCION.entender
+      : intencion === 'contrastar' ? (sinExplicacion ? INSTRUCCION.contrastarSinExplicacion : INSTRUCCION.contrastar)
+      : intencion === 'contradiccion' ? (sinSegundo ? INSTRUCCION.contradiccionSinSegundo : INSTRUCCION.contradiccion)
+      : 'He wants to talk about this passage. Before explaining, ask what he understands of it in his own words; cite the page when you use it.';
     const content = [
       `[Study context] — the learner opened this conversation from the reader, about this passage of «${doc.title}», page ${page}:`,
       ...quoted(quote),
       ...(unit ? [`He was reading it while studying the unit «${unit.title}».`] : []),
+      ...(nota ? [
+        nota.texto
+          ? `His note on this passage${nota.simbolo ? `, marked «${nota.simbolo}»` : ''}${estadoEn ? ` (${estadoEn})` : ''}, says:`
+          : `He has a note on this passage${nota.simbolo ? `, marked «${nota.simbolo}»` : ''}${estadoEn ? ` (${estadoEn})` : ''}, but he has not written anything in it yet.`,
+        ...(nota.texto ? quoted(cut(nota.texto, ANSWER_MAX)) : []),
+        ...(nota.segundo
+          ? [`His note is set against this other passage, ${nota.segundo.fuente ? `from «${nota.segundo.fuente}»` : 'from another source'}${nota.segundo.pagina ? `, ${nota.segundo.pagina}` : ''} (in the notebook «${nota.segundo.cuaderno}»):`, ...quoted(nota.segundo.cita)]
+          : intencion === 'contradiccion' ? ['His note is not linked to any second passage.'] : []),
+      ] : []),
       '',
-      'He wants to talk about this passage. Before explaining, ask what he understands of it in his own words; cite the page when you use it.',
+      instruccion,
     ].join('\n');
+    const simbolo = nota?.simbolo ? ` con ${nota.simbolo}` : '';
+    const estado = nota?.estado ? ` (${nota.estado})` : '';
+    const lineas = [
+      quote,
+      ...(unit ? [`Unidad: ${unit.title}`] : []),
+      ...(nota ? [nota.texto ? `Tu nota${simbolo}${estado} dice «${cut(nota.texto, 300)}».` : `Tu nota${simbolo}${estado} todavía no tiene texto.`] : []),
+      ...(nota?.segundo ? [`Lo contrastas con «${cut(nota.segundo.cita, 300)}», de ${nota.segundo.fuente ? `«${nota.segundo.fuente}»` : 'otra fuente'}${nota.segundo.pagina ? `, ${nota.segundo.pagina}` : ''}, en la nota «${nota.segundo.cuaderno}».`] : []),
+      ...(intencion === 'contrastar' && sinExplicacion ? ['Todavía no has escrito tu explicación; el tutor te pedirá primero que la formules.'] : []),
+    ];
+    const aviso = intencion === 'contradiccion' && sinSegundo ? 'Falta el segundo pasaje de la contradicción. El tutor te ayudará a localizarlo, sin inventarlo.' : undefined;
     return {
       content, areaId: unit?.areaId ?? doc.areaId,
-      details: { tipo: 'pasaje', titulo: `${doc.title}, p. ${page}`, lineas: [quote, ...(unit ? [`Unidad: ${unit.title}`] : [])], unidadId: unit?.id ?? null },
+      details: {
+        tipo: 'pasaje', titulo: `${doc.title}, p. ${page}`, lineas, unidadId: unit?.id ?? null,
+        ...(intencion ? { intencion } : {}), ...(nota ? { nota: nota.ref } : {}), ...(aviso ? { aviso } : {}),
+      },
     };
   }
 
@@ -244,7 +311,8 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
   }
 
   return input => {
-    const r = fields(input, ['chatId', 'tipo', 'unitId', 'documentId', 'page', 'quote', 'attemptId', 'recomendacionId'], 'input');
+    const r = fields(input, ['chatId', 'tipo', 'unitId', 'documentId', 'page', 'quote', 'intencion', 'nota', 'attemptId', 'recomendacionId'], 'input');
+    if (r.tipo !== 'pasaje' && (r.intencion !== undefined || r.nota !== undefined)) throw new StudyError('INVALID_INPUT', 'input.intencion and input.nota only apply to a passage');
     const chatId = id(r.chatId, 'input.chatId');
     let contexto: ContextoConversacion;
     let areaId: string | null;
