@@ -27,7 +27,7 @@ import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { useRouter } from "next/navigation";
 import {
-	ArrowRightIcon, BoldIcon, BookOpenIcon, BoxIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronsRightIcon, CircleIcon,
+	ArrowRightIcon, BoldIcon, BookOpenIcon, BoxIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronsRightIcon, CircleAlertIcon, CircleIcon,
 	CodeIcon, EyeOffIcon, FileTextIcon, HelpCircleIcon, InfoIcon, ItalicIcon, LibraryIcon, LinkIcon, ListIcon, Loader2Icon, ListOrderedIcon,
 	MaximizeIcon, MessageCircleIcon, MinimizeIcon, NotebookPenIcon, PanelRightIcon, PencilLineIcon, PlayIcon, PlusIcon, Redo2Icon,
 	StickyNoteIcon, StrikethroughIcon, TargetIcon, UnderlineIcon, Undo2Icon, ZapIcon,
@@ -51,6 +51,7 @@ import type { CicloUnidad, EstadoGrupo, LecturaUnidad, Paso, PracticaUnidad, Tip
 import { ANCLA_VOLCADO, destinoDelPaso } from "./paso";
 import { RUTA_BIBLIOTECA, rutaLector } from "./documentos";
 import { crearCuaderno, rutaCuaderno } from "./cuadernos";
+import { tintaDe } from "./pagina";
 import { EditorMarkdown, editarEnlace } from "./editor-markdown";
 import { TextoConMates } from "./texto-con-mates";
 import { BandaSuperior, MenuMas, Migas, PanelLateral, Vacio, useConfirmar, type Miga } from "./marco";
@@ -771,6 +772,11 @@ function PanelContexto({ unidad: u, ahora, ocupado, acciones, cerrar }: { unidad
 		// La barra lateral derecha a toda la altura, como el panel de Claude Code (marco.tsx).
 		<PanelLateral titulo="Contexto" idTitulo="contexto-unidad" data-testid="panel-contexto" cerrar={cerrar} etiquetaCerrar="Cerrar el panel de contexto">
 			<div className="px-5 pb-5">
+				{u.abiertas.length > 0 && (
+					<GrupoPanel icono={CircleAlertIcon} titulo="Abiertas" n={u.abiertas.length}>
+						{u.abiertas.map(a => <FilaAbierta key={`${a.notebookId}/${a.blockId}`} abierta={a} unidadId={u.id} navegar={acciones.navegar} />)}
+					</GrupoPanel>
+				)}
 				<GrupoPanel icono={FileTextIcon} titulo="Fuentes" n={u.fuentes.length} vacio="Ninguna fuente todavía.">
 					{u.fuentes.map(f => (
 						<ItemPanel key={`${f.path}#${f.localizador ?? ""}`} ruta={f.documentoId ? rutaLector(f.documentoId, { unidad: u.id }) : undefined} navegar={acciones.navegar}
@@ -823,7 +829,8 @@ function PanelContexto({ unidad: u, ahora, ocupado, acciones, cerrar }: { unidad
 	);
 }
 
-function GrupoPanel({ icono: Icono, titulo, n, vacio, children }: { icono: typeof CircleIcon; titulo: string; n: number; vacio: string; children: ReactNode }) {
+/** Sin `vacio`, el grupo es de los que no se enseñan vacíos: quien lo pinta ya lo omite con n = 0. */
+function GrupoPanel({ icono: Icono, titulo, n, vacio, children }: { icono: typeof CircleIcon; titulo: string; n: number; vacio?: string; children: ReactNode }) {
 	return (
 		<details className="group/panel border-b border-border" data-grupo-panel={titulo}>
 			<summary className="anillo-foco -mx-1 flex min-h-10 cursor-pointer list-none items-center gap-3.5 rounded-md px-1 text-base hover:bg-accent/60 [&::-webkit-details-marker]:hidden">
@@ -832,8 +839,35 @@ function GrupoPanel({ icono: Icono, titulo, n, vacio, children }: { icono: typeo
 				<span className="min-w-6 rounded-md bg-muted px-1.5 text-center text-sm tabular-nums text-muted-foreground">{n}</span>
 				<ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open/panel:rotate-90" />
 			</summary>
-			{n === 0 ? <p className="px-2 pb-2 pl-9 text-sm text-muted-foreground">{vacio}</p> : <ul className="pb-2 pl-7">{children}</ul>}
+			{n === 0 ? vacio && <p className="px-2 pb-2 pl-9 text-sm text-muted-foreground">{vacio}</p> : <ul className="pb-2 pl-7">{children}</ul>}
 		</details>
+	);
+}
+
+/** Una nota abierta: pulsarla abre su cuaderno con ella a la vista; si es un pasaje, el libro abre el lector en su página. */
+function FilaAbierta({ abierta: a, unidadId, navegar }: { abierta: LecturaUnidad["abiertas"][number]; unidadId: string; navegar(r: string): void }) {
+	const ruta = rutaCuaderno(a.notebookId, { nota: a.blockId });
+	const lector = a.documentId ? rutaLector(a.documentId, { unidad: unidadId, ...(a.pagina ? { pagina: a.pagina } : {}) }) : null;
+	const pagina = a.cita && a.pagina ? `p. ${a.pagina}` : null;
+	return (
+		<li className="flex items-start" data-abierta={`${a.notebookId}/${a.blockId}`}>
+			<a href={ruta} onClick={(e) => { e.preventDefault(); navegar(ruta); }} className="anillo-foco flex min-w-0 flex-1 gap-2 rounded-md px-2 py-1.5 text-sm leading-snug hover:bg-accent/60">
+				<span className={cn("shrink-0", tintaDe(a.symbol))}>{a.symbol}</span>
+				<span className="min-w-0 flex-1">
+					<span className={cn("line-clamp-2", !a.texto && "italic")}>{a.texto || a.cita}</span>
+					{a.cita && (
+						// La página no se corta: si falta sitio, se recorta el título de la fuente.
+						<span className="flex text-xs text-muted-foreground"><span className="truncate">{a.fuente}</span>{pagina && <span className="shrink-0">, {pagina}</span>}</span>
+					)}
+				</span>
+			</a>
+			{lector && (
+				<button
+					type="button" aria-label="Abrir en el lector" data-abrir-lector onClick={() => navegar(lector)}
+					className="anillo-foco mt-1 shrink-0 rounded-md p-1 text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+				><BookOpenIcon aria-hidden="true" strokeWidth={1.5} className="size-4" /></button>
+			)}
+		</li>
 	);
 }
 

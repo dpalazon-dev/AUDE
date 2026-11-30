@@ -61,6 +61,8 @@ export interface LecturaUnidad {
 	fuentes: { path: string; documentoId: string | null; titulo: string; paginas: number | null; localizador: string | null; capturas: number; ultimaCaptura: string | null; reconstruida: boolean }[];
 	notas: { cuadernoId: string; cuaderno: string; id: string; simbolo: string | null; texto: string; cita: string; localizador: string }[];
 	preguntas: { cuadernoId: string; cuaderno: string; id: string; pregunta: string }[];
+	/** Las notas `?` y `⚠` sin resolver de los cuadernos de la unidad, notas de fuente incluidas, de la más antigua a la más reciente (el orden de creación del cuaderno y, dentro, el de la página). Los campos de pasaje van vacíos o a null si la nota no lo es. */
+	abiertas: { notebookId: string; blockId: string; symbol: "?" | "⚠"; texto: string; cita: string; fuente: string | null; documentId: string | null; pagina: number | null }[];
 	/** Los cuadernos vinculados a la unidad, aunque aún no tengan bloques; del editado más recientemente al más antiguo. */
 	cuadernos: { id: string; titulo: string; tipo: "fuente" | "conocimiento" | "sintesis" | "libre"; notas: number; preguntas: number; actualizado: string }[];
 	intentos: { id: string; fecha: string; tarea: Tarea; estado: "open" | "frozen" | "graded" | "abandoned"; fidelidad: number | null }[];

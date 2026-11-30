@@ -4,7 +4,7 @@ import { DOCUMENT_PREFIX } from './practice/prompts.ts';
 import { unitStage, type UnitStage } from './practice/stage.ts';
 import { SOURCE_OPENED, type AttemptStatus, type Fidelity, type PracticeAttempt, type TaskKind } from './practice/types.ts';
 import { inArea, type AreaFilter } from './study/areas.ts';
-import type { Notebook, NotebookKind } from './notebooks/types.ts';
+import { noteState, type Notebook, type NotebookKind, type NoteSymbol } from './notebooks/types.ts';
 import type { StudyStore } from './study/store.ts';
 import { StudyError, type PlanEstado, type PlanProposal, type StudyPlan, type StudyUnit, type TipoElemento, type UnitKind, type UnitPolicy, type UnitStatus } from './study/types.ts';
 import { sugerenciaDeUnaRecomendacion } from './recomendaciones/registro.ts';
@@ -33,6 +33,19 @@ export interface FuenteUnidad {
   reconstruida: boolean;
 }
 export interface NotaUnidad { cuadernoId: string; cuaderno: string; id: string; simbolo: string | null; texto: string; cita: string; localizador: string }
+/** Una nota `?` o `⚠` sin resolver. Si es un pasaje (tiene cita), lleva su `fuente` (el título del documento o, sin él, el del
+ * cuaderno), su documento y su página, que sale de su localizador («p. 4») si lo trae. */
+export interface AbiertaUnidad {
+  notebookId: string;
+  blockId: string;
+  symbol: NoteSymbol;
+  texto: string;
+  /** Vacía si la nota no es un pasaje. */
+  cita: string;
+  fuente: string | null;
+  documentId: string | null;
+  pagina: number | null;
+}
 export interface PreguntaUnidad { cuadernoId: string; cuaderno: string; id: string; pregunta: string }
 /** Un cuaderno vinculado a la unidad, aunque aún no tenga bloques. */
 export interface CuadernoUnidad { id: string; titulo: string; tipo: NotebookKind; notas: number; preguntas: number; actualizado: string }
@@ -77,6 +90,9 @@ export interface LecturaUnidad {
   fuentes: FuenteUnidad[];
   notas: NotaUnidad[];
   preguntas: PreguntaUnidad[];
+  /** Las notas `?` y `⚠` abiertas de los cuadernos de la unidad, notas de fuente incluidas, de la más antigua a la más reciente.
+   * Las notas no guardan su fecha: el orden es el de creación del cuaderno y, dentro de él, el de la página. */
+  abiertas: AbiertaUnidad[];
   /** Del editado más recientemente al más antiguo. */
   cuadernos: CuadernoUnidad[];
   /** Del más reciente al más antiguo. */
@@ -94,6 +110,11 @@ export interface Paso { tipo: TipoPaso; accion: string; motivo: string; boton: s
 export interface PasoDeUnidad extends Paso { unitId: string; titulo: string }
 
 const fechaCorta = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** La página de un localizador como «p. 4» o «pp. 4-5» (la primera); copia de `paginaDeLocalizador` del cliente. */
+const paginaDe = (localizador: string): number | null => {
+  const m = /\bpp?\.\s*(\d+)/i.exec(localizador);
+  return m && Number(m[1]) > 0 ? Number(m[1]) : null;
+};
 const notas = (n: number) => (n === 1 ? '1 nota' : `${n} notas`);
 
 /** El paso propuesto de una unidad, con la prioridad de la spec (variante A del prototipo): propuesta, sin volcado,
@@ -246,6 +267,17 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
       if (b.kind === 'recuperacion') preguntas.push({ cuadernoId: nb.id, cuaderno: nb.title, id: b.id, pregunta: b.question });
     }
 
+    const abiertas: AbiertaUnidad[] = [];
+    for (const nb of [...cuadernos].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) for (const b of nb.blocks) {
+      if (b.kind !== 'nota' || b.symbol === null || noteState(b) !== 'abierta') continue;
+      const pasaje = b.quote.trim() !== '';
+      abiertas.push({
+        notebookId: nb.id, blockId: b.id, symbol: b.symbol, texto: b.text, cita: pasaje ? b.quote.trim() : '',
+        fuente: pasaje ? ((nb.documentId ? store.getDocument(nb.documentId)?.title : undefined) ?? nb.title) : null,
+        documentId: pasaje ? nb.documentId : null, pagina: pasaje ? paginaDe(b.locator) : null,
+      });
+    }
+
     const hoy = localDate(now(), timeZone);
     const ciclo = cicloDe({
       volcado: volcado !== null, hechos, attempts, etapa: etapa.kind,
@@ -259,7 +291,7 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
       // La de una recomendación vigente la decide su recomendación: la página de la unidad (su ancla) no la repite.
       sugerencia: unit.sugerencia?.estado === 'pendiente' && !sugerenciaDeUnaRecomendacion(unit, store.listRecomendaciones()) ? { capacidad: unit.sugerencia.capability, criterio: unit.sugerencia.criterion } : null,
       capacidad: unit.capability, criterio: unit.criterion, tipo: unit.kind, practica: unit.policy, practicaEfectiva: effectivePolicy(unit),
-      etapa, ciclo, volcado: volcado && { texto: volcado.texto, fecha: volcado.fecha, origen: volcado.origen }, fuentes: deFuentes, notas, preguntas,
+      etapa, ciclo, volcado: volcado && { texto: volcado.texto, fecha: volcado.fecha, origen: volcado.origen }, fuentes: deFuentes, notas, preguntas, abiertas,
       cuadernos: [...cuadernos].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(nb => ({
         id: nb.id, titulo: nb.title, tipo: nb.kind, actualizado: nb.updatedAt,
         notas: nb.blocks.filter(b => b.kind === 'nota').length, preguntas: nb.blocks.filter(b => b.kind === 'recuperacion').length,

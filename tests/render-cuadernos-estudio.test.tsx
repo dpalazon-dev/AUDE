@@ -204,6 +204,7 @@ describe("rutas y recuento", () => {
 		assert.equal(rutaCuaderno("nb1", { nuevo: true }), "/cuadernos/nb1?nuevo=1");
 		assert.equal(rutaCuaderno("nb1", { insertar: "nota" }), "/cuadernos/nb1?insertar=nota");
 		assert.equal(rutaCuaderno("nb1", { insertar: "pregunta" }), "/cuadernos/nb1?insertar=pregunta");
+		assert.equal(rutaCuaderno("nb1", { nota: "b 1" }), "/cuadernos/nb1?nota=b%201");
 		assert.equal(rutaCuaderno("nb1", { truncado: 40000 }), "/cuadernos/nb1?truncado=40000");
 	});
 

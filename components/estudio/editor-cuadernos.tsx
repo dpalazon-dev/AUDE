@@ -265,7 +265,7 @@ export function PropiedadesCuaderno({ cuaderno: c, unidades, documentos, ocupado
 	);
 }
 
-export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guardado, ocupado, enfocarTitulo = false, insertar, truncado, peticiones = [], hilos = SIN_HILOS, proactivo, personajes, voz, pasajes = null, acciones }: {
+export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guardado, ocupado, enfocarTitulo = false, insertar, truncado, nota, peticiones = [], hilos = SIN_HILOS, proactivo, personajes, voz, pasajes = null, acciones }: {
 	cuaderno: Cuaderno;
 	/** Las unidades activas del espacio; la vinculada se añade aunque no lo esté. */
 	unidades: Vinculable[];
@@ -279,6 +279,8 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	insertar?: InsertarAlAbrir;
 	/** Preguntas generadas de un documento más largo de lo que se leyó: cuántos caracteres leyó el modelo (`?truncado=`). */
 	truncado?: number;
+	/** Al abrir, desplaza la página hasta el bloque con este id (`?nota=`), sin tocar el foco ni resaltarlo. */
+	nota?: string;
 	/** Lo que se ha pedido al tutor y aún no es un comentario: pensando o fallido (ticket 12b). */
 	peticiones?: PeticionMargen[];
 	/** Qué hilo está abierto, lo escrito sin enviar y lo que se espera de cada uno (ticket 12c). */
@@ -344,6 +346,21 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 		if (r.foco && !aplicarFoco(r.foco)) foco.current = r.foco;
 		if (r.blocks !== c.blocks) cambiar({ blocks: r.blocks });
 	});
+
+	// `?nota=`: al abrir, la página se desplaza hasta ese bloque. Mientras los campos de texto se montan la página cambia de
+	// altura y su posición se pierde, así que se repite cada 100 ms hasta que David la toque o pasen dos segundos.
+	useEffect(() => {
+		const el = raiz.current;
+		if (!nota || !el) return;
+		const ir = () => [...el.querySelectorAll<HTMLElement>("li[data-block-id]")].find(li => li.dataset.blockId === nota)?.scrollIntoView({ block: "center" });
+		ir();
+		const repetir = setInterval(ir, 100);
+		const eventos = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+		const parar = () => { clearInterval(repetir); clearTimeout(tope); for (const e of eventos) window.removeEventListener(e, parar); };
+		const tope = setTimeout(parar, 2000);
+		for (const e of eventos) window.addEventListener(e, parar, { passive: true });
+		return parar;
+	}, [nota]);
 
 	const cambiar = (parcial: Partial<Cuaderno>) => {
 		const nuevo = { ...vivo.current.c, ...parcial };
@@ -842,7 +859,7 @@ export function Cuadernos() {
 const RETARDO_GUARDADO = 700;
 
 /** El editor conectado: guarda poco después de cada cambio, en orden, con la revisión que devolvió el último guardado. */
-export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: string; nuevo?: boolean; insertar?: InsertarAlAbrir; truncado?: number }) {
+export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: { id: string; nuevo?: boolean; insertar?: InsertarAlAbrir; truncado?: number; nota?: string }) {
 	const router = useRouter();
 	const [cuaderno, setCuaderno] = useState<Cuaderno | null>(null);
 	/** Escuchar al tutor (ticket 12j): cada comentario o respuesta nueva se lee si David lo encendió; escribir y Escape la cortan. */
@@ -1263,6 +1280,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 				enfocarTitulo={nuevo}
 				insertar={insertar}
 				truncado={truncado}
+				nota={nota}
 				peticiones={peticiones}
 				hilos={hilos}
 				proactivo={{ estado: estadoProactivo, leyendo, error: errorModo }}
