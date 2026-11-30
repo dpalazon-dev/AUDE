@@ -272,6 +272,18 @@ describe("fuera de la página del ancla: ilumina la línea de la barra lateral",
 		assert.equal(mostradas(), 0);
 	});
 
+	it("si el lateral de la conversación ya la mostró (mostradaEn puesto), al salir de la conversación el spotlight no repite", async () => {
+		await pintarLinea();
+		vigente!.mostradaEn = "2026-11-30T09:00:00.000Z";
+		await montar("/chat/c1");
+		await pausa();
+		assert.ok(dialogo() === null, "no entra en la conversación");
+		await volver("/");
+		await pausa();
+		assert.ok(dialogo() === null, "no repite");
+		assert.equal(mostradas(), 0);
+	});
+
 	it("en «Solo escucha» el margen calla y no la anota: al salir del cuaderno el spotlight entra y la anota", async () => {
 		await pintarLinea();
 		await montar("/cuadernos/n1");
