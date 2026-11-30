@@ -15,6 +15,7 @@ import {
 	applyClusterLabels,
 	arrowGeometry,
 	bandAlpha,
+	bandEnter,
 	isImpNodeId,
 	boxBlurRound,
 	fitTransform,
@@ -97,6 +98,19 @@ describe("bandAlpha (niveles de texto por banda de zoom)", () => {
 				assert.ok(Math.abs(sum - 1) < 1e-9, `ratio ${r}, niveles ${i} y ${i + 1}: suma ${sum}`);
 			}
 		}
+	});
+
+	test("el nivel 0 se ve entero de lejos a cualquier zoom", () => {
+		assert.equal(bandAlpha(100, bands, 0), 1);
+		assert.equal(bandEnter(100, bands, 0), 1);
+	});
+
+	test("bandEnter entra y se queda: acumulativo", () => {
+		assert.equal(bandEnter(7, bands, 2), 0); // aún fuera
+		assert.equal(bandEnter(2.5, bands, 2), 0.5); // a mitad del fundido
+		assert.equal(bandEnter(2, bands, 2), 1);
+		assert.equal(bandEnter(0.1, bands, 2), 1); // no baja al acercarse
+		assert.equal(bandEnter(3, bands, 9), 0);
 	});
 
 	test("un índice fuera de las bandas no tiene opacidad", () => {

@@ -447,10 +447,27 @@ export function labelAlpha(
 }
 
 /**
- * Opacidad del nivel de texto `index` con `bands` (umbrales de ratio de
- * cámara en orden descendente, uno por nivel). El nivel `i` entra al bajar
- * el ratio de `bands[i]` (mismo fundido proporcional que `labelAlpha`) y
- * sale cuando entra el `i + 1`: los vecinos suman 1 mientras se funden.
+ * Opacidad de ENTRADA del nivel `index` con `bands` (umbrales de ratio de
+ * cámara en orden descendente, uno por nivel): 0 antes de aparecer, 1 una
+ * vez dentro y ya no baja al acercarse. El nivel 0 vale siempre 1 (el área
+ * de arriba se ve de lejos a cualquier zoom). Mismo fundido proporcional
+ * que `labelAlpha`. Los títulos, los detalles y las regiones son acumulativos.
+ */
+export function bandEnter(
+	ratio: number,
+	bands: readonly number[],
+	index: number,
+	fade = LABELS_FADE_RATIO,
+): number {
+	if (index < 0 || index >= bands.length) return 0;
+	if (index === 0) return 1;
+	return labelAlpha(ratio, bands[index]!, bands[index]! * fade);
+}
+
+/**
+ * Opacidad del nivel `index` con fundido cruzado: entra como `bandEnter` y
+ * sale cuando entra el `index + 1`, de modo que los vecinos suman 1 mientras
+ * se funden. Es la de las etiquetas de área.
  */
 export function bandAlpha(
 	ratio: number,
@@ -458,10 +475,7 @@ export function bandAlpha(
 	index: number,
 	fade = LABELS_FADE_RATIO,
 ): number {
-	if (index < 0 || index >= bands.length) return 0;
-	const entering = labelAlpha(ratio, bands[index]!, bands[index]! * fade);
-	const leaving = index + 1 < bands.length ? labelAlpha(ratio, bands[index + 1]!, bands[index + 1]! * fade) : 0;
-	return entering * (1 - leaving);
+	return bandEnter(ratio, bands, index, fade) * (1 - bandEnter(ratio, bands, index + 1, fade));
 }
 
 /** The camera transform that frames `bbox` in a w×h viewport with padding. */
@@ -1775,8 +1789,8 @@ export class GraphCanvasRenderer {
 		// Con `textBands`: el titulo del nodo es la banda `areas` y el
 		// detalle la siguiente. Sin ellas, los dos niveles de siempre.
 		const areas = bands ? Math.max(0, bands.length - 2) : 0;
-		const nodeAlpha = bands ? bandAlpha(ratio, bands, areas) : labelAlpha(ratio, settings.labelZoom);
-		const detailAlpha = bands ? bandAlpha(ratio, bands, areas + 1) : 0;
+		const nodeAlpha = bands ? bandEnter(ratio, bands, areas) : labelAlpha(ratio, settings.labelZoom);
+		const detailAlpha = bands ? bandEnter(ratio, bands, areas + 1) : 0;
 		const regionAlpha = 1 - nodeAlpha;
 		const { nodeR, glowOuter } = this.world;
 
@@ -1789,13 +1803,8 @@ export class GraphCanvasRenderer {
 			ctx.imageSmoothingEnabled = true;
 			for (const layer of this.regionLayers) {
 				// Sin `textBands` la capa es unica y opaca; con ellas, cada
-				// profundidad se ve mientras su etiqueta o la de sus hijas
-				// (los niveles de texto siguientes) tenga opacidad.
-				let layerAlpha = 1;
-				if (bands) {
-					layerAlpha = 0;
-					for (let i = layer.depth; i < bands.length; i++) layerAlpha = Math.max(layerAlpha, bandAlpha(ratio, bands, i));
-				}
+				// profundidad entra con su banda y se queda como contexto.
+				const layerAlpha = bands ? bandEnter(ratio, bands, layer.depth) : 1;
 				if (layerAlpha <= 0.01) continue;
 				ctx.globalAlpha = layerAlpha;
 				ctx.drawImage(layer.canvas, minX, minY, w, h);
@@ -1852,7 +1861,7 @@ export class GraphCanvasRenderer {
 				const n = this.nodeById.get(id);
 				if (!n) continue;
 				const below = (this.labelLines.get(id)?.length ?? 0) * lineH;
-				drawNameLines(ctx, n.x, n.y + below - this.world.nodeR, lines, this.world, data.colors.label);
+				drawNameLines(ctx, n.x, n.y + below, lines, this.world, data.colors.label);
 			}
 			ctx.restore();
 		}
@@ -1902,7 +1911,13 @@ export class GraphCanvasRenderer {
 			const lineH = (settings.clusterLabelSize * REGION_LABEL_LINE_HEIGHT) / k;
 			for (const rm of this.regionMeta) {
 				if (!rm.lines) continue;
-				const alpha = bands ? bandAlpha(ratio, bands, rm.depth) : regionAlpha;
+				// Areas: fundido cruzado entre profundidades. La mas honda
+				// convive con los titulos y se apaga al entrar el detalle.
+				const alpha = !bands
+					? regionAlpha
+					: rm.depth < areas - 1
+						? bandAlpha(ratio, bands, rm.depth)
+						: bandEnter(ratio, bands, Math.max(areas - 1, 0)) * (1 - detailAlpha);
 				if (alpha <= 0.01) continue;
 				ctx.globalAlpha = alpha;
 				ctx.fillStyle = `hsla(${rm.hue}, 55%, ${data.colors.clusterLightness.label}%, 0.85)`;
