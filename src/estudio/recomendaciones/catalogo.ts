@@ -270,10 +270,13 @@ function planEnRiesgo(estado: ResumenDeEstado): Candidata[] {
     if (p < 1) return [];
     const D = estado.diasEstudiados();
     if (D < 1 || p * VENTANA_DIAS <= D * dias * ELEMENTOS_POR_DIA_DE_ESTUDIO) return [];
+    const contar = (n: number, singular: string, plural: string) => `${n} ${n === 1 ? singular : plural}`;
+    const diasDeEstudio = Math.floor(D * dias / VENTANA_DIAS);
+    const ritmo = diasDeEstudio === 0 ? 'menos de un día de estudio' : `unos ${contar(diasDeEstudio, 'día de estudio', 'días de estudio')}`;
     return [{
       tipo: 'plan-en-riesgo' as const, ancla: { tipo: 'plan' as const, id: plan.id }, elementoId: hito.id, filas: [], areaId: plan.areaId,
       motivo: {
-        visto: `Antes del hito «${hito.titulo}» de «${plan.objetivo}» (${hito.fecha}, dentro de ${dias} días) quedan ${p} elementos sin hacer, y en las últimas cuatro semanas estudiaste ${D} días: a ese ritmo serían unos ${Math.floor(D * dias / VENTANA_DIAS)} días de estudio hasta entonces.`,
+        visto: `Antes del hito «${hito.titulo}» de «${plan.objetivo}» (${hito.fecha}, dentro de ${contar(dias, 'día', 'días')}) quedan ${contar(p, 'elemento', 'elementos')} sin hacer, y en las últimas cuatro semanas estudiaste ${contar(D, 'día', 'días')}: a ese ritmo serían ${ritmo} hasta entonces.`,
         recomendado: 'Te propongo ajustar el plan para que lo que queda antes del hito quepa en el tiempo que tienes.',
       },
     } satisfies Candidata];

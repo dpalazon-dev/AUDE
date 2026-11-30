@@ -301,6 +301,15 @@ test('lo que queda antes del hito no cabe al ritmo de cuatro semanas: recomendac
   assert.doesNotMatch(f.peticiones[0]!.user, /Weak topics before it/);
 });
 
+test('en singular: «1 día», «1 elemento» y, con menos de un día de ritmo, «menos de un día de estudio»', async t => {
+  const f = await fixture(t);
+  await estudiando(f, [2]);
+  const p = await planCon(f, 'Álgebra', ['tema:A', `hito:Final@${fechaEn(1)}`]);
+  const r = (await enRiesgo(f, p))!;
+  assert.ok(r, 'hay recomendación de plan en riesgo');
+  assert.match(r.motivo.visto, /Antes del hito «Final» de «Álgebra» \(\d{4}-\d\d-\d\d, dentro de 1 día\) quedan 1 elemento sin hacer, y en las últimas cuatro semanas estudiaste 1 día: a ese ritmo serían menos de un día de estudio hasta entonces\./);
+});
+
 test('frontera: con 42 días (3·28 = 2·42) no hay riesgo; con 41 sí', async t => {
   const cabe = await fixture(t);
   await estudiando(cabe, [9, 2]);
