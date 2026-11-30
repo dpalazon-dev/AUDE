@@ -14,6 +14,7 @@ import { describe, it, it as test } from "node:test";
 import {
 	applyClusterLabels,
 	arrowGeometry,
+	bandAlpha,
 	isImpNodeId,
 	boxBlurRound,
 	fitTransform,
@@ -75,6 +76,33 @@ describe("labelAlpha (the single zoom gate)", () => {
 				assert.ok(node <= 1 && cluster <= 1, `clamped at gate ${gate} ratio ${ratio}`);
 			}
 		}
+	});
+});
+
+describe("bandAlpha (niveles de texto por banda de zoom)", () => {
+	const bands = [8, 4, 2, 1];
+
+	test("bandAlpha da 1 dentro de la banda", () => {
+		assert.equal(bandAlpha(6, bands, 0), 1);
+		assert.equal(bandAlpha(6, bands, 1), 0);
+		assert.equal(bandAlpha(3.5, bands, 1), 1);
+		assert.equal(bandAlpha(0.5, bands, 3), 1); // más cerca que el último umbral
+	});
+
+	test("bandAlpha funde vecinos sumando 1", () => {
+		for (const [lo, i] of [[4, 0], [2, 1], [1, 2]] as const) {
+			for (let step = 0; step <= 10; step++) {
+				const r = lo + (lo * LABELS_FADE_RATIO * step) / 10;
+				const sum = bandAlpha(r, bands, i) + bandAlpha(r, bands, i + 1);
+				assert.ok(Math.abs(sum - 1) < 1e-9, `ratio ${r}, niveles ${i} y ${i + 1}: suma ${sum}`);
+			}
+		}
+	});
+
+	test("un índice fuera de las bandas no tiene opacidad", () => {
+		assert.equal(bandAlpha(3, bands, 4), 0);
+		assert.equal(bandAlpha(3, bands, -1), 0);
+		assert.equal(bandAlpha(3, [], 0), 0);
 	});
 });
 

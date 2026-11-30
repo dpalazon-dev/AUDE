@@ -84,7 +84,14 @@ export interface CanvasNode {
 	x: number;
 	y: number;
 	label: string;
+	/** Segunda línea de texto, solo de cerca (banda `areas + 1`). */
+	detail?: string;
+	/** Relleno del disco según el peldaño: `outline` solo trazo, `light`
+	 *  relleno al 40 %, `solid` relleno completo. Ausente = `solid`. */
+	mark?: NodeMark;
 }
+
+export type NodeMark = "outline" | "light" | "solid";
 
 /** One directed edge of the DERIVED view (chains-primary, 2026-09-30):
  *  premise → implication node → conclusion, UNTYPED, all PLAIN
@@ -109,6 +116,10 @@ export interface CanvasCluster {
 	id: string;
 	label: string | null;
 	members: string[];
+	/** Profundidad del área: 0 es la de arriba. Solo se lee con `textBands`. */
+	depth?: number;
+	/** Contorno discontinuo: el área tiene evidencia que solo existe por unidad. */
+	dashed?: boolean;
 }
 
 /** Cluster region + label lightness (HSL %), per rendered mode — the
@@ -435,6 +446,24 @@ export function labelAlpha(
 	return clamp01(1 - (ratio - labelZoom) / span);
 }
 
+/**
+ * Opacidad del nivel de texto `index` con `bands` (umbrales de ratio de
+ * cámara en orden descendente, uno por nivel). El nivel `i` entra al bajar
+ * el ratio de `bands[i]` (mismo fundido proporcional que `labelAlpha`) y
+ * sale cuando entra el `i + 1`: los vecinos suman 1 mientras se funden.
+ */
+export function bandAlpha(
+	ratio: number,
+	bands: readonly number[],
+	index: number,
+	fade = LABELS_FADE_RATIO,
+): number {
+	if (index < 0 || index >= bands.length) return 0;
+	const entering = labelAlpha(ratio, bands[index]!, bands[index]! * fade);
+	const leaving = index + 1 < bands.length ? labelAlpha(ratio, bands[index + 1]!, bands[index + 1]! * fade) : 0;
+	return entering * (1 - leaving);
+}
+
 /** The camera transform that frames `bbox` in a w×h viewport with padding. */
 export function fitTransform(
 	bbox: { minX: number; maxX: number; minY: number; maxY: number },
@@ -545,6 +574,21 @@ function wrapLabel(context: CanvasRenderingContext2D, text: string, maxWidth: nu
 	return lines;
 }
 
+/** Opacidad del relleno de un disco `light`. */
+const MARK_LIGHT_ALPHA = 0.4;
+/** Contorno discontinuo de las areas, en pixeles del mapa de regiones. */
+const OUTLINE_RING_PX = 1.5;
+const OUTLINE_GAP_PX = 4;
+const OUTLINE_DASH_PERIOD_PX = 10;
+
+/** Una capa del mapa de regiones: las areas de una profundidad. `depth` -1
+ *  es la capa unica de cuando no hay `textBands`. */
+interface RegionLayer {
+	depth: number;
+	canvas: HTMLCanvasElement;
+	outline: HTMLCanvasElement | null;
+}
+
 /** World-unit sizes for the label pass, derived once per geometry build. */
 interface WorldSizes {
 	nodeR: number; // node disc radius, world units
@@ -653,13 +697,15 @@ export class GraphCanvasRenderer {
 	private geoVersion = 0; // bump = geometry inputs changed
 	private builtVersion = -1; // version the cache was built at
 	private nodesPath: Path2D | null = null;
+	private lightPath: Path2D = new Path2D();
+	private outlinePath: Path2D = new Path2D();
 	private shaftsPath: Path2D = new Path2D();
 	private headsPath: Path2D = new Path2D();
-	private regionCanvas: HTMLCanvasElement | null = null;
+	private regionLayers: RegionLayer[] = [];
 	/** World rect the bitmap covers (drawImage target coords). */
 	private regionRect: { minX: number; minY: number; w: number; h: number } | null = null;
 	/** Region labels: cluster centroid + hue, computed at splat build. */
-	private regionMeta: { id: string; label: string | null; lines: string[] | null; cx: number; cy: number; hue: number }[] = [];
+	private regionMeta: { id: string; label: string | null; lines: string[] | null; cx: number; cy: number; hue: number; depth: number }[] = [];
 	private regionTuning: RegionTuning = DEFAULT_REGION_TUNING;
 	private physicsTuning: PhysicsTuning = DEFAULT_PHYSICS_TUNING;
 	/** Gravity center for the live sim (graph bbox centroid at setData). */
@@ -667,6 +713,7 @@ export class GraphCanvasRenderer {
 	private regionBuiltVersion = -1;
 	private frameCount = 0; // draw counter for the live-sim splat throttle
 	private labelLines = new Map<string, string[]>();
+	private detailLines = new Map<string, string[]>();
 	private worldLabelFont = "";
 	private world: WorldSizes = { nodeR: 0, glowOuter: 0, labelSize: 0, labelGap: 0 };
 
@@ -815,7 +862,7 @@ export class GraphCanvasRenderer {
 		// blit stops on the next frame — the rebuild itself skips all
 		// compute (buildRegions).
 		if (!this.regionTuning.enabled) {
-			this.regionCanvas = null;
+			this.regionLayers = [];
 			this.regionRect = null;
 		}
 		this.markDirty();
@@ -1255,12 +1302,17 @@ export class GraphCanvasRenderer {
 		// Node discs: one Path2D, one fill() per frame. Implication nodes
 		// are pure geometry — never a disc, never a label, never picked.
 		const nodesPath = new Path2D();
+		const lightPath = new Path2D();
+		const outlinePath = new Path2D();
 		for (const n of data.nodes) {
 			if (!isVisible(n.id) || isImpNodeId(n.id)) continue;
-			nodesPath.moveTo(n.x + nodeR, n.y);
-			nodesPath.arc(n.x, n.y, nodeR, 0, Math.PI * 2);
+			const disc = n.mark === "outline" ? outlinePath : n.mark === "light" ? lightPath : nodesPath;
+			disc.moveTo(n.x + nodeR, n.y);
+			disc.arc(n.x, n.y, nodeR, 0, Math.PI * 2);
 		}
 		this.nodesPath = nodesPath;
+		this.lightPath = lightPath;
+		this.outlinePath = outlinePath;
 
 		// Edge shafts + arrowheads (rendering arc, owner 2026-09-30): all
 		// arrows are PLAIN single shafts — the old double-shaft glyph is
@@ -1306,12 +1358,15 @@ export class GraphCanvasRenderer {
 		// never per frame. Wrap width keeps the bigger-label/bigger-wrap
 		// behavior from the sigma era.
 		this.labelLines = new Map();
+		this.detailLines = new Map();
 		const ctx = this.ctx;
 		const prevFont = ctx.font;
 		ctx.font = this.worldLabelFont;
 		const maxW = LABEL_MAX_WIDTH * (settings.labelSize / LABEL_SIZE);
 		for (const n of data.nodes) {
-			if (isVisible(n.id) && !isImpNodeId(n.id)) this.labelLines.set(n.id, wrapLabel(ctx, n.label, maxW));
+			if (!isVisible(n.id) || isImpNodeId(n.id)) continue;
+			this.labelLines.set(n.id, wrapLabel(ctx, n.label, maxW));
+			if (n.detail) this.detailLines.set(n.id, wrapLabel(ctx, n.detail, maxW));
 		}
 		ctx.font = prevFont;
 	}
@@ -1368,7 +1423,7 @@ export class GraphCanvasRenderer {
 	private buildRegions(): void {
 		const data = this.data;
 		if (!data || data.clusters.length === 0) {
-			this.regionCanvas = null;
+			this.regionLayers = [];
 			this.regionRect = null;
 			this.regionMeta = [];
 			return;
@@ -1395,17 +1450,15 @@ export class GraphCanvasRenderer {
 			}
 		}
 		if (minX > maxX) {
-			this.regionCanvas = null;
+			this.regionLayers = [];
 			this.regionRect = null;
 			this.regionMeta = [];
 			return;
 		}
 
-		// Which cluster is a node in (for intra-cluster edges)?
-		const clusterOf = new Map<string, number>();
-		data.clusters.forEach((c, i) => {
-			for (const id of c.members) clusterOf.set(id, i);
-		});
+		// Members of each cluster (for intra-cluster edges). A set per
+		// cluster, not one owner per node: the areas of different depth nest.
+		const memberSets = data.clusters.map((c) => new Set(c.members));
 
 		// Label anchors ALWAYS compute (cheap — a centroid pass, no canvas):
 		// cluster labels follow their own `clusterLabels` setting and must
@@ -1430,6 +1483,7 @@ export class GraphCanvasRenderer {
 					cx: sumX / members,
 					cy: sumY / members,
 					hue: clusterHue(cluster.id),
+					depth: cluster.depth ?? 0,
 					lines: null,
 				});
 			}
@@ -1457,7 +1511,7 @@ export class GraphCanvasRenderer {
 		// paint hidden — no splat, no blur, no readback, no bitmap, no
 		// blit. Everything below this return is the bitmap path.
 		if (!tuning.enabled) {
-			this.regionCanvas = null;
+			this.regionLayers = [];
 			this.regionRect = null;
 			return;
 		}
@@ -1490,127 +1544,196 @@ export class GraphCanvasRenderer {
 		const spanY = maxY - minY;
 		const bw = Math.max(1, Math.ceil(spanX / cell));
 		const bh = Math.max(1, Math.ceil(spanY / cell));
-		let rc = this.regionCanvas;
-		if (!rc) {
-			rc = document.createElement("canvas");
-			this.regionCanvas = rc;
-		}
-		if (rc.width !== bw || rc.height !== bh) {
-			rc.width = bw;
-			rc.height = bh; // also clears
-		}
-		// willReadFrequently: the blur step getImageData/putImageData every
-		// rebuild — Chrome keeps this canvas on the CPU instead of GPU-
-		// shuttling it.
-		const rctx = rc.getContext("2d", { willReadFrequently: true });
-		if (!rctx) return;
-		rctx.clearRect(0, 0, bw, bh);
-		rctx.lineCap = "round";
-		rctx.lineWidth = (dilationW * 2) / cell;
-
-		// The region IS the dilated skeleton: intra-cluster edges as
-		// round-cap strokes (Minkowski dilation). NO blanket per-node discs
-		// — they double-counted where nodes sit on edges (user-identified
-		// hot spots, when clusters were edge-based).
-		data.clusters.forEach((cluster, ci) => {
-			const hue = clusterHue(cluster.id);
-			// Full-opacity strokes: alpha is applied ONCE at the very end
-			// (dilate at 1 → blur → scale by edgeAlpha). Baking per-stroke
-			// alpha in here made source-over stacking ACCUMULATE it — an
-			// orphan disc overlapping anything read as a darker double-
-			// counted spot (user report 2026-09-14). At alpha 1 the alpha
-			// channel is a pure coverage indicator: overlaps of any count
-			// contribute exactly 1.0.
-			rctx.strokeStyle = `hsla(${hue}, 65%, ${data.colors.clusterLightness.ring}%, 1)`;
-			rctx.beginPath();
-			// Endpoints actually covered by a stroke's round caps.
-			const touched = new Set<string>();
-			for (const e of data.edges) {
-				if (clusterOf.get(e.from) !== ci) continue;
-				if (clusterOf.get(e.to) !== ci) continue;
-				// Search filter: stroke only fully-visible edges. Invisible-node
-				// segments still stroked into the (visible-only) bitmap cut
-				// diagonal hue streaks across other clusters' regions (user-
-				// reported 2026-09-14) — rect, discs, and anchors already filter.
-				if (!isVisible(e.from) || !isVisible(e.to)) continue;
-				const a = this.nodeById.get(e.from);
-				const b = this.nodeById.get(e.to);
-				if (!a || !b) continue;
-				rctx.moveTo((a.x - minX) / cell, (a.y - minY) / cell);
-				rctx.lineTo((b.x - minX) / cell, (b.y - minY) / cell);
-				touched.add(e.from);
-				touched.add(e.to);
+		// Una capa por profundidad cuando hay `textBands` (cada nivel de área
+		// se funde con su propia opacidad); sin ellas, una sola con todo.
+		const layered = !!this.settings?.textBands;
+		const depthOf = (c: CanvasCluster): number => (layered ? (c.depth ?? 0) : -1);
+		const depths = [...new Set(data.clusters.map(depthOf))].sort((a, b) => a - b);
+		const layers: RegionLayer[] = [];
+		for (const depth of depths) {
+			const prev = this.regionLayers.find((l) => l.depth === depth);
+			const layer: RegionLayer = prev ?? { depth, canvas: document.createElement("canvas"), outline: null };
+			layers.push(layer);
+			const rc = layer.canvas;
+			if (rc.width !== bw || rc.height !== bh) {
+				rc.width = bw;
+				rc.height = bh; // also clears
 			}
-			rctx.stroke();
+			// willReadFrequently: the blur step getImageData/putImageData every
+			// rebuild — Chrome keeps this canvas on the CPU instead of GPU-
+			// shuttling it.
+			const rctx = rc.getContext("2d", { willReadFrequently: true });
+			if (!rctx) continue;
+			rctx.clearRect(0, 0, bw, bh);
+			rctx.lineCap = "round";
+			rctx.lineWidth = (dilationW * 2) / cell;
 
-			// Member discs for the SEMANTIC era (DECIDED 2026-09-13): clusters
-			// are now topics by meaning, and many members (orphans, isolated
-			// micro-topics) share NO intra-cluster edge with anyone — edge
-			// strokes alone left them completely uncolored. A disc (same
-			// radius as a round cap = dilation) covers exactly the members no
-			// stroke reached: every member is painted by its edges' caps OR
-			// one disc, never both — the no-double-counting rule survives.
-			rctx.fillStyle = `hsla(${hue}, 65%, ${data.colors.clusterLightness.ring}%, 1)`;
-			const discR = dilationW / cell;
-			for (const id of cluster.members) {
-				if (touched.has(id) || !isVisible(id)) continue;
-				const n = this.nodeById.get(id);
-				if (!n) continue;
+			// The region IS the dilated skeleton: intra-cluster edges as
+			// round-cap strokes (Minkowski dilation). NO blanket per-node discs
+			// — they double-counted where nodes sit on edges (user-identified
+			// hot spots, when clusters were edge-based).
+			data.clusters.forEach((cluster, ci) => {
+				if (depthOf(cluster) !== depth) return;
+				const hue = clusterHue(cluster.id);
+				// Full-opacity strokes: alpha is applied ONCE at the very end
+				// (dilate at 1 → blur → scale by edgeAlpha). Baking per-stroke
+				// alpha in here made source-over stacking ACCUMULATE it — an
+				// orphan disc overlapping anything read as a darker double-
+				// counted spot (user report 2026-09-14). At alpha 1 the alpha
+				// channel is a pure coverage indicator: overlaps of any count
+				// contribute exactly 1.0.
+				rctx.strokeStyle = `hsla(${hue}, 65%, ${data.colors.clusterLightness.ring}%, 1)`;
 				rctx.beginPath();
-				rctx.arc((n.x - minX) / cell, (n.y - minY) / cell, discR, 0, Math.PI * 2);
-				rctx.fill();
-			}
-		});
+				// Endpoints actually covered by a stroke's round caps.
+				const touched = new Set<string>();
+				for (const e of data.edges) {
+					if (!memberSets[ci]!.has(e.from)) continue;
+					if (!memberSets[ci]!.has(e.to)) continue;
+					// Search filter: stroke only fully-visible edges. Invisible-node
+					// segments still stroked into the (visible-only) bitmap cut
+					// diagonal hue streaks across other clusters' regions (user-
+					// reported 2026-09-14) — rect, discs, and anchors already filter.
+					if (!isVisible(e.from) || !isVisible(e.to)) continue;
+					const a = this.nodeById.get(e.from);
+					const b = this.nodeById.get(e.to);
+					if (!a || !b) continue;
+					rctx.moveTo((a.x - minX) / cell, (a.y - minY) / cell);
+					rctx.lineTo((b.x - minX) / cell, (b.y - minY) / cell);
+					touched.add(e.from);
+					touched.add(e.to);
+				}
+				rctx.stroke();
 
-		// THE blur + alpha (in that order, by design — user-decided
-		// 2026-09-14): 3 box-blur rounds on the premultiplied bitmap,
-		// THEN scale the whole field by edgeAlpha once. Bilinear
-		// upscaling alone is no blur at all (tent ramps — the JPEG look);
-		// this makes the field genuinely smooth before the blit. The
-		// radius is the world reach ÷ cell, rounded to an integer
-		// (boxBlurRound indexes with the loop counter) with a 1px floor —
-		// a graph whose cell exceeds the blur reach still gets one pixel
-		// of softening rather than aliasing to zero. Radius 0 (blur off)
-		// still runs this path — boxBlurRound
-		// copies — so the end-alpha applies uniformly with or without
-		// blur.
-		{
-			const blurPx = tuning.blur > 0 ? Math.max(1, Math.round(blurW / cell)) : 0;
-			const img = rctx.getImageData(0, 0, bw, bh);
-			const n = bw * bh * 4;
-			const a = new Float32Array(n);
-			for (let i = 0; i < n; i += 4) {
-				const alpha = img.data[i + 3]! / 255;
-				a[i] = img.data[i]! * alpha;
-				a[i + 1] = img.data[i + 1]! * alpha;
-				a[i + 2] = img.data[i + 2]! * alpha;
-				a[i + 3] = img.data[i + 3]!;
+				// Member discs for the SEMANTIC era (DECIDED 2026-09-13): clusters
+				// are now topics by meaning, and many members (orphans, isolated
+				// micro-topics) share NO intra-cluster edge with anyone — edge
+				// strokes alone left them completely uncolored. A disc (same
+				// radius as a round cap = dilation) covers exactly the members no
+				// stroke reached: every member is painted by its edges' caps OR
+				// one disc, never both — the no-double-counting rule survives.
+				rctx.fillStyle = `hsla(${hue}, 65%, ${data.colors.clusterLightness.ring}%, 1)`;
+				const discR = dilationW / cell;
+				for (const id of cluster.members) {
+					if (touched.has(id) || !isVisible(id)) continue;
+					const n = this.nodeById.get(id);
+					if (!n) continue;
+					rctx.beginPath();
+					rctx.arc((n.x - minX) / cell, (n.y - minY) / cell, discR, 0, Math.PI * 2);
+					rctx.fill();
+				}
+			});
+
+			// THE blur + alpha (in that order, by design — user-decided
+			// 2026-09-14): 3 box-blur rounds on the premultiplied bitmap,
+			// THEN scale the whole field by edgeAlpha once. Bilinear
+			// upscaling alone is no blur at all (tent ramps — the JPEG look);
+			// this makes the field genuinely smooth before the blit. The
+			// radius is the world reach ÷ cell, rounded to an integer
+			// (boxBlurRound indexes with the loop counter) with a 1px floor —
+			// a graph whose cell exceeds the blur reach still gets one pixel
+			// of softening rather than aliasing to zero. Radius 0 (blur off)
+			// still runs this path — boxBlurRound
+			// copies — so the end-alpha applies uniformly with or without
+			// blur.
+			{
+				const blurPx = tuning.blur > 0 ? Math.max(1, Math.round(blurW / cell)) : 0;
+				const img = rctx.getImageData(0, 0, bw, bh);
+				const n = bw * bh * 4;
+				const a = new Float32Array(n);
+				for (let i = 0; i < n; i += 4) {
+					const alpha = img.data[i + 3]! / 255;
+					a[i] = img.data[i]! * alpha;
+					a[i + 1] = img.data[i + 1]! * alpha;
+					a[i + 2] = img.data[i + 2]! * alpha;
+					a[i + 3] = img.data[i + 3]!;
+				}
+				const b = new Float32Array(n);
+				const tmp = new Float32Array(n); // scratch inside each round only
+				boxBlurRound(a, tmp, b, bw, bh, blurPx); // a → b
+				boxBlurRound(b, tmp, a, bw, bh, blurPx); // b → a
+				boxBlurRound(a, tmp, b, bw, bh, blurPx); // a → b (result)
+				// Unpremultiply back into pixels; scale the alpha by edgeAlpha
+				// HERE — the one, final application. Result: constant interior
+				// alpha everywhere covered, tapering only across the blur edges.
+				for (let i = 0; i < n; i += 4) {
+					const alpha = b[i + 3]!;
+					if (alpha <= 0) {
+						img.data[i] = 0;
+						img.data[i + 1] = 0;
+						img.data[i + 2] = 0;
+						img.data[i + 3] = 0;
+					} else {
+						// Un-premultiply: pm = c * a/255, so c = pm / a * 255.
+						img.data[i] = Math.round((b[i]! / alpha) * 255);
+						img.data[i + 1] = Math.round((b[i + 1]! / alpha) * 255);
+						img.data[i + 2] = Math.round((b[i + 2]! / alpha) * 255);
+						img.data[i + 3] = Math.round(alpha * tuning.edgeAlpha);
+					}
+				}
+				rctx.putImageData(img, 0, 0);
 			}
-			const b = new Float32Array(n);
-			const tmp = new Float32Array(n); // scratch inside each round only
-			boxBlurRound(a, tmp, b, bw, bh, blurPx); // a → b
-			boxBlurRound(b, tmp, a, bw, bh, blurPx); // b → a
-			boxBlurRound(a, tmp, b, bw, bh, blurPx); // a → b (result)
-			// Unpremultiply back into pixels; scale the alpha by edgeAlpha
-			// HERE — the one, final application. Result: constant interior
-			// alpha everywhere covered, tapering only across the blur edges.
-			for (let i = 0; i < n; i += 4) {
-				const alpha = b[i + 3]!;
-				if (alpha <= 0) {
-					img.data[i] = 0;
-					img.data[i + 1] = 0;
-					img.data[i + 2] = 0;
-					img.data[i + 3] = 0;
-				} else {
-					// Un-premultiply: pm = c * a/255, so c = pm / a * 255.
-					img.data[i] = Math.round((b[i]! / alpha) * 255);
-					img.data[i + 1] = Math.round((b[i + 1]! / alpha) * 255);
-					img.data[i + 2] = Math.round((b[i + 2]! / alpha) * 255);
-					img.data[i + 3] = Math.round(alpha * tuning.edgeAlpha);
+
+			// Contorno discontinuo de las areas con evidencia solo por unidad:
+			// el esqueleto dilatado menos el mismo un poco mas fino deja un
+			// anillo, y unas bandas en diagonal lo cortan en trazos.
+			const dashed = data.clusters.filter((c) => c.dashed && depthOf(c) === depth);
+			if (dashed.length === 0) {
+				layer.outline = null;
+			} else {
+				const oc = layer.outline ?? document.createElement("canvas");
+				layer.outline = oc;
+				oc.width = bw;
+				oc.height = bh; // also clears
+				const octx = oc.getContext("2d");
+				if (octx) {
+					const outer = (dilationW * 2) / cell;
+					const inner = Math.max(0, outer - OUTLINE_RING_PX * 2);
+					const skeleton = (cluster: CanvasCluster, ci: number, width: number): void => {
+						octx.lineWidth = width;
+						octx.beginPath();
+						for (const e of data.edges) {
+							if (!memberSets[ci]!.has(e.from) || !memberSets[ci]!.has(e.to)) continue;
+							if (!isVisible(e.from) || !isVisible(e.to)) continue;
+							const a = this.nodeById.get(e.from);
+							const b = this.nodeById.get(e.to);
+							if (!a || !b) continue;
+							octx.moveTo((a.x - minX) / cell, (a.y - minY) / cell);
+							octx.lineTo((b.x - minX) / cell, (b.y - minY) / cell);
+						}
+						octx.stroke();
+						for (const id of cluster.members) {
+							const n = this.nodeById.get(id);
+							if (!n || !isVisible(id)) continue;
+							octx.beginPath();
+							octx.arc((n.x - minX) / cell, (n.y - minY) / cell, width / 2, 0, Math.PI * 2);
+							octx.fill();
+						}
+					};
+					octx.lineCap = "round";
+					for (const cluster of dashed) {
+						const ci = data.clusters.indexOf(cluster);
+						const color = `hsla(${clusterHue(cluster.id)}, 65%, ${data.colors.clusterLightness.ring}%, 1)`;
+						octx.strokeStyle = color;
+						octx.fillStyle = color;
+						octx.globalCompositeOperation = "source-over";
+						skeleton(cluster, ci, outer);
+						octx.globalCompositeOperation = "destination-out";
+						skeleton(cluster, ci, inner);
+					}
+					octx.globalCompositeOperation = "destination-out";
+					octx.lineCap = "butt";
+					octx.lineWidth = OUTLINE_GAP_PX;
+					octx.beginPath();
+					for (let k = -bh; k < bw; k += OUTLINE_DASH_PERIOD_PX) {
+						octx.moveTo(k, 0);
+						octx.lineTo(k + bh, bh);
+					}
+					octx.stroke();
+					octx.globalCompositeOperation = "source-over";
 				}
 			}
-			rctx.putImageData(img, 0, 0);
 		}
+		this.regionLayers = layers;
 		this.regionRect = { minX, minY, w: spanX, h: spanY };
 	}
 
@@ -1648,7 +1771,12 @@ export class GraphCanvasRenderer {
 		ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * tx, dpr * ty);
 
 		const ratio = zoomRatioOf(this.kFit, k);
-		const nodeAlpha = labelAlpha(ratio, settings.labelZoom);
+		const bands = settings.textBands;
+		// Con `textBands`: el titulo del nodo es la banda `areas` y el
+		// detalle la siguiente. Sin ellas, los dos niveles de siempre.
+		const areas = bands ? Math.max(0, bands.length - 2) : 0;
+		const nodeAlpha = bands ? bandAlpha(ratio, bands, areas) : labelAlpha(ratio, settings.labelZoom);
+		const detailAlpha = bands ? bandAlpha(ratio, bands, areas + 1) : 0;
 		const regionAlpha = 1 - nodeAlpha;
 		const { nodeR, glowOuter } = this.world;
 
@@ -1656,10 +1784,24 @@ export class GraphCanvasRenderer {
 		//    blur is the region softness; adjacent cluster tints blend
 		//    source-over where they overlap (decided: multiply is invisible
 		//    on the dark background).
-		if (this.regionCanvas && this.regionRect) {
+		if (this.regionLayers.length > 0 && this.regionRect) {
 			const { minX, minY, w, h } = this.regionRect;
 			ctx.imageSmoothingEnabled = true;
-			ctx.drawImage(this.regionCanvas, minX, minY, w, h);
+			for (const layer of this.regionLayers) {
+				// Sin `textBands` la capa es unica y opaca; con ellas, cada
+				// profundidad se ve mientras su etiqueta o la de sus hijas
+				// (los niveles de texto siguientes) tenga opacidad.
+				let layerAlpha = 1;
+				if (bands) {
+					layerAlpha = 0;
+					for (let i = layer.depth; i < bands.length; i++) layerAlpha = Math.max(layerAlpha, bandAlpha(ratio, bands, i));
+				}
+				if (layerAlpha <= 0.01) continue;
+				ctx.globalAlpha = layerAlpha;
+				ctx.drawImage(layer.canvas, minX, minY, w, h);
+				if (layer.outline) ctx.drawImage(layer.outline, minX, minY, w, h);
+			}
+			ctx.globalAlpha = 1;
 		}
 
 		// 3. Edges: shafts + arrowheads from cached paths; width constant on
@@ -1680,6 +1822,12 @@ export class GraphCanvasRenderer {
 		// 4. Nodes: one cached Path2D, one fill.
 		ctx.fillStyle = data.colors.node;
 		ctx.fill(this.nodesPath);
+		ctx.globalAlpha = MARK_LIGHT_ALPHA;
+		ctx.fill(this.lightPath);
+		ctx.globalAlpha = 1;
+		ctx.strokeStyle = data.colors.node;
+		ctx.lineWidth = Math.max(settings.edgeWidth, 1) / k;
+		ctx.stroke(this.outlinePath);
 
 		// 6. Node labels — one global gate, faded together. World-scaled
 		// with the graph (they grow as you zoom in, Obsidian-style).
@@ -1691,6 +1839,20 @@ export class GraphCanvasRenderer {
 				const n = this.nodeById.get(id);
 				if (!n) continue;
 				drawNameLines(ctx, n.x, n.y, lines, this.world, data.colors.label);
+			}
+			ctx.restore();
+		}
+
+		if (detailAlpha > 0.01) {
+			ctx.save();
+			ctx.globalAlpha = detailAlpha;
+			ctx.font = this.worldLabelFont;
+			const lineH = this.world.labelSize * LABEL_LINE_HEIGHT;
+			for (const [id, lines] of this.detailLines) {
+				const n = this.nodeById.get(id);
+				if (!n) continue;
+				const below = (this.labelLines.get(id)?.length ?? 0) * lineH;
+				drawNameLines(ctx, n.x, n.y + below - this.world.nodeR, lines, this.world, data.colors.label);
 			}
 			ctx.restore();
 		}
@@ -1730,9 +1892,8 @@ export class GraphCanvasRenderer {
 		// Wave 7: labels are session names / file paths — pre-wrapped at
 		// the geometry build (cap + ellipsis), drawn centered on the
 		// centroid line by line.
-		if (settings.clusterLabels && regionAlpha > 0.01) {
+		if (settings.clusterLabels && (bands || regionAlpha > 0.01)) {
 			ctx.save();
-			ctx.globalAlpha = regionAlpha;
 			ctx.font = `${LABEL_WEIGHT} ${settings.clusterLabelSize / k}px ${data.fontFamily}`;
 			ctx.textAlign = "center";
 			ctx.textBaseline = "middle";
@@ -1741,6 +1902,9 @@ export class GraphCanvasRenderer {
 			const lineH = (settings.clusterLabelSize * REGION_LABEL_LINE_HEIGHT) / k;
 			for (const rm of this.regionMeta) {
 				if (!rm.lines) continue;
+				const alpha = bands ? bandAlpha(ratio, bands, rm.depth) : regionAlpha;
+				if (alpha <= 0.01) continue;
+				ctx.globalAlpha = alpha;
 				ctx.fillStyle = `hsla(${rm.hue}, 55%, ${data.colors.clusterLightness.label}%, 0.85)`;
 				const firstOffset = (-(rm.lines.length - 1) / 2) * lineH;
 				for (let i = 0; i < rm.lines.length; i++) {
