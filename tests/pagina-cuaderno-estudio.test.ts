@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { composeNote, deduceNote } from "../src/estudio/notebooks/types.ts";
 import { SIMBOLOS, type BloqueCuaderno } from "../components/estudio/cuadernos.ts";
 import {
-	INSERTABLES, anadirAlFinal, bloquesParaGuardar, componerNota, conTexto, deducirNota, dividirEn, dividirNota, insertarEspecial, moverBloque, notaVacia,
+	INSERTABLES, SIMBOLOS_DE_MENU, anadirAlFinal, bloquesParaGuardar, componerNota, conTexto, deducirNota, dividirEn, dividirNota, insertarEspecial, moverBloque, notaVacia,
 	partirTexto, quitarBloque, bloqueVacio, camposDeBloque, vecinoDeCampo, retrocederNota, textoDeNota, tintaDe, type Nota,
 } from "../components/estudio/pagina.ts";
 
@@ -26,6 +26,11 @@ describe("deducción del símbolo", () => {
 	it("la lista de símbolos del cliente es la del plugin", async () => {
 		const { SYMBOLS } = await import("../src/estudio/notebooks/types.ts");
 		assert.deepEqual([...SIMBOLOS], [...SYMBOLS]);
+	});
+
+	it("las letras que solo se insertan desde el menú son las mismas en el cliente y en el plugin", async () => {
+		const { MENU_ONLY_SYMBOLS } = await import("../src/estudio/notebooks/types.ts");
+		assert.deepEqual([...SIMBOLOS_DE_MENU], [...MENU_ONLY_SYMBOLS]);
 	});
 
 	it("cada símbolo tiene su tinta", () => {
