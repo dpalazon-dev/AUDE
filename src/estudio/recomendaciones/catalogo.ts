@@ -24,11 +24,11 @@ type Clave = Pick<RecomendacionTutor, 'tipo' | 'ancla' | 'elementoId'>;
 /** Lo mismo que otra: el mismo tipo sobre el mismo objeto. Su disparador sigue cumpliéndose mientras haya una candidata con su clave. */
 export const mismaClave = (a: Clave, b: Clave): boolean => a.tipo === b.tipo && a.ancla.id === b.ancla.id && a.elementoId === b.elementoId;
 
-/** «Planificar una tarea»: la primera Tarea pendiente en el orden de un plan activo, si no hay conversación sobre ella en
- * las últimas cuatro semanas. El motivo dice cómo abordarla, nunca qué toca: eso es del paso propuesto. */
 /** Con pasos redactados por el modelo, la segunda frase solo los introduce; los pasos van aparte, en una lista numerada. */
 export const RECOMENDADO_CON_PASOS = 'Te propongo abordarla así; si quieres afinarlo, lo hablamos.';
 
+/** «Planificar una tarea»: la primera Tarea pendiente en el orden de un plan activo, si no hay conversación sobre ella en
+ * las últimas cuatro semanas. El motivo dice cómo abordarla, nunca qué toca: eso es del paso propuesto. */
 function planificarTarea(estado: ResumenDeEstado): Candidata[] {
   return estado.planes.flatMap(plan => {
     const tarea = plan.pendientes.find(e => e.tipo === 'tarea');

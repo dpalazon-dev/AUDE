@@ -415,7 +415,7 @@ describe("las píldoras", () => {
 			assert.ok(lista !== null, "una lista ordenada");
 			assert.deepEqual(Array.from(document.querySelectorAll("[data-mensaje=pasos] li")).map((li) => li.textContent), PASOS);
 			assert.equal(document.querySelector("[data-mensaje=recomendado]")!.textContent, "Te propongo abordarla así.");
-			assert.equal(activo(), pildora("Hablarlo"), "sin Propuesta, Hablarlo sigue siendo la principal");
+			assert.ok(activo() === pildora("Hablarlo"), "sin Propuesta, Hablarlo sigue siendo la principal");
 			const descripcion = document.getElementById(dialogo().getAttribute("aria-describedby")!)!;
 			assert.match(descripcion.textContent!, /Te propongo abordarla así\. 1\. Lee el enunciado y subraya qué se pide\. 2\. Divide la hoja/);
 		});
