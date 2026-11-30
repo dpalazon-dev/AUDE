@@ -16,6 +16,7 @@ import { fields, id, text } from './study/schema.ts';
 import { StudyError, type StudyUnit } from './study/types.ts';
 import { kbConfig, openKbRepo } from './kb/repo.ts';
 import { createKbService } from './kb/service.ts';
+import { createKbCache } from './kb/cache.ts';
 import { createKbSearch } from './kb/corpus.ts';
 import { extractProbeDump } from './probe.ts';
 import { createCiclo } from './study/ciclo.ts';
@@ -91,7 +92,8 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const filter = () => areas.activeId();
   let disposed = false;
   let invalidateSearch = () => {};
-  const changed = () => { invalidateSearch(); recomendaciones.pedir(); if (!disposed && !deps.signal.aborted) deps.avisar(CHANGED_TOPIC); };
+  let invalidateKb = () => {};
+  const changed = () => { invalidateKb(); invalidateSearch(); recomendaciones.pedir(); if (!disposed && !deps.signal.aborted) deps.avisar(CHANGED_TOPIC); };
   const docConfig = documentConfig();
   const documents = createDocumentService(study, { config: docConfig, now, newId: randomUUID, signal: deps.signal, onChange: changed, area: filter });
   const sourceExcerpt = (unit: StudyUnit): string | null => {
@@ -104,7 +106,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const kbRepo = openKbRepo(kbConfig(), now);
   const kb = createKbService(study, kbRepo, documents, now);
   const practice = createPracticeService(study, { inference: deps.inference, now, newId: randomUUID, timeZone: TIME_ZONE, signal: deps.signal, sourceExcerpt });
-  const kbRecords = () => { try { return kbRepo.list(); } catch { return []; } };
+  const kbCache = createKbCache(kbRepo);
+  invalidateKb = () => kbCache.invalidate();
+  const kbRecords = () => { try { return kbCache.list(); } catch { return []; } };
   const libraryDir = path.join(deps.dataDirectory, 'biblioteca');
   const uploads = createUploadService({
     partsDir: path.join(deps.dataDirectory, 'subidas'), libraryDir, newId: randomUUID,
@@ -132,7 +136,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const contexto = createContextos({ store: study, lecturas, espacioActivo: filter, registrar: (chatId, vinculo) => sessions.register(chatId, vinculo), recomendaciones });
   const notebooks = createNotebookService(study, { now, newId: randomUUID, area: filter });
   const kbSearch = createKbSearch({
-    records: () => kbRepo.list(), documents: () => study.listDocuments(), almacen: docConfig.almacen,
+    records: () => kbCache.list(), documents: () => study.listDocuments(), almacen: docConfig.almacen,
     conversations: () => sessions.searchDocs(), notebooks: () => notebooks.searchDocs(),
   });
   invalidateSearch = () => kbSearch.invalidate();
@@ -143,7 +147,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const aceptacion = createAceptacion(study, { kb, now, newId: randomUUID });
   const paleta = createPaleta({
     search: (q, o) => kbSearch.search(q, o), store: study, conversaciones: f => sessions.list(f),
-    registro: recordId => { try { return kbRepo.get(recordId)?.header ?? null; } catch { return null; } },
+    registro: recordId => { try { return kbCache.get(recordId)?.header ?? null; } catch { return null; } },
   });
 
   const assertActive = () => { if (disposed || deps.signal.aborted) throw new Error('Estudio está desactivado.'); };
