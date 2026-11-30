@@ -405,6 +405,42 @@ describe("las píldoras", () => {
 		assert.deepEqual(operaciones(), [], "no pasa por ninguna operación de decisión: el contexto marca la aceptada");
 	});
 
+	describe("con pasos", () => {
+		const PASOS = ["Lee el enunciado y subraya qué se pide.", "Divide la hoja en ejercicios.", "Resuelve el más fácil primero.", "Comprueba cada resultado contra el criterio."];
+		it("muestra una lista numerada tras lo recomendado, sin cambiar las píldoras, y el lector de pantalla los recibe numerados", async () => {
+			superficie = { ...DATOS, recomendado: "Te propongo abordarla así.", pasos: PASOS };
+			await montar();
+			await tecla(bocadillo(), "x");
+			const lista = document.querySelector("ol[data-mensaje=pasos]");
+			assert.ok(lista !== null, "una lista ordenada");
+			assert.deepEqual(Array.from(document.querySelectorAll("[data-mensaje=pasos] li")).map((li) => li.textContent), PASOS);
+			assert.equal(document.querySelector("[data-mensaje=recomendado]")!.textContent, "Te propongo abordarla así.");
+			assert.equal(activo(), pildora("Hablarlo"), "sin Propuesta, Hablarlo sigue siendo la principal");
+			const descripcion = document.getElementById(dialogo().getAttribute("aria-describedby")!)!;
+			assert.match(descripcion.textContent!, /Te propongo abordarla así\. 1\. Lee el enunciado y subraya qué se pide\. 2\. Divide la hoja/);
+		});
+
+		it("nunca pinta más de cuatro pasos, y sin pasos no hay lista", async () => {
+			superficie = { ...DATOS, pasos: [...PASOS, "Un quinto que no cabe."] };
+			await montar();
+			await tecla(bocadillo(), "x");
+			assert.equal(document.querySelectorAll("[data-mensaje=pasos] li").length, 4);
+			assert.doesNotMatch(document.body.textContent ?? "", /quinto que no cabe/);
+		});
+
+		it("los pasos no aparecen mientras la secuencia no ha llegado a lo recomendado", async () => {
+			superficie = { ...DATOS, pasos: PASOS };
+			await montar();
+			assert.equal(document.querySelector("[data-mensaje=pasos]"), null);
+		});
+
+		it("sin pasos, ninguna lista", async () => {
+			await montar();
+			await tecla(bocadillo(), "x");
+			assert.equal(document.querySelector("[data-mensaje=pasos]"), null);
+		});
+	});
+
 	describe("con una Propuesta", () => {
 		const LINEAS = ["Añadir la tarea «Repasar Vectores» en la posición 3", "Mover el tema «Matrices» a la posición 1"];
 		it("el bocadillo muestra las líneas legibles, la principal es Aplicar (aplicar-propuesta, la misma función que «Por decidir») y Hablarlo pasa a secundaria", async () => {

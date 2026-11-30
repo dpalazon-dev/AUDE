@@ -133,20 +133,22 @@ test('si el problema es la definición, la recomendación espera a la capacidad 
   assert.deepEqual([f.libro().length, linea!.tipo, linea!.objeto, linea!.resultado, linea!.model], [1, 'cambiar-enfoque', u.id, 'propuesta', 'test/barato']);
 });
 
-test('«estructural» también es de definición; los demás patrones y fallos no traen Propuesta, no llaman al modelo y salen de inmediato', async t => {
+test('«estructural» también es de definición; los demás patrones y fallos no traen Propuesta de capacidad: la llamada solo pide el diagnóstico', async t => {
   const estructural = await fixture(t);
   estructural.respuestas.push(() => respuesta());
   await atascada(estructural, 'estructural');
   await estructural.vigente();
   assert.ok((await estructural.asentar())!.propuestaId);
   const precision = await fixture(t);
+  precision.respuestas.push(() => JSON.stringify({ diagnosis: 'Fallas en los datos concretos.' }));
   await atascada(precision, 'precision');
-  const r = (await precision.vigente())!;
+  await precision.vigente();
+  const r = (await precision.asentar())!;
   assert.equal(r.tipo, 'cambiar-enfoque');
   assert.equal(r.propuestaId, null);
-  assert.equal(precision.peticiones.length, 0);
-  assert.deepEqual(precision.libro(), []);
-  assert.match((r as unknown as { motivo: { recomendado: string } }).motivo.recomendado, /^Te recomiendo cambiar de enfoque fuera de la práctica/, 'sin Propuesta, el texto de siempre');
+  assert.equal(precision.peticiones.length, 1);
+  assert.doesNotMatch(precision.peticiones[0]!.system, /"capability"/, 'sin definición que rehacer, no se pide capacidad ni criterio');
+  assert.equal(precision.unidad(r.ancla.id).sugerencia, undefined);
 });
 
 test('la recomendación muestra la capacidad y el criterio con «Aceptar» (la función de la sugerencia, con la revisión de la unidad); «Por decidir» y la página de la unidad no la repiten', async t => {

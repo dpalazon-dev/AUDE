@@ -27,12 +27,14 @@ export interface DatosDeRecomendacionDelTutor {
 	titulo: string;
 	visto: string;
 	recomendado: string;
+	/** Los pasos que redactó el modelo (tres o cuatro, en «Planificar una tarea»): una lista numerada tras `recomendado`. */
+	pasos?: string[];
 }
 
 const funcion = (nombre: string, args: Record<string, unknown>) => ({ functionCall: { "@call": nombre, args } });
 
 export function recomendacionDelTutor(d: DatosDeRecomendacionDelTutor): A2uiCreateSurface {
-	const contenido = { id: "root", component: "RecomendacionDelTutor", estado: d.estado, ancla: d.ancla, elementos: d.elementos, titulo: d.titulo, visto: d.visto, recomendado: d.recomendado, ...(d.propuesta ? { propuesta: d.propuesta.lineas, ...(d.propuesta.capacidad ? { propuestaDe: "capacidad" } : {}) } : {}) };
+	const contenido = { id: "root", component: "RecomendacionDelTutor", estado: d.estado, ancla: d.ancla, elementos: d.elementos, titulo: d.titulo, visto: d.visto, recomendado: d.recomendado, ...(d.pasos?.length ? { pasos: d.pasos } : {}), ...(d.propuesta ? { propuesta: d.propuesta.lineas, ...(d.propuesta.capacidad ? { propuestaDe: "capacidad" } : {}) } : {}) };
 	const vigente = d.estado === "vigente";
 	return {
 		version: "1.0",

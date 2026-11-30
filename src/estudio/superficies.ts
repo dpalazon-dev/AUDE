@@ -124,7 +124,7 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     const sugerencia = unidad?.sugerencia && esDeLaRecomendacion(unidad.sugerencia, r.id) ? unidad.sugerencia : null;
     const propuesta = sugerencia && unidad ? { id: unidad.id, lineas: [`Capacidad: ${sugerencia.capability}`, `Criterio: ${sugerencia.criterion}`], capacidad: { revision: unidad.revision } }
       : cambioPendiente && plan ? { id: cambioPendiente.id, lineas: cambioPendiente.ops.map(op => describirOp(op, plan.elementos)) } : undefined;
-    return recomendacionDelTutor({ id: r.id, estado: r.estado, ancla: r.ancla.id, elementos: [...r.filas, ...(r.elementoId ? [r.elementoId] : [])], titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado, ...(propuesta ? { propuesta } : {}) });
+    return recomendacionDelTutor({ id: r.id, estado: r.estado, ancla: r.ancla.id, elementos: [...r.filas, ...(r.elementoId ? [r.elementoId] : [])], titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado, ...(r.motivo.pasos ? { pasos: r.motivo.pasos } : {}), ...(propuesta ? { propuesta } : {}) });
   }
 
   return {

@@ -131,6 +131,8 @@ export const RecomendacionDelTutorApi = {
 		/** Lo visto, con la evidencia entre «», y lo recomendado. */
 		visto: z.string(),
 		recomendado: z.string(),
+		/** Los pasos de «Planificar una tarea» (tres o cuatro): una lista numerada corta tras lo recomendado. */
+		pasos: z.array(z.string()).optional(),
 		/** Las líneas legibles de la Propuesta que trae, si la trae: el cambio de plan (las de «Por decidir») o la capacidad y el criterio de la unidad. */
 		propuesta: z.array(z.string()).optional(),
 		/** Solo con la capacidad y el criterio: cambia el encabezado y «Aplicar» por «Aceptar». Sin él, un cambio de plan. */

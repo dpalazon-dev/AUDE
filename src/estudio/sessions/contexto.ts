@@ -149,7 +149,13 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
   /** Una recomendación del tutor, aceptada al abrirla: lo que el tutor vio y lo que recomendó, más de qué habla (la tarea del plan o la unidad). */
   function deRecomendacion(recomendacionId: string, chatId: string): ContextoConversacion & { areaId: string | null } {
     const { recomendacion: r, sobre } = deps.recomendaciones.aceptar(recomendacionId, chatId);
-    const visto = [`What the tutor saw: ${r.motivo.visto}`, `What the tutor recommended: ${r.motivo.recomendado}`];
+    const pasos = r.motivo.pasos ?? [];
+    const visto = [
+      `What the tutor saw: ${r.motivo.visto}`, `What the tutor recommended: ${r.motivo.recomendado}`,
+      ...(pasos.length > 0 ? ['Steps the tutor proposed:', ...pasos.map((p, i) => `${i + 1}. ${p}`)] : []),
+    ];
+    // Lo que la conversación muestra del contexto: lo visto, lo recomendado y, si los hay, los pasos numerados.
+    const lineas = [r.motivo.visto, r.motivo.recomendado, ...pasos.map((p, i) => `${i + 1}. ${p}`)];
     if (sobre.tipo === 'unidad') {
       const u = deps.lecturas.unidad(sobre.unidad.id, null);
       const intentos = u.intentos.slice(0, ATTEMPTS).map(i => `${i.fecha.slice(0, 10)} ${i.tarea}, ${INTENTO_ES[i.estado] ?? i.estado}${i.fidelidad === null ? '' : `, fidelidad ${i.fidelidad}/3`}`);
@@ -167,7 +173,7 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
       ].join('\n');
       return {
         content, areaId: sobre.unidad.areaId,
-        details: { tipo: 'recomendacion', titulo: `Cambiar de enfoque en «${u.titulo}»`, lineas: [r.motivo.visto, r.motivo.recomendado], unidadId: u.id },
+        details: { tipo: 'recomendacion', titulo: `Cambiar de enfoque en «${u.titulo}»`, lineas, unidadId: u.id },
       };
     }
     if (sobre.tipo === 'hito') {
@@ -187,7 +193,7 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
       ].join('\n');
       return {
         content, areaId: plan.areaId,
-        details: { tipo: 'recomendacion', titulo: `Preparar «${hito.titulo}»`, lineas: [r.motivo.visto, r.motivo.recomendado], unidadId: null },
+        details: { tipo: 'recomendacion', titulo: `Preparar «${hito.titulo}»`, lineas, unidadId: null },
       };
     }
     const { plan, tarea } = sobre;
@@ -198,11 +204,13 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
       'Pending elements of the plan, in order:',
       ...plan.elementos.filter(e => !e.hecho).slice(0, PLAN_ITEMS).map(e => `- ${e.tipo}: ${e.titulo}`),
       '',
-      'He wants to talk through how to tackle this task, not to be told what to study next. Ask him first what he thinks the task asks for; then help him break it into parts and agree how he will know it is done.',
+      pasos.length > 0
+        ? 'He wants to talk through how to tackle this task, not to be told what to study next. Take the steps the tutor proposed as the starting point: ask him first what he thinks of them and what the task asks for, then adjust them with him and agree how he will know it is done.'
+        : 'He wants to talk through how to tackle this task, not to be told what to study next. Ask him first what he thinks the task asks for; then help him break it into parts and agree how he will know it is done.',
     ].join('\n');
     return {
       content, areaId: plan.areaId,
-      details: { tipo: 'recomendacion', titulo: `Planificar «${tarea.titulo}»`, lineas: [r.motivo.visto, r.motivo.recomendado], unidadId: null },
+      details: { tipo: 'recomendacion', titulo: `Planificar «${tarea.titulo}»`, lineas, unidadId: null },
     };
   }
 

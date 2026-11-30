@@ -36,8 +36,13 @@ export const sugerenciaDeUnaRecomendacion = (unidad: { id: string; sugerencia?: 
 
 export const ANCLA_DEL_TIPO: Record<TipoRecomendacion, AnclaRecomendacion['tipo']> = { 'planificar-tarea': 'plan', 'cambiar-enfoque': 'unidad', 'preparar-hito': 'plan' };
 
-/** Lo que el tutor dice, en dos frases: lo visto (la evidencia) y lo recomendado (cómo abordarlo, nunca qué toca). */
-export interface MotivoRecomendacion { visto: string; recomendado: string }
+/** Cuántos pasos y cuánto puede medir cada uno: un bocadillo escaneable, lista numerada corta. */
+export const PASOS_MAXIMOS = 4;
+export const LIMITE_DE_PASO = 90;
+
+/** Lo que el tutor dice, en dos frases: lo visto (la evidencia) y lo recomendado (cómo abordarlo, nunca qué toca).
+ * «Planificar una tarea», cuando el modelo económico los redactó, añade tres o cuatro `pasos` (método, no elementos del plan): `recomendado` es entonces la frase que los introduce. */
+export interface MotivoRecomendacion { visto: string; recomendado: string; pasos?: string[] }
 
 export interface RecomendacionTutor {
   id: string;
@@ -90,7 +95,10 @@ export function parseRecomendacion(value: unknown): RecomendacionTutor {
   if (!Number.isSafeInteger(r.revision) || (r.revision as number) < 1) invalid('recomendacion.revision must be a positive integer');
   const ancla = fields(r.ancla, ['tipo', 'id'], 'recomendacion.ancla');
   const tipoDeAncla = member(ancla.tipo, TIPOS_DE_ANCLA, 'recomendacion.ancla.tipo');
-  const motivo = fields(r.motivo, ['visto', 'recomendado'], 'recomendacion.motivo');
+  // Los registros anteriores a `pasos` no lo traen: la segunda frase era de plantilla.
+  const motivo = fields(r.motivo, ['visto', 'recomendado', 'pasos'], 'recomendacion.motivo');
+  const pasos = motivo.pasos === undefined ? [] : Array.isArray(motivo.pasos) ? motivo.pasos.map((p, i) => text(p, LIMITE_DE_PASO, `recomendacion.motivo.pasos[${i}]`, { required: true })) : invalid('recomendacion.motivo.pasos must be an array');
+  if (pasos.length > PASOS_MAXIMOS) invalid(`recomendacion.motivo.pasos has at most ${PASOS_MAXIMOS} steps`);
   const recomendacion: RecomendacionTutor = {
     id: id(r.id, 'recomendacion.id'), revision: r.revision as number,
     tipo: member(r.tipo, TIPOS_RECOMENDACION, 'recomendacion.tipo'),
@@ -101,6 +109,7 @@ export function parseRecomendacion(value: unknown): RecomendacionTutor {
     motivo: {
       visto: text(motivo.visto, 1000, 'recomendacion.motivo.visto', { required: true }),
       recomendado: text(motivo.recomendado, 1000, 'recomendacion.motivo.recomendado', { required: true }),
+      ...(pasos.length > 0 ? { pasos } : {}),
     },
     estado: member(r.estado, ESTADOS_RECOMENDACION, 'recomendacion.estado'),
     creadaEn: instant(r.creadaEn, 'recomendacion.creadaEn'),

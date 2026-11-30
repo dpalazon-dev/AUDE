@@ -35,6 +35,8 @@ export interface RecomendacionDelTutorVistaProps {
 	titulo: string;
 	visto: string;
 	recomendado: string;
+	/** Los pasos de «Planificar una tarea»: lista numerada corta (como mucho `PASOS_VISIBLES`) tras lo recomendado. */
+	pasos?: string[];
 	/** Las líneas legibles de la Propuesta que trae (el cambio de plan, las de «Por decidir», o la capacidad y el criterio de la unidad); sin ellas no hay «Aplicar». */
 	propuesta?: string[];
 	/** Qué es la Propuesta: la capacidad y el criterio se «Aceptan» y llevan su propio encabezado, como la sugerencia de la unidad. Sin él, un cambio de plan. */
@@ -49,6 +51,15 @@ export interface RecomendacionDelTutorVistaProps {
 
 /** Cuánto «escribe» el tutor antes de cada mensaje y la pausa antes de las píldoras. */
 export const PAUSAS_DEL_TUTOR_MS = { primero: 900, segundo: 1300, acciones: 700 } as const;
+
+/** Cuántos pasos caben en el bocadillo: la lista sigue siendo escaneable. */
+export const PASOS_VISIBLES = 4;
+
+/** Los pasos, numerados. Una lista corta con `<ol>` real: el lector de pantalla anuncia cuántos son. */
+function ListaDePasos({ pasos, className }: { pasos: string[]; className: string }) {
+	if (pasos.length === 0) return null;
+	return <ol data-mensaje="pasos" className={className}>{pasos.slice(0, PASOS_VISIBLES).map((paso, i) => <li key={i}>{paso}</li>)}</ol>;
+}
 
 const ENCABEZADO_DE_LA_PROPUESTA = { plan: "Cambio propuesto en el plan", capacidad: "Capacidad y criterio propuestos" } as const;
 
@@ -144,7 +155,7 @@ export function RecomendacionDelTutorVista(p: RecomendacionDelTutorVistaProps) {
  * llega a ella con la navegación de teclado de los controles del margen (`data-recorrido`). El anuncio es uno solo y educado:
  * una región `polite` que dice «El tutor tiene una recomendación» una vez montada la tarjeta; el resto se lee al llegar a ella.
  */
-function EnElMargen({ visto, recomendado, propuesta = [], propuestaDe = "plan", ocupado = false, error, aplicar, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
+function EnElMargen({ visto, recomendado, pasos = [], propuesta = [], propuestaDe = "plan", ocupado = false, error, aplicar, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
 	const { ver } = useContextoDelTutor();
 	// El anuncio llega después de montar: una región viva solo anuncia lo que cambia.
 	const [anuncio, setAnuncio] = useState("");
@@ -160,6 +171,7 @@ function EnElMargen({ visto, recomendado, propuesta = [], propuestaDe = "plan", 
 			</div>
 			<p data-mensaje="visto" className={mensaje}>{conEvidencia(visto)}</p>
 			<p data-mensaje="recomendado" className={mensaje}>{recomendado}</p>
+			<ListaDePasos pasos={pasos} className={`${mensaje} list-decimal space-y-0.5 pl-7 text-sm`} />
 			{propuesta.length > 0 && (
 				<div data-mensaje="propuesta" className={`${mensaje} text-xs`}>
 					<p className="font-medium text-muted-foreground">{ENCABEZADO_DE_LA_PROPUESTA[propuestaDe]}</p>
@@ -178,7 +190,7 @@ function EnElMargen({ visto, recomendado, propuesta = [], propuestaDe = "plan", 
 	);
 }
 
-function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, propuesta = [], propuestaDe = "plan", ocupado = false, error, aplicar, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
+function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, pasos = [], propuesta = [], propuestaDe = "plan", ocupado = false, error, aplicar, hablar, masTarde, descartar }: RecomendacionDelTutorVistaProps) {
 	const { enLinea, ver, reabierta = false } = useContextoDelTutor();
 	const evidencia = selectorDeEvidencia(ancla, enLinea);
 	// Fuera de la página del ancla no hay fila que no tapar.
@@ -279,7 +291,7 @@ function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, pro
 		>
 			{/* La penumbra es `fixed`: personaje y bocadillo son `relative` y van después, para pintarse por encima y no oscurecerse. */}
 			{/* El texto completo, una sola vez, para el lector de pantalla (descripción del diálogo). */}
-			<p id={idDescripcion} className="sr-only">El tutor: {visto} {recomendado}{propuesta.length > 0 && ` ${ENCABEZADO_DE_LA_PROPUESTA[propuestaDe]}: ${propuesta.join(". ")}.`}</p>
+			<p id={idDescripcion} className="sr-only">El tutor: {visto} {recomendado}{pasos.slice(0, PASOS_VISIBLES).map((texto, i) => ` ${i + 1}. ${texto.replace(/\.?$/, ".")}`).join("")}{propuesta.length > 0 && ` ${ENCABEZADO_DE_LA_PROPUESTA[propuestaDe]}: ${propuesta.join(". ")}.`}</p>
 			<svg aria-hidden="true" data-penumbra className="pointer-events-none fixed inset-0 size-full motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-500">
 				<defs>
 					<mask id={idMascara}>
@@ -305,6 +317,7 @@ function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, pro
 				)}
 				{paso >= 1 && <p data-mensaje="visto" className={`${BURBUJA} ${ENTRADA}`}>{conEvidencia(visto)}</p>}
 				{paso >= 2 && <p data-mensaje="recomendado" className={`${BURBUJA} ${ENTRADA}`}>{recomendado}</p>}
+				{paso >= 2 && <ListaDePasos pasos={pasos} className={`${BURBUJA} list-decimal space-y-0.5 pl-8 text-sm ${ENTRADA}`} />}
 				{paso >= 2 && propuesta.length > 0 && (
 					<div data-mensaje="propuesta" className={`${BURBUJA} text-sm ${ENTRADA}`}>
 						<p className="text-xs font-medium text-muted-foreground">{ENCABEZADO_DE_LA_PROPUESTA[propuestaDe]}</p>

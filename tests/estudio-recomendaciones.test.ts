@@ -59,6 +59,15 @@ async function fixture(t: TestContext) {
     return call<Recomendacion | null>('recomendacion');
   };
   const avanzar = (ms: number) => t.mock.timers.tick(ms);
+  /** Avanza el reloj y deja que termine lo asíncrono de cada evaluación (averiguar si hay modelo económico) y su agrupado de 250 ms, para lo que ocurre sin que nadie lea. */
+  const avanzarYAsentar = async (ms: number) => {
+    t.mock.timers.tick(ms);
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 8; j++) await new Promise(resolve => setImmediate(resolve));
+      t.mock.timers.tick(300);
+    }
+    for (let j = 0; j < 8; j++) await new Promise(resolve => setImmediate(resolve));
+  };
   /** Lo que hace el núcleo al abrir «Hablarlo»: crea la conversación con su mensaje de contexto y pide el contexto. */
   const hablarlo = async (chatId: string, recomendacionId: string) => {
     const contexto = await call<Contexto>('contexto-conversacion', { chatId, tipo: 'recomendacion', recomendacionId });
@@ -67,7 +76,7 @@ async function fixture(t: TestContext) {
   };
   const registro = () => store.listRecomendaciones();
   const ocupar = (id: string, ocupado: boolean) => { if (ocupado) ocupados.add(id); else ocupados.delete(id); };
-  return { ajustes, ocupar, call, store, vigente, avanzar, hablarlo, registro, avisos, chats, estudio, usosDelModelo: () => modelo };
+  return { ajustes, ocupar, call, store, vigente, avanzar, avanzarYAsentar, hablarlo, registro, avisos, chats, estudio, usosDelModelo: () => modelo };
 }
 type F = Awaited<ReturnType<typeof fixture>>;
 
@@ -321,7 +330,7 @@ test('se evalúa por eventos y agrupadas: varias escrituras seguidas, una sola e
   await f.call('editar-plan', { id: p.id, expectedRevision: p.revision, goal: 'Plan con otro nombre' });
   assert.equal(f.registro().length, 0, 'aún no se ha evaluado: las escrituras seguidas esperan');
   const antes = f.avisos.length;
-  f.avanzar(1000);
+  await f.avanzarYAsentar(1000);
   assert.equal(f.registro().length, 1, 'tras la espera se evalúa sin que nadie lea');
   assert.equal(f.avisos.length, antes + 1, 'y avisa una sola vez de que nació');
   assert.match(f.registro()[0]!.motivo.visto, /«Plan con otro nombre»/, 'con el estado de después de todas las escrituras');
@@ -361,8 +370,7 @@ test('como mucho tres nuevas por día local: la cuarta espera al día siguiente 
   assert.equal(await f.vigente(), null, 'la cuarta, el mismo día, calla');
   assert.equal(f.registro().length, 3);
   // El cambio de día local (en Madrid son las 10:00 del 30; la medianoche, en 14 h) es el único evento: la cuarta aparece sin que nadie la pida.
-  f.avanzar(14 * HORA);
-  f.avanzar(300); // el reloj simulado ejecuta el aviso al final del salto: el agrupado de 250 ms pide un paso más
+  await f.avanzarYAsentar(14 * HORA);
   assert.equal(f.registro().length, 4);
   assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
 });
@@ -379,8 +387,7 @@ test('al menos una hora entre el cierre de una y la vigencia de la siguiente, si
   assert.equal(await f.vigente(), null, 'a falta de dos segundos sigue callada');
   assert.equal(f.registro().length, 1);
   const antes = f.avisos.length;
-  f.avanzar(3000);
-  f.avanzar(300);
+  await f.avanzarYAsentar(3000);
   assert.equal(f.registro().length, 2, 'al cumplirse la hora aparece por sí sola');
   assert.ok(f.avisos.length > antes);
   assert.equal(f.registro().filter(r => r.estado === 'vigente').length, 1);
