@@ -85,7 +85,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 		setResultado(null);
 		setVerificada(false);
 	};
-	const informar = (p: Promise<unknown>, alTerminar: (v: unknown) => { texto: string; estado?: string; cuadernoId?: string }) => {
+	const informar = (p: Promise<unknown>, alTerminar: (v: unknown) => { texto: string; estado?: string; cuadernoId?: string } | null) => {
 		p.then(v => setResultado(alTerminar(v))).catch(e => setResultado({ texto: e instanceof Error ? e.message : String(e), estado: "error" }));
 	};
 
@@ -94,8 +94,9 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 		informar(acciones.anotar(vista.page, cita, simbolo), v => {
 			const nb = v as { id: string; title: string; blockId: string };
 			// La nota recién creada pasa a ser la activa: el panel la muestra y ya no ofrece anotar otra vez la misma cita.
+			// Sin aviso: la nota ya aparece en el panel con «Abrir en el cuaderno».
 			setNotaActiva({ notebookId: nb.id, blockId: nb.blockId });
-			return { texto: `Añadido a «${nb.title}»${unidad ? ", en la unidad" : ""}. Escribe allí qué significa para ti.`, cuadernoId: nb.id };
+			return null;
 		});
 	};
 	// Pulsar un pasaje resaltado lo selecciona como nota; arrastrar sobre él para seleccionar texto no.
