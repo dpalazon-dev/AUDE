@@ -13,3 +13,8 @@ Object.assign(globalThis, {
 	cancelAnimationFrame: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
 	getComputedStyle: () => ({ animationName: "none", display: "block" }),
 });
+
+// linkedom no implementa el reproductor de <video>; se le presta lo mínimo que tiene en el navegador (sin efecto).
+const protoVideo = Object.getPrototypeOf(document.createElement("video")) as { pause?: () => void; load?: () => void };
+protoVideo.pause ??= () => {};
+protoVideo.load ??= () => {};
