@@ -367,6 +367,8 @@ export interface ShowImageDetails {
 	snapshotId: string;
 	width: number;
 	height: number;
+	/** A2UI (ADR 0008): the `Imagen` surface (reference only). Absent on records saved before it. */
+	a2ui?: import("../a2ui/protocolo.ts").A2uiCreateSurface;
 }
 
 // ─── Artifact renderer registry (client extension point) ────────────────────

@@ -1,6 +1,6 @@
 import { chainsForSelection, formatChainLine } from "@/src/core";
 import { newGraphContextMessage, newStudyContextMessage, type GraphContextPick, type StudyContextDetails } from "@/src/core";
-import { compactionInFlight, createChat, getPluginHost, isPluginHostError, isTurnRunning, listChats, readSettingsRecord, stores, titleFromPrompt } from "@/src/server";
+import { compactionInFlight, createChat, estudio, isTurnRunning, listChats, readSettingsRecord, stores, titleFromPrompt } from "@/src/server";
 import type { ChatListItem } from "@/src/core";
 
 /** The session picker's list: record-derived summaries (phase, pending
@@ -22,7 +22,7 @@ export async function GET() {
 export async function POST(req: Request) {
 	const body = (await req.json().catch(() => ({}))) as { title?: unknown; kind?: unknown; graphContext?: unknown; studyContext?: unknown };
 	// HarnessAcademico (ADR 0003): a study context — a unit, a passage or an
-	// attempt, by id — is resolved by the Estudio plugin, which composes the
+	// attempt, by id — is resolved by Estudio, which composes the
 	// context message and records the conversation in its space and unit.
 	const studyContext = body.studyContext;
 	if (studyContext !== undefined && (typeof studyContext !== "object" || studyContext === null || Array.isArray(studyContext))) {
@@ -77,13 +77,11 @@ export async function POST(req: Request) {
 	if (studyContext) {
 		let resolved: { content: string; details: StudyContextDetails };
 		try {
-			const host = await getPluginHost();
-			resolved = (await host.call("estudio", "contexto-conversacion", { ...studyContext, chatId: chat.id })) as typeof resolved;
+			resolved = (await estudio().operaciones["contexto-conversacion"]!({ ...studyContext, chatId: chat.id })) as typeof resolved;
 		} catch (error) {
 			// No conversation without its context: the one just created goes.
 			stores.chatStore.deleteChat(chat.id);
-			const status = isPluginHostError(error) ? error.status : 400;
-			return Response.json({ error: error instanceof Error || isPluginHostError(error) ? error.message : "Study context refused" }, { status });
+			return Response.json({ error: error instanceof Error ? error.message : "Study context refused" }, { status: 400 });
 		}
 		stores.chatStore.saveMessages(chat.id, [newStudyContextMessage(resolved.content, resolved.details)]);
 	}

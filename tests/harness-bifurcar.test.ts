@@ -21,7 +21,7 @@ describe("bifurcar — corte del historial", () => {
 		assert.equal(corte?.hastaElFinal, true);
 	});
 	it("un envío de práctica abre turno como un mensaje del estudiante", () => {
-		const practica = [m("a1", "assistant"), m("p1", "custom", { customType: "plugin-problem-submission" }), m("a2", "assistant")];
+		const practica = [m("a1", "assistant"), m("p1", "custom", { customType: "practice-thinking" }), m("a2", "assistant")];
 		assert.deepEqual(corteParaBifurcar(practica, "a1")?.mensajes.map(x => x.id), ["a1"]);
 	});
 	it("rechaza ids desconocidos y mensajes que no son del tutor", () => {

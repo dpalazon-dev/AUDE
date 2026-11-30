@@ -1,5 +1,5 @@
 /**
- * El menú de cada conversación de la barra lateral (ticket 12), montado de
+ * El menú de cada conversación de su página (`/conversaciones`, ticket 12; antes en la barra lateral), montado de
  * verdad: el menú de Radix solo existe abierto y en un portal, así que el
  * render estático no lo ve. Clic derecho abre el menú, «Renombrar» y F2
  * abren la fila de renombrado del núcleo, y «Exportar» y «Borrar…» llaman a
@@ -20,8 +20,7 @@ import { installModalDom } from "./modal-dom.ts";
 const bootstrap = parseHTML("<html><body></body></html>");
 const bootstrapGlobals = new Map(["window", "document"].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 Object.assign(globalThis, { window: bootstrap.window, document: bootstrap.document });
-const { SidebarProvider } = await import("../components/ui/sidebar.tsx");
-const { BarraLateralEstudio } = await import("../components/estudio/barra-lateral.tsx");
+const { ConversacionesEstudio } = await import("../components/estudio/conversaciones-pagina.tsx");
 for (const [key, descriptor] of bootstrapGlobals) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); }
 
 let root: Root | null = null;
@@ -39,7 +38,10 @@ function montar() {
 	Object.assign(globalThis, globals);
 	const restoreModal = installModalDom(dom);
 	const getSelection = () => ({ anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0 });
-	Object.assign(dom.window, { getSelection, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
+	// El almacenamiento de linkedom no existe: uno mínimo, para ver qué recuerda la lista.
+	const almacen = new Map<string, string>();
+	const localStorage = { getItem: (k: string) => almacen.get(k) ?? null, setItem: (k: string, v: string) => { almacen.set(k, v); } };
+	Object.assign(dom.window, { getSelection, localStorage, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) });
 	// La fila de renombrado selecciona el título al entrar; linkedom no tiene `select`.
 	Object.assign(dom.window.HTMLInputElement.prototype, { select() {} });
 	// Sin atributo, el tipo de un campo es «text», como en el navegador; React solo vigila los cambios de los de texto.
@@ -49,20 +51,19 @@ function montar() {
 	const llamadas: string[] = [];
 	const nada = () => {};
 	const acciones = {
-		elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, archivarEspacio: nada, recuperarEspacio: nada, traerSinEspacio: nada, crearPlan: nada, abrirAjustes: nada, navegar: nada, abrirPaleta: nada,
+		navegar: nada,
 		renombrarConversacion: (id: string, titulo: string) => { llamadas.push(`renombrar ${id} ${titulo}`); },
 		exportarConversacion: (id: string) => { llamadas.push(`exportar ${id}`); },
 		resumirConversacion: (id: string) => { llamadas.push(`resumir ${id}`); },
 		borrarConversacion: (c: { id: string }) => { llamadas.push(`borrar ${c.id}`); },
-		alternarSeccion: (seccion: string) => { llamadas.push(`alternar ${seccion}`); },
-		abrirPorDecidir: () => { llamadas.push("por decidir"); }, cambiarFiltros: nada,
+		cambiarFiltros: nada,
 	};
 	root = createRoot(dom.document.querySelector("#root")!);
 	restore = () => {
 		restoreModal();
 		for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); }
 	};
-	return { dom, llamadas, acciones };
+	return { dom, llamadas, acciones, almacen };
 }
 
 afterEach(async () => {
@@ -72,24 +73,21 @@ afterEach(async () => {
 	restore = null;
 });
 
-async function pintar(filtros?: { agrupar: "fecha" | "unidad"; actividad: "toda"; fecha: "siempre" }) {
+const LIBRES = [
+	{ id: "c1", title: "Qué es un grafo", updatedAt: "2026-11-12T10:00:00", origen: "libre" as const, unidad: null, plan: null },
+	{ id: "c2", title: "Caminos mínimos", updatedAt: "2026-11-12T09:00:00", origen: "libre" as const, unidad: null, plan: null },
+];
+
+async function pintar(conversaciones: React.ComponentProps<typeof ConversacionesEstudio>["conversaciones"] = LIBRES) {
 	const f = montar();
 	await act(async () => {
 		root!.render(
-			<SidebarProvider open onOpenChange={() => {}}>
-				<BarraLateralEstudio
-					espacios={{ areas: [], activeAreaId: null }}
-					conversaciones={[
-						{ id: "c1", title: "Qué es un grafo", updatedAt: "2026-11-12T10:00:00", origen: "libre", unidad: null, plan: null },
-						{ id: "c2", title: "Caminos mínimos", updatedAt: "2026-11-12T09:00:00", origen: "libre", unidad: null, plan: null },
-					]}
-					planes={{ planes: [], sinPlan: [] }}
-					ruta="/"
-					ahora={new Date("2026-11-12T18:00:00")}
-					acciones={f.acciones}
-					filtros={filtros}
-				/>
-			</SidebarProvider>,
+			<ConversacionesEstudio
+				conversaciones={conversaciones}
+				planes={{ planes: [], sinPlan: [] }}
+				ahora={new Date("2026-11-12T18:00:00")}
+				acciones={f.acciones}
+			/>,
 		);
 	});
 	const filas = [...f.dom.document.querySelectorAll<HTMLElement>('[data-testid="conversacion"]')];
@@ -112,14 +110,6 @@ it("clic derecho abre el menú de esa conversación con Renombrar, Exportar, Res
 	assert.equal(p.menu(), null, "cerrado hasta que se pide");
 	await p.abrirConClicDerecho(p.filas[1]!);
 	assert.deepEqual(p.opciones().map(o => o.textContent), ["RenombrarF2", "Exportar como Markdown", "Resumir ahora", "Borrar…"]);
-});
-
-it("pulsar la cabecera de una sección la pliega o despliega (ticket 01 de la segunda ronda)", async () => {
-	const p = await pintar();
-	for (const seccion of ["conversaciones", "plan", "materiales"]) {
-		await act(async () => { p.dom.document.querySelector<HTMLElement>(`[data-seccion="${seccion}"]`)!.click(); });
-	}
-	assert.deepEqual(p.llamadas, ["alternar conversaciones", "alternar plan", "alternar materiales"]);
 });
 
 it("«Exportar como Markdown» exporta esa conversación y cierra el menú", async () => {
@@ -188,15 +178,42 @@ it("con la fila enfocada, la tecla de menú y Mayús+F10 abren su menú", async 
 	assert.deepEqual(p.llamadas, ["borrar c2"]);
 });
 
-it("agrupadas por plan (ticket 03 de la segunda ronda), el menú, Exportar, Borrar y F2 siguen en cada fila", async () => {
-	const p = await pintar({ agrupar: "unidad", actividad: "toda", fecha: "siempre" });
-	// El montaje tiene «Todos» activo: agrupar por unidad es aquí por plan, y estas conversaciones no tienen.
-	assert.match(p.dom.document.body.innerHTML, /Sin plan/);
+const ARBOL = [
+	{ id: "s1", title: "Recorridos", updatedAt: "2026-11-11T10:00:00", origen: "unidad" as const, unidad: { id: "u1", titulo: "Recorridos" }, plan: { id: "p1", objetivo: "Dominar grafos" } },
+	{ id: "s2", title: "Dijkstra paso a paso", updatedAt: "2026-11-10T10:00:00", origen: "unidad" as const, unidad: { id: "u1", titulo: "Recorridos" }, plan: { id: "p1", objetivo: "Dominar grafos" } },
+	...LIBRES,
+];
+
+it("anidadas por plan y unidad (ticket 03 de la segunda ronda), el menú, Exportar, Borrar y F2 siguen en cada fila", async () => {
+	const p = await pintar(ARBOL);
+	assert.match(p.dom.document.body.innerHTML, /Otras conversaciones/);
+	// Orden de las filas: las dos del plan (la más reciente primero) y luego las libres.
+	assert.deepEqual(p.filas.map(f => f.getAttribute("data-conversacion")), ["s1", "s2", "c1", "c2"]);
 	await p.abrirConClicDerecho(p.filas[1]!);
 	await act(async () => { p.opciones()[1]!.click(); });
 	await p.abrirConClicDerecho(p.filas[0]!);
 	await act(async () => { p.opciones()[3]!.click(); });
-	await p.tecla(p.filas[1]!, "F2");
-	assert.equal(p.dom.document.querySelector<HTMLInputElement>('[data-testid="session-rename-input"]')?.value, "Caminos mínimos");
-	assert.deepEqual(p.llamadas, ["exportar c2", "borrar c1"]);
+	// F2 sobre una sesión que es de una unidad renombra su título, aunque la fila enseñe la fecha.
+	await p.tecla(p.filas[0]!, "F2");
+	assert.equal(p.dom.document.querySelector<HTMLInputElement>('[data-testid="session-rename-input"]')?.value, "Recorridos");
+	assert.deepEqual(p.llamadas, ["exportar s2", "borrar s1"]);
+});
+
+it("pulsar un grupo lo pliega y lo recuerda; volver a pulsarlo lo despliega", async () => {
+	const p = await pintar(ARBOL);
+	const documento = p.dom.document;
+	const cabecera = (clave: string) => documento.querySelector<HTMLElement>(`[data-pliegue="${clave}"] > button`)!;
+	const contenido = (clave: string) => documento.getElementById(cabecera(clave).getAttribute("aria-controls")!)!;
+	assert.equal(cabecera("u:p1/u1").getAttribute("aria-expanded"), "true");
+	assert.equal(contenido("u:p1/u1").hasAttribute("hidden"), false);
+
+	await act(async () => { cabecera("u:p1/u1").click(); });
+	assert.equal(cabecera("u:p1/u1").getAttribute("aria-expanded"), "false");
+	assert.equal(contenido("u:p1/u1").hasAttribute("hidden"), true);
+	assert.equal(cabecera("p:p1").getAttribute("aria-expanded"), "true", "el plan sigue desplegado");
+	assert.deepEqual(JSON.parse(p.almacen.get("estudio:conversaciones:plegados")!), ["u:p1/u1"]);
+
+	await act(async () => { cabecera("u:p1/u1").click(); });
+	assert.equal(cabecera("u:p1/u1").getAttribute("aria-expanded"), "true");
+	assert.deepEqual(JSON.parse(p.almacen.get("estudio:conversaciones:plegados")!), []);
 });

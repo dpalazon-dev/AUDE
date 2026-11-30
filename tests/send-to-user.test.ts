@@ -178,6 +178,25 @@ describe("send_to_user transcript projection", () => {
 		assert.deepEqual(projectView(JSON.parse(JSON.stringify(messages))), view, "reload is identical, without consulting a provider gate");
 	});
 
+	it("a later step that restates delivered prose folds into reasoning; the next turn starts clean", () => {
+		const user = (id: string, text: string): LhMessage => ({ id, role: "user", content: text, timestamp: 1 } as LhMessage);
+		const messages = [
+			user("u1", "Página 123"),
+			assistant([outputCall("La página 123 trata de benchmarks.")], "a1"), ack(),
+			assistant([fauxText("La página 123 trata de cómo medir el rendimiento.")], "a2"),
+			user("u2", "¿Y la 124?"),
+			assistant([fauxText("La página 124 tiene la tabla de métricas.")], "a3"),
+		];
+		const before = structuredClone(messages);
+		const view = projectView(messages);
+		assert.deepEqual(prose(view), ["La página 123 trata de benchmarks.", "La página 124 tiene la tabla de métricas."]);
+		const folded = view[1]!.parts.filter((p) => p.type === "reasoning");
+		assert.deepEqual(folded.map((p) => p.text), ["La página 123 trata de cómo medir el rendimiento."]);
+		assert.deepEqual(messages, before, "the record keeps the restated text");
+		const failed = projectView([user("u1", "x"), assistant([outputCall("Sent?")], "a1"), ack("send-1", true), assistant([fauxText("The real answer.")], "a2")]);
+		assert.deepEqual(prose(failed), ["The real answer."], "a failed delivery does not hide what follows");
+	});
+
 	it("streams available arguments as replacing prose, never as a live tool card", () => {
 		const live = { inFlight: true, streamingIds: new Set(["a1"]), executions: new Map() };
 		for (const text of ["A", "A growing", "A growing explanation."]) {

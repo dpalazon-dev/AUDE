@@ -18,8 +18,8 @@ const CLAVES = {
 };
 const TIPO = { datos: "carpeta", conocimiento: "carpeta", almacen: "carpeta", uv: "archivo", nombre: "texto" };
 /** Sin `uv` la app arranca: solo incorporar PDF y validar la base lo necesitan
- * (con KBOL), y el plugin explica qué falta al usarlos. Si se indica, debe existir.
- * Sin `nombre`, el plugin usa el usuario de Windows (plugins/estudio/src/identidad.ts). */
+ * (con KBOL), y Estudio explica qué falta al usarlos. Si se indica, debe existir.
+ * Sin `nombre`, Estudio usa el usuario de Windows (src/estudio/identidad.ts). */
 const OPCIONALES = new Set(["uv", "nombre"]);
 
 function leerArchivo(archivo) {

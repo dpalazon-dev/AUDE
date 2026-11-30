@@ -17,13 +17,13 @@ import { TINTA_MARGEN } from "./margen-cuaderno";
 
 export interface ModoProactivoProps {
 	modo: ModoCuaderno;
-	/** Lo que cuenta el plugin del gasto de hoy; null mientras se lee. */
+	/** Lo que cuenta Estudio del gasto de hoy; null mientras se lee. */
 	estado: EstadoProactivo | null;
 	/** Por qué el cuaderno dejó de comentar solo, si dejó. */
 	aviso?: AvisoModo;
 	/** El tutor está leyendo un párrafo ahora mismo. */
 	leyendo?: boolean;
-	/** Lo que el plugin respondió al intentar cambiar el modo, si no pudo. */
+	/** Lo que Estudio respondió al intentar cambiar el modo, si no pudo. */
 	error?: string | null;
 	cambiarModo(modo: ModoCuaderno): void;
 	fijarTope(tope: number): void;
@@ -38,7 +38,7 @@ export function motivoDelAviso({ modo, estado, aviso }: Pick<ModoProactivoProps,
 	if (aviso) return aviso;
 	if (modo !== "proactivo" || !estado) return null;
 	if (!estado.modeloEconomico) return "sin-modelo";
-	// Bajar el tope por debajo de lo gastado: el plugin pasa el cuaderno a «Cuando se lo pido» en cuanto lo intente; la cabecera
+	// Bajar el tope por debajo de lo gastado: Estudio pasa el cuaderno a «Cuando se lo pido» en cuanto lo intente; la cabecera
 	// no espera a eso para decir lo que ya es verdad.
 	return estado.usadas >= estado.tope ? "tope" : null;
 }

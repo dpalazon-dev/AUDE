@@ -1,9 +1,6 @@
 /**
  * THE PRACTICE SURFACE — SSR render pins (the render-suite discipline:
- * pure bodies, renderToStaticMarkup, testids). The dock (the active
- * problem replaces the composer: statement above, "Your thinking"
- * field below with ONE Send (Enter sends, Shift+Enter is a newline)),
- * the transcript cards (the
+ * pure bodies, renderToStaticMarkup, testids). The transcript cards (the
  * problem's compact-expandable statement — commitment NEVER renders;
  * the conclusion's outcome + verdict + reveal; the learner's thinking
  * register cards), and the view projection (the thinking marker's
@@ -17,7 +14,6 @@ import assert from "node:assert/strict";
 import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
 import { describe, it } from "node:test";
 
-import { PracticeDock } from "../components/practice-dock.tsx";
 import { ConcludeCard, ProblemCard, ThinkingCard } from "../components/practice-cards.tsx";
 import { GraphContextCard } from "../components/graph-context-card.tsx";
 import { newGraphContextMessage } from "../src/core/native-messages.ts";
@@ -34,48 +30,6 @@ const part = (over: Partial<ArtifactPartProps["part"]>): ArtifactPartProps["part
 	state: "input-available",
 	toolCallId: "call_p1",
 	...over,
-});
-
-// ── the dock ─────────────────────────────────────────────────────────────────
-
-describe("PracticeDock", () => {
-	it("expanded: statement renders, the two lanes sit in the thinking field", () => {
-		const html = renderToStaticMarkup(
-			<PracticeDock
-				problemCallId="call_p1"
-				input={{ statement: "Show that the sum is even." }}
-				expanded={true}
-				onExpand={() => {}}
-				onSubmit={() => {}}
-			/>,
-		);
-		assert.match(html, /Show that the sum is even\./);
-		// The 'Problem' eyebrow (owner round, 2026-10-05): the quiz cards'
-		// label row, mirrored — dock and transcript card read identically.
-		assert.match(html, /Problem/);
-		// The measured column cap (the old fixed 40vh is only the fallback).
-		assert.match(html, /--dock-max-h/);
-		assert.match(html, /YOUR THINKING/);
-		assert.match(html, /data-testid="practice-send"/);
-		assert.ok(!html.includes("practice-nudge") && !html.includes("practice-commit"), "the two-lane buttons are gone");
-		// The buttons carry their lane in the disabled gate; both start
-		// disabled (empty field).
-		assert.match(html, /disabled/);
-	});
-
-	it("collapsed: the slim bar carries the statement excerpt", () => {
-		const html = renderToStaticMarkup(
-			<PracticeDock
-				problemCallId="call_p1"
-				input={{ statement: "Show that the sum is even." }}
-				expanded={false}
-				onExpand={() => {}}
-				onSubmit={() => {}}
-			/>,
-		);
-		assert.match(html, /data-testid="practice-dock-bar"/);
-		assert.match(html, /Show that the sum is even\./);
-	});
 });
 
 // ── the transcript cards ─────────────────────────────────────────────────────

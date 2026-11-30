@@ -65,7 +65,7 @@ describe("las tintas del cuaderno", () => {
 
 describe("la copia del cliente y el plugin no se separan", () => {
 	it("las tintas, el tope del propósito y «Solo escucha» son los mismos a los dos lados", async () => {
-		const plugin = await import("../plugins/estudio/src/notebooks/types.ts");
+		const plugin = await import("../src/estudio/notebooks/types.ts");
 		const cliente = await import("../components/estudio/cuadernos.ts");
 		assert.deepEqual(TINTAS.map(t => t.id), [...plugin.INKS]);
 		assert.equal(TINTA_POR_DEFECTO, plugin.DEFAULT_INK);

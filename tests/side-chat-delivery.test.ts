@@ -19,7 +19,7 @@ process.env.OPENROUTER_API_KEY = "offline-test-presence-only";
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 const { chatStore } = await import("../src/store/chats.ts");
 const { createSideChatService } = await import("../src/server/side-chat.ts");
-const { handleChatRequest } = await import("../src/server/chat-handler.ts");
+const { handleChatRequest } = await import("./entrada-interna.ts");
 const { createTeacherAgent, composeInstructions } = await import("../src/agent/teacher-agent.ts");
 const { projectedContextTokens } = await import("../src/server/compaction.ts");
 const { runningTurn } = await import("../src/server/turn-runs.ts");

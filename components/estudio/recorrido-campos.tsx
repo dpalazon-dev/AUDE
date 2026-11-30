@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useFieldCycle } from "@/components/field-cycle";
 import { useOptionalInteractionLayers } from "@/components/interaction-layers";
-import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
+import { isInteractionScopeEligible } from "@/components/interaction-scope";
 
 /** Lo que cuenta como campo: lo que se escribe o se elige, no los botones ni la subida de archivos. */
 export const SELECTOR_CAMPOS = 'input:not([type="hidden"]):not([type="file"]), textarea, select';

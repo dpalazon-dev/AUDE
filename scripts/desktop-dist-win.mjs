@@ -66,7 +66,7 @@ const nextTypes = join(root, "next-env.d.ts");
 const devTypes = readFileSync(nextTypes, "utf8");
 const prodTypes = devTypes.replaceAll('import "./.next/dev/types/', 'import "./.next/types/');
 try {
-	run("Compilar Next y plugins", node, [npm, "run", "build"]);
+	run("Compilar Next", node, [npm, "run", "build"]);
 } finally {
 	// Next rewrites this tracked development declaration with production paths.
 	if (prodTypes !== devTypes && readFileSync(nextTypes, "utf8") === prodTypes) {

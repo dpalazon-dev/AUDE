@@ -5,15 +5,16 @@
  * subida por arrastre o desde una ruta del disco y el estado de cada
  * incorporación. Desde aquí se abre el lector y, en «Estructura y vínculos»,
  * se ve lo extraído y se vincula el documento a una unidad. Traslada al
- * armazón la vista de Biblioteca del plugin (`library-view.ts` y
+ * armazón la vista de Biblioteca de Estudio (`library-view.ts` y
  * `documents-view.ts`) con las mismas operaciones.
  *
- * `BibliotecaEstudio` es pura; `Biblioteca` la conecta con el plugin.
+ * `BibliotecaEstudio` es pura; `Biblioteca` la conecta con Estudio.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpenIcon, ChevronDownIcon, UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BandaSuperior, CabeceraPagina, MARCO_LISTA } from "./marco";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import { cn } from "@/lib/utils";
 import { llamarEstudio } from "./llamar";
@@ -90,9 +91,8 @@ export function BibliotecaEstudio({ documentos, subiendo, detalle, unidades, ocu
 		if (archivos.length && !subiendo) acciones.subir(archivos);
 	};
 	return (
-		<div className="mx-auto w-full max-w-2xl px-6 pb-24 pt-14">
-			<h1 className="font-title text-4xl tracking-tight">Biblioteca</h1>
-			<p className="mt-2 text-muted-foreground">Los documentos de este espacio: léelos, cítalos y vincúlalos a las unidades que estudias.</p>
+		<div className={MARCO_LISTA}>
+			<CabeceraPagina titulo="Biblioteca" descripcion="Los documentos de este espacio: léelos, cítalos y vincúlalos a las unidades que estudias." />
 
 			<div
 				id={ANCLA_SUBIR}
@@ -241,7 +241,7 @@ function Detalle({ detalle, unidades, ocupado, acciones }: { detalle: DetalleDoc
 				<ul className="space-y-1 text-muted-foreground">{detalle.document.revisar.map(r => <li key={r}>Revisar: {r}</li>)}</ul>
 			)}
 			<div>
-				<h3 className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Estructura</h3>
+				<h3 className="mb-1.5 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Estructura</h3>
 				{secciones.length === 0 ? <p className="text-muted-foreground">La extracción no encontró secciones con título.</p> : (
 					<ol className="max-h-64 space-y-0.5 overflow-y-auto">
 						{secciones.map(s => (
@@ -258,7 +258,7 @@ function Detalle({ detalle, unidades, ocupado, acciones }: { detalle: DetalleDoc
 				</p>
 			</div>
 			<div>
-				<h3 className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Vincular a una unidad</h3>
+				<h3 className="mb-1.5 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Vincular a una unidad</h3>
 				{unidades.length === 0 ? <p className="text-muted-foreground">No hay unidades activas en este espacio.</p> : (
 					<form
 						className="flex flex-wrap gap-2"
@@ -299,7 +299,7 @@ async function confirmarBorrado(d: DocumentoEstudio): Promise<boolean> {
 	return window.confirm(`¿Borrar «${d.title}» de la Biblioteca?${usos ? `\n\n${usos}` : ""}\n\nEl registro y el PDF subido van a la papelera de los datos de Estudio. Los hechos ya confirmados en tu base no cambian.`);
 }
 
-/** La página conectada: lee los documentos del espacio activo y se refresca con los avisos del plugin. */
+/** La página conectada: lee los documentos del espacio activo y se refresca con los avisos de Estudio. */
 export function Biblioteca() {
 	const router = useRouter();
 	const [documentos, setDocumentos] = useState<DocumentoEstudio[] | null>(null);
@@ -329,7 +329,7 @@ export function Biblioteca() {
 		}
 	}, []);
 	useEffect(() => { void leer(); }, [leer]);
-	useServerEvent("plugin-message", (m) => { if (m.pluginId === "estudio") void leer(); });
+	useServerEvent("estudio-changed", () => { void leer(); });
 	useServerResync(() => void leer());
 
 	useEffect(() => {
@@ -371,7 +371,7 @@ export function Biblioteca() {
 
 	return (
 		<div className="relative h-dvh overflow-y-auto font-prose">
-			<div className="lh-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
+			<BandaSuperior />
 			<BibliotecaEstudio
 				documentos={documentos}
 				subiendo={subiendo}

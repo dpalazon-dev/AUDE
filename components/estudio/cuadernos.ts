@@ -1,9 +1,9 @@
 /**
- * Lo que el armazón lee de las operaciones de cuadernos del plugin Estudio
- * (`plugins/estudio/src/notebooks/`) y lo que antes hacía su vista de
+ * Lo que el armazón lee de las operaciones de cuadernos del Estudio
+ * (`src/estudio/notebooks/`) y lo que antes hacía su vista de
  * cuadernos (`notebooks-view.ts`) fuera de la pantalla: la notación, las
  * rutas, crear un cuaderno y descargar una exportación. El núcleo no importa
- * el código del plugin: estos tipos copian la forma que devuelven sus
+ * el código de Estudio: estos tipos copian la forma que devuelven sus
  * operaciones.
  */
 import { llamarEstudio } from "./llamar";
@@ -108,7 +108,7 @@ export interface Cuaderno {
 	persona?: string;
 }
 
-/** Lo que el plugin cuenta del gasto del modo proactivo (operación `estado-proactivo`). */
+/** Lo que Estudio cuenta del gasto del modo proactivo (operación `estado-proactivo`). */
 export interface EstadoProactivo {
 	/** Tope diario de lecturas del tutor por su cuenta, entre todos los cuadernos. */
 	tope: number;
@@ -129,9 +129,14 @@ export interface LecturaProactiva {
 
 export const RUTA_CUADERNOS = "/cuadernos";
 
-/** El editor de un cuaderno; recién creado, enfoca el título para nombrarlo. */
-export function rutaCuaderno(id: string, opciones: { nuevo?: boolean } = {}): string {
-	return `${RUTA_CUADERNOS}/${encodeURIComponent(id)}${opciones.nuevo ? "?nuevo=1" : ""}`;
+/** Lo que `?insertar=` deja listo al abrir el editor: una nota o una pregunta de recuperación nueva al final. */
+export type InsertarAlAbrir = "nota" | "pregunta";
+export const esInsertarAlAbrir = (v: unknown): v is InsertarAlAbrir => v === "nota" || v === "pregunta";
+
+/** El editor de un cuaderno; recién creado, enfoca el título para nombrarlo; con `insertar`, deja un bloque nuevo al final; con `truncado`, avisa de que de las preguntas generadas solo se leyeron tantos caracteres del documento. */
+export function rutaCuaderno(id: string, opciones: { nuevo?: boolean; insertar?: InsertarAlAbrir; truncado?: number } = {}): string {
+	const query = opciones.nuevo ? "?nuevo=1" : opciones.insertar ? `?insertar=${opciones.insertar}` : opciones.truncado ? `?truncado=${opciones.truncado}` : "";
+	return `${RUTA_CUADERNOS}/${encodeURIComponent(id)}${query}`;
 }
 
 export const TITULO_NUEVO = "Cuaderno sin título";

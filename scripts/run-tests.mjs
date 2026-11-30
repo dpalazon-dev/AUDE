@@ -9,7 +9,7 @@
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tsx = join(root, "node_modules", "tsx", "dist", "cli.mjs");
@@ -19,9 +19,23 @@ const files = readdirSync(join(root, "tests"))
 	.sort()
 	.map((name) => `tests/${name}`);
 
+// Guarda contra el cuelgue del PC: un assert.equal entre nodos DOM/React que falla hace que node:assert recorra todo el grafo
+// al armar el mensaje. `assert-seguro.mjs` lo evita; se precarga con --import en cada proceso de test.
+const guarda = join(root, "tests", "helpers", "assert-seguro.mjs");
+const guardaUrl = pathToFileURL(guarda).href;
+
 const extra = process.argv.slice(2);
 const selected = extra.filter((arg) => !arg.startsWith("-"));
 const flags = extra.filter((arg) => arg.startsWith("-"));
+
+// Memoria y concurrencia acotadas por defecto (un PC colgado ya costó cuatro reinicios); el usuario manda si pasa las suyas.
+const nodeOptions = process.env.NODE_OPTIONS ?? "";
+const opciones = [
+	nodeOptions,
+	/--max-old-space-size/.test(nodeOptions) ? "" : "--max-old-space-size=1536",
+	`--import=${guardaUrl}`,
+].filter(Boolean).join(" ");
+if (!flags.some((f) => f.startsWith("--test-concurrency"))) flags.push("--test-concurrency=2");
 
 // Con archivos explícitos se ejecutan solo esos; sin ellos, toda la suite.
 const targets = selected.length > 0 ? selected : files;
@@ -50,7 +64,7 @@ for (const batch of batches) {
 		{
 			cwd: root,
 			stdio: "inherit",
-			env: { ...process.env, NODE_ENV: "test" },
+			env: { ...process.env, NODE_ENV: "test", NODE_OPTIONS: opciones },
 		},
 	);
 	if (result.status !== 0) status = result.status ?? 1;

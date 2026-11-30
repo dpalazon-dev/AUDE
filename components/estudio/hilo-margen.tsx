@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import type { Comentario, Dibujo } from "./cuadernos";
 import type { EsperaHilo } from "./margen";
 import { firmaDe } from "./personajes";
-import { DibujoMermaid } from "./dibujo-mermaid";
+import { DibujoDelTutorEnElMargen } from "./dibujos-margen";
 import { BotonEscuchar, type AccionesVoz } from "./escuchar-cuaderno";
 
 
@@ -43,7 +43,7 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 	cerrar(): void;
 	reintentar(): void;
 	/** Los dibujos del tutor en este comentario (ticket 12h), cada uno bajo el mensaje que lo trajo; el mismo dibujo cuelga también del párrafo. */
-	dibujos?: { lista: readonly Dibujo[]; quitar?(comentarioId: string, dibujoId: string): void; clave: string };
+	dibujos?: { lista: readonly Dibujo[]; cuadernoId: string; clave: string };
 	/** Escuchar (ticket 12j): cada mensaje del tutor lleva su botón. */
 	voz?: AccionesVoz;
 }) {
@@ -63,18 +63,18 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 				{c.thread.map(m => (
 					<li key={m.id} data-rol={m.role} className={cn(m.role === "david" && "rounded-md bg-muted/60 px-2.5 py-1.5")}>
 						<div className="flex items-center gap-1.5">
-							<p className="font-sans text-[10px] uppercase tracking-[0.08em] text-muted-foreground">{m.role === "david" ? "Tú" : firma ?? firmaDe(c)}</p>
+							<p className="font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">{m.role === "david" ? "Tú" : firma ?? firmaDe(c)}</p>
 							{voz && m.role === "tutor" && <BotonEscuchar mensajeId={m.id} texto={m.text} firma={firma ?? firmaDe(c)} voz={voz} className="ml-auto" />}
 						</div>
 						<p className="mt-0.5 whitespace-pre-wrap">{m.text}</p>
 						{dibujos?.lista.filter(d => d.mensajeId === m.id).map(d => (
-							<DibujoMermaid key={d.id} id={`hilo-${d.id}`} codigo={d.mermaid} firma={firma ?? firmaDe(c)} clave={dibujos.clave} compacto quitar={dibujos.quitar && (() => dibujos.quitar!(c.id, d.id))} />
+							<DibujoDelTutorEnElMargen key={d.id} cuadernoId={dibujos.cuadernoId} comentarioId={c.id} dibujoId={d.id} firma={firma ?? firmaDe(c)} clave={dibujos.clave} />
 						))}
 					</li>
 				))}
 				{espera?.pendiente && (
 					<li data-rol="david" data-pendiente="" className="rounded-md bg-muted/60 px-2.5 py-1.5 opacity-70">
-						<p className="font-sans text-[10px] uppercase tracking-[0.08em] text-muted-foreground">Tú</p>
+						<p className="font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">Tú</p>
 						<p className="mt-0.5 whitespace-pre-wrap">{espera.pendiente}</p>
 					</li>
 				)}

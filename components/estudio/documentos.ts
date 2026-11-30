@@ -1,8 +1,8 @@
 /**
- * Lo que el armazón lee de las operaciones de documentos del plugin Estudio
- * (`plugins/estudio/src/documents/`) y la subida por trozos que antes hacía su
+ * Lo que el armazón lee de las operaciones de documentos del Estudio
+ * (`src/estudio/documents/`) y la subida por trozos que antes hacía su
  * vista de Biblioteca (`library-view.ts`). El núcleo no importa el código del
- * plugin: estos tipos copian la forma que devuelven sus operaciones.
+ * Estudio: estos tipos copian la forma que devuelven sus operaciones.
  */
 import { llamarEstudio } from "./llamar";
 
@@ -44,7 +44,7 @@ export interface ComprobacionCita { estado: "resuelta" | "rota" | "no_comprobabl
 export const ESTADO_DOCUMENTO: Record<EstadoDocumento, string> = { procesando: "Incorporando", listo: "Listo", error: "Error" };
 export const ESTADO_CITA: Record<ComprobacionCita["estado"], string> = { resuelta: "Cita verificada", rota: "Cita rota", no_comprobable: "No comprobable" };
 
-/** El rótulo de una sección: número y título sin repetir (`sectionLabel` del plugin). */
+/** El rótulo de una sección: número y título sin repetir (`sectionLabel` de Estudio). */
 export function rotuloSeccion(numero: string | null | undefined, titulo: string | null | undefined): string {
 	const t = (titulo ?? "").trim();
 	const n = (numero ?? "").trim();
@@ -88,7 +88,7 @@ function aBase64(bytes: Uint8Array): string {
 	return btoa(binario);
 }
 
-/** Envía un PDF por trozos (las llamadas al plugin son JSON con tope de tamaño) y lo pasa a Document Intelligence. */
+/** Envía un PDF por trozos (las llamadas a Estudio son JSON con tope de tamaño) y lo pasa a Document Intelligence. */
 export async function subirArchivo(archivo: ArchivoSubida, alAvanzar: (p: ProgresoSubida) => void): Promise<DocumentoEstudio> {
 	const { uploadId, chunkBytes } = await llamarEstudio<{ uploadId: string; chunkBytes: number }>("subir-inicio", { name: archivo.name, bytes: archivo.size });
 	try {
@@ -104,7 +104,7 @@ export async function subirArchivo(archivo: ArchivoSubida, alAvanzar: (p: Progre
 	}
 }
 
-/** Las entidades de una captura, una por línea: `dataset: SWaT` (`parseEntityLines` del plugin). */
+/** Las entidades de una captura, una por línea: `dataset: SWaT` (`parseEntityLines` de Estudio). */
 export function entidadesDe(texto: string): { nombre: string; clase_entidad?: string }[] {
 	return texto.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(linea => {
 		const m = /^(tarea|metodo|método|dataset|metrica|métrica|concepto|familia_modelo)\s*:\s*(.+)$/i.exec(linea);

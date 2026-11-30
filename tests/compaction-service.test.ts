@@ -38,7 +38,8 @@ const { activeCompactionOf, newCompactionMarker, newUserMessage, measuredContext
 const dismissRoute = await import("../app/api/chats/[id]/dismiss/route.ts");
 const artifactUiRoute = await import("../app/api/chats/[id]/artifact-ui/route.ts");
 import type { LhMessage } from "../src/core/index.ts";
-const { claimPreparingTurn } = await import("../src/server/turn-preparation.ts");
+/** Quien empieza un turno mientras la compactación espera: toma la puerta de turnos de la sesión. */
+const claimTurn = (chatId: string) => beginTurn(chatId) ? { finish: () => endTurn(chatId) } : null;
 const { beginTurn, endTurn } = await import("../src/server/turn-liveness.ts");
 
 after(() => {
@@ -192,11 +193,10 @@ describe("the compaction service", () => {
 		}
 	});
 
-	it("all compaction entrypoints refuse to start while a preparation or teacher owns the session", async () => {
-		for (const ownerKind of ["preparation", "teacher"] as const) {
-			const chatId = overThresholdChat(`compact: live ${ownerKind}`);
-			const prep = ownerKind === "preparation" ? claimPreparingTurn(chatId)! : null;
-			if (!prep) assert.equal(beginTurn(chatId), true);
+	it("all compaction entrypoints refuse to start while a teacher turn owns the session", async () => {
+		{
+			const chatId = overThresholdChat("compact: live teacher");
+			assert.equal(beginTurn(chatId), true);
 			const before = summarizeCalls;
 			const original = chatStore.getChat(chatId)!.messages;
 			try {
@@ -206,7 +206,7 @@ describe("the compaction service", () => {
 				assert.equal(summarizeCalls, before);
 				assert.deepEqual(chatStore.getChat(chatId)!.messages, original);
 				assert.equal(compactionInFlight(chatId), false);
-			} finally { if (prep) prep.finish(); else endTurn(chatId); }
+			} finally { endTurn(chatId); }
 		}
 	});
 
@@ -218,7 +218,7 @@ describe("the compaction service", () => {
 		// preflight is parked at ensureCompacted's structural await, while the
 		// accepted answer claims ownership and saves durable grading output.
 		const competingPreflight = ensureCompacted(deps, chatId);
-		const prep = claimPreparingTurn(chatId)!;
+		const prep = claimTurn(chatId)!;
 		assert.ok(prep);
 		const accepted = [...chatStore.getChat(chatId)!.messages, newUserMessage("accepted grade/teacher output")];
 		chatStore.saveMessages(chatId, accepted);
@@ -246,13 +246,13 @@ describe("the compaction service", () => {
 			return { ...await deps.summarize!(prompt, engine), summary: "" };
 		} }, chatId);
 		await started;
-		const owner: { prep: ReturnType<typeof claimPreparingTurn> } = { prep: null };
+		const owner: { prep: ReturnType<typeof claimTurn> } = { prep: null };
 		let accepted: LhMessage[] = [];
 		// The winning preflight finishes its structural wait first, claims the
 		// existing turn gate, and saves its grade before the loser resumes.
 		const winner = (async () => {
 			await awaitCompaction(chatId);
-			owner.prep = claimPreparingTurn(chatId);
+			owner.prep = claimTurn(chatId);
 			assert.ok(owner.prep);
 			accepted = [...chatStore.getChat(chatId)!.messages, newUserMessage("accepted answer grading")];
 			chatStore.saveMessages(chatId, accepted);
@@ -275,8 +275,8 @@ describe("the compaction service", () => {
 	it("ownership is rechecked after synchronous start hooks as well as awaits", async () => {
 		for (const entrypoint of ["preflight", "background"] as const) {
 			const chatId = overThresholdChat(`compact: start seam ${entrypoint}`);
-			const owner: { prep: ReturnType<typeof claimPreparingTurn> } = { prep: null };
-			const deps = { ...depsOf(chatId, 40_000), canStart: () => { owner.prep ??= claimPreparingTurn(chatId); return true; } };
+			const owner: { prep: ReturnType<typeof claimTurn> } = { prep: null };
+			const deps = { ...depsOf(chatId, 40_000), canStart: () => { owner.prep ??= claimTurn(chatId); return true; } };
 			const before = summarizeCalls;
 			try {
 				if (entrypoint === "preflight") await ensureCompacted(deps, chatId);

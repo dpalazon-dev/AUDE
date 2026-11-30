@@ -161,13 +161,13 @@ describe("⌘K en el armazón", () => {
 		const html = renderToStaticMarkup(
 			<SidebarProvider open onOpenChange={nada}>
 				<BarraLateralEstudio
-					espacios={{ areas: [], activeAreaId: null }} conversaciones={[]} planes={{ planes: [], sinPlan: [] }} ruta="/" atajoPaleta="Ctrl+K"
-					acciones={{ elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, archivarEspacio: nada, recuperarEspacio: nada, traerSinEspacio: nada, crearPlan: nada, abrirAjustes: nada, navegar: nada, abrirPaleta: nada, renombrarConversacion: nada, exportarConversacion: nada, resumirConversacion: nada, borrarConversacion: nada, alternarSeccion: nada, abrirPorDecidir: nada, cambiarFiltros: nada }}
+					espacios={{ areas: [], activeAreaId: null }} planes={{ planes: [], sinPlan: [] }} ruta="/" atajoPaleta="Ctrl+K"
+					acciones={{ elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, archivarEspacio: nada, recuperarEspacio: nada, traerSinEspacio: nada, abrirAjustes: nada, navegar: nada, abrirPaleta: nada, alternarSeccion: nada, abrirPorDecidir: nada }}
 				/>
 			</SidebarProvider>,
 		);
 		assert.match(html, /data-testid="abrir-paleta"/);
-		assert.match(html, /Buscar o hacer…/);
+		assert.match(html, />Buscar\.\.\.</);
 		assert.match(html, /<kbd[^>]*>Ctrl\+K<\/kbd>/);
 	});
 });

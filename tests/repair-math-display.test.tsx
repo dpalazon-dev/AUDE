@@ -6,10 +6,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
 import { parseHTML } from "linkedom";
-import { validateToolArguments } from "@earendil-works/pi-ai";
-import { problemInputObject } from "../src/agent/tools/practice.ts";
-import { PracticeDock } from "../components/practice-dock.tsx";
-import { QuestionDock } from "../components/question-dock.tsx";
 import { LatexGlyph } from "../components/latex-glyph.tsx";
 import { ProblemCard, ConcludeCard } from "../components/practice-cards.tsx";
 import { MessageResponse, ToolContentResponse } from "../components/ai-elements/message.tsx";
@@ -30,9 +26,6 @@ const repairedMatrix = String.raw`\begin{pmatrix}1 & 2 \\ 3 & 4\end{pmatrix}`;
 const part = (input: unknown, over: Partial<ArtifactPartProps["part"]> = {}): ArtifactPartProps["part"] => ({
 	type: "tool-problem", state: "input-available", toolCallId: "call_math", input, ...over,
 });
-const dock = (input: { statement: string }, expanded = true) => (
-	<PracticeDock problemCallId="call_math" input={input} expanded={expanded} onExpand={() => {}} onSubmit={() => {}} />
-);
 
 function math(html: string) {
 	const { document } = parseHTML(html);
@@ -79,7 +72,7 @@ describe("repairMathForDisplay — the existing composition, unchanged", () => {
 	});
 });
 
-describe("upgraded KaTeX rendering on real question and practice surfaces", () => {
+describe("upgraded KaTeX rendering on the shared prose surface", () => {
 	for (const [name, formula, glyphs] of [
 		["fraction and root", String.raw`\frac{1}{\sqrt{x}}`, ["1", "x"]],
 		["accents", String.raw`\hat{x}+\bar{y}`, ["x", "y"]],
@@ -91,8 +84,6 @@ describe("upgraded KaTeX rendering on real question and practice surfaces", () =
 			for (const raw of [`$${formula}$`, `\\(${formula}\\)`, `$$\n${formula}\n$$`, `\\[\n${formula}\n\\]`]) {
 				for (const element of [
 					<MessageResponse mode="static">{raw}</MessageResponse>,
-					<QuestionDock toolName="ask_user_question" toolCallId="security_question" input={{ question: raw }} expanded onExpand={() => {}} onSubmit={() => {}} />,
-					dock({ statement: raw }),
 				]) {
 					const html = renderToStaticMarkup(element);
 					assertMath(html, [formula], [...glyphs]);
@@ -105,15 +96,6 @@ describe("upgraded KaTeX rendering on real question and practice surfaces", () =
 			}
 		});
 	}
-	it("preserves escaped currency and code on both dock surfaces", () => {
-		const raw = "Costs \\$5 and \\$10. `" + clean + "`\n\n```text\n" + doubled + "\n```";
-		for (const element of [dock({ statement: raw }), <QuestionDock toolName="ask_user_question" toolCallId="security_code" input={{ question: raw }} expanded onExpand={() => {}} onSubmit={() => {}} />]) {
-			const html = renderToStaticMarkup(element);
-			assert.deepEqual(math(html).annotations, []);
-			assert.ok(parseHTML(html).document.firstElementChild?.textContent?.includes("$5 and $10"));
-			assert.ok(parseHTML(html).document.querySelector("code")?.textContent?.includes(clean));
-		}
-	});
 	it("renders direct LatexGlyph connectors through the upgraded root", () => {
 		for (const [command, glyph] of [[String.raw`\Rightarrow`, "⇒"], [String.raw`\land`, "∧"], [String.raw`\neg`, "¬"]]) {
 			const html = renderToStaticMarkup(<LatexGlyph cmd={command!} />);
@@ -133,11 +115,11 @@ describe("practice display surfaces", () => {
 		["clean math", clean, tex, ["∇", "∈", "×"]],
 		["matrix with legitimate row break", matrix, repairedMatrix, ["1", "2", "3", "4"]],
 	] as const) {
-		it(`${name}: expanded dock, settled statement, verdict, committed reveal and legacy fallback`, () => {
+		it(`${name}: settled statement, verdict, committed reveal and legacy fallback`, () => {
 			const input = Object.freeze({ statement: raw, modelSolution: `HIDDEN COMMITMENT ${raw}` });
 			const conclusion = Object.freeze({ outcome: "solved", verdict: raw, solutionReveal: raw });
 			const before = JSON.stringify({ input, conclusion });
-			for (const element of [dock(input), <ProblemCard part={part(input)} />]) {
+			for (const element of [<ProblemCard part={part(input)} />]) {
 				const html = renderToStaticMarkup(element);
 				assertMath(html, [expected], [...glyphs]);
 				assert.ok(!html.includes("HIDDEN COMMITMENT"));
@@ -150,42 +132,9 @@ describe("practice display surfaces", () => {
 		});
 	}
 
-	it("keeps a boundary-converted numeric statement raw and preserves prior dock passthrough", () => {
-		const raw = { statement: 17, mode: "recall", modelSolution: "Committed solution." };
-		const call = { type: "toolCall", id: "numeric_problem", name: "problem", arguments: raw };
-		const validated = validateToolArguments(
-			{ name: "problem", parameters: problemInputObject } as never,
-			call as never,
-		) as { statement: unknown };
-		assert.equal(validated.statement, "17", "the actual tool boundary converts its cloned arguments");
-		assert.equal(raw.statement, 17, "saved arguments retain the number");
-		const messages = [
-			{ id: "numeric_pose", role: "assistant", content: [call], timestamp: 1 },
-			{ id: "numeric_ack", role: "toolResult", toolCallId: call.id, toolName: "problem", content: [{ type: "text", text: "Problem posed" }], details: null, isError: false, timestamp: 2 },
-		] as unknown as LhMessage[];
-		const before = structuredClone(messages);
-		const active = activeProblemOf(messages);
-		assert.ok(active);
-		assert.equal((active.input as { statement: unknown }).statement, 17);
-		// Mirror the existing runtime cast at the Chat -> PracticeDock seam.
-		const input = active.input as { statement: string };
-		let expanded = "";
-		assert.doesNotThrow(() => { expanded = renderToStaticMarkup(dock(input)); });
-		const { document } = parseHTML(expanded);
-		assert.equal(document.querySelector(".lh-prose")!.innerHTML,
-			parseHTML(renderToStaticMarkup(<MessageResponse>{input.statement}</MessageResponse>)).document.firstElementChild!.outerHTML,
-			"non-string values pass through exactly as before, without string coercion or a new fallback");
-		const collapsed = renderToStaticMarkup(dock(input, false));
-		assert.match(collapsed, /data-testid="practice-dock-bar"/);
-		assert.equal(parseHTML(collapsed).document.querySelector("span.truncate")!.textContent, "17");
-		assert.deepEqual(math(collapsed).annotations, []);
-		assert.deepEqual(messages, before);
-		assert.equal(raw.statement, 17);
-	});
-
 	it("preserves code spans/fences across every repaired display surface", () => {
 		const raw = "`" + doubled + "`\n\n```text\n" + doubled + "\n```";
-		for (const element of [dock({ statement: raw }), <ProblemCard part={part({ statement: raw })} />,
+		for (const element of [<ProblemCard part={part({ statement: raw })} />,
 			<ConcludeCard part={part({ outcome: "solved", verdict: raw }, { reveal: raw })} />]) {
 			const html = renderToStaticMarkup(element);
 			assert.deepEqual(math(html).annotations, []);
@@ -194,10 +143,7 @@ describe("practice display surfaces", () => {
 		}
 	});
 
-	it("does not change the collapsed preview, dismissal or global prose renderer", () => {
-		const preview = renderToStaticMarkup(dock({ statement: doubled }, false));
-		assert.ok(preview.includes(doubled));
-		assert.deepEqual(math(preview).annotations, []);
+	it("does not change the dismissal or global prose renderer", () => {
 		const dismissed = renderToStaticMarkup(<ConcludeCard part={part({ outcome: "dismissed", verdict: doubled }, { reveal: doubled })} />);
 		assert.ok(dismissed.includes("Problem dismissed."));
 		assert.deepEqual(math(dismissed).annotations, []);

@@ -43,7 +43,6 @@ Necesitas Node 26, npm y Git. En PowerShell:
 
 ```powershell
 npm ci
-npm run plugins:setup
 npm run dev                                          # terminal 1: servidor en http://localhost:3000
 $env:LH_DEV_URL="http://localhost:3000"; npx electron .   # terminal 2: ventana de escritorio
 npm test
@@ -52,7 +51,7 @@ npm run desktop:dist:win                             # instalador de Windows en 
 
 Sin `LH_DATA_DIR`, los datos de desarrollo van a `data/` dentro del repositorio.
 
-La mayor parte del estudio vive en el plugin `estudio` ([plugins/estudio](plugins/estudio)). El vocabulario está en [GLOSSARY.md](GLOSSARY.md) y las diferencias con LearnHarness en [docs/sistema-comun/divergencias.md](docs/sistema-comun/divergencias.md).
+La mayor parte del estudio vive en [src/estudio](src/estudio). El vocabulario está en [GLOSSARY.md](GLOSSARY.md) y las diferencias con LearnHarness en [docs/sistema-comun/divergencias.md](docs/sistema-comun/divergencias.md).
 
 ## Ayuda
 

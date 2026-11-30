@@ -1,34 +1,22 @@
 import type { ComponentType } from "react";
 import type { ArtifactPartProps } from "@/src/core";
-import { DemoCard } from "@/components/artifacts/demo-card";
-import { JobCard, PdfJobCard } from "@/components/artifacts/job-card";
-import { VisualCard } from "@/components/artifacts/visual-card";
 import { ImageCard } from "@/components/artifacts/image-card";
 import { ProbeDoneCard } from "@/components/artifacts/probe-done-card";
 import { ToolCallCard } from "@/components/artifacts/tool-call-card";
 import { ProblemCard, ConcludeCard } from "@/components/practice-cards";
 
 /**
- * Artifact renderer registry — the extension point for tool-part UI.
+ * Artifact renderer registry — the tool parts that keep a card.
  *
- * chat.tsx renders any tool part it doesn't specially handle (i.e. not
- * quiz/ask) by looking the tool name up here. Add your renderer — do NOT
- * edit chat.tsx (see docs/archive/plan.md file-ownership rules).
- *
- * Typical shape: while the part is input-available render an activity card
- * (the chat view's jobs feed reads GET /api/jobs?chatId=…; on completion call
- * ChatActionsContext.syncFromServer()); when output-available render the
- * artifact itself from part.output.
+ * ToolPartRenderer looks a tool part up here when chat.tsx neither paints it as
+ * an A2UI surface nor handles it specially. What remains are the tools whose
+ * card is a trace or a fallback (`show_image`, `probe_done`, the filesystem and
+ * graph readers, `problem`/`conclude`); the generic tool-call card covers the rest.
  */
 export const artifactRenderers: Record<string, ComponentType<ArtifactPartProps>> = {
-	research: JobCard,
-	pdf: PdfJobCard, // sources v0 — live smoke 2026-09-19 caught the gap: without this the tool-pdf dispatch part rendered nothing
 	// plan_* parts render nothing inline by design: the phase seam is a
 	// message-level boundary, drawn by PhaseDivider in chat.tsx (the old
 	// part-level plan_init divider retired with it).
-	// Artifacts (W6 fills in the components):
-	demo: DemoCard,
-	visual: VisualCard,
 	// A learner image shown as-is (issue #363): the picture itself, inline.
 	show_image: ImageCard,
 	// The probe conclusion: the assessment belongs to the learner as much as

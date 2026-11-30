@@ -70,7 +70,8 @@ async function montar(lectura: LecturaInicio, unidades: UnidadActiva[] = [], sin
 	const llamadas: string[] = [];
 	const nada = () => {};
 	const acciones = {
-		enviar: nada, abrirUnidad: nada,
+		enviar: nada, abrirUnidad: nada, abrirNotas: () => { llamadas.push("nota"); },
+		preguntarTutor: (u: { unitId: string } | null) => { llamadas.push(`tutor ${u?.unitId ?? "-"}`); },
 		paso: (p: { tipo: string; unitId: string }) => { llamadas.push(`paso ${p.tipo} ${p.unitId}`); },
 		repasar: (r: { unitId: string; intentoId: string | null }) => { llamadas.push(`repasar ${r.unitId} ${r.intentoId}`); },
 		retomar: (chatId: string) => { llamadas.push(`retomar ${chatId}`); },
@@ -83,7 +84,7 @@ async function montar(lectura: LecturaInicio, unidades: UnidadActiva[] = [], sin
 	/** Pinta el inicio con una lectura; volver a llamarla es la relectura tras una operación. */
 	const pintar = async (l: LecturaInicio, sinPl = sinPlanes) => {
 		await act(async () => {
-			root!.render(<InicioEstudio espacio="Grafos" lectura={l} unidades={unidades} sinPlanes={sinPl} agenda={{ datos: null, onRangos: () => {} }} ritmo={null} ocupado={false} error={null} acciones={acciones} />);
+			root!.render(<InicioEstudio espacio="Grafos" lectura={l} unidades={unidades} sinPlanes={sinPl} agenda={{ datos: null, onRangos: () => {} }} ocupado={false} error={null} acciones={acciones} />);
 		});
 	};
 	await pintar(lectura);
@@ -93,8 +94,13 @@ async function montar(lectura: LecturaInicio, unidades: UnidadActiva[] = [], sin
 		assert.ok(el, `ficha «${nombre}»`);
 		await act(async () => { el.click(); });
 	};
-	const caja = () => dom.document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Mensaje al tutor"]')!;
-	return { dom, llamadas, ficha, pulsar, caja, pintar };
+	/** linkedom no tiene KeyboardEvent: un evento con las propiedades que leen React y Radix. */
+	const teclear = (el: Element, key: string) => act(async () => {
+		el.dispatchEvent(Object.assign(new dom.window.Event("keydown", { bubbles: true, cancelable: true }), { key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false }));
+	});
+	/** Abre el menú «Más acciones» de «Continuar aprendiendo»: sus fichas solo existen abierto y en un portal. */
+	const abrirMenu = async () => { await teclear(dom.document.querySelector('button[aria-label="Más acciones"]')!, "Enter"); };
+	return { dom, llamadas, ficha, pulsar, pintar, teclear, abrirMenu };
 }
 
 it("«Crear plan» despliega el campo del objetivo, que crea el plan con lo escrito", async () => {
@@ -131,24 +137,50 @@ it("«Continuar» ejecuta el paso propuesto principal", async () => {
 	assert.deepEqual(m.llamadas, ["paso volcado u2"]);
 });
 
-it("«Repasar» abre el primero de los repasos, no un intento a medias", async () => {
+it("el menú «…» de Continuar guarda los repasos y la conversación por retomar, y «Repasar» abre el repaso fijado, no un intento a medias", async () => {
 	const m = await montar(CON_PLAN);
+	assert.equal(m.ficha("repasar"), null, "cerrado, no está");
+	await m.abrirMenu();
+	assert.equal(m.dom.document.querySelectorAll('[data-ficha="repasar"]').length, 1, "un intento a medias no es un repaso");
+	assert.ok(m.ficha("retomar") && m.ficha("contexto"));
 	await m.pulsar("repasar");
 	assert.deepEqual(m.llamadas, ["repasar u1 null"]);
 });
 
 it("«Retomar» abre la conversación con algo abierto", async () => {
 	const m = await montar(CON_PLAN);
+	await m.abrirMenu();
 	await m.pulsar("retomar");
 	assert.deepEqual(m.llamadas, ["retomar c1"]);
 });
 
-it("«Ponerme a prueba» lista las unidades activas del plan y abre la práctica de la elegida", async () => {
+it("«Preguntar al tutor» abre una conversación nueva con la unidad del paso como contexto", async () => {
+	const m = await montar(CON_PLAN);
+	await m.pulsar("tutor");
+	assert.deepEqual(m.llamadas, ["tutor u2"]);
+});
+
+it("«Preguntar al tutor» sin unidad de contexto abre la conversación sin unidad", async () => {
+	const m = await montar(SIN_PLAN);
+	await m.pulsar("tutor");
+	assert.deepEqual(m.llamadas, ["tutor -"]);
+});
+
+it("«Practicar» abre la práctica de la unidad actual", async () => {
+	const m = await montar(CON_PLAN);
+	await m.pulsar("practicar");
+	assert.deepEqual(m.llamadas, ["prueba u2"]);
+});
+
+it("«Nueva nota» abre Cuadernos", async () => {
+	const m = await montar(SIN_PLAN);
+	await m.pulsar("nota");
+	assert.deepEqual(m.llamadas, ["nota"]);
+});
+
+it("«Crear ejercicio» lista las unidades activas del plan y abre la práctica de la elegida", async () => {
 	const m = await montar(CON_PLAN, UNIDADES);
-	/** linkedom no tiene KeyboardEvent: un evento con las propiedades que leen React y Radix. */
-	await act(async () => {
-		m.ficha("prueba")!.dispatchEvent(Object.assign(new m.dom.window.Event("keydown", { bubbles: true, cancelable: true }), { key: "Enter", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false }));
-	});
+	await m.teclear(m.ficha("prueba")!, "Enter");
 	const opciones = [...m.dom.document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
 	assert.deepEqual(opciones.map(o => o.textContent), ["Recorridos BFS y DFS", "Árboles de expansión"]);
 	await act(async () => { opciones[1]!.click(); });
@@ -161,36 +193,34 @@ it("«Añadir material» lleva a Biblioteca", async () => {
 	assert.deepEqual(m.llamadas, ["material"]);
 });
 
-it("«Añadir contexto» abre el volcado de la unidad de contexto si aún no lo tiene", async () => {
+it("«Añadir contexto» (en el menú «…») abre el volcado de la unidad de contexto si aún no lo tiene", async () => {
 	const m = await montar(CON_PLAN);
+	await m.abrirMenu();
 	await m.pulsar("contexto");
 	assert.deepEqual(m.llamadas, ["volcado u2"]);
 });
 
-/** Pulsa «Añadir contexto» con el foco fuera y comprueba que la caja lo recibe con una indicación nueva. */
-async function enfocaLaCaja(lectura: LecturaInicio) {
-	const m = await montar(lectura);
-	const antes = m.caja().getAttribute("placeholder");
-	await act(async () => { m.dom.document.body.focus(); });
+it("«Añadir contexto» sin volcado pendiente o sin unidad abre la conversación con el tutor", async () => {
+	const m = await montar(SIN_PLAN);
+	await m.abrirMenu();
 	await m.pulsar("contexto");
-	assert.deepEqual(m.llamadas, []);
-	assert.equal(m.dom.document.activeElement, m.caja(), "la caja recibe el foco");
-	assert.notEqual(m.caja().getAttribute("placeholder"), antes);
-	assert.match(m.caja().getAttribute("placeholder")!, /lo que ya sabes/);
-}
-
-it("«Añadir contexto» sin unidad de contexto enfoca la caja con una indicación", async () => {
-	await enfocaLaCaja(SIN_PLAN);
+	assert.deepEqual(m.llamadas, ["tutor -"]);
+	const n = await montar({ ...CON_PLAN, paso: { ...CON_PLAN.paso!, tipo: "tutor", accion: "Estudia con el tutor", motivo: "Tienes el volcado pero ninguna fuente.", boton: "Estudiar con el tutor" } });
+	await n.abrirMenu();
+	await n.pulsar("contexto");
+	assert.deepEqual(n.llamadas, ["tutor u2"]);
 });
 
-it("«Añadir contexto» con la unidad de contexto ya volcada enfoca la caja con una indicación", async () => {
-	await enfocaLaCaja({ ...CON_PLAN, paso: { ...CON_PLAN.paso!, tipo: "tutor", accion: "Estudia con el tutor", motivo: "Tienes el volcado pero ninguna fuente.", boton: "Estudiar con el tutor" } });
-});
-
-it("quitar la unidad de contexto hace que «Añadir contexto» enfoque la caja", async () => {
+it("las flechas del día consultado retroceden y no pasan de hoy; cada cambio pide la agenda de ese día", async () => {
 	const m = await montar(CON_PLAN);
-	await act(async () => { m.dom.document.querySelector<HTMLElement>('[aria-label="Quitar la unidad de contexto"]')!.click(); });
-	await m.pulsar("contexto");
-	assert.deepEqual(m.llamadas, []);
-	assert.equal(m.dom.document.activeElement, m.caja());
+	const boton = (nombre: string) => m.dom.document.querySelector<HTMLButtonElement>(`button[aria-label="${nombre}"]`)!;
+	const dia = () => m.dom.document.querySelector('[data-selector-dia]')!.textContent;
+	const hoy = dia();
+	assert.equal(boton("Día siguiente").disabled, true);
+	await act(async () => { boton("Día anterior").click(); });
+	assert.notEqual(dia(), hoy);
+	assert.equal(boton("Día siguiente").disabled, false);
+	await act(async () => { boton("Día siguiente").click(); });
+	assert.equal(dia(), hoy);
+	assert.equal(boton("Día siguiente").disabled, true);
 });

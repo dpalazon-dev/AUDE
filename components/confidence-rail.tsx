@@ -3,17 +3,13 @@ import { cn } from "@/lib/utils";
 import { CONFIDENCE_STOPS } from "@/src/core";
 
 /**
- * The confidence RAIL — the slider's paint, shared by two surfaces so they
- * can never drift apart (owner, 2026-10-01):
- *
- *   - the dock's live slider (question-dock) — a transparent range input
- *     rides on top of this paint, disc and all;
- *   - the ANSWERED card (owner round 6) — the same rail with NO disc,
- *     which itself communicates "this is a record, not a control".
+ * The confidence RAIL — the paint of the ANSWERED card's record (owner
+ * round 6): a rail with NO disc, which itself communicates "this is a
+ * record, not a control". (The live scale of a pending `Pregunta` is the
+ * numbered row of its A2UI component.)
  *
  * Geometry law: the rail spans the thumb-CENTER range (inset half a 16px
- * disc per side) so the dock's 0/100 stops sit flush at the very ends.
- * The static card has no thumb, but keeps the identical shape.
+ * disc per side) so the 0/100 stops sit flush at the very ends.
  *
  * Stack law: the page background as the base, SOLID stop ticks
  * as background layers UNDER the fill, and the fill itself TRANSPARENT

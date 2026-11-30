@@ -7,28 +7,15 @@
  * of "ai" (safe everywhere: server, client, tests). See docs/archive/vision.md.
  */
 import type { CallUsage } from "./chat.ts";
-import type { PluginBackgroundResult } from "../plugin-workers.ts";
 import type { LhMessage, LhMarkerMessage } from "../native-messages.ts";
 import { newHandoffMessage } from "../native-messages.ts";
+import { trabajoResuelta } from "../a2ui/trabajo.ts";
+import type { A2uiCreateSurface } from "../a2ui/protocolo.ts";
 
 // ─── Async sub-agent jobs (docs/archive/vision.md §2.5; docs/archive/plan.md Wave 0 protocol) ────────────
 
-export type BuiltinJobKind = "research" | "demo" | "visual" | "pdf";
-export type JobKind = BuiltinJobKind | "plugin";
-export function isBuiltinJobKind(kind: JobKind): kind is BuiltinJobKind {
-	return kind !== "plugin";
-}
-/** Host-owned durable linkage. Never contains filesystem paths. */
-export interface PluginJobMetadata {
-	pluginId: string;
-	toolName: string;
-	workerId: string;
-	requestId: string;
-	taskId?: string;
-	input?: unknown;
-	label?: string;
-}
-export type JobResult = ResearchResult | DemoResult | VisualResult | PdfResult | PluginBackgroundResult;
+export type JobKind = "research" | "demo" | "visual" | "pdf";
+export type JobResult = ResearchResult | DemoResult | VisualResult | PdfResult;
 export type JobStatus = "running" | "done" | "error";
 
 export interface JobRecord {
@@ -57,7 +44,6 @@ export interface JobRecord {
 	 * inferred at read time (core/prices.ts). Absent on pre-2026-09 jobs and
 	 * until the runner's capture lands — renderers show "—", never zero. */
 	usage?: JobUsage;
-	plugin?: PluginJobMetadata;
 }
 
 /** Accumulated model usage for one worker run: token totals plus a call
@@ -313,6 +299,8 @@ export interface SubagentArtifactData {
 	result: JobResult;
 	/** The learner's pinned UI state (invert switch) riding the record. */
 	ui?: { inverted?: boolean };
+	/** A2UI (ADR 0008): the resolved `Trabajo` surface (reference only; the result stays in `result`). Absent on old steers. */
+	a2ui?: A2uiCreateSurface;
 }
 
 /** A result steer's marker details: the UI's meta + artifact in one
@@ -324,6 +312,7 @@ export interface SteerDetails extends SubagentResultMeta {
 	 *  restarting) keeps it. A VIEW preference — never enters the teacher's
 	 *  context, never exports (the markdown engine reads `result` only). */
 	ui?: { inverted?: boolean };
+	a2ui?: A2uiCreateSurface;
 }
 
 /** Set a steer message's ui.inverted (pure): returns a NEW message array
@@ -351,7 +340,6 @@ export function isSubagentFailure(
 	kind: JobKind,
 	result: JobResult,
 ): boolean {
-	if (kind === "plugin") return (result as PluginBackgroundResult).outcome.status !== "succeeded";
 	if (kind === "research") {
 		const r = result as ResearchResult;
 		return r.sources.length === 0 && /^Research failed:/i.test(r.brief);
@@ -370,7 +358,6 @@ export function isSubagentFailure(
 
 /** The model-facing text of a steer: what the result IS, what to do with it. */
 function steerText(kind: JobKind, result: JobResult): string {
-	if (kind === "plugin") return (result as PluginBackgroundResult).text;
 	if (isSubagentFailure(kind, result)) {
 		if (kind === "research")
 			return `${(result as ResearchResult).brief}\n\nContinue with what you can establish and flag the uncertainty to the learner.`;
@@ -419,6 +406,8 @@ export function buildSubagentSteer(
 			kind: job.kind,
 			toolCallId: job.toolCallId,
 			result,
+			// A2UI (ADR 0008): la superficie resuelta de `Trabajo`, solo con la referencia; el resultado va en `result`.
+			a2ui: trabajoResuelta(job, isSubagentFailure(job.kind, result)),
 		},
 		timestamp: Date.now(),
 	};
@@ -458,7 +447,6 @@ export function buildJobFailureSteer(
 /** What the teacher reads: one line telling it the result is not coming,
  * how to acknowledge, and that re-dispatching is allowed. */
 function abortText(kind: JobKind): string {
-	if (kind === "plugin") return "The learner aborted the background job before computation completed. Acknowledge it briefly and continue without waiting for a result.";
 	if (kind === "research")
 		return "Research aborted — the learner aborted the research job, so no brief is coming. Acknowledge it in one line and continue teaching without it (or offer to re-dispatch it).";
 	if (kind === "demo")

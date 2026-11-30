@@ -9,10 +9,10 @@ import type { StudyContextDetails } from "@/src/core";
  * La tarjeta del contexto de estudio (ADR 0003): el primer mensaje de una
  * conversación abierta desde una unidad, un pasaje o un intento. Andamiaje,
  * no un turno: discreta y plegada; al abrirla enseña las líneas que el
- * plugin compuso para David. El modelo lee el texto del propio mensaje.
+ * Estudio compuso para David. El modelo lee el texto del propio mensaje.
  */
 
-const ETIQUETA: Record<StudyContextDetails["tipo"], string> = { unidad: "Unidad", pasaje: "Pasaje", intento: "Intento" };
+const ETIQUETA: Record<StudyContextDetails["tipo"], string> = { unidad: "Unidad", pasaje: "Pasaje", intento: "Intento", recomendacion: "Recomendación" };
 
 export function StudyContextCard({ data }: { data: StudyContextDetails }) {
 	const [open, setOpen] = useState(false);

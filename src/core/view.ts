@@ -34,9 +34,7 @@
 
 import type { AssistantMessage, ImageContent, ToolResultMessage } from "@earendil-works/pi-ai";
 import type { LhMarkerMessage, LhMessage } from "./native-messages.ts";
-import { modelSolutionForConclude, PRACTICE_CONCLUDE_TOOL, problemInputForConclude, SEND_TO_USER_TOOL, sendToUserText, pluginQuestionResultMatches } from "./native-messages.ts";
-import { readPluginQuestionMessageAnnotation, readPluginQuestionCancellation, type PluginQuestionAnnotationRead } from "./plugin-questions.ts";
-import { pluginProblemForCall, type PluginProblemSnapshot } from "./plugin-problems.ts";
+import { modelSolutionForConclude, PRACTICE_CONCLUDE_TOOL, problemInputForConclude, SEND_TO_USER_TOOL, sendToUserText } from "./native-messages.ts";
 import { activeCompactionOf, type CompactionDetails } from "./compaction.ts";
 import { QUESTION_TOOLS } from "./pending.ts";
 import type { SubagentArtifactData, SubagentResultMeta } from "./contracts/jobs.ts";
@@ -55,14 +53,11 @@ export interface LhViewPart extends Record<string, unknown> {
 	/** Native location, retained across display grouping (client-only). */
 	sourceMessageId?: string;
 	sourceContentIndex?: number;
-	/** Must be selected before any generic tool renderer; never a raw trace. */
-	pluginQuestion?: Exclude<PluginQuestionAnnotationRead, { status: "absent" }>;
-	pluginProblem?: PluginProblemSnapshot;
 	input?: unknown;
 	output?: unknown;
 	rawInput?: unknown;
 	errorText?: string;
-	/** Native result retained for public plugin renderers and readable fallbacks. */
+	/** Native result retained for readable fallbacks. */
 	result?: Pick<ToolResultMessage, "content" | "details" | "isError">;
 	data?: unknown;
 }
@@ -107,13 +102,6 @@ function textPart(text: string): LhViewPart {
 
 /** The result a tool part should show, from a native toolResult. */
 function applyResult(part: LhViewPart, result: ToolResultMessage): void {
-	if (part.pluginQuestion) {
-		// Authored payload/error prose must never escape through generic trace.
-		if (result.isError) { part.state = "output-error"; return; }
-		part.state = "output-available";
-		part.output = result.details;
-		return;
-	}
 	part.result = { content: result.content, details: result.details, isError: result.isError };
 	if (result.isError) {
 		part.state = "output-error";
@@ -166,12 +154,7 @@ export function projectView(messages: readonly LhMessage[], live?: LiveTurnState
 			for (let p = parts.length - 1; p >= 0; p--) {
 				const part = parts[p]!;
 				if (!part.type.startsWith("tool-") || part.toolCallId !== result.toolCallId) continue;
-				if (part.pluginQuestion) {
-					const occurrence = { messageId: part.sourceMessageId!, contentIndex: part.sourceContentIndex!, toolCallId: part.toolCallId!, toolName: part.type.slice(5) };
-					if (pluginQuestionResultMatches(result, occurrence, part.pluginQuestion) || (result.isError && part.pluginQuestion.status !== "posed")) return part;
-					continue;
-				}
-				if (!result.lhQuestionOccurrence && !readPluginQuestionCancellation(result.details)) return part;
+				return part;
 			}
 		}
 		return undefined;
@@ -183,6 +166,13 @@ export function projectView(messages: readonly LhMessage[], live?: LiveTurnState
 	// was summarized away. Everything before it stays visible to the
 	// user (full history is never hidden); only the MODEL's context jumps.
 	const compaction = activeCompactionOf(messages);
+
+	// HarnessAcademico (27-nov-2026): once a turn has DELIVERED prose through
+	// send_to_user, ordinary text in a LATER step of that same turn is the model
+	// restating it (Opus via the CLI sends the answer, then writes it again).
+	// It folds into a reasoning part (collapsed, still readable) instead of
+	// rendering as a second answer. The record and the model context keep it.
+	let delivered = false;
 
 	for (const m of messages) {
 		const role = (m as { role?: string }).role;
@@ -202,6 +192,7 @@ export function projectView(messages: readonly LhMessage[], live?: LiveTurnState
 		}
 
 		if (role === "user") {
+			delivered = false;
 			const content = m.content as string | Array<{ type: string; text?: string }>;
 			const parts = typeof content === "string" ? [textPart(content)] : content.flatMap((block): LhViewPart[] => {
 				if (block.type === "text") return [textPart(block.text as string)];
@@ -243,23 +234,19 @@ export function projectView(messages: readonly LhMessage[], live?: LiveTurnState
 			// back to a spinner mid-transcript; live cards belong at the
 			// bottom, and this gate is what puts them there by construction).
 			const streamingMessage = live?.streamingIds.has(m.id) === true;
+			// Text beside the call in its own message stays prose (in place).
+			const restates = delivered;
 			for (const [contentIndex, block] of assistant.content.entries()) {
 				if (block.type === "text") {
+					if (restates && block.text.trim()) {
+						reasoning.push({ type: "reasoning", id: `${m.id}-r${reasoningN++}`, text: block.text, state: "done" });
+						continue;
+					}
 					rest.push({ type: "text", id: `${m.id}-t${textN++}`, text: block.text, state: "done" });
 				} else if (block.type === "thinking") {
 					reasoning.push({ type: "reasoning", id: `${m.id}-r${reasoningN++}`, text: block.thinking, state: "done" });
 				} else if (block.type === "toolCall") {
-					const annotation = readPluginQuestionMessageAnnotation(m, contentIndex);
-					if (annotation.status !== "absent") {
-						// Source position, not reasoning-partitioned/grouped view index.
-						rest.push({ type: `tool-${block.name}`, toolCallId: block.id,
-							sourceMessageId: m.id, sourceContentIndex: contentIndex, pluginQuestion: annotation,
-							state: annotation.status === "posed" ? "input-available" : streamingMessage ? "input-streaming" : "output-error" });
-						continue;
-					}
 					const part = toolPartOf(block, live, streamingMessage);
-					const pluginProblem = pluginProblemForCall(messages, { messageId: m.id, contentIndex, toolCallId: block.id, toolName: block.name });
-					if (pluginProblem) { part.pluginProblem = pluginProblem; part.input = pluginProblem.input; }
 					if ((QUESTION_TOOLS as readonly string[]).includes(block.name)) {
 						part.sourceMessageId = m.id;
 						part.sourceContentIndex = contentIndex;
@@ -276,6 +263,7 @@ export function projectView(messages: readonly LhMessage[], live?: LiveTurnState
 							const text = sendToUserText(block);
 							if (text !== undefined) {
 								rest.push({ type: "text", id: `${m.id}-t${textN++}`, text, state: "done" });
+								delivered = true;
 							}
 						}
 						// No live tool card or acknowledgement: this channel is
@@ -389,7 +377,7 @@ function applyResultTo(part: LhViewPart | undefined, result: ToolResultMessage):
 		// AnsweredCard a null and crash the render (the live crash, 2026-09-26).
 		const tool = part.type.startsWith("tool-") ? part.type.slice("tool-".length) : part.type;
 		const isQuestion = isPlaceholderResultTool(tool);
-		if (!result.isError && ((isQuestion && result.details == null) || part.pluginProblem)) {
+		if (!result.isError && isQuestion && result.details == null) {
 			// The placeholder fork (fork 2) stands: the clean pose/ask ack carries
 			// no card data — NEVER output-available. But the call IS settled
 			// (the practice bug, 2026-10-05: this early-return left the part on
@@ -445,6 +433,7 @@ function projectMarker(marker: LhMarkerMessage, out: LhViewMessage[]): void {
 				kind: SubagentArtifactData["kind"];
 				result: SubagentArtifactData["result"];
 				ui?: SubagentArtifactData["ui"];
+				a2ui?: SubagentArtifactData["a2ui"];
 			};
 			out.push({
 				id: marker.id,
@@ -455,7 +444,7 @@ function projectMarker(marker: LhMarkerMessage, out: LhViewMessage[]): void {
 					{
 						type: "data-subagent-artifact",
 						id: `sa_${marker.id}`,
-						data: { kind: artifact.kind, result: artifact.result, ui: artifact.ui },
+						data: { kind: artifact.kind, result: artifact.result, ui: artifact.ui, a2ui: artifact.a2ui },
 					},
 				],
 			});
@@ -469,10 +458,6 @@ function projectMarker(marker: LhMarkerMessage, out: LhViewMessage[]): void {
 				metadata: { subagentResult: meta },
 				parts: [textPart(marker.content), { type: "data-subagent-aborted", id: `sa_${marker.id}`, data: meta }],
 			});
-			return;
-		}
-		case "plugin-problem-submission": {
-			out.push({ id: marker.id, role: "user", parts: [{ type: "data-plugin-problem-submission", id: `ps_${marker.id}`, data: marker.details }] });
 			return;
 		}
 		case "practice-thinking": {

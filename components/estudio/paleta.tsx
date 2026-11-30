@@ -2,7 +2,7 @@
 
 /**
  * ⌘K (ticket 08, historias 12, 13 y 47): una paleta que busca en todo lo
- * estudiado con la operación `paleta` del plugin (conocimiento confirmado,
+ * estudiado con la operación `paleta` de Estudio (conocimiento confirmado,
  * texto de los documentos con su página, notas y conversaciones) y lanza
  * acciones: el paso propuesto, abrir una unidad o una fuente, preguntar al
  * tutor, crear una unidad y crear un cuaderno. ⌘⇧F la abre limitada a conversaciones. No existe
@@ -15,7 +15,7 @@
  * cuaderno nuevo por `crearCuaderno`, como el botón «Nuevo cuaderno» (ticket 09).
  *
  * `ContenidoPaleta` y `FormularioUnidad` son puras; `Paleta` las conecta con
- * el plugin, el router y los atajos del núcleo.
+ * Estudio, el router y los atajos del núcleo.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -39,7 +39,7 @@ import { unidadesEnOrden } from "./planes";
 import type { DocumentoEstudio } from "./documentos";
 import type { ConversacionLista } from "./conversaciones";
 
-/** `BusquedaPaleta` de `plugins/estudio/src/paleta.ts`. */
+/** `BusquedaPaleta` de `src/estudio/paleta.ts`. */
 export type TipoResultado = "conocimiento" | "documento" | "nota" | "conversacion";
 export type DestinoPaleta =
 	| { tipo: "documento"; documentId: string; pagina: number | null }
@@ -147,13 +147,13 @@ export function ContenidoPaleta({
 	useEffect(() => { setSeleccion(firma.split("|")[0] ?? ""); }, [firma]);
 
 	return (
-		<Command shouldFilter={false} loop value={seleccion} onValueChange={setSeleccion} className="font-prose [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
+		<Command shouldFilter={false} loop value={seleccion} onValueChange={setSeleccion} className="font-prose [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
 			<CommandInput
 				value={consulta}
 				onValueChange={onConsulta}
 				placeholder={soloConversaciones ? "Busca en tus conversaciones" : "Busca en lo estudiado o elige qué hacer"}
 				aria-label={soloConversaciones ? "Buscar conversaciones" : "Buscar o hacer"}
-				className="h-12 text-[15px]"
+				className="h-12 text-base"
 			/>
 			{error && <p role="alert" className="border-b px-4 py-2 text-sm text-destructive">{error}</p>}
 			<CommandList className="max-h-[min(60vh,420px)] px-1 pb-1">
@@ -239,7 +239,7 @@ export function ContenidoPaleta({
 					</>
 				)}
 			</CommandList>
-			<div className="flex items-center gap-3 border-t px-3 py-2 text-[11px] text-muted-foreground">
+			<div className="flex items-center gap-3 border-t px-3 py-2 text-xs text-muted-foreground">
 				<span><Kbd>↑</Kbd> <Kbd>↓</Kbd> moverse</span>
 				<span><Kbd>↵</Kbd> abrir</span>
 				<span><Kbd>Esc</Kbd> cerrar</span>

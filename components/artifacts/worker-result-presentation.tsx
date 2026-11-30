@@ -5,7 +5,7 @@ import { CheckIcon, ChevronRight } from "lucide-react";
 import { Hint } from "@/components/ui/hint";
 
 /** Shared research/PDF completion grammar. The host owns the summary; only
- * the expanded body is replaceable by a plugin renderer. */
+ * the expanded body is the detailed report. */
 export function WorkerResultDetails({ heading, children, icon = <CheckIcon className="size-3.5" />, testId, headerTestId, headerTooltip, disclosure = "labels", viewLabel = "ver informe", hideLabel = "ocultar informe" }: {
 	heading: ReactNode;
 	children: ReactNode;

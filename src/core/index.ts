@@ -25,6 +25,24 @@ export * from "./source-label.ts";
 export * from "./render-settings.ts";
 
 export * from "./question-core.ts";
+// A2UI (ADR 0008): protocolo, plantillas y dueñas de superficie. La API del catálogo (`a2ui/nucleo.api.ts`, zod 3 y
+// web_core) NO sale por el barril: solo la carga el chunk diferido del renderer.
+export * from "./a2ui/protocolo.ts";
+export * from "./a2ui/pregunta.ts";
+export * from "./a2ui/explicacion.ts";
+export * from "./a2ui/problema.ts";
+export * from "./a2ui/trabajo.ts";
+export * from "./a2ui/trabajo-antiguo.ts";
+export * from "./a2ui/imagen.ts";
+export * from "./a2ui/propuestas-del-plan.ts";
+export * from "./a2ui/propuesta-de-capacidad.ts";
+export * from "./a2ui/cierre-de-bloque.ts";
+export * from "./a2ui/borrador-de-conocimiento.ts";
+export * from "./a2ui/oferta-del-margen.ts";
+export * from "./a2ui/recomendacion-del-tutor.ts";
+export * from "./a2ui/dibujo-del-tutor.ts";
+export * from "./a2ui/propietarios.ts";
+export { MAX_TEXTO_PREGUNTA } from "./a2ui/pregunta.ts";
 // The event bus (push architecture, 2026-10-02): vocabulary + emit/subscribe
 // for every layer; the browser shell consumes the types + the runtime names
 // through this barrel (shell law: pure core via @/src/core only).
@@ -92,7 +110,6 @@ export * from "./session-navigation.ts";
 export * from "./auth-keys.ts";
 // keyboard.ts: the shortcut registry + binding normalization (pure, browser-safe).
 export * from "./keyboard.ts";
-export * from "./plugin-shortcuts.ts";
 export * from "./coverage.ts";
 // session-markdown.ts (2026-09-27 engine; first consumer 2026-10-06): the
 // ONE session→markdown formatter — the extractor's view and the user-facing
@@ -103,11 +120,5 @@ export * from "./session-markdown.ts";
 export * from "./side-chat.ts";
 // HarnessAcademico: corte del historial para bifurcar una conversación.
 export * from "./bifurcar.ts";
-export * from "./plugins.ts";
-export * from "./plugin-questions.ts";
-export * from "./plugin-problems.ts";
-export * from "./plugin-view-context.ts";
-export * from "./plugin-submissions.ts";
-export type * from "./plugin-ui.ts";
-export type * from "./plugin-tree.ts";
-export * from "./plugin-agents.ts";
+// Imágenes que la persona adjunta a una respuesta o a su razonamiento.
+export * from "./answer-images.ts";

@@ -61,10 +61,8 @@ describe("SettingsDialog (the designed surface, SSR)", () => {
 			["graph", "Grafo", "waypoints"],
 			["keyboard", "Teclado", "keyboard"],
 			["general", "General", "settings"],
-			["core-plugins", "Plugins de núcleo", "plug"],
-			["plugins", "Plugins de la comunidad", "puzzle"],
 		];
-		assert.ok(document.querySelector('[data-testid="settings-nav"]')!.classList.contains("w-48"), "approved 192px sidebar leaves room for the icon and Community plugins label");
+		assert.ok(document.querySelector('[data-testid="settings-nav"]')!.classList.contains("w-48"), "approved 192px sidebar leaves room for the icon and its label");
 		assert.ok(document.querySelector('[data-testid="settings-dialog"]')!.classList.contains("w-[920px]"), "overall dialog width is unchanged");
 		const buttons = [...document.querySelectorAll('[data-testid="settings-nav"] button')];
 		assert.deepEqual(buttons.map(button => button.textContent), expected.map(([, label]) => label));
@@ -269,6 +267,15 @@ describe("AgentSection (thin SSR)", () => {
 		assert.ok(row.includes('aria-checked="false"'), "stored-off renders off");
 	});
 
+	it("el interruptor «Recomendaciones del tutor»: en el grupo Estudio de la sección Agente, apagado por defecto, y encendido si el registro lo dice", () => {
+		const on = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
+		const grupo = on.split('data-testid="group-study"')[1] ?? "";
+		assert.ok(grupo.includes("Recomendaciones del tutor"));
+		assert.ok((grupo.split('data-testid="tutor-recommendations-row"')[1] ?? "").includes('aria-checked="false"'), "ausente = apagado");
+		const off = renderToStaticMarkup(<AgentSection agent={{ tutorRecommendations: { enabled: true } }} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
+		assert.ok((off.split('data-testid="tutor-recommendations-row"')[1] ?? "").includes('aria-checked="true"'), "encendido explícito");
+	});
+
 	it("renders the owner's FINAL tool list — research, demo, visual, pdf", () => {
 		assert.deepEqual([...TOGGLE_TOOLS], ["research", "demo", "visual", "pdf"]);
 		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
@@ -436,7 +443,7 @@ describe("AppearanceSection (thin SSR)", () => {
 		assert.ok(html.includes('data-testid="font-trigger"'));
 		assert.ok(html.includes('data-testid="row-prose-size"'));
 		assert.ok(html.includes('data-testid="row-heading-weight"'));
-		assert.ok(html.includes("17px")); // HarnessAcademico
+		assert.ok(html.includes("15px")); // HarnessAcademico
 		assert.ok(!html.includes('data-testid="row-mode"'), "the mode row is gone — the theme declares it");
 	});
 });

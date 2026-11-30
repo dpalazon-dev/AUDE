@@ -9,12 +9,6 @@ updates:
   - package-ecosystem: npm
     directories:
       - "/"
-      - "/plugins/coding-questions"
-      - "/plugins/drawing-pad"
-      - "/plugins/estudio"
-      - "/plugins/flashcards"
-      - "/plugins/rich-code-blocks"
-      - "/plugins/ui-showcase"
     schedule:
       interval: weekly
       day: monday
