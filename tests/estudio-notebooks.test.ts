@@ -49,6 +49,21 @@ test('a passage from the reader goes to the source note of its document, with it
   assert.deepEqual(second.blocks.map(b => b.kind === 'nota' && [b.locator, b.quote, b.text]), [['p. 2', 'Los embeddings capturan similitud.', ''], ['p. 3', 'El producto escalar mide afinidad.', '']]);
 });
 
+test('a passage returns the notebook and the id of the block it created', t => {
+  const { store, s } = service(t);
+  store.saveDocument(doc(), null);
+  const first = s.notePassage({ documentId: 'd1', page: 2, quote: 'Primera cita' });
+  const second = s.notePassage({ documentId: 'd1', page: 3, quote: 'Segunda cita', symbol: '?' });
+  assert.equal(second.id, first.id);
+  assert.equal(second.kind, 'fuente');
+  assert.notEqual(second.blockId, first.blockId);
+  assert.equal(first.blockId, first.blocks[0]!.id);
+  assert.equal(second.blockId, second.blocks[1]!.id);
+  const guardado = store.getNotebook(second.id)!;
+  assert.ok(!('blockId' in guardado), 'el id del bloque no se guarda en el cuaderno');
+  assert.equal(guardado.revision, second.revision);
+});
+
 test('a passage noted with a symbol is born with it, and open if the symbol is ? or ⚠', t => {
   const { store, s } = service(t);
   store.saveDocument(doc(), null);

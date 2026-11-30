@@ -11,7 +11,8 @@ export interface NotebookService {
   trash(input: unknown): void;
   /** Appends a passage from the reader to the source note of its document, creating that note if needed. With a `symbol`
    * (`?`, `⚠`, `X` or `★`) the note is born with it; `?` and `⚠` are born open. */
-  notePassage(input: unknown): Notebook;
+  /** The source note with the passage added, and the id of the block just created (the notebook keeps all its fields). */
+  notePassage(input: unknown): Notebook & { blockId: string };
   /** Marks a `?` or `⚠` note as resolved with one line of David's; the text of the note does not change. */
   resolveNote(input: unknown): Notebook;
   /** Opens a resolved note again; the last resolution stays in the record. */
@@ -156,7 +157,7 @@ export function createNotebookService(store: StudyStore, { now, newId, area = ()
         id: newId(), kind: 'nota' as const, symbol, text: '', locator: `p. ${r.page as number}`, quote,
         ...(symbol && OPEN_SYMBOLS.includes(symbol) ? { estado: 'abierta' as const } : {}),
       };
-      return store.saveNotebook({ ...nb, revision: nb.revision + 1, blocks: [...nb.blocks, block], updatedAt: at }, nb.revision);
+      return { ...store.saveNotebook({ ...nb, revision: nb.revision + 1, blocks: [...nb.blocks, block], updatedAt: at }, nb.revision), blockId: block.id };
     },
 
     resolveNote(input) {

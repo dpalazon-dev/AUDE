@@ -237,12 +237,31 @@ describe("pulsar un pasaje resaltado y anotar con símbolo", () => {
 
 	it("los botones de símbolo anotan el pasaje con su símbolo y «Añadir a mis notas» sin él", async () => {
 		const llamadas: unknown[][] = [];
-		const p = await montar({ seleccionInicial: "Una selección cualquiera", acciones: { ...acciones, anotar: (...a) => { llamadas.push(a); return Promise.resolve({ id: "f1", title: "Cormen" }); } } });
+		const p = await montar({ seleccionInicial: "Una selección cualquiera", acciones: { ...acciones, anotar: (...a) => { llamadas.push(a); return Promise.resolve({ id: "f1", title: "Cormen", blockId: "b9" }); } } });
 		try {
 			for (const simbolo of ["?", "⚠", "X", "★"]) await p.pulsar(p.doc.querySelector(`[data-anotar-simbolo="${simbolo}"]`)!);
 			await p.pulsar(boton(p.doc, "Añadir a mis notas")!);
 			assert.deepEqual(llamadas, [[41, "Una selección cualquiera", "?"], [41, "Una selección cualquiera", "⚠"], [41, "Una selección cualquiera", "X"], [41, "Una selección cualquiera", "★"], [41, "Una selección cualquiera", undefined]]);
 			assert.match(panel(p.doc)!.querySelector('[role="status"]')!.textContent ?? "", /Añadido a «Cormen»/);
+		} finally { p.restaurar(); }
+	});
+	it("tras anotar, el panel pasa a la nota recién creada y ya no ofrece anotar la misma cita", async () => {
+		const nueva = pasaje("b9", "Una selección cualquiera", { simbolo: "?", estado: "abierta" });
+		let anotadas = 0;
+		const p = await montar({
+			seleccionInicial: nueva.cita, pasajes: [nueva],
+			acciones: { ...acciones, anotar: () => { anotadas++; return Promise.resolve({ id: "f1", title: "Cormen", blockId: "b9" }); } },
+		});
+		try {
+			assert.equal(panel(p.doc)!.getAttribute("data-block-id"), null, "antes de anotar no hay nota activa");
+			await p.pulsar(p.doc.querySelector('[data-anotar-simbolo="?"]')!);
+			assert.equal(panel(p.doc)!.getAttribute("data-notebook-id"), "f1");
+			assert.equal(panel(p.doc)!.getAttribute("data-block-id"), "b9");
+			assert.ok(panel(p.doc)!.querySelector("[data-nota-pasaje]"));
+			assert.ok(boton(p.doc, "Abrir en el cuaderno"));
+			assert.equal(boton(p.doc, "Añadir a mis notas"), undefined);
+			assert.equal(p.doc.querySelectorAll("[data-anotar-simbolo]").length, 0);
+			assert.equal(anotadas, 1);
 		} finally { p.restaurar(); }
 	});
 });
