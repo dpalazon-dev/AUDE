@@ -309,6 +309,38 @@ test('un cuaderno vinculado a la unidad sale en su lectura aunque aún no tenga 
   assert.match(u.cuadernos[0]!.actualizado, /^\d{4}-\d{2}-\d{2}T/);
 });
 
+test('«abiertas»: las notas ? y ⚠ sin resolver de los cuadernos de la unidad, notas de fuente incluidas, por cuaderno más antiguo y por página', async t => {
+  const f = await fixture(t);
+  const area = await espacio(f, 'Grafos');
+  const [unit, otra] = await planCon(f, ['Caminos mínimos', 'Recorridos']);
+  documento(f.store, 'doc-1', 'Cormen', area);
+  const nota = (id: string, symbol: string | null, text: string, extra: Record<string, unknown> = {}) => ({ id, kind: 'nota' as const, symbol, text, locator: '', quote: '', ...extra });
+  const cuaderno = (id: string, title: string, kind: 'libre' | 'fuente', unitId: string, createdAt: string, blocks: unknown[], documentId: string | null = null) =>
+    f.store.saveNotebook({ id, revision: 1, title, kind, unitId, documentId, blocks, createdAt, updatedAt: createdAt, areaId: area } as Parameters<typeof f.store.saveNotebook>[0], null);
+  // El más reciente se guarda primero: el orden de la lista no es el de creación.
+  cuaderno('nb-nuevo', 'Libre', 'libre', unit!.id, '2026-11-20T10:00:00.000Z', [
+    nota('l1', '⚠', 'Cuidado con los empates'), nota('l2', '→', 'no es una duda'),
+    nota('l3', '?', 'ya resuelta', { estado: 'resuelta', resolucion: 'sí' }), nota('l4', '?', 'sin estado guardado'),
+  ]);
+  cuaderno('nb-fuente', 'Notas de la fuente', 'fuente', unit!.id, '2026-11-10T10:00:00.000Z', [
+    nota('f1', '?', '¿Y si hay pesos negativos?', { quote: 'Relaja cada arista una vez.', locator: 'p. 4' }),
+    nota('f2', '?', '', { quote: 'Sin página', locator: 'cap. 2' }),
+  ], 'doc-1');
+  cuaderno('nb-otra', 'De otra unidad', 'libre', otra!.id, '2026-11-01T10:00:00.000Z', [nota('o1', '?', 'no es de esta unidad')]);
+
+  const u = await f.call<Lectura & { abiertas: Record<string, unknown>[] }>('unidad', { id: unit!.id });
+  assert.deepEqual(u.abiertas, [
+    { notebookId: 'nb-fuente', blockId: 'f1', symbol: '?', texto: '¿Y si hay pesos negativos?', cita: 'Relaja cada arista una vez.', fuente: 'Cormen', documentId: 'doc-1', pagina: 4 },
+    { notebookId: 'nb-fuente', blockId: 'f2', symbol: '?', texto: '', cita: 'Sin página', fuente: 'Cormen', documentId: 'doc-1', pagina: null },
+    { notebookId: 'nb-nuevo', blockId: 'l1', symbol: '⚠', texto: 'Cuidado con los empates', cita: '', fuente: null, documentId: null, pagina: null },
+    { notebookId: 'nb-nuevo', blockId: 'l4', symbol: '?', texto: 'sin estado guardado', cita: '', fuente: null, documentId: null, pagina: null },
+  ]);
+  // Resolver una nota la quita de la lectura siguiente.
+  await f.call('resolver-nota', { notebookId: 'nb-nuevo', blockId: 'l1', expectedRevision: 1, resolucion: 'Lo tuve en cuenta' });
+  assert.deepEqual((await f.call<{ abiertas: { blockId: string }[] }>('unidad', { id: unit!.id })).abiertas.map(a => a.blockId), ['f1', 'f2', 'l4']);
+  assert.deepEqual((await f.call<{ abiertas: unknown[] }>('unidad', { id: otra!.id })).abiertas.length, 1);
+});
+
 test('exportar todas las preguntas a Anki solo lleva las del espacio activo (ticket 09)', async t => {
   const f = await fixture(t);
   const pregunta = async (title: string) => {

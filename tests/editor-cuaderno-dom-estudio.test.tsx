@@ -63,7 +63,11 @@ let restore: (() => void) | null = null;
 /** El almacenamiento del navegador de la prueba: sobrevive a desmontar y volver a montar, como el de la aplicación al recargar. */
 const almacenLocal = new Map<string, string>();
 
-async function montar(s: Servidor, insertar?: "nota" | "pregunta") {
+/** Los bloques hasta los que el editor desplazó la página (`scrollIntoView` de linkedom no hace nada). */
+const desplazados: string[] = [];
+
+async function montar(s: Servidor, insertar?: "nota" | "pregunta", nota?: string) {
+	desplazados.length = 0;
 	const dom = parseHTML("<html><head></head><body><div id='root'></div></body></html>");
 	const w = dom.window as unknown as Record<string, unknown> & { HTMLElement: typeof HTMLElement; Element: typeof Element };
 	class Observador { observe() {} disconnect() {} unobserve() {} }
@@ -90,7 +94,7 @@ async function montar(s: Servidor, insertar?: "nota" | "pregunta") {
 	const enfocado: { el: Element | null } = { el: null };
 	Object.assign(w.HTMLElement.prototype, {
 		focus(this: HTMLElement) { enfocado.el = this; }, attachEvent() {}, detachEvent() {},
-		getBoundingClientRect() { return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; }, getClientRects() { return []; }, scrollIntoView() {},
+		getBoundingClientRect() { return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; }, getClientRects() { return []; }, scrollIntoView(this: HTMLElement) { desplazados.push(this.dataset.blockId ?? ""); },
 		checkVisibility() { return true; },
 		setSelectionRange(this: HTMLTextAreaElement, inicio: number, fin: number) {
 			Object.defineProperty(this, "selectionStart", { value: inicio, configurable: true, writable: true });
@@ -102,7 +106,7 @@ async function montar(s: Servidor, insertar?: "nota" | "pregunta") {
 	root = createRoot(dom.document.querySelector("#root")!);
 	restore = () => { for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); } };
 	const router = { bfcacheId: "x", back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push(ruta: string) { s.llamadas.push({ op: "push", input: { ruta } }); }, replace() {}, async prefetch() {} };
-	await act(async () => { root!.render(<AppRouterContext.Provider value={router}><EditorCuaderno id={s.nb.id} insertar={insertar} /></AppRouterContext.Provider>); });
+	await act(async () => { root!.render(<AppRouterContext.Provider value={router}><EditorCuaderno id={s.nb.id} insertar={insertar} nota={nota} /></AppRouterContext.Provider>); });
 	await act(async () => { await espera(20); });
 
 	const doc = dom.document;
@@ -213,6 +217,29 @@ describe("?insertar= al abrir el editor", () => {
 		const p = await montar(s);
 		assert.equal(p.parrafos().length, 1);
 		assert.equal(p.doc.querySelectorAll('li[data-kind="recuperacion"]').length, 0);
+	});
+});
+
+describe("?nota= al abrir el editor", () => {
+	const DOS: Cuaderno = { ...CUADERNO, blocks: [
+		{ id: "n1", kind: "nota", symbol: null, text: "uno", locator: "", quote: "" },
+		{ id: "n2", kind: "nota", symbol: "?", text: "dos", locator: "", quote: "" },
+	] };
+
+	it("desplaza la página hasta ese bloque, sin tocar lo escrito ni el foco", async () => {
+		const s = servidor(DOS);
+		const p = await montar(s, undefined, "n2");
+		assert.ok(desplazados.length > 0 && desplazados.every(id => id === "n2"), "solo desplaza hasta ese bloque");
+		assert.deepEqual(p.vistos().slice(0, 2), ["uno", "? dos"]);
+		assert.ok(p.enfocado.el === null, "no enfoca nada");
+	});
+
+	it("sin el parámetro, o con un bloque que ya no está, no desplaza nada", async () => {
+		await montar(servidor(DOS));
+		assert.deepEqual(desplazados, []);
+		await desmontar();
+		await montar(servidor(DOS), undefined, "no-existe");
+		assert.deepEqual(desplazados, []);
 	});
 });
 

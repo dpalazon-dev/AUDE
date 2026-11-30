@@ -151,9 +151,9 @@ export const RUTA_CUADERNOS = "/cuadernos";
 export type InsertarAlAbrir = "nota" | "pregunta";
 export const esInsertarAlAbrir = (v: unknown): v is InsertarAlAbrir => v === "nota" || v === "pregunta";
 
-/** El editor de un cuaderno; recién creado, enfoca el título para nombrarlo; con `insertar`, deja un bloque nuevo al final; con `truncado`, avisa de que de las preguntas generadas solo se leyeron tantos caracteres del documento. */
-export function rutaCuaderno(id: string, opciones: { nuevo?: boolean; insertar?: InsertarAlAbrir; truncado?: number } = {}): string {
-	const query = opciones.nuevo ? "?nuevo=1" : opciones.insertar ? `?insertar=${opciones.insertar}` : opciones.truncado ? `?truncado=${opciones.truncado}` : "";
+/** El editor de un cuaderno; recién creado, enfoca el título para nombrarlo; con `insertar`, deja un bloque nuevo al final; con `truncado`, avisa de que de las preguntas generadas solo se leyeron tantos caracteres del documento; con `nota`, desplaza la página hasta ese bloque. */
+export function rutaCuaderno(id: string, opciones: { nuevo?: boolean; insertar?: InsertarAlAbrir; truncado?: number; nota?: string } = {}): string {
+	const query = opciones.nuevo ? "?nuevo=1" : opciones.insertar ? `?insertar=${opciones.insertar}` : opciones.truncado ? `?truncado=${opciones.truncado}` : opciones.nota ? `?nota=${encodeURIComponent(opciones.nota)}` : "";
 	return `${RUTA_CUADERNOS}/${encodeURIComponent(id)}${query}`;
 }
 

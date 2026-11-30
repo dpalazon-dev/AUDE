@@ -27,6 +27,7 @@ const BASE: LecturaUnidad = {
 	fuentes: [{ path: "documento:d1", documentoId: "d1", titulo: "Cormen", paginas: 1300, localizador: "cap. 24", capturas: 4, ultimaCaptura: "2026-11-10T09:00:00.000Z", reconstruida: false }],
 	notas: [{ cuadernoId: "nb1", cuaderno: "Dijkstra", id: "n1", simbolo: "→", texto: "Relaja aristas por distancia", cita: "", localizador: "p. 3" }],
 	preguntas: [{ cuadernoId: "nb1", cuaderno: "Dijkstra", id: "q1", pregunta: "¿Por qué falla con pesos negativos?" }],
+	abiertas: [],
 	cuadernos: [
 		{ id: "nb1", titulo: "Dijkstra", tipo: "libre", notas: 1, preguntas: 1, actualizado: "2026-11-12T09:00:00.000Z" },
 		{ id: "nb2", titulo: "Cuaderno sin título", tipo: "fuente", notas: 0, preguntas: 0, actualizado: "2026-11-11T09:00:00.000Z" },
@@ -336,6 +337,29 @@ describe("PaginaUnidadEstudio", () => {
 		assert.match(html, /Sin notas vinculadas/);
 		assert.match(html, /Sin preguntas de recuperación/);
 		assert.match(html, /Ninguna conversación sobre esta unidad todavía/);
+	});
+
+	it("«Abiertas» es el primer grupo del panel, con su número, y cada fila lleva símbolo, texto y, si es pasaje, fuente y página", () => {
+		const abiertas: LecturaUnidad["abiertas"] = [
+			{ notebookId: "nb1", blockId: "n1", symbol: "?", texto: "¿Por qué falla con pesos negativos?", cita: "", fuente: null, documentId: null, pagina: null },
+			{ notebookId: "nb2", blockId: "n2", symbol: "⚠", texto: "Ojo con el empate", cita: "Relaja cada arista.", fuente: "Cormen", documentId: "d1", pagina: 4 },
+		];
+		const html = panel(pagina({ abiertas }));
+		assert.ok(html.indexOf('data-grupo-panel="Abiertas"') < html.indexOf('data-grupo-panel="Fuentes"'), "va encima de Fuentes");
+		assert.match(html, /data-grupo-panel="Abiertas"[\s\S]*?Abiertas<\/span><span[^>]*>2</);
+		const fila = (id: string) => html.slice(html.indexOf(`data-abierta="${id}"`)).split("</li>")[0]!;
+		assert.match(fila("nb1/n1"), /href="\/cuadernos\/nb1\?nota=n1"/);
+		assert.match(fila("nb1/n1"), /text-\[var\(--lh-warning\)\][^>]*>\?</);
+		assert.match(fila("nb1/n1"), /line-clamp-2[^>]*>¿Por qué falla con pesos negativos\?</);
+		assert.doesNotMatch(fila("nb1/n1"), /Abrir en el lector|text-xs/, "sin pasaje no hay fuente ni libro");
+		assert.match(fila("nb2/n2"), />Cormen<\/span><span[^>]*>, (<!-- -->)?p\. 4</);
+		assert.match(fila("nb2/n2"), /aria-label="Abrir en el lector"/);
+	});
+
+	it("sin notas abiertas, el grupo «Abiertas» no aparece, ni vacío", () => {
+		const html = panel(pagina({ abiertas: [] }));
+		assert.doesNotMatch(html, /Abiertas/);
+		assert.match(html, /data-grupo-panel="Fuentes"/);
 	});
 
 	it("una nota tomada de un pasaje enseña su cita aunque aún no tenga texto", () => {
