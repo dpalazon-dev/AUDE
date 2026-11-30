@@ -82,7 +82,6 @@ import { revealCitationSource } from "@/components/citation-source";
 import { createSideQuestionActions, SideThreadBody, SideThreadPanel, SideThreadPopover } from "@/components/side-thread";
 import { useSideThread, type SideThreadOpenArgs } from "@/components/use-side-thread";
 import { useRouter } from "next/navigation";
-import { RecomendacionEnElLateral } from "@/components/estudio/lateral-recomendacion";
 import { practiceProblemForCall } from "@/src/core";
 import { ThinkingCard, ProblemCard, type PracticeThinkingData } from "@/components/practice-cards";
 import { GraphContextCard, type GraphContextData } from "@/components/graph-context-card";
@@ -983,7 +982,6 @@ export function Chat({
 	const sideActions = useMemo(() => createSideQuestionActions({ open: openSideThread }), [openSideThread]);
 	const selectionActions = useMemo(() => [citeAction, ...sideActions], [citeAction, sideActions]);
 	const router = useRouter();
-	const abrirAncla = useCallback((ruta: string) => router.push(ruta), [router]);
 	const transcriptElementRef = useRef<HTMLElement | null>(null);
 	transcriptElementRef.current = transcriptElement;
 	const citationActions = useMemo<CitationActions>(() => ({
@@ -2157,8 +2155,6 @@ ${m.texto}` : m.texto);
 					}
 				/>
 				</Conversation>
-				{/* La Recomendación del tutor (agente-proactivo, ticket 25): en su propia columna, hermana del hilo, nunca dentro de la transcripción. */}
-				<RecomendacionEnElLateral ocupado={busy} abrir={abrirAncla} />
 				{sideThread.state?.mode === "panel" && (
 					<SideThreadPanel>
 						<SideThreadBody
