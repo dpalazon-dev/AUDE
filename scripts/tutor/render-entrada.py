@@ -4,7 +4,7 @@
 # que es exactamente la de `public/tutor/profesor-cuerpo.png` (misma cámara), de modo que al acabar el clip la imagen fija
 # ocupa su sitio sin salto. Cuando exista el asset final (ticket 26) sustituye a `public/tutor/profesor-entrada.webm`.
 #
-# Uso (render barato: 300x400, 16 muestras, 2 s a 24 fps; ffmpeg en el PATH):
+# Uso (render barato: 600x800 (la resolución del fijo), 16 muestras, 2 s a 24 fps; ffmpeg en el PATH):
 #   blender --background --python scripts/tutor/render-entrada.py -- [profesor.blend] [salida.webm]
 # Por defecto: el modelo de `.scratch/agente-proactivo/prototipos/blender/profesor.blend` y `public/tutor/profesor-entrada.webm`.
 import bpy, math, os, shutil, subprocess, sys, tempfile
@@ -13,7 +13,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 MODELO = args[0] if len(args) > 0 else os.path.join(RAIZ, ".scratch", "agente-proactivo", "prototipos", "blender", "profesor.blend")
 SALIDA = args[1] if len(args) > 1 else os.path.join(RAIZ, "public", "tutor", "profesor-entrada.webm")
-FPS, FRAMES, ANCHO, ALTO = 24, 48, 300, 400
+FPS, FRAMES, ANCHO, ALTO = 24, 48, 600, 800
 
 bpy.ops.wm.open_mainfile(filepath=MODELO)
 scn = bpy.context.scene
@@ -59,9 +59,11 @@ for f, x in [(1, -1.6), (13, 0.0), (16, 0.04), (19, 0.0)]:
 for f, z in [(1, 0.0), (4, 0.05), (7, 0.0), (10, 0.05), (13, 0.0)]:
     raiz.location = (raiz.location.x, 0, z)
     raiz.keyframe_insert("location", index=2, frame=f)
-# saludo: levanta el brazo derecho (hacia fuera y arriba), lo agita dos veces y lo baja
-for f, a in [(1, 0), (18, 0), (25, -118), (29, -136), (33, -116), (37, -136), (41, -118), (46, 0), (48, 0)]:
-    clave(pivote, "rotation_euler", (0, math.radians(a), 0), f)
+# saludo: levanta el brazo derecho (hacia fuera y arriba), lo agita una sola vez y lo baja. Con margen: al pasar por la horizontal el
+# brazo se adelanta hacia la cámara (giro en X) y su mano no llega a rozar el borde del encuadre; en la pose alta, tampoco.
+# (fotograma, giro en X, giro en Y), en grados
+for f, ax, ay in [(1, 0, 0), (18, 0, 0), (20, -55, -60), (23, -55, -100), (26, -30, -128), (29, 0, -126), (32, 0, -134), (35, 0, -126), (37, -30, -128), (40, -55, -100), (43, -55, -60), (45, 0, 0), (48, 0, 0)]:
+    clave(pivote, "rotation_euler", (math.radians(ax), math.radians(ay), 0), f)
 
 # ---------- render ----------
 scn.render.resolution_x, scn.render.resolution_y, scn.render.resolution_percentage = ANCHO, ALTO, 100
@@ -78,7 +80,7 @@ tmp = tempfile.mkdtemp(prefix="tutor-entrada-")
 scn.render.filepath = os.path.join(tmp, "f_")
 bpy.ops.render.render(animation=True)
 
-# WebM VP9 con transparencia (yuva420p); sin audio, una pasada, calidad suficiente para 300x400.
+# WebM VP9 con transparencia (yuva420p); sin audio, una pasada, calidad suficiente para 600x800.
 os.makedirs(os.path.dirname(SALIDA), exist_ok=True)
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", os.path.join(tmp, "f_%04d.png"),
                 "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0", "-b:v", "0", "-crf", "38", "-an", SALIDA], check=True)
