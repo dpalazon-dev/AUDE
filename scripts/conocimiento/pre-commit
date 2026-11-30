@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # Gancho pre-commit del repositorio de conocimiento (la base KBOL de la app).
 #
 # Dos puertas, solo si el commit toca registros de kb/:
@@ -16,11 +16,15 @@
 #
 # KBOL: ESTUDIO_KBOL_DIR o ~/KBOL. uv: ESTUDIO_UV o `uv` del PATH.
 # Almacén: KBOL_ALMACEN o, si no está, la carpeta `almacen` junto al repositorio.
+# Código 3 de KBOL («parcial»): se tolera solo si no había nada que examinar (cero citas o cero fuentes, como en una
+# base nueva o con registros sin `sources`). Con alguna cita sin resolver o alguna fuente no comprobada, rechaza. Los
+# códigos 1 y 2 rechazan siempre. Si no se puede ejecutar kbol (uv ausente), también rechaza, con otro mensaje.
 # Instalación: copiar este archivo a <conocimiento>/.git/hooks/pre-commit.
 # Saltarlo en un caso concreto: git commit --no-verify (bajo tu responsabilidad).
 
-archivos=$(git diff --cached --name-only --diff-filter=ACMRD -- 'kb/*.md' 'kb/**/*.md')
-[ -z "$archivos" ] && exit 0
+# Rutas separadas por NUL y sin entrecomillar: valen los nombres con espacios o no ASCII.
+cambios() { git -c core.quotepath=false diff --cached -z --name-only --diff-filter="$1" -- 'kb/*.md' 'kb/**/*.md'; }
+[ -z "$(cambios ACMRD | tr -d '\0')" ] && exit 0
 
 kbol="${ESTUDIO_KBOL_DIR:-${USERPROFILE:-$HOME}/KBOL}"
 uv="${ESTUDIO_UV:-uv}"
@@ -30,25 +34,42 @@ rechazar() { echo "pre-commit: $1" >&2; echo "pre-commit: commit rechazado. Corr
 [ -d "$kbol" ] || rechazar "no encuentro KBOL en $kbol (define ESTUDIO_KBOL_DIR)."
 [ -d "$almacen" ] || rechazar "no encuentro el almacén en $almacen (define KBOL_ALMACEN)."
 
-temporal=$(mktemp -d)
+temporal=$(mktemp -d) || { echo "pre-commit: no puedo crear una carpeta temporal." >&2; exit 1; }
 trap 'rm -rf "$temporal"' EXIT
 # Una ruta que entienda Python en Windows (Git for Windows trae cygpath).
 nativa() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
 kbolcli() { (cd "$kbol" && PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1 "$uv" run --no-sync kbol "$@" 2>&1); }
 informar() { echo "pre-commit: KBOL rechaza $1" >&2; printf '%s\n' "$2" | head -c 2000 >&2; echo >&2; }
+# 126 y 127: el shell no pudo lanzar uv. No es un veredicto de KBOL sobre los registros.
+sin_kbol() { [ "$1" -eq 126 ] || [ "$1" -eq 127 ]; }
+no_ejecuta() { echo "pre-commit: no pude ejecutar kbol con $uv (código $1)." >&2; printf '%s\n' "$2" | head -c 2000 >&2; echo >&2; rechazar "instala uv o define ESTUDIO_UV; el commit no se ha comprobado."; }
+# Código 3 sin nada que examinar: el recuento está a cero (formato de kbol: JSON con `"recuento": {...}`). Cualquier
+# otra salida, o una lectura incompleta, no cuenta como vacía y rechaza.
+vacia() {
+	case "$1" in
+		citas) printf '%s' "$2" | grep -Fq '"recuento": {"resuelta": 0, "rota": 0, "inconsistente": 0, "ambigua": 0, "no_comprobable": 0}' ;;
+		integridad)
+			printf '%s' "$2" | grep -Fq '"recuento": {"coincide": 0, "alterada": 0, "ausente": 0, "no_comprobada": 0}' &&
+				printf '%s' "$2" | grep -Fq '"truncado": false' && printf '%s' "$2" | grep -Fq '"invalidos": []' ;;
+		*) return 1 ;;
+	esac
+}
 
 # 1. validar, solo para los commits hechos a mano.
 committer=$(git var GIT_COMMITTER_IDENT 2>/dev/null)
 case "$committer" in
 	*"<estudio@learning.local>"*) ;;
 	*)
-		cambiados=$(git diff --cached --name-only --diff-filter=ACMR -- 'kb/*.md' 'kb/**/*.md')
+		cambios ACMR > "$temporal/cambiados" || rechazar "no puedo listar los registros del índice."
 		fallos=0
-		for archivo in $cambiados; do
+		while IFS= read -r -d '' archivo; do
 			copia="$temporal/$(basename "$archivo")"
 			git show ":$archivo" > "$copia" || rechazar "no puedo leer $archivo del índice."
-			salida=$(kbolcli validar --modo propuesta "$(nativa "$copia")") || { informar "$archivo" "$salida"; fallos=1; }
-		done
+			salida=$(kbolcli validar --modo propuesta "$(nativa "$copia")")
+			codigo=$?
+			sin_kbol "$codigo" && no_ejecuta "$codigo" "$salida"
+			[ "$codigo" -eq 0 ] || { informar "$archivo" "$salida"; fallos=1; }
+		done < "$temporal/cambiados"
 		[ $fallos -eq 0 ] || rechazar "hay registros que KBOL no valida."
 		;;
 esac
@@ -57,6 +78,12 @@ esac
 arbol="$temporal/arbol"
 git checkout-index -a --prefix="$arbol/" || rechazar "no puedo reconstruir el árbol preparado."
 for operacion in citas integridad; do
-	salida=$(kbolcli "$operacion" "$(nativa "$arbol")" --carpeta kb --almacen "$(nativa "$almacen")") || { informar "la comprobación de $operacion" "$salida"; rechazar "kbol $operacion no termina limpio."; }
+	salida=$(kbolcli "$operacion" "$(nativa "$arbol")" --carpeta kb --almacen "$(nativa "$almacen")")
+	codigo=$?
+	[ "$codigo" -eq 0 ] && continue
+	sin_kbol "$codigo" && no_ejecuta "$codigo" "$salida"
+	[ "$codigo" -eq 3 ] && vacia "$operacion" "$salida" && continue
+	informar "la comprobación de $operacion" "$salida"
+	rechazar "kbol $operacion no termina limpio (código $codigo)."
 done
 exit 0
