@@ -307,7 +307,19 @@ test('en singular: «1 día», «1 elemento» y, con menos de un día de ritmo, 
   const p = await planCon(f, 'Álgebra', ['tema:A', `hito:Final@${fechaEn(1)}`]);
   const r = (await enRiesgo(f, p))!;
   assert.ok(r, 'hay recomendación de plan en riesgo');
-  assert.match(r.motivo.visto, /Antes del hito «Final» de «Álgebra» \(\d{4}-\d\d-\d\d, dentro de 1 día\) quedan 1 elemento sin hacer, y en las últimas cuatro semanas estudiaste 1 día: a ese ritmo serían menos de un día de estudio hasta entonces\./);
+  assert.match(r.motivo.visto, /Antes del hito «Final» de «Álgebra» \(\d{4}-\d\d-\d\d, dentro de 1 día\) queda 1 elemento sin hacer, y en las últimas cuatro semanas estudiaste 1 día: a ese ritmo serían menos de un día de estudio hasta entonces\./);
+});
+
+test('una unidad abandonada que también sería el tema rezagado de un plan solo tiene una tarjeta', async t => {
+  const f = await fixture(t);
+  const p = await planCon(f, 'Álgebra', ['tarea:Leer', 'tema:A', 'tema:B']);
+  await trabajar(f, p, 'A', casiTodoAA);
+  await trabajar(f, p, 'B', [malo(20), malo(18)]);
+  const vigentes = await f.vigentes();
+  const unidadB = f.store.getPlan(p.id)!.elementos.find(e => e.id === p.ids['B'])!.unitId!;
+  assert.equal(vigentes.filter(v => v.ancla.id === unidadB || v.elementoId === p.ids['B']).length, 1, 'una sola tarjeta sobre B');
+  assert.ok(vigentes.some(v => v.tipo === 'tema-abandonado' && v.ancla.id === unidadB), 'la de B es la de tema abandonado');
+  assert.equal(vigentes.some(v => v.tipo === 'priorizar-area'), false);
 });
 
 test('frontera: con 42 días (3·28 = 2·42) no hay riesgo; con 41 sí', async t => {
