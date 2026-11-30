@@ -12,18 +12,18 @@
     "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {
-    "abcjs": "6.7.2",
+    "abcjs": "6.7.3",
     "buffer": "6.0.3",
     "isomorphic-tikzjax": "0.1.1",
-    "smiles-drawer": "2.4.1"
+    "smiles-drawer": "2.4.2"
   },
   "devDependencies": {
-    "@types/node": "24.13.3",
+    "@types/node": "24.19.4",
     "esbuild": "0.28.2",
-    "katex": "0.18.2",
+    "katex": "0.19.1",
     "learnharness-plugin-api": "file:.sdk",
-    "puppeteer-core": "25.16.0",
-    "tsx": "4.23.12",
+    "puppeteer-core": "25.19.0",
+    "tsx": "4.23.15",
     "typescript": "5.9.3"
   }
 }
