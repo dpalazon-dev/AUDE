@@ -28,10 +28,14 @@ const entradasReproducidas = new Set<string>();
 
 const movimientoReducido = () => typeof window !== "undefined" && window.matchMedia(MOVIMIENTO_REDUCIDO).matches;
 
-/** Al retirarse el vídeo (acabó, falló o se desmonta) se libera: pausa, sin fuente y recarga vacía, para no dejar el decodificador abierto. */
+/**
+ * Al retirarse el vídeo (acabó, falló o se desmonta) solo se pausa: el navegador libera el decodificador al sacar el elemento del
+ * DOM. No se quita `src` ni se recarga: con StrictMode (desarrollo) React monta, limpia y vuelve a montar la ref, y como la prop
+ * `src` no cambia no la repondría, dejando el vídeo sin fuente.
+ */
 const liberarVideo: RefCallback<HTMLVideoElement> = (video) => {
 	if (!video) return;
-	return () => { video.pause(); video.removeAttribute("src"); video.load(); };
+	return () => { video.pause(); };
 };
 
 /**
