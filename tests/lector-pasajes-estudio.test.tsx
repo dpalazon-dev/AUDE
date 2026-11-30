@@ -242,7 +242,7 @@ describe("pulsar un pasaje resaltado y anotar con símbolo", () => {
 			for (const simbolo of ["?", "⚠", "X", "★"]) await p.pulsar(p.doc.querySelector(`[data-anotar-simbolo="${simbolo}"]`)!);
 			await p.pulsar(boton(p.doc, "Añadir a mis notas")!);
 			assert.deepEqual(llamadas, [[41, "Una selección cualquiera", "?"], [41, "Una selección cualquiera", "⚠"], [41, "Una selección cualquiera", "X"], [41, "Una selección cualquiera", "★"], [41, "Una selección cualquiera", undefined]]);
-			assert.match(panel(p.doc)!.querySelector('[role="status"]')!.textContent ?? "", /Añadido a «Cormen»/);
+			assert.ok(!(p.doc.body.textContent ?? "").includes("Escribe allí qué significa para ti"));
 		} finally { p.restaurar(); }
 	});
 	it("tras anotar, el panel pasa a la nota recién creada y ya no ofrece anotar la misma cita", async () => {
@@ -261,6 +261,7 @@ describe("pulsar un pasaje resaltado y anotar con símbolo", () => {
 			assert.ok(boton(p.doc, "Abrir en el cuaderno"));
 			assert.equal(boton(p.doc, "Añadir a mis notas"), undefined);
 			assert.equal(p.doc.querySelectorAll("[data-anotar-simbolo]").length, 0);
+			assert.ok(!(p.doc.body.textContent ?? "").includes("Escribe allí qué significa para ti"), "tras anotar no hay aviso antiguo");
 			assert.equal(anotadas, 1);
 		} finally { p.restaurar(); }
 	});
