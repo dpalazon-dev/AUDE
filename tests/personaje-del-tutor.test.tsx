@@ -118,14 +118,26 @@ describe("el personaje del tutor", () => {
 		assert.equal(imagen()!.getAttribute("src"), ASSETS_DEL_TUTOR.cuerpo);
 	});
 
-	it("al retirarse el clip libera el vídeo: pausa, sin fuente y recarga vacía", async () => {
+	it("al retirarse el clip lo pausa, sin quitarle la fuente ni recargarlo", async () => {
 		const { desmontar } = await montar(nueva());
-		const clip = video()! as unknown as { pause: () => void; load: () => void; getAttribute: (n: string) => string | null };
+		const clip = video()! as unknown as { pause: () => void; load: () => void; removeAttribute: (n: string) => void };
 		const llamadas: string[] = [];
 		clip.pause = () => { llamadas.push("pause"); };
-		clip.load = () => { llamadas.push(`load sin src=${clip.getAttribute("src") === null}`); };
+		clip.load = () => { llamadas.push("load"); };
+		clip.removeAttribute = (n) => { llamadas.push(`quita ${n}`); };
 		await desmontar();
-		assert.deepEqual(llamadas, ["pause", "load sin src=true"]);
+		assert.deepEqual(llamadas, ["pause"]);
+	});
+
+	it("dentro de StrictMode (montar, limpiar y volver a montar la ref) el vídeo conserva su fuente", async () => {
+		const host = document.createElement("div") as unknown as HTMLElement;
+		document.body.append(host);
+		const { createRoot } = await import("react-dom/client");
+		const root = createRoot(host);
+		roots.push({ root, host });
+		await act(async () => { root.render(<React.StrictMode><Personaje clave={nueva()} /></React.StrictMode>); });
+		assert.ok(video() !== null, "el clip");
+		assert.equal(String(video()!.getAttribute("src")), String(ASSETS_DEL_TUTOR.entrada));
 	});
 
 	it("si el vídeo falla, cae a la imagen fija", async () => {
