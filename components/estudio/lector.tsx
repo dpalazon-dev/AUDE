@@ -43,7 +43,7 @@ export interface AccionesLector {
 	/** Guarda la cita verificada como hecho de la base de conocimiento; cuenta como captura. */
 	capturarHecho(pagina: number, cita: string, datos: DatosHecho): Promise<void>;
 	/** Añade el pasaje a la nota de fuente (de la unidad, si se abrió desde una), con su símbolo si se eligió uno; cuenta como captura. */
-	anotar(pagina: number, cita: string, simbolo?: Simbolo): Promise<{ id: string; title: string }>;
+	anotar(pagina: number, cita: string, simbolo?: Simbolo): Promise<{ id: string; title: string; blockId: string }>;
 	/** Abre el cuaderno donde quedó la nota (ticket 09). */
 	abrirCuaderno(id: string): void;
 	copiar(texto: string): void;
@@ -91,10 +91,12 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 
 	const anotar = (simbolo?: Simbolo) => {
 		setResultado({ texto: "Añadiendo…" });
-		informar(acciones.anotar(vista.page, cita, simbolo), v => ({
-			texto: `Añadido a «${(v as { title: string }).title}»${unidad ? ", en la unidad" : ""}. Escribe allí qué significa para ti.`,
-			cuadernoId: (v as { id: string }).id,
-		}));
+		informar(acciones.anotar(vista.page, cita, simbolo), v => {
+			const nb = v as { id: string; title: string; blockId: string };
+			// La nota recién creada pasa a ser la activa: el panel la muestra y ya no ofrece anotar otra vez la misma cita.
+			setNotaActiva({ notebookId: nb.id, blockId: nb.blockId });
+			return { texto: `Añadido a «${nb.title}»${unidad ? ", en la unidad" : ""}. Escribe allí qué significa para ti.`, cuadernoId: nb.id };
+		});
 	};
 	// Pulsar un pasaje resaltado lo selecciona como nota; arrastrar sobre él para seleccionar texto no.
 	const abrirNota = (p: PasajeAnotado) => {
@@ -448,9 +450,10 @@ export function Lector({ documentId, unidadId, paginaPedida, initialConfigured }
 							contar();
 						},
 						anotar: async (page, quote, symbol) => {
-							const nb = await llamarEstudio<{ id: string; title: string }>("anotar-pasaje", { documentId, page, quote, ...(symbol ? { symbol } : {}), ...(unidadId ? { unitId: unidadId } : {}) });
+							const nb = await llamarEstudio<{ id: string; title: string; blockId: string }>("anotar-pasaje", { documentId, page, quote, ...(symbol ? { symbol } : {}), ...(unidadId ? { unitId: unidadId } : {}) });
 							contar();
-							void cargarNotas();
+							// Se espera a la recarga para que la nota esté ya entre los pasajes cuando el panel pase a ella.
+							await cargarNotas();
 							return nb;
 						},
 						copiar: (texto) => { void navigator.clipboard?.writeText(texto); },
