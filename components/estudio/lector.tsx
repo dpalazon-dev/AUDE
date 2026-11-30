@@ -4,12 +4,12 @@
  * El lector (ticket 05, historias 28 a 30 y 34): una página de un documento
  * con su índice. Se abre desde Biblioteca o desde una fuente de la unidad y
  * vuelve a la última página leída. Al seleccionar un pasaje se puede
- * preguntar al tutor (conversación nueva con el pasaje y su página, ADR 0003),
+ * preguntar al tutor con una de tres intenciones (conversación nueva con el pasaje y su página, ADR 0003),
  * guardarlo como hecho, añadirlo a las notas o copiarlo con su referencia.
  *
  * Los pasajes que ya tienen nota en la nota de fuente de esta lectura se resaltan en la página con su símbolo; pulsar uno abre
  * el panel con su nota en lugar de los botones de anotar (ticket 04 de «marcas propias»). El lector recuerda sobre qué nota
- * está (`notebookId` y `blockId`), que es lo que el ticket 05 pasa al tutor como contexto.
+ * está (`notebookId` y `blockId`), que es lo que las intenciones pasan al tutor como contexto.
  *
  * Abierto desde una unidad, las notas van a la nota de fuente de esa unidad y,
  * al cerrar el lector con capturas nuevas, la unidad registra la fuente
@@ -24,7 +24,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { llamarEstudio } from "./llamar";
-import { useAbrirConversacion } from "./abrir-conversacion";
+import { useAbrirConversacion, type IntencionLector } from "./abrir-conversacion";
 import { rutaCuaderno, type Cuaderno, type Simbolo } from "./cuadernos";
 import { significado, tintaDe } from "./pagina";
 import { SIMBOLOS_DEL_LECTOR, clasesDePasaje, notaDeFuente, subrayada, pasajesDePagina, trocear, type PasajeAnotado } from "./pasajes-lector";
@@ -38,7 +38,8 @@ export interface DatosHecho { afirmacion: string; titulo: string; fecha: string;
 export interface AccionesLector {
 	cerrar(): void;
 	ir(pagina: number): void;
-	preguntar(pagina: number, cita: string): void;
+	/** Abre una conversación con el tutor sobre el pasaje, con lo que David quiere de él y, si preguntó desde una nota, la referencia a ella. */
+	preguntar(pagina: number, cita: string, intencion: IntencionLector, nota?: { notebookId: string; blockId: string }): void;
 	verificar(pagina: number, cita: string): Promise<ComprobacionCita>;
 	/** Guarda la cita verificada como hecho de la base de conocimiento; cuenta como captura. */
 	capturarHecho(pagina: number, cita: string, datos: DatosHecho): Promise<void>;
@@ -68,7 +69,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 	acciones: AccionesLector;
 }) {
 	const [cita, setCita] = useState(seleccionInicial);
-	/** La nota sobre la que está el lector, si se pulsó un pasaje resaltado: el ticket 05 la pasa al tutor como contexto. */
+	/** La nota sobre la que está el lector, si se pulsó un pasaje resaltado: las intenciones la pasan al tutor como contexto. */
 	const [notaActiva, setNotaActiva] = useState<{ notebookId: string; blockId: string } | null>(null);
 	const [resultado, setResultado] = useState<{ texto: string; estado?: string; cuadernoId?: string } | null>(null);
 	const [verificada, setVerificada] = useState(false);
@@ -232,7 +233,11 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 							<blockquote className="rounded-md bg-muted px-3 py-2 text-sm italic">{cita.length > 400 ? `${cita.slice(0, 400)}…` : cita}</blockquote>
 							{nota && <NotaDelPasaje nota={nota} />}
 							<div className="mt-3 flex flex-wrap gap-1">
-								<Button size="sm" disabled={ocupado} onClick={() => acciones.preguntar(vista.page, cita)}>Preguntar al tutor</Button>
+								<Button size="sm" disabled={ocupado} onClick={() => acciones.preguntar(vista.page, cita, "entender", notaActiva ?? undefined)}>Entender</Button>
+								<Button size="sm" variant="outline" disabled={ocupado} onClick={() => acciones.preguntar(vista.page, cita, "contrastar", notaActiva ?? undefined)}>Contrastar mi explicación</Button>
+								{notaActiva && (
+									<Button size="sm" variant="outline" disabled={ocupado} onClick={() => acciones.preguntar(vista.page, cita, "contradiccion", notaActiva)}>Investigar la contradicción</Button>
+								)}
 								<Button size="sm" variant="outline" disabled={ocupado} onClick={() => {
 									setResultado({ texto: "Comprobando la cita…" });
 									informar(acciones.verificar(vista.page, cita), v => {
@@ -434,10 +439,10 @@ export function Lector({ documentId, unidadId, paginaPedida, initialConfigured }
 					acciones={{
 						cerrar: () => void cerrar(),
 						ir: (n) => setNumero(n),
-						preguntar: (page, quote) => {
+						preguntar: (page, quote, intencion, nota) => {
 							// Preguntar también cierra la lectura: lo capturado hasta aquí queda registrado.
 							void registrar().catch(() => {}).then(() => conversacion.abrir(`Pasaje de ${vista.title}`, {
-								tipo: "pasaje", documentId, page, quote, ...(unidadId ? { unitId: unidadId } : {}),
+								tipo: "pasaje", documentId, page, quote, intencion, ...(nota ? { nota } : {}), ...(unidadId ? { unitId: unidadId } : {}),
 							}));
 						},
 						verificar: (page, quote) => llamarEstudio<ComprobacionCita>("verificar-cita", { documentId, page, quote }),

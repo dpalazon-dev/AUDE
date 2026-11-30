@@ -351,6 +351,11 @@ export interface StudyContextDetails {
 	titulo: string;
 	lineas: string[];
 	unidadId: string | null;
+	/** Only a passage asked about from the reader: what he wants from the tutor, the note he asked about
+	 *  (read back when the conversation opens) and what the context lacks. */
+	intencion?: "entender" | "contrastar" | "contradiccion";
+	nota?: { notebookId: string; blockId: string };
+	aviso?: string;
 }
 
 /** A conversation opened from a unit, a passage or an attempt

@@ -14,7 +14,7 @@ import { openStudyStore } from '../src/estudio/study/store.ts';
 import { answerHash } from '../src/estudio/practice/schema.ts';
 
 interface Chat { id: string; title: string; updatedAt: string; messages: number }
-interface Contexto { content: string; details: { tipo: string; titulo: string; lineas: string[]; unidadId: string | null } }
+interface Contexto { content: string; details: { tipo: string; titulo: string; lineas: string[]; unidadId: string | null; intencion?: string; nota?: { notebookId: string; blockId: string }; aviso?: string } }
 
 async function fixture(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-contexto-'));
@@ -273,4 +273,127 @@ test('la lista da el plan del tema de la unidad; una unidad sin plan no tiene ni
     ['chat-fuera', null],
     ['chat-libre', null],
   ]);
+});
+
+/* ---------- Marcas propias, ticket 05: las tres intenciones del lector ---------- */
+
+type Fix = Awaited<ReturnType<typeof fixture>>;
+type Bloque = { id: string; kind: 'nota'; symbol: string | null; text: string; locator: string; quote: string; estado?: string; contrasta?: { notebookId: string; blockId: string } };
+const nb = (id: string, title: string, documentId: string | null, blocks: Bloque[]) => ({
+  id, revision: 1, title, kind: 'fuente', unitId: null, documentId, blocks, createdAt: '2026-11-20T10:00:00.000Z', updatedAt: '2026-11-20T10:00:00.000Z', areaId: null,
+});
+const bloque = (id: string, symbol: string | null, text: string, quote: string, locator = 'p. 4', extra: Partial<Bloque> = {}): Bloque => ({ id, kind: 'nota', symbol, text, locator, quote, ...extra });
+
+/** Un documento, otra fuente y las notas: «duda» con texto y enlazada, «sola» sin enlace, «vacia» sin texto, «rota» enlazada a una nota que ya no existe. */
+function conNotas(f: Fix, fisId: string) {
+  documento(f, 'doc-1', 'Principia', fisId);
+  documento(f, 'doc-2', 'Óptica', fisId);
+  f.store.saveNotebook(nb('nb-otro', 'Notas de Óptica', 'doc-2', [bloque('b-otro', null, '', 'La luz es una onda.', 'p. 7')]) as never, null);
+  f.store.saveNotebook(nb('nb-1', 'Notas de Principia', 'doc-1', [
+    bloque('duda', '?', 'Creo que la fuerza es proporcional a la velocidad', 'Todo cuerpo persevera', 'p. 4', { contrasta: { notebookId: 'nb-otro', blockId: 'b-otro' } }),
+    bloque('sola', '⚠', 'Esto me chirría', 'Todo cuerpo persevera', 'p. 4', { estado: 'resuelta' }),
+    bloque('vacia', null, '', 'Todo cuerpo persevera'),
+    bloque('rota', '?', 'Contradice otra', 'Todo cuerpo persevera', 'p. 4', { contrasta: { notebookId: 'nb-otro', blockId: 'borrado' } }),
+  ]) as never, null);
+}
+const pasaje = (extra: Record<string, unknown>) => ({ tipo: 'pasaje', documentId: 'doc-1', page: 4, quote: 'Todo cuerpo persevera', ...extra });
+const ref = (blockId: string) => ({ notebookId: 'nb-1', blockId });
+
+test('sin intención ni nota el pasaje es el de siempre, sin campos nuevos', async t => {
+  const f = await fixture(t);
+  const { fis } = await espacioConUnidad(f);
+  conNotas(f, fis.id);
+  const c = await f.abrir('c', pasaje({}));
+  assert.deepEqual(Object.keys(c.details).sort(), ['lineas', 'tipo', 'titulo', 'unidadId']);
+  assert.match(c.content, /\n\nHe wants to talk about this passage\. Before explaining, ask what he understands of it in his own words; cite the page when you use it\.$/);
+});
+
+test('entender: explica el punto, los supuestos y comprueba con una pregunta breve, sin nota', async t => {
+  const f = await fixture(t);
+  const { fis } = await espacioConUnidad(f);
+  conNotas(f, fis.id);
+  const c = await f.abrir('c', pasaje({ intencion: 'entender' }));
+  assert.match(c.content, /He wants to understand this passage\. Explain the specific point it makes, state the assumptions it rests on and close by checking his understanding with one short question\./);
+  assert.doesNotMatch(c.content, /His note/);
+  assert.equal(c.details.intencion, 'entender');
+  assert.equal(c.details.aviso, undefined);
+  assert.equal(c.details.nota, undefined);
+});
+
+test('contrastar con nota: lleva el texto de la nota, su símbolo y su estado, y prohíbe dar una versión corregida', async t => {
+  const f = await fixture(t);
+  const { fis } = await espacioConUnidad(f);
+  conNotas(f, fis.id);
+  const c = await f.abrir('c', pasaje({ intencion: 'contrastar', nota: ref('duda') }));
+  assert.match(c.content, /His note on this passage, marked «\?» \(open\), says:\n> Creo que la fuerza es proporcional a la velocidad\n/);
+  assert.match(c.content, /his explanation is the text of his note above\. Examine it/);
+  assert.match(c.content, /Never write a corrected or improved version of his explanation for him to copy/);
+  assert.doesNotMatch(c.content, /has not written one yet/);
+  assert.ok(c.details.lineas.includes('Tu nota con ? (abierta) dice «Creo que la fuerza es proporcional a la velocidad».'));
+  assert.deepEqual(c.details.nota, ref('duda'));
+  const resuelta = await f.abrir('c2', pasaje({ intencion: 'contrastar', nota: ref('sola') }));
+  assert.match(resuelta.content, /marked «⚠» \(resolved\), says:\n> Esto me chirría/);
+});
+
+test('contrastar sin nota, o con una nota sin texto: primero le pide que formule su explicación', async t => {
+  const f = await fixture(t);
+  const { fis } = await espacioConUnidad(f);
+  conNotas(f, fis.id);
+  for (const [chat, extra] of [['c1', {}], ['c2', { nota: ref('vacia') }]] as const) {
+    const c = await f.abrir(chat, pasaje({ intencion: 'contrastar', ...extra }));
+    assert.match(c.content, /but he has not written one yet\. Do not explain the passage and do not offer an explanation of your own\. First ask him to put it in his own words/);
+    assert.match(c.content, /Never write a corrected or improved version/);
+    assert.ok(c.details.lineas.includes('Todavía no has escrito tu explicación; el tutor te pedirá primero que la formules.'));
+    assert.equal(c.details.aviso, undefined);
+  }
+  const vacia = await f.abrir('c3', pasaje({ intencion: 'contrastar', nota: ref('vacia') }));
+  assert.match(vacia.content, /He has a note on this passage, but he has not written anything in it yet\./);
+});
+
+test('contradicción con pasaje enlazado: lleva el segundo con su cuaderno, su fuente, su página y su cita, y compara sin dar por falsa ninguna', async t => {
+  const f = await fixture(t);
+  const { fis } = await espacioConUnidad(f);
+  conNotas(f, fis.id);
+  const c = await f.abrir('c', pasaje({ intencion: 'contradiccion', nota: ref('duda') }));
+  assert.match(c.content, /His note is set against this other passage, from «Óptica», p\. 7 \(in the notebook «Notas de Óptica»\):\n> La luz es una onda\.\n/);
+  assert.match(c.content, /Compare the two claims: what each says, its scope and the conditions under which it holds\. Do not take for granted that either is false/);
+  assert.doesNotMatch(c.content, /not linked/);
+  assert.ok(c.details.lineas.includes('Lo contrastas con «La luz es una onda.», de «Óptica», p. 7, en la nota «Notas de Óptica».'));
+  assert.equal(c.details.aviso, undefined);
+  assert.equal(c.details.intencion, 'contradiccion');
+});
+
+test('contradicción sin pasaje enlazado (sin nota, sin enlace o con un enlace roto): no se bloquea, avisa y pide ayudar a localizarlo sin inventarlo', async t => {
+  const f = await fixture(t);
+  const { fis } = await espacioConUnidad(f);
+  conNotas(f, fis.id);
+  for (const [chat, extra] of [['c1', {}], ['c2', { nota: ref('sola') }], ['c3', { nota: ref('rota') }]] as const) {
+    const c = await f.abrir(chat, pasaje({ intencion: 'contradiccion', ...extra }));
+    assert.match(c.content, /his note is not linked to a second passage yet\. Do not invent that passage or guess what it says\. Help him find where the other claim is/);
+    assert.equal(c.details.aviso, 'Falta el segundo pasaje de la contradicción. El tutor te ayudará a localizarlo, sin inventarlo.');
+    assert.doesNotMatch(c.content, /set against this other passage/);
+  }
+});
+
+test('la nota se lee en el servidor: una nota inexistente, de otro documento, o una intención sin pasaje, se rechazan', async t => {
+  const f = await fixture(t);
+  const { fis, unidad } = await espacioConUnidad(f);
+  conNotas(f, fis.id);
+  await assert.rejects(f.abrir('c1', pasaje({ intencion: 'entender', nota: ref('no-existe') })), /La nota no existe/);
+  await assert.rejects(f.abrir('c2', pasaje({ intencion: 'entender', nota: { notebookId: 'nb-otro', blockId: 'b-otro' } })), /no es de este documento/);
+  await assert.rejects(f.abrir('c3', pasaje({ intencion: 'adivinar' })), /input\.intencion must be/);
+  await assert.rejects(f.abrir('c4', { tipo: 'unidad', unitId: unidad.id, intencion: 'entender' }), /only apply to a passage/);
+  await assert.rejects(f.abrir('c5', pasaje({ nota: { notebookId: 'nb-1', blockId: 'duda', extra: 1 } })), /not allowed/);
+  assert.deepEqual(await f.call('conversaciones'), []);
+});
+
+test('la intención y la nota no cambian dónde queda la conversación: en la unidad desde la que se leía', async t => {
+  const f = await fixture(t);
+  const { fis, unidad } = await espacioConUnidad(f);
+  conNotas(f, fis.id);
+  const c = await f.abrir('c', pasaje({ intencion: 'entender', nota: ref('duda'), unitId: unidad.id }));
+  assert.equal(c.details.unidadId, unidad.id);
+  assert.ok(c.details.lineas.includes('Unidad: Leyes de Newton'));
+  const lectura = await f.call<{ conversaciones: { id: string }[] }>('unidad', { id: unidad.id });
+  assert.deepEqual(lectura.conversaciones.map(x => x.id), ['c']);
 });

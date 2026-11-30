@@ -175,3 +175,59 @@ describe("POST /api/chats: studyContext se convierte en message[0]", () => {
 		assert.equal(chatStore.getChat(id)!.messages.length, 0);
 	});
 });
+
+// ── marcas propias, ticket 05: intención y referencia a la nota ──────────────
+
+describe("la tarjeta con intención", () => {
+	const base = { tipo: "pasaje" as const, titulo: "Principia, p. 4", lineas: ["Todo cuerpo persevera"], unidadId: null };
+	const pintar = (data: object) => renderToStaticMarkup(React.createElement(StudyContextCard, { data: data as never }));
+
+	it("dice la intención en castellano, sin jerga, sin desplegar", () => {
+		assert.match(pintar({ ...base, intencion: "entender" }), /Quieres entender este pasaje\./);
+		assert.match(pintar({ ...base, intencion: "contrastar" }), /Quieres contrastar tu explicación con el pasaje\./);
+		assert.match(pintar({ ...base, intencion: "contradiccion" }), /Quieres investigar si este pasaje se contradice con otro\./);
+	});
+
+	it("avisa de que falta el segundo pasaje con el color de aviso del tema, también plegada", () => {
+		const html = pintar({ ...base, intencion: "contradiccion", aviso: "Falta el segundo pasaje de la contradicción. El tutor te ayudará a localizarlo, sin inventarlo." });
+		assert.match(html, /role="note"[^>]*text-warning[^>]*>Falta el segundo pasaje de la contradicción/);
+		assert.match(html, /aria-expanded="false"/);
+	});
+
+	it("sin intención ni aviso es la de siempre", () => {
+		const html = pintar(base);
+		assert.doesNotMatch(html, /study-context-intencion|study-context-aviso/);
+	});
+});
+
+describe("POST /api/chats: la referencia a la nota queda en el contexto de la conversación", () => {
+	it("intención y nota se guardan en el mensaje de contexto, sobreviven a releer el registro de disco y llegan a la vista", async () => {
+		const { openStudyStore } = await import("../src/estudio/study/store.ts");
+		const store = openStudyStore(path.join(TMP_DATA, "estudio", "study"));
+		store.saveNotebook({
+			id: "nb-1", revision: 1, title: "Notas de CLRS", kind: "fuente", unitId: null, documentId: "doc-1", createdAt: "2026-11-20T10:00:00.000Z", updatedAt: "2026-11-20T10:00:00.000Z", areaId: null,
+			blocks: [{ id: "n1", kind: "nota", symbol: "?", text: "¿Y si hay aristas negativas?", locator: "p. 658", quote: "Dijkstra's algorithm maintains a set S" }],
+		} as never, null);
+		const res = await crear({ title: "t", studyContext: { tipo: "pasaje", documentId: "doc-1", page: 658, quote: "Dijkstra's algorithm maintains a set S", intencion: "contradiccion", nota: { notebookId: "nb-1", blockId: "n1" } } });
+		assert.equal(res.status, 200);
+		const { id } = (await res.json()) as { id: string };
+		const m = marcador(id) as unknown as { content: string; details: Record<string, unknown> };
+		assert.match(m.content, /His note on this passage, marked «\?» \(open\), says:\n> ¿Y si hay aristas negativas\?/);
+		assert.deepEqual(m.details.nota, { notebookId: "nb-1", blockId: "n1" });
+		assert.equal(m.details.intencion, "contradiccion");
+		assert.match(String(m.details.aviso), /Falta el segundo pasaje/);
+		// El registro se lee de disco en cada llamada: lo que ve el ticket 07 al abrir la conversación.
+		const otraVez = chatStore.getChat(id)!.messages[0] as unknown as { details: Record<string, unknown> };
+		assert.deepEqual(otraVez.details, m.details);
+		const view = projectView(chatStore.getChat(id)!.messages as never);
+		assert.deepEqual((view[0]!.parts[0] as { data: unknown }).data, m.details);
+	});
+
+	it("una nota que no existe no deja conversación huérfana", async () => {
+		const antes = chatStore.listChats().length;
+		const res = await crear({ title: "t", studyContext: { tipo: "pasaje", documentId: "doc-1", page: 1, quote: "x", intencion: "entender", nota: { notebookId: "nb-1", blockId: "no-existe" } } });
+		assert.equal(res.status, 400);
+		assert.match(((await res.json()) as { error: string }).error, /La nota no existe/);
+		assert.equal(chatStore.listChats().length, antes);
+	});
+});
