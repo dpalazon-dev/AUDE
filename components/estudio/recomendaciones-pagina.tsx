@@ -15,7 +15,7 @@ import { BandaSuperior, CabeceraPagina, MARCO_LISTA, Vacio } from "./marco";
 import { useRecomendaciones, type RecomendacionVigente } from "./recomendacion-vigente";
 
 /** Los dos bloques de la página: lo que toca al plan y lo que son detalles; un bloque sin tarjetas no se muestra. */
-const BLOQUES = [
+export const BLOQUES = [
 	{ titulo: "Tu plan", tipos: ["plan-en-riesgo", "priorizar-area", "tema-abandonado"] },
 	{ titulo: "Detalles", tipos: ["cambiar-enfoque", "preparar-hito", "planificar-tarea"] },
 ] as const;

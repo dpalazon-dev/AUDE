@@ -36,7 +36,8 @@ export function consejoDe(tipo: TipoRecomendacion, titulo: string, visto: string
     case 'cambiar-enfoque':
       return { consejo: `Prueba otro enfoque en «${titulo}»`, porque: falloDe(visto) };
     case 'preparar-hito': {
-      const dias = /es hoy/.test(visto) ? 0 : /es mañana/.test(visto) ? 1 : numeroDe(visto, /dentro de (\d+) días/);
+      // Se ancla tras el cierre del objetivo («…» es hoy): un título de hito que contenga esas palabras no cuenta.
+      const dias = /» es hoy/.test(visto) ? 0 : /» es mañana/.test(visto) ? 1 : numeroDe(visto, /» es dentro de (\d+) días/);
       const cuando = dias === 0 ? 'Es hoy' : dias === 1 ? 'Es mañana' : dias === null ? 'Se acerca' : `Es dentro de ${dias} días`;
       return { consejo: `Prepara «${titulo}»`, porque: `${cuando} y hay temas flojos.` };
     }

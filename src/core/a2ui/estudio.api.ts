@@ -10,6 +10,7 @@
  */
 import { z } from "zod3";
 import { CommonSchemas } from "@a2ui/web_core/v1_0";
+import { TIPOS_DE_RECOMENDACION } from "./recomendacion-del-tutor.ts";
 
 /** Estado de interacción de una superficie con acciones, en su modelo de datos: la función de dominio lo escribe. */
 const INTERACCION = {
@@ -125,7 +126,7 @@ export const RecomendacionDelTutorApi = {
 		/** De qué habla (la tarea, o la unidad): el título de la conversación que abre «Hablarlo». */
 		titulo: z.string(),
 		/** El tipo de la recomendación: elige el icono de la tarjeta. */
-		tipo: z.enum(["plan-en-riesgo", "priorizar-area", "tema-abandonado", "cambiar-enfoque", "preparar-hito", "planificar-tarea"]),
+		tipo: z.enum(TIPOS_DE_RECOMENDACION),
 		/** El título de la tarjeta: el consejo en imperativo suave, sin fechas ni recuentos. */
 		consejo: z.string(),
 		/** La única línea de porqué que se ve sin desplegar. */

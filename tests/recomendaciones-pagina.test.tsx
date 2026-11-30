@@ -13,8 +13,8 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import type { Root } from "react-dom/client";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { ServerEventsProvider, type NotifySource } from "../components/server-events.tsx";
-import { PaginaRecomendaciones } from "../components/estudio/recomendaciones-pagina.tsx";
-import { recomendacionDelTutor } from "../src/core/a2ui/recomendacion-del-tutor.ts";
+import { BLOQUES, PaginaRecomendaciones } from "../components/estudio/recomendaciones-pagina.tsx";
+import { TIPOS_DE_RECOMENDACION, recomendacionDelTutor } from "../src/core/a2ui/recomendacion-del-tutor.ts";
 
 const vigente = (id: string, mostradaEn: string | null) =>
 	({ id, tipo: "planificar-tarea", ancla: { tipo: "plan", id: "p1" }, elementoId: "t1", mostradaEn, titulo: `Tarea ${id}`, objeto: "Dominar álgebra" });
@@ -92,5 +92,12 @@ describe("PaginaRecomendaciones", () => {
 		await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
 		assert.equal(document.querySelector("[role=alert]"), null);
 		assert.ok(document.querySelector("[data-recomendacion=r1]") !== null, "la recomendación sigue en la página");
+	});
+});
+
+describe("BLOQUES de la página", () => {
+	it("cada tipo de recomendación pertenece a algún bloque, o su tarjeta no se vería", () => {
+		const enBloques = BLOQUES.flatMap((b) => [...b.tipos]) as string[];
+		for (const tipo of TIPOS_DE_RECOMENDACION) assert.ok(enBloques.includes(tipo), `el tipo «${tipo}» no está en ningún bloque`);
 	});
 });
