@@ -7,6 +7,7 @@ import path from 'node:path';
 
 // El gancho real (scripts/conocimiento/pre-commit) sobre un repositorio temporal. KBOL se sustituye por un uv falso,
 // que es lo que el gancho ya admite con ESTUDIO_UV: devuelve la salida y el código que se le dejan en una carpeta.
+type Variables = Record<string, string | undefined>;
 const GANCHO = path.resolve('scripts/conocimiento/pre-commit');
 
 const SIN_CITAS = '{"operacion": "citas", "resultado": {"estado": "parcial", "filas": [], "recuento": {"resuelta": 0, "rota": 0, "inconsistente": 0, "ambigua": 0, "no_comprobable": 0}}, "advertencias": ["ninguna cita encontrada en las carpetas: ¿están bien escritas?"], "cobertura": {"alcance": "x", "truncado": false}}';
@@ -31,7 +32,7 @@ interface Entorno {
 	llamadas(): string[];
 	validados(): string[];
 	/** Prepara y confirma `kb/<nombre>`; devuelve el resultado de git commit. */
-	commit(nombre: string, extra?: NodeJS.ProcessEnv): { status: number | null; stderr: string };
+	commit(nombre: string, extra?: Variables): { status: number | null; stderr: string };
 }
 
 function crear(t: TestContext): Entorno {
@@ -42,11 +43,11 @@ function crear(t: TestContext): Entorno {
 	for (const carpeta of [repo, falso, path.join(raiz, 'almacen'), path.join(raiz, 'kbol')]) fs.mkdirSync(carpeta);
 	const uv = path.join(falso, 'uv-falso');
 	fs.writeFileSync(uv, UV_FALSO, { mode: 0o755 });
-	const entorno = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
+	const entorno = (extra: Variables = {}) => ({
 		...process.env, ESTUDIO_UV: uv, ESTUDIO_KBOL_DIR: path.join(raiz, 'kbol'), KBOL_ALMACEN: path.join(raiz, 'almacen'), KBOL_FALSO: falso,
 		GIT_AUTHOR_NAME: 'David', GIT_AUTHOR_EMAIL: 'david@example.com', GIT_COMMITTER_NAME: 'David', GIT_COMMITTER_EMAIL: 'david@example.com', ...extra,
-	});
-	const git = (args: string[], extra?: NodeJS.ProcessEnv) => spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8', env: entorno(extra) });
+	}) as NodeJS.ProcessEnv;
+	const git = (args: string[], extra?: Variables) => spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8', env: entorno(extra) });
 	assert.equal(git(['init', '-q']).status, 0);
 	fs.copyFileSync(GANCHO, path.join(repo, '.git', 'hooks', 'pre-commit'));
 	fs.chmodSync(path.join(repo, '.git', 'hooks', 'pre-commit'), 0o755);
