@@ -333,7 +333,7 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 									El plan aún no tiene elementos. Añade el primero o pídeselo al tutor.
 								</Vacio>
 							) : (
-								<ol className="mt-5 overflow-hidden rounded-[14px] border border-border bg-background" aria-label="Itinerario del plan" data-testid="itinerario" data-evidencia-del-tutor={p.id}>
+								<ol className="mt-5 overflow-hidden rounded-[14px] border border-border bg-background" aria-label="Itinerario del plan" data-testid="itinerario">
 									{visibles.map(({ e, indice }, i) => (
 										<FilaItinerario
 											key={e.id}

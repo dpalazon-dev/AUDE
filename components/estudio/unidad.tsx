@@ -47,7 +47,6 @@ import { fechaDeSesion, textosDeSesion } from "./conversaciones";
 import { rutaPlan } from "./plan";
 import { useAbrirConversacion } from "./abrir-conversacion";
 import { FIDELIDAD, TAREA, rutaIntento, rutaPracticar } from "./intento";
-import { EVENTO_VER_INTENTOS } from "./recomendacion-vigente";
 import type { CicloUnidad, EstadoGrupo, LecturaUnidad, Paso, PracticaUnidad, TipoUnidad } from "./tipos";
 import { ANCLA_VOLCADO, destinoDelPaso } from "./paso";
 import { RUTA_BIBLIOTECA, rutaLector } from "./documentos";
@@ -173,12 +172,6 @@ export function PaginaUnidadEstudio({
 		: GRUPOS.some(g => u.ciclo[g.id] !== "vacio") ? "En progreso" : "Sin empezar";
 
 	const irA = (g: Grupo) => { setPestana(g); if (g !== "reconstruir") setSinAyudas(false); };
-	// El tutor (spotlight de «Cambiar de enfoque») pide ver los intentos: se abre su pestaña.
-	useEffect(() => {
-		const verIntentos = () => { setPestana("mantener"); setSinAyudas(false); };
-		window.addEventListener(EVENTO_VER_INTENTOS, verIntentos);
-		return () => window.removeEventListener(EVENTO_VER_INTENTOS, verIntentos);
-	}, []);
 	const ejecutarPaso = (p: Paso) => {
 		if (p.tipo === "volcado") { irA("orientar"); requestAnimationFrame(enfocarVolcado); return; }
 		if (p.tipo === "reconstruir") irA("reconstruir");
@@ -742,8 +735,7 @@ function Mantener({ unidad: u, ahora, ocupado, enCurso, acciones }: { unidad: Le
 			</Seccion>
 			<Seccion titulo="Intentos">
 				{u.intentos.length === 0 ? <Vacio>Sin intentos todavía.</Vacio> : (
-					// La evidencia de «Cambiar de enfoque» del tutor (spotlight): los intentos de la unidad.
-					<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card" data-evidencia-del-tutor={u.id}>
+					<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
 						{u.intentos.map(i => (
 							<li key={i.id} className="flex items-center gap-3 px-4 py-1.5 text-sm">
 								<button type="button" onClick={() => acciones.navegar(rutaIntento(i.id))} className="anillo-foco flex min-w-0 flex-1 items-baseline gap-3 rounded-sm py-1.5 text-left">
