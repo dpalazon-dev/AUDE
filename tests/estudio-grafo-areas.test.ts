@@ -56,6 +56,28 @@ test('estable ante una adicion', () => {
   assert.ok(areaDe(despues, 'A5').miembros.includes('A1'), 'A5 queda con A1');
 });
 
+test('estable con grupos grandes unidos solo por cita y contexto, con subareas', () => {
+  const ids = (prefijo: string, total: number): string[] => Array.from({ length: total }, (_, i) => `${prefijo}-${String(i * 2).padStart(3, '0')}`);
+  const g1 = ids('G1', 61);
+  const g2 = ids('G2', 62);
+  const mitad = new Set(g2.slice(0, 31));
+  const base = [...g1, ...g2].map(id => nodo(id, `Titulo ${id}`, `tok${id.replace('-', 'x')}`, [id.startsWith('G1') ? 'F-1' : 'F-2']));
+  const contextos = new Map(g2.map(id => [id, [mitad.has(id) ? 'unidad:U1' : 'unidad:U2']]));
+  const antes = agruparAreas(base, [], { contextos });
+  assert.deepEqual(miembros(antes).map(m => m.length).sort((a, b) => a - b), [61, 62]);
+  const area2 = antes.find(a => a.miembros.includes(g2[0]!))!;
+  assert.deepEqual(area2.hijas.map(h => h.miembros.length).sort(), [31, 31], 'G2 tiene dos subareas');
+
+  // The new id falls in the middle of the id order of G1; a band by id would reshuffle the whole group.
+  const nuevo = nodo('G1-059b', 'Nuevo', 'tokG1xnuevo', ['F-1']);
+  const despues = agruparAreas([...base, nuevo], [], { contextos });
+  assert.deepEqual(miembros(despues).map(m => m.length).sort((a, b) => a - b), [62, 62]);
+  const area1 = despues.find(a => a.miembros.includes('G1-000'))!;
+  assert.ok(area1.miembros.includes('G1-059b'), 'el nuevo entra en G1');
+  assert.ok(area1.miembros.length === 62 && g1.every(id => area1.miembros.includes(id)), 'G1 sigue entero');
+  assert.deepEqual(despues.find(a => a.miembros.includes(g2[0]!)), area2, 'G2 intacta, con los mismos ids de area y subarea');
+});
+
 test('sin areas de uno: el nodo suelto va al area afin o a «Sin agrupar»', () => {
   const { nodos, aristas } = gruposEnlazados();
   const conAfin = agruparAreas([...nodos, nodo('Z1', 'Otro', 'unico')], [...aristas, arista('Z1', 'A1')]);
@@ -108,6 +130,16 @@ test('unos miles de nodos terminan en menos de 5 s', () => {
   const aristas = nodos.flatMap((n, i) => (i % 20 === 0 ? [] : [arista(n.id, nodos[i - 1]!.id)]));
   const t0 = Date.now();
   const areas = agruparAreas(nodos, aristas);
+  const ms = Date.now() - t0;
+  assert.ok(ms < 5000, `tardo ${ms} ms`);
+  assert.equal(new Set(areas.flatMap(a => a.miembros)).size, total);
+});
+
+test('grupos grandes por cita con 2000 nodos terminan en menos de 5 s', () => {
+  const total = 2000;
+  const nodos = Array.from({ length: total }, (_, i) => nodo(`M${String(i).padStart(5, '0')}`, `Titulo ${i}`, `unico${i}`, [`F-${i % 8}`]));
+  const t0 = Date.now();
+  const areas = agruparAreas(nodos, []);
   const ms = Date.now() - t0;
   assert.ok(ms < 5000, `tardo ${ms} ms`);
   assert.equal(new Set(areas.flatMap(a => a.miembros)).size, total);

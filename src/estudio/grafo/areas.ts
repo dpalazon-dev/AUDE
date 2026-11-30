@@ -21,9 +21,8 @@ const NIVELES_UMBRAL = 6;
 const VECINOS_TEXTO = 2;
 const COSENO_MIN = 0.2;
 const POSTING_MAX = 200;
-// Groups sharing a key (citation or context) bigger than this are linked as a band instead of all pairs.
-const GRUPO_COMPLETO_MAX = 60;
-const BANDA = 8;
+// A key (citation or context) shared by more nodes than this says nothing about any of them, like a stopword: it is ignored.
+const GRUPO_MAX = 500;
 
 const porId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -61,13 +60,11 @@ class Pesos {
   extremos(k: number): [number, number] { return [Math.floor(k / this.n), k % this.n]; }
 }
 
+/** Every pair that shares a key gets the full weight, so a group holds together whatever its size and no id order matters. */
 function enlazarGrupos(pesos: Pesos, grupos: Map<string, number[]>, peso: number): void {
   for (const miembros of grupos.values()) {
-    const m = [...miembros].sort((a, b) => a - b);
-    for (let a = 0; a < m.length; a++) {
-      const hasta = m.length <= GRUPO_COMPLETO_MAX ? m.length - 1 : Math.min(a + BANDA, m.length - 1);
-      for (let b = a + 1; b <= hasta; b++) pesos.sumar(m[a]!, m[b]!, peso);
-    }
+    if (miembros.length > GRUPO_MAX) continue;
+    for (let a = 0; a < miembros.length; a++) for (let b = a + 1; b < miembros.length; b++) pesos.sumar(miembros[a]!, miembros[b]!, peso);
   }
 }
 
