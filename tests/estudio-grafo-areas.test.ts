@@ -3,7 +3,7 @@ import test from 'node:test';
 import { agruparAreas, type Area } from '../src/estudio/grafo/areas.ts';
 import type { AristaGrafo, NodoGrafo } from '../src/estudio/grafo/modelo.ts';
 
-const nodo = (id: string, titulo: string, texto = titulo, citas: string[] = []): NodoGrafo => ({ id, tipo: 'hecho', titulo, texto, citas, anteriores: [] });
+const nodo = (id: string, titulo: string, texto = titulo, citas: string[] = [], tipo: NodoGrafo['tipo'] = 'hecho'): NodoGrafo => ({ id, tipo, titulo, texto, citas, anteriores: [] });
 const arista = (desde: string, hacia: string): AristaGrafo => ({ desde, hacia, campo: 'afecta_a' });
 const completo = (ids: string[]): AristaGrafo[] => ids.flatMap((a, i) => ids.slice(i + 1).map(b => arista(a, b)));
 const miembros = (areas: Area[]): string[][] => areas.map(a => [...a.miembros].sort());
@@ -109,7 +109,7 @@ test('el nombre es extractivo y nunca vacio', () => {
   const titulos = new Set(nodos.map(n => n.titulo));
   for (const a of aplanar(agruparAreas([...nodos, nodo('Z', '', 'x')], aristas))) {
     assert.ok(a.nombre.length > 0, 'nombre vacio');
-    assert.ok(titulos.has(a.nombre) || a.nombre === 'Sin agrupar', `nombre ${a.nombre}`);
+    assert.ok(titulos.has(a.nombre) || a.nombre === 'Sin agrupar' || /^[A-Z][a-z]+(, [a-z]+)*$/.test(a.nombre), `nombre ${a.nombre}`);
   }
 });
 
@@ -164,4 +164,56 @@ test('20000 nodos en 40 grupos de cita de 500 terminan en menos de 10 s', () => 
   assert.ok(ms < 10000, `tardo ${ms} ms`);
   assert.equal(areas.length, 40);
   assert.ok(areas.every(a => a.miembros.length === 500), 'un area de 500 por cita');
+});
+
+/** Two triples held by edges, a citation and a context, plus two loose citers: one level of only child, then two. */
+const jerarquia = (): { nodos: NodoGrafo[]; aristas: AristaGrafo[]; contextos: Map<string, string[]> } => {
+  const T1 = ['A1', 'A2', 'A3'];
+  const T2 = ['A4', 'A5', 'A6'];
+  const sueltos = ['A7', 'A8'];
+  const tipoDe = (id: string): NodoGrafo['tipo'] => (id === 'A1' || id === 'A4' ? 'entidad' : 'hecho');
+  const titulo = (id: string): string => (id === 'A1' ? 'Entidad uno' : id === 'A4' ? 'Entidad dos' : `Hecho largo que describe con detalle el caso ${id}`);
+  const nodos = [...T1, ...T2, ...sueltos].map(id => nodo(id, titulo(id), `u${id}`, ['F-9'], tipoDe(id)));
+  const contextos = new Map([...T1, ...T2].map(id => [id, ['unidad:U']] as [string, string[]]));
+  return { nodos, aristas: [...completo(T1), ...completo(T2)], contextos };
+};
+
+test('el nombre prefiere la entidad mas central, luego la sintesis, luego terminos, y el hecho al final', () => {
+  const ent = [nodo('E1', 'Grafos de conocimiento', 'x', [], 'entidad'), ...['H1', 'H2', 'H3'].map(id => nodo(id, `Hecho largo y detallado ${id}`, `uh${id}`))];
+  const [conEntidad] = agruparAreas(ent, completo(['E1', 'H1', 'H2', 'H3']));
+  assert.equal(conEntidad!.nombre, 'Grafos de conocimiento');
+
+  const sin = [nodo('S1', 'Sintesis del bloque', 'x', [], 'sintesis'), ...['H1', 'H2', 'H3'].map(id => nodo(id, `Hecho largo ${id}`, `uh${id}`))];
+  assert.equal(agruparAreas(sin, completo(['S1', 'H1', 'H2', 'H3']))[0]!.nombre, 'Sintesis del bloque');
+
+  const hechos = ['H1', 'H2', 'H3'].map(id => nodo(id, `Un hecho muy largo ${id}`, `traslacion relaciones vectores w${id}`));
+  const [porTerminos] = agruparAreas(hechos, completo(['H1', 'H2', 'H3']));
+  assert.match(porTerminos!.nombre, /^[A-Z][a-z]+(, [a-z]+){1,2}$/);
+  assert.ok(!hechos.some(h => h.titulo === porTerminos!.nombre), 'no es el titulo de un hecho');
+
+  const mudos = ['H1', 'H2', 'H3'].map(id => nodo(id, 'x', 'y'));
+  assert.equal(agruparAreas(mudos, completo(['H1', 'H2', 'H3']))[0]!.nombre, 'x');
+});
+
+test('una hija no repite el nombre de sus antepasados', () => {
+  const { nodos, aristas, contextos } = jerarquia();
+  const areas = agruparAreas(nodos, aristas, { contextos }, { profundidadMax: 3 });
+  assert.equal(areas[0]!.nombre, 'Entidad uno');
+  const revisar = (a: Area, antepasados: string[]): void => {
+    assert.ok(!antepasados.includes(a.nombre.toLowerCase()), `${a.nombre} repite un antepasado`);
+    for (const h of a.hijas) revisar(h, [...antepasados, a.nombre.toLowerCase()]);
+  };
+  for (const a of areas) revisar(a, []);
+  assert.ok(areas[0]!.hijas.length >= 2, 'hay hijas que comprobar');
+});
+
+test('una hija unica se pliega y sus hijas suben un nivel', () => {
+  const { nodos, aristas, contextos } = jerarquia();
+  const [area] = agruparAreas(nodos, aristas, { contextos }, { profundidadMax: 3 });
+  assert.equal(area!.hijas.length, 2);
+  assert.deepEqual(miembros(area!.hijas).sort(), [['A1', 'A2', 'A3'], ['A4', 'A5', 'A6']]);
+  assert.ok(area!.hijas.every(h => h.profundidad === 1), 'profundidad coherente tras plegar');
+  for (const a of aplanar(agruparAreas(nodos, aristas, { contextos }))) assert.notEqual(a.hijas.length, 1, 'nunca una hija sola');
+  const triple = agruparAreas(nodos.slice(0, 3).concat(nodos.slice(6)), completo(['A1', 'A2', 'A3']), {}, { profundidadMax: 3 });
+  for (const a of aplanar(triple)) assert.notEqual(a.hijas.length, 1, 'nunca una hija sola');
 });

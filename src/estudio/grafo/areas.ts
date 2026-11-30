@@ -264,39 +264,84 @@ export function agruparAreas(
     else sueltos.push(...pequeno.hojas);
   }
 
-  /** The title of the member most tied to the rest of the group. */
-  const nombreDe = (hojas: number[]): string => {
+  const terminos = ordenados.map(nodo => new Set(tokenize(`${nodo.titulo} ${nodo.texto}`)));
+  const dfGlobal = new Map<string, number>();
+  for (const t of terminos) for (const x of t) dfGlobal.set(x, (dfGlobal.get(x) ?? 0) + 1);
+
+  /** Up to three terms that most set the group apart from the rest; a term must be in at least two members. */
+  const terminosDe = (hojas: number[]): string => {
+    const dfArea = new Map<string, number>();
+    for (const h of hojas) for (const t of terminos[h]!) dfArea.set(t, (dfArea.get(t) ?? 0) + 1);
+    const minimo = Math.min(2, hojas.length);
+    const mejores = [...dfArea]
+      .filter(([, c]) => c >= minimo)
+      .map(([t, c]) => ({ t, puntos: (c / hojas.length) * Math.log(1 + n / dfGlobal.get(t)!) }))
+      .sort((a, b) => b.puntos - a.puntos || porId(a.t, b.t))
+      .slice(0, 3)
+      .map(x => x.t);
+    return mejores.join(', ').replace(/^./u, c => c.toUpperCase());
+  };
+
+  /**
+   * Candidate names, in order: the entities by centrality, then the syntheses, then the group's own terms, and
+   * only then the rest. Central means the most affinity inside the group; ties go to the lowest id.
+   */
+  const candidatosDe = (hojas: number[]): string[] => {
     const dentro = new Set(hojas);
     const cuentas = new Map<number, number>();
     for (const h of hojas) for (const k of claves.porNodo[h]!) cuentas.set(k, (cuentas.get(k) ?? 0) + 1);
-    let mejor = -1;
-    let mejorPeso = -1;
-    for (const h of [...hojas].sort((a, b) => a - b)) {
+    const centralidad = new Map<number, number>();
+    for (const h of hojas) {
       let peso = 0;
       for (const [v, w] of adyacencia[h]!) if (dentro.has(v)) peso += w;
       for (const k of claves.porNodo[h]!) peso += claves.peso[k]! * (cuentas.get(k)! - 1);
-      if (peso > mejorPeso) { mejor = h; mejorPeso = peso; }
+      centralidad.set(h, peso);
     }
-    const elegido = ordenados[mejor]!;
-    return elegido.titulo.trim() || elegido.id;
+    const centrales = [...hojas].sort((a, b) => centralidad.get(b)! - centralidad.get(a)! || a - b);
+    const titulos = (ok: (nodo: NodoGrafo) => boolean): string[] =>
+      centrales.map(h => ordenados[h]!).filter(ok).map(nodo => nodo.titulo.trim()).filter(t => t !== '');
+    const propios = terminosDe(hojas);
+    return [
+      ...titulos(nodo => nodo.tipo === 'entidad'),
+      ...titulos(nodo => nodo.tipo === 'sintesis'),
+      ...(propios ? [propios] : []),
+      ...titulos(nodo => nodo.tipo !== 'entidad' && nodo.tipo !== 'sintesis'),
+      ordenados[centrales[0]!]!.id,
+    ];
   };
 
-  const crear = (hojas: number[], dendro: Dendro, profundidad: number, nivel: number): Area => {
-    const hijas: Area[] = [];
-    if (profundidad + 1 < profundidadMax) {
-      for (let u = nivel + 1; u <= NIVELES_UMBRAL && hijas.length === 0; u++) {
-        const partes = cortar(dendro, UMBRAL_BASE * 2 ** u).filter(p => p.hojas.length >= tamanoMin);
-        if (partes.length >= 2 || (partes.length === 1 && partes[0]!.hojas.length < dendro.hojas.length)) {
-          for (const p of partes) hijas.push(crear(p.hojas, p, profundidad + 1, u));
-        }
+  /** The first candidate that no ancestor already uses. */
+  const nombreDe = (hojas: number[], antepasados: readonly string[]): string => {
+    const usados = new Set(antepasados.map(a => a.toLowerCase()));
+    const candidatos = candidatosDe(hojas);
+    return candidatos.find(c => !usados.has(c.toLowerCase())) ?? candidatos[0]!;
+  };
+
+  /**
+   * Sub-areas of an area. An only child would add a level that says nothing, so it is folded: its own
+   * children rise to take its place.
+   */
+  const hijasDe = (dendro: Dendro, profundidad: number, nivel: number, antepasados: readonly string[]): Area[] => {
+    if (profundidad + 1 >= profundidadMax) return [];
+    for (let u = nivel + 1; u <= NIVELES_UMBRAL; u++) {
+      const partes = cortar(dendro, UMBRAL_BASE * 2 ** u).filter(p => p.hojas.length >= tamanoMin);
+      if (partes.length >= 2) return partes.map(p => crear(p.hojas, p, profundidad + 1, u, antepasados)).sort((a, b) => porId(a.id, b.id));
+      if (partes.length === 1 && partes[0]!.hojas.length < dendro.hojas.length) {
+        const subidas = hijasDe(partes[0]!, profundidad, u, antepasados);
+        if (subidas.length > 0) return subidas;
       }
     }
-    hijas.sort((a, b) => porId(a.id, b.id));
-    const miembros = hojas.map(h => ordenados[h]!.id).sort(porId);
-    return { id: `area-${hash(miembros.join('|'))}`, nombre: nombreDe(hojas), profundidad, miembros, hijas };
+    return [];
   };
 
-  const areas = grandes.map(g => crear([...g.dendro.hojas, ...g.extra], g.dendro, 0, 0));
+  const crear = (hojas: number[], dendro: Dendro, profundidad: number, nivel: number, antepasados: readonly string[]): Area => {
+    const nombre = nombreDe(hojas, antepasados);
+    const miembros = hojas.map(h => ordenados[h]!.id).sort(porId);
+    const hijas = hijasDe(dendro, profundidad, nivel, [...antepasados, nombre]);
+    return { id: `area-${hash(miembros.join('|'))}`, nombre, profundidad, miembros, hijas };
+  };
+
+  const areas = grandes.map(g => crear([...g.dendro.hojas, ...g.extra], g.dendro, 0, 0, []));
   areas.sort((a, b) => porId(a.id, b.id));
   if (sueltos.length > 0) {
     areas.push({ id: SIN_AGRUPAR_ID, nombre: 'Sin agrupar', profundidad: 0, miembros: sueltos.map(h => ordenados[h]!.id).sort(porId), hijas: [] });
