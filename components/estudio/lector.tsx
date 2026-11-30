@@ -7,6 +7,10 @@
  * preguntar al tutor (conversación nueva con el pasaje y su página, ADR 0003),
  * guardarlo como hecho, añadirlo a las notas o copiarlo con su referencia.
  *
+ * Los pasajes que ya tienen nota en la nota de fuente de esta lectura se resaltan en la página con su símbolo; pulsar uno abre
+ * el panel con su nota en lugar de los botones de anotar (ticket 04 de «marcas propias»). El lector recuerda sobre qué nota
+ * está (`notebookId` y `blockId`), que es lo que el ticket 05 pasa al tutor como contexto.
+ *
  * Abierto desde una unidad, las notas van a la nota de fuente de esa unidad y,
  * al cerrar el lector con capturas nuevas, la unidad registra la fuente
  * trabajada (ADR 0004), que queda pendiente de reconstruir.
@@ -21,7 +25,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { llamarEstudio } from "./llamar";
 import { useAbrirConversacion } from "./abrir-conversacion";
-import { rutaCuaderno } from "./cuadernos";
+import { rutaCuaderno, type Cuaderno, type Simbolo } from "./cuadernos";
+import { significado, tintaDe } from "./pagina";
+import { SIMBOLOS_DEL_LECTOR, clasesDePasaje, notaDeFuente, subrayada, pasajesDePagina, trocear, type PasajeAnotado } from "./pasajes-lector";
 import {
 	ESTADO_CITA, RUTA_BIBLIOTECA, entidadesDe, paginaRecordada, recordarPagina, rotuloSeccion, rutaLector,
 	type ComprobacionCita, type DetalleDocumento, type PaginaDocumento,
@@ -36,8 +42,8 @@ export interface AccionesLector {
 	verificar(pagina: number, cita: string): Promise<ComprobacionCita>;
 	/** Guarda la cita verificada como hecho de la base de conocimiento; cuenta como captura. */
 	capturarHecho(pagina: number, cita: string, datos: DatosHecho): Promise<void>;
-	/** Añade el pasaje a la nota de fuente (de la unidad, si se abrió desde una); cuenta como captura. */
-	anotar(pagina: number, cita: string): Promise<{ id: string; title: string }>;
+	/** Añade el pasaje a la nota de fuente (de la unidad, si se abrió desde una), con su símbolo si se eligió uno; cuenta como captura. */
+	anotar(pagina: number, cita: string, simbolo?: Simbolo): Promise<{ id: string; title: string }>;
 	/** Abre el cuaderno donde quedó la nota (ticket 09). */
 	abrirCuaderno(id: string): void;
 	copiar(texto: string): void;
@@ -47,7 +53,7 @@ function parrafos(texto: string): string[] {
 	return texto.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
 }
 
-export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupado, error, seleccionInicial = "", acciones }: {
+export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupado, error, seleccionInicial = "", pasajes = [], acciones }: {
 	pagina: PaginaDocumento;
 	detalle: DetalleDocumento | null;
 	/** La unidad desde la que se abrió, si se abrió desde una. */
@@ -57,26 +63,49 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 	ocupado: boolean;
 	error: string | null;
 	seleccionInicial?: string;
+	/** Los pasajes con nota de esta página, en la nota de fuente de esta lectura. */
+	pasajes?: readonly PasajeAnotado[];
 	acciones: AccionesLector;
 }) {
 	const [cita, setCita] = useState(seleccionInicial);
+	/** La nota sobre la que está el lector, si se pulsó un pasaje resaltado: el ticket 05 la pasa al tutor como contexto. */
+	const [notaActiva, setNotaActiva] = useState<{ notebookId: string; blockId: string } | null>(null);
 	const [resultado, setResultado] = useState<{ texto: string; estado?: string; cuadernoId?: string } | null>(null);
 	const [verificada, setVerificada] = useState(false);
 	const pagina = useRef<HTMLElement>(null);
 	// Cambiar de página descarta la selección: su cita es de la página anterior.
-	useEffect(() => { setCita(seleccionInicial); setResultado(null); setVerificada(false); }, [vista.page, seleccionInicial]);
+	useEffect(() => { setCita(seleccionInicial); setNotaActiva(null); setResultado(null); setVerificada(false); }, [vista.page, seleccionInicial]);
 
 	const elegir = () => {
 		const s = typeof document !== "undefined" ? document.getSelection() : null;
 		const texto = s && !s.isCollapsed && s.anchorNode && pagina.current?.contains(s.anchorNode) ? s.toString().replace(/\s+\n/g, "\n").trim() : "";
 		if (texto.length < 3 || texto === cita) return;
 		setCita(texto);
+		setNotaActiva(null);
 		setResultado(null);
 		setVerificada(false);
 	};
 	const informar = (p: Promise<unknown>, alTerminar: (v: unknown) => { texto: string; estado?: string; cuadernoId?: string }) => {
 		p.then(v => setResultado(alTerminar(v))).catch(e => setResultado({ texto: e instanceof Error ? e.message : String(e), estado: "error" }));
 	};
+
+	const anotar = (simbolo?: Simbolo) => {
+		setResultado({ texto: "Añadiendo…" });
+		informar(acciones.anotar(vista.page, cita, simbolo), v => ({
+			texto: `Añadido a «${(v as { title: string }).title}»${unidad ? ", en la unidad" : ""}. Escribe allí qué significa para ti.`,
+			cuadernoId: (v as { id: string }).id,
+		}));
+	};
+	// Pulsar un pasaje resaltado lo selecciona como nota; arrastrar sobre él para seleccionar texto no.
+	const abrirNota = (p: PasajeAnotado) => {
+		const s = typeof document !== "undefined" ? document.getSelection() : null;
+		if (s && !s.isCollapsed) return;
+		setCita(p.cita);
+		setNotaActiva({ notebookId: p.notebookId, blockId: p.blockId });
+		setResultado(null);
+		setVerificada(false);
+	};
+	const nota = notaActiva ? pasajes.find(p => p.notebookId === notaActiva.notebookId && p.blockId === notaActiva.blockId) ?? null : null;
 
 	const vistas = new Set<string>();
 	const indice = (detalle?.secciones ?? []).flatMap(s => {
@@ -88,7 +117,11 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 
 	// Una sección partida entre páginas repite su título arriba de cada una, como cabecera.
 	let ultimoTitulo = "";
-	const bloques = vista.blocks.map(b => {
+	// El texto extraído empieza por el título de la sección; ya lo muestra la cabecera.
+	const cuerpos = vista.blocks.map(b => (b.kind !== "seccion" ? [] : parrafos(b.heading && b.text.startsWith(b.heading) ? b.text.slice(b.heading.length) : b.text)));
+	const trozos = trocear(cuerpos.flat(), pasajes);
+	let siguiente = 0;
+	const bloques = vista.blocks.map((b, k) => {
 		if (b.kind !== "seccion") {
 			return (
 				<figure key={b.clave} data-kind={b.kind} className="my-4 rounded-lg border border-border px-4 py-3">
@@ -99,12 +132,25 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 		}
 		const titulo = b.heading && b.heading !== ultimoTitulo ? b.heading : null;
 		if (b.heading) ultimoTitulo = b.heading;
-		// El texto extraído empieza por el título de la sección; ya lo muestra la cabecera.
-		const cuerpo = b.heading && b.text.startsWith(b.heading) ? b.text.slice(b.heading.length) : b.text;
 		return (
 			<div key={b.clave}>
 				{titulo && <h3 className="mb-2 mt-6 font-title text-xl">{titulo}</h3>}
-				{parrafos(cuerpo).map((p, i) => <p key={i} className="mb-3 leading-relaxed">{p}</p>)}
+				{cuerpos[k]!.map((p, i) => {
+					const partes = trozos[siguiente++]!;
+					return (
+						<p key={i} className="mb-3 leading-relaxed">
+							{partes.map((t, j) => t.pasaje ? (
+								<span
+									key={j} role="button" tabIndex={0} data-pasaje={t.pasaje.blockId} data-notebook-id={t.pasaje.notebookId}
+									data-estado={t.pasaje.estado ?? undefined} data-simbolo={t.primero && !subrayada(t.pasaje) ? t.pasaje.simbolo ?? undefined : undefined}
+									onClick={() => abrirNota(t.pasaje!)}
+									onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirNota(t.pasaje!); } }}
+									className={cn("anillo-foco cursor-pointer", clasesDePasaje(t.pasaje, t.primero))}
+								>{t.texto}</span>
+							) : t.texto)}
+						</p>
+					);
+				})}
 			</div>
 		);
 	});
@@ -179,8 +225,9 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 					</article>
 
 					{cita && (
-						<div role="region" aria-label="Pasaje seleccionado" className="sticky bottom-4 mt-6 max-h-[60vh] overflow-y-auto rounded-xl border border-border bg-background px-4 py-3 shadow-sm">
+						<div role="region" aria-label="Pasaje seleccionado" data-notebook-id={nota?.notebookId} data-block-id={nota?.blockId} className="sticky bottom-4 mt-6 max-h-[60vh] overflow-y-auto rounded-xl border border-border bg-background px-4 py-3 shadow-sm">
 							<blockquote className="rounded-md bg-muted px-3 py-2 text-sm italic">{cita.length > 400 ? `${cita.slice(0, 400)}…` : cita}</blockquote>
+							{nota && <NotaDelPasaje nota={nota} />}
 							<div className="mt-3 flex flex-wrap gap-1">
 								<Button size="sm" disabled={ocupado} onClick={() => acciones.preguntar(vista.page, cita)}>Preguntar al tutor</Button>
 								<Button size="sm" variant="outline" disabled={ocupado} onClick={() => {
@@ -191,13 +238,21 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 										return { texto: `${ESTADO_CITA[c.estado]}: ${c.motivo}`, estado: c.estado };
 									});
 								}}>Guardar como hecho</Button>
-								<Button size="sm" variant="outline" disabled={ocupado} onClick={() => {
-									setResultado({ texto: "Añadiendo…" });
-									informar(acciones.anotar(vista.page, cita), v => ({
-										texto: `Añadido a «${(v as { title: string }).title}»${unidad ? ", en la unidad" : ""}. Escribe allí qué significa para ti.`,
-										cuadernoId: (v as { id: string }).id,
-									}));
-								}}>Añadir a mis notas</Button>
+								{nota ? (
+									<Button size="sm" variant="outline" data-abrir-cuaderno disabled={ocupado} onClick={() => acciones.abrirCuaderno(nota.notebookId)}>Abrir en el cuaderno</Button>
+								) : (
+									<>
+										<Button size="sm" variant="outline" disabled={ocupado} onClick={() => anotar()}>Añadir a mis notas</Button>
+										<span role="group" aria-label="Añadir con un símbolo" className="inline-flex items-center gap-1 self-center">
+											{SIMBOLOS_DEL_LECTOR.map(({ simbolo, etiqueta }) => (
+												<Button
+													key={simbolo} size="icon-xs" variant="outline" title={etiqueta} aria-label={etiqueta} data-anotar-simbolo={simbolo}
+													disabled={ocupado} onClick={() => anotar(simbolo)} className={cn("font-sans", tintaDe(simbolo))}
+												>{simbolo}</Button>
+											))}
+										</span>
+									</>
+								)}
 								<Button size="sm" variant="ghost" onClick={() => {
 									acciones.copiar(`«${cita}» (${vista.title}, p. ${vista.page})`);
 									setResultado({ texto: "Copiado con su referencia." });
@@ -224,6 +279,21 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 				</div>
 			</div>
 		</section>
+	);
+}
+
+/** La nota de un pasaje resaltado: su símbolo, lo que David escribió y, si la resolvió, cómo. */
+function NotaDelPasaje({ nota }: { nota: PasajeAnotado }) {
+	return (
+		<div data-nota-pasaje data-estado={nota.estado ?? undefined} className="mt-3 grid gap-1.5 text-sm">
+			<p className="flex items-baseline gap-2">
+				{nota.simbolo && <span data-simbolo={nota.simbolo} title={significado(nota.simbolo)} className={cn("cursor-help font-sans", tintaDe(nota.simbolo))}>{nota.simbolo}</span>}
+				{nota.texto ? <span>{nota.texto}</span> : <span className="text-muted-foreground">Todavía no has escrito nada.</span>}
+			</p>
+			{nota.estado === "resuelta" && (nota.resolucion
+				? <p data-resolucion className="border-l-2 border-success! pl-3">{nota.resolucion}</p>
+				: <span data-estado-etiqueta className="text-xs text-muted-foreground">Resuelta</span>)}
+		</div>
 	);
 }
 
@@ -276,6 +346,11 @@ export function Lector({ documentId, unidadId, paginaPedida, initialConfigured }
 	const [error, setError] = useState<string | null>(null);
 	const [falta, setFalta] = useState<string | null>(null);
 	const [ocupado, setOcupado] = useState(false);
+	const [cuadernos, setCuadernos] = useState<Cuaderno[]>([]);
+
+	// Los pasajes anotados salen de la lectura de cuadernos de Estudio; si no se puede leer, la página se ve sin resaltar.
+	const cargarNotas = useCallback(() => llamarEstudio<Cuaderno[]>("cuadernos").then(setCuadernos).catch(() => {}), []);
+	useEffect(() => { void cargarNotas(); }, [cargarNotas, documentId, unidadId]);
 
 	// Las capturas de esta lectura viven también en una referencia para registrarlas al desmontar o cerrar la ventana.
 	const pendientes = useRef(0);
@@ -352,6 +427,7 @@ export function Lector({ documentId, unidadId, paginaPedida, initialConfigured }
 					capturas={capturas}
 					ocupado={ocupado || conversacion.abriendo}
 					error={error ?? conversacion.error}
+					pasajes={pasajesDePagina(notaDeFuente(cuadernos, documentId, unidadId), vista.page)}
 					acciones={{
 						cerrar: () => void cerrar(),
 						ir: (n) => setNumero(n),
@@ -371,9 +447,10 @@ export function Lector({ documentId, unidadId, paginaPedida, initialConfigured }
 							});
 							contar();
 						},
-						anotar: async (page, quote) => {
-							const nb = await llamarEstudio<{ id: string; title: string }>("anotar-pasaje", { documentId, page, quote, ...(unidadId ? { unitId: unidadId } : {}) });
+						anotar: async (page, quote, symbol) => {
+							const nb = await llamarEstudio<{ id: string; title: string }>("anotar-pasaje", { documentId, page, quote, ...(symbol ? { symbol } : {}), ...(unidadId ? { unitId: unidadId } : {}) });
 							contar();
+							void cargarNotas();
 							return nb;
 						},
 						copiar: (texto) => { void navigator.clipboard?.writeText(texto); },
