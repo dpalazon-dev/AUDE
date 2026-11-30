@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { agruparAreas, type Area } from '../src/estudio/grafo/areas.ts';
+import type { AristaGrafo, NodoGrafo } from '../src/estudio/grafo/modelo.ts';
+
+const nodo = (id: string, titulo: string, texto = titulo, citas: string[] = []): NodoGrafo => ({ id, tipo: 'hecho', titulo, texto, citas, anteriores: [] });
+const arista = (desde: string, hacia: string): AristaGrafo => ({ desde, hacia, campo: 'afecta_a' });
+const completo = (ids: string[]): AristaGrafo[] => ids.flatMap((a, i) => ids.slice(i + 1).map(b => arista(a, b)));
+const miembros = (areas: Area[]): string[][] => areas.map(a => [...a.miembros].sort());
+const aplanar = (areas: Area[]): Area[] => areas.flatMap(a => [a, ...aplanar(a.hijas)]);
+const barajar = <T,>(xs: T[]): T[] => xs.map((x, i) => [(i * 7919) % 13, x] as const).sort((a, b) => a[0] - b[0]).map(p => p[1]);
+
+const A = ['A1', 'A2', 'A3', 'A4'];
+const B = ['B1', 'B2', 'B3', 'B4'];
+const gruposEnlazados = (): { nodos: NodoGrafo[]; aristas: AristaGrafo[] } => ({
+  nodos: [...A, ...B].map(id => nodo(id, `Bomba de impulsion ${id}`, 'La bomba de impulsion mantiene la presion del deposito')),
+  aristas: [...completo(A), ...completo(B)],
+});
+
+test('determinista: el orden de entrada no cambia las areas', () => {
+  const { nodos, aristas } = gruposEnlazados();
+  const x = agruparAreas(nodos, aristas);
+  const y = agruparAreas(barajar(nodos), barajar(aristas));
+  assert.deepEqual(x, y);
+  assert.deepEqual(agruparAreas(nodos, aristas), x);
+});
+
+test('los enlaces mandan sobre el parecido de texto', () => {
+  const { nodos, aristas } = gruposEnlazados();
+  const areas = agruparAreas(nodos, aristas);
+  assert.deepEqual(miembros(areas).sort(), [A, B]);
+});
+
+test('una cita compartida agrupa sin enlaces', () => {
+  const f1 = ['H1', 'H2', 'H3', 'H4'];
+  const f2 = ['H5', 'H6', 'H7', 'H8'];
+  const nodos = [
+    ...f1.map(id => nodo(id, `Titulo uno ${id}`, `alfa${id} beta`, ['F-1'])),
+    ...f2.map(id => nodo(id, `Titulo dos ${id}`, `gamma${id} delta`, ['F-2'])),
+  ];
+  assert.deepEqual(miembros(agruparAreas(nodos, [])).sort(), [f1, f2]);
+});
+
+test('el contexto compartido agrupa cuando llega', () => {
+  const nodos = [...A, ...B].map(id => nodo(id, `T ${id}`, `raro${id}`));
+  const contextos = new Map(nodos.map(n => [n.id, [n.id.startsWith('A') ? 'unidad:U1' : 'unidad:U2']]));
+  assert.deepEqual(miembros(agruparAreas(nodos, [], { contextos })).sort(), [A, B]);
+});
+
+test('estable ante una adicion', () => {
+  const { nodos, aristas } = gruposEnlazados();
+  const antes = agruparAreas(nodos, aristas);
+  const despues = agruparAreas([...nodos, nodo('A5', 'Nuevo en A', 'zeta')], [...aristas, arista('A5', 'A1'), arista('A5', 'A2')]);
+  const areaDe = (areas: Area[], id: string): Area => areas.find(a => a.miembros.includes(id))!;
+  for (const m of B) assert.deepEqual([...areaDe(despues, m).miembros].sort(), [...areaDe(antes, m).miembros].sort());
+  assert.ok(areaDe(despues, 'A5').miembros.includes('A1'), 'A5 queda con A1');
+});
+
+test('sin areas de uno: el nodo suelto va al area afin o a «Sin agrupar»', () => {
+  const { nodos, aristas } = gruposEnlazados();
+  const conAfin = agruparAreas([...nodos, nodo('Z1', 'Otro', 'unico')], [...aristas, arista('Z1', 'A1')]);
+  assert.ok(conAfin.find(a => a.miembros.includes('A1'))!.miembros.includes('Z1'), 'Z1 con A');
+  const libre = agruparAreas([...nodos, nodo('Z2', 'Suelto', 'solitario')], aristas);
+  const sin = libre.find(a => a.id === 'sin-agrupar')!;
+  assert.equal(sin.nombre, 'Sin agrupar');
+  assert.deepEqual(sin.miembros, ['Z2']);
+  for (const a of libre.filter(x => x.id !== 'sin-agrupar')) assert.ok(a.miembros.length >= 3, 'tamano minimo');
+});
+
+test('profundidad acotada y subareas con tamano minimo', () => {
+  const C1 = ['C1', 'C2', 'C3'];
+  const C2 = ['D1', 'D2', 'D3'];
+  const nodos = [...C1, ...C2].map(id => nodo(id, `T ${id}`, `u${id}`, ['F-9']));
+  const aristas = [...completo(C1), ...completo(C2)];
+  for (const max of [1, 2, 3]) {
+    const areas = agruparAreas(nodos, aristas, {}, { profundidadMax: max, tamanoMin: 3 });
+    for (const a of aplanar(areas)) assert.ok(a.profundidad <= max - 1, `profundidad ${a.profundidad} con max ${max}`);
+  }
+  const anidada = agruparAreas(nodos, aristas, {}, { profundidadMax: 2, tamanoMin: 3 });
+  assert.equal(anidada.length, 1);
+  assert.deepEqual(miembros(anidada[0]!.hijas).sort(), [C1, C2]);
+  assert.ok(anidada[0]!.hijas.every(h => h.profundidad === 1), 'las hijas son de profundidad 1');
+});
+
+test('el nombre es extractivo y nunca vacio', () => {
+  const { nodos, aristas } = gruposEnlazados();
+  const titulos = new Set(nodos.map(n => n.titulo));
+  for (const a of aplanar(agruparAreas([...nodos, nodo('Z', '', 'x')], aristas))) {
+    assert.ok(a.nombre.length > 0, 'nombre vacio');
+    assert.ok(titulos.has(a.nombre) || a.nombre === 'Sin agrupar', `nombre ${a.nombre}`);
+  }
+});
+
+test('los miembros de un area incluyen los de sus hijas', () => {
+  const C1 = ['C1', 'C2', 'C3'];
+  const C2 = ['D1', 'D2', 'D3'];
+  const nodos = [...C1, ...C2].map(id => nodo(id, `T ${id}`, `u${id}`, ['F-9']));
+  const [area] = agruparAreas(nodos, [...completo(C1), ...completo(C2)], {}, { profundidadMax: 2 });
+  for (const h of area!.hijas) for (const m of h.miembros) assert.ok(area!.miembros.includes(m), `${m} en el padre`);
+});
+
+test('unos miles de nodos terminan en menos de 5 s', () => {
+  const total = 2000;
+  const nodos = Array.from({ length: total }, (_, i) => {
+    const tema = Math.floor(i / 20);
+    return nodo(`N${String(i).padStart(5, '0')}`, `Tema ${tema} elemento ${i}`, `tema${tema} concepto${i % 7} palabra${i % 13}`, [`F-${tema % 50}`]);
+  });
+  const aristas = nodos.flatMap((n, i) => (i % 20 === 0 ? [] : [arista(n.id, nodos[i - 1]!.id)]));
+  const t0 = Date.now();
+  const areas = agruparAreas(nodos, aristas);
+  const ms = Date.now() - t0;
+  assert.ok(ms < 5000, `tardo ${ms} ms`);
+  assert.equal(new Set(areas.flatMap(a => a.miembros)).size, total);
+});
