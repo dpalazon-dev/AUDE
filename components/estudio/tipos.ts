@@ -169,3 +169,20 @@ export interface LecturaProgreso {
 	calibration: { attempts: number; brier: number; meanConfidence: number; successRate: number } | null;
 	failures: Partial<Record<TipoFallo, number>>;
 }
+
+/** Los peldaños de evidencia del grafo «Conocimiento» (`src/estudio/grafo/servicio.ts`). */
+export type Peldano = "capturado" | "producido" | "consolidado";
+export type TipoNodoGrafo = "hecho" | "sintesis" | "pregunta" | "entidad";
+export type CampoAristaGrafo = "basada_en" | "afecta_a" | "dependencias";
+export interface NodoGrafo { id: string; tipo: TipoNodoGrafo; titulo: string; texto: string; citas: string[]; anteriores: string[]; peldano: Peldano }
+export interface AristaGrafo { desde: string; hacia: string; campo: CampoAristaGrafo }
+export interface EvidenciaUnidad { unidadId: string; titulo: string; registrosAqui: number; etapa: string }
+export interface AreaLectura {
+	id: string; nombre: string; profundidad: number; miembros: string[];
+	hijas: AreaLectura[];
+	/** Cuenta los `miembros` del área, incluidos los de sus hijas. */
+	recuento: Record<Peldano, number>;
+	unidades: EvidenciaUnidad[];
+}
+/** La lectura `kb-grafo`. */
+export interface LecturaGrafo { nodos: NodoGrafo[]; aristas: AristaGrafo[]; areas: AreaLectura[] }

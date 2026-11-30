@@ -315,3 +315,16 @@ test('generating questions goes through the operation of the route and validates
   await assert.rejects(f.call('generar-preguntas', { unitId: created.id, documentId: '00000000-0000-4000-8000-000000000001' }) as Promise<unknown>, /documento no existe/);
   assert.deepEqual(f.call('cuadernos'), []);
 });
+
+test('kb-grafo responde por la ruta RPC', async t => {
+  const kbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-backend-kb-'));
+  const previo = process.env.ESTUDIO_KB_DIR;
+  process.env.ESTUDIO_KB_DIR = kbDir;
+  t.after(() => {
+    if (previo === undefined) delete process.env.ESTUDIO_KB_DIR; else process.env.ESTUDIO_KB_DIR = previo;
+    fs.rmSync(kbDir, { recursive: true, force: true });
+  });
+  const f = await fixture(t);
+  const lectura = await f.call('kb-grafo') as { nodos: unknown[]; aristas: unknown[]; areas: unknown[] };
+  assert.ok(Array.isArray(lectura.nodos) && Array.isArray(lectura.aristas) && Array.isArray(lectura.areas), 'nodos, aristas y áreas');
+});
