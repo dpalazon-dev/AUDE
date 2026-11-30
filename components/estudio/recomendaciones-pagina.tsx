@@ -14,6 +14,12 @@ import { llamarEstudio } from "./llamar";
 import { BandaSuperior, CabeceraPagina, MARCO_LISTA, Vacio } from "./marco";
 import { useRecomendaciones, type RecomendacionVigente } from "./recomendacion-vigente";
 
+/** Los dos bloques de la página: lo que toca al plan y lo que son detalles; un bloque sin tarjetas no se muestra. */
+const BLOQUES = [
+	{ titulo: "Tu plan", tipos: ["plan-en-riesgo", "priorizar-area", "tema-abandonado"] },
+	{ titulo: "Detalles", tipos: ["cambiar-enfoque", "preparar-hito", "planificar-tarea"] },
+] as const;
+
 export function RecomendacionesEstudio({ recomendaciones, navegar }: {
 	/** null mientras se leen. */
 	recomendaciones: RecomendacionVigente[] | null;
@@ -24,13 +30,21 @@ export function RecomendacionesEstudio({ recomendaciones, navegar }: {
 			<BandaSuperior />
 			<div className={MARCO_LISTA}>
 				<CabeceraPagina titulo="Recomendaciones" descripcion="Lo que el tutor te sugiere ahora para tu plan y tu estudio." />
-				<div className="mt-6 space-y-4">
-					{recomendaciones?.length === 0 && <Vacio>El tutor no tiene recomendaciones ahora.</Vacio>}
-					{recomendaciones?.map(r => (
-						<div key={r.id} data-recomendacion={r.id}>
-							<SuperficieDeRegistro componente="RecomendacionDelTutor" id={r.id} navegarRuta={navegar} />
-						</div>
-					))}
+				<div className="mt-6 space-y-6">
+					{recomendaciones?.length === 0 && <Vacio>Todo en orden. Si veo algo que merezca tu atención, te lo diré aquí.</Vacio>}
+					{BLOQUES.map(({ titulo, tipos }) => {
+						const delBloque = recomendaciones?.filter(r => (tipos as readonly string[]).includes(r.tipo)) ?? [];
+						return delBloque.length > 0 && (
+							<section key={titulo} aria-label={titulo} className="space-y-3">
+								<h2 className="text-sm font-semibold text-muted-foreground">{titulo}</h2>
+								{delBloque.map(r => (
+									<div key={r.id} data-recomendacion={r.id}>
+										<SuperficieDeRegistro componente="RecomendacionDelTutor" id={r.id} navegarRuta={navegar} />
+									</div>
+								))}
+							</section>
+						);
+					})}
 				</div>
 			</div>
 		</>

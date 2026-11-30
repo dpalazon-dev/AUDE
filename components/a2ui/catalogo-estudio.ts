@@ -180,7 +180,9 @@ const OfertaDelMargen = createComponentImplementation(OfertaDelMargenApi, ({ pro
 const RecomendacionDelTutor = createComponentImplementation(RecomendacionDelTutorApi, ({ props }) =>
 	createElement(RecomendacionDelTutorVista, {
 		estado: props.estado,
-		titulo: props.titulo,
+		tipo: props.tipo,
+		consejo: props.consejo,
+		porque: props.porque,
 		visto: props.visto,
 		recomendado: props.recomendado,
 		pasos: props.pasos as string[] | undefined,

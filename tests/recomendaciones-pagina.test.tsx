@@ -17,7 +17,7 @@ import { PaginaRecomendaciones } from "../components/estudio/recomendaciones-pag
 import { recomendacionDelTutor } from "../src/core/a2ui/recomendacion-del-tutor.ts";
 
 const vigente = (id: string, mostradaEn: string | null) =>
-	({ id, tipo: "tarea-sin-conversacion", ancla: { tipo: "plan", id: "p1" }, elementoId: "t1", mostradaEn, titulo: `Tarea ${id}`, objeto: "Dominar álgebra" });
+	({ id, tipo: "planificar-tarea", ancla: { tipo: "plan", id: "p1" }, elementoId: "t1", mostradaEn, titulo: `Tarea ${id}`, objeto: "Dominar álgebra" });
 
 const roots: { root: Root; host: HTMLElement }[] = [];
 const fetchOriginal = globalThis.fetch;
@@ -32,7 +32,7 @@ beforeEach(() => {
 		const { operation, input } = JSON.parse(String(init?.body)) as { operation: string; input: { id?: string } };
 		operaciones.push({ operation, input });
 		if (operation === "recomendaciones") return Response.json({ result: lista });
-		if (operation === "superficie") return Response.json({ result: { surface: recomendacionDelTutor({ id: input.id!, estado: "vigente", titulo: `Tarea ${input.id}`, visto: "Visto.", recomendado: "Recomendado." }) } });
+		if (operation === "superficie") return Response.json({ result: { surface: recomendacionDelTutor({ id: input.id!, estado: "vigente", tipo: "planificar-tarea", titulo: `Tarea ${input.id}`, consejo: `Plantea «Tarea ${input.id}» antes de empezar`, porque: "Sigue pendiente.", visto: "Visto.", recomendado: "Recomendado." }) } });
 		if (operation === "mostrada-recomendacion" && mostradaFalla) return Response.json({ error: "Esta recomendación ya no está vigente." }, { status: 409 });
 		return Response.json({ result: {} });
 	}) as typeof fetch;

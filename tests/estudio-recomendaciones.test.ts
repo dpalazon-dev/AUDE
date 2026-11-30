@@ -583,6 +583,7 @@ test('la superficie de la recomendación es su proyección: vigente con sus func
   assert.equal(vigente.surfaceId, `RecomendacionDelTutor:${r.id}`);
   const raiz = vigente.components[0]!;
   assert.deepEqual([raiz.estado, raiz.titulo, raiz.visto, raiz.recomendado], ['vigente', 'Resolver la hoja 1', r.motivo.visto, r.motivo.recomendado]);
+  assert.deepEqual([raiz.tipo, raiz.consejo, raiz.porque], ['planificar-tarea', 'Plantea «Resolver la hoja 1» antes de empezar', 'Sigue pendiente y aún no la has planteado.']);
   assert.equal('ancla' in raiz, false);
   assert.equal('elementos' in raiz, false);
   assert.equal('masTarde' in raiz, false);
@@ -791,6 +792,7 @@ test('la superficie de «Cambiar de enfoque» sin Propuesta ofrece «Empezar» e
   const superficie = (await f.call<{ surface: { createSurface: { components: Record<string, unknown>[] } } }>('superficie', { componente: 'RecomendacionDelTutor', id: r.id })).surface.createSurface;
   const raiz = superficie.components[0]!;
   assert.deepEqual([raiz.estado, raiz.titulo, raiz.visto], ['vigente', 'Vectores', r.motivo.visto]);
+  assert.deepEqual([raiz.tipo, raiz.consejo, raiz.porque], ['cambiar-enfoque', 'Prueba otro enfoque en «Vectores»', 'Fallas siempre en lo mismo: llevarlo a un contexto nuevo.']);
   assert.equal(raiz.aplicar, undefined);
   const llamadaDe = (accion: unknown) => (accion as { functionCall: { '@call': string; args: Record<string, unknown> } }).functionCall;
   assert.deepEqual(llamadaDe(raiz.empezar), { '@call': 'abrirDestino', args: { ruta: `/unidad/${u.id}` } });
@@ -1010,6 +1012,7 @@ test('«Hablarlo» abre una conversación con el hito, su fecha y lo que el tuto
   const superficie = await f.call<{ surface: { createSurface: { components: Record<string, unknown>[] } } }>('superficie', { componente: 'RecomendacionDelTutor', id: r.id });
   const raiz = superficie.surface.createSurface.components[0]!;
   assert.equal(raiz.titulo, 'Parcial');
+  assert.deepEqual([raiz.tipo, raiz.consejo, raiz.porque], ['preparar-hito', 'Prepara «Parcial»', 'Es dentro de 9 días y hay temas flojos.']);
   assert.equal('empezar' in raiz, false, '«Preparar un hito» no se empieza');
   const contexto = await f.hablarlo('chat-hito', r.id);
   assert.equal(contexto.details.tipo, 'recomendacion');
