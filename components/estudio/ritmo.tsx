@@ -81,7 +81,7 @@ export function GraficoActividad({ actividad }: { actividad: LecturaRitmo["activ
 	return (
 		<div data-grafico="actividad">
 			<p className="text-sm text-muted-foreground">{resumen}</p>
-			<div role="img" aria-label={resumen} className="mt-3 flex gap-[3px] text-[10px] leading-none text-muted-foreground">
+			<div role="img" aria-label={resumen} className="mt-3 flex gap-[3px] text-xs leading-none text-muted-foreground">
 				<div className="flex flex-col gap-[3px] pr-1" aria-hidden="true">
 					<span className="h-3" />
 					{FILAS.map((f, i) => <span key={i} className="flex aspect-square items-center">{f}</span>)}
@@ -107,7 +107,7 @@ export function GraficoActividad({ actividad }: { actividad: LecturaRitmo["activ
 					);
 				})}
 			</div>
-			<p className="mt-2 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
+			<p className="mt-2 flex items-center justify-end gap-1 text-xs text-muted-foreground">
 				menos
 				<span aria-hidden="true" className="size-2.5 rounded-[2px] bg-muted" />
 				{[1, 2, 3].map(n => <span key={n} aria-hidden="true" className={cn("size-2.5 rounded-[2px]", VERDE[n])} />)}

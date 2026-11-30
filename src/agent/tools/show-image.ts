@@ -3,6 +3,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute, type ImageFileResult } from "../tool-execute.ts";
 import { loadLearnerImage } from "./learner-image.ts";
 import type { ShowImageDetails } from "../../core/contracts.ts";
+import { imagenResuelta } from "../../core/a2ui/imagen.ts";
 import type { ChatStore } from "../../core/ports.ts";
 
 /**
@@ -31,7 +32,7 @@ export function createShowImageTool(ctx: { chatId: string; chatStore: Pick<ChatS
 			"To draw marks on the image, call visual with its path instead. Visual results display automatically: do not repeat a newly delivered result. " +
 			"Show a picture again only when resurfacing it meaningfully helps the current explanation. Local paths follow File access settings; use ls to discover allowed folders.",
 		parameters: showImageInput,
-		execute: serverExecute("show_image", showImageInput, async ({ path, caption }, { signal }): Promise<ImageFileResult> => {
+		execute: serverExecute("show_image", showImageInput, async ({ path, caption }, { signal, toolCallId }): Promise<ImageFileResult> => {
 			const image = await loadLearnerImage(path, signal);
 			ctx.chatStore.saveImageSnapshot(ctx.chatId, image.snapshotId, image);
 			const trimmed = caption?.trim();
@@ -43,6 +44,8 @@ export function createShowImageTool(ctx: { chatId: string; chatStore: Pick<ChatS
 				width: image.width,
 				height: image.height,
 			};
+			// A2UI (ADR 0008): la superficie `Imagen`, solo con la referencia al snapshot.
+			details.a2ui = imagenResuelta(toolCallId, details);
 			return { text: `Shown to the learner: ${image.path} (${image.width}×${image.height}).`, details };
 		}),
 	};

@@ -45,10 +45,10 @@ export type { ProbeDoneContext } from "./tools/probe.ts";
  *   result the model retries on), then returns the synthetic
  *   "question posed" placeholder (questionResult: terminate: true — the
  *   turn ends; the call streams to the browser in `input-available`
- *   state; the learner answers in the dock; the client grades and sends
- *   the verdict with addToolOutput). Input schemas live in
+ *   state; the learner answers in the transcript's A2UI surface; the server
+ *   grades the action and writes the result). Input schemas live in
  *   core/question-core. Question tools opt into SEQUENTIAL execution so
- *   parallel calls resolve in the model's call order (the dock's subject
+ *   parallel calls resolve in the model's call order (the pending subject
  *   can never flip mid-turn).
  * - probe_done (src/agent/tools/probe.ts): SERVER-SIDE seam tool.
  * - planTools (src/agent/tools/plan.ts): SERVER-SIDE — author-once

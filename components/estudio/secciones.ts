@@ -2,7 +2,8 @@
  * Las secciones plegables de la barra lateral (ticket 01 de la segunda ronda) y su estado plegado, que se recuerda
  * en este navegador, como la página del lector (`documentos.ts`).
  */
-export const SECCIONES = ["plan", "materiales", "conversaciones"] as const;
+/** «materiales» y «conversaciones» ya no son secciones (pasaron a la navegación); si quedaron guardadas, se ignoran al leer. */
+export const SECCIONES = ["favoritos"] as const;
 export type IdSeccion = typeof SECCIONES[number];
 
 const CLAVE_PLEGADAS = "estudio:barra:plegadas";
@@ -16,4 +17,20 @@ export function seccionesPlegadas(): IdSeccion[] {
 
 export function recordarPlegadas(plegadas: readonly IdSeccion[]): void {
 	try { window.localStorage.setItem(CLAVE_PLEGADAS, JSON.stringify(plegadas)); } catch { /* sin almacenamiento, no se recuerda */ }
+}
+
+const CLAVE_PLANES = "estudio:barra:planes";
+
+/** Qué planes del árbol de la barra están desplegados o plegados por decisión de David; el que no está, por defecto
+ * (el primero, desplegado). */
+export function planesDesplegados(): Record<string, boolean> {
+	try {
+		const guardado: unknown = JSON.parse(window.localStorage.getItem(CLAVE_PLANES) ?? "{}");
+		if (typeof guardado !== "object" || guardado === null || Array.isArray(guardado)) return {};
+		return Object.fromEntries(Object.entries(guardado).filter(([, v]) => typeof v === "boolean"));
+	} catch { return {}; }
+}
+
+export function recordarPlanesDesplegados(estado: Record<string, boolean>): void {
+	try { window.localStorage.setItem(CLAVE_PLANES, JSON.stringify(estado)); } catch { /* sin almacenamiento, no se recuerda */ }
 }

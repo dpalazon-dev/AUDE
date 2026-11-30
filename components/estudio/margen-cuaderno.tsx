@@ -17,8 +17,8 @@ import type { AnclaComentario, Comentario, TipoComentario } from "./cuadernos";
 import { PETICIONES, apilar, type EstadoHilos, type Puesto } from "./margen";
 import { colorDePersonaje, firmaDe, type Personaje } from "./personajes";
 import { EstadoEspera, HiloMargen } from "./hilo-margen";
-import { PropuestasMargen, type AccionesPropuestas } from "./propuestas-margen";
-import { DibujoMermaid } from "./dibujo-mermaid";
+import { OfertasDelMargen, type AccionesPropuestas } from "./ofertas-margen";
+import { DibujoDelTutorEnElMargen } from "./dibujos-margen";
 import { BotonEscuchar, type AccionesVoz } from "./escuchar-cuaderno";
 import { colorDeTinta } from "./tintas";
 
@@ -137,8 +137,8 @@ export function BarraSeleccion({ top, left, pedir, personajes, alSalir }: {
 	);
 }
 
-/** Lo que se puede hacer con los dibujos del tutor (ticket 12h): quitar uno, y la clave que cambia con la tinta del cuaderno. */
-export interface AccionesDibujos { quitar?(comentarioId: string, dibujoId: string): void; clave: string }
+/** Lo que necesitan los dibujos del tutor (ticket 12h): el cuaderno de su registro y la clave que cambia con la tinta del cuaderno. */
+export interface AccionesDibujos { cuadernoId: string; clave: string }
 
 /** Lo que se puede hacer con el hilo de un comentario; el editor conectado lo guarda y llama al tutor. */
 export interface AccionesHilo {
@@ -195,7 +195,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 				<button
 					type="button" data-recorrido data-abrir-hilo onClick={() => acciones.abrir(c.id)}
 					aria-label={`Reabrir el hilo atendido: «${recorte(c.anchor.text, 50)}»${nueva ? ", con una respuesta nueva" : ""}`} title="Hilo atendido: pulsa para reabrirlo"
-					className="inline-flex h-6 items-center gap-1 rounded-full border border-border px-2 font-sans text-[11px] text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+					className="inline-flex h-6 items-center gap-1 rounded-full border border-border px-2 font-sans text-xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
 					style={{ borderColor: `color-mix(in oklab, ${TINTA_MARGEN} 45%, transparent)` }}
 				>
 					<MessageSquareIcon className="size-3" style={{ color: TINTA_MARGEN }} />
@@ -203,7 +203,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 					{nueva && <span aria-hidden="true" data-sin-leer className="size-1.5 rounded-full" style={{ backgroundColor: TINTA_MARGEN }} />}
 				</button>
 				{/* Lo que el tutor ofreció y David aún no decidió no se esconde con el hilo. */}
-				{propuestas && c.propuestas?.some(x => x.estado === "pendiente") && <PropuestasMargen comentario={c} acciones={propuestas} soloPendientes />}
+				{propuestas && c.propuestas?.some(x => x.estado === "pendiente") && <OfertasDelMargen comentario={c} acciones={propuestas} soloPendientes />}
 			</article>
 		);
 	}
@@ -215,7 +215,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 			style={{ ...estilo, backgroundColor: `color-mix(in oklab, ${TINTA_MARGEN} 10%, var(--card))`, ...(error ? { outline: "1px solid var(--lh-error)" } : {}) }}
 			className={cn("group/margen rounded-md px-3 py-1 font-prose text-[0.8125rem] leading-[1.35rem] text-foreground/90", puesto)}
 		>
-			<header className="flex items-center gap-1.5 font-sans text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+			<header className="flex items-center gap-1.5 font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">
 				<span data-firma>{c ? item.firma ?? firmaDe(c) : p?.firma ?? "Tutor"}</span>
 				<span aria-hidden="true">·</span>
 				<span>{PETICIONES[kind].etiqueta}</span>
@@ -228,7 +228,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 			</header>
 			{!sitio && (
 				<p className="mt-1 text-xs italic text-muted-foreground">
-					<span className="not-italic font-sans font-medium uppercase tracking-[0.08em] text-[10px]">Sin su frase</span> · «{recorte(item.anchor.text, 70)}»
+					<span className="not-italic font-sans font-medium uppercase tracking-[0.08em] text-xs">Sin su frase</span> · «{recorte(item.anchor.text, 70)}»
 				</p>
 			)}
 			{p?.estado === "pensando" && <p className="mt-1 text-muted-foreground motion-safe:animate-pulse" role="status">{p.kind === "dibujo" ? "Dibujando…" : "Pensando…"}</p>}
@@ -242,15 +242,15 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 						dibujos={dibujos && c.dibujos ? { lista: c.dibujos, ...dibujos } : undefined}
 				/>
 			)}
-			{c && abierto && propuestas && <PropuestasMargen comentario={c} acciones={propuestas} />}
+			{c && abierto && propuestas && <OfertasDelMargen comentario={c} acciones={propuestas} />}
 			{c && !abierto && (
 				<>
 					<p className="mt-1 whitespace-pre-wrap">{tutor?.text ?? ""}</p>
 					{!sitio && dibujos && c.dibujos?.map(d => (
-						<DibujoMermaid key={d.id} id={d.id} codigo={d.mermaid} firma={item.firma ?? firmaDe(c)} clave={dibujos.clave} compacto quitar={dibujos.quitar && (() => dibujos.quitar!(c.id, d.id))} />
+						<DibujoDelTutorEnElMargen key={d.id} cuadernoId={dibujos.cuadernoId} comentarioId={c.id} dibujoId={d.id} firma={item.firma ?? firmaDe(c)} clave={dibujos.clave} />
 					))}
 					{espera && <EstadoEspera espera={espera} />}
-					{propuestas && <PropuestasMargen comentario={c} acciones={propuestas} />}
+					{propuestas && <OfertasDelMargen comentario={c} acciones={propuestas} />}
 					{acciones && (
 						<button
 							type="button" data-recorrido data-abrir-hilo onClick={() => acciones.abrir(c.id)}
@@ -284,11 +284,12 @@ export function Margen({ puestos, lista, resaltado, resaltar, quitar, hilos, acc
 	propuestas?: AccionesPropuestas;
 	dibujos?: AccionesDibujos;
 	voz?: AccionesVoz;
+	/** La Recomendación del tutor vigente (ticket 24) y cómo abrir su ancla: una tarjeta más, la primera de la columna. Si llega, se pinta. */
 }) {
 	const columna = useRef<HTMLElement>(null);
 	const [tops, setTops] = useState<Record<string, number>>({});
 
-	const huella = puestos.map(p => `${p.item.id}:${p.sitio ? `${p.sitio.blockId}.${p.sitio.start}` : "-"}:${p.item.comentario?.thread.length ?? 0}:${p.item.comentario?.state ?? "-"}:${hilos?.abierto === p.item.id ? "a" : "c"}:${hilos?.espera[p.item.id]?.estado ?? "-"}:${(p.item.comentario?.propuestas ?? []).map(x => `${x.id}${x.estado[0]}${propuestas?.estado[x.id]?.error ? "e" : ""}`).join(",")}:${p.item.comentario?.dibujos?.length ?? 0}`).join("|");
+	const huella = puestos.map(p => `${p.item.id}:${p.sitio ? `${p.sitio.blockId}.${p.sitio.start}` : "-"}:${p.item.comentario?.thread.length ?? 0}:${p.item.comentario?.state ?? "-"}:${hilos?.abierto === p.item.id ? "a" : "c"}:${hilos?.espera[p.item.id]?.estado ?? "-"}:${(p.item.comentario?.propuestas ?? []).map(x => `${x.id}${x.estado[0]}`).join(",")}:${p.item.comentario?.dibujos?.length ?? 0}`).join("|");
 	useLayoutEffect(() => {
 		const col = columna.current, pagina = lista.current;
 		if (!col || !pagina) return;

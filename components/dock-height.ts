@@ -13,9 +13,6 @@ export interface DockHeightMeasurements {
 	shellBorderHeight: number;
 	/** Natural content height, not the shell's animated/clamped height. */
 	contentHeight: number;
-	/** Null when collapsed, in chat mode, or showing malformed input. */
-	questionHeight: number | null;
-	questionPaddingHeight: number;
 }
 
 export function dockHeightBudget(m: DockHeightMeasurements) {
@@ -23,16 +20,9 @@ export function dockHeightBudget(m: DockHeightMeasurements) {
 	const viewportMaxHeight = Math.max(available - m.outsideHeight, 0);
 	const shellMaxHeight = Math.max(viewportMaxHeight - m.beforeShellHeight, 0);
 	const naturalHeight = m.beforeShellHeight + m.shellBorderHeight + m.contentHeight;
-	const questionMaxHeight = m.questionHeight === null
-		? null
-		: Math.max(viewportMaxHeight - (naturalHeight - m.questionHeight), 0);
-	// A cap smaller than the question's padding leaves no content viewport.
-	// Deliberately uncap the question and scroll the whole content instead;
-	// do not confuse a measured zero with an unmeasured CSS fallback.
-	const scrollWholeContent = questionMaxHeight === null
-		? naturalHeight > viewportMaxHeight
-		: questionMaxHeight <= m.questionPaddingHeight;
-	return { viewportMaxHeight, shellMaxHeight, questionMaxHeight, scrollWholeContent };
+	// Taller than the column leaves no room for the rest: scroll the whole content.
+	const scrollWholeContent = naturalHeight > viewportMaxHeight;
+	return { viewportMaxHeight, shellMaxHeight, scrollWholeContent };
 }
 
 interface DockHeightElements {
@@ -50,27 +40,17 @@ const pixels = (value: string) => Number.parseFloat(value) || 0;
  * animated height out of both ancestor measurements, then substitute its
  * natural content and borders. This stays valid during a WAAPI height morph
  * and when the outer viewport is already capped. */
-export function syncDockHeight(elements: DockHeightElements, expanded: boolean) {
+export function syncDockHeight(elements: DockHeightElements) {
 	const { column, block, viewport, body, shell, content } = elements;
-	// QuestionDock keeps a laid-out form in an invisible h-0 wrapper;
-	// PracticeDock removes its form. Neither hidden form is a height input.
-	const question = expanded ? content.querySelector<HTMLElement>("[data-dock-scroll-area]") : null;
 	const height = (el: HTMLElement) => el.getBoundingClientRect().height;
 	const shellStyle = getComputedStyle(shell);
-	const questionStyle = question ? getComputedStyle(question) : null;
 	const budget = dockHeightBudget({
 		columnHeight: column.clientHeight,
 		outsideHeight: Math.max(height(block) - height(viewport), 0),
 		beforeShellHeight: Math.max(height(body) - height(shell), 0),
 		shellBorderHeight: pixels(shellStyle.borderTopWidth) + pixels(shellStyle.borderBottomWidth),
 		contentHeight: height(content),
-		questionHeight: question ? height(question) : null,
-		questionPaddingHeight: questionStyle
-			? pixels(questionStyle.paddingTop) + pixels(questionStyle.paddingBottom)
-			: 0,
 	});
-	if (budget.questionMaxHeight === null) block.style.removeProperty("--dock-max-h");
-	else block.style.setProperty("--dock-max-h", budget.scrollWholeContent ? "none" : `${budget.questionMaxHeight}px`);
 	viewport.style.maxHeight = `${budget.viewportMaxHeight}px`;
 	// Overflow is visible in normal layouts: keep the shell's shadow intact.
 	// The stats/model toolbar is a sibling, never inside this overflow box.
@@ -92,9 +72,8 @@ interface DockHeightRefs {
 
 export function useDockHeight({
 	scrollRef, blockRef, viewportRef, bodyRef, shellRef, contentRef,
-	expanded, enabled, mode, onScrollbarInset, onHeight, onLayout,
+	enabled, mode, onScrollbarInset, onHeight, onLayout,
 }: DockHeightRefs & {
-	expanded: boolean;
 	enabled: boolean;
 	/** Reconnect observers when the keyed content node/scroll area changes. */
 	mode: string;
@@ -113,9 +92,8 @@ export function useDockHeight({
 		const content = contentRef.current;
 		if (!column || !block || !viewport || !body || !shell || !content) return;
 		onScrollbarInset(Math.round((column.offsetWidth - column.clientWidth) / 2));
-		if (enabled) syncDockHeight({ column, block, viewport, body, shell, content }, expanded);
+		if (enabled) syncDockHeight({ column, block, viewport, body, shell, content });
 		else {
-			block.style.removeProperty("--dock-max-h");
 			viewport.style.removeProperty("max-height");
 			viewport.style.removeProperty("overflow-y");
 			shell.style.removeProperty("max-height");
@@ -125,7 +103,7 @@ export function useDockHeight({
 		// did not rerender DockOverlay. Keep its transcript reserve current,
 		// but never report a mid-morph height.
 		if (shell.getAnimations().length === 0) onHeight(block.getBoundingClientRect().height);
-	}, [scrollRef, blockRef, viewportRef, bodyRef, shellRef, contentRef, expanded, enabled, onScrollbarInset, onHeight, onLayout]);
+	}, [scrollRef, blockRef, viewportRef, bodyRef, shellRef, contentRef, enabled, onScrollbarInset, onHeight, onLayout]);
 
 	// Imperative constraints land before the overlay's later layout effect
 	// measures its morph target/reserve, and before paint (including reveal).
@@ -139,15 +117,13 @@ export function useDockHeight({
 		for (const el of [scrollRef.current, blockRef.current, viewportRef.current, bodyRef.current, contentRef.current]) {
 			if (el) observer.observe(el);
 		}
-		const question = expanded ? contentRef.current?.querySelector("[data-dock-scroll-area]") : null;
-		if (question) observer.observe(question);
 		window.addEventListener("resize", observedMeasure);
 		return () => {
 			active = false;
 			observer.disconnect();
 			window.removeEventListener("resize", observedMeasure);
 		};
-	}, [measure, mode, expanded, scrollRef, blockRef, viewportRef, bodyRef, contentRef]);
+	}, [measure, mode, scrollRef, blockRef, viewportRef, bodyRef, contentRef]);
 }
 
 /** Overlay and transcript are siblings. Keep native scrolling in an actual

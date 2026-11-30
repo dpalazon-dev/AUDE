@@ -243,7 +243,7 @@ function Atajo({ activo, children, onClick }: { activo: boolean; children: React
 /** Escala de actividad, punto de repaso y recuadro de hoy, sin frases. */
 function Leyenda() {
 	return (
-		<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground" data-agenda="leyenda">
+		<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" data-agenda="leyenda">
 			<span className="inline-flex items-center gap-1">
 				menos
 				{[1, 2, 3].map(n => <span key={n} aria-hidden="true" data-nivel={n} className={cn("size-2.5 rounded-[3px]", VERDE[n])} />)}
@@ -358,7 +358,7 @@ function ListaAgenda({ datos, error, reintentar, hoy, seleccion, ocupado, accion
 						{filas.map(f => (
 							<li key={f.dia} data-dia-lista={f.dia} className="grid grid-cols-[44px_1fr] items-start gap-3 border-t border-border px-2 py-2 first:border-t-0">
 								<div className={cn("flex flex-col items-center leading-tight", f.dia === hoy && "text-[var(--lh-accent)]")}>
-									<span className={cn("text-[11px] uppercase tracking-[0.06em]", f.dia !== hoy && "text-muted-foreground")}>{f.dia === hoy ? "hoy" : sinPunto(diaSemana.format(fechaLocal(f.dia)))}</span>
+									<span className={cn("text-xs uppercase tracking-[0.06em]", f.dia !== hoy && "text-muted-foreground")}>{f.dia === hoy ? "hoy" : sinPunto(diaSemana.format(fechaLocal(f.dia)))}</span>
 									<b className="text-lg">{fechaLocal(f.dia).getDate()}</b>
 								</div>
 								<ul className="flex min-w-0 flex-col gap-0.5">

@@ -25,6 +25,7 @@ import { grepTool } from "./grep.ts";
 import { jobTools, type JobToolContext } from "./jobs.ts";
 import { proberGraphTools, type GraphToolContext } from "./graph.ts";
 import { activeProblemOf } from "../../core/native-messages.ts";
+import { problemaResueltaAlConcluir } from "../../core/a2ui/problema.ts";
 import type { LhMessage } from "../../core/native-messages.ts";
 import { concludeResult, invalidInputResult, problemResult } from "../tool-execute.ts";
 import { healEncodedArguments, healToolRecord } from "./heal.ts";
@@ -119,7 +120,7 @@ export function problemTool(
 	};
 }
 
-/** One synchronous admission for native AND plugin poses; no await can split the gate. */
+/** One synchronous admission for every pose; no await can split the gate. */
 export function admitPracticeProblem(gate: PracticeGate, input: { target?: string[] }, graphNodes?: PracticeToolContext["graphNodes"], toolName = "problem") {
 	if (gate.problemActive) return invalidInputResult(toolName, ["a problem is already active — call conclude on it before posing the next one"]);
 	if (graphNodes && input.target?.length) {
@@ -167,7 +168,7 @@ export const concludeInputObject = Type.Object({
 
 export type ConcludeInput = Static<typeof concludeInputObject>;
 
-export function concludeTool(gate: PracticeGate): AgentTool<typeof concludeInputObject> {
+export function concludeTool(gate: PracticeGate, ctx?: Pick<PracticeToolContext, "chatId" | "chatStore">): AgentTool<typeof concludeInputObject> {
 	return {
 		name: "conclude",
 		label: "conclude",
@@ -180,19 +181,22 @@ export function concludeTool(gate: PracticeGate): AgentTool<typeof concludeInput
 		parameters: concludeInputObject,
 		prepareArguments: (args: unknown) => healEncodedArguments(args, concludeInputObject) as never,
 		executionMode: "sequential",
-		execute: async (_toolCallId, _input) => {
+		execute: async (_toolCallId, input) => {
 			if (!gate.problemActive) {
 				return invalidInputResult("conclude", ["no active problem to conclude — pose one first"]);
 			}
 			gate.problemActive = false;
-			return concludeResult();
+			// The resolved Problema surface (ADR 0008): built here, with the shared template, from the record —
+			// the active problem and the attempts the learner delivered (each landed write-ahead before this turn).
+			const record = ctx?.chatStore.getChat(ctx.chatId);
+			return concludeResult(record ? problemaResueltaAlConcluir(record.messages, input.outcome) : undefined);
 		},
 	};
 }
 
 /** The practice toolset (the practice agent's whole registry). */
 export function practiceTools(ctx: PracticeToolContext, gate: PracticeGate = createPracticeGate(ctx)): Record<string, AgentTool<any>> {
-	// ONE gate per turn, shared by native/plugin poses and conclude.
+	// ONE gate per turn, shared by poses and conclude.
 	// THE RARELY-NEEDED SET (owner round 10): read/ls/find/grep over the
 	// learner's files (always — the same read-only set the teacher and
 	// prober carry), the research + pdf jobs (available without search
@@ -207,7 +211,7 @@ export function practiceTools(ctx: PracticeToolContext, gate: PracticeGate = cre
 	// inner pass; the double heal is idempotent by construction.
 	return healToolRecord({
 		problem: problemTool(gate, ctx.graphNodes),
-		conclude: concludeTool(gate),
+		conclude: concludeTool(gate, ctx),
 		read: readTool,
 		ls: lsTool,
 		find: findTool,

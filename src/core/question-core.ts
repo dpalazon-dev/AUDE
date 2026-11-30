@@ -20,7 +20,7 @@
 import { Type, type Static } from "typebox";
 import { stripModelValueDebris } from "./value-debris.ts";
 import { expandCitationsForModel } from "./citations.ts";
-import type { PluginSubmissionImages } from "./plugin-submissions.ts";
+import type { AnswerImages } from "./answer-images.ts";
 
 // ─── shared types ───────────────────────────────────────────────────────────
 
@@ -60,7 +60,7 @@ const askOptionProps = {
  *  `options` as a JSON-ENCODED STRING instead of an array. Parse it before
  *  use. Shared by the tools' prepareArguments (server, pre-validation) and
  *  normalizeOptions (client — the persisted call keeps the raw string, so
- *  the dock must coerce again). Returns the input untouched when it isn't
+ *  the surface must coerce again). Returns the input untouched when it isn't
  *  a parseable array — validation then reports honestly. */
 export function parseOptionsIfString<T>(options: string | T[] | undefined): unknown {
 	if (typeof options !== "string") return options;
@@ -110,7 +110,7 @@ export function askOptionProblems(options: Array<{ label: string; value?: string
 }
 
 /** The full quiz authoring contract: option sanity + correctAnswer must be
- *  gradeable. Empty result = a quiz the dock can arm and grade faithfully. */
+ *  gradeable. Empty result = a quiz the surface can arm and grade faithfully. */
 export function quizInputProblems(input: {
 	options: Array<{ label: string; value?: string }>;
 	correctAnswer: string | string[];
@@ -280,7 +280,7 @@ export const probeQuizInputSchema = quizInputBase;
 
 /** The DISPLAY parse for persisted quiz calls (tool-parts.ts): the base
  *  + `type` as an OPTIONAL plain string (old records carry none, and
- *  Value.Clean keeps a key only when the schema knows it — the dock would
+ *  Value.Clean keeps a key only when the schema knows it — the surface would
  *  otherwise lose the role it renders and gates by). Normalization is
  *  normalizeQuizType at the read seam; nodeId stays stripped (unknown
  *  key). The PROBE quiz parses against the bare base — probe calls carry
@@ -350,7 +350,7 @@ export const explainDisplayInputSchema = Type.Object({
 });
 
 /** The explain authoring contract: the commitment must exist. Empty
- *  result = an explain the dock can arm and the model can grade against. */
+ *  result = an explain the surface can arm and the model can grade against. */
 export function explainInputProblems(input: { correctAnswer: string }): string[] {
 	if (input.correctAnswer.trim().length === 0) {
 		return ["correctAnswer is required — commit to the full correct answer BEFORE posing the question."];
@@ -368,7 +368,7 @@ export const quizInputSchema = quizInputObject;
 
 export const askInputSchema = Type.Object({
 	// No `mode` param — the pi original has none: the mode is inferred from
-	// whether options are present (the dock does exactly this). One less
+	// whether options are present (the surface does exactly this). One less
 	// knob for the model to misuse.
 	question: Type.String({
 		description:
@@ -390,7 +390,7 @@ export const askInputSchema = Type.Object({
 	),
 });
 // Ask's option sanity (labels non-empty, values distinct — ask is not
-// graded, but duplicate values break the dock's value keying) runs at the
+// graded, but duplicate values break the surface's value keying) runs at the
 // call boundary in execute (askOptionProblems, above).
 
 export type QuizToolInput = Static<typeof quizInputObject>;
@@ -465,7 +465,7 @@ export interface QuestionAnswerData {
 	 *  reading field and riding the check answer. Absent when empty. */
 	readingThinking?: string;
 	/** Host-owned explicit image channels; never inferred from text or paths. */
-	images?: PluginSubmissionImages;
+	images?: AnswerImages;
 	confidence?: number; // quiz only: the learner's stated probability (0-100, raw) that his selected answer is correct — never sent on "I don't know" (owner, 2026-10-01)
 	correct?: boolean; // quiz only
 	correctIndices?: number[]; // quiz only (rendering)
@@ -504,57 +504,23 @@ export interface AnswerRequest {
 export const CONFIDENCE_STOPS: readonly number[] = [0, 30, 50, 70, 90, 100];
 export const DEFAULT_CONFIDENCE_INDEX = 2;
 
-// ─── dock selection (the client state machine, pure for tests) ─────────────
+// ─── borradores de las superficies A2UI (en memoria) ──────────────────────────
 
-/** The question dock's selection state (0-based indices in display order). */
-export interface DockSelection {
-	selected: Set<number>;
-	otherSelected: boolean;
-	dontKnow: boolean;
+/** Lo que David lleva escrito en una superficie A2UI pendiente (texto de `Explicacion`, razonamiento, «Otra…» de
+ *  `Pregunta`): sobrevive a navegar y volver, por llamada, en el almacén de borradores de la sesión. */
+export interface BorradorDeSuperficie {
+	texto?: string;
+	razonamiento?: string;
+	otra?: string;
 }
 
-export const emptyDockSelection = (): DockSelection => ({ selected: new Set(), otherSelected: false, dontKnow: false });
-
-/** In-memory submission snapshot: survives the question form's optimistic
- * unmount, never written to storage. Indices use the call's stable shuffle. */
-export interface QuestionFormDraft {
-	selection: DockSelection;
-	thinking: string;
-	other: string;
-	text: string;
-	confidenceIndex: number;
+/** Lo que el hilo lateral recibe como «lo que llevo escrito»: el texto, si no el razonamiento, si no la «Otra…». */
+export function trabajoEnCurso(b: BorradorDeSuperficie | undefined): string {
+	return b?.texto?.trim() || b?.razonamiento?.trim() || b?.otra?.trim() || "";
 }
 
 export interface QuestionDraft {
-	form?: QuestionFormDraft;
-	readingThinking?: string;
-}
-
-/**
- * Toggling a listed option. Single-select: the option becomes THE answer and
- * displaces "Other". Multi-select: the option toggles alongside its siblings
- * AND "Other" — selections are independent (picking options must never clear
- * a custom answer, and picking the custom row must never clear them).
- */
-export function toggleOption(mode: SelectMode, sel: DockSelection, idx: number): DockSelection {
-	if (mode === "multi-select") {
-		const selected = new Set(sel.selected);
-		if (selected.has(idx)) selected.delete(idx);
-		else selected.add(idx);
-		return { selected, otherSelected: sel.otherSelected, dontKnow: false };
-	}
-	return { selected: new Set([idx]), otherSelected: false, dontKnow: false };
-}
-
-/**
- * Toggling the ask "Other…" row. Single-select: picking it makes it THE
- * answer, displacing the listed options (the typed text always survives).
- * Multi-select: it toggles alongside the listed selections and clears
- * nothing.
- */
-export function toggleOther(mode: SelectMode, sel: DockSelection): DockSelection {
-	if (mode === "multi-select") return { ...sel, otherSelected: !sel.otherSelected, dontKnow: false };
-	return { selected: new Set(), otherSelected: true, dontKnow: false };
+	superficie?: BorradorDeSuperficie;
 }
 
 // ─── options ────────────────────────────────────────────────────────────────
@@ -741,7 +707,7 @@ export function buildAnswer(qd: QuestionData, req: AnswerRequest, tool?: string)
 		base.correct = base.dontKnow ? false : isCorrect(base.answers.map((a) => a.index), qd.correctIndices ?? []);
 		// The confidence slider rides on real quiz answers only — never on
 		// "I don't know" (no answer, no probability). Clamped defensively;
-		// the dock snaps to the grid, the record accepts any integer.
+		// the surface snaps to the grid, the record accepts any integer.
 		if (!base.dontKnow && req.confidence !== undefined) {
 			base.confidence = Math.max(0, Math.min(100, Math.round(req.confidence)));
 		}

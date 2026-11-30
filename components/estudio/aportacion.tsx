@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { llamarEstudio } from "./llamar";
 
-/** Lo que devuelve la operación `aporta` del plugin Estudio (plugins/estudio/src/aporta.ts). */
+/** Lo que devuelve la operación `aporta` de Estudio (src/estudio/aporta.ts). */
 export interface Aportacion {
 	instrucciones: { id: string; nombre: string; proposito: string; agentes: ("prober" | "teacher")[] }[];
 	herramientas: { nombre: string; descripcion: string }[];
@@ -50,7 +50,7 @@ export function ListaAportacion({ aportacion, soloInstrucciones = false }: { apo
 
 export type EstadoAportacion = { aportacion: Aportacion } | { error: string } | null;
 
-/** Lee `aporta` del plugin una vez; null mientras carga. */
+/** Lee `aporta` de Estudio una vez; null mientras carga. */
 export function useAportacion(): EstadoAportacion {
 	const [estado, setEstado] = useState<EstadoAportacion>(null);
 	useEffect(() => {
@@ -67,14 +67,9 @@ export function useAportacion(): EstadoAportacion {
 	return estado;
 }
 
-/** Pinta lo que aporta Estudio; si no responde (desactivado), lo dice. */
+/** Pinta lo que aporta Estudio; si no responde, lo dice. */
 export function VistaAportacion({ estado, soloInstrucciones = false }: { estado: EstadoAportacion; soloInstrucciones?: boolean }) {
 	if (estado === null) return <p className="text-xs text-muted-foreground/70">Cargando lo que aporta Estudio…</p>;
 	if ("error" in estado) return <p className="text-xs text-muted-foreground/70">Estudio no respondió: {estado.error}</p>;
 	return <ListaAportacion aportacion={estado.aportacion} soloInstrucciones={soloInstrucciones} />;
-}
-
-/** Ajustes › Estudio. */
-export function AportacionEstudio() {
-	return <VistaAportacion estado={useAportacion()} />;
 }

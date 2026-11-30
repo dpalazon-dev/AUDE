@@ -6,7 +6,9 @@ import { cn } from "@/lib/utils";
 import { PathInput } from "@/components/path-input";
 import { AttachFilesButton } from "@/components/attach-files-button";
 import { useOptionalInteractionLayers } from "./interaction-layers";
-import { isInteractionScopeEligible } from "./plugin-input-focus";
+import { isInteractionScopeEligible } from "./interaction-scope";
+import { BotonDibujar, PanelDibujo } from "./dibujar/lienzo";
+import type { Dibujo } from "./dibujar/use-dibujo";
 
 /**
  * The chat composer — content row ONLY (the persistent rounded shell lives in
@@ -61,6 +63,7 @@ export function ChatSessionComposer({
 	nextProblem,
 	onNext,
 	pendingInput = false,
+	dibujo,
 }: {
 	busy: boolean;
 	value: string;
@@ -77,6 +80,8 @@ export function ChatSessionComposer({
 	nextProblem?: boolean;
 	onNext?: () => void;
 	pendingInput?: boolean;
+	/** El lienzo «Dibujar»: su PNG se adjunta como imagen del siguiente mensaje. */
+	dibujo?: Dibujo;
 }) {
 	const [draft, setDraft] = useState(value);
 	useLayoutEffect(() => { setDraft(value); }, [revision, value]);
@@ -100,6 +105,7 @@ export function ChatSessionComposer({
 			placeholder={placeholder}
 			nextProblem={nextProblem}
 			onNext={onNext}
+			dibujo={dibujo}
 		/>
 	);
 }
@@ -119,6 +125,7 @@ export function Composer({
 	onNext,
 	defaultDropTarget = true,
 	fileInsertion = true,
+	dibujo,
 }: {
 	busy: boolean;
 	value: string;
@@ -144,9 +151,10 @@ export function Composer({
 	/** The signal's dispatcher (send({type:"next"})) — the chip and the
 	 *  empty-Enter share it. */
 	onNext?: () => void;
-	/** Neutral plugin composers opt out without changing core defaults. */
+	/** Composers that must not take dropped files opt out without changing core defaults. */
 	defaultDropTarget?: boolean;
 	fileInsertion?: boolean;
+	dibujo?: Dibujo;
 }) {
 	const controller = useOptionalInteractionLayers();
 	const act = () => {
@@ -158,6 +166,8 @@ export function Composer({
 	const ownInputRef = useRef<HTMLDivElement>(null);
 	const editorRef = inputRef ?? ownInputRef;
 	return (
+		<>
+		{dibujo?.abierto && <div className="p-1.5 pb-0"><PanelDibujo dibujo={dibujo} /></div>}
 		<form
 			data-testid="composer"
 			className="flex items-end gap-1.5 p-1.5"
@@ -198,6 +208,7 @@ export function Composer({
 				className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 			/>
 			<AttachFilesButton editorRef={editorRef} />
+			{dibujo && <BotonDibujar dibujo={dibujo} />}
 			{/* The button follows the text (owner report 2026-10-03): while
 				 a turn runs WITH text typed it stays the SEND affordance
 				 (click = steer — steering must be clickable, not Enter-only);
@@ -239,5 +250,6 @@ export function Composer({
 					</button>
 				)}
 		</form>
+		</>
 	);
 }

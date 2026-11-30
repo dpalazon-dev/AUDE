@@ -49,9 +49,8 @@ handling; this is not a guarantee for every OS/IME or layout-specific key.
 
 - **Tab** does not use the browser's normal focus traversal. On composer-bearing
   pages it cycles the live text fields forward, wrapping to the first. In a
-  session the order is reading-thinking → active dock fields → composer,
-  including only fields currently mounted. From elsewhere it enters the first
-  field. The expanded select-question dock has its own rows↔thinking cycle below.
+  session the order is the fields of the pending question or problem surface → composer, including only fields
+  currently mounted. From elsewhere it enters the first field.
 - **Shift+Tab** cycles the model's thinking level, including while typing; it is
   not backward focus traversal. Connection dialogs can own their own Tab trap.
 - **Esc** acts on the active field or topmost surfaced layer first: for example,
@@ -68,9 +67,9 @@ fallback Esc cancellation.
 ## Enter and submission
 
 - In the **chat composer**, **question answer/thinking fields**, and **practice
-  thinking field**, **Enter submits**; **Shift+Enter** inserts a newline;
+  attempt field**, **Enter submits**; **Shift+Enter** inserts a newline;
   **Mod+Enter** also submits. A question still needs an answer, and practice
-  needs nonempty thinking. Submission is disabled during compaction.
+  needs nonempty thinking or a drawing. Submission is disabled during compaction (the question and problem surfaces say so in place of the key hint).
 - The composer's action follows its state: send text (or steer a running turn),
   Stop when busy with no sendable text, or **Next problem** when empty in the
   practice pause.
@@ -79,30 +78,78 @@ fallback Esc cancellation.
   pointer-clicked transcript button does not steal this submit. Keyboard-focused
   buttons and buttons in open menus/dialogs retain native Enter activation.
 - When a pending check is closed, **Enter** opens it rather than submitting a
-  hidden answer. In **Thinking while reading**, Enter / Mod+Enter opens that
-  waiting check; otherwise Enter makes a newline and Mod+Enter leaves the field.
+  hidden answer (see the transcript sections below).
 - The single-line **Other…** answer submits on Enter, including Shift+Enter.
 - Search/menu fields own their Enter; Find navigation never submits an answer.
 
-## Question dock
+## Pregunta in the transcript (A2UI `quiz`, `probe`, `ask_user_question`)
 
-While a select question is expanded and active:
+A pending question is painted in the transcript, not in the dock, and only the question
+that is waiting for an answer listens:
 
-- **↑/↓** walk answer rows: options first, then **I don't know** (quiz) or
-  **Other…** (ask). The walk stops at either end; it does not wrap.
-- **Space** acts like clicking the walked row: toggles a multi-select option or
-  picks a single-select option. Selecting Other focuses its input; Space on an
-  already selected Other row deselects it without erasing its text.
-- **←/→** adjust quiz confidence through its stops, except on **I don't know**.
-- **Tab** toggles between the thinking field and walked (or first) answer row.
-  Focus follows the arrow walk while in the rows. The confidence slider is not
-  part of this cycle. **Shift+Tab** remains the thinking-level shortcut.
-- Arrows and Space keep their text-editing meaning in typing fields; Alt/Ctrl/⌘
-  combinations do not walk the dock. In Other, **Esc** leaves the input but
-  keeps the answer selected.
+- **1**–**9** pick the numbered option (they toggle options in a multi-select question).
+- `quiz` and `probe` take two steps. **Enter** freezes the choice (the picked option stays
+  highlighted, the rest dim) and asks "¿Qué seguridad tienes?"; **1**–**6** then set the
+  confidence (0, 30, 50, 70, 90, 100 %) and send in one go. There is no default
+  confidence. **Esc** or **Backspace** go back to step 1. **0** answers "No lo sé" at
+  either step and sends no confidence.
+- `ask_user_question` has no confidence and no "No lo sé": **Enter** sends. "Otra…" is the
+  last numbered row (the next digit; unnumbered with more than 8 options, reach it by
+  click or Tab); choosing it focuses its inline field. With no options there is only a
+  text field, focused on arrival (**Enter** sends, **Shift+Enter** is a new line).
+- **R** opens the optional reasoning field; in it, **Enter** does what it does outside
+  (step 2 in `quiz`/`probe`, send in `ask_user_question`), **Shift+Enter** is a new line
+  and **Esc** only leaves the field, keeping the text and the picked row.
+- **Esc** outside a field discards the question (same effect as the abort dialog).
+- A teach-phase check arrives as one line, "Comprobar lo entendido" (**Enter** or click
+  opens it; it never folds again). A prediction never folds. The line also carries
+  "Razonar" (**R**): it opens the reasoning field without opening the check, to think while
+  reading; **Enter** in that field opens the check, and what was typed is already the
+  question's reasoning.
+- A pending question whose surface cannot be painted is not left invisible: the transcript
+  shows its statement as plain text with "Descartar".
+- Old conversations: answered `quiz`/`probe`/`ask_user_question` calls saved before A2UI are
+  read as resolved `Pregunta` lines (the saved record is never rewritten); an old unanswered
+  one is shown pending and answered like a new one. Dismissals keep the old card.
+- The keys never act while a text field, an open dialog or menu, an IME composition or an
+  Alt/Ctrl/⌘ combination owns the keyboard. Everything also works with the mouse.
 
-Text-only questions have no answer-row machine; their answer field uses the
-submission conventions above.
+## Explicacion in the transcript (A2UI `explain`, `recall`)
+
+The tools that ask David to write in his own words are painted in the transcript too (there is no question dock
+any more; while one waits, the dock shows a single status line). Only the question that is waiting listens:
+
+- A text field, focused on arrival (it never takes the focus from another field). **Enter** sends
+  (**Ctrl/⌘+Enter** too), **Shift+Enter** is a new line, **Esc** leaves the field (or cancels an active
+  dictation first). Dictated speech lands in the field.
+- No options, no confidence and no "No lo sé": the written answer is the reasoning. Nothing is graded on the client:
+  on sending, the transcript line shows what was answered, and unfolded it shows the answer, the tutor's committed
+  answer and the reasoning; the tutor's assessment is its next reply.
+- **Esc** outside the field discards the question (same effect as the abort dialog); so does "Descartar".
+- A teach-phase check arrives as one line, "Comprobar lo entendido" (**Enter** or click opens it), with "Razonar"
+  (**R**) to think while reading; what was typed travels as the reading-thinking channel
+  (`thinkingWhileReading`). A prediction never folds.
+- Old conversations: answered `explain`/`recall` calls saved before A2UI are read as resolved `Explicacion` lines (the
+  saved record is never rewritten); an old unanswered one shows "sin respuesta" once the conversation moved on.
+
+## Problema in the transcript (A2UI `problem`)
+
+A practice problem is painted in the transcript, not in a dock (while one is active, the dock shows a single status
+line and the composer stays replaced). The attempt field is drawn once, at the end of the thread, and keeps its draft and
+focus while the tutor answers with hints; nothing is drawn at the call's place until the problem ends:
+
+- A text field, focused on arrival. **Enter** sends the attempt (**Ctrl/⌘+Enter** too), **Shift+Enter** is a new line,
+  **Esc** leaves the field (or cancels an active dictation first). **Enter** outside a field sends, or focuses the
+  field when it is empty. Dictated speech lands in the field. Each attempt starts a turn; the field empties when the
+  server accepts it and keeps what was typed if it does not.
+- The field is the same rich editor as the composer: **Cite** (selecting tutor text) and inserted/dropped file paths land in it, and it is part of the **Tab** cycle. So are the answer fields of `Pregunta` ("Otra…", "Razonar") and `Explicacion`.
+- **Dibujar** (**Mod+Shift+D**) sits in the same row: its PNG travels as an image of the attempt, alone or with text.
+- **Esc** outside the field abandons the problem (the abort dialog); so does "Descartar". The solution never shows
+  while the problem is active.
+- Ended, it folds to one line, "Problema · resuelto" (or with hints, moved on, surrendered, dismissed), that unfolds
+  to the statement and the attempts; the conclusion card (solution and verdict) stays as the transcript's trace. The
+  server saves the resolved surface in the `conclude` result's details; older conversations derive it from the
+  transcript (the saved record is never rewritten).
 
 ## Chains view
 
@@ -158,5 +205,5 @@ caret does not move too; they do nothing under a dialog.
 
 The [registry](../src/core/keyboard.ts) defines defaults/persistence; the
 [window dispatcher](../components/keyboard-shortcuts.tsx) handles global actions.
-Contextual behavior lives with its surface: question/practice docks, composer,
+Contextual behavior lives with its surface: the question and problem surfaces, composer,
 menus, Find, and [chains navigation](../components/chain-navigation.ts).

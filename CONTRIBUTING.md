@@ -10,22 +10,19 @@ Bug reports, focused fixes, documentation, translations, reviews and testing are
 
 Discuss changes to the study method, the tutor's behaviour, the data format or the core architecture **before** implementing them. A fix restores intended behaviour; changing what the intended behaviour is counts as a design proposal. If you are unsure which one you have, ask in Discussions first.
 
-Optional capabilities belong in plugins where possible. See the [plugin authoring guide](docs/plugin-authoring.md).
-
 ## Setting up
 
 Requires Node 26, npm and Git. Windows is the tested platform. In PowerShell:
 
 ```powershell
 npm ci
-npm run plugins:setup
 npm run dev                                          # terminal 1
 $env:LH_DEV_URL="http://localhost:3000"; npx electron .   # terminal 2
 ```
 
 In development, usage data goes to `data/` in the checkout unless `LH_DATA_DIR` is set. The knowledge base defaults to `%USERPROFILE%\Learning` and imported PDFs to `%USERPROFILE%\.kbol\learning\almacen`; point `ESTUDIO_KB_DIR` and `KBOL_ALMACEN` at test folders in terminal 1 to keep them apart from any real data.
 
-Alternatively, `scripts/windows/arrancar.ps1 -Datos <dir> -Conocimiento <dir> -Almacen <dir>` builds the plugins and opens the managed development window in one step (Electron starts and stops its own Next server). `scripts/windows/compilar.ps1 [commit] [-SoloCompilar]` builds the Windows installer in a separate worktree (by default `../compilado`) and, unless `-SoloCompilar` is given, installs it and warms up the first launch with a temporary profile.
+Alternatively, `scripts/windows/arrancar.ps1 -Datos <dir> -Conocimiento <dir> -Almacen <dir>` opens the managed development window in one step (Electron starts and stops its own Next server). `scripts/windows/compilar.ps1 [commit] [-SoloCompilar]` builds the Windows installer in a separate worktree (by default `../compilado`) and, unless `-SoloCompilar` is given, installs it and warms up the first launch with a temporary profile.
 
 (`npm run desktop:dev` uses POSIX environment syntax and only works in a POSIX shell.) To stop the dev server completely on Windows, close every `node.exe` started from your checkout; see "Arranque en Windows" in [divergencias.md](docs/sistema-comun/divergencias.md).
 
@@ -37,11 +34,9 @@ npm test
 npm run lint
 ```
 
-and, if you touched the `estudio` plugin, `npm test` inside `plugins/estudio`. After changing plugin code, `npm run plugins:build-core` refreshes the copy the server loads.
-
 Where things are:
 
-- `plugins/estudio`: spaces, plans, units, practice, library, notebooks and knowledge base.
+- `src/estudio`: spaces, plans, units, practice, library, notebooks and knowledge base.
 - `electron/`: the desktop shell (startup, paths, first run, data lock).
 - `app/`, `components/`: the Next.js interface.
 - `GLOSSARY.md`: the domain vocabulary (Spanish). Use these terms in code and interface text.

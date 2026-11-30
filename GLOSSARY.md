@@ -44,7 +44,7 @@ _Avoid_: paper (como término general)
 Lo que David captura de una fuente concreta, en sus palabras y con su localizador.
 
 **Pregunta de recuperación**:
-Una pregunta que David escribe con su respuesta y que se practica como un intento.
+Una pregunta con su respuesta que David escribe, o que acepta del generador tras revisarla, y que se practica como un intento. El generador solo trabaja sobre fuentes que David ya ha reconstruido.
 _Avoid_: tarjeta, flashcard
 
 ## Actividad
@@ -82,15 +82,23 @@ _Avoid_: sesión, chat (en la interfaz)
 La siguiente acción que la aplicación sugiere para una unidad o para el día, con su motivo en una frase. Nunca bloquea otras acciones.
 _Avoid_: tarea obligatoria, siguiente fase
 
+**Recomendación del tutor**:
+Un aviso breve que el tutor da por su cuenta, fuera de una conversación, sobre cómo estudiar o planificar algo, con su motivo. Nunca repite el paso propuesto: este dice qué toca y la recomendación, cómo hacerlo mejor. Puede traer una Propuesta, que no se aplica hasta que David la confirma.
+_Avoid_: notificación, sugerencia, paso propuesto, consejo
+
 **Propuesta**:
 Un plan entero, un cambio de un plan activo o la capacidad y el criterio de una unidad que sugiere el tutor, y que no se aplica hasta que David lo confirma.
+
+**Superficie**:
+La interfaz estructurada que el tutor le muestra a David (una pregunta, una explicación que escribe, un problema, un trabajo en marcha, una imagen o una propuesta), pintada con los componentes de los catálogos `nucleo` y `estudio` según el contrato A2UI. La construye el servidor con una plantilla de la herramienta tipada, no el modelo; en el chat su identificador es la llamada que la origina y fuera del chat es la proyección de un registro de estudio. Lo que solo informa (una herramienta que lee, el final de un sondeo, un cierre de problema) es una traza, no una superficie.
+_Avoid_: tarjeta, dock, widget
 
 **Oferta del margen** (en el código, `Propuesta` de un comentario de Cuadernos):
 Lo que el tutor ofrece junto a un comentario del margen: una pregunta de recuperación, un hecho para la base o una conexión con una unidad o un cuaderno. No es una Propuesta del plan: no cambia nada hasta que David la acepta con un clic (la pregunta entra como bloque suyo tras el párrafo; el hecho, como borrador con origen tutor en «Por decidir»), y la conexión se abre sin aceptarla.
 _Avoid_: propuesta (a secas, se reserva para el plan y las unidades), sugerencia
 
 **Dibujo del tutor**:
-Un diagrama Mermaid que el tutor dibuja solo si David se lo pide («Dibújalo» sobre una selección o la petición en un hilo). Es del tutor, no de la página de David: se guarda con el comentario y se pinta bajo su párrafo y en el hilo; David puede quitarlo. El modo proactivo nunca dibuja.
+Un diagrama Mermaid que el tutor dibuja solo si David se lo pide («Dibújalo» sobre una selección o la petición en un hilo). Es del tutor, no de la página de David: se guarda con el comentario y se pinta, como superficie `DibujoDelTutor` proyectada de ese registro, bajo su párrafo y en el hilo; David puede quitarlo. El modo proactivo nunca dibuja.
 _Avoid_: esquema (a secas), gráfico
 
 **Cambio caducado**:

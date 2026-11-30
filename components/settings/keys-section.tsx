@@ -39,7 +39,7 @@ import { SubscriptionConnections } from "./subscription-connections.tsx";
 import { ClaudeCodeInstallationStatus } from "./claude-code-status.tsx";
 import { ProviderMenuList } from "./model-menu.tsx";
 import { useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers } from "@/components/interaction-layers";
-import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
+import { isInteractionScopeEligible } from "@/components/interaction-scope";
 import { MenuShell } from "@/components/menu-shell";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { DictationLanguageSetting } from "@/components/dictation-language";
@@ -282,12 +282,12 @@ function KeyTableRow({
 							target="_blank"
 							rel="noreferrer"
 							onClick={(e) => e.stopPropagation()}
-							className="anillo-foco text-[10px] text-muted-foreground/60 underline-offset-2 hover:text-foreground hover:underline"
+							className="anillo-foco text-xs text-muted-foreground/60 underline-offset-2 hover:text-foreground hover:underline"
 						>
 							clave ↗
 						</a>
 					)}
-					<span data-testid={`${testid}-status`} className="font-mono text-[11px] text-muted-foreground">
+					<span data-testid={`${testid}-status`} className="font-mono text-xs text-muted-foreground">
 						{keyStatusLine(status)}
 					</span>
 				</span>
@@ -337,7 +337,7 @@ function AddProviderRow({
 				className="anillo-foco flex w-full items-center justify-between gap-3 rounded-sm px-1 py-1.5 text-left font-ui text-xs text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
 			>
 				<span>+ Añadir un proveedor</span>
-				{addable.length > 0 && <span className="font-mono text-[11px]">{addable.length}</span>}
+				{addable.length > 0 && <span className="font-mono text-xs">{addable.length}</span>}
 			</button>
 			{open && (
 				<MenuShell
@@ -568,7 +568,7 @@ export function KeysSection({
 				{unknownRows.length > 0 && <div data-testid="group-unknown-keys">
 					{unknownRows.map((status) => <div key={status.id} data-testid={`unknown-${status.id}`} className="flex items-center justify-between gap-3 px-1 py-1.5 opacity-40">
 						<span className="font-mono text-xs text-foreground">{status.id}</span>
-						<span className="font-mono text-[11px] text-muted-foreground">{status.masked}</span>
+						<span className="font-mono text-xs text-muted-foreground">{status.masked}</span>
 					</div>)}
 				</div>}
 			</SettingsGroup>
@@ -602,7 +602,7 @@ export function KeysSection({
 				))}
 				{label === "Dictado" && <>
 					<DictationLanguageSetting />
-					<p data-testid="dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
+					<p data-testid="dictation-setup-hint" className="px-1 text-xs leading-relaxed text-muted-foreground/70">
 						Crea una <a
 							href="https://console.deepgram.com/"
 							target="_blank"
@@ -716,7 +716,7 @@ function CustomEndpointRow({
 				className="anillo-foco flex w-full items-center justify-between gap-3 rounded-sm px-1 py-1.5 text-left cursor-pointer transition-colors hover:bg-accent/50"
 			>
 				<span className="font-ui text-xs text-foreground">{CUSTOM_PROVIDER_INFO.label}</span>
-				<span data-testid="custom-endpoint-status" className="max-w-[60%] truncate font-mono text-[11px] text-muted-foreground">
+				<span data-testid="custom-endpoint-status" className="max-w-[60%] truncate font-mono text-xs text-muted-foreground">
 					{line}
 				</span>
 			</button>
@@ -924,8 +924,8 @@ function CustomEndpointEditor({
 					<option value="keyless">Sin clave</option><option value="apiKey">Clave de API</option>
 				</select>
 			</label>
-			{authMode === "apiKey" && keySource === "env" && <p className="text-[11px] text-muted-foreground" data-testid="custom-env-owned">La clave en uso viene de una variable de entorno. Para sustituirla, cambia esa variable.</p>}
-			{authMode === "apiKey" && keyPresent && (changedTarget || keyReuseRequired) && <label className="text-[11px]"><input type="checkbox" data-testid="custom-reuse-key" checked={reuseKey} onChange={(e) => setReuseKey(e.target.checked)} /> Usar con esta URL la clave que ya está en uso</label>}
+			{authMode === "apiKey" && keySource === "env" && <p className="text-xs text-muted-foreground" data-testid="custom-env-owned">La clave en uso viene de una variable de entorno. Para sustituirla, cambia esa variable.</p>}
+			{authMode === "apiKey" && keyPresent && (changedTarget || keyReuseRequired) && <label className="text-xs"><input type="checkbox" data-testid="custom-reuse-key" checked={reuseKey} onChange={(e) => setReuseKey(e.target.checked)} /> Usar con esta URL la clave que ya está en uso</label>}
 			<div className="flex items-center gap-2">
 				{authMode === "apiKey" && <input
 					type="password"
@@ -981,9 +981,9 @@ function CustomEndpointEditor({
 							const d = draftOf(m);
 							return (
 								<div key={m.id} className="flex items-center gap-2" data-testid={pinTestid("custom-pin-row", m.id)}>
-									<span className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground" title={m.id}>
+									<span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground" title={m.id}>
 										{m.id}
-										<span className="block text-[10px] text-muted-foreground">Contexto: {d.context.trim() ? "fijado por ti" : m.context ? `${m.context}, según el servidor` : `${CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW}, por defecto`} · Salida: {d.maxTokens.trim() ? "fijada por ti" : m.maxTokens ? `${m.maxTokens}, según el servidor` : `${CUSTOM_MODEL_DEFAULT_MAX_TOKENS}, por defecto`}</span>
+										<span className="block text-xs text-muted-foreground">Contexto: {d.context.trim() ? "fijado por ti" : m.context ? `${m.context}, según el servidor` : `${CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW}, por defecto`} · Salida: {d.maxTokens.trim() ? "fijada por ti" : m.maxTokens ? `${m.maxTokens}, según el servidor` : `${CUSTOM_MODEL_DEFAULT_MAX_TOKENS}, por defecto`}</span>
 									</span>
 									<input
 										type="text"
@@ -994,7 +994,7 @@ function CustomEndpointEditor({
 										aria-label={`${m.id}: ventana de contexto en tokens`}
 										data-testid={pinTestid("custom-pin-context", m.id)}
 										disabled={pinsBusy}
-										className="h-7 w-20 shrink-0 rounded-sm border border-border bg-background px-1.5 text-right font-mono text-[11px] text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+										className="h-7 w-20 shrink-0 rounded-sm border border-border bg-background px-1.5 text-right font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
 									/>
 									<input
 										type="text"
@@ -1005,7 +1005,7 @@ function CustomEndpointEditor({
 										aria-label={`${m.id}: máximo de tokens de salida`}
 										data-testid={pinTestid("custom-pin-maxtokens", m.id)}
 										disabled={pinsBusy}
-										className="h-7 w-20 shrink-0 rounded-sm border border-border bg-background px-1.5 text-right font-mono text-[11px] text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+										className="h-7 w-20 shrink-0 rounded-sm border border-border bg-background px-1.5 text-right font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
 									/>
 									<select
 										value={d.reasoning}
@@ -1013,7 +1013,7 @@ function CustomEndpointEditor({
 										aria-label={`${m.id}: si admite esfuerzo de razonamiento`}
 										data-testid={pinTestid("custom-pin-reasoning", m.id)}
 										disabled={pinsBusy}
-										className="h-7 shrink-0 rounded-sm border border-border bg-background px-1 font-ui text-[11px] text-foreground outline-none focus:border-muted-foreground/50"
+										className="h-7 shrink-0 rounded-sm border border-border bg-background px-1 font-ui text-xs text-foreground outline-none focus:border-muted-foreground/50"
 									>
 										<option value="">Razonamiento: lo que diga el servidor</option>
 										<option value="on">Razonamiento: admitido</option>
@@ -1025,7 +1025,7 @@ function CustomEndpointEditor({
 					</div>
 					<div className="flex items-center gap-2">
 						{pinsError && (
-							<p role="alert" data-testid="custom-pins-error" className="text-[11px] text-error">
+							<p role="alert" data-testid="custom-pins-error" className="text-xs text-error">
 								{pinsError}
 							</p>
 						)}
@@ -1041,7 +1041,7 @@ function CustomEndpointEditor({
 					</div>
 				</div>
 			)}
-			<div className="flex flex-col gap-1 text-[11px] text-muted-foreground" data-testid="custom-help">
+			<div className="flex flex-col gap-1 text-xs text-muted-foreground" data-testid="custom-help">
 				{!setup && models.length > 0 && <p data-testid="custom-budget-help">Los límites que fijes no cambian el contexto real del servidor. En blanco se usan los que dice el servidor y, si no los da, los de por defecto (8192 de contexto y 4096 de salida). El precio de un servidor propio no se conoce.</p>}
 				<p data-testid="custom-reasoning-help">«Razonamiento: admitido» solo declara lo que el servidor sabe hacer. Elegir el esfuerzo «desactivado» puede no apagar el razonamiento que el servidor aplique por defecto.</p>
 			</div>

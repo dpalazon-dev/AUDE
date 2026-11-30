@@ -171,31 +171,10 @@ function seedChatFixtures() {
 	const quiz = { type: "check", nodeId: "addition", question: "What is 1 + 1?", options: [{ value: "two", label: "2" }, { value: "three", label: "3" }], explanation: "Adding one to one gives two.", correctAnswer: "two" };
 	const records = [
 		{ id: "path_teach", messages: [assistant("m_probe", [{ type: "text", text: transcript }, call("call_probe", "probe_done", { assessment: { strands: [{ strand: "Addition", assessment: "Ready for a check." }] } })]), result("m_probe_result", "call_probe", "probe_done", { ok: true }), assistant("m_quiz", [call("call_quiz", "quiz", quiz)])] },
-		{ id: "path_probe", messages: [assistant("m_probe_question", [{ type: "text", text: transcript }, call("call_probe_question", "probe", quiz)])] },
-		{ id: "path_practice", kind: "practice", messages: [assistant("m_problem", [{ type: "text", text: transcript }, call("call_problem", "problem", { statement: "Compute 1 + 1. Explain your reasoning.", mode: "recall", modelSolution: "1 + 1 = 2." })]), result("m_problem_result", "call_problem", "problem")] },
 	];
 	for (const record of records) {
 		record.messages.unshift({ id: "sent_user", role: "user", content: "Attached `/synthetic/transcript notes.pdf`", timestamp: 0 });
 		fs.writeFileSync(path.join(home, "data", "chats", `${record.id}.json`), JSON.stringify({ version: 1, title: `Synthetic ${record.id}`, createdAt: "2026-10-28T00:00:00.000Z", updatedAt: "2026-10-28T00:00:00.000Z", ...record }));
-	}
-}
-async function foldDock(target, barSelector) {
-	// Let growth/geometry muting settle, then use a real wheel gesture so
-	// stick-to-bottom records user intent instead of a programmatic clamp.
-	// The explicit reveal owns a bounded 2s fold-suppression window.
-	await target.evaluate(() => new Promise(resolve => setTimeout(resolve, 2250)));
-	const log = await target.$('[role="log"]'); const box = await log.boundingBox();
-	await target.mouse.move(box.x + box.width / 2, box.y + 100);
-	// Multiple real wheel frames let stick-to-bottom publish isAtBottom
-	// before DockOverlay evaluates the next away-from-bottom scroll event.
-	for (const deltaY of [-420, -420, -840]) {
-		await target.mouse.wheel({ deltaY });
-		await target.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)));
-	}
-	try { await target.waitForSelector(barSelector, { visible: true, timeout: 5000 }); return true; }
-	catch {
-		coverageFailures.push({ url: target.url(), case: barSelector, message: "Native wheel did not expose collapsed bar", scrollers: await target.evaluate(() => [...document.querySelectorAll('[role="log"], [role="log"] *')].filter(element => element.scrollHeight > element.clientHeight + 100 && getComputedStyle(element).overflowY !== "visible").map(element => ({ tag: element.tagName, className: element.className, scrollTop: element.scrollTop, scrollHeight: element.scrollHeight, clientHeight: element.clientHeight }))) });
-		return false;
 	}
 }
 
@@ -315,53 +294,11 @@ try {
 	checks.push("Explicit Enter submitted exactly one full-source prompt; endpoint intercepted/refused");
 
 	// These raw JSON fixtures are synthetic native records, never store imports.
-	const reading = '[data-testid="reading-thinking-field"] [data-file-path-input]';
-	const question = '[data-testid="thinking-field"] [data-file-path-input]';
-	const practice = '[data-testid="practice-thinking-field"] [data-file-path-input]';
 	await open(page, "/chat/path_teach");
-	await page.waitForSelector('[data-testid="teach-check-reveal"]', { visible: true });
+	await page.waitForSelector('[data-testid="user-message"] [role="img"]', { visible: true });
 	assert.equal(await page.$eval('[data-testid="user-message"] [role="img"]', chip => chip.title), "/synthetic/transcript notes.pdf");
 	assert.equal(await page.$eval('[data-testid="user-message"] [role="img"]', chip => chip.textContent), "transcript notes.pdf");
 	checks.push("Seeded sent learner message renders a filename chip with full-path title; raw record retains quoted full path");
-	await blur(page); await syntheticDrop(page, ["/synthetic/reading.pdf"]);
-	await expectValue(page, "`/synthetic/reading.pdf`", reading);
-	assert.equal(await read(page, question), "");
-	checks.push("Unrevealed teaching check: unfocused drop lands in reading-thinking via dictation registry");
-	await page.locator('[data-testid="teach-check-reveal"]').click();
-	await page.waitForSelector(question, { visible: true });
-	await fill(page, "AB", reading); await caret(page, 1, reading);
-	await syntheticDrop(page, ["/synthetic/focused-reading.pdf"]);
-	await expectValue(page, "A `/synthetic/focused-reading.pdf` B", reading);
-	assert.equal(await read(page, question), "", "focused reading field overrides opened question default");
-	await blur(page); await syntheticDrop(page, ["/synthetic/question.pdf"]);
-	await expectValue(page, "`/synthetic/question.pdf`", question);
-	checks.push("Opened teaching check: current reading focus wins; otherwise default routes to question-thinking");
-	if (await foldDock(page, '[data-testid="question-dock-bar"]')) {
-		await blur(page); await syntheticDrop(page, ["/synthetic/collapsed-question.pdf"]);
-		await expectValue(page, "`/synthetic/question.pdf` `/synthetic/collapsed-question.pdf`", question);
-		await page.locator('[data-testid="question-dock-bar"]').click();
-		await page.waitForSelector(question, { visible: true });
-		assert.equal(await read(page, question), "`/synthetic/question.pdf` `/synthetic/collapsed-question.pdf`");
-		checks.push("Collapsed revealed teaching dock keeps question-thinking claim/state through expansion");
-	}
-	await open(page, "/chat/path_probe"); await page.waitForSelector(question, { visible: true });
-	await blur(page); await syntheticDrop(page, ["/synthetic/probe.pdf"]);
-	await expectValue(page, "`/synthetic/probe.pdf`", question);
-	checks.push("Probe-phase pending question default routes to question-thinking");
-	await open(page, "/chat/path_practice"); await page.waitForSelector(practice, { visible: true });
-	await blur(page); await syntheticDrop(page, ["/synthetic/practice.pdf"]);
-	await expectValue(page, "`/synthetic/practice.pdf`", practice);
-	checks.push("Expanded practice thinking is the unfocused drop default");
-	if (await foldDock(page, '[data-testid="practice-dock-bar"]')) {
-		await blur(page); await syntheticDrop(page, ["/synthetic/collapsed-practice.pdf"]);
-		// Practice keeps the owning hook/state mounted, but hides its field
-		// by returning the bar. Inspect the controlled text after expansion.
-		assert.equal(await page.$('[role="status"]'), null, "successful attachment has no confirmation bubble");
-		await page.locator('[data-testid="practice-dock-bar"]').click();
-		await page.waitForSelector(practice, { visible: true });
-		await expectValue(page, "`/synthetic/practice.pdf` `/synthetic/collapsed-practice.pdf`", practice);
-		checks.push("Collapsed practice thinking keeps its claim/state through expansion without submission");
-	}
 	assert.equal(posts.length, 1, "all claim/drop cases stage text only");
 
 	}

@@ -11,8 +11,8 @@
  * al cerrar el lector con capturas nuevas, la unidad registra la fuente
  * trabajada (ADR 0004), que queda pendiente de reconstruir.
  *
- * `LectorEstudio` es pura; `Lector` la conecta con el plugin. Sustituye al
- * lector de la vista antigua del plugin, retirada en el ticket 11.
+ * `LectorEstudio` es pura; `Lector` la conecta con Estudio. Sustituye al
+ * lector de la vista antigua de Estudio, retirada en el ticket 11.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -154,7 +154,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 
 			<div className="mt-8 grid gap-10 md:grid-cols-[13rem_minmax(0,1fr)]">
 				<nav aria-label="Índice" className="hidden text-sm md:block">
-					<h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Índice</h2>
+					<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Índice</h2>
 					{indice.length === 0 ? <p className="text-xs text-muted-foreground">{detalle ? "La extracción no encontró secciones con título." : "Cargando…"}</p> : (
 						<ol className="sticky top-4 max-h-[70vh] space-y-0.5 overflow-y-auto">
 							{indice.map(s => (
@@ -174,7 +174,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 				</nav>
 
 				<div>
-					<article ref={pagina} onMouseUp={elegir} onKeyUp={elegir} className="font-prose text-[15px]">
+					<article ref={pagina} onMouseUp={elegir} onKeyUp={elegir} className="font-prose text-base">
 						{vista.blocks.length === 0 ? <p className="text-muted-foreground">Esta página no tiene texto extraído (puede ser una imagen).</p> : bloques}
 					</article>
 
@@ -227,7 +227,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 	);
 }
 
-/** La afirmación de la fuente en tus palabras, para la base de conocimiento (`renderCapture` del plugin). */
+/** La afirmación de la fuente en tus palabras, para la base de conocimiento (`renderCapture` de Estudio). */
 function CapturaHecho({ ocupado, capturar }: { ocupado: boolean; capturar(datos: DatosHecho): Promise<void> }) {
 	const [datos, setDatos] = useState<DatosHecho>({ afirmacion: "", titulo: "", fecha: "", entidades: "" });
 	const campo = "lh-input rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground";
@@ -246,7 +246,7 @@ function CapturaHecho({ ocupado, capturar }: { ocupado: boolean; capturar(datos:
 
 /** Registra en la unidad la fuente trabajada; `keepalive` deja que salga aunque se cierre la ventana. */
 function registrarFuenteTrabajada(unitId: string, documentId: string, capturas: number): Promise<unknown> {
-	return fetch("/api/plugins/estudio/call", {
+	return fetch("/api/estudio", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ operation: "registrar-fuente-trabajada", input: { unitId, documentId, capturas } }),

@@ -1,5 +1,5 @@
-/** Lo que el armazón lee de las operaciones `planes` y `unidad` del plugin Estudio
- * (`plugins/estudio/src/armazon.ts`); el núcleo no importa el código del plugin. */
+/** Lo que el armazón lee de las operaciones `planes` y `unidad` del Estudio
+ * (`src/estudio/armazon.ts`); el núcleo no importa el código de Estudio. */
 
 export type EstadoGrupo = "hecho" | "pendiente" | "vacio";
 export interface CicloUnidad { orientar: EstadoGrupo; exponer: EstadoGrupo; reconstruir: EstadoGrupo; mantener: EstadoGrupo }
@@ -68,6 +68,8 @@ export interface LecturaUnidad {
 	/** Con lo que dejó su resumen; `resumenAntiguo` si es anterior a los últimos mensajes. */
 	conversaciones: {
 		id: string; title: string; updatedAt: string;
+		/** Cuándo se abrió; la lectura de la unidad aún no lo envía, y la fecha de la sesión es entonces `updatedAt`. */
+		createdAt?: string;
 		resumen: { tema: string; abierto: string[]; siguiente: string } | null; resumenAntiguo: boolean; resumenError: string | null;
 	}[];
 	/** El paso propuesto de la unidad (ADR 0004), o null si no hay ninguno. */
@@ -79,7 +81,7 @@ export type TipoPaso = "decidir" | "volcado" | "reconstruir" | "repasar" | "tuto
 export interface Paso { tipo: TipoPaso; accion: string; motivo: string; boton: string }
 export interface PasoDeUnidad extends Paso { unitId: string; titulo: string }
 
-/** La lectura `inicio` (`plugins/estudio/src/inicio.ts`). */
+/** La lectura `inicio` (`src/estudio/inicio.ts`). */
 export interface LecturaInicio {
 	paso: PasoDeUnidad | null;
 	pasos: PasoDeUnidad[];
@@ -88,7 +90,7 @@ export interface LecturaInicio {
 	abierto: { chatId: string; titulo: string; fecha: string; abierto: string[]; siguiente: string } | null;
 }
 
-/** La lectura `por-decidir` (`plugins/estudio/src/inicio.ts`): planes, cambios de planes y sugerencias de capacidad
+/** La lectura `por-decidir` (`src/estudio/inicio.ts`): planes, cambios de planes y sugerencias de capacidad
  * que propuso el tutor en el espacio activo, y borradores de conocimiento sin confirmar, que son de la base, común a
  * todos los espacios. */
 export interface LecturaPorDecidir {
@@ -99,18 +101,19 @@ export interface LecturaPorDecidir {
 	borradores: { id: string; tipo: "hecho" | "pregunta" | "sintesis"; resumen: string; origen: "david" | "tutor"; registros: number }[];
 }
 
-/** La lectura `agenda` (`plugins/estudio/src/agenda.ts`): por día con algo, lo pendiente y lo hecho del espacio. */
+/** La lectura `agenda` (`src/estudio/agenda.ts`): por día con algo, lo pendiente y lo hecho del espacio. */
 export type PendienteAgenda =
 	| { tipo: "repaso"; unitId: string; titulo: string; tarea: Tarea; intentoId: string | null; fecha: string | null; vencidoDias: number }
 	| { tipo: "paso"; unitId: string; titulo: string; paso: PasoDeUnidad };
 export type HechoAgenda =
 	| { tipo: "intento"; unitId: string; titulo: string; tarea: Tarea; intentoId: string }
-	| { tipo: "volcado" | "fuente-trabajada" | "cierre-bloque"; unitId: string; titulo: string }
+	| { tipo: "volcado" | "fuente-trabajada"; unitId: string; titulo: string }
+	| { tipo: "cierre-bloque"; unitId: string; titulo: string; delta?: string }
 	| { tipo: "conversacion"; chatId: string; titulo: string; unitId: string | null };
 export interface DiaAgenda { dia: string; pendientes: PendienteAgenda[]; hecho: HechoAgenda[] }
 export interface LecturaAgenda { hoy: string; desde: string; hasta: string; dias: DiaAgenda[] }
 
-/** La lectura `ritmo` (`plugins/estudio/src/ritmo.ts`), del espacio activo; día estudiado es el de la agenda. */
+/** La lectura `ritmo` (`src/estudio/ritmo.ts`), del espacio activo; día estudiado es el de la agenda. */
 export interface LecturaRitmo {
 	hoy: string;
 	/** Días estudiados en las últimas 4 semanas, hoy incluido. */
@@ -129,7 +132,7 @@ export interface LecturaRitmo {
 export type TipoFallo = "acceso" | "precision" | "estructural" | "discriminacion" | "aplicacion" | "transferencia";
 
 /** Un intento como lo devuelven `intento`, `empezar`, `pista` y `autoevaluar`
- * (`plugins/estudio/src/practice/attempts.ts`): antes de congelar no trae
+ * (`src/estudio/practice/attempts.ts`): antes de congelar no trae
  * referencia ni rúbrica, y solo las pistas pedidas. */
 export interface IntentoPublico {
 	attempt: {
@@ -153,10 +156,10 @@ export interface IntentoPublico {
 /** La lectura `intento`: el intento y el título de su unidad. */
 export interface LecturaIntento extends IntentoPublico { titulo: string }
 
-/** Etapas del regulador (`plugins/estudio/src/practice/stage.ts`): describen la evidencia, no son un veredicto. */
+/** Etapas del regulador (`src/estudio/practice/stage.ts`): describen la evidencia, no son un veredicto. */
 export type TipoEtapa = "nueva" | "practicada" | "reaprendiendo" | "intervalo" | "mantenimiento" | "fuera";
 
-/** La lectura `progreso` (`progress` en `plugins/estudio/src/practice/service.ts`), filtrada por el espacio activo.
+/** La lectura `progreso` (`progress` en `src/estudio/practice/service.ts`), filtrada por el espacio activo.
  * De cada unidad solo se usa lo que tiene sentido en conjunto; su historial vive en su página. */
 export interface LecturaProgreso {
 	units: { unitId: string; title: string; stage: { kind: TipoEtapa; label: string; days: number | null }; needsVerification: boolean }[];

@@ -450,7 +450,7 @@ export function AppearanceSection({
 				<CommitInput
 					type="number"
 					value={String(appearance?.proseFontSize ?? "")}
-					placeholder="16"
+					placeholder="15"
 					ariaLabel="tamaño de la letra de lectura"
 					testid="input-prose-size"
 					onCommit={(v) => {

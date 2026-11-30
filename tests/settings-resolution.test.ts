@@ -13,6 +13,7 @@ import {
 	extractionEnabled,
 	graphToolsEnabled,
 	renderingEnabled,
+	tutorRecommendationsEnabled,
 	resolveConversationSpec,
 	resolveModelSpec,
 	resolveRoleSpec,
@@ -54,7 +55,7 @@ describe("resolveSettings", () => {
 		assert.equal(eff.appearance.background, null);
 		assert.deepEqual(eff.appearance.colors, {});
 		assert.equal(eff.appearance.fontFamily, null);
-		assert.equal(eff.appearance.proseFontSize, 17); // HarnessAcademico
+		assert.equal(eff.appearance.proseFontSize, 15); // HarnessAcademico
 		assert.equal(eff.appearance.sessionNameSerif, true);
 		assert.equal(eff.appearance.mdRendering.headingWeight, 700); // HarnessAcademico
 		// wave 7 collapse: the master switch ONLY + the redesign's chunk
@@ -297,5 +298,14 @@ describe("the graph channel gates (the wave's seam honoring)", () => {
 		assert.deepEqual(eff.agent.graphTools, {});
 		const off = resolveSettings({ version: 1, agent: { graphTools: { enabled: false } } });
 		assert.deepEqual(off.agent.graphTools, { enabled: false });
+	});
+});
+
+describe("tutorRecommendationsEnabled", () => {
+	it("ausente = apagado; encendido solo si el registro lo dice explícitamente", () => {
+		assert.equal(tutorRecommendationsEnabled(resolveSettings(null)), false);
+		assert.equal(tutorRecommendationsEnabled(resolveSettings({ version: 1, agent: { tutorRecommendations: {} } })), false);
+		assert.equal(tutorRecommendationsEnabled(resolveSettings({ version: 1, agent: { tutorRecommendations: { enabled: true } } })), true);
+		assert.equal(tutorRecommendationsEnabled(resolveSettings({ version: 1, agent: { tutorRecommendations: { enabled: false } } })), false);
 	});
 });

@@ -17,7 +17,7 @@ const PRESET_APPEARANCE = {
 	ivory: { mode: "light", background: "#faf9f5" },
 	pastel: { mode: "light", background: "#f2f0e8" },
 	// HarnessAcademico: «Papel», el tema de fábrica (src/core/themes.ts FACTORY_THEME_ID).
-	limpio: { mode: "light", background: "#f7f7f9" },
+	limpio: { mode: "light", background: "#ffffff" },
 	papel: { mode: "light", background: "#f7f3ea" },
 	"nvchad-onedark": { mode: "dark", background: "#1e222a" },
 };

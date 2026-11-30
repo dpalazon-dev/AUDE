@@ -32,7 +32,7 @@ describe("FACTORY_SETTINGS (the compiled factory layer)", () => {
 		assert.equal(a.background, null); // the theme's own background, not a factory hex
 		assert.deepEqual(a.colors, {});
 		assert.equal(a.fontFamily, null); // Inter (HarnessAcademico)
-		assert.equal(a.proseFontSize, 17); // HarnessAcademico
+		assert.equal(a.proseFontSize, 15); // HarnessAcademico
 		assert.equal(a.sessionNameSerif, true);
 		assert.equal(a.mdRendering.headingWeight, 700); // HarnessAcademico
 		assert.equal(a.mdRendering.boldColor, null); // white
@@ -223,7 +223,7 @@ describe("sanitizeUserSettings", () => {
 		assert.equal(notObject?.agent?.search, undefined);
 	});
 
-	it("graphTools subsection: boolean survives; bad shapes drop (default ON resumes) — wave 7, 2026-09-23", () => {
+	it("graphTools subsection: boolean survives; bad shapes drop (default OFF resumes) — wave 7, 2026-09-23", () => {
 		const on = sanitizeUserSettings({ version: 1, agent: { graphTools: { enabled: true } } });
 		assert.deepEqual(on?.agent?.graphTools, { enabled: true });
 		const off = sanitizeUserSettings({ version: 1, agent: { graphTools: { enabled: false } } });
@@ -252,4 +252,11 @@ describe("sanitizeUserSettings", () => {
 			"sideQuestion",
 		]);
 	});
+});
+
+it("tutorRecommendations subsection: boolean survives; bad shapes drop (default OFF resumes)", () => {
+	assert.deepEqual(sanitizeUserSettings({ version: 1, agent: { tutorRecommendations: { enabled: false } } })?.agent?.tutorRecommendations, { enabled: false });
+	assert.deepEqual(sanitizeUserSettings({ version: 1, agent: { tutorRecommendations: {} } })?.agent?.tutorRecommendations, {});
+	assert.equal(sanitizeUserSettings({ version: 1, agent: { tutorRecommendations: "off" } })?.agent?.tutorRecommendations, undefined);
+	assert.equal(sanitizeUserSettings({ version: 1, agent: { tutorRecommendations: { enabled: "no" } } })?.agent?.tutorRecommendations, undefined);
 });
