@@ -7,7 +7,7 @@
  *   «Por decidir» (ticket 02 de la segunda ronda), que abre su panel y avisa si hay decisiones pendientes.
  * - El buscador de la paleta de búsqueda y acciones, con su atajo (⌘K, ticket 08).
  * - La navegación: Inicio, Planes (con el árbol de cada plan: sus temas en orden, hasta cuatro y «Ver todo»),
- *   Biblioteca (ticket 05), Cuadernos (ticket 09), Conversaciones, Progreso y Recomendaciones
+ *   Biblioteca (ticket 05), Cuadernos (ticket 09), Conversaciones, Conocimiento, Progreso y Recomendaciones
  *   (con un aviso con las que aún no se han visto).
  * - Favoritos: planes, documentos y cuadernos marcados (`favoritos.ts`), plegable.
  * - Abajo, Ajustes; la actividad en segundo plano solo aparece mientras hay procesos en marcha.
@@ -23,7 +23,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
 	BellIcon, CalendarIcon, ChartLineIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, FileTextIcon, HomeIcon, LayersIcon, LibraryBigIcon, LightbulbIcon,
-	MessageCircleIcon, MoreHorizontalIcon, SearchIcon, SettingsIcon, StarIcon,
+	MessageCircleIcon, MoreHorizontalIcon, NetworkIcon, SearchIcon, SettingsIcon, StarIcon,
 } from "lucide-react";
 import {
 	DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -48,6 +48,7 @@ import { usePorDecidir } from "./por-decidir";
 import { contarNuevas, RUTA_RECOMENDACIONES, useRecomendaciones } from "./recomendacion-vigente";
 import { RUTA_BIBLIOTECA } from "./documentos";
 import { RUTA_CUADERNOS } from "./cuadernos";
+import { RUTA_CONOCIMIENTO } from "./conocimiento-ruta";
 import { rutaFavorito, useFavoritos, type Favorito } from "./favoritos";
 import { planesDesplegados, recordarPlanesDesplegados, recordarPlegadas, seccionesPlegadas, type IdSeccion } from "./secciones";
 import { AsaAnchoBarra, ProveedorAncho, useEstadoAncho } from "./asa-barra";
@@ -304,6 +305,11 @@ export function BarraLateralEstudio({
 								className={FILA}
 							>
 								<MessageCircleIcon /><span className={ETIQUETA}>Conversaciones</span>
+							</SidebarMenuButton>
+						</SidebarMenuItem>
+						<SidebarMenuItem>
+							<SidebarMenuButton isActive={ruta.startsWith(RUTA_CONOCIMIENTO)} onClick={() => acciones.navegar(RUTA_CONOCIMIENTO)} tooltip="Conocimiento" data-testid="conocimiento" className={FILA}>
+								<NetworkIcon /><span className={ETIQUETA}>Conocimiento</span>
 							</SidebarMenuButton>
 						</SidebarMenuItem>
 						<SidebarMenuItem>
