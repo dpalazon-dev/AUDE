@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNotifyHub } from "@/components/server-events";
+import { EVENTO_DECISION, type DetalleDeDecision } from "@/src/core";
 import { llamarEstudio } from "./llamar";
 import { CONFIG_PROACTIVA } from "./proactivo";
 
@@ -72,4 +73,40 @@ export function useEdicionReciente(cuenta: boolean): boolean {
 		return () => { document.removeEventListener("input", alEditar, true); clearTimeout(temporizador); };
 	}, []);
 	return reciente;
+}
+
+/**
+ * La recomendación que un sitio que la acoge en su propio hueco (el margen de un cuaderno, el lateral de una conversación) debe
+ * mostrar ahora, o null. Al entrar se anota `mostradaEn` (lo que evita que el spotlight repita y lo que pinta la línea de la barra
+ * lateral) y solo entonces se devuelve, así que «mostrada» nunca se anota sin que se vea. `espera` retiene la entrada (la pausa tras
+ * editar, un turno en curso) pero no retira lo ya mostrado; `calla` además retira lo ya mostrado («Solo escucha»). La decidida, la
+ * aplazada y la que David reabre desde la línea (el spotlight, un acto suyo, toma el relevo) no se muestran.
+ */
+export function useRecomendacionAcogida({ calla, espera }: { calla: boolean; espera: boolean }): RecomendacionVigente | null {
+	const recomendacion = useRecomendacionVigente();
+	// La que ya se mostró en esta apertura (aunque `mostradaEn` ya esté puesto) y las que David decidió o reabrió.
+	const [mostrada, setMostrada] = useState<string | null>(null);
+	const [retiradas, setRetiradas] = useState<ReadonlySet<string>>(new Set());
+	useEffect(() => {
+		const retirar = (e: Event) => {
+			const id = (e as CustomEvent<DetalleDeDecision | DetalleDeReabrirRecomendacion>).detail?.id;
+			if (id) setRetiradas((previas) => new Set(previas).add(id));
+		};
+		window.addEventListener(EVENTO_DECISION, retirar);
+		window.addEventListener(EVENTO_REABRIR_RECOMENDACION, retirar);
+		return () => { window.removeEventListener(EVENTO_DECISION, retirar); window.removeEventListener(EVENTO_REABRIR_RECOMENDACION, retirar); };
+	}, []);
+	const id = recomendacion?.id ?? null;
+	const libre = !!recomendacion && !recomendacion.aplazadaEn && !retiradas.has(recomendacion.id);
+	const puedeEntrar = libre && !calla && !espera && !recomendacion.mostradaEn;
+	const anotando = useRef<string | null>(null);
+	useEffect(() => {
+		if (!puedeEntrar || !id || mostrada === id || anotando.current === id) return;
+		anotando.current = id;
+		llamarEstudio("mostrada-recomendacion", { id }).then(
+			() => setMostrada(id),
+			() => { anotando.current = null; },
+		);
+	}, [puedeEntrar, id, mostrada, recomendacion]);
+	return libre && !calla && mostrada === id ? recomendacion : null;
 }

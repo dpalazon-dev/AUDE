@@ -12,7 +12,8 @@
  * ya está pintada porque la anotación `mostradaEn` es lo que la hace aparecer, y añade «Ver <objeto>» (`contexto-del-tutor.ts`).
  * En un cuaderno no entra: lo acoge su margen (`margen-recomendacion.tsx`, ticket 24), que anota `mostradaEn` al mostrarlo y así el
  * spotlight no repite al salir; solo en «Solo escucha», donde el margen calla, la recomendación espera y entra aquí al salir del
- * cuaderno. En una conversación espera a que David salga (hasta que el lateral del hilo la acoja, ticket 25). Tras la última edición
+ * cuaderno. En una conversación no entra: la acoge el lateral del hilo (`lateral-recomendacion.tsx`, ticket 25), que anota `mostradaEn` al mostrarla
+ * (así no repite al salir) y espera a que el turno se asiente; si el turno dura toda la visita, entra aquí al salir. Tras la última edición
  * de un cuaderno guarda los ocho segundos de pausa del modo proactivo. Una reapertura
  * desde la línea es un acto de David: no espera a nada.
  */
@@ -45,7 +46,7 @@ function useEvidenciaPintada(selector: string | null): boolean {
 const enCuaderno = (ruta: string) => ruta.startsWith(`${RUTA_CUADERNOS}/`);
 
 /** Donde el spotlight no entra mientras David esté: en un cuaderno lo acoge su margen (ticket 24; en «Solo escucha» el margen calla y la
- * recomendación espera a que salga) y en una conversación, el lateral del hilo (ticket 25). */
+ * recomendación espera a que salga) y en una conversación, el lateral del hilo (ticket 25; mientras el tutor responde la recomendación espera, y al salir entra aquí). */
 const esperaASalir = (ruta: string) => enCuaderno(ruta) || ruta.startsWith("/chat/");
 
 const TIPOS_SIN_TEXTO = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "color", "file", "image"]);
