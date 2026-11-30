@@ -177,18 +177,44 @@ function prepararHito(estado: ResumenDeEstado): Candidata[] {
   }).sort((a, b) => a.dias - b.dias).map(x => x.candidata);
 }
 
+/** «Tema abandonado»: una unidad empezada (con algún intento calificado) y sin práctica con éxito cuya última actividad (un intento o un hecho del
+ * ciclo) tiene al menos tantos días, mientras en esos mismos días las demás unidades suman al menos `INTENTOS_EN_OTRAS` intentos calificados.
+ * Cifras iniciales, ajustables. */
+export const DIAS_DE_ABANDONO = 14;
+export const INTENTOS_EN_OTRAS = INTENTOS_DEL_PATRON;
+
+function temaAbandonado(estado: ResumenDeEstado): Candidata[] {
+  const ahora = Date.parse(estado.ahora);
+  const ventana = DIAS_DE_ABANDONO * 86_400_000;
+  return estado.unidades.flatMap(unidad => {
+    if (unidad.intentos.length === 0 || unidad.ultimaActividad === null) return [];
+    if (unidad.intentos.some(i => accessFromCue(i.pistas) === 3 && i.fidelidad === 3)) return [];
+    const parado = ahora - Date.parse(unidad.ultimaActividad);
+    if (parado < ventana) return [];
+    const enOtras = estado.unidades.filter(u => u.id !== unidad.id).reduce((n, u) => n + u.intentos.filter(i => ahora - Date.parse(i.congeladoEn) <= ventana).length, 0);
+    if (enOtras < INTENTOS_EN_OTRAS) return [];
+    return [{
+      tipo: 'tema-abandonado' as const, ancla: { tipo: 'unidad' as const, id: unidad.id }, elementoId: null, filas: [], areaId: unidad.areaId,
+      motivo: {
+        visto: `«${unidad.titulo}» lleva ${Math.floor(parado / 86_400_000)} días sin actividad (desde ${unidad.ultimaActividad.slice(0, 10)}) y aún sin una práctica con éxito, y en ese tiempo has hecho ${enOtras} intentos en otras unidades.`,
+        recomendado: 'Te recomiendo retomarla con una práctica corta antes de que se te olvide lo que ya trabajaste.',
+      },
+    }];
+  });
+}
+
 /** El orden de preferencia de los tipos: dentro de un mismo objeto solo nace el primero que tenga candidata, y la lista de vigentes sale en este orden. */
-export const ORDEN_DE_TIPOS: readonly TipoRecomendacion[] = ['cambiar-enfoque', 'preparar-hito', 'planificar-tarea'];
+export const ORDEN_DE_TIPOS: readonly TipoRecomendacion[] = ['cambiar-enfoque', 'preparar-hito', 'tema-abandonado', 'planificar-tarea'];
 
 /** El objeto al que se ancla una recomendación: de él cuelga como mucho una vigente. */
 export const objetoDe = (r: Pick<RecomendacionTutor, 'ancla'>): string => `${r.ancla.tipo}:${r.ancla.id}`;
 
 /** Las candidatas en el orden de preferencia: primero las unidades atascadas (hay evidencia de dificultad), después los hitos
- * próximos (un plazo con trabajo flojo antes, el más cercano primero) y al final las tareas de los planes del espacio,
+ * próximos (un plazo con trabajo flojo antes, el más cercano primero), los temas abandonados y al final las tareas de los planes del espacio,
  * el último actualizado primero (una señal solo estructural). */
 export function candidatasDe(estado: ResumenDeEstado): Candidata[] {
   const porTipo: Record<TipoRecomendacion, (estado: ResumenDeEstado) => Candidata[]> = {
-    'cambiar-enfoque': cambiarEnfoque, 'preparar-hito': prepararHito, 'planificar-tarea': planificarTarea,
+    'cambiar-enfoque': cambiarEnfoque, 'preparar-hito': prepararHito, 'tema-abandonado': temaAbandonado, 'planificar-tarea': planificarTarea,
   };
   return ORDEN_DE_TIPOS.flatMap(tipo => porTipo[tipo](estado));
 }

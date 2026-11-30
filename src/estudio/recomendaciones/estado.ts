@@ -60,6 +60,8 @@ export interface UnidadEnEstado {
   areaId: string | null;
   titulo: string;
   intentos: IntentoEnEstado[];
+  /** El instante más reciente entre la apertura de cualquier intento de la unidad y la fecha de sus hechos del ciclo, o null si no tiene ninguno. */
+  ultimaActividad: string | null;
   capacidad: string;
   criterio: string;
   /** Tiene una sugerencia de capacidad y criterio esperando a David que no es la Propuesta de una recomendación vigente (esa ya está en su recomendación). */
@@ -88,6 +90,8 @@ export interface FuentesDeEstado {
   unidades: (filter: AreaFilter) => StudyUnit[];
   /** Todos los intentos de práctica de una unidad. */
   intentos: (unitId: string) => PracticeAttempt[];
+  /** Los hechos del ciclo de una unidad (volcados, fuentes trabajadas, cierres de bloque). */
+  hechos: (unitId: string) => { fecha: string }[];
   pasos: (filter: AreaFilter) => PasoDeUnidad[];
   recomendaciones: () => RecomendacionTutor[];
   /** Todos los cambios de plan guardados. */
@@ -128,10 +132,16 @@ export function leerEstado(fuentes: FuentesDeEstado, filter: AreaFilter): Resume
       pendientes: p.elementos.filter(e => !e.hecho).map(e => ({ id: e.id, tipo: e.tipo, titulo: e.titulo })),
       elementos: p.elementos.map(e => ({ id: e.id, tipo: e.tipo, titulo: e.titulo, hecho: e.hecho, unitId: e.unitId ?? null, fecha: e.fecha ?? null })),
     })),
-    unidades: fuentes.unidades(filter).map(u => ({
-      id: u.id, areaId: u.areaId, titulo: u.title, intentos: intentosCalificados(fuentes.intentos(u.id)), capacidad: u.capability, criterio: u.criterion,
-      sugerenciaPendiente: u.sugerencia?.estado === 'pendiente' && !sugerenciaDeUnaRecomendacion(u, recomendaciones),
-    })),
+    unidades: fuentes.unidades(filter).map(u => {
+      const todos = fuentes.intentos(u.id);
+      const instantes = [...todos.map(a => a.openedAt), ...fuentes.hechos(u.id).map(h => h.fecha)];
+      return {
+        id: u.id, areaId: u.areaId, titulo: u.title, intentos: intentosCalificados(todos),
+        ultimaActividad: instantes.length > 0 ? instantes.reduce((a, b) => (b > a ? b : a)) : null,
+        capacidad: u.capability, criterio: u.criterion,
+        sugerenciaPendiente: u.sugerencia?.estado === 'pendiente' && !sugerenciaDeUnaRecomendacion(u, recomendaciones),
+      };
+    }),
     conversaciones: abiertas.flatMap(r => {
       const sesion = sesiones.get(r.conversacionId!);
       return sesion && Date.parse(sesion.updatedAt) >= desde ? [{ id: sesion.id, actualizada: sesion.updatedAt, planId: r.ancla.id, elementoId: r.elementoId! }] : [];
