@@ -214,6 +214,8 @@ export const MINIMO_EN_LA_VENTANA = 4;
 
 function priorizarArea(estado: ResumenDeEstado): Candidata[] {
   const ahora = Date.parse(estado.ahora);
+  // Sin apilar sobre una unidad: un tema que ya tiene su tarjeta (una vigente o la candidata de «Tema abandonado») no es el rezagado.
+  const conTarjeta = new Set([...estado.recomendaciones.filter(r => r.estado === 'vigente' && r.ancla.tipo === 'unidad').map(r => r.ancla.id), ...temaAbandonado(estado).map(c => c.ancla.id)]);
   return estado.planes.flatMap(plan => {
     // Sin apilar: si el plan ya tiene un cambio del tutor esperando a David, esa decisión ya está en «Por decidir».
     if (estado.cambiosPendientes.some(c => c.planId === plan.id)) return [];
@@ -222,7 +224,7 @@ function priorizarArea(estado: ResumenDeEstado): Candidata[] {
       if (!unidad || unidad.intentos.length === 0) return [];
       const recientes = unidad.intentos.slice(-INTENTOS_DEL_PATRON);
       return [{
-        elemento, exitos: recientes.filter(i => accessFromCue(i.pistas) === 3 && i.fidelidad === 3).length, ultimos: recientes.length,
+        elemento, unitId: unidad.id, exitos: recientes.filter(i => accessFromCue(i.pistas) === 3 && i.fidelidad === 3).length, ultimos: recientes.length,
         enLaVentana: unidad.intentos.filter(i => ahora - Date.parse(i.congeladoEn) <= VENTANA_DIAS * 86_400_000).length,
       }];
     });
@@ -231,7 +233,7 @@ function priorizarArea(estado: ResumenDeEstado): Candidata[] {
     const dominante = temas.reduce((a, b) => (b.enLaVentana > a.enLaVentana ? b : a));
     if (2 * dominante.enLaVentana <= total) return [];
     // El de peor dominio entre los demás; en empate, el primero del plan.
-    const rezagado = temas.filter(t => t !== dominante).reduce<typeof dominante | null>((a, b) => (a === null || b.exitos < a.exitos ? b : a), null);
+    const rezagado = temas.filter(t => t !== dominante && !conTarjeta.has(t.unitId)).reduce<typeof dominante | null>((a, b) => (a === null || b.exitos < a.exitos ? b : a), null);
     if (!rezagado || rezagado.exitos >= dominante.exitos) return [];
     // Va al principio de lo pendiente: el lugar del primer elemento sin hacer.
     const destino = plan.elementos.findIndex(e => !e.hecho);
@@ -272,11 +274,11 @@ function planEnRiesgo(estado: ResumenDeEstado): Candidata[] {
     if (D < 1 || p * VENTANA_DIAS <= D * dias * ELEMENTOS_POR_DIA_DE_ESTUDIO) return [];
     const contar = (n: number, singular: string, plural: string) => `${n} ${n === 1 ? singular : plural}`;
     const diasDeEstudio = Math.floor(D * dias / VENTANA_DIAS);
-    const ritmo = diasDeEstudio === 0 ? 'menos de un día de estudio' : `unos ${contar(diasDeEstudio, 'día de estudio', 'días de estudio')}`;
+    const ritmo = diasDeEstudio === 0 ? 'menos de un día de estudio' : (diasDeEstudio === 1 ? 'un día de estudio' : `unos ${diasDeEstudio} días de estudio`);
     return [{
       tipo: 'plan-en-riesgo' as const, ancla: { tipo: 'plan' as const, id: plan.id }, elementoId: hito.id, filas: [], areaId: plan.areaId,
       motivo: {
-        visto: `Antes del hito «${hito.titulo}» de «${plan.objetivo}» (${hito.fecha}, dentro de ${contar(dias, 'día', 'días')}) quedan ${contar(p, 'elemento', 'elementos')} sin hacer, y en las últimas cuatro semanas estudiaste ${contar(D, 'día', 'días')}: a ese ritmo serían ${ritmo} hasta entonces.`,
+        visto: `Antes del hito «${hito.titulo}» de «${plan.objetivo}» (${hito.fecha}, dentro de ${contar(dias, 'día', 'días')}) ${p === 1 ? 'queda' : 'quedan'} ${contar(p, 'elemento', 'elementos')} sin hacer, y en las últimas cuatro semanas estudiaste ${contar(D, 'día', 'días')}: a ese ritmo serían ${ritmo} hasta entonces.`,
         recomendado: 'Te propongo ajustar el plan para que lo que queda antes del hito quepa en el tiempo que tienes.',
       },
     } satisfies Candidata];
