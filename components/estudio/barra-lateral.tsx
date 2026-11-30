@@ -52,6 +52,7 @@ import { RUTA_CUADERNOS } from "./cuadernos";
 import { rutaFavorito, useFavoritos, type Favorito } from "./favoritos";
 import { planesDesplegados, recordarPlanesDesplegados, recordarPlegadas, seccionesPlegadas, type IdSeccion } from "./secciones";
 import { AsaAnchoBarra, ProveedorAncho, useEstadoAncho } from "./asa-barra";
+import { ASSETS_DEL_TUTOR } from "@/components/a2ui/assets-del-tutor";
 
 export interface Espacio {
 	id: string;
@@ -330,7 +331,7 @@ export function BarraLateralEstudio({
 									className={FILA}
 								>
 									{/* eslint-disable-next-line @next/next/no-img-element -- render fijo y local, sin optimizador */}
-									<img src="/tutor/profesor-cara.png" alt="" aria-hidden="true" draggable={false} className="size-5 shrink-0 select-none rounded-full object-cover" />
+									<img src={ASSETS_DEL_TUTOR.cara} alt="" aria-hidden="true" draggable={false} className="size-5 shrink-0 select-none rounded-full object-cover" />
 									<span className={ETIQUETA}>{recomendacion.titulo}</span>
 								</SidebarMenuButton>
 							</SidebarMenuItem>

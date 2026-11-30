@@ -178,6 +178,24 @@ describe("la secuencia y el foco", () => {
 		assert.deepEqual(operaciones().map((o) => [o.operation, o.input]), [["aplazar-recomendacion", { id: "r1" }]]);
 	});
 
+	it("la primera vez el tutor entra con el clip y, al acabar, queda la imagen fija; con movimiento reducido, solo la imagen", async () => {
+		superficie = { ...DATOS, visto: "«Resolver la hoja 1» entra con el clip del tutor." };
+		await montar();
+		const clip = () => document.querySelector("video[data-entrada-del-tutor]");
+		assert.ok(clip() !== null, "el clip de entrada");
+		assert.ok(document.querySelector("img[src='/tutor/profesor-cuerpo.png']") === null, "sin imagen fija mientras entra");
+		await act(async () => { clip()!.dispatchEvent(new window.Event("playing")); });
+		await act(async () => { clip()!.dispatchEvent(new window.Event("ended")); });
+		assert.ok(clip() === null, "el clip se retira");
+		assert.ok(document.querySelector("img[src='/tutor/profesor-cuerpo.png']") !== null, "imagen fija");
+		simularNavegador(true);
+		superficie = { ...DATOS, visto: "«Resolver la hoja 1» entra sin movimiento." };
+		await montar();
+		// La primera ya mostraba su imagen fija; la segunda, con movimiento reducido, no ha traído clip y suma otra.
+		assert.equal(document.querySelectorAll("video").length, 0);
+		assert.equal(document.querySelectorAll("img[src='/tutor/profesor-cuerpo.png']").length, 2);
+	});
+
 	it("con movimiento reducido no hay secuencia ni «escribiendo»: todo de golpe y el foco en la principal", async () => {
 		simularNavegador(true);
 		await montar();
@@ -223,7 +241,7 @@ describe("la evidencia y la penumbra", () => {
 		const marco = document.querySelector<HTMLElement>("[data-testid=recomendacion-del-tutor]")!;
 		const letra = marco.getAttribute("style")!.match(/font-size:\s*clamp\(([\d.]+)rem,[^;]*vw[^;]*,\s*([\d.]+)rem\)/)!;
 		assert.ok(letra && Number(letra[1]) * 16 >= 12, "el mínimo de la letra es ≥ 12 px");
-		assert.match(document.querySelector("img")!.getAttribute("class")!, /h-\[clamp\([\d.]+rem,[\d.]+vh,[\d.]+rem\)\]/);
+		assert.match(document.querySelector("img, video")!.getAttribute("class")!, /h-\[clamp\([\d.]+rem,[\d.]+vh,[\d.]+rem\)\]/);
 	});
 });
 
