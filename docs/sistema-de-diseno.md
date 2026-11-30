@@ -121,6 +121,10 @@ Decisión de David (variante B, 24-nov-2026), sobre el chat de [assistant-ui](ht
 
 Variante B (panel de hoy, elegida por David el 24-nov-2026): título «Hoy en <espacio>» con el objetivo del plan; la caja de texto como en el chat; debajo, **dos columnas**. A la izquierda, «Siguiente paso» (la acción, su motivo a la vista, un solo botón principal y «Otra cosa», que despliega los demás pasos propuestos) y «Para hoy» (repasos, retomar y el resto de acciones, cada una con su motivo). A la derecha, «Esta semana» (ritmo y agenda) y «Por decidir», si hay algo, con «Revisar».
 
+## Recomendaciones
+
+Las recomendaciones del tutor tienen su propia página (`/recomendaciones`), en la barra lateral tras Progreso. Es una lista de tarjetas con el marco de las páginas de lista (`MARCO_LISTA`): cabecera «Recomendaciones» con una línea que dice para qué sirve, y una tarjeta por recomendación vigente del espacio activo (la superficie `RecomendacionDelTutor`: lo que el tutor vio, lo que recomienda y una acción principal). Sin ninguna, el estado vacío «El tutor no tiene recomendaciones ahora.». No hay personaje, penumbra, diálogo ni tarjeta en el margen del cuaderno o en la conversación: el tutor no interrumpe. El único aviso es un número en el enlace de la barra, con el estilo de la insignia de la campana (`9+` por encima de nueve), que cuenta las que David aún no ha visto; abrir la página las da por vistas.
+
 ## Textos
 
 - Español de España, tuteo, frases cortas y activas. Vocabulario de `GLOSSARY.md` (espacio, plan, unidad, fuente, tutor…).
