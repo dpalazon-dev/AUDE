@@ -4,6 +4,7 @@ import { dibujoDelTutor, partesDeDibujo } from '../core/a2ui/dibujo-del-tutor.ts
 import { ofertaDelMargen, partesDeOferta } from '../core/a2ui/oferta-del-margen.ts';
 import { recomendacionDelTutor } from '../core/a2ui/recomendacion-del-tutor.ts';
 import { describirRecomendacion, empezarDe } from './recomendaciones/descripcion.ts';
+import { consejoDe } from './recomendaciones/consejo.ts';
 import { esDeLaRecomendacion } from './recomendaciones/registro.ts';
 import { propuestaDeCapacidad } from '../core/a2ui/propuesta-de-capacidad.ts';
 import { cambioDelPlan, esComponenteDeRegistro, propuestaDePlan } from '../core/a2ui/propuestas-del-plan.ts';
@@ -126,7 +127,7 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
       : cambioPendiente && plan ? { id: cambioPendiente.id, lineas: cambioPendiente.ops.map(op => describirOp(op, plan.elementos)) } : undefined;
     // «Empezar» solo sin Propuesta, mientras está vigente y la unidad sigue activa.
     const empezar = r.estado === 'vigente' && !propuesta ? empezarDe(store, r) : null;
-    return recomendacionDelTutor({ id: r.id, estado: r.estado, titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado, ...(r.motivo.pasos ? { pasos: r.motivo.pasos } : {}), ...(propuesta ? { propuesta } : {}), ...(empezar ? { empezar } : {}) });
+    return recomendacionDelTutor({ id: r.id, estado: r.estado, titulo, tipo: r.tipo, ...consejoDe(r.tipo, titulo, r.motivo.visto), visto: r.motivo.visto, recomendado: r.motivo.recomendado, ...(r.motivo.pasos ? { pasos: r.motivo.pasos } : {}), ...(propuesta ? { propuesta } : {}), ...(empezar ? { empezar } : {}) });
   }
 
   return {

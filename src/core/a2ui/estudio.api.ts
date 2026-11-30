@@ -124,6 +124,12 @@ export const RecomendacionDelTutorApi = {
 		estado: z.enum(["vigente", "aceptada", "descartada", "caducada"]),
 		/** De qué habla (la tarea, o la unidad): el título de la conversación que abre «Hablarlo». */
 		titulo: z.string(),
+		/** El tipo de la recomendación: elige el icono de la tarjeta. */
+		tipo: z.enum(["plan-en-riesgo", "priorizar-area", "tema-abandonado", "cambiar-enfoque", "preparar-hito", "planificar-tarea"]),
+		/** El título de la tarjeta: el consejo en imperativo suave, sin fechas ni recuentos. */
+		consejo: z.string(),
+		/** La única línea de porqué que se ve sin desplegar. */
+		porque: z.string(),
 		/** Lo visto, con la evidencia entre «», y lo recomendado. */
 		visto: z.string(),
 		recomendado: z.string(),

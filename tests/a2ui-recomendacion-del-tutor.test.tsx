@@ -17,7 +17,8 @@ import { SuperficieDeRegistro } from "../components/a2ui/superficie-de-registro.
 import { recomendacionDelTutor, type DatosDeRecomendacionDelTutor } from "../src/core/a2ui/recomendacion-del-tutor.ts";
 
 const DATOS: DatosDeRecomendacionDelTutor = {
-	id: "r1", estado: "vigente", titulo: "Resolver la hoja 1",
+	id: "r1", estado: "vigente", tipo: "planificar-tarea", titulo: "Resolver la hoja 1",
+	consejo: "Plantea «Resolver la hoja 1» antes de empezar", porque: "Sigue pendiente y aún no la has planteado.",
 	visto: "«Resolver la hoja 1» sigue pendiente en «Dominar álgebra» y no tiene una conversación abierta.",
 	recomendado: "Te recomiendo plantearla con el tutor antes de empezar.",
 };
@@ -74,6 +75,8 @@ async function montar() {
 
 const tarjeta = () => document.querySelector<HTMLElement>("section[aria-label^='Recomendación del tutor']");
 const boton = (accion: string) => document.querySelector<HTMLElement>(`button[data-accion=${accion}]`);
+const textoBoton = (accion: string) => boton(accion)?.textContent?.trim();
+const desplegable = () => document.querySelector<HTMLElement>("button[data-desplegable]");
 const acciones = () => Array.from(document.querySelectorAll<HTMLElement>("button[data-accion]")).map((b) => b.dataset.accion);
 const operaciones = () => llamadas.filter((l) => l.operation && l.operation !== "superficie");
 
@@ -85,18 +88,46 @@ async function evento(destino: Element, tipo: string) {
 	});
 }
 const clic = async (destino: Element) => { for (const tipo of ["pointerdown", "pointerup", "click"]) await evento(destino, tipo); };
+const desplegar = async () => { await clic(desplegable()!); };
 
 describe("la tarjeta", () => {
-	it("vigente es una tarjeta: título, lo visto con la evidencia resaltada y lo recomendado; sin diálogo, penumbra ni personaje", async () => {
+	it("vigente es una tarjeta: el consejo como título y una sola línea de porqué; sin diálogo, penumbra ni personaje", async () => {
 		await montar();
 		const t = tarjeta();
 		assert.ok(t !== null, "hay una tarjeta");
-		assert.equal(t!.getAttribute("aria-label"), "Recomendación del tutor: Resolver la hoja 1");
-		assert.ok(t!.textContent!.includes("Resolver la hoja 1"), "el título");
+		assert.equal(t!.getAttribute("aria-label"), "Recomendación del tutor: Plantea «Resolver la hoja 1» antes de empezar");
+		assert.equal(t!.querySelector("h3")!.textContent, DATOS.consejo);
+		assert.equal(t!.querySelector("[data-mensaje=porque]")!.textContent, DATOS.porque);
+		for (const selector of ["[role=dialog]", "[data-penumbra]", "img", "video"]) assert.equal(document.querySelector(selector), null, `sin ${selector}`);
+	});
+
+	it("«Por qué te lo digo» está plegado por defecto y se despliega con lo visto (con la evidencia resaltada) y lo recomendado", async () => {
+		await montar();
+		assert.equal(desplegable()!.textContent!.trim(), "Por qué te lo digo");
+		assert.equal(desplegable()!.getAttribute("aria-expanded"), "false");
+		assert.equal(document.querySelector("[data-mensaje=visto]"), null, "lo visto no se ve plegado");
+		assert.equal(document.querySelector("[data-mensaje=recomendado]"), null, "lo recomendado no se ve plegado");
+		await desplegar();
+		assert.equal(desplegable()!.getAttribute("aria-expanded"), "true");
 		assert.equal(document.querySelector("[data-mensaje=visto]")!.textContent, DATOS.visto);
 		assert.equal(document.querySelector("[data-mensaje=recomendado]")!.textContent, DATOS.recomendado);
 		assert.deepEqual(Array.from(document.querySelectorAll("mark[data-evidencia]")).map((m) => m.textContent), ["«Resolver la hoja 1»", "«Dominar álgebra»"]);
-		for (const selector of ["[role=dialog]", "[data-penumbra]", "img", "video"]) assert.equal(document.querySelector(selector), null, `sin ${selector}`);
+		await desplegar();
+		assert.equal(document.querySelector("[data-mensaje=visto]"), null, "se pliega de nuevo");
+	});
+
+	it("cada tipo lleva su icono", async () => {
+		const iconos = new Set<string>();
+		for (const tipo of ["plan-en-riesgo", "priorizar-area", "tema-abandonado", "cambiar-enfoque", "preparar-hito", "planificar-tarea"] as const) {
+			superficie = { ...DATOS, tipo };
+			await montar();
+			const icono = tarjeta()!.querySelector("svg[data-icono]");
+			assert.ok(icono !== null, `icono de ${tipo}`);
+			assert.equal(icono!.getAttribute("aria-hidden"), "true");
+			iconos.add(icono!.getAttribute("data-icono")!);
+			for (const { root, host } of roots.splice(0)) { await act(async () => { root.unmount(); }); host.remove(); }
+		}
+		assert.equal(iconos.size, 6, "un icono distinto por tipo");
 	});
 
 	it("con Propuesta de plan: vista previa con sus líneas; «Aplicar» llama a aplicar-propuesta; «Hablarlo» y «Descartar» secundarias; sin «Empezar»", async () => {
@@ -106,7 +137,7 @@ describe("la tarjeta", () => {
 		assert.equal(document.querySelector("[data-mensaje=propuesta] p")!.textContent, "Cambio propuesto en el plan");
 		assert.deepEqual(Array.from(document.querySelectorAll("[data-mensaje=propuesta] li")).map((li) => li.textContent), lineas);
 		assert.deepEqual(acciones(), ["aplicar", "hablar", "descartar"]);
-		assert.equal(boton("aplicar")!.textContent, "Aplicar");
+		assert.equal(textoBoton("aplicar"), "Aplicar al plan");
 		await clic(boton("aplicar")!);
 		assert.deepEqual(operaciones().map((o) => [o.operation, o.input]), [["aplicar-propuesta", { id: "c1" }]]);
 	});
@@ -124,15 +155,22 @@ describe("la tarjeta", () => {
 		await montar();
 		assert.equal(document.querySelector("[data-mensaje=propuesta] p")!.textContent, "Capacidad y criterio propuestos");
 		assert.deepEqual(Array.from(document.querySelectorAll("[data-mensaje=propuesta] li")).map((li) => li.textContent), capacidad);
-		assert.equal(boton("aplicar")!.textContent, "Aceptar");
+		assert.equal(textoBoton("aplicar"), "Aceptar la definición");
 		await clic(boton("aplicar")!);
 		assert.deepEqual(operaciones().map((o) => [o.operation, o.input]), [["aceptar-sugerencia", { id: "u1", expectedRevision: 4 }]]);
+	});
+
+	it("con destino de unidad, la principal es «Ir a la unidad»", async () => {
+		superficie = { ...DATOS, tipo: "cambiar-enfoque", empezar: { ruta: "/unidad/u1" } };
+		await montar();
+		assert.equal(textoBoton("empezar"), "Ir a la unidad");
 	});
 
 	it("«Empezar» navega (navegarRuta recibe /practicar/u1) sin llamar a Estudio", async () => {
 		superficie = { ...DATOS, empezar: { ruta: "/practicar/u1" } };
 		const m = await montar();
 		assert.deepEqual(acciones(), ["empezar", "hablar", "descartar"]);
+		assert.deepEqual(["Empezar práctica", "Hablarlo", "Descartar"], [textoBoton("empezar"), textoBoton("hablar"), textoBoton("descartar")]);
 		await clic(boton("empezar")!);
 		assert.deepEqual(m.rutas, ["/practicar/u1"]);
 		assert.deepEqual(operaciones(), []);
@@ -171,9 +209,11 @@ describe("la tarjeta", () => {
 
 	describe("los pasos", () => {
 		const PASOS = ["Lee el enunciado y subraya qué se pide.", "Divide la hoja en ejercicios.", "Resuelve el más fácil primero.", "Comprueba cada resultado contra el criterio."];
-		it("lista numerada de como mucho cuatro", async () => {
+		it("lista numerada de como mucho cuatro, dentro de «Por qué te lo digo»", async () => {
 			superficie = { ...DATOS, pasos: [...PASOS, "Un quinto que no cabe."] };
 			await montar();
+			assert.equal(document.querySelector("[data-mensaje=pasos]"), null, "plegada");
+			await desplegar();
 			assert.ok(document.querySelector("ol[data-mensaje=pasos]") !== null, "una lista ordenada");
 			assert.deepEqual(Array.from(document.querySelectorAll("[data-mensaje=pasos] li")).map((li) => li.textContent), PASOS);
 		});
