@@ -12,3 +12,12 @@ export function describirRecomendacion(store: StudyStore, r: RecomendacionTutor)
   const objeto = plan?.goal ?? '';
   return { titulo: plan?.elementos.find(e => e.id === r.elementoId)?.titulo ?? objeto, objeto };
 }
+
+/** Adónde lleva «Empezar»: practicar el tema abandonado o abrir la unidad en la que cambiar de enfoque. Los demás tipos no se empiezan
+ * (en «Planificar una tarea» la principal es «Hablarlo»), y sin la unidad activa no hay adónde ir. */
+export function empezarDe(store: StudyStore, r: RecomendacionTutor): { ruta: string } | null {
+  if (r.tipo !== 'tema-abandonado' && r.tipo !== 'cambiar-enfoque') return null;
+  const unidad = store.getUnit(r.ancla.id);
+  if (!unidad || unidad.status !== 'activa') return null;
+  return { ruta: r.tipo === 'tema-abandonado' ? `/practicar/${unidad.id}` : `/unidad/${unidad.id}` };
+}

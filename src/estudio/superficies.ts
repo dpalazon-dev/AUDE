@@ -3,7 +3,7 @@ import { cierreDeBloque } from '../core/a2ui/cierre-de-bloque.ts';
 import { dibujoDelTutor, partesDeDibujo } from '../core/a2ui/dibujo-del-tutor.ts';
 import { ofertaDelMargen, partesDeOferta } from '../core/a2ui/oferta-del-margen.ts';
 import { recomendacionDelTutor } from '../core/a2ui/recomendacion-del-tutor.ts';
-import { describirRecomendacion } from './recomendaciones/descripcion.ts';
+import { describirRecomendacion, empezarDe } from './recomendaciones/descripcion.ts';
 import { esDeLaRecomendacion } from './recomendaciones/registro.ts';
 import { propuestaDeCapacidad } from '../core/a2ui/propuesta-de-capacidad.ts';
 import { cambioDelPlan, esComponenteDeRegistro, propuestaDePlan } from '../core/a2ui/propuestas-del-plan.ts';
@@ -114,7 +114,7 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
   function recomendacion(recomendacionId: string): A2uiCreateSurface | null {
     const r = store.getRecomendacion(recomendacionId);
     if (!r) return null;
-    // De qué habla: la tarea o el hito (o, si ya no está, el plan). Las filas destacadas: los elementos débiles y, al final, el hito o la tarea.
+    // De qué habla: la tarea o el hito (o, si ya no está, el plan).
     const { titulo } = describirRecomendacion(store, r);
     // La Propuesta, mientras la recomendación está vigente y el cambio sigue pendiente: sus líneas son las de «Por decidir».
     const cambioPendiente = r.estado === 'vigente' && r.propuestaId ? store.getProposal(r.propuestaId) : null;
@@ -124,7 +124,9 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     const sugerencia = unidad?.sugerencia && esDeLaRecomendacion(unidad.sugerencia, r.id) ? unidad.sugerencia : null;
     const propuesta = sugerencia && unidad ? { id: unidad.id, lineas: [`Capacidad: ${sugerencia.capability}`, `Criterio: ${sugerencia.criterion}`], capacidad: { revision: unidad.revision } }
       : cambioPendiente && plan ? { id: cambioPendiente.id, lineas: cambioPendiente.ops.map(op => describirOp(op, plan.elementos)) } : undefined;
-    return recomendacionDelTutor({ id: r.id, estado: r.estado, ancla: r.ancla.id, elementos: [...r.filas, ...(r.elementoId ? [r.elementoId] : [])], titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado, ...(r.motivo.pasos ? { pasos: r.motivo.pasos } : {}), ...(propuesta ? { propuesta } : {}) });
+    // «Empezar» solo sin Propuesta, mientras está vigente y la unidad sigue activa.
+    const empezar = r.estado === 'vigente' && !propuesta ? empezarDe(store, r) : null;
+    return recomendacionDelTutor({ id: r.id, estado: r.estado, titulo, visto: r.motivo.visto, recomendado: r.motivo.recomendado, ...(r.motivo.pasos ? { pasos: r.motivo.pasos } : {}), ...(propuesta ? { propuesta } : {}), ...(empezar ? { empezar } : {}) });
   }
 
   return {

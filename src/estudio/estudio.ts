@@ -205,7 +205,6 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     // Con el título de lo que habla y el objeto al que se ancla: la línea de la barra lateral los muestra.
     'recomendaciones': () => { assertActive(); return recomendaciones.vigentes().map(r => ({ ...r, ...describirRecomendacion(study, r) })); },
     'descartar-recomendacion': write(recomendaciones.descartar),
-    'aplazar-recomendacion': write(recomendaciones.aplazar),
     'mostrada-recomendacion': write(recomendaciones.mostrada),
     'aceptar-sugerencia': write(ops.acceptSuggestion),
     'descartar-sugerencia': write(ops.discardSuggestion),

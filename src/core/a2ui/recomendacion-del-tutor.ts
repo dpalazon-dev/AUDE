@@ -1,13 +1,14 @@
 /**
- * Plantilla de `RecomendacionDelTutor` del catálogo `estudio` (spec «Recomendaciones del tutor», ticket 18): lo que el
- * tutor dice cuando una recomendación se hace vigente. Pura y determinista.
+ * Plantilla de `RecomendacionDelTutor` del catálogo `estudio` (spec «Recomendaciones del tutor»): lo que el tutor dice cuando una
+ * recomendación se hace vigente, como una tarjeta de su página. Pura y determinista.
  *
  * La superficie nace SIN turno: la verdad es el registro de la recomendación y la superficie es su proyección (spec,
  * decisión de cierre 5). `surfaceId` = `RecomendacionDelTutor:<id del registro>`.
  *
- * - VIGENTE: el contenido, `ocupado`/`error` en el modelo de datos y las tres funciones locales (sin turno): «Hablarlo»,
- *   «Más tarde» y «Descartar»; si trae una Propuesta, también «Aplicar»: `aplicarCambio` (la misma función que «Por decidir») para un cambio de plan,
- *   o `aceptarCapacidad` (la misma de la sugerencia de la unidad) para la capacidad y el criterio.
+ * - VIGENTE: el contenido, `ocupado`/`error` en el modelo de datos y las funciones locales (sin turno): «Hablarlo» y «Descartar».
+ *   La acción principal depende de lo que traiga: con una Propuesta, «Aplicar» (`aplicarCambio`, la misma función que «Por decidir»)
+ *   para un cambio de plan o «Aceptar» (`aceptarCapacidad`, la misma de la sugerencia de la unidad) para la capacidad y el criterio;
+ *   sin Propuesta pero con destino, «Empezar» (`abrirDestino`); si no hay ninguna, la principal es «Hablarlo».
  * - CERRADA (aceptada, descartada o caducada): solo el contenido y el estado; la vista no pinta nada.
  */
 
@@ -17,10 +18,6 @@ import { surfaceIdDeRegistro } from "./propuestas-del-plan.ts";
 export interface DatosDeRecomendacionDelTutor {
 	id: string;
 	estado: "vigente" | "aceptada" | "descartada" | "caducada";
-	/** El id del objeto al que se ancla (el plan o la unidad). */
-	ancla: string;
-	/** Los ids de las filas destacadas, o vacío. */
-	elementos: string[];
 	/** La Propuesta que trae, pendiente y todavía sin decidir, con sus líneas legibles: el cambio de plan (su id es el del registro `PlanProposal`; las líneas, las de «Por decidir»)
 	 *  o, con `capacidad`, la sugerencia de capacidad y criterio de una unidad (su id es el de la unidad y `revision`, la que se leyó). */
 	propuesta?: { id: string; lineas: string[]; capacidad?: { revision: number } };
@@ -29,12 +26,14 @@ export interface DatosDeRecomendacionDelTutor {
 	recomendado: string;
 	/** Los pasos que redactó el modelo (tres o cuatro, en «Planificar una tarea»): una lista numerada tras `recomendado`. */
 	pasos?: string[];
+	/** Adónde lleva «Empezar» (una ruta de la app); solo sin Propuesta. */
+	empezar?: { ruta: string };
 }
 
 const funcion = (nombre: string, args: Record<string, unknown>) => ({ functionCall: { "@call": nombre, args } });
 
 export function recomendacionDelTutor(d: DatosDeRecomendacionDelTutor): A2uiCreateSurface {
-	const contenido = { id: "root", component: "RecomendacionDelTutor", estado: d.estado, ancla: d.ancla, elementos: d.elementos, titulo: d.titulo, visto: d.visto, recomendado: d.recomendado, ...(d.pasos?.length ? { pasos: d.pasos } : {}), ...(d.propuesta ? { propuesta: d.propuesta.lineas, ...(d.propuesta.capacidad ? { propuestaDe: "capacidad" } : {}) } : {}) };
+	const contenido = { id: "root", component: "RecomendacionDelTutor", estado: d.estado, titulo: d.titulo, visto: d.visto, recomendado: d.recomendado, ...(d.pasos?.length ? { pasos: d.pasos } : {}), ...(d.propuesta ? { propuesta: d.propuesta.lineas, ...(d.propuesta.capacidad ? { propuestaDe: "capacidad" } : {}) } : {}) };
 	const vigente = d.estado === "vigente";
 	return {
 		version: "1.0",
@@ -48,9 +47,8 @@ export function recomendacionDelTutor(d: DatosDeRecomendacionDelTutor): A2uiCrea
 							ocupado: { "@path": "/ocupado" },
 							error: { "@path": "/error" },
 							hablar: funcion("hablarRecomendacion", { id: d.id, titulo: d.titulo }),
-							masTarde: funcion("aplazarRecomendacion", { id: d.id }),
 							descartar: funcion("descartarRecomendacion", { id: d.id }),
-							...(d.propuesta ? { aplicar: d.propuesta.capacidad ? funcion("aceptarCapacidad", { id: d.propuesta.id, revision: d.propuesta.capacidad.revision }) : funcion("aplicarCambio", { id: d.propuesta.id }) } : {}),
+							...(d.propuesta ? { aplicar: d.propuesta.capacidad ? funcion("aceptarCapacidad", { id: d.propuesta.id, revision: d.propuesta.capacidad.revision }) : funcion("aplicarCambio", { id: d.propuesta.id }) } : d.empezar ? { empezar: funcion("abrirDestino", { ruta: d.empezar.ruta }) } : {}),
 						}
 					: contenido,
 			],
