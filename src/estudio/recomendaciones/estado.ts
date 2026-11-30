@@ -50,6 +50,8 @@ export interface IntentoEnEstado {
   fallo: FailureType | null;
   /** El nivel de pista alcanzado al congelar: 0 ninguna … 5 reconocimiento, 6 fuente abierta. */
   pistas: number;
+  /** El último juicio del tutor sobre el intento (lo que el modelo valoró y por qué), o null si no hubo. */
+  juicio: { fidelidad: number; fallo: FailureType | null; razon: string } | null;
 }
 
 /** Una unidad activa del espacio con toda su historia de práctica (no solo las últimas semanas), los intentos calificados del más antiguo al más reciente. */
@@ -103,7 +105,11 @@ function intentosCalificados(intentos: PracticeAttempt[]): IntentoEnEstado[] {
     .sort((a, b) => a.frozenAt!.localeCompare(b.frozenAt!) || a.id.localeCompare(b.id))
     .map(a => {
       const calificacion = a.grades.at(-1)!;
-      return { id: a.id, abiertoEn: a.openedAt, congeladoEn: a.frozenAt!, confianza: a.confidence, fidelidad: calificacion.fidelity, fallo: calificacion.failureType, pistas: a.cueLevelAtFreeze! };
+      const juicio = a.judgments.at(-1);
+      return {
+        id: a.id, abiertoEn: a.openedAt, congeladoEn: a.frozenAt!, confianza: a.confidence, fidelidad: calificacion.fidelity, fallo: calificacion.failureType, pistas: a.cueLevelAtFreeze!,
+        juicio: juicio ? { fidelidad: juicio.fidelity, fallo: juicio.failureType, razon: juicio.rationale } : null,
+      };
     });
 }
 

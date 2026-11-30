@@ -5,7 +5,7 @@ import type { StudyStore } from '../study/store.ts';
 import { rejectProposal, retirarPropuesta } from '../study/proposals.ts';
 import { StudyError, type ElementoPlan, type PlanProposal, type StudyPlan, type StudyUnit } from '../study/types.ts';
 import type { GeneradorDePropuestas, ResultadoDeGenerar } from './propuesta.ts';
-import { candidatasDe, mismaClave, RECOMENDADO_CON_PROPUESTA_DE_CAPACIDAD, type Candidata } from './catalogo.ts';
+import { candidatasDe, mismaClave, RECOMENDADO_CON_PASOS, RECOMENDADO_CON_PROPUESTA_DE_CAPACIDAD, type Candidata } from './catalogo.ts';
 import { leerEstado, type FuentesDeEstado, type ResumenDeEstado } from './estado.ts';
 import { llevaLaMarca, marcaDeRecomendacion, type RecomendacionTutor } from './registro.ts';
 
@@ -13,6 +13,10 @@ import { llevaLaMarca, marcaDeRecomendacion, type RecomendacionTutor } from './r
  * dosificar es determinista y no usa ningún modelo (spec, «Motor y coste»). Se evalúa por eventos, nunca por un reloj
  * periódico: tras una escritura del dominio, al asentarse un turno, al abrir la aplicación y al cambiar de día local.
  * Las evaluaciones seguidas se agrupan, y una lectura evalúa antes lo que esté pendiente.
+ *
+ * Las tres recomendaciones piden al modelo económico lo que redactan cuando están a punto de hacerse vigentes (una llamada como mucho por recomendación,
+ * con el mismo libro, tope y corte por fallos): el cambio de plan de «Preparar un hito», los pasos de «Planificar una tarea» y el diagnóstico de
+ * «Cambiar de enfoque». Sin modelo, o si la llamada falla, la segunda frase es la de plantilla y nada avisa.
  *
  * «Preparar un hito» trae una Propuesta: un cambio de plan del tutor (un `PlanProposal`, el mismo registro de siempre) que el
  * modelo económico redacta cuando la recomendación está a punto de hacerse vigente. La llamada no bloquea nada: mientras dura,
@@ -183,32 +187,45 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       if (espera > 0) { clearTimeout(reintento); reintento = setTimeout(pedir, espera); reintento.unref?.(); }
       return cambio;
     }
-    // «Preparar un hito» y «Cambiar de enfoque» por la definición esperan a su Propuesta: se pide ahora, sin esperar aquí, y vuelve a evaluarse cuando llegue.
+    // Todas esperan a lo que redacta el modelo (el cambio, los pasos, el diagnóstico): se pide ahora, sin esperar aquí, y vuelve a evaluarse cuando llegue.
     const recomendacionId = deps.newId();
-    let propuestaId: string | null = null;
-    if (candidata.tipo === 'preparar-hito' || candidata.definicion) {
-      const clave = claveDe(candidata);
-      const hecha = generadas.get(clave);
-      if (!hecha) { if (!enVuelo.has(clave)) lanzarGeneracion(candidata, clave, estado); return cambio; }
-      // Se conserva para reutilizarla si esta recomendación se cierra y la candidata vuelve con la misma clave; sin llamada no hay nada que guardar.
-      if (hecha.generada.resultado === 'no-llamado') generadas.delete(clave);
-      propuestaId = crearPropuesta(candidata, hecha.generada, recomendacionId);
-    }
+    const clave = claveDe(candidata);
+    const hecha = generadas.get(clave);
+    if (!hecha) { if (!enVuelo.has(clave)) lanzarGeneracion(candidata, clave, estado); return cambio; }
+    // Se conserva para reutilizarla si esta recomendación se cierra y la candidata vuelve con la misma clave; sin llamada no hay nada que guardar.
+    if (hecha.generada.resultado === 'no-llamado') generadas.delete(clave);
+    const propuestaId = crearPropuesta(candidata, hecha.generada, recomendacionId);
     const { definicion: _definicion, ...registro } = candidata;
-    // Con Propuesta, la segunda frase es corta y apunta a ella; sin ella, el texto de siempre.
-    if (propuestaId && candidata.tipo === 'cambiar-enfoque') registro.motivo = { ...registro.motivo, recomendado: RECOMENDADO_CON_PROPUESTA_DE_CAPACIDAD };
+    registro.motivo = conLoRedactado(registro.motivo, hecha.generada, propuestaId);
     store.saveRecomendacion({
       id: recomendacionId, revision: 1, ...registro, estado: 'vigente', creadaEn: estado.ahora, cerradaEn: null, aplazadaEn: null, mostradaEn: null, caducidad: null, conversacionId: null, propuestaId,
     }, null);
     return true;
   }
 
-  /** Pide la Propuesta (el cambio de plan o la capacidad y el criterio) al modelo económico sin bloquear: al terminar, con Propuesta o sin ella, se vuelve a evaluar. */
+  /** La segunda frase de la recomendación con lo que redactó el modelo: los pasos (con su frase de introducción), el diagnóstico o, con una Propuesta de
+   * capacidad y criterio sin diagnóstico, la frase corta que apunta a ella. Sin nada de eso, la de plantilla. */
+  function conLoRedactado(motivo: Candidata['motivo'], generada: ResultadoDeGenerar, propuestaId: string | null): Candidata['motivo'] {
+    if (generada.resultado === 'pasos') return { ...motivo, recomendado: RECOMENDADO_CON_PASOS, pasos: generada.pasos };
+    if (generada.resultado === 'diagnostico') return { ...motivo, recomendado: generada.diagnostico };
+    if (generada.resultado === 'capacidad' && generada.diagnostico) return { ...motivo, recomendado: generada.diagnostico };
+    // Con Propuesta, la segunda frase es corta y apunta a ella; sin ella, el texto de siempre.
+    return propuestaId && generada.resultado === 'capacidad' ? { ...motivo, recomendado: RECOMENDADO_CON_PROPUESTA_DE_CAPACIDAD } : motivo;
+  }
+
+  /** Pide al modelo económico lo que la recomendación lleva (el cambio de plan, los pasos, el diagnóstico con la capacidad y el criterio) sin bloquear: al terminar, con ello o sin ello, se vuelve a evaluar. */
   function lanzarGeneracion(candidata: Candidata, clave: string, estado: ResumenDeEstado): void {
     const plan = candidata.ancla.tipo === 'plan' ? store.getPlan(candidata.ancla.id) : null;
     const unidad = candidata.ancla.tipo === 'unidad' ? store.getUnit(candidata.ancla.id) : null;
     const intentos = estado.unidades.find(u => u.id === candidata.ancla.id)?.intentos ?? [];
-    const generar = plan ? deps.propuestas.generar(candidata, plan) : unidad ? deps.propuestas.generarCapacidad(candidata, unidad, intentos) : null;
+    // Una tarea no lleva unidad propia: se toma la del tema con unidad que la precede más de cerca en el plan, si sigue activa.
+    const indiceDeLaTarea = plan?.elementos.findIndex(e => e.id === candidata.elementoId) ?? -1;
+    const vinculadaId = plan?.elementos.slice(0, Math.max(indiceDeLaTarea, 0)).reverse().find(e => e.tipo === 'tema' && e.unitId)?.unitId;
+    const unidadVinculada = vinculadaId ? store.getUnit(vinculadaId) : null;
+    const vinculada = unidadVinculada?.status === 'activa' ? unidadVinculada : null;
+    const generar = plan ? (candidata.tipo === 'planificar-tarea'
+      ? deps.propuestas.pasos(candidata, plan, vinculada ? { unidad: vinculada, intentos: estado.unidades.find(u => u.id === vinculada.id)?.intentos ?? [] } : null)
+      : deps.propuestas.generar(candidata, plan)) : unidad ? deps.propuestas.diagnosticar(candidata, unidad, intentos) : null;
     if (!generar) { generadas.set(clave, { dia: hoy(), generada: { resultado: 'no-llamado' } }); pedir(); return; }
     enVuelo.add(clave);
     void generar.catch((): ResultadoDeGenerar => ({ resultado: 'fallo' })).then(resultado => {
