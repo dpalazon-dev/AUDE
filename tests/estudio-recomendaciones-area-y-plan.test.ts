@@ -1,5 +1,6 @@
 /**
- * Recomendaciones del tutor, «Tema abandonado» (una unidad empezada, sin práctica con éxito y sin actividad en dos semanas mientras se
+ * Recomendaciones del tutor, «Plan en riesgo ante un hito» (lo que queda antes del hito no cabe al ritmo de las últimas cuatro semanas, con un
+ * cambio del plan que redacta el modelo económico), «Tema abandonado» (una unidad empezada, sin práctica con éxito y sin actividad en dos semanas mientras se
  * avanza en otras) y «Priorizar un área» (el tema con peor dominio mientras la práctica va sobre todo a otro, con un cambio del plan que
  * lo sube, sin modelo). Estudio construido y sus operaciones llamadas por nombre, el almacén real en una carpeta temporal y solo el reloj y la
  * inferencia simulados.
@@ -23,6 +24,7 @@ interface Chat { id: string; title: string; updatedAt: string; messages: number 
 const HORA = 3_600_000;
 const DIA = 24 * HORA;
 const AHORA = Date.parse('2026-11-30T09:00:00.000Z');
+const fechaEn = (dias: number) => new Date(AHORA + dias * DIA).toISOString().slice(0, 10);
 
 async function fixture(t: TestContext, { economico = true }: { economico?: boolean } = {}) {
   t.mock.timers.reset();
@@ -31,6 +33,9 @@ async function fixture(t: TestContext, { economico = true }: { economico?: boole
   const dataDirectory = path.join(root, 'data');
   const chats = new Map<string, Chat>();
   let modelo = 0;
+  /** Lo que el modelo económico simulado responde, en orden, y lo que se le pidió. */
+  const respuestas: (() => string)[] = [];
+  const peticiones: { user: string }[] = [];
   const estudio = crearEstudio({
     dataDirectory, signal: new AbortController().signal, avisar: () => {}, recomendacionesActivas: () => true,
     learning: {
@@ -39,7 +44,13 @@ async function fixture(t: TestContext, { economico = true }: { economico?: boole
     },
     inference: {
       async catalog() { return { slots: economico ? { cheap: { model: { provider: 'test', id: 'barato' } } } : {} }; },
-      async complete() { modelo++; throw new Error('sin respuesta preparada'); },
+      async complete(request: { context: { messages: { content: string }[] } }) {
+        modelo++;
+        peticiones.push({ user: request.context.messages[0]!.content });
+        const siguiente = respuestas.shift();
+        if (!siguiente) throw new Error('sin respuesta preparada');
+        return { stopReason: 'stop', content: [{ type: 'text', text: siguiente() }], usage: { input: 120, output: 40, cacheRead: 0, cacheWrite: 0 } };
+      },
     },
   } as unknown as Parameters<typeof crearEstudio>[0]);
   const store = openStudyStore(path.join(dataDirectory, 'study'));
@@ -55,6 +66,7 @@ async function fixture(t: TestContext, { economico = true }: { economico?: boole
     for (let j = 0; j < 8; j++) await new Promise(resolve => setImmediate(resolve));
   };
   const vigentes = async () => { await avanzarYAsentar(); return call<Recomendacion[]>('recomendaciones'); };
+  const asentarLista = vigentes;
   const hablarlo = async (chatId: string, recomendacionId: string) => {
     const contexto = await call<Contexto>('contexto-conversacion', { chatId, tipo: 'recomendacion', recomendacionId });
     chats.set(chatId, { id: chatId, title: contexto.details.titulo, updatedAt: new Date().toISOString(), messages: 1 });
@@ -64,7 +76,7 @@ async function fixture(t: TestContext, { economico = true }: { economico?: boole
     try { return fs.readFileSync(path.join(dataDirectory, 'propuestas-del-tutor.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l) as unknown); } catch { return []; }
   };
   const cambios = () => store.listProposals() as unknown as { id: string; ops: unknown[]; rationale: string; status: string }[];
-  return { call, store, vigentes, hablarlo, usosDelModelo: () => modelo, libro, cambios };
+  return { call, store, vigentes, asentarLista, hablarlo, usosDelModelo: () => modelo, respuestas, peticiones, libro, cambios };
 }
 type F = Awaited<ReturnType<typeof fixture>>;
 
@@ -160,13 +172,15 @@ test('«Hablarlo» abre una conversación sobre retomar la unidad, vinculada a e
 interface Plan { id: string; ids: Record<string, string> }
 /** Un plan activo con los elementos dados («tema:A», «tarea:Leer»), en ese orden y ninguno hecho; cada tema tiene ya su unidad. */
 async function planCon(f: F, objetivo: string, elementos: string[]): Promise<Plan> {
+  // «hito:Final@2026-12-20» lleva la fecha tras la arroba.
+  const partes = elementos.map(e => { const [tipo, resto] = e.split(':') as [string, string]; const [titulo, fecha] = resto.split('@') as [string, string | undefined]; return { tipo, titulo, fecha }; });
   const creado = await f.call<{ id: string; revision: number }>('crear-plan', { goal: objetivo });
   const hecho = await f.call<{ id: string; elementos: { id: string; titulo: string }[] }>('cambiar-plan', {
     id: creado.id, expectedRevision: creado.revision,
-    ops: elementos.map(e => ({ op: 'add', tipo: e.split(':')[0], titulo: e.split(':')[1] })),
+    ops: partes.map(e => ({ op: 'add', tipo: e.tipo, titulo: e.titulo, ...(e.fecha ? { fecha: e.fecha } : {}) })),
   });
   const ids = Object.fromEntries(hecho.elementos.map(e => [e.titulo, e.id]));
-  for (const e of elementos.filter(x => x.startsWith('tema:'))) await f.call('trabajar-tema', { planId: hecho.id, elementoId: ids[e.split(':')[1]!] });
+  for (const e of partes.filter(x => x.tipo === 'tema')) await f.call('trabajar-tema', { planId: hecho.id, elementoId: ids[e.titulo] });
   return { id: hecho.id, ids };
 }
 /** Intentos calificados en la unidad del tema; salvo que se diga otra cosa, con éxito (fidelidad 3). */
@@ -255,6 +269,91 @@ test('«Hablarlo» habla del tema y del cambio pendiente', async t => {
   assert.equal(contexto.details.tipo, 'recomendacion');
   assert.equal(contexto.details.unidadId, null);
   assert.match(contexto.content, /«Álgebra»/);
+  assert.match(contexto.content, /still pending his decision/);
+  assert.equal(f.store.getRecomendacion(r.id)!.estado, 'aceptada');
+});
+
+const enRiesgo = async (f: F, plan: Plan) => (await f.asentarLista()).find(v => v.ancla.id === plan.id && v.tipo === 'plan-en-riesgo') ?? null;
+const movimientoDeC = (p: Plan) => () => JSON.stringify({ ops: [{ op: 'move', elementoId: p.ids['C'], index: 3 }], rationale: 'C puede ir después.' });
+/** Una unidad aparte con intentos en los días dados: cada uno es un día estudiado. */
+async function estudiando(f: F, haceDias: number[]): Promise<void> {
+  const otra = await f.call<{ id: string }>('crear-unidad', { title: 'Ritmo' });
+  await sembrar(f, otra.id, haceDias.map(d => ({ haceDias: d })));
+}
+const conTresPendientes = (dias: number) => ['tema:A', 'tema:B', 'tarea:C', `hito:Final@${fechaEn(dias)}`];
+
+test('lo que queda antes del hito no cabe al ritmo de cuatro semanas: recomendación con el cambio que redacta el modelo', async t => {
+  const f = await fixture(t);
+  await estudiando(f, [9, 2]);
+  const p = await planCon(f, 'Álgebra', conTresPendientes(41));
+  f.respuestas.push(movimientoDeC(p));
+  const r = (await enRiesgo(f, p))!;
+  assert.ok(r, 'hay recomendación de plan en riesgo');
+  assert.equal(r.tipo, 'plan-en-riesgo');
+  assert.deepEqual(r.ancla, { tipo: 'plan', id: p.id });
+  assert.equal(r.elementoId, p.ids['Final']);
+  assert.match(r.motivo.visto, /Antes del hito «Final» de «Álgebra» \(\d{4}-\d\d-\d\d, dentro de 41 días\) quedan 3 elementos sin hacer, y en las últimas cuatro semanas estudiaste 2 días: a ese ritmo serían unos 2 días de estudio hasta entonces\./);
+  assert.match(r.motivo.recomendado, /^Te propongo ajustar el plan/);
+  assert.ok(r.propuestaId, 'trae el cambio del modelo');
+  assert.deepEqual(f.cambios().find(c => c.id === r.propuestaId)!.ops, [{ op: 'move', elementoId: p.ids['C'], index: 3 }]);
+  assert.equal(f.peticiones.length, 1);
+  assert.match(f.peticiones[0]!.user, /Milestone: id=/);
+  assert.doesNotMatch(f.peticiones[0]!.user, /Weak topics before it/);
+});
+
+test('frontera: con 42 días (3·28 = 2·42) no hay riesgo; con 41 sí', async t => {
+  const cabe = await fixture(t);
+  await estudiando(cabe, [9, 2]);
+  const pc = await planCon(cabe, 'Álgebra', conTresPendientes(42));
+  assert.equal(await enRiesgo(cabe, pc), null, 'a 42 días cabe');
+
+  const justo = await fixture(t);
+  await estudiando(justo, [9, 2]);
+  const pj = await planCon(justo, 'Álgebra', conTresPendientes(41));
+  justo.respuestas.push(movimientoDeC(pj));
+  assert.ok(await enRiesgo(justo, pj), 'a 41 días no cabe');
+});
+
+test('sin días estudiados en cuatro semanas, o con el hito hoy, no hay riesgo', async t => {
+  const sin = await fixture(t);
+  const ps = await planCon(sin, 'Álgebra', conTresPendientes(41));
+  assert.equal(await enRiesgo(sin, ps), null, 'sin ritmo no hay cálculo');
+
+  const antiguo = await fixture(t);
+  await estudiando(antiguo, [40]);
+  const pa = await planCon(antiguo, 'Álgebra', conTresPendientes(41));
+  assert.equal(await enRiesgo(antiguo, pa), null, 'un día fuera de las cuatro semanas no cuenta');
+
+  const hoy = await fixture(t);
+  await estudiando(hoy, [9, 2]);
+  const ph = await planCon(hoy, 'Álgebra', conTresPendientes(0));
+  assert.equal(await enRiesgo(hoy, ph), null, 'con el hito hoy no hay plazo que medir');
+});
+
+test('una respuesta que añade elementos es un fallo: vigente sin Propuesta y fallo en el libro', async t => {
+  const f = await fixture(t);
+  await estudiando(f, [9, 2]);
+  const p = await planCon(f, 'Álgebra', conTresPendientes(41));
+  f.respuestas.push(() => JSON.stringify({ ops: [{ op: 'add', tipo: 'tarea', titulo: 'Repaso', index: 1 }], rationale: 'Más repaso.' }));
+  const r = (await enRiesgo(f, p))!;
+  assert.ok(r, 'sigue vigente');
+  assert.equal(r.propuestaId, null);
+  assert.deepEqual(f.cambios(), []);
+  assert.deepEqual(f.libro().map(l => (l as { resultado: string }).resultado), ['fallo']);
+});
+
+test('«Hablarlo» habla del hito en riesgo', async t => {
+  const f = await fixture(t);
+  await estudiando(f, [9, 2]);
+  const p = await planCon(f, 'Álgebra', conTresPendientes(41));
+  f.respuestas.push(movimientoDeC(p));
+  const r = (await enRiesgo(f, p))!;
+  const contexto = await f.hablarlo('chat-3', r.id);
+  assert.equal(contexto.details.titulo, 'Plan en riesgo antes de «Final»');
+  assert.equal(contexto.details.tipo, 'recomendacion');
+  assert.equal(contexto.details.unidadId, null);
+  assert.match(contexto.content, /«Álgebra»/);
+  assert.match(contexto.content, /milestone/);
   assert.match(contexto.content, /still pending his decision/);
   assert.equal(f.store.getRecomendacion(r.id)!.estado, 'aceptada');
 });

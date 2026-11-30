@@ -77,6 +77,8 @@ export interface ResumenDeEstado {
   conversaciones: ConversacionSobreTarea[];
   /** Los pasos propuestos de las unidades (el primero es el principal; los de tipo `repasar` son los repasos de hoy), solo para no repetirlos. Se calculan al pedirlos: recorren las unidades. */
   pasos: () => PasoDeUnidad[];
+  /** Los días estudiados en las últimas cuatro semanas, hoy incluido (el ritmo del espacio). Se calcula al pedirlo: recorre lo hecho. */
+  diasEstudiados: () => number;
   /** Todas las que hizo el tutor, con su destino. */
   recomendaciones: RecomendacionTutor[];
   /** Los cambios del tutor que esperan a David en «Por decidir»: los pendientes que no son la Propuesta de una recomendación vigente. */
@@ -93,6 +95,8 @@ export interface FuentesDeEstado {
   /** Los hechos del ciclo de una unidad (volcados, fuentes trabajadas, cierres de bloque). */
   hechos: (unitId: string) => { fecha: string }[];
   pasos: (filter: AreaFilter) => PasoDeUnidad[];
+  /** El ritmo de estudio del espacio: «Plan en riesgo» solo mira los días estudiados de las últimas cuatro semanas. */
+  ritmo: (filter: AreaFilter) => { diasEstudiados: number };
   recomendaciones: () => RecomendacionTutor[];
   /** Todos los cambios de plan guardados. */
   cambios: () => PlanProposal[];
@@ -124,6 +128,7 @@ export function leerEstado(fuentes: FuentesDeEstado, filter: AreaFilter): Resume
   // Solo se miran las conversaciones si alguna recomendación abrió una: sin ellas no hay nada que buscar.
   const abiertas = recomendaciones.filter(r => r.conversacionId !== null && r.elementoId !== null);
   const sesiones = abiertas.length > 0 ? new Map(fuentes.sesiones().filter(s => s.messageCount > 0).map(s => [s.id, s])) : new Map();
+  let dias: number | undefined;
   return {
     ahora,
     hoy: localDate(ahora, fuentes.timeZone),
@@ -147,6 +152,7 @@ export function leerEstado(fuentes: FuentesDeEstado, filter: AreaFilter): Resume
       return sesion && Date.parse(sesion.updatedAt) >= desde ? [{ id: sesion.id, actualizada: sesion.updatedAt, planId: r.ancla.id, elementoId: r.elementoId! }] : [];
     }),
     pasos: () => fuentes.pasos(filter),
+    diasEstudiados: () => dias ??= fuentes.ritmo(filter).diasEstudiados,
     recomendaciones,
     cambiosPendientes: fuentes.cambios()
       .filter(c => c.status === 'pendiente' && c.author === 'tutor' && !recomendaciones.some(r => r.estado === 'vigente' && r.propuestaId === c.id))

@@ -248,18 +248,50 @@ function priorizarArea(estado: ResumenDeEstado): Candidata[] {
   });
 }
 
+/** «Plan en riesgo ante un hito»: lo que queda por hacer antes del primer hito con fecha futura de un plan no cabe al ritmo de las últimas cuatro semanas.
+ * Cada día estudiado de la ventana se supone que da `ELEMENTOS_POR_DIA_DE_ESTUDIO` elementos; hay riesgo si `p` elementos pendientes (temas y tareas) antes
+ * del hito, con `D` días estudiados en `VENTANA_DIAS` y `dias` hasta el hito, cumplen `p · VENTANA_DIAS > D · dias · ELEMENTOS_POR_DIA_DE_ESTUDIO`. Sin días
+ * estudiados no hay ritmo que proyectar. Cifra inicial, ajustable. */
+export const ELEMENTOS_POR_DIA_DE_ESTUDIO = 1;
+
+function planEnRiesgo(estado: ResumenDeEstado): Candidata[] {
+  return estado.planes.flatMap(plan => {
+    // Sin apilar: si el plan ya tiene un cambio del tutor esperando a David, esa decisión ya está en «Por decidir».
+    if (estado.cambiosPendientes.some(c => c.planId === plan.id)) return [];
+    // El primer hito sin hacer por fecha que aún no es hoy.
+    const hitos = plan.elementos.flatMap((hito, indice) => {
+      const dias = hito.tipo === 'hito' && !hito.hecho && hito.fecha !== null ? daysBetween(estado.hoy, hito.fecha) : 0;
+      return dias >= 1 ? [{ hito, indice, dias }] : [];
+    }).sort((a, b) => a.dias - b.dias);
+    const primero = hitos[0];
+    if (!primero) return [];
+    const { hito, indice, dias } = primero;
+    const p = plan.elementos.slice(0, indice).filter(e => !e.hecho && (e.tipo === 'tema' || e.tipo === 'tarea')).length;
+    if (p < 1) return [];
+    const D = estado.diasEstudiados();
+    if (D < 1 || p * VENTANA_DIAS <= D * dias * ELEMENTOS_POR_DIA_DE_ESTUDIO) return [];
+    return [{
+      tipo: 'plan-en-riesgo' as const, ancla: { tipo: 'plan' as const, id: plan.id }, elementoId: hito.id, filas: [], areaId: plan.areaId,
+      motivo: {
+        visto: `Antes del hito «${hito.titulo}» de «${plan.objetivo}» (${hito.fecha}, dentro de ${dias} días) quedan ${p} elementos sin hacer, y en las últimas cuatro semanas estudiaste ${D} días: a ese ritmo serían unos ${Math.floor(D * dias / VENTANA_DIAS)} días de estudio hasta entonces.`,
+        recomendado: 'Te propongo ajustar el plan para que lo que queda antes del hito quepa en el tiempo que tienes.',
+      },
+    } satisfies Candidata];
+  });
+}
+
 /** El orden de preferencia de los tipos: dentro de un mismo objeto solo nace el primero que tenga candidata, y la lista de vigentes sale en este orden. */
-export const ORDEN_DE_TIPOS: readonly TipoRecomendacion[] = ['priorizar-area', 'cambiar-enfoque', 'preparar-hito', 'tema-abandonado', 'planificar-tarea'];
+export const ORDEN_DE_TIPOS: readonly TipoRecomendacion[] = ['plan-en-riesgo', 'priorizar-area', 'cambiar-enfoque', 'preparar-hito', 'tema-abandonado', 'planificar-tarea'];
 
 /** El objeto al que se ancla una recomendación: de él cuelga como mucho una vigente. */
 export const objetoDe = (r: Pick<RecomendacionTutor, 'ancla'>): string => `${r.ancla.tipo}:${r.ancla.id}`;
 
-/** Las candidatas en el orden de preferencia: primero el tema que se queda atrás de un plan, después las unidades atascadas (hay evidencia de dificultad), luego los hitos
+/** Las candidatas en el orden de preferencia: primero el plan cuyo hito ya no cabe al ritmo actual, después el tema que se queda atrás de un plan, después las unidades atascadas (hay evidencia de dificultad), luego los hitos
  * próximos (un plazo con trabajo flojo antes, el más cercano primero), los temas abandonados y al final las tareas de los planes del espacio,
  * el último actualizado primero (una señal solo estructural). */
 export function candidatasDe(estado: ResumenDeEstado): Candidata[] {
   const porTipo: Record<TipoRecomendacion, (estado: ResumenDeEstado) => Candidata[]> = {
-    'cambiar-enfoque': cambiarEnfoque, 'preparar-hito': prepararHito, 'tema-abandonado': temaAbandonado, 'priorizar-area': priorizarArea, 'planificar-tarea': planificarTarea,
+    'cambiar-enfoque': cambiarEnfoque, 'preparar-hito': prepararHito, 'tema-abandonado': temaAbandonado, 'priorizar-area': priorizarArea, 'plan-en-riesgo': planEnRiesgo, 'planificar-tarea': planificarTarea,
   };
   return ORDEN_DE_TIPOS.flatMap(tipo => porTipo[tipo](estado));
 }

@@ -186,19 +186,24 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
       const hasta = plan.elementos.slice(0, plan.elementos.findIndex(e => e.id === hito.id) + 1).filter(e => !e.hecho);
       // La Propuesta de la recomendación: el cambio que el tutor redactó y que sigue esperando a David (ahora en «Por decidir»).
       const cambio = r.propuestaId ? store.getProposal(r.propuestaId) : null;
+      const enRiesgo = r.tipo === 'plan-en-riesgo';
       const content = [
-        `[Study context] — the learner opened this conversation from a tutor recommendation to prepare an upcoming milestone of his plan «${plan.goal}».`,
+        enRiesgo
+          ? `[Study context] — the learner opened this conversation from a tutor recommendation because what is left before an upcoming milestone of his plan «${plan.goal}» does not fit at his recent study pace.`
+          : `[Study context] — the learner opened this conversation from a tutor recommendation to prepare an upcoming milestone of his plan «${plan.goal}».`,
         `Milestone: ${hito.titulo}${hito.fecha ? ` (${hito.fecha})` : ''}`,
         ...visto,
         'Pending elements of the plan up to the milestone, in order:',
         ...hasta.slice(0, PLAN_ITEMS).map(e => `- ${e.tipo}: ${e.titulo}`),
         ...(cambio?.status === 'pendiente' ? ['The tutor also drafted this change to the plan, still pending his decision:', ...cambio.ops.map(op => `- ${describirOp(op, plan.elementos)}`), ...(cambio.rationale ? [`Why: ${cambio.rationale}`] : [])] : []),
         '',
-        'He wants to talk through how to get ready for this milestone, not to be told what to study next. Ask him first how prepared he feels and what he thinks the milestone will ask of him; then help him see what he already has, what is missing and how to spread the time he has left. Any change to the plan is his to make: you may suggest one, but do not apply it.',
+        enRiesgo
+          ? 'He wants to talk about whether the plan fits before this milestone, not to be told what to study next. Ask him first how he sees the time he has left and what he thinks can wait; then help him weigh what is essential for the milestone against what could move after it or be dropped. Any change to the plan is his to make: you may suggest one, but do not apply it.'
+          : 'He wants to talk through how to get ready for this milestone, not to be told what to study next. Ask him first how prepared he feels and what he thinks the milestone will ask of him; then help him see what he already has, what is missing and how to spread the time he has left. Any change to the plan is his to make: you may suggest one, but do not apply it.',
       ].join('\n');
       return {
         content, areaId: plan.areaId,
-        details: { tipo: 'recomendacion', titulo: `Preparar «${hito.titulo}»`, lineas, unidadId: null },
+        details: { tipo: 'recomendacion', titulo: enRiesgo ? `Plan en riesgo antes de «${hito.titulo}»` : `Preparar «${hito.titulo}»`, lineas, unidadId: null },
       };
     }
     if (sobre.tipo === 'tema') {
