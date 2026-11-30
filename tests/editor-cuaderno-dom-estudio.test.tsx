@@ -19,7 +19,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { EditorCuaderno } from "../components/estudio/editor-cuadernos.tsx";
-import type { Cuaderno } from "../components/estudio/cuadernos.ts";
+import { pasajesDe, type Cuaderno } from "../components/estudio/cuadernos.ts";
+import { paginaDeLocalizador, rutaDePasaje } from "../components/estudio/estado-nota.tsx";
 import { TextSelection, Selection } from "@tiptap/pm/state";
 import { posDeOffset, serializarMd } from "../components/estudio/editor-cuaderno-nucleo.ts";
 import { createSuperficies } from "../src/estudio/superficies.ts";
@@ -69,7 +70,10 @@ async function montar(s: Servidor, insertar?: "nota" | "pregunta") {
 	w.localStorage = { getItem: (k: string) => almacenLocal.get(k) ?? null, setItem: (k: string, v: string) => { almacenLocal.set(k, v); }, removeItem: (k: string) => { almacenLocal.delete(k); } };
 	const globals: Record<string, unknown> = {
 		window: dom.window, document: dom.document, HTMLElement: w.HTMLElement, Element: w.Element, Node: w.Node, SVGElement: w.SVGElement,
-		IS_REACT_ACT_ENVIRONMENT: true, ResizeObserver: Observador, HTMLIFrameElement: class {}, ...instalarProseMirror(dom),
+		IS_REACT_ACT_ENVIRONMENT: true, ResizeObserver: Observador,
+		// Lo que usan el desplegable de Radix (recorrer el foco) y cmdk, y linkedom no trae.
+		HTMLInputElement: (dom.window as unknown as { HTMLInputElement: unknown }).HTMLInputElement,
+		NodeFilter: (dom.window as unknown as { NodeFilter?: unknown }).NodeFilter ?? { SHOW_ELEMENT: 1, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 }, HTMLIFrameElement: class {}, ...instalarProseMirror(dom),
 		fetch: async (_url: string, init: { body: string }) => {
 			const { operation, input } = JSON.parse(init.body) as { operation: string; input?: Record<string, unknown> };
 			s.llamadas.push({ op: operation, input: input ?? {} });
@@ -93,7 +97,7 @@ async function montar(s: Servidor, insertar?: "nota" | "pregunta") {
 			Object.defineProperty(this, "selectionEnd", { value: fin, configurable: true, writable: true });
 		},
 	});
-	Object.defineProperty(dom.document, "activeElement", { get: () => enfocado.el, configurable: true });
+	Object.defineProperty(dom.document, "activeElement", { get: () => enfocado.el ?? dom.document.body, configurable: true });
 	Object.assign((dom.window as unknown as { HTMLInputElement: { prototype: object } }).HTMLInputElement.prototype, { select() {} });
 	root = createRoot(dom.document.querySelector("#root")!);
 	restore = () => { for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); } };
@@ -1000,5 +1004,282 @@ describe("escuchar al tutor (12j)", () => {
 		const antes = cancelaciones;
 		await p.escribir(p.campo("respuesta-hilo"), "otra cosa");
 		assert.ok(cancelaciones > antes, "escribir en el hilo también detiene la lectura");
+	});
+});
+
+/* ---------- Estado de las notas ? y ⚠ (marcas propias, ticket 03) ---------- */
+
+type Pagina = Awaited<ReturnType<typeof montar>>;
+type BloqueNota = Extract<Cuaderno["blocks"][number], { kind: "nota" }>;
+const nota = (id: string, symbol: BloqueNota["symbol"], text: string, extra: Partial<BloqueNota> = {}): BloqueNota => ({ id, kind: "nota", symbol, text, locator: "", quote: "", ...extra });
+const CON_DUDAS: Cuaderno = { ...CUADERNO, blocks: [nota("n1", "?", "¿por qué?"), nota("n2", null, "otra")] };
+
+/** Lo que hace el servidor con una nota: comprueba la revisión, cambia solo esa nota y sube la revisión. */
+const sobreNota = (srv: Servidor, i: Record<string, unknown>, cambio: (b: BloqueNota) => BloqueNota) => {
+	if (i.expectedRevision !== srv.nb.revision) throw new Error("El cuaderno cambió mientras tanto: vuelve a abrirlo.");
+	srv.nb = { ...srv.nb, revision: srv.nb.revision + 1, blocks: srv.nb.blocks.map(b => (b.id === i.blockId && b.kind === "nota" ? cambio(b) : b)) };
+	return srv.nb;
+};
+const resuelta = (b: BloqueNota, resolucion: string): BloqueNota => ({ ...b, estado: "resuelta", resolucion });
+const OPS_NOTA: Record<string, Operacion> = {
+	"resolver-nota": (i, srv) => sobreNota(srv, i, b => resuelta(b, i.resolucion as string)),
+	"reabrir-nota": (i, srv) => sobreNota(srv, i, b => ({ ...b, estado: "abierta" })),
+	"enlazar-nota": (i, srv) => sobreNota(srv, i, b => { const { contrasta: _quitado, ...sin } = b; return i.contrasta ? { ...sin, contrasta: i.contrasta as BloqueNota["contrasta"] } : sin; }),
+};
+const aNota = (srv: Servidor, id: string) => srv.nb.blocks.find(b => b.id === id) as BloqueNota;
+const operaciones = (srv: Servidor, op: string) => srv.llamadas.filter(l => l.op === op);
+
+/** Escribe en un `input` (el de la resolución, el de la búsqueda) por el mismo camino que `escribir` usa con los `textarea`. */
+async function teclear(p: Pagina, selector: string, valor: string) {
+	const el = p.doc.querySelector<HTMLInputElement>(selector)!;
+	const colocar = Object.getOwnPropertyDescriptor((p.dom.window as unknown as { HTMLInputElement: { prototype: object } }).HTMLInputElement.prototype, "value")!.set!;
+	await act(async () => { p.enfocado.el = el; el.dispatchEvent(p.evento("focusin")); colocar.call(el, valor); el.dispatchEvent(p.evento("keyup")); });
+}
+/** «Resolver», escribir la línea y guardarla. */
+async function resolver(p: Pagina, linea: string) {
+	await pulsar(p, "[data-resolver]");
+	await teclear(p, 'input[name="resolucion"]', linea);
+	await pulsar(p, "[data-guardar-resolucion]");
+}
+
+describe("estado de las notas ? y ⚠ (marcas propias 03)", () => {
+	it("solo las notas con ? o ⚠ enseñan su estado, y «Contrasta con…» solo las de pasaje", async () => {
+		const s = servidor({ ...CUADERNO, blocks: [nota("n1", "?", "duda"), nota("n2", "⚠", "ojo"), nota("n3", "I", "idea"), nota("n4", null, "texto"), nota("n5", "?", "duda de un pasaje", { quote: "una cita", locator: "p. 2" })] }, OPS_NOTA);
+		const p = await montar(s);
+		assert.deepEqual([...p.doc.querySelectorAll("[data-estado-nota]")].map(x => x.closest("li")!.getAttribute("data-block-id")), ["n1", "n2", "n5"]);
+		assert.equal(p.doc.querySelector("[data-estado-etiqueta]"), null, "una nota abierta no escribe «Abierta»");
+		assert.ok(![...p.doc.querySelectorAll('[data-estado-nota="abierta"]')].some(x => /Abierta/.test(x.textContent ?? "")), "ni en su texto");
+		assert.deepEqual([...p.doc.querySelectorAll("[data-contrasta-con]")].map(x => x.closest("li")!.getAttribute("data-block-id")), ["n5"]);
+		assert.ok(![...p.doc.querySelectorAll("[data-estado-nota]")].some(x => /[·:]/.test(x.textContent ?? "")), "sin «·» ni dos puntos de etiqueta");
+	});
+
+	it("los controles de una nota abierta están en la página pero solo se ven con el ratón encima o el foco dentro, y siguen llegando por teclado", async () => {
+		const s = servidor({ ...CUADERNO, blocks: [nota("n1", "?", "duda de un pasaje", { quote: "una cita", locator: "p. 2" })] }, OPS_NOTA);
+		const p = await montar(s);
+		const botones = [...p.doc.querySelectorAll<HTMLElement>("[data-controles-nota] button")];
+		assert.deepEqual(botones.map(b => b.textContent), ["Resolver", "Contrasta con…"]);
+		for (const b of botones) {
+			const clases = (b.getAttribute("class") ?? "").split(/\s+/);
+			assert.ok(clases.includes("opacity-0"), `${b.textContent} parte escondido`);
+			assert.ok(clases.includes("group-hover:opacity-100"), `${b.textContent} aparece con el ratón en la nota`);
+			assert.ok(clases.includes("group-focus-within:opacity-100"), `${b.textContent} aparece con el foco en la nota`);
+			assert.ok(clases.includes("focus-visible:opacity-100"), `${b.textContent} aparece al llegar con el teclado`);
+			assert.ok(!b.hasAttribute("hidden") && !b.hasAttribute("disabled") && b.getAttribute("tabindex") !== "-1", `${b.textContent} sigue en el orden del teclado`);
+		}
+		assert.ok(p.doc.querySelector("[data-estado-nota]")!.closest("li")!.classList.contains("group"), "el grupo es el bloque de la nota, el mismo que enseña el asa");
+	});
+
+	it("la resolución va en un párrafo aparte, con una línea de éxito del tema y sin valores sueltos", async () => {
+		const s = servidor(CON_DUDAS, OPS_NOTA);
+		const p = await montar(s);
+		await resolver(p, "Ya está");
+		await p.esperar(30);
+		const r = p.doc.querySelector("[data-resolucion]")!;
+		assert.equal(r.tagName, "P");
+		const clases = (r.getAttribute("class") ?? "").split(/\s+/);
+		assert.ok(clases.includes("border-l-2") && clases.includes("border-success!"), "línea a la izquierda en el color de éxito (con «!» porque el `* { border-color }` de globals.css le gana a las utilidades)");
+		assert.ok(!r.hasAttribute("style") && !/\[\d+px\]|#[0-9a-f]{3,6}/i.test(r.getAttribute("class") ?? ""), "ni estilos en línea ni medidas o colores sueltos");
+		assert.ok(r.parentElement!.closest("li")!.querySelector('[data-campo="texto"]')!.contains(r) === false, "no está dentro del texto de la nota");
+		const reabrir = p.doc.querySelector("[data-reabrir]")!;
+		assert.ok((reabrir.getAttribute("class") ?? "").split(/\s+/).includes("group-hover:opacity-100"), "«Reabrir» sigue la regla de los controles");
+	});
+
+	it("«Resolver» abre una línea; al guardarla la resolución se ve bajo la nota, aparte de su texto, y ofrece «Reabrir»", async () => {
+		const s = servidor(CON_DUDAS, OPS_NOTA);
+		const p = await montar(s);
+		await pulsar(p, "[data-resolver]");
+		assert.ok(p.doc.querySelector('input[name="resolucion"]'));
+		assert.equal(p.doc.querySelector<HTMLButtonElement>("[data-guardar-resolucion]")!.disabled, true, "sin línea no se guarda");
+		await teclear(p, 'input[name="resolucion"]', "Lo explica la p. 4");
+		await pulsar(p, "[data-guardar-resolucion]");
+		await p.esperar(30);
+		assert.deepEqual(operaciones(s, "resolver-nota").map(l => l.input), [{ notebookId: "nb1", blockId: "n1", expectedRevision: 1, resolucion: "Lo explica la p. 4" }]);
+		assert.equal(p.doc.querySelector("[data-resolucion]")!.textContent, "Lo explica la p. 4");
+		assert.equal(p.doc.querySelector("[data-estado-etiqueta]"), null, "con la resolución a la vista no hace falta decir «Resuelta»");
+		assert.equal(p.doc.querySelector('[data-estado-nota="resuelta"]')!.getAttribute("aria-label"), "Nota resuelta", "pero los lectores de pantalla lo saben");
+		assert.ok(p.doc.querySelector("[data-reabrir]"));
+		assert.equal(p.doc.querySelector('input[name="resolucion"]'), null);
+		assert.deepEqual(p.vistos(), ["? ¿por qué?", "otra"], "el texto de la nota no cambia");
+		assert.equal(aNota(s, "n1").text, "¿por qué?");
+		assert.equal(guardados(s).length, 0, "resolver no reescribe la página");
+	});
+
+	it("«Reabrir» deja la nota abierta y la resolución sobrevive a recargar y a editar otro párrafo", async () => {
+		const s = servidor(CON_DUDAS, OPS_NOTA);
+		let p = await montar(s);
+		await resolver(p, "Ya está");
+		await p.esperar(30);
+		await desmontar();
+		p = await montar(s);
+		assert.equal(p.doc.querySelector("[data-resolucion]")!.textContent, "Ya está", "tras recargar");
+		await p.escribir(p.parrafos()[1]!, "otra cosa");
+		await p.esperar(900);
+		assert.equal(aNota(s, "n2").text, "otra cosa");
+		assert.equal(aNota(s, "n1").estado, "resuelta", "editar otro párrafo no toca el estado");
+		assert.equal(aNota(s, "n1").resolucion, "Ya está");
+		await pulsar(p, "[data-reabrir]");
+		await p.esperar(30);
+		assert.equal(p.doc.querySelector("[data-estado-nota]")!.getAttribute("data-estado-nota"), "abierta");
+		assert.equal(p.doc.querySelector("[data-resolucion]"), null, "abierta, la resolución anterior no se enseña");
+		assert.equal(aNota(s, "n1").estado, "abierta");
+		assert.equal(aNota(s, "n1").text, "¿por qué?");
+	});
+
+	it("carrera: se resuelve la nota mientras un guardado va en vuelo y el estado sobrevive al guardado y a los siguientes", async () => {
+		const g = puerta();
+		let n = 0;
+		const s = servidor(CON_DUDAS, { ...OPS_NOTA, "guardar-cuaderno": async (i, srv) => { if (++n === 1) await g.espera; return srv.defecto["guardar-cuaderno"]!(i, srv); } });
+		const p = await montar(s);
+		await p.escribir(p.parrafos()[0]!, "? ¿por qué? y más");
+		await p.esperar(800);
+		assert.equal(guardados(s).length, 1, "el guardado está en vuelo");
+		await resolver(p, "Era el enunciado");
+		g.soltar();
+		await p.esperar(100);
+		assert.deepEqual(s.llamadas.filter(l => l.op === "guardar-cuaderno" || l.op === "resolver-nota").map(l => [l.op, l.input.expectedRevision]), [["guardar-cuaderno", 1], ["resolver-nota", 2]], "la resolución espera al guardado y parte de su revisión");
+		assert.equal(aNota(s, "n1").estado, "resuelta");
+		assert.equal(aNota(s, "n1").text, "¿por qué? y más");
+		await p.escribir(p.parrafos()[0]!, "? ¿por qué? y todavía más");
+		await p.escribir(p.parrafos()[1]!, "otra cosa");
+		await p.esperar(900);
+		const ultimo = guardados(s).at(-1)!.input.blocks as Cuaderno["blocks"];
+		assert.equal((ultimo[0] as BloqueNota).resolucion, "Era el enunciado", "lo que se envía lleva la resolución");
+		assert.equal(aNota(s, "n1").estado, "resuelta");
+		assert.equal(aNota(s, "n1").resolucion, "Era el enunciado");
+		assert.equal(aNota(s, "n1").text, "¿por qué? y todavía más");
+		assert.equal(p.estadoGuardado(), "guardado");
+	});
+
+	it("carrera: otro camino resuelve la nota a mitad de un guardado con bloques viejos y el reintento parte del servidor, con solo los textos de David encima", async () => {
+		let n = 0;
+		const s = servidor(CON_DUDAS, { "guardar-cuaderno": (i, srv) => {
+			// El servidor resuelve la nota (subiendo la revisión) justo antes de que llegue el guardado de la copia vieja.
+			if (++n === 1) srv.nb = { ...srv.nb, revision: 2, blocks: srv.nb.blocks.map(b => (b.id === "n1" ? resuelta(b as BloqueNota, "Ya resuelta") : b)) };
+			return srv.defecto["guardar-cuaderno"]!(i, srv);
+		} });
+		const p = await montar(s);
+		await p.escribir(p.parrafos()[0]!, "? ¿por qué? y más");
+		await p.esperar(900);
+		assert.deepEqual(guardados(s).map(l => l.input.expectedRevision), [1, 2], "el primero chocó y el repetido lleva la revisión que subió la resolución");
+		assert.equal(aNota(s, "n1").estado, "resuelta", "el guardado con bloques viejos no borró el estado");
+		assert.equal(aNota(s, "n1").resolucion, "Ya resuelta");
+		assert.equal(aNota(s, "n1").text, "¿por qué? y más", "y el texto de David quedó encima");
+		assert.equal(p.doc.querySelector("[data-resolucion]")!.textContent, "Ya resuelta", "la página enseña lo que dice el servidor");
+		assert.equal(p.estadoGuardado(), "guardado");
+	});
+
+	it("si falla la resolución, la línea sigue abierta y el indicador dice por qué", async () => {
+		const s = servidor(CON_DUDAS, { ...OPS_NOTA, "resolver-nota": () => { throw new Error("Solo las notas con ? o ⚠ tienen estado"); } });
+		const p = await montar(s);
+		await resolver(p, "Ya está");
+		await p.esperar(30);
+		assert.ok(p.doc.querySelector('input[name="resolucion"]'), "se puede reintentar");
+		assert.equal(p.estadoGuardado(), "error");
+		assert.equal(p.doc.querySelector("[data-resolucion]"), null);
+	});
+});
+
+describe("«Contrasta con…» (marcas propias 03)", () => {
+	const PASAJE = nota("n1", "?", "¿y los negativos?", { quote: "Dijkstra no admite pesos negativos", locator: "p. 3" });
+	const FUENTE: Cuaderno = { ...CUADERNO, kind: "fuente", title: "Caminos mínimos", blocks: [PASAJE, nota("n2", null, "", { quote: "Otra cita del mismo cuaderno", locator: "p. 4" })] };
+	const OTRA: Cuaderno = { ...CUADERNO, id: "f2", kind: "fuente", title: "Redes de flujo", blocks: [nota("p2", null, "", { quote: "Bellman-Ford sí los admite", locator: "p. 9" }), nota("p3", "?", "duda", { quote: "Una duda con cita" })] };
+	const LIBRE: Cuaderno = { ...CUADERNO, id: "l1", title: "Mis apuntes", blocks: [nota("x1", null, "texto", { quote: "No es de una fuente" })] };
+	const ops = { ...OPS_NOTA, cuadernos: (_i: unknown, srv: Servidor) => [srv.nb, OTRA, LIBRE] };
+
+	it("ofrece los otros pasajes de las notas de fuente del espacio, por su cita y su fuente, y se filtran al escribir", async () => {
+		const s = servidor(FUENTE, ops);
+		const p = await montar(s);
+		await pulsar(p, "[data-contrasta-con]");
+		const lista = () => [...p.doc.querySelectorAll("[data-elegir-pasaje]")].map(b => b.textContent);
+		assert.deepEqual(lista(), ["Otra cita del mismo cuadernoCaminos mínimos, p. 4", "Bellman-Ford sí los admiteRedes de flujo, p. 9", "Una duda con citaRedes de flujo"], "ni ella misma ni los cuadernos que no son de fuente");
+		await teclear(p, 'input[name="busqueda-pasaje"]', "bellman");
+		assert.deepEqual(lista(), ["Bellman-Ford sí los admiteRedes de flujo, p. 9"]);
+	});
+
+	it("el selector es un desplegable flotante fuera de la página, con buscador, que se cierra al elegir", async () => {
+		const s = servidor(FUENTE, ops);
+		const p = await montar(s);
+		assert.equal(p.doc.querySelector("[data-selector-pasajes]"), null, "cerrado no hay nada");
+		const alturaAntes = p.doc.querySelectorAll("li").length;
+		await pulsar(p, "[data-contrasta-con]");
+		const caja = p.doc.querySelector("[data-selector-pasajes]")!;
+		assert.equal(caja.getAttribute("data-slot"), "popover-content");
+		assert.ok(caja.closest("li") === null, "no va dentro de la página: no la mueve");
+		assert.equal(p.doc.querySelectorAll("li").length, alturaAntes, "no añade bloques");
+		assert.ok(caja.querySelector('input[name="busqueda-pasaje"]'), "conserva el buscador");
+		assert.equal(p.doc.querySelector("[data-contrasta-con]")!.getAttribute("data-state"), "open", "su botón no se esconde mientras está abierto");
+		await pulsar(p, '[data-elegir-pasaje="f2/p2"]');
+		await p.esperar(30);
+		assert.equal(p.doc.querySelector("[data-selector-pasajes]"), null, "elegir lo cierra");
+	});
+
+	it("pulsar el pasaje enlazado abre el lector en su página; sin página o sin documento, su cuaderno", async () => {
+		const enlace = { contrasta: { notebookId: "f2", blockId: "p2" } };
+		const abrir = async (otra: Cuaderno) => {
+			const s = servidor({ ...FUENTE, blocks: [{ ...PASAJE, ...enlace }, FUENTE.blocks[1]!] }, { ...ops, cuadernos: (_i: unknown, srv: Servidor) => [srv.nb, otra] });
+			const p = await montar(s);
+			await pulsar(p, "[data-abrir-contrasta]");
+			const rutas = operaciones(s, "push").map(l => l.input.ruta);
+			await desmontar();
+			return rutas;
+		};
+		const bloques = (locator: string) => [nota("p2", null, "", { quote: "Bellman-Ford sí los admite", locator })];
+		assert.deepEqual(await abrir({ ...OTRA, documentId: "doc 9", blocks: bloques("p. 9") }), ["/biblioteca/doc%209?pagina=9"]);
+		assert.deepEqual(await abrir({ ...OTRA, documentId: "doc9", blocks: bloques("cap. 2") }), ["/cuadernos/f2"], "sin página");
+		assert.deepEqual(await abrir({ ...OTRA, documentId: null, blocks: bloques("p. 9") }), ["/cuadernos/f2"], "sin documento");
+	});
+
+	it("elegir un pasaje enlaza la nota: se ve su cita, se abre y se puede quitar, sin tocar el texto de la nota", async () => {
+		const s = servidor(FUENTE, ops);
+		const p = await montar(s);
+		await pulsar(p, "[data-contrasta-con]");
+		await pulsar(p, '[data-elegir-pasaje="f2/p2"]');
+		await p.esperar(30);
+		assert.deepEqual(operaciones(s, "enlazar-nota").map(l => l.input), [{ notebookId: "nb1", blockId: "n1", expectedRevision: 1, contrasta: { notebookId: "f2", blockId: "p2" } }]);
+		assert.equal(p.doc.querySelector("[data-abrir-contrasta]")!.textContent, "Bellman-Ford sí los admite");
+		assert.equal(p.doc.querySelector("[data-fuente-contrasta]")!.textContent, "Redes de flujo, p. 9");
+		assert.equal(p.doc.querySelector("[data-contrasta-con]"), null, "ya está enlazada");
+		assert.equal(aNota(s, "n1").text, "¿y los negativos?");
+		assert.equal(aNota(s, "n1").quote, "Dijkstra no admite pesos negativos");
+		await pulsar(p, "[data-abrir-contrasta]");
+		assert.deepEqual(operaciones(s, "push").map(l => l.input.ruta), ["/cuadernos/f2"]);
+		await pulsar(p, "[data-quitar-contrasta]");
+		await p.esperar(30);
+		assert.equal(operaciones(s, "enlazar-nota").at(-1)!.input.contrasta, null);
+		assert.equal(p.doc.querySelector("[data-contrasta]"), null);
+		assert.ok(p.doc.querySelector("[data-contrasta-con]"));
+		assert.equal(aNota(s, "n1").contrasta, undefined);
+		assert.equal(aNota(s, "n1").text, "¿y los negativos?");
+	});
+
+	it("el enlace sobrevive a editar la nota y a recargar; si el pasaje ya no existe lo dice", async () => {
+		const s = servidor({ ...FUENTE, blocks: [{ ...PASAJE, contrasta: { notebookId: "f2", blockId: "p2" } }, FUENTE.blocks[1]!] }, ops);
+		let p = await montar(s);
+		await p.escribir(p.parrafos()[0]!, "? ¿y los negativos? sí");
+		await p.esperar(900);
+		assert.deepEqual(aNota(s, "n1").contrasta, { notebookId: "f2", blockId: "p2" });
+		assert.equal(aNota(s, "n1").text, "¿y los negativos? sí");
+		await desmontar();
+		const sin = servidor({ ...s.nb }, { ...ops, cuadernos: (_i: unknown, srv: Servidor) => [srv.nb] });
+		p = await montar(sin);
+		assert.match(p.doc.querySelector("[data-contrasta-perdido]")!.textContent!, /ya no está/);
+		assert.ok(p.doc.querySelector("[data-quitar-contrasta]"), "y se puede quitar");
+	});
+
+	it("sin otros pasajes lo dice", async () => {
+		const s = servidor(FUENTE, { ...OPS_NOTA, cuadernos: (_i: unknown, srv: Servidor) => [{ ...srv.nb, blocks: [PASAJE] }] });
+		const p = await montar(s);
+		await pulsar(p, "[data-contrasta-con]");
+		assert.match(p.doc.querySelector("[data-sin-pasajes]")!.textContent!, /Todavía no hay otros pasajes/);
+	});
+});
+
+describe("ruta de un pasaje (marcas propias 03)", () => {
+	it("el pasaje trae el documento de su cuaderno y la página sale de su localizador", () => {
+		const fuente: Cuaderno = { ...CUADERNO, id: "f1", kind: "fuente", title: "Caminos", documentId: "d1", blocks: [nota("p1", null, "", { quote: "cita", locator: "p. 12" })] };
+		const [pasaje] = pasajesDe([fuente, { ...CUADERNO, blocks: [nota("x", null, "", { quote: "no cuenta" })] }]);
+		assert.deepEqual(pasaje, { notebookId: "f1", blockId: "p1", cita: "cita", localizador: "p. 12", fuente: "Caminos", documentId: "d1" });
+		assert.equal(rutaDePasaje(pasaje!), "/biblioteca/d1?pagina=12");
+		assert.deepEqual(["p. 4", "P. 4", "pp. 4-5", "cap. 2", "", "p. 0"].map(paginaDeLocalizador), [4, 4, 4, null, null, null]);
 	});
 });

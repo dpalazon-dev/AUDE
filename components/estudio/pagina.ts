@@ -7,7 +7,7 @@
  * `deducirNota` y `componerNota` copian `deduceNote` y `composeNote` de Estudio (`src/estudio/notebooks/types.ts`),
  * que el núcleo no importa; una prueba compara las dos con los 18 símbolos.
  */
-import { ETIQUETA_SIMBOLO, SIMBOLOS, nuevoBloque, type BloqueCuaderno, type Simbolo } from "./cuadernos";
+import { ETIQUETA_SIMBOLO, SIMBOLOS, nuevoBloque, type BloqueCuaderno, type EstadoNota, type Simbolo } from "./cuadernos";
 
 export type Nota = Extract<BloqueCuaderno, { kind: "nota" }>;
 
@@ -34,6 +34,34 @@ export const conTexto = (b: Nota, crudo: string): Nota =>
 	b.symbol && SIMBOLOS_DE_MENU.includes(b.symbol) && crudo.startsWith(`${b.symbol} `)
 		? { ...b, text: crudo.slice(b.symbol.length + 1) }
 		: { ...b, ...deducirNota(crudo) };
+
+/** Los símbolos que abren una duda o una cautela: solo sus notas tienen estado (copia de `OPEN_SYMBOLS`, ver `noteState` del plugin). */
+const SIMBOLOS_CON_ESTADO: readonly Simbolo[] = ["?", "⚠"];
+
+/** El estado que enseña una nota: ninguno si su símbolo no es `?` ni `⚠`; sin `estado` guardado, abierta. */
+export function estadoDeNota(b: Nota): EstadoNota | null {
+	if (!b.symbol || !SIMBOLOS_CON_ESTADO.includes(b.symbol)) return null;
+	return b.estado ?? "abierta";
+}
+
+/**
+ * Lo que solo el servidor escribe de una nota: su estado, su resolución y su enlace. David nunca los edita desde la página (se
+ * cambian con «Resolver», «Reabrir» y «Contrasta con…», que son operaciones del servidor), así que el servidor manda sobre ellos:
+ * ningún guardado con bloques viejos puede quitarlos ni devolverlos a un valor anterior.
+ */
+export function conEstadoDelServidor(blocks: BloqueCuaderno[], servidor: readonly BloqueCuaderno[]): BloqueCuaderno[] {
+	const delServidor = new Map(servidor.flatMap(b => (b.kind === "nota" ? [[b.id, b] as const] : [])));
+	return blocks.map(b => {
+		const s = b.kind === "nota" ? delServidor.get(b.id) : undefined;
+		if (!s || b.kind !== "nota" || (b.estado === s.estado && b.resolucion === s.resolucion && JSON.stringify(b.contrasta) === JSON.stringify(s.contrasta))) return b;
+		const { estado: _e, resolucion: _r, contrasta: _c, ...resto } = b;
+		return { ...resto, ...(s.estado ? { estado: s.estado } : {}), ...(s.resolucion !== undefined ? { resolucion: s.resolucion } : {}), ...(s.contrasta ? { contrasta: s.contrasta } : {}) };
+	});
+}
+
+/** Los bloques sin estado, resolución ni enlace: lo que David escribe, para saber si el servidor cambió algo más que eso. */
+export const sinEstadoDeNotas = (blocks: readonly BloqueCuaderno[]): BloqueCuaderno[] =>
+	blocks.map(b => { if (b.kind !== "nota") return b; const { estado: _e, resolucion: _r, contrasta: _c, ...resto } = b; return resto; });
 
 /** Qué dice un símbolo al pasar el ratón. */
 export const significado = (s: Simbolo): string => ETIQUETA_SIMBOLO[s];

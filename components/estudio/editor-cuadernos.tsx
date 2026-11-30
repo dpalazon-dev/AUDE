@@ -33,8 +33,9 @@ import { llamarEstudio } from "./llamar";
 import { camposDe, useRecorridoCampos } from "./recorrido-campos";
 import { rutaPracticar } from "./intento";
 import { rutaLector, type DetalleDocumento, type DocumentoEstudio } from "./documentos";
-import { RUTA_CUADERNOS, crearCuaderno, descargar, nuevoBloque, practicable, recuento, rutaCuaderno, type AnclaComentario, type BloqueCuaderno, type Cuaderno, type EstadoProactivo, type InsertarAlAbrir, type LecturaProactiva, type ModoCuaderno, type Simbolo, type Tinta, type TipoComentario } from "./cuadernos";
+import { RUTA_CUADERNOS, crearCuaderno, pasajesDe, descargar, nuevoBloque, practicable, recuento, rutaCuaderno, type AnclaComentario, type BloqueCuaderno, type Cuaderno, type EnlaceNota, type EstadoProactivo, type InsertarAlAbrir, type LecturaProactiva, type ModoCuaderno, type Pasaje, type Simbolo, type Tinta, type TipoComentario } from "./cuadernos";
 import { ModoProactivo, TopeDiario } from "./modo-proactivo";
+import { EstadoNota, type AccionesEstadoNota } from "./estado-nota";
 import { AvisoEscuchar, OpcionEscuchar } from "./escuchar-cuaderno";
 import { useEscuchar, type VozVista } from "./escuchar";
 import { PropositoCuaderno, TintaCuaderno, type CambioProposito } from "./proposito-cuaderno";
@@ -47,8 +48,8 @@ import type { AccionesPropuestas } from "./ofertas-margen";
 import { BarraSeleccion, COLUMNAS_PAGINA, COLUMNA_TEXTO, Margen, claseMarca, type AccionesDibujos, type AccionesHilo, type ItemMargen, type PeticionMargen } from "./margen-cuaderno";
 import { DibujoDelTutorEnElMargen } from "./dibujos-margen";
 import {
-	SIMBOLOS_DE_MENU, anadirAlFinal, bloquesParaGuardar, bloqueVacio, conTexto, deducirNota, dividirEn, focoAlFinal, focoAlInicio, insertarEspecial, moverBloque, partirTexto, quitarBloque, retrocederNota, significado,
-	textoDeNota, tintaDe, vecinoDeCampo, type Cambio, type Foco, type Insertable, type Nota,
+	SIMBOLOS_DE_MENU, anadirAlFinal, bloquesParaGuardar, bloqueVacio, conEstadoDelServidor, conTexto, deducirNota, dividirEn, focoAlFinal, focoAlInicio, insertarEspecial, moverBloque, partirTexto, quitarBloque, retrocederNota, significado,
+	sinEstadoDeNotas, textoDeNota, tintaDe, vecinoDeCampo, type Cambio, type Foco, type Insertable, type Nota,
 } from "./pagina";
 import { EditorMarkdown } from "./editor-markdown";
 import type { ComandoBarra } from "./editor-markdown-nucleo";
@@ -159,6 +160,10 @@ export interface AccionesEditor {
 	reintentarHilo?(comentarioId: string): void;
 	/** Marca el comentario como atendido; false si no se pudo y el hilo debe seguir abierto. */
 	atender?(comentarioId: string): Promise<boolean>;
+	/** El estado de las notas `?` y `⚠` (ticket 03 de marcas propias). Sin las tres, el estado se ve pero no se puede cambiar. `true`: se hizo. */
+	resolverNota?(bloqueId: string, resolucion: string): Promise<boolean>;
+	reabrirNota?(bloqueId: string): Promise<boolean>;
+	enlazarNota?(bloqueId: string, destino: EnlaceNota | null): Promise<boolean>;
 	/** El modo del tutor en este cuaderno (ticket 12e). Sin esta acción la cabecera no muestra el interruptor. */
 	cambiarModo?(modo: ModoCuaderno): void;
 	/** El tope diario de lecturas del tutor por su cuenta. */
@@ -260,7 +265,7 @@ export function PropiedadesCuaderno({ cuaderno: c, unidades, documentos, ocupado
 	);
 }
 
-export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guardado, ocupado, enfocarTitulo = false, insertar, truncado, peticiones = [], hilos = SIN_HILOS, proactivo, personajes, voz, acciones }: {
+export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guardado, ocupado, enfocarTitulo = false, insertar, truncado, peticiones = [], hilos = SIN_HILOS, proactivo, personajes, voz, pasajes = null, acciones }: {
 	cuaderno: Cuaderno;
 	/** Las unidades activas del espacio; la vinculada se añade aunque no lo esté. */
 	unidades: Vinculable[];
@@ -284,6 +289,8 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	personajes?: ListaPersonajes | null;
 	/** Escuchar al tutor (ticket 12j): el interruptor de la cabecera y el botón de cada comentario; sin esto no se pintan. */
 	voz?: VozVista;
+	/** Los pasajes de las notas de fuente del espacio, para «Contrasta con…»; null mientras cargan. */
+	pasajes?: readonly Pasaje[] | null;
 	acciones: AccionesEditor;
 }) {
 	const lista = useRef<HTMLOListElement>(null);
@@ -472,6 +479,8 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	const dibujosDe = (bloqueId: string) => puestos.flatMap(p => (p.sitio?.blockId === bloqueId && p.item.comentario?.dibujos
 		? p.item.comentario.dibujos.map(d => ({ d, comentario: p.item.comentario!, item: p.item }))
 		: []));
+	const accionesNota: AccionesEstadoNota | undefined = acciones.resolverNota && acciones.reabrirNota && acciones.enlazarNota
+		? { resolver: acciones.resolverNota, reabrir: acciones.reabrirNota, enlazar: acciones.enlazarNota, abrir: acciones.navegar } : undefined;
 	const quitarDelMargen = (item: ItemMargen) => (item.peticion ? acciones.cerrarPeticion?.(item.id) : acciones.descartar?.(item.id));
 
 	return (
@@ -554,6 +563,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 							tecla={(campo, ed, e) => teclaCaja(b.id, campo, ed, e)}
 							comandos={b.kind === "nota" ? comandosDeInsertables((kind) => insertarBloque(b.id, kind)) : undefined}
 						/>
+						{b.kind === "nota" && i < c.blocks.length && <EstadoNota key={`estado-${b.id}`} cuadernoId={c.id} nota={b} pasajes={pasajes} acciones={accionesNota} />}
 						{dibujosDe(b.id).map(({ d, comentario, item }) => (
 							<DibujoDelTutorEnElMargen key={d.id} cuadernoId={c.id} comentarioId={comentario.id} dibujoId={d.id} firma={item.firma ?? firmaDe(comentario)} tinta={item.tinta} clave={accionesDibujos.clave} enPagina />
 						))}
@@ -770,6 +780,8 @@ async function leerVinculables(cuadernos: Cuaderno[]): Promise<{ unidades: Vincu
 
 /** Lo que el servidor guarda de la página: todo menos los comentarios y la revisión. */
 const huellaDePagina = (c: Cuaderno) => JSON.stringify([c.title, c.unitId, c.documentId, c.blocks]);
+/** Lo mismo sin el estado, la resolución y el enlace de las notas: lo que David escribe. */
+const huellaDeLoEscrito = (c: Cuaderno) => huellaDePagina({ ...c, blocks: sinEstadoDeNotas(c.blocks) });
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -859,8 +871,10 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 	const pendiente = useRef(false);
 	const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const cola = useRef<Promise<void>>(Promise.resolve());
-	/** Lo que el servidor tiene de la página (sin los comentarios), para saber si un conflicto fue solo del margen. */
-	const huella = useRef("");
+	/** Lo que el servidor tiene de la página, tal como lo vimos por última vez: para saber si un conflicto fue solo del margen o del
+	 * estado de las notas, y de dónde sale el estado, la resolución y el enlace de cada nota (los escribe el servidor, no David). */
+	const base = useRef<Cuaderno | null>(null);
+	const [pasajes, setPasajes] = useState<Pasaje[] | null>(null);
 	/** Lo que el tutor ya vio de cada párrafo, cuándo se tocó la página por última vez y cuándo acabó la última lectura. */
 	const leidos = useRef<Record<string, string>>({});
 	const ultimaEdicion = useRef<number | null>(null);
@@ -878,7 +892,8 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 			if (!c) { setFalta("Este cuaderno no está en el espacio activo o se movió a la papelera."); return; }
 			actual.current = c;
 			revision.current = c.revision;
-			huella.current = huellaDePagina(c);
+			base.current = c;
+			setPasajes(pasajesDe(lista));
 			// Lo que ya estaba al abrir cuenta como visto: el tutor solo lee lo que David escriba o cambie desde ahora.
 			leidos.current = estadoInicialLectura(parrafosParaLeer(c.blocks));
 			setCuaderno(c);
@@ -896,35 +911,50 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 		setCuaderno(c => (c ? { ...c, ...servidor } : c));
 	}, []);
 
-	/** Comentar desde otra operación sube la revisión mientras un guardado va en camino: si lo único que cambió en el
-	 * servidor es el margen, se adopta su revisión y el guardado se repite. */
+	/** El servidor es quien escribe el estado, la resolución y el enlace de una nota: se ponen en la página que David tiene delante, sin
+	 * tocar su texto, y quedan en `base`. Así ningún guardado con bloques viejos los quita (el guardado envía lo que hay en `actual`). */
+	const adoptarEstadoDeNotas = useCallback((servidor: Cuaderno) => {
+		base.current = servidor;
+		if (actual.current) actual.current = { ...actual.current, blocks: conEstadoDelServidor(actual.current.blocks, servidor.blocks) };
+		setCuaderno(c => (c ? { ...c, blocks: conEstadoDelServidor(c.blocks, servidor.blocks) } : c));
+		adoptar(servidor);
+	}, [adoptar]);
+
+	/** Comentar, o resolver una nota, desde otra operación sube la revisión mientras un guardado va en camino: si lo único que cambió en
+	 * el servidor es el margen o el estado de las notas, se adopta su revisión y el guardado se repite sobre lo que David tiene escrito,
+	 * con el estado del servidor. Si cambió otra cosa de la página, no se repite y el conflicto se enseña. */
 	const alinear = useCallback(async (): Promise<boolean> => {
 		const lista = await llamarEstudio<Cuaderno[]>("cuadernos");
 		const servidor = lista.find(x => x.id === id);
-		if (!servidor || huellaDePagina(servidor) !== huella.current) return false;
-		adoptar(servidor);
+		if (!servidor || !base.current || huellaDeLoEscrito(servidor) !== huellaDeLoEscrito(base.current)) return false;
+		adoptarEstadoDeNotas(servidor);
 		return true;
-	}, [id, adoptar]);
+	}, [id, adoptarEstadoDeNotas]);
+
+	/** Repite un trabajo de escritura mientras el único motivo del conflicto sea ese: un comentario o el estado de una nota que acaba justo antes. */
+	const reintentando = useCallback(async <T,>(trabajo: () => Promise<T>): Promise<T> => {
+		for (let intento = 0; ; intento++) {
+			try { return await trabajo(); } catch (e) {
+				if (intento >= 3 || !/cambió mientras tanto/.test(mensaje(e)) || !(await alinear())) throw e;
+			}
+		}
+	}, [alinear]);
 
 	const guardar = useCallback((): Promise<void> => {
 		if (temporizador.current) { clearTimeout(temporizador.current); temporizador.current = null; }
 		cola.current = cola.current.catch(() => {}).then(async () => {
-			const c = actual.current;
-			if (!c || !pendiente.current) return;
+			if (!actual.current || !pendiente.current) return;
 			pendiente.current = false;
 			setGuardado({ tipo: "guardando" });
 			try {
-				const enviar = () => llamarEstudio<Cuaderno>("guardar-cuaderno", {
-					id: c.id, expectedRevision: revision.current, title: c.title, kind: c.kind, unitId: c.unitId, documentId: c.documentId, blocks: bloquesParaGuardar(c.blocks),
+				// Lo que se envía se lee en cada intento: tras un conflicto, la página lleva ya el estado que escribió el servidor.
+				const out = await reintentando(() => {
+					const c = actual.current!;
+					return llamarEstudio<Cuaderno>("guardar-cuaderno", {
+						id: c.id, expectedRevision: revision.current, title: c.title, kind: c.kind, unitId: c.unitId, documentId: c.documentId, blocks: bloquesParaGuardar(c.blocks),
+					});
 				});
-				// Un comentario que acaba justo antes sube la revisión: se adopta y se repite, y si llegan varios seguidos, otra vez.
-				let out: Cuaderno | null = null;
-				for (let intento = 0; !out; intento++) {
-					try { out = await enviar(); } catch (e) {
-						if (intento >= 3 || !/cambió mientras tanto/.test(mensaje(e)) || !(await alinear())) throw e;
-					}
-				}
-				huella.current = huellaDePagina(out);
+				base.current = out;
 				adoptar(out);
 				setGuardado(pendiente.current ? { tipo: "sin-guardar" } : { tipo: "guardado" });
 			} catch (e) {
@@ -934,12 +964,14 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 			}
 		});
 		return cola.current;
-	}, [alinear, adoptar]);
+	}, [reintentando, adoptar]);
 
 	// Salir del editor (la barra, ⌘K, un enlace) guarda lo pendiente.
 	useEffect(() => () => { if (pendiente.current) void guardar().catch(() => {}); }, [guardar]);
 
-	const cambiar = (c: Cuaderno) => {
+	const cambiar = (nuevo: Cuaderno) => {
+		// Entre que llega el estado de una nota y el repintado, el editor puede mandar su copia anterior: el servidor manda sobre el estado.
+		const c = base.current ? { ...nuevo, blocks: conEstadoDelServidor(nuevo.blocks, base.current.blocks) } : nuevo;
 		actual.current = c;
 		pendiente.current = true;
 		ultimaEdicion.current = Date.now();
@@ -1017,7 +1049,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 		};
 		if (actual.current) actual.current = { ...actual.current, blocks: insertar(actual.current.blocks) };
 		setCuaderno(c => (c ? { ...c, blocks: insertar(c.blocks) } : c));
-		huella.current = huellaDePagina(out);
+		base.current = out;
 		adoptar(out);
 	};
 	const deEstaPagina = (ofertaId: string) => ofertaId.startsWith(`${id}:`);
@@ -1046,6 +1078,21 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 		window.addEventListener(EVENTO_DECISION, despues);
 		return () => { window.removeEventListener(EVENTO_ANTES_DE_DECIDIR, antes); window.removeEventListener(EVENTO_DECISION, despues); };
 	}, [id]);
+
+	/** «Resolver», «Reabrir» y «Contrasta con…» (ticket 03 de marcas propias). Lo escrito se guarda antes, para que la nota exista en el
+	 * servidor con su símbolo, y la operación va en la misma cola que los guardados, con la revisión que haya cuando le toque. Lo que
+	 * devuelve el servidor se pone en la página sin tocar el texto; si falla, el indicador de guardado lo dice. */
+	const operarNota = async (operacion: string, bloqueId: string, resto: Record<string, unknown> = {}): Promise<boolean> => {
+		try {
+			await guardar();
+			const out = await enCola(() => reintentando(() => llamarEstudio<Cuaderno>(operacion, { notebookId: id, blockId: bloqueId, expectedRevision: revision.current, ...resto })));
+			adoptarEstadoDeNotas(out);
+			return true;
+		} catch (e) {
+			setGuardado({ tipo: "error", motivo: mensaje(e) });
+			return false;
+		}
+	};
 
 	/* Hilos (ticket 12c). Escribir y contestar son dos llamadas: lo de David queda guardado aunque el tutor falle, y
 	 * «Reintentar» solo repite la respuesta. La respuesta llega al cuaderno tal y como esté entonces: editar la página
@@ -1221,7 +1268,11 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado }: { id: 
 				proactivo={{ estado: estadoProactivo, leyendo, error: errorModo }}
 				personajes={personajes}
 				voz={voz}
+				pasajes={pasajes}
 				acciones={{
+					resolverNota: (bloqueId, resolucion) => operarNota("resolver-nota", bloqueId, { resolucion }),
+					reabrirNota: (bloqueId) => operarNota("reabrir-nota", bloqueId),
+					enlazarNota: (bloqueId, destino) => operarNota("enlazar-nota", bloqueId, { contrasta: destino }),
 					cambiar, comentar, descartar, atender, cambiarModo, fijarTope, fijarProposito, elegirPersona, guardarPersonaje, borrarPersonaje,
 						abrirHilo: (comentarioId) => setHilos(h => ({ ...sinRespuestaNueva(h, comentarioId), abierto: comentarioId })),
 						cerrarHilo: (comentarioId) => setHilos(h => (h.abierto === comentarioId ? { ...h, abierto: null } : h)),
