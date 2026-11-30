@@ -86,6 +86,7 @@ import { practiceProblemForCall } from "@/src/core";
 import { ThinkingCard, ProblemCard, type PracticeThinkingData } from "@/components/practice-cards";
 import { GraphContextCard, type GraphContextData } from "@/components/graph-context-card";
 import { StudyContextCard } from "@/components/estudio/contexto-card";
+import { NotaDeLaConversacion } from "@/components/estudio/nota-de-la-conversacion";
 import type { StudyContextDetails } from "@/src/core";
 import { TopBar } from "@/components/top-bar";
 import type { JobRecord, QuestionAnswerData, TurnUsage, SessionPricing } from "@/src/core";
@@ -1713,8 +1714,15 @@ ${m.texto}` : m.texto);
 										switch (part.type) {
 											case "data-graph-context":
 												return <GraphContextCard key={pi} data={part.data as GraphContextData} />;
-											case "data-study-context":
-												return <StudyContextCard key={pi} data={part.data as StudyContextDetails} />;
+											case "data-study-context": {
+												const contexto = part.data as StudyContextDetails;
+												return (
+													<Fragment key={pi}>
+														<StudyContextCard data={contexto} />
+														{contexto.nota && <NotaDeLaConversacion nota={contexto.nota} />}
+													</Fragment>
+												);
+											}
 											case "data-compaction":
 												return <CompactionMomentDivider key={pi} data={part.data as CompactionDividerData} />;
 											case "data-compaction-cut":

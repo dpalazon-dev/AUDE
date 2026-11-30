@@ -42,6 +42,34 @@ export function rutaDePasaje(p: Pasaje): string {
 	return p.documentId && pagina ? rutaLector(p.documentId, { pagina }) : rutaCuaderno(p.notebookId);
 }
 
+/**
+ * La línea donde David escribe cómo se resolvió una nota: la misma en el cuaderno y en la conversación que nació de la nota. Nace
+ * vacía (nadie le sugiere la resolución); «Guardar» y Intro entregan la línea recortada a `guardar`, que decide si se cierra.
+ */
+export function LineaDeResolucion({ ocupado, guardar, cancelar }: {
+	ocupado: boolean;
+	guardar(linea: string): void | Promise<void>;
+	cancelar(): void;
+}) {
+	const [texto, setTexto] = useState("");
+	const entregar = () => { const linea = texto.trim(); if (linea && !ocupado) void guardar(linea); };
+	return (
+		<div data-resolver-linea className="flex flex-wrap items-center gap-2">
+			<input
+				type="text" name="resolucion" aria-label="Cómo se resolvió" placeholder="Cómo se resolvió" maxLength={MAX_RESOLUCION} autoFocus value={texto} disabled={ocupado} className={campo}
+				onChange={(e) => setTexto(e.target.value)}
+				onKeyDown={(e) => {
+					if (e.nativeEvent.isComposing) return;
+					if (e.key === "Enter") { e.preventDefault(); entregar(); }
+					if (e.key === "Escape") { e.preventDefault(); cancelar(); }
+				}}
+			/>
+			<Button size="xs" data-guardar-resolucion disabled={ocupado || !texto.trim()} onClick={entregar}>Guardar</Button>
+			<Button size="xs" variant="ghost" disabled={ocupado} onClick={cancelar}>Cancelar</Button>
+		</div>
+	);
+}
+
 export function EstadoNota({ cuadernoId, nota, pasajes, acciones }: {
 	cuadernoId: string;
 	nota: Nota;
@@ -52,7 +80,6 @@ export function EstadoNota({ cuadernoId, nota, pasajes, acciones }: {
 }) {
 	const [escribiendo, setEscribiendo] = useState(false);
 	const [eligiendo, setEligiendo] = useState(false);
-	const [texto, setTexto] = useState("");
 	const [busqueda, setBusqueda] = useState("");
 	const [ocupado, setOcupado] = useState(false);
 	const estado = estadoDeNota(nota);
@@ -65,10 +92,9 @@ export function EstadoNota({ cuadernoId, nota, pasajes, acciones }: {
 		try { return await trabajo(); } finally { setOcupado(false); }
 	};
 
-	const guardarResolucion = async () => {
-		const linea = texto.trim();
-		if (!acciones || !linea || ocupado) return;
-		if (await hacer(() => acciones.resolver(nota.id, linea))) { setEscribiendo(false); setTexto(""); }
+	const guardarResolucion = async (linea: string) => {
+		if (!acciones || ocupado) return;
+		if (await hacer(() => acciones.resolver(nota.id, linea))) setEscribiendo(false);
 	};
 	const cerrarSelector = () => { setEligiendo(false); setBusqueda(""); };
 	const elegir = async (p: Pasaje) => {
@@ -151,19 +177,7 @@ export function EstadoNota({ cuadernoId, nota, pasajes, acciones }: {
 			)}
 
 			{escribiendo && acciones && (
-				<div data-resolver-linea className="flex flex-wrap items-center gap-2">
-					<input
-						type="text" name="resolucion" aria-label="Cómo se resolvió" placeholder="Cómo se resolvió" maxLength={MAX_RESOLUCION} autoFocus value={texto} disabled={ocupado} className={campo}
-						onChange={(e) => setTexto(e.target.value)}
-						onKeyDown={(e) => {
-							if (e.nativeEvent.isComposing) return;
-							if (e.key === "Enter") { e.preventDefault(); void guardarResolucion(); }
-							if (e.key === "Escape") { e.preventDefault(); setEscribiendo(false); setTexto(""); }
-						}}
-					/>
-					<Button size="xs" data-guardar-resolucion disabled={ocupado || !texto.trim()} onClick={() => void guardarResolucion()}>Guardar</Button>
-					<Button size="xs" variant="ghost" disabled={ocupado} onClick={() => { setEscribiendo(false); setTexto(""); }}>Cancelar</Button>
-				</div>
+				<LineaDeResolucion ocupado={ocupado} guardar={guardarResolucion} cancelar={() => setEscribiendo(false)} />
 			)}
 		</div>
 	);
