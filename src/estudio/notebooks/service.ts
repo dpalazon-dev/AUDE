@@ -2,14 +2,15 @@ import type { SearchDoc } from '../kb/search.ts';
 import { fields, id, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { StudyError } from '../study/types.ts';
-import { ankiExport, deduceNote, MAX_BLOCKS, MAX_TEXT, MAX_RESOLUTION, MAX_TITLE, NOTEBOOK_KINDS, notebookMarkdown, notebookSearchText, OPEN_SYMBOLS, parseBlock, type Block, type NoteLink, type Notebook, type NotebookKind } from './types.ts';
+import { ankiExport, deduceNote, MAX_BLOCKS, MAX_TEXT, MAX_RESOLUTION, MAX_TITLE, NOTEBOOK_KINDS, notebookMarkdown, notebookSearchText, OPEN_SYMBOLS, parseBlock, type Block, type NoteSymbol, type NoteLink, type Notebook, type NotebookKind } from './types.ts';
 
 export interface NotebookService {
   list(): Notebook[];
   create(input: unknown): Notebook;
   save(input: unknown): Notebook;
   trash(input: unknown): void;
-  /** Appends a passage from the reader to the source note of its document, creating that note if needed. */
+  /** Appends a passage from the reader to the source note of its document, creating that note if needed. With a `symbol`
+   * (`?`, `⚠`, `X` or `★`) the note is born with it; `?` and `⚠` are born open. */
   notePassage(input: unknown): Notebook;
   /** Marks a `?` or `⚠` note as resolved with one line of David's; the text of the note does not change. */
   resolveNote(input: unknown): Notebook;
@@ -30,6 +31,9 @@ export interface NotebookOptions {
   /** Space a new notebook belongs to: the active one. */
   area?: () => string | null;
 }
+
+/** The symbols the reader offers when noting a passage: a doubt, a caution, a detected error and something important. */
+const PASSAGE_SYMBOLS: readonly NoteSymbol[] = ['?', '⚠', 'X', '★'];
 
 const fileName = (title: string, ext: string) => `${title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 80) || 'cuaderno'}.${ext}`;
 
@@ -132,7 +136,11 @@ export function createNotebookService(store: StudyStore, { now, newId, area = ()
     },
 
     notePassage(input) {
-      const r = fields(input, ['documentId', 'page', 'quote', 'unitId'], 'input');
+      const r = fields(input, ['documentId', 'page', 'quote', 'unitId', 'symbol'], 'input');
+      if (r.symbol !== undefined && r.symbol !== null && !PASSAGE_SYMBOLS.includes(r.symbol as NoteSymbol)) {
+        throw new StudyError('INVALID_INPUT', `symbol must be one of ${PASSAGE_SYMBOLS.join(' ')}`);
+      }
+      const symbol = (r.symbol ?? null) as NoteSymbol | null;
       const { unitId, documentId } = links(r.unitId, r.documentId);
       const doc = documentId ? store.getDocument(documentId) : null;
       if (!doc || !documentId) throw new StudyError('NOT_FOUND', 'El documento no existe');
@@ -144,7 +152,10 @@ export function createNotebookService(store: StudyStore, { now, newId, area = ()
       const existing = store.listNotebooks().filter(n => n.kind === 'fuente' && n.documentId === documentId && n.unitId === unitId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
       const nb = existing ?? store.saveNotebook({ id: newId(), revision: 1, title: doc.title, kind: 'fuente', unitId, documentId, blocks: [], createdAt: at, updatedAt: at, areaId: (unitId ? store.getUnit(unitId)?.areaId : null) ?? doc.areaId ?? area() }, null);
       // The block starts with the quote and its page; what it means is for David to write.
-      const block = { id: newId(), kind: 'nota' as const, symbol: null, text: '', locator: `p. ${r.page as number}`, quote };
+      const block = {
+        id: newId(), kind: 'nota' as const, symbol, text: '', locator: `p. ${r.page as number}`, quote,
+        ...(symbol && OPEN_SYMBOLS.includes(symbol) ? { estado: 'abierta' as const } : {}),
+      };
       return store.saveNotebook({ ...nb, revision: nb.revision + 1, blocks: [...nb.blocks, block], updatedAt: at }, nb.revision);
     },
 

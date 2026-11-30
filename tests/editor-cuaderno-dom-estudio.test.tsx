@@ -1053,6 +1053,19 @@ describe("estado de las notas ? y ⚠ (marcas propias 03)", () => {
 		assert.ok(![...p.doc.querySelectorAll("[data-estado-nota]")].some(x => /[·:]/.test(x.textContent ?? "")), "sin «·» ni dos puntos de etiqueta");
 	});
 
+	it("en una nota con cita, la cita va antes que el estado de la nota", async () => {
+		const s = servidor({ ...CUADERNO, blocks: [nota("n1", "?", "duda de un pasaje", { quote: "una cita", locator: "p. 2" })] }, OPS_NOTA);
+		const p = await montar(s);
+		const li = p.doc.querySelector('li[data-block-id="n1"]')!;
+		// El orden del documento se lee recorriendo el bloque: `compareDocumentPosition` de linkedom solo compara profundidades.
+		const orden = [...li.querySelectorAll("*")];
+		const cita = orden.find(el => el.tagName === "BLOCKQUOTE" && /una cita/.test(el.textContent ?? ""));
+		const estado = orden.find(el => el.hasAttribute("data-estado-nota"));
+		assert.ok(cita && estado, "la nota tiene su cita y su estado");
+		assert.ok(orden.indexOf(cita) < orden.indexOf(estado), "la cita precede al estado en el documento");
+		assert.ok(!cita.contains(estado) && !estado.contains(cita), "y ninguno contiene al otro");
+	});
+
 	it("los controles de una nota abierta están en la página pero solo se ven con el ratón encima o el foco dentro, y siguen llegando por teclado", async () => {
 		const s = servidor({ ...CUADERNO, blocks: [nota("n1", "?", "duda de un pasaje", { quote: "una cita", locator: "p. 2" })] }, OPS_NOTA);
 		const p = await montar(s);

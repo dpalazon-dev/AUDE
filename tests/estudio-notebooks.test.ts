@@ -49,6 +49,33 @@ test('a passage from the reader goes to the source note of its document, with it
   assert.deepEqual(second.blocks.map(b => b.kind === 'nota' && [b.locator, b.quote, b.text]), [['p. 2', 'Los embeddings capturan similitud.', ''], ['p. 3', 'El producto escalar mide afinidad.', '']]);
 });
 
+test('a passage noted with a symbol is born with it, and open if the symbol is ? or ⚠', t => {
+  const { store, s } = service(t);
+  store.saveDocument(doc(), null);
+  for (const [symbol, estado] of [['?', 'abierta'], ['⚠', 'abierta'], ['X', undefined], ['★', undefined]] as const) {
+    const nb = s.notePassage({ documentId: 'd1', page: 2, quote: `Cita ${symbol}`, symbol });
+    const block = nb.blocks[nb.blocks.length - 1]!;
+    assert.ok(block.kind === 'nota');
+    assert.equal(block.symbol, symbol);
+    assert.equal(block.estado, estado);
+    assert.equal(block.text, '');
+    assert.equal(block.quote, `Cita ${symbol}`);
+  }
+  const plain = s.notePassage({ documentId: 'd1', page: 2, quote: 'Sin símbolo' });
+  const last = plain.blocks[plain.blocks.length - 1]!;
+  assert.ok(last.kind === 'nota' && last.symbol === null && !('estado' in last));
+  const nulo = s.notePassage({ documentId: 'd1', page: 2, quote: 'Símbolo nulo', symbol: null });
+  assert.equal((nulo.blocks[nulo.blocks.length - 1] as { symbol: unknown }).symbol, null);
+});
+
+test('a passage refuses a symbol the reader does not offer, and leaves the page as it was', t => {
+  const { store, s } = service(t);
+  store.saveDocument(doc(), null);
+  const before = s.notePassage({ documentId: 'd1', page: 1, quote: 'Una cita' });
+  for (const symbol of ['I', 'Q', '', 7]) assert.throws(() => s.notePassage({ documentId: 'd1', page: 1, quote: 'Otra', symbol }), /symbol must be one of/);
+  assert.equal(s.list()[0]!.revision, before.revision);
+});
+
 test('a trashed notebook leaves the app but stays on disk; a question needs a unit and both texts', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-nb-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
