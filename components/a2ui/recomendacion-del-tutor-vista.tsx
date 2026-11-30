@@ -277,6 +277,7 @@ function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, pro
 			frame={<div ref={marcoRef} data-testid="recomendacion-del-tutor" className="fixed flex items-start gap-3" style={{ ...posicionDelTutor(medida, bloque), fontSize: "clamp(0.875rem, 0.6rem + 0.7vw, 1.0625rem)" }} />}
 			backdropProps={{ className: "fixed inset-0", "data-testid": "penumbra-del-tutor" }}
 		>
+			{/* La penumbra es `fixed`: personaje y bocadillo son `relative` y van después, para pintarse por encima y no oscurecerse. */}
 			{/* El texto completo, una sola vez, para el lector de pantalla (descripción del diálogo). */}
 			<p id={idDescripcion} className="sr-only">El tutor: {visto} {recomendado}{propuesta.length > 0 && ` ${ENCABEZADO_DE_LA_PROPUESTA[propuestaDe]}: ${propuesta.join(". ")}.`}</p>
 			<svg aria-hidden="true" data-penumbra className="pointer-events-none fixed inset-0 size-full motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-500">
@@ -294,7 +295,7 @@ function Spotlight({ ancla, elementos: elementosDelPlan, visto, recomendado, pro
 			<div
 				ref={bocadilloRef} role="group" aria-label="El tutor" tabIndex={-1}
 				onKeyDown={alTeclear} onClick={saltar} style={altoMaximo === undefined ? undefined : { maxHeight: altoMaximo }}
-				className="flex min-w-0 max-w-[min(28rem,55vw)] flex-col items-start gap-1.5 outline-none"
+				className="relative flex min-w-0 max-w-[min(28rem,55vw)] flex-col items-start gap-1.5 outline-none"
 			>
 				<div ref={mensajesRef} data-mensajes className="flex min-h-0 w-full flex-col items-start gap-1.5 overflow-y-auto [scrollbar-width:thin]">
 				{paso < 2 && (

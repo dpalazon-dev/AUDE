@@ -236,6 +236,18 @@ describe("la evidencia y la penumbra", () => {
 		assert.equal(document.querySelector("[data-hueco]"), null);
 	});
 
+	it("el personaje y el bocadillo van después de la penumbra y posicionados, para pintarse por encima y no oscurecerse", async () => {
+		await montar();
+		const penumbra = document.querySelector("[data-penumbra]")!;
+		assert.match(penumbra.getAttribute("class")!, /\bfixed\b/);
+		const hermanos = Array.from(penumbra.parentElement!.children);
+		const posicion = (e: Element) => hermanos.indexOf(e);
+		for (const e of [document.querySelector("img, video")!, bocadillo()]) {
+			assert.match(e.getAttribute("class")!, /\brelative\b/, "posicionado");
+			assert.ok(posicion(e) > posicion(penumbra), "después de la penumbra en el orden de apilado");
+		}
+	});
+
 	it("tamaños relativos a la ventana y nunca por debajo de 12 px", async () => {
 		await montar();
 		const marco = document.querySelector<HTMLElement>("[data-testid=recomendacion-del-tutor]")!;

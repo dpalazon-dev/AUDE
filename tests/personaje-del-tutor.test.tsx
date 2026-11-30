@@ -111,6 +111,23 @@ describe("el personaje del tutor", () => {
 		assert.ok(imagen() !== null, "imagen fija");
 	});
 
+	it("con movimiento reducido ya al montar, aunque se pida animar, solo la imagen fija", async () => {
+		reducido = true;
+		await montar(nueva());
+		assert.ok(video() === null, "no debería haber clip");
+		assert.equal(imagen()!.getAttribute("src"), ASSETS_DEL_TUTOR.cuerpo);
+	});
+
+	it("al retirarse el clip libera el vídeo: pausa, sin fuente y recarga vacía", async () => {
+		const { desmontar } = await montar(nueva());
+		const clip = video()! as unknown as { pause: () => void; load: () => void; getAttribute: (n: string) => string | null };
+		const llamadas: string[] = [];
+		clip.pause = () => { llamadas.push("pause"); };
+		clip.load = () => { llamadas.push(`load sin src=${clip.getAttribute("src") === null}`); };
+		await desmontar();
+		assert.deepEqual(llamadas, ["pause", "load sin src=true"]);
+	});
+
 	it("si el vídeo falla, cae a la imagen fija", async () => {
 		await montar(nueva());
 		await disparar(video()!, "error");
