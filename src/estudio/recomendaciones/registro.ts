@@ -4,7 +4,7 @@ import { StudyError } from '../study/types.ts';
 /** El registro de dominio de una Recomendación del tutor: la verdad de la que se proyecta lo que se ve. Se guarda uno
  * por recomendación, también tras cerrarse, porque el tutor recuerda qué hizo con ellas. Los demás tipos del catálogo
  * (los futuros) añaden su tipo y, si hace falta, su tipo de ancla. */
-export const TIPOS_RECOMENDACION = ['planificar-tarea', 'cambiar-enfoque', 'preparar-hito'] as const;
+export const TIPOS_RECOMENDACION = ['planificar-tarea', 'cambiar-enfoque', 'preparar-hito', 'tema-abandonado'] as const;
 export type TipoRecomendacion = typeof TIPOS_RECOMENDACION[number];
 
 export const ESTADOS_RECOMENDACION = ['vigente', 'aceptada', 'descartada', 'caducada'] as const;
@@ -14,7 +14,7 @@ export type EstadoRecomendacion = typeof ESTADOS_RECOMENDACION[number];
 export const CAUSAS_DE_CADUCIDAD = ['disparador', 'tiempo', 'espacio', 'ajuste'] as const;
 export type CausaDeCaducidad = typeof CAUSAS_DE_CADUCIDAD[number];
 
-/** El objeto al que se ancla: el plan («Planificar una tarea» y «Preparar un hito») o la unidad («Cambiar de enfoque»). Ningún tipo usa un ancla global. */
+/** El objeto al que se ancla: el plan («Planificar una tarea» y «Preparar un hito») o la unidad («Cambiar de enfoque» y «Tema abandonado»). Ningún tipo usa un ancla global. */
 export const TIPOS_DE_ANCLA = ['plan', 'unidad'] as const;
 export interface AnclaRecomendacion { tipo: typeof TIPOS_DE_ANCLA[number]; id: string }
 
@@ -34,7 +34,7 @@ export const esDeLaRecomendacion = (sugerencia: SugerenciaMarcable, recomendacio
 export const sugerenciaDeUnaRecomendacion = (unidad: { id: string; sugerencia?: SugerenciaMarcable }, recomendaciones: RecomendacionTutor[]): boolean =>
   recomendaciones.some(r => r.estado === 'vigente' && r.tipo === 'cambiar-enfoque' && r.propuestaId === unidad.id && esDeLaRecomendacion(unidad.sugerencia, r.id));
 
-export const ANCLA_DEL_TIPO: Record<TipoRecomendacion, AnclaRecomendacion['tipo']> = { 'planificar-tarea': 'plan', 'cambiar-enfoque': 'unidad', 'preparar-hito': 'plan' };
+export const ANCLA_DEL_TIPO: Record<TipoRecomendacion, AnclaRecomendacion['tipo']> = { 'planificar-tarea': 'plan', 'cambiar-enfoque': 'unidad', 'preparar-hito': 'plan', 'tema-abandonado': 'unidad' };
 
 /** Cuántos pasos y cuánto puede medir cada uno: un bocadillo escaneable, lista numerada corta. */
 export const PASOS_MAXIMOS = 4;

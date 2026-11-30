@@ -158,9 +158,12 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
     const lineas = [r.motivo.visto, r.motivo.recomendado, ...pasos.map((p, i) => `${i + 1}. ${p}`)];
     if (sobre.tipo === 'unidad') {
       const u = deps.lecturas.unidad(sobre.unidad.id, null);
+      const abandonado = r.tipo === 'tema-abandonado';
       const intentos = u.intentos.slice(0, ATTEMPTS).map(i => `${i.fecha.slice(0, 10)} ${i.tarea}, ${INTENTO_ES[i.estado] ?? i.estado}${i.fidelidad === null ? '' : `, fidelidad ${i.fidelidad}/3`}`);
       const content = [
-        `[Study context] — the learner opened this conversation from a tutor recommendation to change approach on the unit «${u.titulo}», where the practice keeps getting stuck.`,
+        abandonado
+          ? `[Study context] — the learner opened this conversation from a tutor recommendation to pick the unit «${u.titulo}» up again: he started it, has not yet practised it successfully and has not touched it for a while, while working on other units.`
+          : `[Study context] — the learner opened this conversation from a tutor recommendation to change approach on the unit «${u.titulo}», where the practice keeps getting stuck.`,
         ...(u.capacidad ? [`What he wants to be able to do: ${u.capacidad}`] : []),
         ...(u.criterio ? [`How he will know he can: ${u.criterio}`] : []),
         ...visto,
@@ -169,11 +172,13 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
         ...(intentos.length ? ['Recent attempts, most recent first:', ...intentos.map(i => `- ${i}`)] : []),
         ...(u.fuentes.length ? ['Sources:', ...u.fuentes.map(f => `- «${f.titulo}»: ${f.capturas} note(s) captured`)] : ['No sources linked yet.']),
         '',
-        'He wants to talk about why this unit is stuck, not to be told what to study next. Ask him first what he thinks is going wrong; then explore ways to approach it differently outside the practice tasks (another source, worked examples, re-explaining it, or redefining the capability and criterion; any change to the definition is his to accept, so you may suggest one but do not apply it). The kind of practice task is up to the regulator, not you: do not choose it.',
+        abandonado
+          ? 'He wants to talk about picking this unit up again, not to be told what to study next. Ask him first why he left it; then help him see what he already worked on and how a short practice could get him back into it. Do not choose the practice task: that is up to the regulator.'
+          : 'He wants to talk about why this unit is stuck, not to be told what to study next. Ask him first what he thinks is going wrong; then explore ways to approach it differently outside the practice tasks (another source, worked examples, re-explaining it, or redefining the capability and criterion; any change to the definition is his to accept, so you may suggest one but do not apply it). The kind of practice task is up to the regulator, not you: do not choose it.',
       ].join('\n');
       return {
         content, areaId: sobre.unidad.areaId,
-        details: { tipo: 'recomendacion', titulo: `Cambiar de enfoque en «${u.titulo}»`, lineas, unidadId: u.id },
+        details: { tipo: 'recomendacion', titulo: abandonado ? `Retomar «${u.titulo}»` : `Cambiar de enfoque en «${u.titulo}»`, lineas, unidadId: u.id },
       };
     }
     if (sobre.tipo === 'hito') {

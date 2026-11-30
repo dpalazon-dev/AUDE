@@ -40,7 +40,7 @@ export const SILENCIO_CUADERNO_MS = 8000;
 const AGRUPAR_MS = 250;
 const DIA_MS = 86_400_000;
 
-export interface DepsRecomendaciones extends Omit<FuentesDeEstado, 'recomendaciones' | 'cambios' | 'now' | 'timeZone'> {
+export interface DepsRecomendaciones extends Omit<FuentesDeEstado, 'recomendaciones' | 'cambios' | 'hechos' | 'now' | 'timeZone'> {
   /** Redacta el cambio de plan de una recomendación con el modelo económico; nunca lanza. */
   propuestas: GeneradorDePropuestas;
   /** Guarda un cambio de plan del tutor. */
@@ -83,7 +83,7 @@ export interface Recomendaciones {
 
 export function createRecomendaciones(store: StudyStore, deps: DepsRecomendaciones): Recomendaciones {
   const { now } = deps;
-  const fuentes: FuentesDeEstado = { ...deps, recomendaciones: () => store.listRecomendaciones(), cambios: () => store.listProposals() };
+  const fuentes: FuentesDeEstado = { ...deps, recomendaciones: () => store.listRecomendaciones(), cambios: () => store.listProposals(), hechos: unitId => store.getHechos(unitId)?.hechos ?? [] };
   /** Lo que el modelo devolvió para (plan, hito, revisión del plan) hoy: no se paga dos veces lo mismo en el día, ni aunque la recomendación caduque
    * por espacio, ajuste o desaparición y la candidata vuelva. Y las claves que tienen la llamada en vuelo. */
   const generadas = new Map<string, { dia: string; generada: ResultadoDeGenerar }>();
@@ -225,7 +225,7 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
   /** Pide al modelo económico lo que la recomendación lleva (el cambio de plan, los pasos, el diagnóstico con la capacidad y el criterio) sin bloquear: al terminar, con ello o sin ello, se vuelve a evaluar. */
   function lanzarGeneracion(candidata: Candidata, clave: string, estado: ResumenDeEstado): void {
     const plan = candidata.ancla.tipo === 'plan' ? store.getPlan(candidata.ancla.id) : null;
-    const unidad = candidata.ancla.tipo === 'unidad' ? store.getUnit(candidata.ancla.id) : null;
+    const unidad = candidata.tipo === 'cambiar-enfoque' ? store.getUnit(candidata.ancla.id) : null;
     const intentos = estado.unidades.find(u => u.id === candidata.ancla.id)?.intentos ?? [];
     // Una tarea no lleva unidad propia: se toma la del tema con unidad que la precede más de cerca en el plan, si sigue activa.
     const indiceDeLaTarea = plan?.elementos.findIndex(e => e.id === candidata.elementoId) ?? -1;
