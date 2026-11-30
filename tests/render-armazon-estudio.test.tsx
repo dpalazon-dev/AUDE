@@ -12,6 +12,7 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SidebarProvider } from "../components/ui/sidebar.tsx";
 import { BarraLateralEstudio, MAXIMO_TEMAS_ARBOL, RUTA_PROGRESO, temasDelArbol, type DatosBarraLateral } from "../components/estudio/barra-lateral.tsx";
+import { RUTA_CONOCIMIENTO } from "../components/estudio/conocimiento-ruta.ts";
 import { contarNuevas } from "../components/estudio/recomendacion-vigente.ts";
 import { planesDesplegados, recordarPlanesDesplegados, recordarPlegadas, seccionesPlegadas } from "../components/estudio/secciones.ts";
 import { InicioEstudio } from "../components/estudio/inicio.tsx";
@@ -94,15 +95,15 @@ describe("BarraLateralEstudio", () => {
 		assert.match(barra({ atajoPaleta: "⌘K" }), /<kbd[^>]*>⌘K<\/kbd>/);
 	});
 
-	it("la navegación va en orden: Inicio, Planes con su árbol, Biblioteca, Cuadernos, Conversaciones, Progreso; después Favoritos y, abajo, Ajustes", () => {
+	it("la navegación va en orden: Inicio, Planes con su árbol, Biblioteca, Cuadernos, Conversaciones, Conocimiento, Progreso; después Favoritos y, abajo, Ajustes", () => {
 		const html = barra();
 		const orden = [
 			'data-testid="inicio"', 'data-testid="planes"', 'data-testid="arbol-planes"', 'data-testid="biblioteca"', 'data-testid="cuadernos"',
-			'data-testid="conversaciones-nav"', 'data-testid="progreso"', 'data-seccion="favoritos"', 'data-testid="settings-entry"',
+			'data-testid="conversaciones-nav"', 'data-testid="conocimiento"', 'data-testid="progreso"', 'data-seccion="favoritos"', 'data-testid="settings-entry"',
 		].map(m => html.indexOf(m));
 		assert.ok(orden.every(n => n > 0), "todas las entradas están");
 		assert.deepEqual(orden, [...orden].sort((a, b) => a - b), "orden de la barra");
-		for (const [testid, icono] of [["inicio", "house"], ["planes", "layers"], ["biblioteca", "library-big"], ["cuadernos", "calendar"], ["conversaciones-nav", "message-circle"], ["progreso", "chart-line"], ["settings-entry", "settings"]]) {
+		for (const [testid, icono] of [["inicio", "house"], ["planes", "layers"], ["biblioteca", "library-big"], ["cuadernos", "calendar"], ["conversaciones-nav", "message-circle"], ["conocimiento", "network"], ["progreso", "chart-line"], ["settings-entry", "settings"]]) {
 			assert.match(html, new RegExp(`data-testid="${testid}"[^>]*>(?:(?!</button>)[\\s\\S])*?lucide-${icono}`), testid);
 		}
 		assert.doesNotMatch(html, /data-seccion="plan"|data-seccion="conversaciones"|data-seccion="materiales"|>Materiales</);
@@ -113,7 +114,7 @@ describe("BarraLateralEstudio", () => {
 
 	it("las filas de navegación son las de la referencia (32 px, texto de 14 px, iconos de 16 px) y el activo, un fondo gris redondeado", () => {
 		const html = barra();
-		for (const testid of ["inicio", "planes", "biblioteca", "cuadernos", "conversaciones-nav", "progreso", "settings-entry"]) {
+		for (const testid of ["inicio", "planes", "biblioteca", "cuadernos", "conversaciones-nav", "conocimiento", "progreso", "settings-entry"]) {
 			const b = boton(html, testid);
 			assert.match(b, /\bh-8\b/, testid);
 			assert.match(b, /\btext-base\b/, testid);
@@ -169,6 +170,9 @@ describe("BarraLateralEstudio", () => {
 		assert.equal(activo(barra({ ruta: "/planes" }), "Inicio"), false);
 		for (const ruta of ["/conversaciones", "/chat/c2"]) assert.ok(activo(barra({ ruta }), "Conversaciones"), ruta);
 		assert.equal(activo(barra(), "Conversaciones"), false);
+		assert.equal(RUTA_CONOCIMIENTO, "/conocimiento");
+		assert.equal(activo(barra(), "Conocimiento"), false);
+		assert.ok(activo(barra({ ruta: "/conocimiento" }), "Conocimiento"));
 		assert.equal(RUTA_PROGRESO, "/progreso");
 		assert.equal(activo(barra(), "Progreso"), false);
 		assert.ok(activo(barra({ ruta: "/progreso" }), "Progreso"));
