@@ -68,6 +68,8 @@ Create a space for a subject, state what you want to be able to do, and let the 
 
 Importing PDFs (Docling) and validating the knowledge base use the KBOL tools through [uv](https://docs.astral.sh/uv/). The app expects KBOL in `%USERPROFILE%\KBOL`, or in the folder named by the `kbol` key of `rutas.json` or the `ESTUDIO_KBOL_DIR` environment variable. Each launch writes the KBOL folder, commit and versions to `main.log` (line starting with `kbol:`). Without them the rest of the app works, and these two actions explain what is missing.
 
+The knowledge base has a git `pre-commit` hook (`scripts/conocimiento/pre-commit`, copied by hand to `conocimiento/.git/hooks/pre-commit`) that runs KBOL on every commit touching `kb/`. It checks the whole staged tree, so a broken record blocks every later commit until it is fixed (or you skip the hook once with `git commit --no-verify`); see `docs/sistema-comun/divergencias.md`.
+
 ## Only one copy at a time
 
 The app writes `datos\harnessacademico.lock` while it is open and refuses to start a second copy on the same data. If the app was closed abruptly, the next launch replaces the stale lock. If you back up or sync the `datos` folder, leave that file out.
