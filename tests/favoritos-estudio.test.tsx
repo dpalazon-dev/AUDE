@@ -232,7 +232,7 @@ describe("la barra lateral montada", () => {
 		const acciones = {
 			elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, archivarEspacio: nada, recuperarEspacio: nada, traerSinEspacio: nada,
 			abrirAjustes: llamar("ajustes"), navegar: llamar("navegar"), abrirPaleta: llamar("paleta"), alternarSeccion: llamar("seccion"),
-			abrirPorDecidir: llamar("por-decidir"), alternarPlan: llamar("plan"), abrirRecomendacion: llamar("reabrir"),
+			abrirPorDecidir: llamar("por-decidir"), alternarPlan: llamar("plan"),
 		};
 		await act(async () => {
 			root!.render(
@@ -258,14 +258,6 @@ describe("la barra lateral montada", () => {
 		await p.pulsar('[data-testid="campana"]');
 		await p.pulsar('[data-testid="abrir-paleta"]');
 		assert.deepEqual(p.llamadas, ["por-decidir", "paleta"]);
-	});
-
-	it("la línea de la recomendación del tutor pide reabrir el spotlight", async () => {
-		const p = await pintar({ recomendacion: { titulo: "Resolver la hoja 1" } });
-		const linea = p.q('[data-testid="linea-del-tutor"]');
-		assert.equal(linea.getAttribute("aria-label"), "Recomendación del tutor: Resolver la hoja 1");
-		await p.pulsar('[data-testid="linea-del-tutor"]');
-		assert.deepEqual(p.llamadas, ["reabrir"]);
 	});
 
 	it("cada fila de la navegación lleva a su página", async () => {

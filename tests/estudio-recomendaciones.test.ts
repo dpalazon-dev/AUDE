@@ -201,32 +201,15 @@ test('descartar cierra la recomendación y calla ese tipo sobre ese plan hasta q
   assert.equal(f.registro().find(x => x.id === r.id)!.estado, 'descartada', 'lo descartado se recuerda');
 });
 
-test('una recomendación que ya no es vigente no admite descartarse, aplazarse ni abrirse', async t => {
+test('una recomendación que ya no es vigente no admite descartarse ni abrirse', async t => {
   const f = await fixture(t);
   await plan(f, 'Plan', ['tarea:Hoja 1']);
   const r = (await f.vigente())!;
   await f.call('descartar-recomendacion', { id: r.id });
-  for (const op of ['descartar-recomendacion', 'aplazar-recomendacion']) {
-    await assert.rejects(() => f.call(op, { id: r.id }), /ya no está vigente/);
-  }
+  await assert.rejects(() => f.call('descartar-recomendacion', { id: r.id }), /ya no está vigente/);
   await assert.rejects(() => f.hablarlo('chat-1', r.id), /ya no está vigente/);
   await assert.rejects(() => f.call('descartar-recomendacion', { id: 'no-existe' }), /no existe/);
   assert.equal(f.chats.size, 0);
-});
-
-test('«Más tarde» sigue vigente y anota la primera vez que se dejó para luego', async t => {
-  const f = await fixture(t);
-  await plan(f, 'Plan', ['tarea:Hoja 1']);
-  const r = (await f.vigente())!;
-  f.avanzar(HORA);
-  const aplazada = await f.call<Recomendacion>('aplazar-recomendacion', { id: r.id });
-  assert.equal(aplazada.estado, 'vigente');
-  assert.equal(aplazada.aplazadaEn, new Date(AHORA + HORA).toISOString());
-  f.avanzar(HORA);
-  assert.equal((await f.call<Recomendacion>('aplazar-recomendacion', { id: r.id })).aplazadaEn, aplazada.aplazadaEn);
-  const leida = (await f.vigente())!;
-  assert.equal(leida.id, r.id);
-  assert.equal(leida.aplazadaEn, aplazada.aplazadaEn);
 });
 
 test('caduca en silencio cuando su disparador deja de cumplirse, y la siguiente tarea toma su sitio', async t => {
@@ -599,17 +582,20 @@ test('la superficie de la recomendación es su proyección: vigente con sus func
   const vigente = await leer();
   assert.equal(vigente.surfaceId, `RecomendacionDelTutor:${r.id}`);
   const raiz = vigente.components[0]!;
-  assert.deepEqual([raiz.estado, raiz.ancla, raiz.elementos, raiz.titulo, raiz.visto, raiz.recomendado], ['vigente', p.id, [r.elementoId], 'Resolver la hoja 1', r.motivo.visto, r.motivo.recomendado]);
+  assert.deepEqual([raiz.estado, raiz.titulo, raiz.visto, raiz.recomendado], ['vigente', 'Resolver la hoja 1', r.motivo.visto, r.motivo.recomendado]);
+  assert.equal('ancla' in raiz, false);
+  assert.equal('elementos' in raiz, false);
+  assert.equal('masTarde' in raiz, false);
+  assert.equal('empezar' in raiz, false, '«Planificar una tarea» no se empieza: allí la principal es «Hablarlo»');
   assert.deepEqual(vigente.dataModel, { ocupado: false, error: '' });
   assert.deepEqual(llamadaDe(raiz.hablar), { '@call': 'hablarRecomendacion', args: { id: r.id, titulo: 'Resolver la hoja 1' } });
-  assert.deepEqual(llamadaDe(raiz.masTarde), { '@call': 'aplazarRecomendacion', args: { id: r.id } });
   assert.deepEqual(llamadaDe(raiz.descartar), { '@call': 'descartarRecomendacion', args: { id: r.id } });
 
   await f.call('descartar-recomendacion', { id: r.id });
   const cerrada = await leer();
   const resuelta = cerrada.components[0]!;
   assert.equal(resuelta.estado, 'descartada');
-  assert.deepEqual([resuelta.hablar, resuelta.masTarde, resuelta.descartar, cerrada.dataModel], [undefined, undefined, undefined, undefined]);
+  assert.deepEqual([resuelta.hablar, resuelta.descartar, resuelta.empezar, cerrada.dataModel], [undefined, undefined, undefined, undefined]);
   assert.equal(await f.call('superficie', { componente: 'RecomendacionDelTutor', id: 'no-existe' }), null);
 });
 
@@ -797,14 +783,29 @@ test('«Hablarlo» sobre una unidad abre una conversación con su contexto, vinc
   assert.equal(f.store.getConversation('chat-enfoque')!.unitId, u.id);
 });
 
-test('la superficie de «Cambiar de enfoque» se ancla a la unidad y no tiene elemento', async t => {
+test('la superficie de «Cambiar de enfoque» sin Propuesta ofrece «Empezar» en la unidad', async t => {
   const f = await fixture(t);
   const u = await unidad(f, 'Vectores');
   await sembrar(f, u.id, [{ fallo: 'transferencia' }, { fallo: 'transferencia' }, { fallo: 'transferencia' }]);
   const r = (await f.vigente())!;
   const superficie = (await f.call<{ surface: { createSurface: { components: Record<string, unknown>[] } } }>('superficie', { componente: 'RecomendacionDelTutor', id: r.id })).surface.createSurface;
   const raiz = superficie.components[0]!;
-  assert.deepEqual([raiz.estado, raiz.ancla, raiz.elementos, raiz.titulo, raiz.visto], ['vigente', u.id, [], 'Vectores', r.motivo.visto]);
+  assert.deepEqual([raiz.estado, raiz.titulo, raiz.visto], ['vigente', 'Vectores', r.motivo.visto]);
+  assert.equal(raiz.aplicar, undefined);
+  const llamadaDe = (accion: unknown) => (accion as { functionCall: { '@call': string; args: Record<string, unknown> } }).functionCall;
+  assert.deepEqual(llamadaDe(raiz.empezar), { '@call': 'abrirDestino', args: { ruta: `/unidad/${u.id}` } });
+});
+
+test('si la unidad se archiva antes de leer la superficie, «Cambiar de enfoque» ya no ofrece «Empezar»', async t => {
+  const f = await fixture(t);
+  const u = await unidad(f, 'Vectores');
+  await sembrar(f, u.id, [{ fallo: 'transferencia' }, { fallo: 'transferencia' }, { fallo: 'transferencia' }]);
+  const r = (await f.vigente())!;
+  await f.call('archivar-unidad', { id: u.id, expectedRevision: f.store.getUnit(u.id)!.revision });
+  const { surface } = (await f.call<{ surface: { createSurface: { components: Record<string, unknown>[] } } }>('superficie', { componente: 'RecomendacionDelTutor', id: r.id }));
+  const raiz = surface.createSurface.components[0]!;
+  assert.equal(raiz.estado, 'vigente', 'la evaluación aún no la ha retirado');
+  assert.equal('empezar' in raiz, false);
 });
 
 test('una unidad archivada no recomienda', async t => {
@@ -1008,7 +1009,8 @@ test('«Hablarlo» abre una conversación con el hito, su fecha y lo que el tuto
   const r = (await hito(f))!;
   const superficie = await f.call<{ surface: { createSurface: { components: Record<string, unknown>[] } } }>('superficie', { componente: 'RecomendacionDelTutor', id: r.id });
   const raiz = superficie.surface.createSurface.components[0]!;
-  assert.deepEqual([raiz.ancla, raiz.elementos, raiz.titulo], [p.id, [p.ids['Vectores'], p.ids['Matrices'], p.ids['Parcial']], 'Parcial']);
+  assert.equal(raiz.titulo, 'Parcial');
+  assert.equal('empezar' in raiz, false, '«Preparar un hito» no se empieza');
   const contexto = await f.hablarlo('chat-hito', r.id);
   assert.equal(contexto.details.tipo, 'recomendacion');
   assert.equal(contexto.details.titulo, 'Preparar «Parcial»');

@@ -117,15 +117,11 @@ export const DibujoDelTutorApi = {
 	}),
 };
 
-/** La Recomendación del tutor vigente (spec «Recomendaciones del tutor»): el spotlight sobre la evidencia de la página de su ancla.
- *  El ancla es el objeto de la recomendación (el plan o la unidad); su página marca la evidencia con `data-evidencia-del-tutor="<ancla>"`. */
+/** La Recomendación del tutor vigente (spec «Recomendaciones del tutor»): una tarjeta con lo que vio, lo que recomienda y su acción principal. */
 export const RecomendacionDelTutorApi = {
 	name: "RecomendacionDelTutor",
 	schema: z.object({
 		estado: z.enum(["vigente", "aceptada", "descartada", "caducada"]),
-		ancla: z.string(),
-		/** Las filas destacadas dentro de la evidencia (se distinguen y nunca se tapan): la tarea recomendada, o el hito y sus elementos débiles; vacío si habla del plan o la unidad entera. */
-		elementos: z.array(z.string()),
 		/** De qué habla (la tarea, o la unidad): el título de la conversación que abre «Hablarlo». */
 		titulo: z.string(),
 		/** Lo visto, con la evidencia entre «», y lo recomendado. */
@@ -140,7 +136,8 @@ export const RecomendacionDelTutorApi = {
 		...INTERACCION,
 		hablar: CommonSchemas.Action.optional(),
 		aplicar: CommonSchemas.Action.optional(),
-		masTarde: CommonSchemas.Action.optional(),
+		/** Solo sin Propuesta y con destino: abre la ruta (practicar el tema abandonado, la unidad en la que cambiar de enfoque). */
+		empezar: CommonSchemas.Action.optional(),
 		descartar: CommonSchemas.Action.optional(),
 	}),
 };
@@ -297,15 +294,6 @@ export const HablarRecomendacionFn = {
 	requiresUserActivation: true,
 	schema: z.object({ id: z.string(), titulo: z.string() }),
 	description: "Abre una conversación nueva con el contexto de la recomendación del tutor y la lleva a ella, sin abrir turno.",
-};
-
-export const AplazarRecomendacionFn = {
-	name: "aplazarRecomendacion",
-	returnType: "void" as const,
-	allowedCallers: "rendererOnly" as const,
-	requiresUserActivation: true,
-	schema: z.object({ id: z.string() }),
-	description: "Deja la recomendación del tutor para más tarde: sigue vigente, sin abrir turno.",
 };
 
 export const DescartarRecomendacionFn = {

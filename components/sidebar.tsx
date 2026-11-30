@@ -56,7 +56,6 @@ import type { UpdateState } from "@/components/settings/update-settings.tsx";
 import { FilePathDropZone } from "@/components/file-path-drop-zone";
 import { BarraLateral, ProveedorBarraLateral, sinBarraLateral } from "@/components/estudio/barra-lateral";
 import { Paleta } from "@/components/estudio/paleta";
-import { EntradaDelTutor } from "@/components/estudio/entrada-del-tutor";
 const SIDEBAR_AUTOCLOSE = 928;
 
 // Module scope, guarded for SSR (the server has no navigator).
@@ -959,7 +958,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 				{/* ⌘K (ticket 08): tampoco en las pantallas de intento, que no dan acceso a fuentes. */}
 				{!sinBarraLateral(pathname) && <Paleta />}
 				<KeyboardShortcuts />
-				<EntradaDelTutor />
 			</SettingsDialogProvider></InteractionLayersProvider>
 		</HostContentRootContext.Provider>
 		</HostRouteLifetimeProvider>

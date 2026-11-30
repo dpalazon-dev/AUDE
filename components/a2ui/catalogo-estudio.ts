@@ -21,7 +21,7 @@ import {
 import {
 	AbrirDestinoFn, AbrirPlanFn, AbrirUnidadFn, AceptarCapacidadFn, AceptarOfertaFn, AceptarPlanFn, AplicarCambioFn, BorradorDeConocimientoApi, CambioDelPlanApi,
 	CierreDeBloqueApi, ConfirmarBorradorFn, DibujoDelTutorApi, DescartarBorradorFn, DescartarCambioFn, DescartarCapacidadFn, DescartarOfertaFn, DescartarPlanFn, DescartarRecomendacionFn, HablarRecomendacionFn, OfertaDelMargenApi,
-	AplazarRecomendacionFn, PropuestaDeCapacidadApi, PropuestaDePlanApi, QuitarDibujoFn, RecomendacionDelTutorApi,
+	PropuestaDeCapacidadApi, PropuestaDePlanApi, QuitarDibujoFn, RecomendacionDelTutorApi,
 } from "@/src/core/a2ui/estudio.api";
 import { crearConversacion } from "@/components/estudio/abrir-conversacion";
 import { llamarEstudio } from "@/components/estudio/llamar";
@@ -74,8 +74,6 @@ async function hablar(context: DataContext, id: string, titulo: string): Promise
 	window.dispatchEvent(new CustomEvent<DetalleDeDecision>(EVENTO_DECISION, { detail: { operacion: "contexto-conversacion", id } }));
 }
 export const hablarRecomendacion = createFunctionImplementation(HablarRecomendacionFn, ({ id, titulo }, context) => hablar(context, id, titulo) as never);
-export const aplazarRecomendacion = createFunctionImplementation(AplazarRecomendacionFn, ({ id }, context) =>
-	decidir(context, "aplazar-recomendacion", { id }) as never);
 export const descartarRecomendacion = createFunctionImplementation(DescartarRecomendacionFn, ({ id }, context) =>
 	decidir(context, "descartar-recomendacion", { id }) as never);
 
@@ -182,8 +180,6 @@ const OfertaDelMargen = createComponentImplementation(OfertaDelMargenApi, ({ pro
 const RecomendacionDelTutor = createComponentImplementation(RecomendacionDelTutorApi, ({ props }) =>
 	createElement(RecomendacionDelTutorVista, {
 		estado: props.estado,
-		ancla: props.ancla,
-		elementos: props.elementos,
 		titulo: props.titulo,
 		visto: props.visto,
 		recomendado: props.recomendado,
@@ -193,8 +189,8 @@ const RecomendacionDelTutor = createComponentImplementation(RecomendacionDelTuto
 		ocupado: props.ocupado as boolean | undefined,
 		error: props.error as string | undefined,
 		aplicar: props.aplicar as (() => unknown) | undefined,
+		empezar: props.empezar as (() => unknown) | undefined,
 		hablar: props.hablar as (() => unknown) | undefined,
-		masTarde: props.masTarde as (() => unknown) | undefined,
 		descartar: props.descartar as (() => unknown) | undefined,
 	}),
 );
@@ -238,5 +234,5 @@ const CierreDeBloque = createComponentImplementation(CierreDeBloqueApi, ({ props
 export const estudio = new Catalog(
 	ESTUDIO_CATALOG_ID, "1.0",
 	[PropuestaDePlan, CambioDelPlan, PropuestaDeCapacidad, CierreDeBloque, BorradorDeConocimiento, OfertaDelMargen, DibujoDelTutor, RecomendacionDelTutor],
-	[abrirPlan, abrirUnidad, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio, aceptarCapacidad, descartarCapacidad, confirmarBorrador, descartarBorrador, abrirDestino, aceptarOferta, descartarOferta, quitarDibujo, hablarRecomendacion, aplazarRecomendacion, descartarRecomendacion],
+	[abrirPlan, abrirUnidad, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio, aceptarCapacidad, descartarCapacidad, confirmarBorrador, descartarBorrador, abrirDestino, aceptarOferta, descartarOferta, quitarDibujo, hablarRecomendacion, descartarRecomendacion],
 );

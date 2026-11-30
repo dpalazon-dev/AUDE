@@ -70,8 +70,6 @@ export interface Recomendaciones {
   vigentes(): RecomendacionTutor[];
   /** «Descartar»: se cierra y calla ese tipo sobre su plan hasta que el plan cambie. */
   descartar(input: unknown): RecomendacionTutor;
-  /** «Más tarde»: sigue vigente; queda anotado cuándo la dejó para luego. */
-  aplazar(input: unknown): RecomendacionTutor;
   /** El spotlight se abrió: queda anotado (la primera vez); sigue vigente. */
   mostrada(input: unknown): RecomendacionTutor;
   /** «Hablarlo»: la marca aceptada con la conversación que se abre y devuelve de qué habla. */
@@ -380,12 +378,6 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
       if (r.tipo === 'cambiar-enfoque') cerrarSugerencia(r, now());
       else if (r.propuestaId && store.getProposal(r.propuestaId)?.status === 'pendiente') rejectProposal(store, r.propuestaId, now());
       return guardar(r, { estado: 'descartada', cerradaEn: now() });
-    },
-
-    aplazar(input) {
-      sincronizar();
-      const r = vigenteDe(existente(fields(input, ['id'], 'input').id));
-      return r.aplazadaEn ? r : guardar(r, { aplazadaEn: now() });
     },
 
     mostrada(input) {
