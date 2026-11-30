@@ -66,6 +66,10 @@ export interface GraphRenderSettings {
 	/** Live-sim physics + inference-depth anchoring. Server-persisted
 	 *  since 2026-09-13 (user request) — was session-only dev state. */
 	physics: PhysicsTuning;
+	/** Niveles de texto por zoom (umbrales de ratio de cámara, descendentes:
+	 *  áreas, luego título y detalle). Ausente = los dos niveles de siempre.
+	 *  No pasa por `sanitizeRenderSettings`: lo pasa directo el contenedor. */
+	textBands?: number[];
 }
 
 
