@@ -170,13 +170,6 @@ describe("PaginaUnidadEstudio", () => {
 		assert.match(html, /Caso aplicado, <span[^>]*>Abandonado/);
 	});
 
-	it("mantener: la lista de intentos es la evidencia que ilumina el tutor al recomendar cambiar de enfoque", () => {
-		const html = en("mantener");
-		assert.equal(html.match(/data-evidencia-del-tutor="u1"/g)?.length, 1);
-		assert.match(html, /data-evidencia-del-tutor="u1"[^>]*><li[^>]*>.*Reconstrucción libre/);
-		assert.doesNotMatch(en("mantener", { intentos: [] }), /data-evidencia-del-tutor/);
-	});
-
 	it("mantener: sin intentos ni repaso lo dice", () => {
 		const html = en("mantener", { intentos: [], preguntas: [], proximoRepaso: null });
 		assert.match(html, /Sin intentos todavía/);

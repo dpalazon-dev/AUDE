@@ -117,16 +117,6 @@ Decisión de David (variante B, 24-nov-2026), sobre el chat de [assistant-ui](ht
 - **Caja de texto**: muy redondeada (`rounded-3xl`), sombra suave y botón de enviar circular con flecha hacia arriba; mientras el tutor responde, el mismo botón detiene.
 - Herramientas como líneas con su estado; razonamiento plegado; ecuaciones con KaTeX.
 
-## Spotlight del tutor
-
-La Recomendación del tutor (`components/a2ui/recomendacion-del-tutor-vista.tsx`, componente `RecomendacionDelTutor` del catálogo `estudio`) es un diálogo modal (`HostDialog`) sobre la página de su ancla. Primera pasada de refinado del chat, contra esta guía:
-
-- **Penumbra** `fill-black/65` (el mismo velo que `DialogOverlay`, sin color literal nuevo) con la evidencia recortada y un contorno `stroke-warning/70`; la evidencia de la página se marca con `data-evidencia-del-tutor="<id del ancla>"`.
-- **Mensajes** en burbujas de `popover` (`rounded-2xl`, la esquina del tutor `rounded-bl-sm`, borde `border` y `shadow-md`, que es lo que flota); la evidencia dentro del texto va entre «» y se resalta con `bg-warning/25 font-semibold text-foreground` (contraste AA en claro y oscuro, y distinguible también por el peso). Sin etiqueta «El tutor» visible: el lector la recibe en la descripción del diálogo.
-- **Píldoras** `Button` `sm` `rounded-full` sobre una bandeja `popover` (los controles transparentes no se leen sobre la penumbra): un solo primario (Hablarlo), `outline` (Más tarde) y `ghost` (Descartar).
-- **Tamaños relativos a la ventana**: letra `clamp(0.875rem, 0.6rem + 0.7vw, 1.0625rem)` (nunca por debajo de 14 px) y personaje `clamp(10rem, 30vh, 18rem)`. Las transiciones van siempre tras `motion-safe:` y la secuencia de «escribiendo» no existe con movimiento reducido.
-- **La línea de la barra lateral** (`BarraLateralEstudio`): tras «Más tarde» o una vez mostrada, una fila de lista más (32 px, mismo foco y mismo botón de la barra) con la cara del tutor (`/tutor/profesor-cara.png`, `size-5 rounded-full`) y el título; nombre accesible «Recomendación del tutor: <título>». Sin recomendación no hay nada (ni hueco). Pulsarla reabre este mismo spotlight. Fuera de la página del ancla, la evidencia es la propia línea (`data-linea-del-tutor`) y las píldoras añaden «Ver <objeto>».
-
 ## Inicio
 
 Variante B (panel de hoy, elegida por David el 24-nov-2026): título «Hoy en <espacio>» con el objetivo del plan; la caja de texto como en el chat; debajo, **dos columnas**. A la izquierda, «Siguiente paso» (la acción, su motivo a la vista, un solo botón principal y «Otra cosa», que despliega los demás pasos propuestos) y «Para hoy» (repasos, retomar y el resto de acciones, cada una con su motivo). A la derecha, «Esta semana» (ritmo y agenda) y «Por decidir», si hay algo, con «Revisar».
