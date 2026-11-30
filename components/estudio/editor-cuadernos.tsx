@@ -35,7 +35,6 @@ import { rutaPracticar } from "./intento";
 import { rutaLector, type DetalleDocumento, type DocumentoEstudio } from "./documentos";
 import { RUTA_CUADERNOS, crearCuaderno, descargar, nuevoBloque, practicable, recuento, rutaCuaderno, type AnclaComentario, type BloqueCuaderno, type Cuaderno, type EstadoProactivo, type InsertarAlAbrir, type LecturaProactiva, type ModoCuaderno, type Tinta, type TipoComentario } from "./cuadernos";
 import { ModoProactivo, TopeDiario } from "./modo-proactivo";
-import { useRecomendacionDelMargen } from "./margen-recomendacion";
 import { AvisoEscuchar, OpcionEscuchar } from "./escuchar-cuaderno";
 import { useEscuchar, type VozVista } from "./escuchar";
 import { PropositoCuaderno, TintaCuaderno, type CambioProposito } from "./proposito-cuaderno";
@@ -432,8 +431,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	];
 	// Colocar recorre la página por cada comentario: solo se rehace cuando cambian la página o el margen, no al teclear en otro sitio.
 	const puestos = useMemo(() => colocar(c.blocks, items), [c.blocks, c.comments, peticiones, personajes]);
-	const recomendacion = useRecomendacionDelMargen(c.proposito);
-	const conMargen = puestos.length > 0 || !!recomendacion;
+	const conMargen = puestos.length > 0;
 	// Un comentario atendido no subraya su frase: queda su marca pequeña en el margen.
 	const marcasDe = (bloqueId: string) => puestos.flatMap(p => (p.sitio?.blockId === bloqueId && p.item.comentario?.state !== "atendido" ? [{ id: p.item.id, start: p.sitio.start, end: p.sitio.end, tinta: p.item.tinta }] : []));
 
@@ -564,7 +562,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 			</ol>
 			<div aria-hidden="true" className="h-40 cursor-text" onClick={() => aplicarFoco(focoAlFinal(vista[vista.length - 1]!))} />
 			</div>
-			{conMargen && <Margen puestos={puestos} lista={lista} resaltado={resaltado} resaltar={setResaltado} quitar={quitarDelMargen} hilos={hilos} acciones={accionesHilo} propuestas={accionesPropuestas} dibujos={accionesDibujos} voz={voz} recomendacion={recomendacion && { vigente: recomendacion, abrir: acciones.navegar }} />}
+			{conMargen && <Margen puestos={puestos} lista={lista} resaltado={resaltado} resaltar={setResaltado} quitar={quitarDelMargen} hilos={hilos} acciones={accionesHilo} propuestas={accionesPropuestas} dibujos={accionesDibujos} voz={voz} />}
 			</div>
 
 			<Sheet open={propiedades} onOpenChange={setPropiedades}>

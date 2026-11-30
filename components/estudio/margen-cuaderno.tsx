@@ -21,8 +21,6 @@ import { OfertasDelMargen, type AccionesPropuestas } from "./ofertas-margen";
 import { DibujoDelTutorEnElMargen } from "./dibujos-margen";
 import { BotonEscuchar, type AccionesVoz } from "./escuchar-cuaderno";
 import { colorDeTinta } from "./tintas";
-import { ID_DE_LA_RECOMENDACION, RecomendacionEnElMargen } from "./margen-recomendacion";
-import type { RecomendacionVigente } from "./recomendacion-vigente";
 
 /** La tinta de los comentarios: la variable que pone la página del cuaderno según su tinta (ticket 12f). Fuera de una página, la del acento. */
 export const TINTA_MARGEN = `var(--tinta-margen, ${colorDeTinta(undefined)})`;
@@ -274,7 +272,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
  * La columna del margen: las tarjetas en el orden de la página y, al final, las que se quedaron sin su frase. Con
  * sitio, cada una se coloca a la altura de su frase midiendo la página, y se apilan sin pisarse.
  */
-export function Margen({ puestos, lista, resaltado, resaltar, quitar, hilos, acciones, propuestas, dibujos, voz, recomendacion }: {
+export function Margen({ puestos, lista, resaltado, resaltar, quitar, hilos, acciones, propuestas, dibujos, voz }: {
 	puestos: Puesto<ItemMargen>[];
 	/** La lista de párrafos de la página, de donde se mide dónde está cada frase. */
 	lista: RefObject<HTMLElement | null>;
@@ -287,12 +285,11 @@ export function Margen({ puestos, lista, resaltado, resaltar, quitar, hilos, acc
 	dibujos?: AccionesDibujos;
 	voz?: AccionesVoz;
 	/** La Recomendación del tutor vigente (ticket 24) y cómo abrir su ancla: una tarjeta más, la primera de la columna. Si llega, se pinta. */
-	recomendacion?: { vigente: RecomendacionVigente; abrir(ruta: string): void } | null;
 }) {
 	const columna = useRef<HTMLElement>(null);
 	const [tops, setTops] = useState<Record<string, number>>({});
 
-	const huella = `${recomendacion?.vigente.id ?? "-"}|` + puestos.map(p => `${p.item.id}:${p.sitio ? `${p.sitio.blockId}.${p.sitio.start}` : "-"}:${p.item.comentario?.thread.length ?? 0}:${p.item.comentario?.state ?? "-"}:${hilos?.abierto === p.item.id ? "a" : "c"}:${hilos?.espera[p.item.id]?.estado ?? "-"}:${(p.item.comentario?.propuestas ?? []).map(x => `${x.id}${x.estado[0]}`).join(",")}:${p.item.comentario?.dibujos?.length ?? 0}`).join("|");
+	const huella = puestos.map(p => `${p.item.id}:${p.sitio ? `${p.sitio.blockId}.${p.sitio.start}` : "-"}:${p.item.comentario?.thread.length ?? 0}:${p.item.comentario?.state ?? "-"}:${hilos?.abierto === p.item.id ? "a" : "c"}:${hilos?.espera[p.item.id]?.estado ?? "-"}:${(p.item.comentario?.propuestas ?? []).map(x => `${x.id}${x.estado[0]}`).join(",")}:${p.item.comentario?.dibujos?.length ?? 0}`).join("|");
 	useLayoutEffect(() => {
 		const col = columna.current, pagina = lista.current;
 		if (!col || !pagina) return;
@@ -323,7 +320,6 @@ export function Margen({ puestos, lista, resaltado, resaltar, quitar, hilos, acc
 
 	return (
 		<aside ref={columna} aria-label="Margen" data-margen className={cn("mx-auto mt-12 grid w-full max-w-[36rem] gap-5 border-t border-border pt-6 @min-[53rem]/pagina:max-w-none", "@min-[53rem]/pagina:relative @min-[53rem]/pagina:mt-0 @min-[53rem]/pagina:block @min-[53rem]/pagina:border-t-0 @min-[53rem]/pagina:pt-0")}>
-			{recomendacion && <RecomendacionEnElMargen recomendacion={recomendacion.vigente} top={tops[ID_DE_LA_RECOMENDACION]} abrir={recomendacion.abrir} />}
 			{puestos.map(({ item, sitio }) => (
 				<TarjetaMargen
 					key={item.id} item={item} sitio={sitio} top={tops[item.id]}
