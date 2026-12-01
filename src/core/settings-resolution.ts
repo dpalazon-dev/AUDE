@@ -219,6 +219,7 @@ export function resolveSettings(record: UserSettings | null): EffectiveSettings 
 			fontFamily: appearance.fontFamily ?? factoryAppearance.fontFamily,
 			proseFontSize: appearance.proseFontSize ?? factoryAppearance.proseFontSize,
 			codeLigatures: appearance.codeLigatures ?? factoryAppearance.codeLigatures,
+			showReasoning: appearance.showReasoning ?? factoryAppearance.showReasoning,
 			sessionNameSerif: appearance.sessionNameSerif ?? factoryAppearance.sessionNameSerif,
 			titleFont: appearance.titleFont ?? factoryAppearance.titleFont,
 			mdRendering: {
