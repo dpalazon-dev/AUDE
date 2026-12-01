@@ -37,6 +37,7 @@ import type { ChatSettings } from "./contracts/chat.ts";
 import { isSearchEngineId, type SearchEngineId } from "./search.ts";
 import { parseFileAccessSettings, type FileAccessSettings } from "./file-access.ts";
 import { COLOR_OVERRIDE_KEYS, isThemeId, type AppearanceColorOverrides } from "./themes.ts";
+import { sanitizeTutorial, type TutorialAjuste } from "./tutorial.ts";
 
 /** The schema version this code understands. Bump ONLY for breaking shape
  *  changes (a field renamed/meaning changed); pure additions never bump. */
@@ -346,6 +347,9 @@ export const ROLE_SLOT: Readonly<Record<ModelRole, ModelSlotName>> = {
 export interface GeneralSettings {
 	/** Automatic startup/24h update checks (default ON). Manual checks bypass this. */
 	autoUpdate?: boolean;
+	/** El tutorial del primer uso: por dónde va. Ausente = pendiente. No es una preferencia con valor de fábrica,
+	 *  por eso queda fuera de la vista resuelta (`FactorySettings.general`). */
+	tutorial?: TutorialAjuste;
 }
 
 /** Agent settings — everything about the non-conversation machinery. */
@@ -525,7 +529,7 @@ export interface UserSettings {
 export interface FactorySettings {
 	version: number;
 	agent: Required<Pick<AgentSettings, "workerRequestConcurrency">>;
-	general: Required<GeneralSettings>;
+	general: Required<Omit<GeneralSettings, "tutorial">>;
 	appearance: {
 		theme: string;
 		background: string | null;
@@ -599,6 +603,8 @@ function sanitizeGeneral(raw: Record<string, unknown>): GeneralSettings {
 	const out: GeneralSettings = {};
 	const autoUpdate = boolOrDrop(raw.autoUpdate);
 	if (autoUpdate !== undefined) out.autoUpdate = autoUpdate;
+	const tutorial = sanitizeTutorial(raw.tutorial);
+	if (tutorial) out.tutorial = tutorial;
 	return out;
 }
 
