@@ -83,8 +83,9 @@ jobs:
             });
             core.info(`Created draft ${data.id} for ${tag}`);
 
-  # HarnessAcademico ships only the Windows x64 installer (unsigned, no
-  # update feed). desktop:dist:win builds, smoke-tests the standalone server
+  # HarnessAcademico ships only the Windows x64 installer (unsigned). latest.yml
+  # and the .blockmap are the in-app updater's feed; they travel with the
+  # draft. desktop:dist:win builds, smoke-tests the standalone server
   # and the packaged app, and refuses local data or credentials in the package.
   package:
     name: Package (windows-x64)
@@ -117,14 +118,14 @@ jobs:
           installer=$(ls HarnessAcademico-*-x64-setup.exe)
           sha256sum "$installer" > "$installer.sha256"
           cat "$installer.sha256"
-      - name: Upload installer and checksum to the tag's draft
+      - name: Upload installer, checksum and update feed to the tag's draft
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/HarnessAcademico-*-x64-setup.exe dist/HarnessAcademico-*-x64-setup.exe.sha256 --clobber
+        run: gh release upload "$GITHUB_REF_NAME" dist/HarnessAcademico-*-x64-setup.exe dist/HarnessAcademico-*-x64-setup.exe.sha256 dist/HarnessAcademico-*-x64-setup.exe.blockmap dist/latest.yml --clobber
       # The last gate before a human publishes. Read-only: it never creates,
       # edits, publishes, or deletes anything.
-      - name: Verify the draft holds exactly the installer and its checksum
+      - name: Verify the draft holds exactly the installer, checksum and update feed
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -132,10 +133,12 @@ jobs:
           set -euo pipefail
           version=$(node -p 'require("./package.json").version')
           installer="HarnessAcademico-$version-x64-setup.exe"
+          grep -qx "path: $installer" dist/latest.yml || { echo "::error::latest.yml does not point to $installer"; exit 1; }
+          grep -qx "version: $version" dist/latest.yml || { echo "::error::latest.yml has another version"; exit 1; }
           draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)
           [[ "$draft" == "true" ]] || { echo "::error::$GITHUB_REF_NAME is not a draft"; exit 1; }
           assets=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '[.assets[].name] | sort | join(" ")')
-          [[ "$assets" == "$installer $installer.sha256" ]] || { echo "::error::Unexpected draft assets: $assets"; exit 1; }
+          [[ "$assets" == "$installer $installer.blockmap $installer.sha256 latest.yml" ]] || { echo "::error::Unexpected draft assets: $assets"; exit 1; }
           check="$RUNNER_TEMP/draft-check"
           mkdir -p "$check"
           gh release download "$GITHUB_REF_NAME" --dir "$check" --pattern "$installer" --pattern "$installer.sha256"
@@ -149,3 +152,5 @@ jobs:
           path: |
             dist/HarnessAcademico-*-x64-setup.exe
             dist/HarnessAcademico-*-x64-setup.exe.sha256
+            dist/HarnessAcademico-*-x64-setup.exe.blockmap
+            dist/latest.yml

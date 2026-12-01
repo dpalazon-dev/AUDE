@@ -42,3 +42,7 @@ En un cuaderno escribes tú. Selecciona una frase y pide al tutor que te pregunt
 ![Un intento: confianza declarada, respuesta sin fuente, contraste con la referencia y valoración](assets/primeros-pasos/5-practica.gif)
 
 Un intento ocupa toda la ventana, sin fuentes a la vista. Declara tu confianza, responde y congela la respuesta. Después ves la referencia y el contraste del modelo, y valoras tu respuesta. Con esa evidencia se programan tus repasos.
+
+## Actualizaciones
+
+La app busca una versión nueva al abrirse y cada 6 horas mientras está abierta. Solo consulta cuál es la última versión publicada; no envía ningún dato tuyo. Si hay una nueva, la descarga sola y se instala al cerrar la app (también puedes pulsar **Reiniciar ahora** en el aviso). Tus datos no se tocan. Para desactivarlo: **Ajustes → General → Actualizaciones automáticas**. **Buscar actualizaciones** comprueba cuando quieras. Como el instalador no está firmado, Windows SmartScreen puede volver a avisar.
