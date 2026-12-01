@@ -1,6 +1,6 @@
 import type { KbRepo, StoredRecord } from './repo.ts';
 
-const ENLACES = ['basada_en', 'afecta_a', 'dependencias', 'derivada_de'] as const;
+const ENLACES = ['based_on', 'affects', 'dependencies', 'derived_from'] as const;
 const lista = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const sinAncla = (ref: string) => { const i = ref.indexOf('#'); return i < 0 ? ref : ref.slice(0, i); };
 
@@ -8,7 +8,7 @@ const sinAncla = (ref: string) => { const i = ref.indexOf('#'); return i < 0 ? r
 export interface KbCache {
   list(): StoredRecord[];
   get(id: string): StoredRecord | null;
-  /** Ids de los registros que apuntan a `id` por `basada_en`, `afecta_a`, `dependencias` o `derivada_de`, sin anclas. */
+  /** Ids de los registros que apuntan a `id` por `based_on`, `affects`, `dependencies` o `derived_from`, sin anclas. */
   inbound(id: string): string[];
   /** Descarta lo leído: tras cualquier escritura en la base. */
   invalidate(): void;

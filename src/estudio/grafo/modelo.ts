@@ -1,4 +1,5 @@
 import type { StoredRecord } from '../kb/repo.ts';
+import { tipoApp } from '../kb/types.ts';
 
 export type TipoNodo = 'hecho' | 'sintesis' | 'pregunta' | 'entidad';
 export type CampoArista = 'basada_en' | 'afecta_a' | 'dependencias';
@@ -6,8 +7,9 @@ export type CampoArista = 'basada_en' | 'afecta_a' | 'dependencias';
 export interface NodoGrafo { id: string; tipo: TipoNodo; titulo: string; texto: string; citas: string[]; anteriores: string[] }
 export interface AristaGrafo { desde: string; hacia: string; campo: CampoArista }
 
-const TIPOS: readonly string[] = ['hecho', 'sintesis', 'pregunta', 'entidad'];
-const CAMPOS: readonly CampoArista[] = ['basada_en', 'afecta_a', 'dependencias'];
+const TIPOS: readonly string[] = ['fact', 'synthesis', 'question', 'entity'];
+/** Cada arista conserva el nombre que la interfaz le da; aquí, el campo de KBOL que la origina. */
+const CAMPOS: readonly (readonly [CampoArista, string])[] = [['basada_en', 'based_on'], ['afecta_a', 'affects'], ['dependencias', 'dependencies']];
 
 const sinAncla = (id: string): string => id.split('#')[0] ?? id;
 const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -18,7 +20,7 @@ function citasDe(header: Record<string, unknown>): string[] {
   const recursos = Array.isArray(header.sources)
     ? header.sources.map(s => (s && typeof s === 'object' ? (s as { resource?: unknown }).resource : undefined))
     : [];
-  const todas = [...ids(header.basada_en), ...ids(recursos)].filter(id => id.startsWith('F-'));
+  const todas = [...ids(header.based_on), ...ids(recursos)].filter(id => id.startsWith('SRC-'));
   return [...new Set(todas)].sort(porId);
 }
 
@@ -32,7 +34,7 @@ export function modeloGrafo(records: readonly StoredRecord[]): { nodos: NodoGraf
   const sucesores = new Map<string, string[]>();
   for (const r of visibles) {
     const id = sinAncla(r.header.id as string);
-    for (const viejo of ids(r.header.deja_obsoleta)) {
+    for (const viejo of ids(r.header.supersedes)) {
       if (viejo === id || !existentes.has(viejo)) continue;
       sucesores.set(viejo, [...(sucesores.get(viejo) ?? []), id].sort(porId));
     }
@@ -63,15 +65,15 @@ export function modeloGrafo(records: readonly StoredRecord[]): { nodos: NodoGraf
     if (desde === id) {
       nodos.push({
         id,
-        tipo: r.header.type as TipoNodo,
+        tipo: tipoApp(r.header.type) as TipoNodo,
         titulo: texto(r.header.title) || id,
-        texto: texto(r.header.afirmacion) || texto(r.header.description),
+        texto: texto(r.header.claim) || texto(r.header.description),
         citas: citasDe(r.header),
         anteriores: (anteriores.get(id) ?? []).sort(porId),
       });
     }
-    for (const campo of CAMPOS) {
-      for (const destino of ids(r.header[campo])) {
+    for (const [campo, clave] of CAMPOS) {
+      for (const destino of ids(r.header[clave])) {
         const hacia = canonico.get(destino);
         if (hacia === undefined || hacia === desde) continue;
         aristas.set(`${desde}|${hacia}|${campo}`, { desde, hacia, campo });

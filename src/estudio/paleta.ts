@@ -59,11 +59,11 @@ export function createPaleta(deps: PaletaDeps) {
   /** Un hecho lleva a la página citada del documento incorporado cuyo original es el de la cita. */
   function destinoDeRegistro(id: string): { destino: DestinoPaleta; pagina: number | null } | null {
     const header = deps.registro(id);
-    const fuente = (header?.sources as KbSource[] | undefined)?.find(s => s.hash && s.ancla);
+    const fuente = (header?.sources as KbSource[] | undefined)?.find(s => s.hash && s.anchor);
     if (!fuente) return null;
     const doc = store.listDocuments().find(d => d.status === 'listo' && d.original?.sha256 === fuente.hash);
     if (!doc) return null;
-    const pagina = paginaDe(fuente.ancla);
+    const pagina = paginaDe(fuente.anchor);
     return { destino: { tipo: 'documento', documentId: doc.id, pagina }, pagina };
   }
 

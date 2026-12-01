@@ -10,7 +10,7 @@ export function recordPath(record: Pick<KbRecord, 'type' | 'id'>): string {
   return `kb/${FOLDER[record.type]}/${record.id}.md`;
 }
 
-const ORDER = ['id', 'type', 'clase', 'title', 'description', 'ambito', 'autor', 'eventos', 'sources', 'estado'];
+const ORDER = ['id', 'type', 'class', 'title', 'description', 'scope', 'author', 'events', 'sources', 'state'];
 
 /** Header keys in a fixed order (common fields first) so diffs stay small; strings that YAML would read as dates or numbers are quoted. */
 export function renderRecord(record: KbRecord, body: string): string {

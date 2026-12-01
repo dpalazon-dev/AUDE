@@ -289,7 +289,7 @@ test('accepting a fact makes a KBOL draft with origin tutor and its quote, and n
   assert.equal(borradores.length, 1);
   const [d] = borradores;
   assert.deepEqual([d!.id, d!.origin, d!.status, d!.kind], [propuesta.borradorId, 'tutor', 'pendiente', 'hecho']);
-  const hecho = d!.records.find(x => x.record.type === 'hecho')!;
+  const hecho = d!.records.find(x => x.record.type === 'fact')!;
   assert.match(JSON.stringify(hecho.record), /water treatment plants is hard/);
   assert.deepEqual(out.blocks, nb.blocks, 'the page is untouched');
 });
