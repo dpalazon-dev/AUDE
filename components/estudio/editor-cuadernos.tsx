@@ -90,7 +90,7 @@ export function ListaCuadernosEstudio({ cuadernos, unidades, documentos, ocupado
 				descripcion="Tus notas, en tus palabras y con tu notación. Las preguntas de recuperación que escribas se practican como cualquier tarea y cuentan como evidencia."
 				acciones={<>
 					{conPreguntas && <Button variant="ghost" disabled={ocupado} onClick={acciones.exportarAnki}>Exportar preguntas a Anki</Button>}
-					<Button disabled={ocupado} onClick={acciones.nuevo}><PlusIcon />Nuevo cuaderno</Button>
+					<Button data-tutorial="nueva-nota" disabled={ocupado} onClick={acciones.nuevo}><PlusIcon />Nuevo cuaderno</Button>
 				</>}
 			/>
 			{error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
@@ -731,7 +731,7 @@ function Parrafo({ nota: b, primera, escribir, tecla, marcas, resaltado, pedir, 
 				</blockquote>
 			)}
 			{!b.quote && b.locator && <p className="mb-1 text-xs text-muted-foreground">{b.locator}</p>}
-			<div ref={caja} className="relative" data-campo="texto">
+			<div ref={caja} className="relative" data-campo="texto" data-tutorial={primera ? "editor-cuaderno" : undefined}>
 				<EditorMarkdown
 					valor={textoDeNota(b)} alCambiar={(md, ed) => escribir("texto", md, ed)}
 					etiqueta={b.symbol ? `Párrafo (${significado(b.symbol)})` : "Párrafo"}

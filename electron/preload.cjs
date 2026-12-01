@@ -27,6 +27,9 @@
  *   window.lh.onOpenSettings(cb) — menu navigation, buffered until React
  *   subscribes after a window is reopened. Browser builds have no bridge.
  *
+ *   window.lh.onRepetirTutorial(cb) — «Ayuda › Repetir el tutorial» del menú, con el mismo
+ *   búfer que onOpenSettings.
+ *
  *   window.lh.setAppearance(a) — the active theme's { mode, background }
  *   (theme wave, 2026-11-04): main sets nativeTheme.themeSource and
  *   repaints the native window background / control overlay to match.
@@ -40,6 +43,13 @@ let pendingOpenSettings = null;
 ipcRenderer.on("lh:open-settings", (_event, section) => {
 	if (openSettingsListener) openSettingsListener(section);
 	else pendingOpenSettings = section;
+});
+
+let repetirTutorialListener = null;
+let repetirTutorialPendiente = false;
+ipcRenderer.on("lh:tutorial-repetir", () => {
+	if (repetirTutorialListener) repetirTutorialListener();
+	else repetirTutorialPendiente = true;
 });
 
 contextBridge.exposeInMainWorld("lh", {
@@ -97,6 +107,16 @@ contextBridge.exposeInMainWorld("lh", {
 	installUpdate: () => ipcRenderer.send("lh:update-install"),
 	getUpdateState: () => ipcRenderer.invoke("lh:update:get"),
 	checkForUpdates: () => ipcRenderer.invoke("lh:update:check"),
+	onRepetirTutorial: (cb) => {
+		repetirTutorialListener = cb;
+		if (repetirTutorialPendiente) {
+			repetirTutorialPendiente = false;
+			cb();
+		}
+		return () => {
+			if (repetirTutorialListener === cb) repetirTutorialListener = null;
+		};
+	},
 	onOpenSettings: (cb) => {
 		openSettingsListener = cb;
 		if (pendingOpenSettings !== null) {

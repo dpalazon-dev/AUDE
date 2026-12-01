@@ -73,6 +73,8 @@ export interface AccionesInicio {
 	trabajarTema?(planId: string, elementoId: string): void;
 	/** Marca un hito del plan como hecho (la operación «cambiar-plan»). Sin ella, las casillas son de solo lectura. */
 	marcarHito?(planId: string, elementoId: string): void;
+	/** Abre «Configura tus modelos». Sin esta acción no se ofrece el aviso de modelos. */
+	configurarModelos?(): void;
 }
 
 /** Los elementos del plan desde el actual, en el orden del plan: el actual es el primero sin marcar. */
@@ -82,13 +84,15 @@ function proximosDelPlan(plan: PlanLeido, max = 5) {
 	return { actual: i >= 0 ? plan.elementos[i]! : null, lista: plan.elementos.slice(desde, desde + max) };
 }
 
-export function InicioEstudio({ lectura, unidades, sinPlanes = false, planes = null, agenda, ahora = new Date(), ocupado, error, acciones, porDecidir }: {
+export function InicioEstudio({ lectura, unidades, sinModelos = false, sinPlanes = false, planes = null, agenda, ahora = new Date(), ocupado, error, acciones, porDecidir }: {
 	/** Nombre del espacio activo; null con «Todos». Lo reciben todas las vistas del armazón; el inicio no lo pinta. */
 	espacio?: string | null;
 	/** null mientras se lee. */
 	lectura: LecturaInicio | null;
 	/** Las unidades activas de los planes, en su orden. */
 	unidades: UnidadActiva[];
+	/** Faltan modelos o claves: el inicio ofrece configurarlos, porque sin ellos el tutor no puede responder. */
+	sinModelos?: boolean;
 	/** El espacio activo no tiene ningún plan vivo: el inicio ofrece crear uno. */
 	sinPlanes?: boolean;
 	/** La lectura `planes`; null mientras se lee. De ella salen el plan en curso, el ciclo y los hitos. */
@@ -136,6 +140,12 @@ export function InicioEstudio({ lectura, unidades, sinPlanes = false, planes = n
 							<SelectorDeDia dia={dia} hoy={hoy} cambiar={(d) => setConsultado(d === hoy ? null : d)} />
 						</header>
 						{error && <p role="alert" className="-mt-4 text-sm text-destructive">{error}</p>}
+						{sinModelos && acciones.configurarModelos && (
+							<section aria-label="Modelos" className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-border bg-foreground/[0.03] px-6 py-4">
+								<p className="min-w-0 flex-1 basis-64 text-base text-muted-foreground">El tutor necesita un modelo de IA para responderte.</p>
+								<Button variant="outline" data-ficha="modelos" data-tutorial="configurar-modelos" className="h-9 rounded-xl px-5 text-base font-normal" onClick={acciones.configurarModelos}>Configura tus modelos</Button>
+							</section>
+						)}
 
 						{lectura && <Continuar lectura={lectura} planes={planes} plan={plan} sinPlanes={sinPlanes} ocupado={ocupado} acciones={acciones} contexto={contexto} />}
 						<AccionesRapidas unidades={unidades} contexto={contexto} ocupado={ocupado} acciones={acciones} />
@@ -635,6 +645,7 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 				espacio={espacio}
 				lectura={lectura}
 				unidades={unidades}
+				sinModelos={!configured || zeroKeys}
 				sinPlanes={sinPlanes}
 				planes={planes}
 				agenda={agenda}
@@ -660,6 +671,7 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 					navegar: (ruta) => router.push(ruta),
 					trabajarTema: (planId, elementoId) => void trabajarTema(planId, elementoId),
 					marcarHito: (planId, elementoId) => void marcarHito(planId, elementoId),
+					configurarModelos: () => setConfigurar(true),
 				}}
 			/>
 			{porDecidir.panel}
