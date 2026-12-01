@@ -113,7 +113,7 @@ jobs:
       # SHA-256). Cached so a rerun does not download them again; desktop:dist:win
       # fetches them anyway if the cache is empty.
       - name: Cache bundled tools (uv, MinGit)
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: vendor/tools-cache
           key: tools-${{ hashFiles('scripts/tools-fetch.mjs') }}
