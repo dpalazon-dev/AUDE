@@ -420,6 +420,8 @@ export interface AppearanceSettings {
 	proseFontSize?: number;
 	/** Permit normal font ligatures in code (including inline code and code editors). Default false; prose is unaffected. */
 	codeLigatures?: boolean;
+	/** Show the agent's reasoning rows in the Conversación (default true). Display only. */
+	showReasoning?: boolean;
 	/** Session names in CMU Serif (default true — today's look). Since
 	 *  titleFont (HarnessAcademico): only read while titleFont is unset —
 	 *  false = titles follow the reading font. */
@@ -531,6 +533,7 @@ export interface FactorySettings {
 		fontFamily: string | null;
 		proseFontSize: number;
 		codeLigatures: boolean;
+		showReasoning: boolean;
 		sessionNameSerif: boolean;
 		titleFont: string | null;
 		mdRendering: {
@@ -555,6 +558,7 @@ export const FACTORY_SETTINGS: FactorySettings = {
 		fontFamily: null, // Atkinson Hyperlegible Next (HarnessAcademico)
 		proseFontSize: 15, // HarnessAcademico: 15 px (27-nov-2026: 17 se veía grande junto a la interfaz de 14 px)
 		codeLigatures: false,
+		showReasoning: true,
 		sessionNameSerif: true,
 		titleFont: null, // Computer Modern (or the reading font, toggle off)
 		mdRendering: { headingWeight: 700, boldColor: null, italicColor: null }, // HarnessAcademico: encabezados en negrita, no en Black
@@ -816,6 +820,8 @@ function sanitizeAppearance(raw: Record<string, unknown>): AppearanceSettings {
 	}
 	const codeLigatures = boolOrDrop(raw.codeLigatures);
 	if (codeLigatures !== undefined) out.codeLigatures = codeLigatures;
+	const showReasoning = boolOrDrop(raw.showReasoning);
+	if (showReasoning !== undefined) out.showReasoning = showReasoning;
 	const sessionNameSerif = boolOrDrop(raw.sessionNameSerif);
 	if (sessionNameSerif !== undefined) out.sessionNameSerif = sessionNameSerif;
 	if (raw.titleFont !== undefined) {

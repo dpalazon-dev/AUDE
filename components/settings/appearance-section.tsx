@@ -473,6 +473,13 @@ export function AppearanceSection({
 					onChange={(on) => onSectionChange({ ...appearance, codeLigatures: on })}
 				/>
 			</SettingsRow>
+			<SettingsRow label="Mostrar el razonamiento del tutor" hint="Una línea plegable antes de cada respuesta" testid="row-show-reasoning">
+				<Toggle
+					checked={resolved.showReasoning}
+					label="Mostrar el razonamiento del tutor"
+					onChange={(on) => onSectionChange({ ...appearance, showReasoning: on })}
+				/>
+			</SettingsRow>
 			{/* Letra de títulos (HarnessAcademico, ux2 ticket 08): replaces the
 			    "Session names in serif" toggle. The section went Spanish in
 			    ux2 ticket 11b. */}
