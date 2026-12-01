@@ -10,8 +10,9 @@
 #     the login keychain; notary credentials in the LH_NOTARY keychain
 #     profile; the profile + team env vars are baked into desktop:dist).
 # Fork HarnessAcademico (2026-11): own identity (appId, productName, user
-# folder %APPDATA%\HarnessAcademico) and no update feed. Only the Windows
-# NSIS target is built here; the mac/linux sections are upstream's, untouched.
+# folder %APPDATA%\HarnessAcademico) and its own update feed (GitHub Releases
+# of the public repo, see `publish` below). Only the Windows NSIS target is
+# built here; the mac/linux sections are upstream's, untouched.
 appId: com.harnessacademico.app
 productName: HarnessAcademico
 directories:
@@ -154,6 +155,16 @@ dmg:
       type: link
       path: /Applications
 afterPack: scripts/after-pack.cjs
+# Update feed: published (non-draft) releases of the public repo. This block
+# makes electron-builder write app-update.yml into the package and
+# latest.yml + the installer's .blockmap into dist/. Uploading is NOT done by
+# electron-builder (the packaging script passes --publish never): the release
+# workflow attaches the files to the tag's draft and a person publishes it.
+publish:
+  provider: github
+  owner: dpalazon-dev
+  repo: harness-academico
+  releaseType: release
 win:
   icon: build/icon.ico
   # Local dictation (ticket 12i): parakeet-cli + ggml libraries + the
@@ -189,5 +200,5 @@ linux:
   category: Education
   # Match Electron's app_id/WM_CLASS to the installed desktop launcher.
   syncDesktopName: true
-  # (Upstream updated both targets via electron-updater; this fork has no
-  # `publish` block and the shell never loads the updater.)
+  # (Upstream updated both targets via electron-updater; this fork only builds
+  # and publishes the Windows target.)

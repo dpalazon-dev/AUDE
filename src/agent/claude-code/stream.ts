@@ -98,6 +98,10 @@ export function toClaudeArgs(input: ClaudeArgsInput): string[] {
 		input.model,
 		"--effort",
 		input.effort,
+		// Recent models omit thinking text unless asked: without this the
+		// reasoning row opens onto nothing. Showing it is a UI setting.
+		"--thinking-display",
+		"summarized",
 		"--system-prompt-file",
 		input.systemPromptFile,
 		"--tools",
