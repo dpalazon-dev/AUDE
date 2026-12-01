@@ -7,7 +7,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { aCanvas, coincide, detalleDe, entradaDe, filtrarNodos, textBandsPorDefecto, ConocimientoEstudio, PanelNodo } from "../components/estudio/conocimiento.tsx";
+import { aCanvas, coincide, detalleDe, entradaDe, filtrarNodos, textBandsPorDefecto, textoEtapa, ConocimientoEstudio, PanelArea, PanelNodo } from "../components/estudio/conocimiento.tsx";
 import { RUTA_CONOCIMIENTO } from "../components/estudio/conocimiento-ruta.ts";
 import type { AreaLectura, DetalleNodo, LecturaGrafo, LecturaPlanes, NodoGrafo, Peldano, PruebaGrafo } from "../components/estudio/tipos.ts";
 
@@ -24,12 +24,13 @@ describe("aCanvas", () => {
 	it("aplana la jerarquía: un área con una hija da dos regiones con su profundidad", () => {
 		const lectura: LecturaGrafo = {
 			nodos: [nodo("a"), nodo("b")], aristas: [],
-			areas: [area("raiz", ["a", "b"], 0, [area("hija", ["b"], 1, [], [{ unidadId: "u1", titulo: "U", registrosAqui: 1, etapa: { kind: "nueva", label: "Sin practicar", days: null } }])])],
+			areas: [area("raiz", ["a", "b"], 0, [area("hija", ["b"], 1, [], [{ unidadId: "u1", titulo: "U", registrosAqui: 1, etapa: { kind: "nueva", label: "Sin practicar", days: null }, pruebasSinRegistro: 1 }])]), area("otra", ["a"], 0, [], [{ unidadId: "u2", titulo: "V", registrosAqui: 1, etapa: { kind: "nueva", label: "Sin practicar", days: null }, pruebasSinRegistro: 0 }])],
 		};
 		const datos = aCanvas(lectura, POS, COLORES, "sans");
 		assert.deepEqual(datos.clusters.map(c => [c.id, c.depth, c.label, c.members, c.dashed]), [
 			["raiz", 0, "Área raiz", ["a", "b"], false],
 			["hija", 1, "Área hija", ["b"], true],
+			["otra", 0, "Área otra", ["a"], false],
 		]);
 	});
 
@@ -120,13 +121,13 @@ const detalle = (peldano: Peldano, pruebas: PruebaGrafo[], extra: Partial<Detall
 	peldano, pruebas, nacimiento: null, unidades: [], cita: null, siguiente: null, ...extra,
 });
 const panel = (d: DetalleNodo, navegar: (r: string) => void = () => {}) =>
-	renderToStaticMarkup(<PanelNodo detalle={d} navegar={navegar} cerrar={() => {}} />);
+	renderToStaticMarkup(<PanelNodo detalle={d} hoy="2026-12-01" navegar={navegar} cerrar={() => {}} />);
 
 describe("PanelNodo", () => {
 	it("el panel enseña el peldaño y las pruebas con fecha", () => {
 		const html = panel(detalle("producido", [prueba(), prueba({ fecha: "2026-11-20T10:00:00.000Z", nota: 2, notaModelo: 1, pista: 1 })]));
 		assert.ok(html.includes("Producido"));
-		assert.ok(html.includes("repetirlo otro día sin pistas"));
+		assert.ok(html.includes("repetirlo sin pistas pasados al menos dos días"));
 		assert.ok(html.includes("12/11/2026") && html.includes("20/11/2026"));
 		assert.ok(html.includes("Tu nota 3") && html.includes("modelo 3"));
 		assert.ok(html.includes("Tu nota 2") && html.includes("modelo 1"));
@@ -218,5 +219,63 @@ describe("filtros de entrada", () => {
 		const renderer = { setVisible: (v: ReadonlySet<string> | null) => recibidos.push(ids(v)) };
 		renderer.setVisible(filtrarNodos(nodos, { consulta: "", peldano: "todos", entrada: entradaDe({ unidad: "U1" }, null) }));
 		assert.deepEqual(recibidos, [["a", "b"]]);
+	});
+});
+
+describe("detalle ausente y fecha pasada", () => {
+	it("si el detalle no se pudo leer no dice que no haya pruebas", () => {
+		const html = renderToStaticMarkup(<PanelNodo detalle={detalle("producido", [])} sinDetalle hoy="2026-12-01" navegar={() => {}} cerrar={() => {}} />);
+		assert.ok(html.includes("No se pudo cargar el detalle"));
+		assert.ok(!html.includes("Ninguna prueba todavía"));
+		assert.ok(html.includes("Producido"), "el peldaño de la lectura se mantiene");
+	});
+
+	it("la próxima prueba ya pasada se dice pendiente desde esa fecha", () => {
+		const con = (siguiente: string) => panel(detalle("producido", [prueba()], { siguiente }));
+		assert.ok(con("2026-11-25").includes("Prueba pendiente desde el 25/11/2026"));
+		assert.ok(con("2026-12-03").includes("Próxima prueba propuesta el 03/12/2026"));
+	});
+
+	it("la regla de consolidado se dice igual en el panel y en la leyenda", () => {
+		const html = renderToStaticMarkup(<ConocimientoEstudio lectura={{ nodos: [nodo("a")], aristas: [], areas: [] }} {...SIN_RED} />);
+		assert.ok(html.includes("separados al menos dos días"));
+		assert.ok(!html.includes("días distintos"));
+	});
+});
+
+describe("PanelArea", () => {
+	const etapas = [
+		{ kind: "nueva", days: null, texto: "Sin practicar" },
+		{ kind: "practicada", days: null, texto: "Solo práctica en sesión" },
+		{ kind: "reaprendiendo", days: null, texto: "Reaprendiendo" },
+		{ kind: "intervalo", days: 7, texto: "Recuperada, intervalo de 7 días" },
+		{ kind: "mantenimiento", days: null, texto: "Mantenimiento por uso" },
+		{ kind: "fuera", days: null, texto: "Sin repaso" },
+	] as const;
+
+	it("la etapa se redacta en el cliente, sin punto medio", () => {
+		for (const e of etapas) {
+			assert.equal(textoEtapa(e), e.texto);
+			assert.ok(!textoEtapa(e).includes("·"));
+		}
+	});
+
+	it("enseña el recuento por peldaño y cada unidad con sus registros, su etapa y las pruebas sin registro", () => {
+		const a = {
+			...area("x", ["a", "b"], 0), nombre: "Bombas", recuento: { capturado: 3, producido: 2, consolidado: 1 },
+			unidades: [
+				{ unidadId: "U1", titulo: "Hidráulica", registrosAqui: 2, etapa: { kind: "intervalo" as const, label: "x", days: 7 }, pruebasSinRegistro: 1 },
+				{ unidadId: "U2", titulo: "Otra", registrosAqui: 1, etapa: { kind: "nueva" as const, label: "x", days: null }, pruebasSinRegistro: 0 },
+			],
+		};
+		const html = renderToStaticMarkup(<PanelArea area={a} navegar={() => {}} cerrar={() => {}} />);
+		for (const t of ["Bombas", "Hidráulica", "2 registros aquí", "Recuperada, intervalo de 7 días", "1 prueba sin registro declarado", "1 registro aquí", "Sin practicar"]) assert.ok(html.includes(t), t);
+		assert.ok(html.includes('href="/unidad/U1"'));
+		assert.ok(!html.includes("·") && !/sabe/i.test(html));
+	});
+
+	it("sin unidades lo dice", () => {
+		const html = renderToStaticMarkup(<PanelArea area={area("x", ["a"], 0)} navegar={() => {}} cerrar={() => {}} />);
+		assert.ok(html.includes("Ninguna unidad se relaciona"));
 	});
 });

@@ -11,8 +11,10 @@ import { contextosParaAreas, resolutorPorCita, unidadesRelacionadas, type Contex
 import { modeloGrafo, type AristaGrafo, type NodoGrafo } from './modelo.ts';
 
 export type Peldano = 'capturado' | 'producido' | 'consolidado';
-/** What a unit's practice says about an area: `registrosAqui` is how many of the area's members the unit relates to. */
-export interface EvidenciaUnidad { unidadId: string; titulo: string; registrosAqui: number; etapa: UnitStage }
+/** What a unit's practice says about an area: `registrosAqui` is how many of the area's members the unit relates to;
+ * `pruebasSinRegistro` counts the unit's proofs that declare no record (attempts of tasks without `registros`,
+ * reconstructions and dumps): evidence that exists only per unit. */
+export interface EvidenciaUnidad { unidadId: string; titulo: string; registrosAqui: number; etapa: UnitStage; pruebasSinRegistro: number }
 export interface AreaLectura extends Omit<Area, 'hijas'> {
   hijas: AreaLectura[];
   /** Counts the area's `miembros`, so it includes those of its sub-areas. */
@@ -103,15 +105,19 @@ export function createGrafoService(deps: DepsGrafo): GrafoService {
     const relacionadas = new Map(nodos.map(n => [n.id, unidadesRelacionadas(n.id, {
       porCita, nacimiento: nacimientos.get(n.id) ?? null, citas: n.citas,
     }).filter(u => unidadPorId.has(u))]));
-    const etapas = new Map<string, UnitStage>();
-    const etapaDe = (unidad: StudyUnit): UnitStage => {
-      if (!etapas.has(unidad.id)) {
-        etapas.set(unidad.id, evidenciaUnidad(unidad.id, {
+    const tareaDeIntento = new Map(intentos.map(a => [a.id, a.taskId]));
+    const tareaPorId = new Map(tareas.map(t => [t.id, t]));
+    const evidenciasUnidad = new Map<string, { etapa: UnitStage; pruebasSinRegistro: number }>();
+    const evidenciaDe = (unidad: StudyUnit) => {
+      if (!evidenciasUnidad.has(unidad.id)) {
+        const { etapa, pruebas } = evidenciaUnidad(unidad.id, {
           tareas, intentos: intentos.filter(a => a.unitId === unidad.id), unidades: [unidad], exposiciones: exposicionesDe,
           hechos: deps.store.getHechos(unidad.id)?.hechos ?? [], now, timeZone: deps.timeZone,
-        }).etapa);
+        });
+        const sinRegistro = pruebas.filter(p => p.tipo !== 'intento' || (tareaPorId.get(tareaDeIntento.get(p.attemptId ?? '') ?? '')?.registros ?? []).length === 0);
+        evidenciasUnidad.set(unidad.id, { etapa, pruebasSinRegistro: sinRegistro.length });
       }
-      return etapas.get(unidad.id)!;
+      return evidenciasUnidad.get(unidad.id)!;
     };
 
     // Una unidad aparece en todas las áreas con algún miembro relacionado: no se reparte, se repite donde aplica.
@@ -124,7 +130,7 @@ export function createGrafoService(deps: DepsGrafo): GrafoService {
       }
       const evidencias = [...registrosAqui].map(([unidadId, cuantos]): EvidenciaUnidad => {
         const unidad = unidadPorId.get(unidadId)!;
-        return { unidadId, titulo: unidad.title, registrosAqui: cuantos, etapa: etapaDe(unidad) };
+        return { unidadId, titulo: unidad.title, registrosAqui: cuantos, ...evidenciaDe(unidad) };
       }).sort((a, b) => b.registrosAqui - a.registrosAqui || (a.unidadId < b.unidadId ? -1 : 1));
       return { ...area, hijas: area.hijas.map(leerArea), recuento, unidades: evidencias };
     };

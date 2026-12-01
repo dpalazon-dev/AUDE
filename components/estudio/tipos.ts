@@ -181,7 +181,7 @@ export interface AristaGrafo { desde: string; hacia: string; campo: CampoAristaG
 /** La etapa de una unidad según su práctica (`src/estudio/practice/stage.ts`); la vista redacta el texto. */
 /** Espejo de `UnitStage`: el cliente no importa `practice/stage.ts` porque arrastra el regulador, que es código de servidor. */
 export interface EtapaUnidad { kind: "nueva" | "practicada" | "reaprendiendo" | "intervalo" | "mantenimiento" | "fuera"; label: string; days: number | null }
-export interface EvidenciaUnidad { unidadId: string; titulo: string; registrosAqui: number; etapa: EtapaUnidad }
+export interface EvidenciaUnidad { unidadId: string; titulo: string; registrosAqui: number; etapa: EtapaUnidad; pruebasSinRegistro: number }
 export interface AreaLectura {
 	id: string; nombre: string; profundidad: number; miembros: string[];
 	hijas: AreaLectura[];
