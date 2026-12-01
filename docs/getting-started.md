@@ -69,4 +69,4 @@ API-key files sit beside `data`, not inside it. They are plaintext with restrict
 
 Click the context/cost row beneath the composer for Session stats. Dollar figures estimate known API costs; subscription, CLI, and custom-endpoint usage are not treated as free. See [context, caching, and costs](compaction-accounting.md) for the details.
 
-HarnessAcademico has no automatic updates: install a newer release over the current one. Report problems through [GitHub Issues](https://github.com/dpalazon-dev/harness-academico/issues), with reproduction steps and the app/OS version rather than private learning records or keys.
+HarnessAcademico checks for a newer published release when it starts and every 6 hours, downloads it in the background and installs it when you close the app (see [Updates](first-run.md#updates); you can turn it off in Settings → General). Installing a release over the current one also works. Report problems through [GitHub Issues](https://github.com/dpalazon-dev/harness-academico/issues), with reproduction steps and the app/OS version rather than private learning records or keys.

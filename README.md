@@ -39,7 +39,7 @@ macOS and Linux targets are inherited from LearnHarness but have not been built 
 - Your study data stays in the folders you chose. The app does not copy or sync them.
 - Model requests send the context the task needs to the provider you configured. Local storage does not mean offline processing.
 - API keys and sign-in tokens are stored in `%APPDATA%\HarnessAcademico`, outside your data folders.
-- There is no telemetry and no automatic update feed.
+- There is no telemetry. The only thing the app does on its own is check the public GitHub Releases page for a newer version (every 6 hours; it can be turned off in Settings) and download it.
 
 ## Run from source
 
