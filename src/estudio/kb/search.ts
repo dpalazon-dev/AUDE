@@ -22,7 +22,7 @@ export interface SearchDoc {
   title: string;
   text: string;
   locator?: string;
-  /** Ids this item points to (basada_en, afecta_a, dependencias, derivada_de). */
+  /** Ids this item points to (based_on, affects, dependencies, derived_from). */
   links: string[];
   /** An entity's name and aliases: paper sections that mention one of them count as linked to it. */
   names?: string[];

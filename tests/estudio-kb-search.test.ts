@@ -51,7 +51,7 @@ test('paper sections are searchable with their page; unready papers are counted,
   const pending = { id: 'd2', title: 'Otro', status: 'procesando' } as never;
   const s = createKbSearch({ records: () => [], documents: () => [ready, pending], almacen });
   const r = s.search('graph neural network attention');
-  assert.equal(r.hits[0]!.id, 'documento:d1#seccion=2;pagina=2');
+  assert.equal(r.hits[0]!.id, 'documento:d1#section=2;page=2');
   assert.equal(r.hits[0]!.locator, 'pdf-v1:p=2');
   assert.equal(r.cobertura.documentosNoListos, 1);
 });

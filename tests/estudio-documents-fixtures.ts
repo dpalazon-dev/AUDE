@@ -10,16 +10,16 @@ export const ORIGINAL_SHA = createHash('sha256').update(ORIGINAL).digest('hex');
 
 export function estructura(): EstructuraV1 {
   return {
-    perfil: 'estructura-v1', original_sha256: ORIGINAL_SHA,
-    paginas: [{ p: 1 }, { p: 2 }],
-    unidades: [
-      { clave: 'seccion=1;pagina=1', paginas: [1], texto: '1 Introduction\nAnomaly detection in water treatment plants is hard.', titulo: '1 Introduction', numero: '1', ruta: ['1 Introduction'], tipo: 'introduccion', referencias: ['3'] },
-      { clave: 'seccion=1;tabla=1', paginas: [1], texto: 'SWaT F1 0.89', leyenda: 'Table 1: Results on SWaT', ruta: ['1 Introduction'], tipo: 'introduccion' },
-      { clave: 'seccion=2;pagina=2', paginas: [2], texto: '2 Method\nWe use a graph neural net-\nwork with “attention” over sensors.', titulo: '2 Method', numero: '2', ruta: ['2 Method'], tipo: 'metodo', referencias: [] },
-      { clave: 'seccion=2;figura=1', paginas: [2], texto: 'Figure 1: Architecture', leyenda: 'Figure 1: Architecture', ruta: ['2 Method'], tipo: 'metodo' },
+    profile: 'structure-v1', original_sha256: ORIGINAL_SHA,
+    pages: [{ p: 1 }, { p: 2 }],
+    units: [
+      { key: 'section=1;page=1', pages: [1], text: '1 Introduction\nAnomaly detection in water treatment plants is hard.', title: '1 Introduction', number: '1', path: ['1 Introduction'], part_type: 'introduction', references: ['3'] },
+      { key: 'section=1;table=1', pages: [1], text: 'SWaT F1 0.89', caption: 'Table 1: Results on SWaT', path: ['1 Introduction'], part_type: 'introduction' },
+      { key: 'section=2;page=2', pages: [2], text: '2 Method\nWe use a graph neural net-\nwork with “attention” over sensors.', title: '2 Method', number: '2', path: ['2 Method'], part_type: 'method', references: [] },
+      { key: 'section=2;figure=1', pages: [2], text: 'Figure 1: Architecture', caption: 'Figure 1: Architecture', path: ['2 Method'], part_type: 'method' },
     ],
-    referencias: [{ clave: '3', texto: 'Goh et al. A dataset to support research in ICS security.', paginas: [2], seccion: 'seccion=2;pagina=2' }],
-    avisos: [],
+    references: [{ key: '3', text: 'Goh et al. A dataset to support research in ICS security.', pages: [2], section: 'section=2;page=2' }],
+    warnings: [],
   };
 }
 
