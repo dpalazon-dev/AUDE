@@ -12,7 +12,9 @@
  *
  * Límites: 30 sesiones (las más antiguas se borran al arrancar) y 20 MB por
  * eventos.jsonl (después solo se escriben errores). Se desactiva con
- * HA_REGISTRO=0 o `"registro": false` en rutas.json.
+ * HA_REGISTRO=0 o `"registro": false` en rutas.json. En la app instalada está
+ * apagado salvo HA_REGISTRO=1 o `"registro": true`; con él apagado no se crea
+ * `logs\sesiones` ni se escribe nada en ella.
  *
  * Sin dependencias de Electron: lo que hace falta se inyecta, así que las
  * pruebas y `npm run registros` lo usan directamente. */
@@ -29,17 +31,19 @@ const MAX_REPETICIONES = 200;
 
 // ─── Interruptor ────────────────────────────────────────────────────────────
 
-/** Activo salvo HA_REGISTRO=0 o `"registro": false` en rutas.json. */
-function registroActivo({ env, archivoRutas }) {
+/** Apagado por defecto en la app instalada y encendido en desarrollo.
+ *  Prioridad: HA_REGISTRO=0|1; si no, `"registro": true|false` en rutas.json;
+ *  si no, `!empaquetada`. */
+function registroActivo({ env, archivoRutas, empaquetada = false }) {
 	if (env.HA_REGISTRO === "0") return false;
 	if (env.HA_REGISTRO === "1") return true;
 	try {
 		const datos = JSON.parse(fs.readFileSync(archivoRutas, "utf8"));
-		if (datos && datos.registro === false) return false;
+		if (datos && typeof datos.registro === "boolean") return datos.registro;
 	} catch {
-		/* sin rutas.json o ilegible: activo */
+		/* sin rutas.json o ilegible: manda el valor por defecto */
 	}
-	return true;
+	return !empaquetada;
 }
 
 // ─── Redacción ──────────────────────────────────────────────────────────────
@@ -253,15 +257,14 @@ function resumir(eventos, { cierreLimpio } = {}) {
 	const extracciones = validos.filter((e) => e.evento === "extraccion");
 	const compactaciones = validos.filter((e) => e.evento === "compactacion");
 
-	// Operaciones de plugins.
+	// Operaciones de Estudio (ruta /api/estudio).
 	const ops = new Map();
-	for (const o of validos.filter((e) => e.evento === "plugin-op")) {
-		const clave = `${o.plugin}/${o.operacion}`;
-		const x = ops.get(clave) ?? { plugin: o.plugin, operacion: o.operacion, llamadas: 0, fallos: 0, ms: [] };
+	for (const o of validos.filter((e) => e.evento === "estudio-op")) {
+		const x = ops.get(o.operacion) ?? { operacion: o.operacion, llamadas: 0, fallos: 0, ms: [] };
 		x.llamadas += 1;
 		if (!o.ok) x.fallos += 1;
 		x.ms.push(o.ms ?? 0);
-		ops.set(clave, x);
+		ops.set(o.operacion, x);
 	}
 
 	// Errores agrupados: qué falló y dónde.
@@ -280,10 +283,8 @@ function resumir(eventos, { cierreLimpio } = {}) {
 			anotar(e, "tutor", e.error ?? "turno terminado en error", [e.titulo ?? e.chatId, e.modelo].filter(Boolean).join(" · "));
 		} else if (e.evento === "trabajo" && e.estado === "error") {
 			anotar(e, "trabajo", e.error ?? `trabajo ${e.tipo} fallido`, e.tipo);
-		} else if (e.evento === "plugin-op" && !e.ok) {
-			anotar(e, "plugin", e.mensaje ?? `HTTP ${e.estado}`, `${e.plugin}/${e.operacion}`);
-		} else if (e.evento === "plugin-estado" && e.estado === "error") {
-			anotar(e, "plugin", e.error ?? "plugin en error", e.plugin);
+		} else if (e.evento === "estudio-op" && !e.ok) {
+			anotar(e, "estudio", e.mensaje ?? `HTTP ${e.estado}`, e.operacion, e.pila);
 		} else if (e.evento === "error-peticion") {
 			anotar(e, "servidor", e.mensaje, [e.metodo, e.ruta].filter(Boolean).join(" "), e.pila);
 		} else if (e.nivel === "error") {
@@ -331,8 +332,8 @@ function resumir(eventos, { cierreLimpio } = {}) {
 		},
 		extracciones: { total: extracciones.length, msMediana: percentil(extracciones.map((e) => e.ms ?? 0), 50) },
 		compactaciones: { total: compactaciones.length, msMediana: percentil(compactaciones.map((e) => e.ms ?? 0), 50) },
-		plugins: {
-			operaciones: [...ops.values()].map((o) => ({ plugin: o.plugin, operacion: o.operacion, llamadas: o.llamadas, fallos: o.fallos, msMediana: percentil(o.ms, 50), msP95: percentil(o.ms, 95) })).sort((a, b) => b.llamadas - a.llamadas),
+		estudio: {
+			operaciones: [...ops.values()].map((o) => ({ operacion: o.operacion, llamadas: o.llamadas, fallos: o.fallos, msMediana: percentil(o.ms, 50), msP95: percentil(o.ms, 95) })).sort((a, b) => b.llamadas - a.llamadas),
 		},
 		errores: { total: suma(errores.map((g) => g.veces)), grupos: errores },
 		avisos,
@@ -399,9 +400,9 @@ function resumenMarkdown(r) {
 		if (r.compactaciones.total) l.push(`- Compactaciones: ${r.compactaciones.total} · mediana ${duracion(r.compactaciones.msMediana)}`);
 		l.push("");
 	}
-	if (r.plugins.operaciones.length) {
-		l.push("## Operaciones de plugins", "", "| Operación | Llamadas | Fallos | Mediana | p95 |", "|---|---:|---:|---:|---:|");
-		for (const o of r.plugins.operaciones.slice(0, 20)) l.push(`| ${celda(`${o.plugin}/${o.operacion}`)} | ${o.llamadas} | ${o.fallos} | ${duracion(o.msMediana)} | ${duracion(o.msP95)} |`);
+	if (r.estudio.operaciones.length) {
+		l.push("## Operaciones de Estudio", "", "| Operación | Llamadas | Fallos | Mediana | p95 |", "|---|---:|---:|---:|---:|");
+		for (const o of r.estudio.operaciones.slice(0, 20)) l.push(`| ${celda(o.operacion)} | ${o.llamadas} | ${o.fallos} | ${duracion(o.msMediana)} | ${duracion(o.msP95)} |`);
 		l.push("");
 	}
 	l.push(`_${r.eventos} eventos. Detalle en eventos.jsonl de esta carpeta._`, "");

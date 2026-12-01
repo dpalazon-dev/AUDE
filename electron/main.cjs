@@ -170,7 +170,7 @@ let desktopAPISecret = null;
 let reopenWindow = null;
 const trustedAppWindows = new Set();
 // Fork HarnessAcademico (2026-11): local session log (registro.cjs). Null when
-// disabled (HA_REGISTRO=0 or "registro": false in rutas.json) or before main().
+// disabled (off by default when packaged; HA_REGISTRO / "registro" in rutas.json override) or before main().
 let registro = null;
 let observadorVentanas = null;
 let saliendo = false;
@@ -668,7 +668,7 @@ function installMenu() {
  *  labels in every event; the configured study name is masked. */
 function iniciarRegistro(dataDir) {
 	try {
-		if (!registroSesion.registroActivo({ env: process.env, archivoRutas: path.join(app.getPath("userData"), "rutas.json") })) {
+		if (!registroSesion.registroActivo({ env: process.env, archivoRutas: path.join(app.getPath("userData"), "rutas.json"), empaquetada: app.isPackaged })) {
 			log("session log: disabled");
 			return;
 		}

@@ -28,13 +28,27 @@ after(() => rmSync(raiz, { recursive: true, force: true }));
 const leer = (archivo: string) => readFileSync(archivo, "utf8").trim().split("\n").map((l) => JSON.parse(l));
 
 describe("interruptor", () => {
-	it("activo por defecto; HA_REGISTRO=0 o rutas.json registro:false lo apagan", () => {
+	it("desarrollo: activo por defecto; HA_REGISTRO=0 o rutas.json registro:false lo apagan", () => {
 		const archivo = path.join(raiz, "rutas-interruptor.json");
-		assert.equal(R.registroActivo({ env: {}, archivoRutas: archivo }), true);
-		assert.equal(R.registroActivo({ env: { HA_REGISTRO: "0" }, archivoRutas: archivo }), false);
+		assert.ok(R.registroActivo({ env: {}, archivoRutas: archivo }) === true, "sin configuración, en desarrollo, activo");
+		assert.ok(R.registroActivo({ env: { HA_REGISTRO: "0" }, archivoRutas: archivo }) === false, "HA_REGISTRO=0 lo apaga");
 		writeFileSync(archivo, JSON.stringify({ registro: false }));
-		assert.equal(R.registroActivo({ env: {}, archivoRutas: archivo }), false);
-		assert.equal(R.registroActivo({ env: { HA_REGISTRO: "1" }, archivoRutas: archivo }), true);
+		assert.ok(R.registroActivo({ env: {}, archivoRutas: archivo }) === false, "rutas.json registro:false lo apaga");
+		assert.ok(R.registroActivo({ env: { HA_REGISTRO: "1" }, archivoRutas: archivo }) === true, "la variable manda sobre rutas.json");
+	});
+
+	it("app instalada: apagado por defecto; HA_REGISTRO=1 o rutas.json registro:true lo encienden", () => {
+		const archivo = path.join(raiz, "rutas-instalada.json");
+		const instalada = (env: Record<string, string>) => R.registroActivo({ env, archivoRutas: archivo, empaquetada: true });
+		assert.ok(instalada({}) === false, "sin rutas.json, instalada, apagado");
+		writeFileSync(archivo, JSON.stringify({ otra: 1 }));
+		assert.ok(instalada({}) === false, "rutas.json sin la clave, apagado");
+		assert.ok(instalada({ HA_REGISTRO: "1" }) === true, "HA_REGISTRO=1 lo enciende");
+		writeFileSync(archivo, JSON.stringify({ registro: true }));
+		assert.ok(instalada({}) === true, "rutas.json registro:true lo enciende");
+		assert.ok(instalada({ HA_REGISTRO: "0" }) === false, "HA_REGISTRO=0 manda sobre rutas.json");
+		writeFileSync(archivo, "{ no es json");
+		assert.ok(instalada({}) === false, "rutas.json ilegible, apagado");
 	});
 });
 
@@ -136,27 +150,26 @@ describe("resumen", () => {
 		const r = R.resumir([
 			ev(0, { origen: "carcasa", evento: "sesion-iniciada", version: "0.1.0", modo: "desarrollo" }),
 			ev(1, { origen: "carcasa", evento: "vista", ruta: "/biblioteca" }),
-			ev(2, { evento: "plugin-op", plugin: "estudio", operacion: "agenda", ms: 30, ok: true }),
-			ev(3, { evento: "plugin-op", plugin: "estudio", operacion: "agenda", ms: 90, ok: false, estado: 500, mensaje: "La unidad 123 no existe", nivel: "error" }),
-			ev(4, { evento: "plugin-op", plugin: "estudio", operacion: "agenda", ms: 70, ok: false, estado: 500, mensaje: "La unidad 456 no existe", nivel: "error" }),
+			ev(2, { evento: "estudio-op", operacion: "agenda", ms: 30, ok: true }),
+			ev(3, { evento: "estudio-op", operacion: "agenda", ms: 90, ok: false, estado: 500, mensaje: "La unidad 123 no existe", nivel: "error" }),
+			ev(4, { evento: "estudio-op", operacion: "agenda", ms: 70, ok: false, estado: 500, mensaje: "La unidad 456 no existe", nivel: "error" }),
 			ev(5, { origen: "renderizador", evento: "error", nivel: "error", mensaje: "TypeError: x is undefined", fuente: "/_next/a.js:10" }),
 			ev(6, { evento: "error-peticion", nivel: "error", mensaje: "boom", metodo: "GET", ruta: "/api/graph" }),
 			ev(7, { evento: "turno", chatId: "c", ms: 1000, fin: "error", error: "429 rate limit", nivel: "error", modelo: "openai:gpt" }),
 			ev(8, { evento: "turno", chatId: "c", ms: 3000, fin: "aborted" }),
 			ev(9, { evento: "trabajo", tipo: "research", estado: "error", error: "sin clave", ms: 10, nivel: "error" }),
-			ev(10, { evento: "plugin-estado", plugin: "flashcards", estado: "active" }),
 		]);
 		assert.equal(r.cierreLimpio, false);
-		const plugin = r.errores.grupos.find((g: { origen: string }) => g.origen === "plugin");
-		assert.equal(plugin.veces, 2);
-		assert.deepEqual(plugin.donde, ["estudio/agenda"]);
+		const grupo = r.errores.grupos.find((g: { origen: string }) => g.origen === "estudio");
+		assert.equal(grupo.veces, 2);
+		assert.deepEqual(grupo.donde, ["agenda"]);
 		assert.deepEqual(r.errores.grupos.find((g: { origen: string }) => g.origen === "renderizador").donde, ["/biblioteca · /_next/a.js:10"]);
 		assert.deepEqual(r.errores.grupos.find((g: { mensaje: string }) => g.mensaje === "boom").donde, ["GET /api/graph"]);
 		assert.equal(r.errores.total, 6);
 		assert.equal(r.turnos.conError, 1);
 		assert.equal(r.turnos.interrumpidos, 1);
-		assert.equal(r.plugins.operaciones[0].fallos, 2);
-		assert.equal(r.plugins.operaciones[0].msMediana, 70);
+		assert.equal(r.estudio.operaciones[0].fallos, 2);
+		assert.equal(r.estudio.operaciones[0].msMediana, 70);
 		assert.match(R.resumenMarkdown(r), /cierre no limpio/);
 	});
 
@@ -250,12 +263,11 @@ describe("servidor", () => {
 		assert.equal(e.plantilla, "/api/chats/[id]");
 	});
 
-	it("traduce turnos, trabajos, compactaciones y estado de plugins del bus", async () => {
+	it("traduce turnos, trabajos y compactaciones del bus", async () => {
 		let listener: (e: ServerEvent) => void = () => {};
 		let t = 1000;
 		let chat = { title: "Derecho civil T3", kind: "teach" as const, messages: [{ role: "user" }] as unknown[], turns: [] as unknown[] };
 		let jobs: Partial<JobRecord>[] = [];
-		let plugins = [{ id: "estudio", status: "error", error: "no arranca", enabled: true }];
 		crearObservadorServidor({
 			subscribe: (l) => { listener = l; return () => {}; },
 			getChat: () => chat as never,
@@ -263,11 +275,8 @@ describe("servidor", () => {
 			costeTurno: () => 0.02,
 			costeTrabajo: () => 0.5,
 			extracciones: () => [],
-			plugins: async () => plugins as never,
 			ahora: () => t,
 		});
-		await new Promise((r) => setImmediate(r));
-		assert.equal(ultimos(1)[0].evento, "plugin-estado");
 
 		listener({ type: "turn-started", chatId: "c1" });
 		t += 2500;
@@ -299,10 +308,5 @@ describe("servidor", () => {
 		t += 700;
 		listener({ type: "compaction-changed", chatId: "c1", running: false });
 		assert.deepEqual([ultimos(1)[0].evento, ultimos(1)[0].ms], ["compactacion", 700]);
-
-		plugins = [{ id: "estudio", status: "active", error: undefined as never, enabled: true }];
-		listener({ type: "plugins-changed" } as ServerEvent);
-		await new Promise((r) => setImmediate(r));
-		assert.deepEqual([ultimos(1)[0].evento, ultimos(1)[0].estado], ["plugin-estado", "active"]);
 	});
 });
