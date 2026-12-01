@@ -777,7 +777,7 @@ function PanelContexto({ unidad: u, ahora, ocupado, acciones, cerrar }: { unidad
 		<PanelLateral titulo="Contexto" idTitulo="contexto-unidad" data-testid="panel-contexto" cerrar={cerrar} etiquetaCerrar="Cerrar el panel de contexto">
 			<div className="px-5 pb-5">
 				{u.abiertas.length > 0 && (
-					<GrupoPanel icono={CircleAlertIcon} titulo="Abiertas" n={u.abiertas.length}>
+					<GrupoPanel icono={CircleAlertIcon} titulo="Abiertas" n={u.abiertas.length} abierto>
 						{u.abiertas.map(a => <FilaAbierta key={`${a.notebookId}/${a.blockId}`} abierta={a} unidadId={u.id} navegar={acciones.navegar} />)}
 					</GrupoPanel>
 				)}
@@ -834,9 +834,9 @@ function PanelContexto({ unidad: u, ahora, ocupado, acciones, cerrar }: { unidad
 }
 
 /** Sin `vacio`, el grupo es de los que no se enseñan vacíos: quien lo pinta ya lo omite con n = 0. */
-function GrupoPanel({ icono: Icono, titulo, n, vacio, children }: { icono: typeof CircleIcon; titulo: string; n: number; vacio?: string; children: ReactNode }) {
+function GrupoPanel({ icono: Icono, titulo, n, vacio, abierto, children }: { icono: typeof CircleIcon; titulo: string; n: number; vacio?: string; abierto?: boolean; children: ReactNode }) {
 	return (
-		<details className="group/panel border-b border-border" data-grupo-panel={titulo}>
+		<details className="group/panel border-b border-border" data-grupo-panel={titulo} open={abierto}>
 			<summary className="anillo-foco -mx-1 flex min-h-10 cursor-pointer list-none items-center gap-3.5 rounded-md px-1 text-base hover:bg-accent/60 [&::-webkit-details-marker]:hidden">
 				<Icono aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
 				<span className="flex-1 font-medium">{titulo}</span>
