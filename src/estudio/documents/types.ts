@@ -1,6 +1,6 @@
 export type DocumentStatus = 'procesando' | 'listo' | 'error';
 
-/** A PDF incorporated through KBOL's Document Intelligence. Artifacts live in the DI store, addressed by hash. */
+/** A PDF incorporated through KBOL's Document Intelligence (`di add`). Artifacts live in the DI store, addressed by hash. */
 export interface StudyDocument {
   id: string;
   revision: number;

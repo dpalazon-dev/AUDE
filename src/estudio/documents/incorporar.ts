@@ -9,6 +9,7 @@ import { verifyQuote, type QuoteCheck } from './citas.ts';
 import { sectionLabel, unitKind, type EstructuraUnit, type EstructuraV1, type PartType } from './estructura.ts';
 import type { StudyDocument } from './types.ts';
 import { comprobarKbol, errorDeUv } from '../kbol-requisitos.ts';
+import { traducirRevision } from './revisar.ts';
 
 export interface DocumentConfig {
   /** KBOL checkout; Document Intelligence runs from `<kbolDir>/tools/di`. */
@@ -29,18 +30,18 @@ export function documentConfig(env: NodeJS.ProcessEnv = process.env, home = env.
   };
 }
 
-/** What `python -m di incorporar` prints on stdout (KBOL tools/di/di/incorporar.py). Only the fields used here. */
+/** What `python -m di add` prints on stdout (KBOL tools/di/di/add.py). Only the fields used here. */
 interface IncorporarOutput {
   original: { sha256: string; bytes: number };
-  docling?: { sha256?: string; paginas?: number };
-  estructura: { sha256: string };
-  contraste?: { resumen?: { recuerdo_documento?: number; respaldo_documento?: number; paginas_sin_capa_de_texto?: number[] } };
-  revisar?: string[];
+  docling?: { sha256?: string; pages?: number };
+  structure: { sha256: string };
+  crosscheck?: { summary?: { document_recall?: number; document_support?: number; pages_without_text_layer?: number[] } };
+  review?: string[];
 }
 
 const tail = (s: string) => s.trim().split(/\r?\n/).slice(-6).join('\n');
 
-/** `incorporar` prints one JSON object with `indent=1`; anything a dependency printed before it is skipped. */
+/** `add` prints one JSON object with `indent=1`; anything a dependency printed before it is skipped. */
 export function parseIncorporarStdout(stdout: string): IncorporarOutput {
   let out: IncorporarOutput;
   try { out = JSON.parse(stdout); }
@@ -49,7 +50,7 @@ export function parseIncorporarStdout(stdout: string): IncorporarOutput {
     if (start === -1) throw new Error('no hay JSON en la salida');
     out = JSON.parse(stdout.slice(start));
   }
-  if (!/^[0-9a-f]{64}$/.test(out?.original?.sha256 ?? '') || !/^[0-9a-f]{64}$/.test(out?.estructura?.sha256 ?? '')) throw new Error('faltan las huellas');
+  if (!/^[0-9a-f]{64}$/.test(out?.original?.sha256 ?? '') || !/^[0-9a-f]{64}$/.test(out?.structure?.sha256 ?? '')) throw new Error('faltan las huellas');
   return out;
 }
 
@@ -65,9 +66,9 @@ export function runIncorporar(file: string, config: DocumentConfig, signal: Abor
   try { comprobarKbol('Incorporar un PDF', config, path.join('tools', 'di')); }
   catch (error) { return Promise.reject(error); }
   return new Promise((resolve, reject) => {
-    const child = childProcess.spawn(config.uv, ['run', '--no-sync', 'python', '-m', 'di', 'incorporar', file], {
+    const child = childProcess.spawn(config.uv, ['run', '--no-sync', 'python', '-m', 'di', 'add', file], {
       cwd: path.join(config.kbolDir, 'tools', 'di'),
-      env: { ...process.env, KBOL_ALMACEN: config.almacen, PYTHONIOENCODING: 'utf-8' },
+      env: { ...process.env, KBOL_STORE: config.almacen, PYTHONIOENCODING: 'utf-8' },
       windowsHide: true,
     });
     let stdout = '', stderr = '';
@@ -127,8 +128,8 @@ export interface DocumentOptions {
   area?: () => string | null;
 }
 
-const NOT_TEACHING = new Set<PartType>(['referencias', 'agradecimientos']);
-const SUMMARY_TYPES = new Set<PartType>(['resumen', 'introduccion', 'conclusiones']);
+const NOT_TEACHING = new Set<PartType>(['references', 'acknowledgments']);
+const SUMMARY_TYPES = new Set<PartType>(['abstract', 'introduction', 'conclusions']);
 
 export function createDocumentService(store: StudyStore, options: DocumentOptions): DocumentService {
   const { config, now, newId, signal, onChange } = options;
@@ -152,15 +153,15 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
     let next: StudyDocument;
     try {
       const out = await runIncorporar(doc.path, config, signal);
-      const resumen = out.contraste?.resumen;
+      const resumen = out.crosscheck?.summary;
       next = {
         ...doc, status: 'listo', finishedAt: now(), error: null,
         original: { sha256: out.original.sha256, bytes: out.original.bytes },
-        doclingSha256: out.docling?.sha256 ?? null, estructuraSha256: out.estructura.sha256, paginas: out.docling?.paginas ?? null,
-        contraste: resumen ? { recuerdo: resumen.recuerdo_documento ?? 0, respaldo: resumen.respaldo_documento ?? 0, paginasSinTexto: resumen.paginas_sin_capa_de_texto ?? [] } : null,
-        revisar: (out.revisar ?? []).map(line => String(line).slice(0, 2000)),
+        doclingSha256: out.docling?.sha256 ?? null, estructuraSha256: out.structure.sha256, paginas: out.docling?.pages ?? null,
+        contraste: resumen ? { recuerdo: resumen.document_recall ?? 0, respaldo: resumen.document_support ?? 0, paginasSinTexto: resumen.pages_without_text_layer ?? [] } : null,
+        revisar: (out.review ?? []).map(line => traducirRevision(String(line)).slice(0, 2000)),
       };
-      if (readEstructura(config.almacen, out.estructura.sha256).original_sha256 !== out.original.sha256) throw new Error('la representación no deriva de este original');
+      if (readEstructura(config.almacen, out.structure.sha256).original_sha256 !== out.original.sha256) throw new Error('la representación no deriva de este original');
     } catch (error) {
       next = { ...doc, status: 'error', finishedAt: now(), error: (error as Error).message.slice(0, 4000) };
     }
@@ -198,14 +199,14 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
     page(input) {
       const r = fields(input, ['id', 'page'], 'input');
       const { doc, estructura } = ready(id(r.id, 'input.id'));
-      const pages = estructura.paginas.map(p => p.p).sort((a, b) => a - b);
+      const pages = estructura.pages.map(p => p.p).sort((a, b) => a - b);
       const total = pages.at(-1) ?? 0;
       if (!Number.isSafeInteger(r.page) || !pages.includes(r.page as number)) throw new StudyError('INVALID_INPUT', `La página debe estar entre 1 y ${total}`);
       const page = r.page as number;
-      const blocks = estructura.unidades.filter(u => u.paginas.includes(page)).map(u => {
-        const kind = unitKind(u.clave);
-        const heading = kind === 'seccion' ? sectionLabel(u.numero, u.titulo) || null : u.leyenda ?? null;
-        return { clave: u.clave, kind, heading, text: u.texto };
+      const blocks = estructura.units.filter(u => u.pages.includes(page)).map(u => {
+        const kind = unitKind(u.key);
+        const heading = kind === 'seccion' ? sectionLabel(u.number, u.title) || null : u.caption ?? null;
+        return { clave: u.key, kind, heading, text: u.text };
       });
       return { documentId: doc.id, title: doc.title, page, total, blocks };
     },
@@ -214,12 +215,12 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
       const r = fields(input, ['id'], 'input');
       const { doc, estructura } = ready(id(r.id, 'input.id'));
       const secciones: SectionSummary[] = [], tablas: FloatSummary[] = [], figuras: FloatSummary[] = [];
-      for (const u of estructura.unidades) {
-        const kind = unitKind(u.clave);
-        if (kind === 'seccion') secciones.push({ clave: u.clave, titulo: u.titulo ?? null, numero: u.numero ?? null, ruta: u.ruta ?? [], tipo: u.tipo ?? null, paginas: u.paginas });
-        else (kind === 'tabla' ? tablas : figuras).push({ clave: u.clave, leyenda: u.leyenda ?? null, paginas: u.paginas });
+      for (const u of estructura.units) {
+        const kind = unitKind(u.key);
+        if (kind === 'seccion') secciones.push({ clave: u.key, titulo: u.title ?? null, numero: u.number ?? null, ruta: u.path ?? [], tipo: u.part_type ?? null, paginas: u.pages });
+        else (kind === 'tabla' ? tablas : figuras).push({ clave: u.key, leyenda: u.caption ?? null, paginas: u.pages });
       }
-      return { document: doc, secciones, tablas, figuras, referencias: (estructura.referencias ?? []).map(x => ({ clave: x.clave, texto: x.texto })), avisos: estructura.avisos ?? [] };
+      return { document: doc, secciones, tablas, figuras, referencias: (estructura.references ?? []).map(x => ({ clave: x.key, texto: x.text })), avisos: estructura.warnings ?? [] };
     },
 
     verify(input) {
@@ -240,10 +241,10 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
       let estructura: EstructuraV1;
       try { estructura = ready(documentId).estructura; }
       catch (error) { throw new StudyError('INVALID_TRANSITION', `El documento vinculado no está disponible (${(error as Error).message}); vuelve a incorporarlo o quítalo de la unidad.`); }
-      const sections = estructura.unidades.filter(u => unitKind(u.clave) === 'seccion');
-      const chosen = locator ? located(sections, locator) : sections.filter(u => SUMMARY_TYPES.has(u.tipo ?? null));
+      const sections = estructura.units.filter(u => unitKind(u.key) === 'seccion');
+      const chosen = locator ? located(sections, locator) : sections.filter(u => SUMMARY_TYPES.has(u.part_type ?? null));
       const picked = chosen.length > 0 ? chosen : sections.slice(0, 3);
-      const joined = picked.map(u => u.texto).join('\n\n');
+      const joined = picked.map(u => u.text).join('\n\n');
       return joined.length > max ? `${joined.slice(0, max)}\n[…]` : joined;
     },
 
@@ -251,16 +252,16 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
       let estructura: EstructuraV1;
       try { estructura = ready(documentId).estructura; }
       catch (error) { throw new StudyError('INVALID_TRANSITION', `El documento vinculado no está disponible (${(error as Error).message}); vuelve a incorporarlo o quítalo de la unidad.`); }
-      const sections = estructura.unidades.filter(u => unitKind(u.clave) === 'seccion');
-      const chosen = locator ? located(sections, locator) : sections.filter(u => !NOT_TEACHING.has(u.tipo ?? null));
-      const joined = chosen.map(u => u.texto).join('\n\n');
+      const sections = estructura.units.filter(u => unitKind(u.key) === 'seccion');
+      const chosen = locator ? located(sections, locator) : sections.filter(u => !NOT_TEACHING.has(u.part_type ?? null));
+      const joined = chosen.map(u => u.text).join('\n\n');
       return joined.length > max ? { text: joined.slice(0, max), truncated: true } : { text: joined, truncated: false };
     },
 
     checkLocator(documentId, locator) {
       let estructura: EstructuraV1;
       try { estructura = ready(documentId).estructura; } catch { return; }
-      located(estructura.unidades.filter(u => unitKind(u.clave) === 'seccion'), locator);
+      located(estructura.units.filter(u => unitKind(u.key) === 'seccion'), locator);
     },
 
     idle: () => queue,
@@ -275,11 +276,11 @@ function located(sections: EstructuraUnit[], locator: string): EstructuraUnit[] 
   const page = PAGE_LOCATOR.exec(locator.trim());
   if (page) {
     const n = Number(page[1]);
-    const onPage = sections.filter(u => u.paginas.includes(n));
+    const onPage = sections.filter(u => u.pages.includes(n));
     if (onPage.length === 0) throw new StudyError('INVALID_INPUT', `La página ${n} no tiene secciones en el documento vinculado`);
     return onPage;
   }
-  const chosen = sections.filter(u => u.clave === locator || (u.numero !== undefined && u.numero !== null && (u.numero === locator || u.numero.startsWith(`${locator}.`))));
+  const chosen = sections.filter(u => u.key === locator || (u.number !== undefined && u.number !== null && (u.number === locator || u.number.startsWith(`${locator}.`))));
   if (chosen.length === 0) throw new StudyError('INVALID_INPUT', `La sección ${locator} no existe en el documento vinculado`);
   return chosen;
 }
