@@ -9,7 +9,7 @@
  *
  * Qué se registra: duración, modelo, tokens, coste y fin de cada turno (con el
  * título de la sesión), trabajos en segundo plano, extracciones,
- * compactaciones, estado de plugins, errores y avisos de consola y errores de
+ * compactaciones, operaciones de Estudio, errores y avisos de consola y errores de
  * petición de Next. Nunca el texto de los mensajes.
  *
  * Todo va envuelto en try/catch: el registro jamás puede romper un turno.
@@ -17,7 +17,6 @@
 import { format } from "node:util";
 import type { ServerEvent } from "../core/events.ts";
 import type { ChatRecord, JobRecord, TurnUsage } from "../core/contracts.ts";
-import type { PluginInfo } from "../core/plugins.ts";
 
 export const PREFIJO_CANAL = "@@registro ";
 
@@ -114,7 +113,6 @@ export interface DependenciasObservador {
 	costeTurno(turn: TurnUsage): number | null;
 	costeTrabajo(job: JobRecord): number | null;
 	extracciones(): { chatId: string; part?: { i: number; n: number }; phase: string; startedAt: number }[];
-	plugins(): Promise<PluginInfo[]>;
 	ahora?: () => number;
 }
 
@@ -127,7 +125,6 @@ export function crearObservadorServidor(deps: DependenciasObservador): () => voi
 	const trabajosVivos = new Map<string, number>(); // id → inicio (ms)
 	const extraccionesVivas = new Map<string, { inicio: number; fase: string }>();
 	const compactaciones = new Map<string, number>();
-	const erroresPlugin = new Map<string, string>();
 
 	const alEmpezarTurno = (chatId: string) => {
 		const chat = deps.getChat(chatId);
@@ -177,7 +174,7 @@ export function crearObservadorServidor(deps: DependenciasObservador): () => voi
 			trabajosVivos.delete(job.id);
 			registrar("trabajo", {
 				chatId,
-				tipo: job.kind === "plugin" && job.plugin ? `plugin:${job.plugin.pluginId}` : job.kind,
+				tipo: job.kind,
 				estado: job.status,
 				ms: (Date.parse(job.updatedAt) || ahora()) - inicio,
 				modelo: job.usage?.model,
@@ -202,23 +199,6 @@ export function crearObservadorServidor(deps: DependenciasObservador): () => voi
 		}
 	};
 
-	const alCambiarPlugins = async () => {
-		try {
-			for (const info of await deps.plugins()) {
-				const previo = erroresPlugin.get(info.id);
-				if (info.status === "error") {
-					if (previo !== info.error) registrar("plugin-estado", { plugin: info.id, estado: info.status, error: recortar(info.error ?? "", 500) }, "error");
-					erroresPlugin.set(info.id, info.error ?? "");
-				} else if (previo !== undefined) {
-					erroresPlugin.delete(info.id);
-					registrar("plugin-estado", { plugin: info.id, estado: info.status });
-				}
-			}
-		} catch {
-			/* */
-		}
-	};
-
 	const cancelar = deps.subscribe((event) => {
 		try {
 			switch (event.type) {
@@ -234,13 +214,11 @@ export function crearObservadorServidor(deps: DependenciasObservador): () => voi
 						registrar("compactacion", { chatId: event.chatId, ms: t0 === undefined ? undefined : ahora() - t0 });
 					}
 					break;
-				case "plugins-changed": void alCambiarPlugins(); break;
 			}
 		} catch {
 			/* el registro nunca rompe el bus */
 		}
 	});
-	void alCambiarPlugins();
 	return cancelar;
 }
 
@@ -254,12 +232,11 @@ export async function iniciarRegistro(): Promise<void> {
 	iniciado = true;
 	try {
 		envolverConsola();
-		const [{ subscribe }, { stores }, pricing, { extractionStatuses }, { getPluginHost }] = await Promise.all([
+		const [{ subscribe }, { stores }, pricing, { extractionStatuses }] = await Promise.all([
 			import("../core/events.ts"),
 			import("./stores.ts"),
 			import("./pricing.ts"),
 			import("../agent/subagents/extraction.ts"),
-			import("./plugins.ts"),
 		]);
 		crearObservadorServidor({
 			subscribe,
@@ -268,7 +245,6 @@ export async function iniciarRegistro(): Promise<void> {
 			costeTurno: pricing.turnCost,
 			costeTrabajo: pricing.jobCost,
 			extracciones: extractionStatuses,
-			plugins: async () => (await getPluginHost()).list(),
 		});
 		registrar("servidor-iniciado", { node: process.version });
 	} catch (err) {

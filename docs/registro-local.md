@@ -1,8 +1,15 @@
 # Registro local de sesión
 
-> **Solo local.** Vive en la rama `local/registro` del worktree `work\observabilidad`, sin remoto (`pushRemote` apunta a un remoto inexistente para que un `git push` falle). No se publica en `dpalazon-dev/harness-academico`. Para probar, arranca o compila desde `work\observabilidad` (`scripts\windows\arrancar.ps1` o `compilar.ps1`); `node_modules` y los de cada plugin son uniones a los de `work\publico`. Para traer lo nuevo de `main`: `git -C work\observabilidad rebase main`.
+HarnessAcademico puede guardar, en tu equipo, un registro de cada sesión de uso: cuánto tiempo estuvo abierta y activa, qué vistas usaste, los turnos del tutor (duración, modelo, tokens, coste), el trabajo en segundo plano, las operaciones de Estudio y todos los errores con su origen. Al cerrar queda un resumen legible. Nada sale del equipo; en la app instalada está apagado salvo que lo actives.
 
-HarnessAcademico guarda, en tu equipo, un registro de cada sesión de uso: cuánto tiempo estuvo abierta y activa, qué vistas usaste, los turnos del tutor (duración, modelo, tokens, coste), el trabajo en segundo plano, las operaciones de los plugins y todos los errores con su origen. Al cerrar queda un resumen legible. Nada sale del equipo.
+## Cuándo está activo
+
+| App | Por defecto | Para cambiarlo |
+|---|---|---|
+| Instalada | **Apagado** | `HA_REGISTRO=1` o `{ "registro": true }` en `%APPDATA%\HarnessAcademico\rutas.json` |
+| Desarrollo (`Arrancar.ps1`, `--lh-managed-dev`) | Encendido | `HA_REGISTRO=0` o `{ "registro": false }` en `rutas.json` |
+
+La variable de entorno manda sobre `rutas.json`. Con el registro apagado no se crea la carpeta `logs\sesiones` ni se escribe nada en ella; `main.log` (el registro de texto de la carcasa) sigue como siempre. El interruptor se lee al arrancar.
 
 ## Dónde
 
@@ -38,7 +45,7 @@ No hay visor externo: para un usuario y sesiones de un día, Grafana+Loki o SigN
 Se registra:
 
 - **Carcasa** (Electron): arranque con versiones, servidor listo y su tiempo, servidor terminado, actividad de la ventana, vistas visitadas (ruta sin parámetros, ids como `:id`), procesos caídos y excepciones.
-- **Servidor**: cada turno del tutor con id y título de la sesión, tipo, duración, modelo, llamadas, tokens, coste estimado, herramientas usadas y fallidas, motivo de fin y error; trabajos en segundo plano (tipo, estado, duración, coste, error); extracciones; compactaciones; plugins en error; cada operación de plugin (plugin, operación, duración, éxito, estado y mensaje si falla); todo `console.error` y `console.warn`; errores de petición de Next (`onRequestError`) con la ruta.
+- **Servidor**: cada turno del tutor con id y título de la sesión, tipo, duración, modelo, llamadas, tokens, coste estimado, herramientas usadas y fallidas, motivo de fin y error; trabajos en segundo plano (tipo, estado, duración, coste, error); extracciones; compactaciones; cada operación de Estudio (`/api/estudio`: operación, duración, éxito y mensaje si falla, sin la entrada ni el resultado); todo `console.error` y `console.warn`; errores de petición de Next (`onRequestError`) con la ruta.
 - **Renderizador**: errores de consola con archivo y línea, caídas, cuelgues y cargas fallidas.
 
 No se registra el texto de los mensajes, las respuestas del tutor, el contenido de los documentos, claves, cabeceras ni parámetros de URL. Antes de escribir, la carcasa sustituye las rutas personales por etiquetas (`~`, `<datos>`, `<conocimiento>`, `<almacen>`, `<uv>`, `<userData>`, `<app>`), oculta patrones de claves y tokens (`sk-…`, `Bearer …`, `api_key=…`, JWT) y el nombre de `ESTUDIO_NOMBRE`, y recorta cada texto a 2000 caracteres.
@@ -53,22 +60,12 @@ La carcasa anota cambios de estado: `activo` (ventana en primer plano y activida
 - Si un `eventos.jsonl` llega a **20 MB**, se anota `registro-limitado` y desde ahí solo se escriben errores (hasta 30 MB).
 - Un mismo error que se repite deja de escribirse tras 200 veces en la sesión.
 
-## Apagarlo
-
-Variable de entorno `HA_REGISTRO=0`, o en `%APPDATA%\HarnessAcademico\rutas.json`:
-
-```json
-{ "registro": false }
-```
-
-(junto a las demás claves). Se lee al arrancar.
-
 ## Cómo funciona
 
 - `electron/registro.cjs`: único escritor. Crea la sesión, redacta y escribe cada evento, observa las ventanas, resume y poda. No depende de Electron, así que `npm run registros` y las pruebas lo usan tal cual.
-- `src/server/registro.ts`: el servidor no escribe archivos. Si la carcasa define `HA_REGISTRO_CANAL=1`, emite cada evento por stdout como una línea `@@registro {json}`, que la carcasa intercepta (no llega a `main.log`). Observa el bus de `src/core/events.ts` (turnos, trabajos, extracciones, compactaciones, plugins) y envuelve `console.error`/`console.warn`.
-- `instrumentation.ts`: arranca el registro del servidor antes que los plugins y exporta `onRequestError`.
-- `src/server/plugin-transport.ts`: mide cada operación de plugin.
+- `src/server/registro.ts`: el servidor no escribe archivos. Si la carcasa define `HA_REGISTRO_CANAL=1`, emite cada evento por stdout como una línea `@@registro {json}`, que la carcasa intercepta (no llega a `main.log`). Observa el bus de `src/core/events.ts` (turnos, trabajos, extracciones, compactaciones) y envuelve `console.error`/`console.warn`.
+- `instrumentation.ts`: arranca el registro del servidor antes que Estudio y exporta `onRequestError`.
+- `src/server/estudio.ts` (`llamarEstudio`): mide cada operación de Estudio.
 
 Con un `next dev` lanzado aparte (`LH_DEV_URL`), la carcasa no ve la salida del servidor: solo quedan los eventos de la carcasa y del renderizador.
 
@@ -88,8 +85,7 @@ Con un `next dev` lanzado aparte (`LH_DEV_URL`), la carcasa no ve la salida del 
 | `trabajo` | servidor | `chatId`, `tipo`, `estado`, `ms`, `modelo`, `coste`, `error` |
 | `extraccion` | servidor | `chatId`, `ms`, `ultimaFase` |
 | `compactacion` | servidor | `chatId`, `ms` |
-| `plugin-op` | servidor | `plugin`, `operacion`, `ms`, `ok`, `estado`, `mensaje`, `pila` |
-| `plugin-estado` | servidor | `plugin`, `estado`, `error` |
+| `estudio-op` | servidor | `operacion`, `ms`, `ok`, `estado`, `mensaje`, `pila` |
 | `proveedor-error` (aviso) | servidor | `proveedor` (`chatgpt`), `crudo`: el texto original del fallo, antes de traducirlo al mensaje del chat |
 | `error-peticion` | servidor | `mensaje`, `pila`, `digest`, `metodo`, `ruta`, `plantilla`, `tipoRuta` |
 | `error` / `aviso` | servidor | `mensaje` (salida de `console.error`/`console.warn`) |
