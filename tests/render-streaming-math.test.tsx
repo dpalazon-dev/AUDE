@@ -77,7 +77,12 @@ for (const [name, surface] of Object.entries(surfaces)) describe(`streaming math
 		assert.equal(bold.querySelector("strong")?.textContent, "bold TAIL");
 		const link = documentFor(surface("[partial TAIL"));
 		assert.ok(link.body.textContent.includes("partial TAIL"));
-		assert.ok(link.body.textContent.includes("[blocked]"), "the incomplete-link placeholder is still hardened");
+		// streamdown >=2.8 ya no rinde el marcador «[blocked]» para el enlace a medio escribir: lo pinta como
+		// botón inerte (data-incomplete) sin href. La intención se mantiene: nada navegable ni ejecutable.
+		assert.equal(link.querySelectorAll("[href]").length, 0, "the incomplete link has no href");
+		assert.equal(link.querySelectorAll("a").length, 0, "the incomplete link is not an anchor");
+		assert.equal(link.querySelector('[data-streamdown="link"]')?.getAttribute("data-incomplete"), "true");
+		assert.ok(!link.body.textContent.includes("streamdown:incomplete-link"), "the internal placeholder URL never shows");
 	});
 
 	it("still removes script/event attributes and blocks javascript links", () => {
