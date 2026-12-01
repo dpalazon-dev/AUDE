@@ -51,28 +51,28 @@ npx electron-builder --linux --x64 --publish never # Linux
 
 ## CI and release modes (HarnessAcademico)
 
-HarnessAcademico releases only the unsigned Windows x64 NSIS installer, with no update feed. The macOS and Linux notes above come from LearnHarness and are untested in this fork.
+HarnessAcademico releases only the unsigned Windows x64 NSIS installer. Installed apps update from the repo's published GitHub Releases (`publish` in `electron-builder.yml` bakes `app-update.yml` into the package and writes `latest.yml` and the installer's `.blockmap` to `dist`). The macOS and Linux notes above come from LearnHarness and are untested in this fork.
 
 [CI](../.github/workflows/ci.yml) runs typecheck/tests/lint on Ubuntu, plus standalone/native checks on macOS, Windows, and Linux.
 
 [Desktop release](../.github/workflows/release.yml) has two modes:
 
 - **Manual dispatch:** builds the installer and its `.sha256` as a workflow artifact kept for seven days. No release is created.
-- **Matching `v<package.json version>` tag:** typecheck, tests, lint and the tag/version check; one job prepares the tag's draft (refusing a published or ambiguous match); then `windows-2025` runs the native renderer tests and `npm run desktop:dist:win`, computes the SHA-256 and uploads installer and checksum to the draft. Same-ref runs serialize rather than cancelling uploads. **The workflow never publishes the draft.**
+- **Matching `v<package.json version>` tag:** typecheck, tests, lint and the tag/version check; one job prepares the tag's draft (refusing a published or ambiguous match); then `windows-2025` runs the native renderer tests and `npm run desktop:dist:win`, computes the SHA-256 and uploads installer, checksum, `.blockmap` and `latest.yml` to the draft. Same-ref runs serialize rather than cancelling uploads. **The workflow never publishes the draft.**
 
 ### Draft verification
 
-The last step of the packaging job is read-only. It fails unless the release is still a draft, holds exactly `HarnessAcademico-<version>-x64-setup.exe` and its `.sha256`, and the checksum matches the downloaded installer. Only the upload and this step receive the token. The tests in [`tests/release-workflow.test.ts`](../tests/release-workflow.test.ts) fail if the workflow loses any gate, the checksum upload or this verification.
+The last step of the packaging job is read-only. It fails unless the release is still a draft, holds exactly `HarnessAcademico-<version>-x64-setup.exe`, its `.blockmap`, its `.sha256` and `latest.yml` (which must name that installer and version), and the checksum matches the downloaded installer. Only the upload and this step receive the token. The tests in [`tests/release-workflow.test.ts`](../tests/release-workflow.test.ts) fail if the workflow loses any gate, the checksum upload or this verification.
 
 ## Release runbook
 
 1. Agree scope and version, and complete the relevant checks and functional acceptance. Use manual dispatch for a rehearsal installer.
 2. Update the version in `package.json` and `package-lock.json`, commit, and push a matching `v<version>` tag.
-3. Wait for the release run. Inspect the draft: tag, notes (see [Release notes](#release-notes)), and the two assets. Diagnose failures before retrying; re-upload replaces same-named assets.
+3. Wait for the release run. Inspect the draft: tag, notes (see [Release notes](#release-notes)), and the four assets. Diagnose failures before retrying; re-upload replaces same-named assets.
 4. Install the draft's installer on a clean Windows profile and check first run.
-5. Publish the draft by hand.
+5. Publish the draft by hand. Only then do installed apps see it: the updater ignores drafts and pre-releases. Do not edit or re-upload `latest.yml` or the installer after publishing; the blockmap and the hashes in `latest.yml` must match the file.
 
-There is no automatic update: users install the new release over the old one.
+Installed apps check on start and every 6 hours, download the new installer in the background and install it on quit (or when the user taps *Reiniciar ahora*). Because the installer is unsigned, SmartScreen may warn again on an update.
 
 ## Release notes
 

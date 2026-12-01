@@ -89,11 +89,11 @@ describe("version and contextual copy", () => {
 		assert.equal(updateStatusText(state({ status: "disabled" })), UPDATE_DISABLED);
 		assert.equal(updateStatusText(state({ status: "checking" })), "Buscando actualizaciones…");
 		assert.equal(updateStatusText(state({ status: "downloading", version: "0.3.8" })), "Descargando la versión 0.3.8…");
-		assert.equal(updateStatusText(state({ status: "up-to-date" })), "En la última búsqueda no había ninguna versión más reciente.");
-		assert.equal(updateStatusText(state({ status: "downloaded", version: "0.3.8" })), "La versión 0.3.8 está lista. Se instalará al salir de la app.");
-		assert.equal(updateStatusText(state({ status: "error" })), "No se pudo buscar actualizaciones. Inténtalo más tarde.");
+		assert.equal(updateStatusText(state({ status: "up-to-date" })), "Ya tienes la última versión.");
+		assert.equal(updateStatusText(state({ status: "downloaded", version: "0.3.8" })), "Hay una versión nueva (0.3.8). Se instalará al cerrar la app.");
+		assert.equal(updateStatusText(state({ status: "error" })), "No se pudo comprobar si hay actualizaciones. Comprueba tu conexión e inténtalo más tarde.");
 		assert.equal(updateStatusText(state({ status: "downloading" })), "Descargando una actualización…");
-		assert.equal(updateStatusText(state({ status: "downloaded" })), "Hay una actualización lista. Se instalará al salir de la app.");
+		assert.equal(updateStatusText(state({ status: "downloaded" })), "Hay una versión nueva. Se instalará al cerrar la app.");
 	});
 });
 
@@ -110,7 +110,7 @@ describe("General update rows", () => {
 		const b = bridge(state({ status: "disabled" })); const host = await mount(<UpdateSettings {...props} />);
 		assert.ok(q(host, "row-version")); assert.equal(q(host, "update-check"), null);
 		assert.equal(q(host, "row-auto-update"), null); assert.equal(b.calls.check, 0);
-		// Disabled is not silence: the row says how this app is updated.
+		// Disabled is not silence: the row says why (only the installed app updates).
 		assert.equal(q(host, "update-status")?.textContent, UPDATE_DISABLED);
 	});
 
@@ -141,24 +141,24 @@ describe("General update rows", () => {
 		assert.equal(q(host, "update-status")!.textContent, "Descargando la versión 0.3.8…");
 		assert.equal((q(host, "update-check") as HTMLButtonElement).disabled, true);
 		await b.push(state({ status: "downloaded", version: "0.3.8", revision: 3 }));
-		assert.equal(q(host, "update-check"), null); assert.ok(q(host, "update-status")!.textContent!.includes("salir de la app"));
+		assert.equal(q(host, "update-check"), null); assert.ok(q(host, "update-status")!.textContent!.includes("cerrar la app"));
 		await click(q(host, "update-restart")); assert.equal(b.calls.install, 1);
 	});
 
 	it("up-to-date and failure statuses allow another manual check", async () => {
 		const b = bridge(); const host = await mount(<UpdateSettings {...props} />);
 		await b.push(state({ status: "up-to-date", revision: 1 }));
-		assert.equal(q(host, "update-status")!.textContent, "En la última búsqueda no había ninguna versión más reciente.");
+		assert.equal(q(host, "update-status")!.textContent, "Ya tienes la última versión.");
 		await b.push(state({ status: "error", revision: 2 }));
 		assert.equal((q(host, "update-check") as HTMLButtonElement).disabled, false);
-		assert.equal(q(host, "update-status")!.textContent, "No se pudo buscar actualizaciones. Inténtalo más tarde.");
+		assert.equal(q(host, "update-status")!.textContent, "No se pudo comprobar si hay actualizaciones. Comprueba tu conexión e inténtalo más tarde.");
 		await click(q(host, "update-check")); assert.equal(b.calls.check, 1);
 	});
 
 	it("bridge command rejection is handled without exposing raw diagnostics", async () => {
 		const b = bridge(); b.failCheck(); const host = await mount(<UpdateSettings {...props} />);
 		await click(q(host, "update-check"));
-		assert.equal(q(host, "update-status")!.textContent, "No se pudo buscar actualizaciones. Inténtalo más tarde.");
+		assert.equal(q(host, "update-status")!.textContent, "No se pudo comprobar si hay actualizaciones. Comprueba tu conexión e inténtalo más tarde.");
 		assert.ok(!host.textContent!.includes("sensitive"));
 	});
 
@@ -175,7 +175,7 @@ describe("General update rows", () => {
 		it(`dismisses ${version ?? "an unnamed update"} without installing, keeps Settings available, and shows a new version`, async () => {
 			const b = bridge(state({ status: "downloaded", version, revision: 1 }));
 			const host = await mount(<><UpdateSettings {...props} /><UpdateBanner /></>);
-			const dismiss = host.querySelector<HTMLElement>("[aria-label='Dismiss update notification']");
+			const dismiss = host.querySelector<HTMLElement>("[aria-label='Descartar el aviso de actualización']");
 			await click(dismiss);
 			assert.equal(q(host, "update-banner"), null);
 			assert.equal(b.calls.install, 0, "dismiss must not restart or install");
@@ -194,7 +194,7 @@ describe("General update rows", () => {
 	it("dismissal survives status transitions but is forgotten when the banner remounts", async () => {
 		const b = bridge(state({ status: "downloaded", version: "0.4.1", revision: 1 }));
 		const host = await mount(<UpdateBanner />);
-		await click(host.querySelector("[aria-label='Dismiss update notification']"));
+		await click(host.querySelector("[aria-label='Descartar el aviso de actualización']"));
 		await b.push(state({ status: "checking", revision: 2 }));
 		await b.push(state({ status: "downloaded", version: "0.4.1", revision: 3 }));
 		assert.equal(q(host, "update-banner"), null, "the same staged version stays hidden");
@@ -230,7 +230,7 @@ describe("General update rows", () => {
 		const snapshot = deferred<UpdateState>(); bridge(state(), snapshot.promise);
 		const host = await mount(<UpdateSettings {...props} />);
 		await act(async () => { snapshot.reject(new Error("sensitive error")); });
-		assert.equal(q(host, "update-status")!.textContent, "No se pudo buscar actualizaciones. Inténtalo más tarde.");
+		assert.equal(q(host, "update-status")!.textContent, "No se pudo comprobar si hay actualizaciones. Comprueba tu conexión e inténtalo más tarde.");
 		assert.ok(!host.textContent!.includes("sensitive"));
 	});
 });

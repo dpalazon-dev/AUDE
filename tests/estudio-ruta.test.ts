@@ -13,6 +13,7 @@ process.env.LH_DATA_DIR = TMP_DATA;
 
 const { POST } = await import("../app/api/estudio/route.ts");
 const { llamarEstudio, cambiarPlan } = await import("../components/estudio/llamar.ts");
+const { _canalDePrueba, PREFIJO_CANAL } = await import("../src/server/registro.ts");
 const realFetch = globalThis.fetch;
 
 after(() => {
@@ -55,6 +56,22 @@ describe("/api/estudio", () => {
 		const res = await llamar({ operation: "crear-plan", input: { goal: "" } });
 		assert.equal(res.status, 500);
 		assert.match(String(res.cuerpo.error), /must not be empty/);
+	});
+
+	it("con el registro local activo anota la duración y el resultado de cada operación, sin entrada ni resultado", async () => {
+		const lineas: string[] = [];
+		_canalDePrueba((l) => lineas.push(l));
+		process.env.HA_REGISTRO_CANAL = "1";
+		try {
+			await llamar({ operation: "espacios" });
+			await llamar({ operation: "crear-plan", input: { goal: "" } });
+		} finally {
+			delete process.env.HA_REGISTRO_CANAL;
+		}
+		const eventos = lineas.map((l) => JSON.parse(l.slice(PREFIJO_CANAL.length)) as Record<string, unknown>);
+		assert.deepEqual(eventos.map((e) => [e.evento, e.operacion, e.ok, e.nivel]), [["estudio-op", "espacios", true, "info"], ["estudio-op", "crear-plan", false, "error"]]);
+		assert.ok(typeof eventos[0]!.ms === "number", "lleva la duración");
+		assert.ok(eventos.every((e) => !("input" in e) && !("result" in e)), "no vuelca la entrada ni el resultado");
 	});
 
 	it("la interfaz llama por /api/estudio y entiende sus respuestas", async () => {
