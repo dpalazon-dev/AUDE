@@ -17,7 +17,7 @@ export interface LecturaGrafo { nodos: (NodoGrafo & { peldano: Peldano })[]; ari
 export interface GrafoService { lectura(): LecturaGrafo; invalidate(): void }
 
 /** Fuentes `original` de la base con su hash: lo que casa un documento incorporado con su fuente KBOL. */
-function fuentesOriginales(registros: readonly StoredRecord[]): { id: string; sha256: string }[] {
+export function fuentesOriginales(registros: readonly StoredRecord[]): { id: string; sha256: string }[] {
   return registros.flatMap(r => (r.header.type === 'fuente' && r.header.subtipo === 'original' && typeof r.header.id === 'string' && typeof r.header.sha256 === 'string'
     ? [{ id: r.header.id, sha256: r.header.sha256 }] : []));
 }

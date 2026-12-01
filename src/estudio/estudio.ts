@@ -17,8 +17,9 @@ import { StudyError, type StudyUnit } from './study/types.ts';
 import { kbConfig, openKbRepo } from './kb/repo.ts';
 import { createKbService } from './kb/service.ts';
 import { createKbCache } from './kb/cache.ts';
-import { createGrafoService } from './grafo/servicio.ts';
-import { separarContexto } from './grafo/nacimiento.ts';
+import { createGrafoService, fuentesOriginales } from './grafo/servicio.ts';
+import { separarContexto, unidadesRelacionadas } from './grafo/nacimiento.ts';
+import { modeloGrafo } from './grafo/modelo.ts';
 import { createKbSearch } from './kb/corpus.ts';
 import { extractProbeDump } from './probe.ts';
 import { createCiclo } from './study/ciclo.ts';
@@ -147,7 +148,21 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   invalidateSearch = () => kbSearch.invalidate();
   const personajes = createPersonajes(deps.dataDirectory);
   const margen = createMargen(study, { inference: deps.inference, signal: deps.signal, now, newId: randomUUID, buscar: q => kbSearch.search(q, { k: 8 }), libro: createLibro(deps.dataDirectory, { now, timeZone: TIME_ZONE }), personajes });
-  const preguntas = createGeneradorPreguntas(study, { inference: deps.inference, documents, signal: deps.signal, now, newId: randomUUID });
+  // Lo que una pregunta generada puede declarar poner a prueba: los hechos que citan la fuente KBOL del documento y las síntesis relacionadas con la unidad.
+  const registrosParaPreguntas = (documentId: string, unit: StudyUnit) => {
+    const registros = kbRecords();
+    const doc = study.getDocument(documentId);
+    const hash = doc?.original?.sha256;
+    const fuentes = fuentesOriginales(registros);
+    const citadas = new Set(fuentes.filter(f => f.sha256 === hash).map(f => f.id));
+    const datos = { fuentes, unidades: study.listUnits(), documentos: study.listDocuments() };
+    return modeloGrafo(registros).nodos.flatMap(n => {
+      const aplica = n.tipo === 'hecho' ? n.citas.some(c => citadas.has(c))
+        : n.tipo === 'sintesis' && unidadesRelacionadas(n.id, { ...datos, nacimiento: study.getNacimiento(n.id), citas: n.citas }).includes(unit.id);
+      return aplica ? [{ id: n.id, texto: n.titulo === n.texto || !n.texto ? n.titulo : `${n.titulo}. ${n.texto}` }] : [];
+    });
+  };
+  const preguntas = createGeneradorPreguntas(study, { inference: deps.inference, documents, signal: deps.signal, now, newId: randomUUID, registros: registrosParaPreguntas });
   // Las propuestas del margen (ticket 12d): aceptar crea el bloque o el borrador, descartar no deja rastro.
   const aceptacion = createAceptacion(study, { kb, now, newId: randomUUID });
   const paleta = createPaleta({
