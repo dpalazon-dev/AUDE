@@ -5,7 +5,9 @@
  * el equipo de David. Ahora propone una carpeta base (Documentos\HarnessAcademico),
  * deja elegir otra, y solo al aceptar crea `datos`, `conocimiento` y `almacen`
  * y escribe `rutas.json`. Nada se crea sin confirmación (spec, decisión 3).
- * `uv` se apunta si se encuentra; si no, se omite (es opcional, ver rutas.cjs).
+ * `uv`, git y KBOL no se piden ni se apuntan aquí: el instalador lleva `uv` y una git
+ * portátil y la app gestiona su KBOL (herramientas.cjs, kbol-gestionado.cjs). Apuntar el
+ * `uv` del sistema fijaría una ruta que puede dejar de existir y taparía el del instalador.
  * Un `rutas.json` existente nunca se toca: sus errores siguen mostrándose.
  * No importa Electron: recibe `dialog`, para probarlo sin pantalla. */
 const fs = require("node:fs");
@@ -20,25 +22,11 @@ function necesitaPrimerUso({ archivo, env }) {
 	return Object.keys(CLAVES).some((clave) => !OPCIONALES.has(clave) && !env[CLAVES[clave]]);
 }
 
-/** `uv.exe` en el PATH o en `~\.local\bin` (donde lo deja su instalador). */
-function buscarUv({ env, home, existe = (f) => { try { return fs.statSync(f).isFile(); } catch { return false; } } }) {
-	const nombres = process.platform === "win32" ? ["uv.exe"] : ["uv"];
-	const dirs = String(env.PATH ?? env.Path ?? "").split(path.delimiter).filter(Boolean);
-	if (home) dirs.push(path.join(home, ".local", "bin"));
-	for (const dir of dirs) {
-		for (const nombre of nombres) {
-			const candidato = path.join(dir, nombre);
-			if (path.isAbsolute(candidato) && existe(candidato)) return candidato;
-		}
-	}
-	return null;
-}
-
 /**
- * @param {{archivo: string, documentos: string, dialog: any, uv: string | null}} options
+ * @param {{archivo: string, documentos: string, dialog: any}} options
  * @returns {Promise<{ok: true, base: string, rutas: Record<string, string>} | {ok: false}>}
  */
-async function prepararPrimerUso({ archivo, documentos, dialog, uv }) {
+async function prepararPrimerUso({ archivo, documentos, dialog }) {
 	let base = path.join(documentos, "HarnessAcademico");
 	for (;;) {
 		const { response } = await dialog.showMessageBox({
@@ -46,7 +34,7 @@ async function prepararPrimerUso({ archivo, documentos, dialog, uv }) {
 			title: "HarnessAcademico: primer uso",
 			message: "¿Dónde guardo tus datos de estudio?",
 			detail: `Se crearán tres carpetas en:\n${base}\n\n• datos: conversaciones, unidades y ajustes\n• conocimiento: tu base de conocimiento\n• almacen: los PDF que incorpores\n\n` +
-				(uv ? "" : "No encuentro uv: la app funciona, pero incorporar PDF y validar la base necesitan uv y KBOL.\n\n") +
+				"La primera vez, la app descarga de GitHub, en segundo plano, KBOL (unos 15 MB), el formato de tu base de conocimiento. No envía datos tuyos.\n\n" +
 				`Podrás cambiar cada carpeta después en:\n${archivo}`,
 			buttons: ["Usar esta carpeta", "Elegir otra carpeta…", "Salir"],
 			defaultId: 0, cancelId: 2, noLink: true,
@@ -68,7 +56,6 @@ async function prepararPrimerUso({ archivo, documentos, dialog, uv }) {
 		rutas[nombre] = path.join(base, nombre);
 		fs.mkdirSync(rutas[nombre], { recursive: true });
 	}
-	if (uv) rutas.uv = uv;
 	fs.mkdirSync(path.dirname(archivo), { recursive: true });
 	// `wx`: si otro proceso lo escribió entretanto, se respeta el suyo.
 	try {
@@ -79,4 +66,4 @@ async function prepararPrimerUso({ archivo, documentos, dialog, uv }) {
 	return { ok: true, base, rutas };
 }
 
-module.exports = { necesitaPrimerUso, buscarUv, prepararPrimerUso, CARPETAS };
+module.exports = { necesitaPrimerUso, prepararPrimerUso, CARPETAS };
