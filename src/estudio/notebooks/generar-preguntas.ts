@@ -4,7 +4,7 @@ import { ask, strongModel } from '../practice/model.ts';
 import { DOCUMENT_PREFIX, NOTACION } from '../practice/prompts.ts';
 import { LIMITS } from '../practice/schema.ts';
 import { trabajoPorFuente } from '../armazon.ts';
-import { fields, id } from '../study/schema.ts';
+import { fields, id, MAX_REGISTROS } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { StudyError, type StudyUnit } from '../study/types.ts';
 import { composeNote, MAX_BLOCKS, MAX_TEXT, type Block, type Notebook } from './types.ts';
@@ -95,7 +95,7 @@ function leerPreguntas(value: unknown, entregados: ReadonlySet<string>): Pregunt
     const clave = pregunta.toLowerCase().replace(/\s+/g, ' ');
     if (vistas.has(clave)) continue;
     vistas.add(clave);
-    const registros = Array.isArray(ids) ? [...new Set(ids.filter((x): x is string => typeof x === 'string' && entregados.has(x)))] : [];
+    const registros = Array.isArray(ids) ? [...new Set(ids.filter((x): x is string => typeof x === 'string' && entregados.has(x)))].slice(0, MAX_REGISTROS) : [];
     out.push({ pregunta, respuesta, registros });
   }
   if (lista.length > 0 && out.length === 0) throw new StudyError('INVALID_INPUT', 'El modelo no devolvió preguntas válidas');
