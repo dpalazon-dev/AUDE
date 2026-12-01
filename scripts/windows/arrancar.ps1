@@ -26,6 +26,9 @@ if ($Kbol) {
     $env:ESTUDIO_KBOL_DIR = $Kbol
 }
 if (!$env:LH_DATA_DIR) { Write-Warning 'Sin LH_DATA_DIR: la app usará su carpeta de datos por defecto.' }
+if (!(Test-Path -LiteralPath (Join-Path $app 'vendor\sttin\parakeet-cli.exe') -PathType Leaf)) {
+    Write-Warning 'Sin el motor de dictado local: ejecuta "node scripts/stt-fetch.mjs" en la carpeta de la app (descarga unos 680 MB).'
+}
 $env:LH_DEV_NODE = $node
 Push-Location -LiteralPath $app
 try {
