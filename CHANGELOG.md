@@ -4,6 +4,10 @@ All notable changes to HarnessAcademico. The format follows [Keep a Changelog](h
 
 ## Unreleased
 
+### Added
+
+- Guided interactive tutorial on first launch: it highlights the real interface (the rest is dimmed) and moves on when you actually do each thing: connect a model, optionally prepare PDF reading, create a space and a plan, ask the tutor in a notebook, and practise. Steps already done are skipped. Repeat it from Settings → General or Help → Repeat the tutorial; its state is saved in `general.tutorial`.
+
 ### Changed
 
 - The app works only with the public KBOL (`dpalazon-dev/KBOL` 0.13 or later, in English): commands (`validate`, `citations`, `integrity`, `di add`), record format, ID prefixes (`SRC`, `FACT`, `ROLE`, `SYN`), the `structure-v1` structure and the store metadata. Data written with the Spanish KBOL is migrated once with `scripts/conocimiento/migrar-a-kbol-publico.mjs`.
