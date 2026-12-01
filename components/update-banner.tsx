@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * The auto-update banner (Wave C, owner 2026-10-10: silent download +
- * restart-banner UX). The shell pushes "lh:update-status" once a staged
- * update exists (electron/main.cjs update-downloaded). Snapshot retrieval
- * also covers a late load. The card offers Restart alongside Settings.
+ * Aviso de actualización: la descarga es silenciosa y este aviso aparece
+ * cuando ya hay una versión lista. El shell emite "lh:update-status" al
+ * terminar de descargar (electron/main.cjs, update-downloaded); la
+ * recuperación de la instantánea cubre una carga tardía. Ofrece reiniciar ya.
  * Browser builds have no window.lh and never see a push: renders null.
  *
  * Dismissing hides this version for the mounted window only; the update
@@ -25,19 +25,19 @@ export default function UpdateBanner() {
 			className="fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-lg border border-border bg-popover px-4 py-3 shadow-lg"
 		>
 			<div className="text-sm">
-				<span className="font-medium">HarnessAcademico {ready.version ?? "update"} is ready</span>
-				<span className="text-muted-foreground"> — restart to finish installing.</span>
+				<span className="font-medium">{ready.version ? `Hay una versión nueva (${ready.version}).` : "Hay una versión nueva."}</span>
+				<span className="text-muted-foreground"> Se instalará al cerrar la app.</span>
 			</div>
 			<button
 				type="button"
 				onClick={() => window.lh?.installUpdate?.()}
 				className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent/80"
 			>
-				Restart
+				Reiniciar ahora
 			</button>
 			<button
 				type="button"
-				aria-label="Dismiss update notification"
+				aria-label="Descartar el aviso de actualización"
 				onClick={() => setDismissedVersion(ready.version)}
 				className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 			>

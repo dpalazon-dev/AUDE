@@ -14,10 +14,10 @@ export type UpdateState = {
 
 export const APP_VERSION = process.env.LH_VERSION ?? "";
 const HOMEPAGE = process.env.LH_HOMEPAGE ?? "";
-export const UPDATE_DISABLED = "Esta app no se actualiza sola. Para cambiar de versión, instala la nueva encima: tus datos se conservan.";
-export const MANUAL_UPDATE_HINT = "Al buscar se descargan las actualizaciones disponibles, que se instalan al salir de la app.";
-export const AUTO_UPDATE_HINT = "Busca al arrancar y cada 24 horas. Desactivarlo no detiene una actualización en curso ni una lista para instalar.";
-const UPDATE_ERROR = "No se pudo buscar actualizaciones. Inténtalo más tarde.";
+export const UPDATE_DISABLED = "Las actualizaciones solo funcionan en la app instalada, no en la versión de desarrollo.";
+export const MANUAL_UPDATE_HINT = "Si hay una versión nueva, se descarga sola y se instala al cerrar la app. Tus datos se conservan.";
+export const AUTO_UPDATE_HINT = "Mira si hay una versión nueva al abrir la app y cada 6 horas. Solo consulta qué versión está publicada: no envía datos tuyos. Desactivarlo no detiene una actualización en curso ni una lista para instalar.";
+const UPDATE_ERROR = "No se pudo comprobar si hay actualizaciones. Comprueba tu conexión e inténtalo más tarde.";
 
 /** Subscribe before requesting the snapshot. IPC replies and pushes can
  * cross; a revision prevents an older reply from hiding a newer event.
@@ -49,8 +49,8 @@ export function updateStatusText(state: UpdateState | null): string | null {
 	switch (state?.status) {
 		case "checking": return "Buscando actualizaciones…";
 		case "downloading": return state.version ? `Descargando la versión ${state.version}…` : "Descargando una actualización…";
-		case "up-to-date": return "En la última búsqueda no había ninguna versión más reciente.";
-		case "downloaded": return state.version ? `La versión ${state.version} está lista. Se instalará al salir de la app.` : "Hay una actualización lista. Se instalará al salir de la app.";
+		case "up-to-date": return "Ya tienes la última versión.";
+		case "downloaded": return state.version ? `Hay una versión nueva (${state.version}). Se instalará al cerrar la app.` : "Hay una versión nueva. Se instalará al cerrar la app.";
 		case "error": return UPDATE_ERROR;
 		case "disabled": return UPDATE_DISABLED;
 		default: return null;
@@ -97,7 +97,7 @@ export function UpdateSettings({
 				}
 			>
 				{active && (state.status === "downloaded" ? (
-					<Button type="button" size="xs" className="cursor-pointer" data-testid="update-restart" onClick={() => window.lh?.installUpdate?.()}>Reiniciar</Button>
+					<Button type="button" size="xs" className="cursor-pointer" data-testid="update-restart" onClick={() => window.lh?.installUpdate?.()}>Reiniciar y actualizar</Button>
 				) : (
 					<Button type="button" size="xs" variant="outline" className="cursor-pointer disabled:cursor-not-allowed" data-testid="update-check" disabled={busy} aria-busy={busy} onClick={check}>
 						{busy && <BrailleSpinner label={state.status === "downloading" ? "Descargando la actualización" : "Buscando actualizaciones"} />}
