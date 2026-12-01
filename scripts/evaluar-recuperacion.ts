@@ -3,7 +3,7 @@
  *
  *   npx tsx scripts/evaluar-recuperacion.ts --datos <datos de Estudio> [--kb <Learning>] [--almacen <dir>] [--k 5]
  *
- * The bench lives in `<Learning>/evaluacion/preguntas.json`: [{ "pregunta": "...", "esperados": ["HE-…", "documento:<id>#<clave>"] }].
+ * The bench lives in `<Learning>/evaluacion/preguntas.json`: [{ "pregunta": "...", "esperados": ["FACT-…", "documento:<id>#<key>"] }].
  */
 import fs from 'node:fs';
 import path from 'node:path';

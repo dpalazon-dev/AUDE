@@ -9,7 +9,7 @@ import { entidad, fuenteDerivada, fuenteOriginal, hechoFromQuote, pregunta, sint
 import type { KbDraft } from './drafts.ts';
 import { recordPath, renderRecord } from './records.ts';
 import type { KbRepo } from './repo.ts';
-import { ENTITY_CLASSES, type EntityClass, type KbHecho, type KbRecord } from './types.ts';
+import { ENTITY_CLASSES, tipoApp, type EntityClass, type KbFact, type KbRecord } from './types.ts';
 import { nombreEstudiante } from '../identidad.ts';
 import { parseNacimiento, type ContextoNacimiento } from '../grafo/nacimiento.ts';
 
@@ -29,21 +29,21 @@ export interface KbService {
 
 const DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
 const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
-/** KBOL's `basada_en` only points at sources and facts. */
-const EVIDENCE_TYPES = ['fuente', 'hecho'];
+/** KBOL's `based_on` only points at sources and facts. */
+const EVIDENCE_TYPES = ['source', 'fact'];
 
 /** Every record ID a record points at, without clause anchors. */
 function referencesOf(record: Record<string, unknown>): string[] {
   const out: string[] = [];
-  for (const field of ['afecta_a', 'basada_en', 'dependencias', 'derivada_de']) {
+  for (const field of ['affects', 'based_on', 'dependencies', 'derived_from']) {
     const v = record[field];
     if (Array.isArray(v)) out.push(...v.filter((x): x is string => typeof x === 'string'));
   }
-  for (const s of (record.sources as { resource?: string; representacion_id?: string }[] | undefined) ?? []) {
+  for (const s of (record.sources as { resource?: string; representation_id?: string }[] | undefined) ?? []) {
     if (s.resource) out.push(s.resource);
-    if (s.representacion_id) out.push(s.representacion_id);
+    if (s.representation_id) out.push(s.representation_id);
   }
-  if (typeof record.responsable === 'string') out.push(record.responsable);
+  if (typeof record.owner === 'string') out.push(record.owner);
   return [...new Set(out.map(r => r.split('#')[0]!))];
 }
 
@@ -65,16 +65,16 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
 
   /** The two source records of a paper, reused when they exist (committed or pending) and built otherwise. */
   function sourcesFor(doc: StudyDocument, extra: { origen: string; acceso: string }): RegisteredSources & { created: Built<KbRecord>[] } {
-    const fuentes = allHeaders().map(x => x.header).filter(h => h.type === 'fuente');
+    const fuentes = allHeaders().map(x => x.header).filter(h => h.type === 'source');
     const created: Built<KbRecord>[] = [];
-    let original = fuentes.find(h => h.subtipo === 'original' && h.sha256 === doc.original!.sha256)?.id as string | undefined;
+    let original = fuentes.find(h => h.subtype === 'original' && h.sha256 === doc.original!.sha256)?.id as string | undefined;
     if (!original) {
       const built = fuenteOriginal(doc, extra);
       created.push(built);
       original = built.record.id;
     }
     // A paper incorporated again with a different structure gets a new derived source: citations resolve against what was verified.
-    let derivada = fuentes.find(h => h.subtipo === 'derivada' && h.sha256 === doc.estructuraSha256 && Array.isArray(h.derivada_de) && (h.derivada_de as string[]).includes(original!))?.id as string | undefined;
+    let derivada = fuentes.find(h => h.subtype === 'derived' && h.sha256 === doc.estructuraSha256 && Array.isArray(h.derived_from) && (h.derived_from as string[]).includes(original!))?.id as string | undefined;
     if (!derivada) {
       const built = fuenteDerivada(doc, original, extra.acceso);
       created.push(built);
@@ -86,8 +86,8 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
   const defaults = (doc: StudyDocument) => ({ origen: `Incorporado por ${nombreEstudiante()} el ${now().slice(0, 10)} desde ${doc.path}`, acceso: 'Copia personal para estudio' });
 
   function knownEntities(): { id: string; nombre: string; alias: string[]; clase: string }[] {
-    return allHeaders().map(x => x.header).filter(h => h.type === 'entidad').map(h => ({
-      id: h.id as string, nombre: h.nombre as string, alias: (h.alias as string[]) ?? [], clase: h.clase_entidad as string,
+    return allHeaders().map(x => x.header).filter(h => h.type === 'entity').map(h => ({
+      id: h.id as string, nombre: h.name as string, alias: (h.aliases as string[]) ?? [], clase: h.entity_class as string,
     }));
   }
 
@@ -111,7 +111,7 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
       if (r.clase_entidad !== undefined && !ENTITY_CLASSES.includes(r.clase_entidad as EntityClass)) throw new StudyError('INVALID_INPUT', `clase_entidad debe ser una de: ${ENTITY_CLASSES.join(', ')}`);
       const clase = r.clase_entidad as EntityClass | undefined;
       const names = [nombre, ...alias].map(fold);
-      const candidates = [...known, ...created.map(c => ({ id: c.record.id, nombre: (c.record as { nombre: string }).nombre, alias: (c.record as { alias: string[] }).alias, clase: (c.record as { clase_entidad: string }).clase_entidad }))];
+      const candidates = [...known, ...created.map(c => ({ id: c.record.id, nombre: (c.record as { name: string }).name, alias: (c.record as { aliases: string[] }).aliases, clase: (c.record as { entity_class: string }).entity_class }))];
       const match = candidates.find(e => [e.nombre, ...e.alias].map(fold).some(n => names.includes(n)));
       if (match) {
         if (clase && match.clase !== clase) throw new StudyError('INVALID_INPUT', `«${nombre}» ya existe como ${match.clase} (${match.id}): usa ese ID o un nombre distinto`);
@@ -133,12 +133,12 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
       const v = text(x, 200, `${path}[${i}]`, { required: true });
       const type = typeOf.get(v);
       if (!type) throw new StudyError('NOT_FOUND', `${v} no existe en la base`);
-      if (types && !types.includes(type)) throw new StudyError('INVALID_INPUT', `${path} solo admite ${types.join(' o ')}; ${v} es ${type}`);
+      if (types && !types.includes(type)) throw new StudyError('INVALID_INPUT', `${path} solo admite ${types.map(tipoApp).join(' o ')}; ${v} es ${tipoApp(type)}`);
       return v;
     });
   }
 
-  const NODOS = ['hecho', 'sintesis', 'pregunta', 'entidad'];
+  const NODOS = ['fact', 'synthesis', 'question', 'entity'];
 
   /** Saves the draft and, once per knowledge record it creates (not sources), where it was born. Nacimientos are checked
    * before anything is written, so an invalid context leaves no draft behind. */
@@ -175,14 +175,14 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
   function reverifyQuotes(records: Built<KbRecord>[]): void {
     const local = new Map(records.map(x => [x.record.id, x.record as unknown as Record<string, unknown>]));
     for (const { record } of records) {
-      if (record.type !== 'hecho') continue;
-      const source = (record as KbHecho).sources[0];
-      if (!source?.representacion_id || !source.ancla || !source.contexto) continue;
-      const derivada = local.get(source.representacion_id) ?? repo.get(source.representacion_id)?.header;
-      const page = parsePdfAnchor(source.ancla)?.p;
+      if (record.type !== 'fact') continue;
+      const source = (record as KbFact).sources[0];
+      if (!source?.representation_id || !source.anchor || !source.context) continue;
+      const derivada = local.get(source.representation_id) ?? repo.get(source.representation_id)?.header;
+      const page = parsePdfAnchor(source.anchor)?.p;
       const doc = store.listDocuments().find(d => d.status === 'listo' && d.original?.sha256 === source.hash && d.estructuraSha256 === derivada?.sha256);
       if (!doc || page === undefined) throw new StudyError('INVALID_TRANSITION', `La cita de «${record.title}» ya no se puede comprobar: el paper no está incorporado con la estructura citada. Vuelve a capturarla.`);
-      const check = documents.verify({ documentId: doc.id, page, quote: source.contexto });
+      const check = documents.verify({ documentId: doc.id, page, quote: source.context });
       if (check.estado !== 'resuelta') throw new StudyError('INVALID_TRANSITION', `La cita de «${record.title}» ya no se verifica: ${check.motivo}`);
     }
   }

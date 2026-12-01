@@ -10,7 +10,7 @@ import { tempStore } from './estudio-study-fixtures.ts';
 
 const realSpawn = childProcess.spawn;
 
-/** Replaces `uv` with a Node script that behaves like `python -m di incorporar`: the external process is the boundary mocked. */
+/** Replaces `uv` with a Node script that behaves like `python -m di add`: the external process is the boundary mocked. */
 function fakeDi(t: TestContext, behaviour: { stdout?: string; stderr?: string; code?: number }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-fakedi-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -18,7 +18,7 @@ function fakeDi(t: TestContext, behaviour: { stdout?: string; stderr?: string; c
   fs.writeFileSync(script, `process.stdout.write(${JSON.stringify(behaviour.stdout ?? '')}); process.stderr.write(${JSON.stringify(behaviour.stderr ?? '')}); process.exit(${behaviour.code ?? 0});`);
   const calls: { command: string; args: string[]; cwd: string; almacen: string }[] = [];
   const fake = (command: string, args: string[], options: { cwd: string; env: Record<string, string> }) => {
-    calls.push({ command, args, cwd: options.cwd, almacen: options.env.KBOL_ALMACEN! });
+    calls.push({ command, args, cwd: options.cwd, almacen: options.env.KBOL_STORE! });
     return realSpawn(process.execPath, [script], { ...options, cwd: dir } as childProcess.SpawnOptions);
   };
   t.mock.method(childProcess, 'spawn', fake as never);
@@ -38,12 +38,12 @@ function setup(t: TestContext, behaviour: Parameters<typeof fakeDi>[1] | ((estru
     config: { ...documentConfig({} as NodeJS.ProcessEnv, 'C:/home'), kbolDir: kbol, almacen }, now: () => new Date(Date.UTC(2026, 10, 11, 10, n)).toISOString(),
     newId: () => `doc${++n}`, signal: new AbortController().signal, onChange: () => { changes++; },
   });
-  return { store, calls, pdf, service, estructuraSha, kbol, changes: () => changes };
+  return { store, calls, pdf, service, estructuraSha, almacen, kbol, changes: () => changes };
 }
 
 const OUTPUT = (estructuraSha: string) => JSON.stringify({
-  original: { sha256: ORIGINAL_SHA, bytes: 22 }, docling: { sha256: 'b'.repeat(64), paginas: 2 }, estructura: { sha256: estructuraSha },
-  contraste: { resumen: { recuerdo_documento: 0.99, respaldo_documento: 0.98, paginas_sin_capa_de_texto: [] } }, revisar: ['página 1'],
+  original: { sha256: ORIGINAL_SHA, bytes: 22 }, docling: { sha256: 'b'.repeat(64), pages: 2 }, structure: { sha256: estructuraSha },
+  crosscheck: { summary: { document_recall: 0.99, document_support: 0.98, pages_without_text_layer: [] } }, review: ['pages without any unit: [1]', 'a message of a future KBOL'],
 });
 
 test('a PDF is incorporated in the background and becomes ready with its hashes and contrast', async t => {
@@ -57,7 +57,10 @@ test('a PDF is incorporated in the background and becomes ready with its hashes 
   assert.equal(ready.status, 'listo');
   assert.equal(ready.estructuraSha256, f.estructuraSha);
   assert.deepEqual(ready.contraste, { recuerdo: 0.99, respaldo: 0.98, paginasSinTexto: [] });
-  assert.deepEqual(f.calls[0]!.args, ['run', '--no-sync', 'python', '-m', 'di', 'incorporar', f.pdf]);
+  assert.deepEqual(f.calls[0]!.args, ['run', '--no-sync', 'python', '-m', 'di', 'add', f.pdf]);
+  assert.equal(f.calls[0]!.almacen, f.almacen, 'the store reaches di as KBOL_STORE');
+  assert.deepEqual(ready.revisar, ['páginas sin ninguna unidad: [1]', 'a message of a future KBOL'], 'known review texts are shown in Spanish, an unknown one as KBOL wrote it');
+  assert.equal(ready.paginas, 2);
   assert.equal(f.calls[0]!.cwd, path.join(f.kbol, 'tools', 'di'));
   assert.equal(f.changes(), 1);
 });
@@ -99,7 +102,7 @@ test('detail summarises the structure for orientation and verify checks quotes a
   const doc = s.incorporate({ path: f.pdf });
   await s.idle();
   const detail = s.detail({ id: doc.id });
-  assert.deepEqual(detail.secciones.map(x => [x.numero, x.tipo]), [['1', 'introduccion'], ['2', 'metodo']]);
+  assert.deepEqual(detail.secciones.map(x => [x.numero, x.tipo]), [['1', 'introduction'], ['2', 'method']]);
   assert.deepEqual(detail.tablas.map(x => x.leyenda), ['Table 1: Results on SWaT']);
   assert.deepEqual(detail.figuras.map(x => x.leyenda), ['Figure 1: Architecture']);
   assert.equal(detail.referencias.length, 1);
@@ -159,7 +162,7 @@ test('one failed save does not stop the incorporations queued after it', async t
 
 test('stdout noise before the JSON is skipped, and a structure of another original is rejected', async t => {
   const { parseIncorporarStdout } = await import('../src/estudio/documents/incorporar.ts');
-  assert.equal(parseIncorporarStdout(`Downloading model...\n{\n "original": {"sha256": "${'a'.repeat(64)}", "bytes": 1},\n "estructura": {"sha256": "${'b'.repeat(64)}"}\n}\n`).original.bytes, 1);
+  assert.equal(parseIncorporarStdout(`Downloading model...\n{\n "original": {"sha256": "${'a'.repeat(64)}", "bytes": 1},\n "structure": {"sha256": "${'b'.repeat(64)}"}\n}\n`).original.bytes, 1);
   const f = setup(t, sha => ({ stdout: OUTPUT(sha).replace(ORIGINAL_SHA, 'd'.repeat(64)) }));
   const s = f.service();
   const doc = s.incorporate({ path: f.pdf });

@@ -1,6 +1,6 @@
 import type { SearchResult } from './search.ts';
 
-/** One question of David's bench: the ids (records, or `documento:<id>#<clave>`) a good search must return. */
+/** One question of David's bench: the ids (records, or `documento:<id>#<key>`) a good search must return. */
 export interface BenchQuestion { pregunta: string; esperados: string[]; entidad?: string }
 
 export interface BenchReport {

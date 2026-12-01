@@ -4,7 +4,7 @@ import * as path from 'node:path';
 /** KBOL y uv son opcionales en el compilado (equipos sin ellos arrancan igual).
  * Solo incorporar PDF y guardar en la base de conocimiento los necesitan: aquí
  * se comprueba antes de lanzar nada, con un mensaje que dice qué falta. */
-export const GUIA_KBOL = 'Instala uv (https://docs.astral.sh/uv/) y KBOL (https://github.com/dpalazon-dev/KBOL), y apunta "uv" en rutas.json y ESTUDIO_KBOL_DIR si KBOL no está en tu carpeta de usuario.';
+export const GUIA_KBOL = 'Instala uv (https://docs.astral.sh/uv/), clona KBOL (https://github.com/dpalazon-dev/KBOL) y ejecuta `uv sync` en su raíz y en `tools/di`; apunta "uv" en rutas.json y ESTUDIO_KBOL_DIR si KBOL no está en ~/KBOL (carpeta de usuario).';
 
 export function comprobarKbol(uso: string, config: { kbolDir: string; uv: string }, carpeta = '.', existe = fs.existsSync): void {
   const faltan: string[] = [];
