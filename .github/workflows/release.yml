@@ -109,6 +109,16 @@ jobs:
         env:
           NODE_ENV: test
           ELECTRON_RUN_AS_NODE: "1"
+      # uv and MinGit ship inside the installer (scripts/tools-fetch.mjs pins both by
+      # SHA-256). Cached so a rerun does not download them again; desktop:dist:win
+      # fetches them anyway if the cache is empty.
+      - name: Cache bundled tools (uv, MinGit)
+        uses: actions/cache@v4
+        with:
+          path: vendor/tools-cache
+          key: tools-${{ hashFiles('scripts/tools-fetch.mjs') }}
+      - name: Download and verify bundled tools
+        run: node scripts/tools-fetch.mjs
       - name: Build and verify the Windows installer
         run: npm run desktop:dist:win
       - name: SHA-256 of the installer

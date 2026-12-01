@@ -175,6 +175,16 @@ win:
       to: stt
     - from: licenses/stt
       to: licenses/stt
+    # uv + MinGit (scripts/tools-fetch.mjs), so nobody installs them by hand; the
+    # app resolves them under resources/tools (electron/herramientas.cjs).
+    - from: vendor/tools
+      to: tools
+    - from: licenses/tools
+      to: licenses/tools
+    # The knowledge base's pre-commit hook, which the app installs in its git
+    # repository when it initializes it (src/estudio/kb/repo.ts).
+    - from: scripts/conocimiento/pre-commit
+      to: conocimiento/pre-commit
   target:
     - target: nsis
       arch:

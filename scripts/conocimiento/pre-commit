@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # Gancho pre-commit del repositorio de conocimiento (la base KBOL de la app).
 #
 # Dos puertas, solo si el commit toca registros de kb/:
@@ -14,7 +14,12 @@
 #    garantía de KBOL, no la copia en TypeScript de la app: si esa copia se
 #    desalinea de citations.py, el commit se rechaza aquí. Cuesta alrededor de 1 s.
 #
-# KBOL: el KBOL público (dpalazon-dev/KBOL 0.13 o posterior), en ESTUDIO_KBOL_DIR o ~/KBOL.
+# Intérprete: `sh`, no `bash`, y solo sintaxis POSIX. La app lleva MinGit (Git for Windows mínimo), que trae `sh` pero no
+# `bash.exe`: con `#!/bin/bash`, Git buscaría `bash` en el PATH y, en un equipo sin Git for Windows, encontraría el
+# `bash.exe` de WSL, que ejecutaría el gancho en Linux con otras rutas y sin uv.
+#
+# KBOL: el KBOL público (dpalazon-dev/KBOL 0.13 o posterior), en ESTUDIO_KBOL_DIR (la app lo pasa siempre: su copia
+# gestionada o la que fija rutas.json). Último recurso, solo para commits a mano sin la app: ~/KBOL.
 # uv: ESTUDIO_UV o `uv` del PATH.
 # Almacén: KBOL_ALMACEN (variable de la app) o, si no está, la carpeta `almacen` junto al repositorio; a KBOL se le
 # pasa con --store.
@@ -23,7 +28,9 @@
 # (en un formato que no reconoce, como los del KBOL en español anterior a 0.13) NO es una base vacía y rechaza. Con
 # alguna cita sin resolver o alguna fuente no comprobada, rechaza. Los códigos 1 y 2 rechazan siempre. Si no se puede
 # ejecutar kbol (uv ausente), también rechaza, con otro mensaje.
-# Instalación: copiar este archivo a <conocimiento>/.git/hooks/pre-commit.
+# Instalación: la app lo copia a <conocimiento>/.git/hooks/pre-commit al inicializar la base (src/estudio/kb/repo.ts, desde
+# los recursos del paquete); solo sustituye un gancho que lleve la primera línea de este archivo. A mano, en un clon
+# aparte: copiar este archivo a <conocimiento>/.git/hooks/pre-commit.
 # Saltarlo en un caso concreto: git commit --no-verify (bajo tu responsabilidad).
 
 # Rutas separadas por NUL y sin entrecomillar: valen los nombres con espacios o no ASCII.
@@ -67,12 +74,14 @@ committer=$(git var GIT_COMMITTER_IDENT 2>/dev/null)
 case "$committer" in
 	*"<estudio@learning.local>"*) ;;
 	*)
-		cambios ACMR > "$temporal/cambiados" || rechazar "no puedo listar los registros del índice."
+		cambios ACMR > "$temporal/crudos" || rechazar "no puedo listar los registros del índice."
+		# Un nombre por línea (los separa NUL); `read -d` no es POSIX.
+		tr '\0' '\n' < "$temporal/crudos" > "$temporal/cambiados"
 		fallos=0
-		while IFS= read -r -d '' archivo; do
+		while IFS= read -r archivo; do
 			copia="$temporal/$(basename "$archivo")"
 			git show ":$archivo" > "$copia" || rechazar "no puedo leer $archivo del índice."
-			salida=$(kbolcli validate --mode proposal "$(nativa "$copia")")
+			salida=$(kbolcli validate --mode proposal "$(nativa "$copia")" </dev/null)
 			codigo=$?
 			sin_kbol "$codigo" && no_ejecuta "$codigo" "$salida"
 			[ "$codigo" -eq 0 ] || { informar "$archivo" "$salida"; fallos=1; }

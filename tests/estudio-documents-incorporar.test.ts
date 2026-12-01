@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createDocumentService, documentConfig } from '../src/estudio/documents/incorporar.ts';
+import { FALTA_DOCLING } from '../src/core/docling-estado.ts';
 import { ORIGINAL_SHA, tempAlmacen } from './estudio-documents-fixtures.ts';
 import { tempStore } from './estudio-study-fixtures.ts';
 
@@ -32,7 +33,9 @@ function setup(t: TestContext, behaviour: Parameters<typeof fakeDi>[1] | ((estru
   const pdf = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-pdf-')), 'Paper GNN.pdf');
   fs.writeFileSync(pdf, '%PDF');
   const kbol = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-kbol-'));
-  fs.mkdirSync(path.join(kbol, 'tools', 'di'), { recursive: true });
+  // Docling ya preparado: el entorno de tools/di existe.
+  fs.mkdirSync(path.join(kbol, 'tools', 'di', '.venv'), { recursive: true });
+  fs.writeFileSync(path.join(kbol, 'tools', 'di', '.venv', 'pyvenv.cfg'), 'home = x');
   let n = 0, changes = 0;
   const service = () => createDocumentService(store, {
     config: { ...documentConfig({} as NodeJS.ProcessEnv, 'C:/home'), kbolDir: kbol, almacen }, now: () => new Date(Date.UTC(2026, 10, 11, 10, n)).toISOString(),
@@ -194,4 +197,27 @@ test('a page locator ("p. 2", as the reader shows passages) selects the sections
   assert.doesNotThrow(() => s.checkLocator(doc.id, 'p. 1'));
   assert.throws(() => s.checkLocator(doc.id, 'cap. 24'), /sección cap\. 24 no existe/);
   assert.doesNotThrow(() => s.checkLocator('missing', '3'), 'an unreadable document is reported when practising, not when linking');
+});
+
+test('sin el entorno de Docling el documento falla con el aviso que ofrece prepararlo, y no se lanza nada', async t => {
+  const f = setup(t, sha => ({ stdout: OUTPUT(sha) }));
+  fs.rmSync(path.join(f.kbol, 'tools', 'di', '.venv'), { recursive: true });
+  const s = f.service();
+  const doc = s.incorporate({ path: f.pdf });
+  await s.idle();
+  const failed = f.store.getDocument(doc.id)!;
+  assert.equal(failed.status, 'error');
+  assert.ok(failed.error!.startsWith(FALTA_DOCLING), 'la Biblioteca reconoce este error por su comienzo y ofrece el botón');
+  assert.match(failed.error!, /Preparar la lectura de PDF.*370 MB.*1,3 GB/s);
+  assert.equal(f.calls.length, 0);
+});
+
+test('una preparación de Docling que quedó a medias cuenta como sin preparar', async t => {
+  const f = setup(t, sha => ({ stdout: OUTPUT(sha) }));
+  fs.writeFileSync(path.join(f.kbol, 'tools', 'di', '.harnessacademico-preparando'), 'x');
+  const s = f.service();
+  const doc = s.incorporate({ path: f.pdf });
+  await s.idle();
+  assert.ok(f.store.getDocument(doc.id)!.error!.startsWith(FALTA_DOCLING));
+  assert.equal(f.calls.length, 0);
 });

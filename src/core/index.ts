@@ -121,3 +121,5 @@ export * from "./side-chat.ts";
 export * from "./bifurcar.ts";
 // Imágenes que la persona adjunta a una respuesta o a su razonamiento.
 export * from "./answer-images.ts";
+// HarnessAcademico: estado de la lectura de PDF (Docling), compartido entre servidor y renderer.
+export * from "./docling-estado.ts";

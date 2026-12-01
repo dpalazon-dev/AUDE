@@ -8,12 +8,16 @@ import { readArtifact, readEstructura } from './almacen.ts';
 import { verifyQuote, type QuoteCheck } from './citas.ts';
 import { sectionLabel, unitKind, type EstructuraUnit, type EstructuraV1, type PartType } from './estructura.ts';
 import type { StudyDocument } from './types.ts';
-import { comprobarKbol, errorDeUv } from '../kbol-requisitos.ts';
+import { KBOL_ULTIMO_RECURSO, errorDeUv } from '../kbol-requisitos.ts';
+import { comprobarDocling } from '../docling.ts';
+import { killTree } from '../arbol-de-procesos.ts';
 import { traducirRevision } from './revisar.ts';
 
 export interface DocumentConfig {
-  /** KBOL checkout; Document Intelligence runs from `<kbolDir>/tools/di`. */
+  /** KBOL (the app's managed copy, or the one rutas.json fixes); Document Intelligence runs from `<kbolDir>/tools/di`. */
   kbolDir: string;
+  /** `estado.json` of the managed copy while the app is still preparing it. */
+  kbolEstado?: string;
   /** Content-addressed DI store shared with KBOL's citation resolver. */
   almacen: string;
   /** `uv` executable: a desktop app may not inherit the shell PATH. */
@@ -23,7 +27,8 @@ export interface DocumentConfig {
 
 export function documentConfig(env: NodeJS.ProcessEnv = process.env, home = env.USERPROFILE ?? env.HOME ?? '.'): DocumentConfig {
   return {
-    kbolDir: env.ESTUDIO_KBOL_DIR ?? path.join(home, 'KBOL'),
+    kbolDir: env.ESTUDIO_KBOL_DIR ?? KBOL_ULTIMO_RECURSO(home),
+    ...(env.ESTUDIO_KBOL_ESTADO ? { kbolEstado: env.ESTUDIO_KBOL_ESTADO } : {}),
     almacen: env.KBOL_ALMACEN ?? path.join(home, '.kbol', 'learning', 'almacen'),
     uv: env.ESTUDIO_UV ?? 'uv',
     timeoutMs: 15 * 60 * 1000,
@@ -54,16 +59,9 @@ export function parseIncorporarStdout(stdout: string): IncorporarOutput {
   return out;
 }
 
-/** Stops the whole process tree: on Windows, killing `uv` alone would leave Docling's Python running. */
-function killTree(child: childProcess.ChildProcess): void {
-  if (process.platform === 'win32' && child.pid !== undefined) {
-    childProcess.spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill());
-  } else child.kill();
-}
-
 export function runIncorporar(file: string, config: DocumentConfig, signal: AbortSignal): Promise<IncorporarOutput> {
   if (signal.aborted) return Promise.reject(new Error('Estudio está desactivado.'));
-  try { comprobarKbol('Incorporar un PDF', config, path.join('tools', 'di')); }
+  try { comprobarDocling(config); }
   catch (error) { return Promise.reject(error); }
   return new Promise((resolve, reject) => {
     const child = childProcess.spawn(config.uv, ['run', '--no-sync', 'python', '-m', 'di', 'add', file], {

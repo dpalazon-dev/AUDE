@@ -1,22 +1,50 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { comprobarKbol, errorDeUv } from '../src/estudio/kbol-requisitos.ts';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { comprobarKbol, errorDeGit, errorDeUv, kbolNoListo } from '../src/estudio/kbol-requisitos.ts';
 
-test('sin KBOL o sin el uv indicado, el error dice qué falta y cómo instalarlo', () => {
+function estadoKbol(t: test.TestContext, estado: object): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-estadokbol-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const archivo = path.join(dir, 'estado.json');
+  fs.writeFileSync(archivo, JSON.stringify(estado));
+  return archivo;
+}
+
+test('sin KBOL o sin el uv indicado, el error dice qué falta y qué hacer', () => {
   assert.throws(() => comprobarKbol('Incorporar un PDF', { kbolDir: 'C:/no/KBOL', uv: 'uv' }, 'tools', () => false),
-    (e: Error) => /Incorporar un PDF necesita KBOL y uv/.test(e.message) && /KBOL en/.test(e.message) && /docs\.astral\.sh\/uv/.test(e.message));
+    (e: Error) => /Incorporar un PDF necesita KBOL y uv/.test(e.message) && /KBOL en/.test(e.message) && /La app descarga y prepara KBOL sola/.test(e.message));
   assert.throws(() => comprobarKbol('Guardar', { kbolDir: 'C:/KBOL', uv: 'C:/no/uv.exe' }, '.', f => !String(f).includes('uv.exe')), /uv en C:\/no\/uv\.exe/);
   assert.doesNotThrow(() => comprobarKbol('Guardar', { kbolDir: 'C:/KBOL', uv: 'uv' }, '.', () => true));
 });
 
-test('un uv sin ruta que no está en el PATH da la misma guía; otros errores no se traducen', () => {
+test('un uv o un git sin ruta que no están en el PATH dan una guía; otros errores no se traducen', () => {
   const enoent = Object.assign(new Error('spawn uv ENOENT'), { code: 'ENOENT' });
   assert.match(errorDeUv('uv', enoent)!, /No encuentro uv en el PATH/);
   assert.equal(errorDeUv('C:/x/uv.exe', enoent), null);
   assert.equal(errorDeUv('uv', Object.assign(new Error('x'), { code: 'EACCES' })), null);
+  assert.match(errorDeGit('git', enoent)!, /No encuentro git.*lleva uno/);
+  assert.equal(errorDeGit('C:/x/git.exe', enoent), null);
 });
 
-test('la guía lleva a instalar el KBOL público: clonar, uv sync en la raíz y en tools/di', () => {
+test('la guía ya no manda a clonar ni a ejecutar uv sync a mano: la app prepara KBOL y avisa de rutas.json', () => {
   assert.throws(() => comprobarKbol('Guardar', { kbolDir: 'C:/no/KBOL', uv: 'uv' }, '.', () => false),
-    (e: Error) => e.message.includes('https://github.com/dpalazon-dev/KBOL') && e.message.includes('uv sync') && e.message.includes('tools/di'));
+    (e: Error) => /rutas\.json/.test(e.message) && /ESTUDIO_KBOL_DIR/.test(e.message) && !/git clone|uv sync/.test(e.message));
+});
+
+test('mientras la app prepara su copia de KBOL, o si no pudo, lo dice en vez de culpar a una ruta', t => {
+  const preparando = estadoKbol(t, { estado: 'preparando', fase: 'descargando KBOL 0.13.0' });
+  assert.match(kbolNoListo(preparando)!, /está preparando KBOL \(descargando KBOL 0\.13\.0\); espera un momento/);
+  assert.throws(() => comprobarKbol('Guardar', { kbolDir: 'C:/KBOL', uv: 'uv', kbolEstado: preparando }, '.', () => false), /Guardar necesita KBOL\. La app está preparando KBOL/);
+  const error = estadoKbol(t, { estado: 'error', mensaje: 'GitHub respondió 503' });
+  assert.match(kbolNoListo(error)!, /no pudo preparar KBOL \(GitHub respondió 503\).*reintentará/);
+});
+
+test('con la copia lista, sin archivo de estado o con uno ilegible, solo cuenta lo que hay en el disco', t => {
+  assert.equal(kbolNoListo(estadoKbol(t, { estado: 'listo' })), null);
+  assert.equal(kbolNoListo(undefined), null);
+  assert.equal(kbolNoListo(path.join(os.tmpdir(), 'no-existe', 'estado.json')), null);
+  assert.doesNotThrow(() => comprobarKbol('Guardar', { kbolDir: 'C:/KBOL', uv: 'uv', kbolEstado: estadoKbol(t, { estado: 'listo' }) }, '.', () => true));
 });
