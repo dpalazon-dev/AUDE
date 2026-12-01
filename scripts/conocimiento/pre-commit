@@ -3,22 +3,26 @@
 #
 # Dos puertas, solo si el commit toca registros de kb/:
 #
-# 1. Commits hechos a mano: valida con `kbol validar --modo propuesta` el
+# 1. Commits hechos a mano: valida con `kbol validate --mode proposal` el
 #    contenido PREPARADO de cada registro que se añade o cambia. Los commits de
 #    la app (committer estudio@learning.local) se saltan este paso: la app ya
 #    los valida antes de escribir (src/estudio/kb/repo.ts).
 # 2. Todos los commits, también los de la app: reconstruye el árbol preparado y
-#    pasa `kbol citas` (cada cita existe, su hash es el del original y el
-#    literal está en su página) y `kbol integridad` (cada fuente coincide con su
+#    pasa `kbol citations` (cada cita existe, su hash es el del original y el
+#    literal está en su página) y `kbol integrity` (cada fuente coincide con su
 #    objeto del almacén y las referencias entre registros se resuelven). Es la
 #    garantía de KBOL, no la copia en TypeScript de la app: si esa copia se
-#    desalinea de citas.py, el commit se rechaza aquí. Cuesta alrededor de 1 s.
+#    desalinea de citations.py, el commit se rechaza aquí. Cuesta alrededor de 1 s.
 #
-# KBOL: ESTUDIO_KBOL_DIR o ~/KBOL. uv: ESTUDIO_UV o `uv` del PATH.
-# Almacén: KBOL_ALMACEN o, si no está, la carpeta `almacen` junto al repositorio.
-# Código 3 de KBOL («parcial»): se tolera solo si no había nada que examinar (cero citas o cero fuentes, como en una
-# base nueva o con registros sin `sources`). Con alguna cita sin resolver o alguna fuente no comprobada, rechaza. Los
-# códigos 1 y 2 rechazan siempre. Si no se puede ejecutar kbol (uv ausente), también rechaza, con otro mensaje.
+# KBOL: el KBOL público (dpalazon-dev/KBOL 0.13 o posterior), en ESTUDIO_KBOL_DIR o ~/KBOL.
+# uv: ESTUDIO_UV o `uv` del PATH.
+# Almacén: KBOL_ALMACEN (variable de la app) o, si no está, la carpeta `almacen` junto al repositorio; a KBOL se le
+# pasa con --store.
+# Código 3 de KBOL («partial»): se tolera solo si no había nada que examinar (cero citas o cero fuentes, como en una
+# base nueva o con registros sin `sources`) Y KBOL leyó todos los registros: un árbol con registros que KBOL omite
+# (en un formato que no reconoce, como los del KBOL en español anterior a 0.13) NO es una base vacía y rechaza. Con
+# alguna cita sin resolver o alguna fuente no comprobada, rechaza. Los códigos 1 y 2 rechazan siempre. Si no se puede
+# ejecutar kbol (uv ausente), también rechaza, con otro mensaje.
 # Instalación: copiar este archivo a <conocimiento>/.git/hooks/pre-commit.
 # Saltarlo en un caso concreto: git commit --no-verify (bajo tu responsabilidad).
 
@@ -43,19 +47,22 @@ informar() { echo "pre-commit: KBOL rechaza $1" >&2; printf '%s\n' "$2" | head -
 # 126 y 127: el shell no pudo lanzar uv. No es un veredicto de KBOL sobre los registros.
 sin_kbol() { [ "$1" -eq 126 ] || [ "$1" -eq 127 ]; }
 no_ejecuta() { echo "pre-commit: no pude ejecutar kbol con $uv (código $1)." >&2; printf '%s\n' "$2" | head -c 2000 >&2; echo >&2; rechazar "instala uv o define ESTUDIO_UV; el commit no se ha comprobado."; }
-# Código 3 sin nada que examinar: el recuento está a cero (formato de kbol: JSON con `"recuento": {...}`). Cualquier
-# otra salida, o una lectura incompleta, no cuenta como vacía y rechaza.
+# Código 3 sin nada que examinar: el recuento está a cero (formato de kbol: JSON con `"count": {...}`). Cualquier
+# otra salida, o una lectura incompleta, no cuenta como vacía y rechaza. `integrity` informa de cuántos registros
+# omitió (`omitted`: formato no reconocido); `citations` no, pero se ejecutan las dos, así que un árbol con registros
+# omitidos lo frena `integrity`.
 vacia() {
 	case "$1" in
-		citas) printf '%s' "$2" | grep -Fq '"recuento": {"resuelta": 0, "rota": 0, "inconsistente": 0, "ambigua": 0, "no_comprobable": 0}' ;;
-		integridad)
-			printf '%s' "$2" | grep -Fq '"recuento": {"coincide": 0, "alterada": 0, "ausente": 0, "no_comprobada": 0}' &&
-				printf '%s' "$2" | grep -Fq '"truncado": false' && printf '%s' "$2" | grep -Fq '"invalidos": []' ;;
+		citations) printf '%s' "$2" | grep -Fq '"count": {"resolved": 0, "broken": 0, "inconsistent": 0, "ambiguous": 0, "uncheckable": 0}' ;;
+		integrity)
+			printf '%s' "$2" | grep -Fq '"count": {"matches": 0, "altered": 0, "missing": 0, "unchecked": 0}' &&
+				printf '%s' "$2" | grep -Fq '"truncated": false' && printf '%s' "$2" | grep -Fq '"invalid": []' &&
+				printf '%s' "$2" | grep -Fq '"omitted": 0' ;;
 		*) return 1 ;;
 	esac
 }
 
-# 1. validar, solo para los commits hechos a mano.
+# 1. validate, solo para los commits hechos a mano.
 committer=$(git var GIT_COMMITTER_IDENT 2>/dev/null)
 case "$committer" in
 	*"<estudio@learning.local>"*) ;;
@@ -65,7 +72,7 @@ case "$committer" in
 		while IFS= read -r -d '' archivo; do
 			copia="$temporal/$(basename "$archivo")"
 			git show ":$archivo" > "$copia" || rechazar "no puedo leer $archivo del índice."
-			salida=$(kbolcli validar --modo propuesta "$(nativa "$copia")")
+			salida=$(kbolcli validate --mode proposal "$(nativa "$copia")")
 			codigo=$?
 			sin_kbol "$codigo" && no_ejecuta "$codigo" "$salida"
 			[ "$codigo" -eq 0 ] || { informar "$archivo" "$salida"; fallos=1; }
@@ -74,11 +81,11 @@ case "$committer" in
 		;;
 esac
 
-# 2. citas e integridad sobre el árbol preparado (el índice que va a quedar en el commit).
+# 2. citations e integrity sobre el árbol preparado (el índice que va a quedar en el commit).
 arbol="$temporal/arbol"
 git checkout-index -a --prefix="$arbol/" || rechazar "no puedo reconstruir el árbol preparado."
-for operacion in citas integridad; do
-	salida=$(kbolcli "$operacion" "$(nativa "$arbol")" --carpeta kb --almacen "$(nativa "$almacen")")
+for operacion in citations integrity; do
+	salida=$(kbolcli "$operacion" "$(nativa "$arbol")" --folder kb --store "$(nativa "$almacen")")
 	codigo=$?
 	[ "$codigo" -eq 0 ] && continue
 	sin_kbol "$codigo" && no_ejecuta "$codigo" "$salida"
