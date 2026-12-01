@@ -7,10 +7,20 @@ import type { AdmissionScope, ChatGPTDispatchLifecycle } from "./chatgpt-request
 import { capturePreparedBackgroundPayload } from "./background-capture.ts";
 import { motivoDeError } from "./error-de-conexion.ts";
 
+/** Registro local (rama local/registro): la capa del agente no puede importar src/server, así que escribe la línea del
+ * canal `@@registro` directamente (mismo formato que registrar() en src/server/registro.ts). La carcasa la redacta. */
+function registrarCrudo(message: string): void {
+	if (process.env.HA_REGISTRO_CANAL !== "1") return;
+	try {
+		process.stdout.write(`@@registro ${JSON.stringify({ evento: "proveedor-error", nivel: "aviso", proveedor: "chatgpt", crudo: String(message).slice(0, 2000) })}\n`);
+	} catch { /* stdout cerrado */ }
+}
+
 const USAGE = "https://chatgpt.com/settings/usage";
 /** El mensaje del chat para un fallo de ChatGPT. `message` es el código de la conexión de escritorio (`motivoDeError`) o el
  * texto crudo, en inglés, del proveedor o de un error interno: las expresiones de abajo buscan esas palabras, no el español. */
 export function chatGPTStreamError(message: string): string {
+	registrarCrudo(message); // el texto crudo, que el mensaje traducido de abajo pierde
 	if (/subscription_sharing_usage_limit_exceeded|quota|429/.test(message)) return `Has llegado al límite de uso de tu plan de ChatGPT. Puedes gestionarlo en ${USAGE}. No se ha usado ninguna clave de API en su lugar.`;
 	if (/scope|authorization_context|permission/.test(message)) return "Falta el permiso para usar tu plan de ChatGPT. Vuelve a conectar en Ajustes › Proveedores y autoriza el uso del plan. No se ha usado ninguna clave de API en su lugar.";
 	if (/expired|invalid_grant|401|invalid_user/.test(message)) return "Tu sesión de ChatGPT ha caducado. Vuelve a conectar en Ajustes › Proveedores. No se ha usado ninguna clave de API en su lugar.";

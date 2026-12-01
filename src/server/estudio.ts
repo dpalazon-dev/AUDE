@@ -6,6 +6,7 @@ import { compactionInFlight } from "./compaction.ts";
 import { crearInferenciaEstudio } from "./estudio-inferencia.ts";
 import { migrarDatosDeEstudio } from "./migrar-datos-estudio.ts";
 import { effectiveSettings, stores } from "./stores.ts";
+import { registrar } from "./registro.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
 
 
@@ -52,10 +53,21 @@ export async function llamarEstudio(request: Request): Promise<Response> {
 	if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Expected a JSON object" }, 400);
 	const { operation, input } = body as { operation?: unknown; input?: unknown };
 	if (typeof operation !== "string" || !operation.trim()) return json({ error: "operation must be a nonempty string" }, 400);
+	// Registro local de sesión: duración y resultado de cada operación (sin la entrada ni el resultado).
+	const t0 = performance.now();
 	try {
 		const { operaciones } = estudio();
 		if (!Object.hasOwn(operaciones, operation)) return json({ error: `Unknown Estudio operation: ${operation}` }, 404);
-		return json({ result: (await operaciones[operation]!(input)) ?? null });
+		const result = (await operaciones[operation]!(input)) ?? null;
+		registrar("estudio-op", { operacion: operation, ms: Math.round(performance.now() - t0), ok: true });
+		return json({ result });
 	}
-	catch (error) { return json({ error: error instanceof Error ? error.message : "Estudio request failed" }, 500); }
+	catch (error) {
+		registrar("estudio-op", {
+			operacion: operation, ms: Math.round(performance.now() - t0), ok: false, estado: 500,
+			mensaje: error instanceof Error ? error.message : String(error),
+			pila: error instanceof Error ? error.stack?.split("\n").slice(0, 6).join("\n") : undefined,
+		}, "error");
+		return json({ error: error instanceof Error ? error.message : "Estudio request failed" }, 500);
+	}
 }
