@@ -271,7 +271,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'practicar-pregunta': writeAsync(async input => {
       const r = fields(input, ['notebookId', 'blockId', 'confidence'], 'input');
       const q = notebooks.question({ notebookId: r.notebookId, blockId: r.blockId });
-      return practice.startOwn({ unitId: q.unitId, confidence: r.confidence, question: q.question, answer: q.answer });
+      return practice.startOwn({ unitId: q.unitId, confidence: r.confidence, question: q.question, answer: q.answer, registros: q.registros });
     }),
     // Preguntas de recuperación de un documento de la unidad: quedan como bloques de un cuaderno nuevo, y se practican con `practicar-pregunta`.
     'generar-preguntas': writeAsync(preguntas.generar),

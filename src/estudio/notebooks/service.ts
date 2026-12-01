@@ -22,8 +22,8 @@ export interface NotebookService {
   markdown(input: unknown): { filename: string; text: string };
   /** Sin id, las preguntas de todos los cuadernos que `incluir` acepte (los del espacio activo). */
   anki(input: unknown, incluir?: (nb: Notebook) => boolean): { filename: string; text: string; count: number };
-  /** The question and answer of a retrieval block, and the unit it is practised for. */
-  question(input: unknown): { unitId: string; question: string; answer: string };
+  /** The question, answer and declared records of a retrieval block, and the unit it is practised for. */
+  question(input: unknown): { unitId: string; question: string; answer: string; registros: string[] };
   searchDocs(): SearchDoc[];
 }
 
@@ -215,7 +215,7 @@ export function createNotebookService(store: StudyStore, { now, newId, area = ()
       if (!block || block.kind !== 'recuperacion') throw new StudyError('NOT_FOUND', 'La pregunta no existe');
       if (!block.question.trim() || !block.answer.trim()) throw new StudyError('INVALID_INPUT', 'Escribe la pregunta y tu respuesta antes de practicarla');
       if (!nb.unitId) throw new StudyError('INVALID_TRANSITION', 'Vincula el cuaderno a una unidad para practicar sus preguntas');
-      return { unitId: nb.unitId, question: block.question, answer: block.answer };
+      return { unitId: nb.unitId, question: block.question, answer: block.answer, registros: block.registros ?? [] };
     },
 
     searchDocs() {

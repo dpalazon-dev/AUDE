@@ -1,6 +1,6 @@
 import type { Inferencia } from '../entorno.ts';
 import { localDate } from '../assessment/calendar.ts';
-import { fields, id, text } from '../study/schema.ts';
+import { fields, id, idList, MAX_REGISTROS, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { StudyError, type StudyUnit } from '../study/types.ts';
 import { inArea, type AreaFilter } from '../study/areas.ts';
@@ -34,7 +34,7 @@ export interface PracticeService {
   /** One attempt as the attempt screen shows it, to resume or review it; reveals nothing the attempt has not reached. */
   attempt(input: unknown): PublicAttempt;
   start(input: unknown): Promise<PublicAttempt>;
-  /** A retrieval question David wrote, practised like any task: same attempt, same evidence. */
+  /** A retrieval question David wrote, practised like any task: same attempt, same evidence. `registros` are the records it puts to the test. */
   startOwn(input: unknown): Promise<PublicAttempt>;
   cue(input: unknown): PublicAttempt;
   openSource(input: unknown): Promise<FrozenResult>;
@@ -118,7 +118,7 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
   const unfinished = (a: PracticeAttempt) => a.status === 'open' || a.status === 'frozen';
 
   /** Resumes an unfinished attempt of the unit, or opens a new one on the task `make` produces. */
-  async function begin(unit: StudyUnit, confidence: unknown, make: () => Promise<GeneratedTask>): Promise<PublicAttempt> {
+  async function begin(unit: StudyUnit, confidence: unknown, make: () => Promise<GeneratedTask>, registros: string[] = []): Promise<PublicAttempt> {
     if (!Number.isSafeInteger(confidence) || (confidence as number) < 0 || (confidence as number) > 100) {
       throw new StudyError('INVALID_INPUT', 'confidence must be an integer in [0, 100]');
     }
@@ -129,7 +129,7 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
     const raced = store.listAttempts(unit.id).find(unfinished);
     if (raced) return view(raced);
     const at = now();
-    const task = store.saveTask({ ...generated, id: newId(), revision: 1, unitId: unit.id, createdAt: at }, null);
+    const task = store.saveTask({ ...generated, id: newId(), revision: 1, unitId: unit.id, createdAt: at, ...(registros.length > 0 ? { registros } : {}) }, null);
     const attempt = store.saveAttempt({
       id: newId(), revision: 1, unitId: unit.id, taskId: task.id, taskKind: task.kind, openedAt: at, confidence: confidence as number,
       cueLevel: 0, cueLevelAtFreeze: null, answer: '', answerHash: null, frozenAt: null, status: 'open', contextLabel: task.kind, judgments: [], grades: [],
@@ -201,11 +201,12 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
     },
 
     async startOwn(input) {
-      const r = fields(input, ['unitId', 'confidence', 'question', 'answer'], 'input');
+      const r = fields(input, ['unitId', 'confidence', 'question', 'answer', 'registros'], 'input');
       const unit = activeUnit(id(r.unitId, 'input.unitId'));
       const question = text(r.question, LIMITS.prompt, 'input.question', { required: true }).trim();
       const answer = text(r.answer, LIMITS.reference, 'input.answer', { required: true }).trim();
-      return begin(unit, r.confidence, () => scaffoldOwnTask(inference, question, answer, signal));
+      const registros = r.registros === undefined ? [] : idList(r.registros, MAX_REGISTROS, 'input.registros');
+      return begin(unit, r.confidence, () => scaffoldOwnTask(inference, question, answer, signal), registros);
     },
 
     cue(input) {

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { fields, id, text } from '../study/schema.ts';
+import { fields, id, idList, MAX_REGISTROS, text } from '../study/schema.ts';
 import { StudyError } from '../study/types.ts';
 import {
   CUE_COUNT, FAILURE_TYPES, SOURCE_OPENED, TASK_KINDS,
@@ -53,7 +53,7 @@ export function answerHash(answer: string): string {
 }
 
 export function parseTask(value: unknown): PracticeTask {
-  const r = fields(value, ['id', 'revision', 'unitId', 'kind', 'prompt', 'cues', 'reference', 'rubric', 'createdAt', 'model'], 'task');
+  const r = fields(value, ['id', 'revision', 'unitId', 'kind', 'prompt', 'cues', 'reference', 'rubric', 'createdAt', 'model', 'registros'], 'task');
   return {
     id: id(r.id, 'task.id'),
     revision: integer(r.revision, 1, Number.MAX_SAFE_INTEGER, 'task.revision'),
@@ -65,6 +65,7 @@ export function parseTask(value: unknown): PracticeTask {
     rubric: textList(r.rubric, 1, 20, LIMITS.rubricItem, 'task.rubric'),
     createdAt: instant(r.createdAt, 'task.createdAt'),
     model: model(r.model, 'task.model'),
+    ...(r.registros !== undefined ? { registros: idList(r.registros, MAX_REGISTROS, 'task.registros') } : {}),
   };
 }
 
