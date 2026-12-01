@@ -354,6 +354,9 @@ describe("PaginaUnidadEstudio", () => {
 		const html = panel(pagina({ abiertas }));
 		assert.ok(html.indexOf('data-grupo-panel="Abiertas"') < html.indexOf('data-grupo-panel="Fuentes"'), "va encima de Fuentes");
 		assert.match(html, /data-grupo-panel="Abiertas"[\s\S]*?Abiertas<\/span><span[^>]*>2</);
+		const etiqueta = (grupo: string) => html.match(new RegExp(`<details[^>]*data-grupo-panel="${grupo}"[^>]*>`))?.[0] ?? "";
+		assert.ok(/\sopen(=""|\s|>)/.test(etiqueta("Abiertas")), "«Abiertas» nace desplegado");
+		assert.ok(!/\sopen(=""|\s|>)/.test(etiqueta("Fuentes")), "«Fuentes» sigue plegado");
 		const fila = (id: string) => html.slice(html.indexOf(`data-abierta="${id}"`)).split("</li>")[0]!;
 		assert.match(fila("nb1/n1"), /href="\/cuadernos\/nb1\?nota=n1"/);
 		assert.match(fila("nb1/n1"), /text-\[var\(--lh-warning\)\][^>]*>\?</);
