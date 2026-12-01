@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { newKbId, parseRecord, recordPath, renderRecord } from './records.ts';
 import { FOLDER, type KbPerson, type KbRole } from './types.ts';
-import { comprobarKbol, errorDeUv } from '../kbol-requisitos.ts';
+import { KBOL_ULTIMO_RECURSO, comprobarKbol, errorDeGit, errorDeUv } from '../kbol-requisitos.ts';
 import { autorKbol, nombreEstudiante } from '../identidad.ts';
 
 export interface KbConfig {
@@ -13,13 +13,22 @@ export interface KbConfig {
   /** KBOL checkout whose `kbol validate` checks every record before it is written. */
   kbolDir: string;
   uv: string;
+  /** The `git` executable: the system's, or the portable one the installer ships (`ESTUDIO_GIT`). */
+  git?: string;
+  /** `estado.json` of the managed KBOL while the app is still preparing it. */
+  kbolEstado?: string;
+  /** The pre-commit hook installed in the repository (`ESTUDIO_GANCHO`); none, none installed. */
+  gancho?: string;
 }
 
 export function kbConfig(env: NodeJS.ProcessEnv = process.env, home = env.USERPROFILE ?? env.HOME ?? '.'): KbConfig {
   return {
     kbDir: env.ESTUDIO_KB_DIR ?? path.join(home, 'Learning'),
-    kbolDir: env.ESTUDIO_KBOL_DIR ?? path.join(home, 'KBOL'),
+    kbolDir: env.ESTUDIO_KBOL_DIR ?? KBOL_ULTIMO_RECURSO(home),
     uv: env.ESTUDIO_UV ?? 'uv',
+    git: env.ESTUDIO_GIT ?? 'git',
+    ...(env.ESTUDIO_KBOL_ESTADO ? { kbolEstado: env.ESTUDIO_KBOL_ESTADO } : {}),
+    ...(env.ESTUDIO_GANCHO ? { gancho: env.ESTUDIO_GANCHO } : {}),
   };
 }
 
@@ -28,21 +37,21 @@ export const AUTHOR = autorKbol();
 
 interface Run { code: number | null; stdout: string; stderr: string }
 
-function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): Promise<Run> {
+function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env, traducir: (error: NodeJS.ErrnoException) => string | null = error => errorDeUv(command, error)): Promise<Run> {
   return new Promise((resolve, reject) => {
     const child = childProcess.spawn(command, args, { cwd, env, windowsHide: true });
     let stdout = '', stderr = '';
     child.stdout?.setEncoding('utf8').on('data', c => { stdout += c; });
     child.stderr?.setEncoding('utf8').on('data', c => { stderr += c; });
-    child.on('error', error => reject(new Error(errorDeUv(command, error) ?? `No se pudo ejecutar ${command}: ${error.message}`)));
+    child.on('error', error => reject(new Error(traducir(error) ?? `No se pudo ejecutar ${command}: ${error.message}`)));
     child.on('close', code => resolve({ code, stdout, stderr }));
   });
 }
 
-async function git(kbDir: string, args: string[]): Promise<string> {
-  const r = await run('git', ['-c', 'core.autocrlf=false', ...args], kbDir, {
+async function git(exe: string, kbDir: string, args: string[]): Promise<string> {
+  const r = await run(exe, ['-c', 'core.autocrlf=false', ...args], kbDir, {
     ...process.env, GIT_AUTHOR_NAME: nombreEstudiante(), GIT_AUTHOR_EMAIL: `${AUTHOR.slice('human:'.length)}@learning.local`, GIT_COMMITTER_NAME: 'Estudio', GIT_COMMITTER_EMAIL: 'estudio@learning.local',
-  });
+  }, error => errorDeGit(exe, error));
   if (r.code !== 0) throw new Error(`git ${args[0]} falló: ${(r.stderr || r.stdout).trim().slice(-1000)}`);
   return r.stdout.trim();
 }
@@ -73,8 +82,26 @@ Sin gobernanza: sin arranque, integración ni aprobaciones. Cada lote confirmado
 - \`kb/personas\`: persona y rol de ${nombreEstudiante()}, solo como referencia de las preguntas.
 `;
 
+/** First line that marks a hook as this app's: only a hook that carries it is ever replaced. */
+const MARCA_GANCHO = '# Gancho pre-commit del repositorio de conocimiento';
+
+/** Installs the knowledge base's pre-commit hook (scripts/conocimiento/pre-commit, shipped in the package) in its repository.
+ * A hook the user wrote is never touched; one of this app's older versions is brought up to date. Line endings are LF: the hook is a shell script. */
+export function instalarGancho(kbDir: string, fuente: string): 'instalado' | 'actualizado' | 'igual' | 'ajeno' {
+  const hooks = path.join(kbDir, '.git', 'hooks');
+  const destino = path.join(hooks, 'pre-commit');
+  const texto = fs.readFileSync(fuente, 'utf8').replace(/\r\n/g, '\n');
+  const actual = fs.existsSync(destino) ? fs.readFileSync(destino, 'utf8').replace(/\r\n/g, '\n') : null;
+  if (actual === texto) return 'igual';
+  if (actual !== null && !actual.includes(MARCA_GANCHO)) return 'ajeno';
+  fs.mkdirSync(hooks, { recursive: true });
+  fs.writeFileSync(destino, texto, { encoding: 'utf8', mode: 0o755 });
+  return actual === null ? 'instalado' : 'actualizado';
+}
+
 export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
   const kbRoot = path.join(config.kbDir, 'kb');
+  const gitEnBase = (args: string[]) => git(config.git ?? 'git', config.kbDir, args);
 
   function readAll(): StoredRecord[] {
     if (!fs.existsSync(kbRoot)) return [];
@@ -135,12 +162,12 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
         fs.writeFileSync(target, file.text, 'utf8');
       }
       const paths = [...previous.keys(), ...alsoAdd];
-      await git(config.kbDir, ['add', '--', ...paths]);
+      await gitEnBase(['add', '--', ...paths]);
       // Only this batch: whatever else David has staged in the repository stays out of the commit.
-      await git(config.kbDir, ['commit', '-q', '-m', message, '--', ...paths]);
-      return await git(config.kbDir, ['rev-parse', 'HEAD']);
+      await gitEnBase(['commit', '-q', '-m', message, '--', ...paths]);
+      return await gitEnBase(['rev-parse', 'HEAD']);
     } catch (error) {
-      await git(config.kbDir, ['reset', '-q', '--', ...previous.keys()]).catch(() => {});
+      await gitEnBase(['reset', '-q', '--', ...previous.keys()]).catch(() => {});
       for (const [p, text] of previous) {
         if (text === null) fs.rmSync(path.join(config.kbDir, p), { force: true });
         else fs.writeFileSync(path.join(config.kbDir, p), text, 'utf8');
@@ -159,7 +186,9 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
 
     async ensureInitialized() {
       fs.mkdirSync(config.kbDir, { recursive: true });
-      if (!fs.existsSync(path.join(config.kbDir, '.git'))) await git(config.kbDir, ['init', '-q', '-b', 'main']);
+      if (!fs.existsSync(path.join(config.kbDir, '.git'))) await gitEnBase(['init', '-q', '-b', 'main']);
+      // Before the first commit, so that it too goes through KBOL's guarantees.
+      if (config.gancho && fs.existsSync(path.join(config.kbDir, '.git', 'config'))) instalarGancho(config.kbDir, config.gancho);
       if (readAll().some(r => r.header.type === 'person')) return;
       for (const folder of new Set(Object.values(FOLDER))) fs.mkdirSync(path.join(kbRoot, folder), { recursive: true });
       const rolId = newKbId('role'), personaId = newKbId('person');

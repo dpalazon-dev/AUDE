@@ -19,6 +19,8 @@ import { useServerEvent, useServerResync } from "@/components/server-events";
 import { cn } from "@/lib/utils";
 import { llamarEstudio } from "./llamar";
 import { ErrorDeLectura } from "./error-lectura";
+import { LecturaPdfBloque } from "./lectura-pdf";
+import { FALTA_DOCLING } from "@/src/core";
 import {
 	ANCLA_SUBIR, ESTADO_DOCUMENTO, rotuloSeccion, rutaLector, subirArchivo,
 	type ArchivoSubida, type DetalleDocumento, type DocumentoEstudio, type ProgresoSubida,
@@ -164,6 +166,7 @@ export function BibliotecaEstudio({ documentos, subiendo, detalle, unidades, ocu
 									{d.status === "error" && (
 										<>
 											<p className="text-sm text-destructive">{d.error ?? "Error"}</p>
+											{d.error?.startsWith(FALTA_DOCLING) && <LecturaPdfBloque />}
 											<div className="mt-1 flex gap-1">
 												<Button size="sm" variant="outline" disabled={ocupado} onClick={() => acciones.reintentar(d)}>Reintentar</Button>
 												<Button size="sm" variant="ghost" disabled={ocupado} onClick={() => acciones.borrar(d)}>Borrar</Button>
