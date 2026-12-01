@@ -16,10 +16,14 @@ export type TutorialPasoId = (typeof TUTORIAL_PASOS)[number];
 export const TUTORIAL_ESTADOS = ["pendiente", "en-curso", "terminado", "descartado"] as const;
 export type TutorialEstado = (typeof TUTORIAL_ESTADOS)[number];
 
-/** Lo que se guarda en `general.tutorial`. `paso` solo acompaña a «en-curso». */
+/**
+ * Lo que se guarda en `general.tutorial`. `paso` y `repeticion` solo acompañan a «en-curso». `repeticion` marca que el
+ * usuario pidió repetirlo: entonces no se saltan los pasos que ya estaban hechos, ni siquiera tras recargar.
+ */
 export interface TutorialAjuste {
 	estado: TutorialEstado;
 	paso?: TutorialPasoId;
+	repeticion?: true;
 }
 
 export const esPasoDelTutorial = (v: unknown): v is TutorialPasoId =>
@@ -34,6 +38,7 @@ export function sanitizeTutorial(raw: unknown): TutorialAjuste | undefined {
 	if (!esEstado(r.estado)) return undefined;
 	const out: TutorialAjuste = { estado: r.estado };
 	if (r.estado === "en-curso" && esPasoDelTutorial(r.paso)) out.paso = r.paso;
+	if (r.estado === "en-curso" && r.repeticion === true) out.repeticion = true;
 	return out;
 }
 

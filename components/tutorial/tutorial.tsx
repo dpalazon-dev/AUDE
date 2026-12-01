@@ -12,13 +12,14 @@
  *    biblioteca nueva sería una dependencia más sin quitar nada de esto.
  * La lógica de pasos es pura y vive en `src/core/tutorial.ts`; el posicionamiento, en `colocar.ts`.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import {
 	INSTANTANEA_VACIA, TUTORIAL_PASOS, cumplido, debeLanzarse, pasoDeArranque, pasoSiguiente, primerPasoPendiente,
 	type Instantanea, type TutorialAjuste, type TutorialPasoId,
 } from "@/src/core";
+import { useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { buscarAncla } from "./ancla";
 import { EVENTO_REPETIR_TUTORIAL } from "./eventos";
@@ -37,15 +38,30 @@ const ESPERA_PAUSA_MS = 1200;
 
 type Fase = "normal" | "hecho";
 
+const SIN_CAPAS: readonly never[] = [];
+const sinSuscripcion = () => () => {};
+
+/**
+ * Dónde se monta el tutorial. Con un cuadro modal de la app abierto (Ajustes, configurar modelos), el cuadro marca todo lo
+ * demás como oculto, sin foco ni clics: un globo en `body` quedaría fuera de la accesibilidad y no se podría operar.
+ * Por eso se monta en el contenedor de ventanas emergentes del propio cuadro (la técnica de la app para sus menús): dentro
+ * de su límite semántico y de su captura de foco, y sin transformaciones, así que las coordenadas de ventana siguen valiendo.
+ */
+function useContenedor(): HTMLElement | null {
+	const capas = useOptionalInteractionLayers();
+	useSyncExternalStore(capas?.subscribe ?? sinSuscripcion, capas?.getSnapshot ?? (() => SIN_CAPAS), () => SIN_CAPAS);
+	return capas?.getActiveModal()?.portalRef?.current ?? null;
+}
+
 export function Tutorial() {
 	const pathname = usePathname();
 	const router = useRouter();
 	const ajustes = useSettingsDialog();
+	const contenedor = useContenedor();
 	const [montado, setMontado] = useState(false);
 	/** `undefined` mientras se lee; `null` si no se pudo leer (entonces no se lanza nada). */
 	const [ajuste, setAjuste] = useState<TutorialAjuste | undefined | null | "leyendo">("leyendo");
 	const [mostrarPendiente, setMostrarPendiente] = useState(false);
-	const [repitiendo, setRepitiendo] = useState(false);
 	const [base, setBase] = useState<Instantanea>(INSTANTANEA_VACIA);
 	const [intentosAbiertos, setIntentosAbiertos] = useState(0);
 	const [fase, setFase] = useState<Fase>("normal");
@@ -57,6 +73,8 @@ export function Tutorial() {
 	const paso: TutorialPasoId | null = ajuste === "leyendo" || ajuste === null ? null
 		: ajuste?.estado === "en-curso" ? ajuste.paso ?? "bienvenida"
 		: debeLanzarse(ajuste) && mostrarPendiente ? "bienvenida" : null;
+	/** El usuario pidió repetirlo: no se saltan los pasos ya hechos. Va en el estado guardado, así sobrevive a una recarga. */
+	const repitiendo = ajuste !== "leyendo" && ajuste?.estado === "en-curso" && ajuste.repeticion === true;
 	const def = paso ? PASOS[paso] : null;
 	const vigilando = def?.tipo === "accion";
 	const instantanea = useInstantanea(pathname, vigilando, intentosAbiertos);
@@ -79,10 +97,10 @@ export function Tutorial() {
 	}, []);
 	const terminar = useCallback(() => { ajustes.close(); guardar({ estado: "terminado" }); setMostrarPendiente(false); }, [ajustes, guardar]);
 	const descartar = useCallback(() => { ajustes.close(); guardar({ estado: "descartado" }); setMostrarPendiente(false); setConfirmando(false); }, [ajustes, guardar]);
-	const ir = useCallback((siguiente: TutorialPasoId) => {
+	const ir = useCallback((siguiente: TutorialPasoId, repeticion: boolean) => {
 		setMostrarPendiente(false);
 		setFase("normal");
-		guardar({ estado: "en-curso", paso: siguiente });
+		guardar({ estado: "en-curso", paso: siguiente, ...(repeticion ? { repeticion: true as const } : {}) });
 	}, [guardar]);
 
 	/** Pasa al paso siguiente, saltando los que ya están cumplidos (solo en el primer uso). */
@@ -95,7 +113,7 @@ export function Tutorial() {
 		const nuevaBase = repitiendo ? ahora : INSTANTANEA_VACIA;
 		setBase(nuevaBase);
 		const siguiente = primerPasoPendiente(sig, ahora, nuevaBase);
-		if (siguiente) ir(siguiente); else terminar();
+		if (siguiente) ir(siguiente, repitiendo); else terminar();
 	}, [paso, ajustes, repitiendo, terminar, ir]);
 
 	// Primer uso: solo con el estado pendiente, y cuando ya se sabe lo que hay hecho.
@@ -113,8 +131,10 @@ export function Tutorial() {
 		if (reanudado.current || !instantanea || ajuste === "leyendo" || ajuste?.estado !== "en-curso") return;
 		reanudado.current = true;
 		const desde = ajuste.paso ?? "bienvenida";
+		// Una repetición pedida por el usuario no salta nada: lo que ya existe al recargar es la nueva base.
+		if (ajuste.repeticion) { setBase(instantanea); return; }
 		const siguiente = primerPasoPendiente(desde, instantanea, INSTANTANEA_VACIA);
-		if (siguiente && siguiente !== desde) ir(siguiente);
+		if (siguiente && siguiente !== desde) ir(siguiente, false);
 		else if (!siguiente) terminar();
 	}, [instantanea, ajuste, ir, terminar]);
 
@@ -122,11 +142,10 @@ export function Tutorial() {
 	const repetir = useCallback(() => {
 		decidido.current = true;
 		reanudado.current = true;
-		setRepitiendo(true);
 		setBase(instantaneaRef.current ?? INSTANTANEA_VACIA);
 		setMostrarPendiente(false);
 		setConfirmando(false);
-		ir("bienvenida");
+		ir("bienvenida", true);
 	}, [ir]);
 	useEffect(() => {
 		window.addEventListener(EVENTO_REPETIR_TUTORIAL, repetir);
@@ -279,6 +298,6 @@ export function Tutorial() {
 			<div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{anuncio}</div>
 			{contenido}
 		</div>,
-		document.body,
+		contenedor ?? document.body,
 	);
 }

@@ -431,7 +431,7 @@ export function SettingsDialogBody({
 									<UpdateSettings
 										autoUpdate={record.general?.autoUpdate ?? true}
 										onAutoUpdateChange={(on) =>
-											void write("general", { ...record.general, autoUpdate: on })
+											void write("general", { autoUpdate: on })
 										}
 									/>
 									<SettingsRow label="Tutorial" hint="Un recorrido guiado por la app, haciendo cada paso tú." testid="row-tutorial">

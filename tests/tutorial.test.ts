@@ -68,6 +68,9 @@ describe("estado guardado", () => {
 		assert.deepEqual(sanitizeTutorial({ estado: "en-curso", paso: "plan" }), { estado: "en-curso", paso: "plan" });
 		assert.deepEqual(sanitizeTutorial({ estado: "en-curso", paso: "inventado" }), { estado: "en-curso" });
 		assert.deepEqual(sanitizeTutorial({ estado: "terminado", paso: "plan" }), { estado: "terminado" });
+		assert.deepEqual(sanitizeTutorial({ estado: "en-curso", paso: "plan", repeticion: true }), { estado: "en-curso", paso: "plan", repeticion: true }, "la repetición sobrevive");
+		assert.deepEqual(sanitizeTutorial({ estado: "en-curso", repeticion: "sí" }), { estado: "en-curso" }, "solo true cuenta");
+		assert.deepEqual(sanitizeTutorial({ estado: "terminado", repeticion: true }), { estado: "terminado" }, "al terminar no queda");
 		for (const malo of [null, "hecho", 3, [], { estado: "otro" }, {}]) assert.ok(sanitizeTutorial(malo) === undefined, JSON.stringify(malo));
 	});
 
@@ -164,7 +167,7 @@ describe("persistencia en los ajustes", () => {
 		} finally { globalThis.fetch = original; }
 	});
 
-	it("escribe la sección general entera, conservando lo que ya tenía, y en fila", async () => {
+	it("escribe solo la clave tutorial (el servidor fusiona general) y en fila", async () => {
 		const original = globalThis.fetch;
 		const puts: unknown[] = [];
 		try {
@@ -174,8 +177,8 @@ describe("persistencia en los ajustes", () => {
 			};
 			await Promise.all([guardarTutorial({ estado: "en-curso", paso: "modelos" }), guardarTutorial({ estado: "terminado" })]);
 			assert.deepEqual(puts, [
-				{ autoUpdate: false, tutorial: { estado: "en-curso", paso: "modelos" } },
-				{ autoUpdate: false, tutorial: { estado: "terminado" } },
+				{ tutorial: { estado: "en-curso", paso: "modelos" } },
+				{ tutorial: { estado: "terminado" } },
 			]);
 			globalThis.fetch = async () => { throw new Error("sin red"); };
 			await guardarTutorial({ estado: "descartado" }); // no lanza: el tutorial sigue en esta sesión
