@@ -33,7 +33,7 @@ test('a notebook is created, saved with its blocks and refuses a stale revision'
   assert.equal(saved.blocks.length, 3);
   assert.throws(() => s.save({ id: nb.id, expectedRevision: 1, title: 'X', kind: 'libre', unitId: null, documentId: null, blocks: [] }), /cambió mientras tanto/);
   assert.throws(() => s.save({ id: nb.id, expectedRevision: 2, title: 'X', kind: 'libre', unitId: null, documentId: null, blocks: [{ id: 'z', kind: 'nota', symbol: 'Q', text: '', locator: '', quote: '' }] }), /known symbol/);
-  assert.deepEqual(s.question({ notebookId: nb.id, blockId: 'b3' }), { unitId: 'u1', question: '¿Qué es un embedding?', answer: 'Un vector denso aprendido que representa un ítem.' });
+  assert.deepEqual(s.question({ notebookId: nb.id, blockId: 'b3' }), { unitId: 'u1', question: '¿Qué es un embedding?', answer: 'Un vector denso aprendido que representa un ítem.', registros: [] });
   assert.equal(s.searchDocs()[0]!.kind, 'nota');
   assert.match(s.searchDocs()[0]!.text, /Δ Antes creía/);
 });

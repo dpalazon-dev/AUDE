@@ -27,6 +27,14 @@ export function id(value: unknown, path: string): string {
   return value;
 }
 
+export const MAX_REGISTROS = 20;
+
+/** A list of record ids, at most `max` of them. */
+export function idList(value: unknown, max: number, path: string): string[] {
+  if (!Array.isArray(value) || value.length > max) invalid(`${path} must be a list of at most ${max} ids`);
+  return value.map((item, i) => id(item, `${path}[${i}]`));
+}
+
 export function text(value: unknown, max: number, path: string, { required = false } = {}): string {
   if (typeof value !== 'string') invalid(`${path} must be text`);
   if (value.length > max) invalid(`${path} exceeds ${max} characters`);

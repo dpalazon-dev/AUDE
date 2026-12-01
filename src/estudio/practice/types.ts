@@ -24,6 +24,8 @@ export interface PracticeTask {
   rubric: string[];
   createdAt: string;
   model: ModelRef;
+  /** The records of the knowledge base this task puts to the test, when it declares them; tasks written before this field lack it. */
+  registros?: string[];
 }
 
 export interface ModelJudgment {

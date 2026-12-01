@@ -219,7 +219,7 @@ test('the accepted question is his: it can be edited and it is practised like an
   const f = await fixture(t);
   const out = await aceptar(f, await conPropuestas(f), 'recuperacion');
   const bloque = out.blocks[1]!;
-  assert.deepEqual(f.cuadernos.question({ notebookId: out.id, blockId: bloque.id }), { unitId: 'u1', question: PREGUNTA.pregunta, answer: PREGUNTA.respuesta });
+  assert.deepEqual(f.cuadernos.question({ notebookId: out.id, blockId: bloque.id }), { unitId: 'u1', question: PREGUNTA.pregunta, answer: PREGUNTA.respuesta, registros: [] });
   const editado = f.cuadernos.save({ id: out.id, expectedRevision: out.revision, title: out.title, kind: 'libre', unitId: 'u1', documentId: 'd1', blocks: out.blocks.map(b => (b.kind === 'recuperacion' ? { ...b, question: 'La mía.' } : b)) });
   assert.equal((editado.blocks[1] as { question: string }).question, 'La mía.');
   assert.equal(de(editado, 'recuperacion').estado, 'aceptada', 'the proposal keeps its state when the page is saved again');

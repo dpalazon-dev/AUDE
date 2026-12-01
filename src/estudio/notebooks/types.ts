@@ -1,4 +1,4 @@
-import { areaRef, fields, id, text } from '../study/schema.ts';
+import { areaRef, fields, id, idList, MAX_REGISTROS, text } from '../study/schema.ts';
 import { StudyError } from '../study/types.ts';
 
 /** The light notation of the method handoff: a symbol says what a note is for, never that it is true. */
@@ -48,7 +48,7 @@ export type Block =
   /** Incorrect representation → its cause → the correction (handoff 2, section 14). */
   | { id: string; kind: 'error'; wrong: string; cause: string; fix: string }
   /** A retrieval question David writes with his own expected answer; it is practised like any task. */
-  | { id: string; kind: 'recuperacion'; question: string; answer: string };
+  | { id: string; kind: 'recuperacion'; question: string; answer: string; registros?: string[] };
 
 /** Where a margin comment hangs: a fragment of one paragraph, found again by its text and the text around it (the same
  * selector as the citations of the core, `createTextSelector`), so it survives edits elsewhere in the page. */
@@ -177,8 +177,9 @@ export function parseBlock(value: unknown, path: string): Block {
     return { id: id(r.id, `${path}.id`), kind, wrong: text(r.wrong, LIMIT.text, `${path}.wrong`), cause: text(r.cause, LIMIT.text, `${path}.cause`), fix: text(r.fix, LIMIT.text, `${path}.fix`) };
   }
   if (kind === 'recuperacion') {
-    const r = fields(value, ['id', 'kind', 'question', 'answer'], path);
-    return { id: id(r.id, `${path}.id`), kind, question: text(r.question, LIMIT.text, `${path}.question`), answer: text(r.answer, LIMIT.text, `${path}.answer`) };
+    const r = fields(value, ['id', 'kind', 'question', 'answer', 'registros'], path);
+    return { id: id(r.id, `${path}.id`), kind, question: text(r.question, LIMIT.text, `${path}.question`), answer: text(r.answer, LIMIT.text, `${path}.answer`),
+      ...(r.registros !== undefined ? { registros: idList(r.registros, MAX_REGISTROS, `${path}.registros`) } : {}) };
   }
   return invalid(`${path}.kind must be nota, error or recuperacion`);
 }

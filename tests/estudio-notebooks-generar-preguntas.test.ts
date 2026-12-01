@@ -153,7 +153,7 @@ test('each generated question is practised as an attempt of the unit, and gradin
   const f = fixture(t);
   const { cuaderno } = await f.generador.generar({ unitId: 'u1', documentId: 'd1' });
   const q = f.cuadernos.question({ notebookId: cuaderno.id, blockId: cuaderno.blocks[1]!.id });
-  assert.deepEqual(q, { unitId: 'u1', question: PREGUNTAS.preguntas[1]!.pregunta, answer: PREGUNTAS.preguntas[1]!.respuesta });
+  assert.deepEqual(q, { unitId: 'u1', question: PREGUNTAS.preguntas[1]!.pregunta, answer: PREGUNTAS.preguntas[1]!.respuesta, registros: [] });
   const empezado = await f.practica.startOwn({ ...q, confidence: 60 });
   assert.equal(empezado.attempt.unitId, 'u1');
   assert.equal(empezado.prompt, q.question);
