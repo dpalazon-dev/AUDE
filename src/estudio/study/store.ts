@@ -11,9 +11,10 @@ import { parseDraft, type KbDraft } from '../kb/drafts.ts';
 import { parseConversation, type ConversationRecord } from '../sessions/types.ts';
 import { parseNotebook, type Notebook } from '../notebooks/types.ts';
 import { parseHechos, type HechosUnidad } from './hechos.ts';
+import { parseNacimiento, type Nacimiento } from '../grafo/nacimiento.ts';
 import { parseRecomendacion, type RecomendacionTutor } from '../recomendaciones/registro.ts';
 
-const COLLECTIONS = ['units', 'plans', 'proposals', 'tasks', 'attempts', 'exposures', 'documents', 'kbDrafts', 'conversations', 'notebooks', 'areas', 'preferences', 'hechos', 'recomendaciones'] as const;
+const COLLECTIONS = ['units', 'plans', 'proposals', 'tasks', 'attempts', 'exposures', 'documents', 'kbDrafts', 'conversations', 'notebooks', 'areas', 'preferences', 'hechos', 'recomendaciones', 'nacimientos'] as const;
 type Collection = typeof COLLECTIONS[number];
 type Versioned = { id: string; revision: number };
 
@@ -71,6 +72,11 @@ export interface StudyStore {
   getRecomendacion(id: string): RecomendacionTutor | null;
   listRecomendaciones(): RecomendacionTutor[];
   saveRecomendacion(recomendacion: RecomendacionTutor, expectedRevision: number | null): RecomendacionTutor;
+  /** Dónde nació un registro de conocimiento, por el id del registro KBOL; null si se creó sin contexto. */
+  getNacimiento(recordId: string): Nacimiento | null;
+  /** Se escribe una vez: siempre con `expectedRevision` null. */
+  saveNacimiento(nacimiento: Nacimiento, expectedRevision: null): Nacimiento;
+  listNacimientos(): Nacimiento[];
   getPreferences(): StudyPreferences | null;
   savePreferences(preferences: StudyPreferences, expectedRevision: number | null): StudyPreferences;
 }
@@ -191,6 +197,9 @@ export function openStudyStore(root: string): StudyStore {
     getRecomendacion: id => read('recomendaciones', id, parseRecomendacion),
     listRecomendaciones: () => list('recomendaciones', parseRecomendacion),
     saveRecomendacion: (recomendacion, expected) => save('recomendaciones', recomendacion, expected, parseRecomendacion),
+    getNacimiento: recordId => read('nacimientos', recordId, parseNacimiento),
+    saveNacimiento: (nacimiento, expected) => save('nacimientos', nacimiento, expected, parseNacimiento),
+    listNacimientos: () => list('nacimientos', parseNacimiento),
     getPreferences: () => read('preferences', 'estudio', parsePreferences),
     savePreferences: (preferences, expected) => save('preferences', preferences, expected, parsePreferences),
   };

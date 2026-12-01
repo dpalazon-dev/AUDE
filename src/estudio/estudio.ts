@@ -18,6 +18,7 @@ import { kbConfig, openKbRepo } from './kb/repo.ts';
 import { createKbService } from './kb/service.ts';
 import { createKbCache } from './kb/cache.ts';
 import { createGrafoService } from './grafo/servicio.ts';
+import { separarContexto } from './grafo/nacimiento.ts';
 import { createKbSearch } from './kb/corpus.ts';
 import { extractProbeDump } from './probe.ts';
 import { createCiclo } from './study/ciclo.ts';
@@ -111,7 +112,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const kbCache = createKbCache(kbRepo);
   invalidateKb = () => kbCache.invalidate();
   const kbRecords = () => { try { return kbCache.list(); } catch { return []; } };
-  const grafo = createGrafoService({ registros: kbRecords });
+  const grafo = createGrafoService({ registros: kbRecords, store: study });
   invalidateGrafo = () => grafo.invalidate();
   const libraryDir = path.join(deps.dataDirectory, 'biblioteca');
   const uploads = createUploadService({
@@ -303,9 +304,10 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
       return ops.addSource(r.unitId as string, r.expectedRevision, source);
     }),
     'kb-registrar-documento': writeAsync(kb.registerDocument),
-    'kb-capturar-hecho': writeAsync(input => kb.captureFact(input, 'david')),
-    'kb-pregunta': writeAsync(input => kb.addQuestion(input, 'david')),
-    'kb-sintesis': writeAsync(input => kb.addSynthesis(input, 'david')),
+    // Optional `contexto`: where the record is born (a unit, a notebook...), kept apart from the record's own fields.
+    'kb-capturar-hecho': writeAsync(input => { const { entrada, contexto } = separarContexto(input); return kb.captureFact(entrada, 'david', contexto); }),
+    'kb-pregunta': writeAsync(input => { const { entrada, contexto } = separarContexto(input); return kb.addQuestion(entrada, 'david', contexto); }),
+    'kb-sintesis': writeAsync(input => { const { entrada, contexto } = separarContexto(input); return kb.addSynthesis(entrada, 'david', contexto); }),
     'kb-entidades': () => { assertActive(); return kb.entities(); },
     'kb-grafo': () => { assertActive(); return grafo.lectura(); },
     // ⌘K (ticket 08): la misma búsqueda, agrupada por tipo, con su destino y filtrada por el espacio activo.
