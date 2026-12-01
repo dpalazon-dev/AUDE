@@ -1,5 +1,6 @@
 import type { Inferencia, Aprendizaje, ContextoHerramientas } from '../entorno.ts';
 import type { StoredRecord } from '../kb/repo.ts';
+import { tipoApp } from '../kb/types.ts';
 import type { SearchDoc } from '../kb/search.ts';
 import type { Today } from '../practice/service.ts';
 import type { StudyStore } from '../study/store.ts';
@@ -84,7 +85,7 @@ export function createSessionService(deps: SessionDeps): SessionService {
   /** What a conversation can link to, read once per listing rather than once per conversation. */
   function linkables() {
     let kb: { id: string; title: string; kind: string }[] = [];
-    try { kb = deps.kbRecords().filter(r => typeof r.header.id === 'string').map(r => ({ id: r.header.id as string, title: String(r.header.title ?? r.header.id), kind: String(r.header.type) })); }
+    try { kb = deps.kbRecords().filter(r => typeof r.header.id === 'string').map(r => ({ id: r.header.id as string, title: String(r.header.title ?? r.header.id), kind: tipoApp(r.header.type) })); }
     catch { /* links to the base are lost, not the listing */ }
     return { units: store.listUnits(), documents: store.listDocuments(), kb, drafts: store.listDrafts() };
   }
@@ -207,7 +208,7 @@ export function createSessionService(deps: SessionDeps): SessionService {
         .map(a => ({ a, grade: a.grades.at(-1)! })).sort((x, y) => y.grade.gradedAt.localeCompare(x.grade.gradedAt)).slice(0, RECENT_ATTEMPTS)
         .map(({ a, grade }) => ({ title: titles.get(a.unitId) ?? a.unitId, taskKind: a.taskKind, fidelity: grade.fidelity, failureType: grade.failureType ?? a.judgments.at(-1)?.failureType ?? null, at: grade.gradedAt }));
       let questions: string[] = [];
-      try { questions = deps.kbRecords().filter(r => r.header.type === 'pregunta' && r.header.estado === 'abierta').map(r => String(r.header.title)); }
+      try { questions = deps.kbRecords().filter(r => r.header.type === 'question' && r.header.state === 'open').map(r => String(r.header.title)); }
       catch { /* an unreadable base must not cost the conversation its briefing */ }
       const records = new Map(store.listConversations().map(c => [c.id, c]));
       const summariesOff = [...records.values()].some(c => c.summaryError === NO_CHEAP_MODEL);

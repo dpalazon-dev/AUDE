@@ -46,7 +46,7 @@ export interface DepsGrafo {
 
 /** Fuentes `original` de la base con su hash: lo que casa un documento incorporado con su fuente KBOL. */
 export function fuentesOriginales(registros: readonly StoredRecord[]): { id: string; sha256: string }[] {
-  return registros.flatMap(r => (r.header.type === 'fuente' && r.header.subtipo === 'original' && typeof r.header.id === 'string' && typeof r.header.sha256 === 'string'
+  return registros.flatMap(r => (r.header.type === 'source' && r.header.subtype === 'original' && typeof r.header.id === 'string' && typeof r.header.sha256 === 'string'
     ? [{ id: r.header.id, sha256: r.header.sha256 }] : []));
 }
 
@@ -148,9 +148,9 @@ export function createGrafoService(deps: DepsGrafo): GrafoService {
       const registro = registros.find(r => typeof r.header.id === 'string' && r.header.id.split('#')[0] === id);
       const citas: unknown[] = Array.isArray(registro?.header.sources) ? registro.header.sources : [];
       for (const c of citas) {
-        const { hash, ancla } = (c ?? {}) as { hash?: unknown; ancla?: unknown };
+        const { hash, anchor } = (c ?? {}) as { hash?: unknown; anchor?: unknown };
         const documento = typeof hash === 'string' ? documentos.find(d => d.original?.sha256 === hash) : undefined;
-        const pagina = typeof ancla === 'string' ? parsePdfAnchor(ancla)?.p : undefined;
+        const pagina = typeof anchor === 'string' ? parsePdfAnchor(anchor)?.p : undefined;
         if (documento && pagina !== undefined) return { documentoId: documento.id, pagina };
       }
       return null;

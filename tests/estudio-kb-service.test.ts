@@ -71,7 +71,7 @@ test('registering a paper commits its two source records once', async t => {
   const first = await f.kb.registerDocument({ documentId: 'd1' });
   const again = await f.kb.registerDocument({ documentId: 'd1' });
   assert.deepEqual(again, first);
-  assert.equal(f.repo.get(first.derivada)?.header.derivada_de instanceof Array, true);
+  assert.equal(f.repo.get(first.derivada)?.header.derived_from instanceof Array, true);
   assert.equal(f.log().filter(m => m.startsWith('Registra el paper')).length, 1);
 });
 
@@ -79,13 +79,13 @@ test('capturing a fact verifies the quote and leaves one draft with the fact, th
   const f = await setup(t);
   const draft = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'SWaT', clase_entidad: 'dataset', alias: ['Secure Water Treatment'] }] }, 'tutor');
   assert.equal(draft.status, 'pendiente');
-  assert.deepEqual(draft.records.map(x => x.record.type), ['hecho', 'fuente', 'fuente', 'entidad']);
+  assert.deepEqual(draft.records.map(x => x.record.type), ['fact', 'source', 'source', 'entity']);
   const [hecho, , , ent] = draft.records;
   assert.equal(f.log().some(m => m.startsWith('Registra el paper')), false, 'the tutor commits nothing');
-  assert.equal(hecho!.record.type, 'hecho');
-  assert.equal((hecho!.record as { sources: { ancla: string }[] }).sources[0]!.ancla, 'pdf-v1:p=1');
-  assert.equal(ent!.record.type, 'entidad');
-  assert.deepEqual((hecho!.record as { afecta_a: string[] }).afecta_a, [ent!.record.id]);
+  assert.equal(hecho!.record.type, 'fact');
+  assert.equal((hecho!.record as { sources: { anchor: string }[] }).sources[0]!.anchor, 'pdf-v1:p=1');
+  assert.equal(ent!.record.type, 'entity');
+  assert.deepEqual((hecho!.record as { affects: string[] }).affects, [ent!.record.id]);
   assert.equal(f.repo.get(hecho!.record.id), null, 'nothing is written before confirmation');
 });
 
@@ -98,10 +98,10 @@ test('a quote that does not verify blocks the fact', async t => {
 test('an entity named again by an alias, case or accents is reused, not duplicated', async t => {
   const f = await setup(t);
   const first = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Detección de anomalías', clase_entidad: 'tarea', alias: ['Anomaly detection'] }] }, 'david');
-  const entityId = first.records.find(x => x.record.type === 'entidad')!.record.id;
+  const entityId = first.records.find(x => x.record.type === 'entity')!.record.id;
   const second = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'ANOMALY DETECTION', clase_entidad: 'tarea' }, { nombre: 'deteccion de anomalias', clase_entidad: 'tarea' }] }, 'tutor');
   assert.equal(second.records.length, 1);
-  assert.deepEqual((second.records[0]!.record as { afecta_a: string[] }).afecta_a, [entityId]);
+  assert.deepEqual((second.records[0]!.record as { affects: string[] }).affects, [entityId]);
 });
 
 test('confirming writes every record of the drafts in one commit; discarding writes nothing', async t => {
@@ -130,8 +130,8 @@ test('una síntesis sin dependencias es válida', async t => {
 test('questions are owned by David\'s role and references must exist', async t => {
   const f = await setup(t);
   const q = await f.kb.addQuestion({ titulo: '¿Qué umbral?', texto: 'No dice el umbral.', subtipo: 'incognita', condicionCierre: 'Encontrarlo.' }, 'david');
-  assert.equal((q.records[0]!.record as { responsable: string }).responsable, f.repo.owner().rol);
-  await assert.rejects(f.kb.addSynthesis({ titulo: 'x', texto: 'y', dependencias: ['HE-nope'] }, 'david'), /no existe/);
+  assert.equal((q.records[0]!.record as { owner: string }).owner, f.repo.owner().rol);
+  await assert.rejects(f.kb.addSynthesis({ titulo: 'x', texto: 'y', dependencias: ['FACT-nope'] }, 'david'), /no existe/);
   await assert.rejects(f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Nuevo', clase_entidad: 'otra' }] }, 'david'), /clase_entidad/);
 });
 
@@ -139,12 +139,12 @@ test('a year or a month becomes that period\'s first day with the matching preci
   const f = await setup(t);
   const year = await f.kb.captureFact({ ...FACT, fecha: '2025' }, 'david');
   const month = await f.kb.captureFact({ ...FACT, fecha: '2025-03' }, 'david');
-  const h = (d: typeof year) => d.records[0]!.record as { fecha: string; precision: string };
-  assert.deepEqual([h(year).fecha, h(year).precision], ['2025-01-01', 'anio']);
-  assert.deepEqual([h(month).fecha, h(month).precision], ['2025-03-01', 'mes']);
+  const h = (d: typeof year) => d.records[0]!.record as { date: string; precision: string };
+  assert.deepEqual([h(year).date, h(year).precision], ['2025-01-01', 'year']);
+  assert.deepEqual([h(month).date, h(month).precision], ['2025-03-01', 'month']);
 });
 
-test('the citation hash is the original PDF\'s, which is what kbol citas compares with the source', async t => {
+test('the citation hash is the original PDF\'s, which is what kbol citations compares with the source', async t => {
   const f = await setup(t);
   const draft = await f.kb.captureFact(FACT, 'david');
   assert.equal((draft.records[0]!.record as { sources: { hash: string }[] }).sources[0]!.hash, ORIGINAL_SHA);
@@ -174,7 +174,7 @@ test('a draft that reuses records of another pending draft cannot be confirmed a
 test('a question rests only on sources and facts, and a known name with another class is refused', async t => {
   const f = await setup(t);
   const a = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Transformer', clase_entidad: 'concepto' }] }, 'david');
-  const entityId = a.records.find(x => x.record.type === 'entidad')!.record.id;
+  const entityId = a.records.find(x => x.record.type === 'entity')!.record.id;
   await assert.rejects(f.kb.addQuestion({ titulo: 'x', texto: 'y', subtipo: 'incognita', condicionCierre: 'z', basadaEn: [entityId] }, 'david'), /solo admite fuente o hecho/);
   await assert.rejects(f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'transformer', clase_entidad: 'familia_modelo' }] }, 'david'), /ya existe como concepto/);
 });
@@ -187,7 +187,7 @@ test('confirmation checks the quote again: a paper incorporated with another str
   await assert.rejects(f.kb.confirm({ draftIds: [a.id] }), /ya no se puede comprobar/);
 });
 
-test('free text cannot open KBOL markup, and a quote keeps the form kbol citas compares', () => {
-  assert.equal(escapeBody('<clausula id="C1">\nver <hecho ref="x">y</hecho>'), '\\<clausula id="C1">\nver \\<hecho ref="x">y\\</hecho>');
+test('free text cannot open KBOL markup, and a quote keeps the form kbol citations compares', () => {
+  assert.equal(escapeBody('<clause id="C1">\nver <fact ref="x">y</fact>'), '\\<clause id="C1">\nver \\<fact ref="x">y\\</fact>');
   assert.equal(quoteContext('detection of infor-\n  mation  flows\nin plants'), 'detection of information flows in plants');
 });

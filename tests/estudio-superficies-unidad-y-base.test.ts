@@ -192,9 +192,9 @@ function guardarBorrador(f: Awaited<ReturnType<typeof fixture>>, id: string, kin
 test('un hecho propuesto lleva su formulación y su cita con la página, y sus dos acciones; descartarlo lo deja descartado, sin acciones', async t => {
   const f = await fixture(t);
   guardarBorrador(f, 'draft-1', 'hecho', [{
-    id: 'HE-1', type: 'hecho', title: 'GDN en SWaT', description: 'GDN obtiene F1 0,81 en SWaT.', afirmacion: 'GDN obtiene F1 0,81 en SWaT.',
-    sources: [{ id: 's1', resource: 'FU-1', ancla: 'pdf-v1:p=7', contexto: 'achieves an F1 of 0.81 on SWaT' }],
-  }, { id: 'FU-1', type: 'fuente', title: 'GDN', description: 'x', sources: [] }], 'GDN obtiene F1 0,81 en SWaT.');
+    id: 'FACT-1', type: 'fact', title: 'GDN en SWaT', description: 'GDN obtiene F1 0,81 en SWaT.', claim: 'GDN obtiene F1 0,81 en SWaT.',
+    sources: [{ id: 's1', resource: 'SRC-1', anchor: 'pdf-v1:p=7', context: 'achieves an F1 of 0.81 on SWaT' }],
+  }, { id: 'SRC-1', type: 'source', title: 'GDN', description: 'x', sources: [] }], 'GDN obtiene F1 0,81 en SWaT.');
   assert.deepEqual(registroDeHerramienta('estudio_proponer_hecho', { ok: true, draftId: 'draft-1' }), { componente: 'BorradorDeConocimiento', id: 'draft-1' });
 
   const s = await f.superficie('BorradorDeConocimiento', 'draft-1');
@@ -217,7 +217,7 @@ test('un hecho propuesto lleva su formulación y su cita con la página, y sus d
 
 test('una pregunta o una síntesis llevan su texto como formulación y ninguna cita; un borrador confirmado sale resuelto; uno que no existe, nada', async t => {
   const f = await fixture(t);
-  guardarBorrador(f, 'draft-2', 'pregunta', [{ id: 'PR-1', type: 'pregunta', title: '¿Por qué GDN falla en WADI?', description: 'Falla en WADI y no en SWaT; hay que ver por qué.', sources: [] }], '¿Por qué GDN falla en WADI?');
+  guardarBorrador(f, 'draft-2', 'pregunta', [{ id: 'Q-1', type: 'question', title: '¿Por qué GDN falla en WADI?', description: 'Falla en WADI y no en SWaT; hay que ver por qué.', sources: [] }], '¿Por qué GDN falla en WADI?');
   const r = raiz(await f.superficie('BorradorDeConocimiento', 'draft-2'));
   assert.deepEqual([r.tipo, r.resumen, r.formulacion, r.cita], ['pregunta', '¿Por qué GDN falla en WADI?', 'Falla en WADI y no en SWaT; hay que ver por qué.', undefined]);
 

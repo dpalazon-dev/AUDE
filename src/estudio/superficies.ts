@@ -72,13 +72,13 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
   function borrador(draftId: string): A2uiCreateSurface | null {
     const draft = store.getDraft(draftId);
     if (!draft) return null;
-    const principal = draft.records[0]!.record as { description?: unknown; sources?: { contexto?: string; ancla?: string }[] };
-    const fuente = draft.kind === 'hecho' ? principal.sources?.find(s => s.contexto) : undefined;
-    const pagina = fuente?.ancla ? parsePdfAnchor(fuente.ancla)?.p : undefined;
+    const principal = draft.records[0]!.record as { description?: unknown; sources?: { context?: string; anchor?: string }[] };
+    const fuente = draft.kind === 'hecho' ? principal.sources?.find(s => s.context) : undefined;
+    const pagina = fuente?.anchor ? parsePdfAnchor(fuente.anchor)?.p : undefined;
     return borradorDeConocimiento({
       id: draft.id, tipo: draft.kind, origen: draft.origin, estado: draft.status, resumen: draft.summary,
       formulacion: draft.kind !== 'hecho' && typeof principal.description === 'string' ? principal.description : undefined,
-      cita: fuente?.contexto ? { texto: fuente.contexto, pagina } : undefined,
+      cita: fuente?.context ? { texto: fuente.context, pagina } : undefined,
     });
   }
 

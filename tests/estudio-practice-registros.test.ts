@@ -164,12 +164,12 @@ test('en Estudio, la tarea del regulador recibe los hechos que citan las fuentes
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, `${header.id}.md`), renderRecord({ ...header, title: header.title ?? header.id, description: header.description ?? header.id } as never, `# ${header.id}`));
   };
-  escribir({ id: 'F-orig', type: 'fuente', subtipo: 'original', sha256: ORIGINAL_SHA });
-  escribir({ id: 'F-otra', type: 'fuente', subtipo: 'original', sha256: 'f'.repeat(64) });
-  escribir({ id: 'H-citado', type: 'hecho', title: 'Citado', afirmacion: 'La atención actúa sobre los sensores', basada_en: ['F-orig'] });
-  escribir({ id: 'H-ajeno', type: 'hecho', title: 'Ajeno', afirmacion: 'Otro documento', basada_en: ['F-otra'] });
-  escribir({ id: 'S-unidad', type: 'sintesis', title: 'De la unidad', description: 'Síntesis nacida en la unidad', dependencias: [] });
-  escribir({ id: 'S-otra', type: 'sintesis', title: 'De otra unidad', description: 'Síntesis ajena', dependencias: [] });
+  escribir({ id: 'SRC-orig', type: 'source', subtype: 'original', sha256: ORIGINAL_SHA });
+  escribir({ id: 'SRC-otra', type: 'source', subtype: 'original', sha256: 'f'.repeat(64) });
+  escribir({ id: 'H-citado', type: 'fact', title: 'Citado', claim: 'La atención actúa sobre los sensores', based_on: ['SRC-orig'] });
+  escribir({ id: 'H-ajeno', type: 'fact', title: 'Ajeno', claim: 'Otro documento', based_on: ['SRC-otra'] });
+  escribir({ id: 'S-unidad', type: 'synthesis', title: 'De la unidad', description: 'Síntesis nacida en la unidad', dependencies: [] });
+  escribir({ id: 'S-otra', type: 'synthesis', title: 'De otra unidad', description: 'Síntesis ajena', dependencies: [] });
 
   const store = openStudyStore(path.join(root, 'data', 'study'));
   store.saveDocument({
