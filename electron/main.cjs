@@ -443,35 +443,30 @@ function createWindow(url) {
  * lights, is impossible without rebuilding the window). */
 const ZOOM_LADDER = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 
-/* ── Auto-update (Wave C, owner 2026-10-10: silent download + restart ─────
- * banner; checks at startup + every 24h) ─────────────────────────────────
+/* ── Actualizaciones (fork HarnessAcademico) ──────────────────────────────
  *
- * Feed: GitHub Releases (electron-builder.yml publish → app-update.yml,
- * baked + signed into the bundle). macOS needs the app signed (it is —
- * Developer ID) and updates ride the zip target (Squirrel.Mac); blockmaps
- * give differential downloads for free. Windows uses NSIS; Linux uses
- * AppImage or DebUpdater (6.8.9 supports deb; installation can request
- * administrator permission via the package manager — owner 2026-10-11).
+ * Única conexión que la app hace por su cuenta: mirar si hay una versión
+ * nueva publicada y bajarla. Sin telemetría. electron-updater solo pide
+ * `latest.yml` y, si hay versión más nueva, el instalador (+ blockmap) a
+ * GitHub Releases del repo público (electron-builder.yml publish →
+ * app-update.yml dentro del paquete). No envía identificadores ni datos de
+ * uso. Los borradores de release no los ve: solo las publicadas.
  *
- * Hard rules:
- *  - DEV NEVER UPDATES: !app.isPackaged skips the updater entirely — the
- *    dev world runs `next dev` and has no signed bundle.
- *  - THE UPDATER CAN NEVER TAKE THE APP DOWN: every event and check is
- *    caught and logged (feed down, disk full, bad signature — all just
- *    log lines; the app keeps working, update or no update).
- *  - LH_UPDATE_FEED (env): overrides the baked GitHub feed with a generic
- *    local server — the pre-release verification drill (serve
- *    latest-mac.yml + zip + blockmap from any localhost HTTP dir and
- *    watch a real installed copy find/download/restart). Test-only seam.
+ * Reglas duras:
+ *  - DEV NUNCA ACTUALIZA: !app.isPackaged ni siquiera carga electron-updater.
+ *  - EL ACTUALIZADOR NUNCA TUMBA LA APP: cada evento y cada comprobación se
+ *    captura y se registra (feed caído, disco lleno... solo líneas de log).
+ *  - Automáticas: al arrancar y cada 6 h con la app abierta, mientras
+ *    general.autoUpdate no sea false. La manual (menú o Ajustes) siempre va.
+ *  - Sin prereleases ni downgrades. Instalador sin firmar: por eso
+ *    verifyUpdateCodeSignature es false en electron-builder.yml.
  *
- * Install path: the downloaded update applies on quit (autoInstallOnAppQuit
- * — Squirrel.Mac stages natively and swaps on relaunch). The renderer
- * banner asks for an immediate restart via "lh:update-install"; we kill
- * the child server FIRST — deterministic ordering: the server lives
- * inside the .app bundle Squirrel is about to replace (extraResources),
- * and before-quit alone would race the swap. */
-const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
-let autoUpdater = null; // electron-updater's, packaged builds only
+ * Instalación: la actualización descargada se aplica al salir
+ * (autoInstallOnAppQuit). El aviso del renderer ofrece reiniciar ya vía
+ * "lh:update-install"; se mata antes el servidor hijo, porque vive dentro
+ * de la carpeta de instalación que el instalador va a reemplazar. */
+const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+let autoUpdater = null; // electron-updater's, solo en builds empaquetadas
 // Observational only: this snapshot NEVER gates a check, download or install.
 // The revision lets late subscribers reject an older in-flight IPC snapshot.
 let updateState = { status: "idle", version: null, revision: 0 };
@@ -537,14 +532,44 @@ function installUpdateNow() {
 }
 
 function setupAutoUpdater() {
-	// Fork HarnessAcademico (2026-11): NEVER update. The original feed
-	// (amosblomqvist/learnharness) would replace this fork with upstream, and
-	// the fork updates by recompiling (Compilar.ps1). electron-updater is not
-	// loaded, so no feed is read or queried: `autoUpdater` stays null and the
-	// rest of the updater machinery above stays inert (upstream code kept to
-	// ease merges). Settings shows the update as disabled.
-	log("auto-update: disabled in this fork");
-	reportUpdateStatus("disabled");
+	if (!app.isPackaged) {
+		log("auto-update: desactivado en desarrollo");
+		reportUpdateStatus("disabled");
+		return;
+	}
+	try {
+		({ autoUpdater } = require("electron-updater"));
+		autoUpdater.autoDownload = true;
+		autoUpdater.autoInstallOnAppQuit = true;
+		autoUpdater.allowPrerelease = false;
+		autoUpdater.allowDowngrade = false;
+		autoUpdater.logger = {
+			info: (m) => log(`auto-update: ${m}`),
+			warn: (m) => log(`auto-update: ${m}`),
+			error: (m) => log(`auto-update: ${m}`),
+			debug: () => {},
+		};
+		autoUpdater.on("checking-for-update", () => reportUpdateStatus("checking"));
+		autoUpdater.on("update-available", (info) => reportUpdateStatus("downloading", info?.version));
+		autoUpdater.on("update-not-available", () => reportUpdateStatus("up-to-date"));
+		autoUpdater.on("download-progress", (p) => {
+			// Un evento por fragmento: solo el primero cambia lo que ve el usuario.
+			if (updateState.status !== "downloading") reportUpdateStatus("downloading", updateState.version);
+			log(`auto-update: descargado ${Math.round(p?.percent ?? 0)}%`);
+		});
+		autoUpdater.on("update-downloaded", (info) => {
+			log(`auto-update: versión ${info?.version} lista para instalar`);
+			reportUpdateStatus("downloaded", info?.version);
+		});
+		autoUpdater.on("error", (err) => {
+			log(`auto-update: error: ${err?.message ?? err}`);
+			reportUpdateStatus("error");
+		});
+	} catch (err) {
+		autoUpdater = null;
+		log(`auto-update: no se pudo iniciar: ${err?.message ?? err}`);
+		reportUpdateStatus("error");
+	}
 }
 
 /** One result surface for manual checks. Preload buffers the navigation
@@ -590,11 +615,10 @@ function installMenu() {
 			label: app.name,
 			submenu: [
 				{ role: "about" },
-				// Fork HarnessAcademico: this item does not appear. installMenu() runs
-				// before setupAutoUpdater(), so `autoUpdater` is still null here, and the
-				// fork never configures an updater anyway; an item would only open
-				// Settings and do nothing. Settings → General explains how to update.
-				...(autoUpdater ? [{ label: "Check for Updates…", click: () => checkForUpdatesFromMenu() }] : []),
+				// Solo con actualizador (build empaquetada). El resultado se muestra en
+				// Ajustes → General. installMenu() corre antes de setupAutoUpdater(), por
+				// eso se decide con app.isPackaged y no con `autoUpdater`.
+				...(app.isPackaged ? [{ label: "Buscar actualizaciones…", click: () => checkForUpdatesFromMenu() }] : []),
 				{ type: "separator" },
 				{ role: "hide" },
 				{ role: "hideOthers" },
@@ -849,7 +873,7 @@ async function main() {
 	installMenu();
 
 	// Auto-update (Wave C): wire the updater before the window so the
-	// banner channel is live from first paint; the first check and the 24h
+	// banner channel is live from first paint; the first check and the 6h
 	// interval fire after it below. setupAutoUpdater's contract: failures
 	// are log lines — this can never block boot.
 	setupAutoUpdater();
@@ -901,7 +925,7 @@ async function main() {
 	createWindow(url);
 	espera?.cerrar(); // only after the real window exists: closing the last one quits
 	log(`window open: ${url}`);
-	// Startup + 24h checks stay main-owned and read the current preference.
+	// Startup + 6h checks stay main-owned and read the current preference.
 	// No renderer subscription is required; late loads retrieve the snapshot.
 	if (autoUpdater) {
 		checkForUpdates();
