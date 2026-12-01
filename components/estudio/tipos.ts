@@ -176,7 +176,9 @@ export type TipoNodoGrafo = "hecho" | "sintesis" | "pregunta" | "entidad";
 export type CampoAristaGrafo = "basada_en" | "afecta_a" | "dependencias";
 export interface NodoGrafo { id: string; tipo: TipoNodoGrafo; titulo: string; texto: string; citas: string[]; anteriores: string[]; peldano: Peldano }
 export interface AristaGrafo { desde: string; hacia: string; campo: CampoAristaGrafo }
-export interface EvidenciaUnidad { unidadId: string; titulo: string; registrosAqui: number; etapa: string }
+/** La etapa de una unidad según su práctica (`src/estudio/practice/stage.ts`); la vista redacta el texto. */
+export interface EtapaUnidad { kind: "nueva" | "practicada" | "reaprendiendo" | "intervalo" | "mantenimiento" | "fuera"; label: string; days: number | null }
+export interface EvidenciaUnidad { unidadId: string; titulo: string; registrosAqui: number; etapa: EtapaUnidad }
 export interface AreaLectura {
 	id: string; nombre: string; profundidad: number; miembros: string[];
 	hijas: AreaLectura[];
@@ -186,3 +188,18 @@ export interface AreaLectura {
 }
 /** La lectura `kb-grafo`. */
 export interface LecturaGrafo { nodos: NodoGrafo[]; aristas: AristaGrafo[]; areas: AreaLectura[] }
+/** Una constancia de evidencia de un registro (`src/estudio/grafo/evidencia.ts`). */
+export interface PruebaGrafo {
+	fecha: string; tipo: "intento" | "reconstruccion" | "volcado"; attemptId?: string; unidadId: string;
+	nota: number | null; notaModelo: number | null; pista: number | null; exito: boolean; discrepancia: boolean;
+	/** Sobre una versión anterior del registro: se enseña, pero no cuenta para el peldaño. */
+	sobreAnterior: boolean;
+}
+export interface ContextoNacimiento { chatId?: string; cuadernoId?: string; documentoId?: string; unidadId?: string }
+/** La operación `kb-nodo`. */
+export interface DetalleNodo {
+	nodo: NodoGrafo; peldano: Peldano; pruebas: PruebaGrafo[]; nacimiento: ContextoNacimiento | null;
+	unidades: { id: string; titulo: string }[];
+	cita: { documentoId: string; pagina: number } | null;
+	siguiente: string | null;
+}

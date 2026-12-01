@@ -167,11 +167,13 @@ test('contextosParaAreas omite la clave presente en más de la mitad de los nodo
 
 test('el grafo ignora nacimientos de ids que no están en la base', () => {
   const registros = Array.from({ length: 3 }, (_, i) => ({ path: `kb/HE-${i}.md`, header: { id: `HE-${i}`, type: 'hecho', title: `HE-${i}`, description: 'x' }, body: '' }));
-  const base = { listUnits: () => [], listDocuments: () => [] };
-  const sin = createGrafoService({ registros: () => registros, store: { ...base, listNacimientos: () => [] } }).lectura();
+  const base = { listUnits: () => [], listDocuments: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
+  const reloj = { now: () => '2026-11-11T10:00:00.000Z', timeZone: 'Europe/Madrid' };
+  const sin = createGrafoService({ registros: () => registros, store: { ...base, listNacimientos: () => [] }, ...reloj }).lectura();
   const con = createGrafoService({
     registros: () => registros,
     store: { ...base, listNacimientos: () => [nacido('HE-descartado', { unidadId: 'U1' }), nacido('HE-0', { unidadId: 'U1' })] },
+    ...reloj,
   }).lectura();
   assert.deepEqual(con.nodos.map(n => n.id), ['HE-0', 'HE-1', 'HE-2']);
   assert.ok(!con.nodos.some(n => n.id === 'HE-descartado'), 'el borrador descartado no es un nodo');

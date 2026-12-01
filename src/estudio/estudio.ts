@@ -113,7 +113,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const kbCache = createKbCache(kbRepo);
   invalidateKb = () => kbCache.invalidate();
   const kbRecords = () => { try { return kbCache.list(); } catch { return []; } };
-  const grafo = createGrafoService({ registros: kbRecords, store: study });
+  const grafo = createGrafoService({ registros: kbRecords, store: study, now, timeZone: TIME_ZONE });
   invalidateGrafo = () => grafo.invalidate();
   const libraryDir = path.join(deps.dataDirectory, 'biblioteca');
   const uploads = createUploadService({
@@ -326,6 +326,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'kb-sintesis': writeAsync(input => { const { entrada, contexto } = separarContexto(input); return kb.addSynthesis(entrada, 'david', contexto); }),
     'kb-entidades': () => { assertActive(); return kb.entities(); },
     'kb-grafo': () => { assertActive(); return grafo.lectura(); },
+    'kb-nodo': input => { assertActive(); return grafo.nodo(id(fields(input, ['id'], 'input').id, 'input.id')); },
     // ⌘K (ticket 08): la misma búsqueda, agrupada por tipo, con su destino y filtrada por el espacio activo.
     'paleta': input => { assertActive(); return paleta(input, filter()); },
     'kb-confirmar': writeAsync(kb.confirm),

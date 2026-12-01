@@ -23,7 +23,7 @@ describe("aCanvas", () => {
 	it("aplana la jerarquía: un área con una hija da dos regiones con su profundidad", () => {
 		const lectura: LecturaGrafo = {
 			nodos: [nodo("a"), nodo("b")], aristas: [],
-			areas: [area("raiz", ["a", "b"], 0, [area("hija", ["b"], 1, [], [{ unidadId: "u1", titulo: "U", registrosAqui: 1, etapa: "nueva" }])])],
+			areas: [area("raiz", ["a", "b"], 0, [area("hija", ["b"], 1, [], [{ unidadId: "u1", titulo: "U", registrosAqui: 1, etapa: { kind: "nueva", label: "Sin practicar", days: null } }])])],
 		};
 		const datos = aCanvas(lectura, POS, COLORES, "sans");
 		assert.deepEqual(datos.clusters.map(c => [c.id, c.depth, c.label, c.members, c.dashed]), [
