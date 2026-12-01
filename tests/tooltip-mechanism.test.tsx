@@ -46,7 +46,7 @@ describe("subtlety round pins (owner 2026-09-25)", () => {
 
 describe("spot-pins: the dev-speak cull (owner copy review at merge)", () => {
 	it("the auto-update hint is honest user language — no stream jargon", () => {
-		assert.equal(AUTO_UPDATE_HINT, "Busca al arrancar y cada 24 horas. Desactivarlo no detiene una actualización en curso ni una lista para instalar.");
+		assert.equal(AUTO_UPDATE_HINT, "Mira si hay una versión nueva al abrir la app y cada 6 horas. Solo consulta qué versión está publicada: no envía datos tuyos. Desactivarlo no detiene una actualización en curso ni una lista para instalar.");
 		assert.ok(!AUTO_UPDATE_HINT.includes("wave"), "no stream vocabulary");
 	});
 });
