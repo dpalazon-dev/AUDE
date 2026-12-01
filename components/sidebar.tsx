@@ -13,6 +13,7 @@ import { LhMark } from "@/components/lh-mark";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { SettingsDialogProvider, useSettingsDialog } from "@/components/settings/settings-dialog.tsx";
+import { Tutorial } from "@/components/tutorial/tutorial";
 import { Hint } from "@/components/ui/hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -90,6 +91,7 @@ declare global {
 			checkForUpdates?: () => Promise<void>;
 			installUpdate?: () => void;
 			onOpenSettings?: (cb: (section: string) => void) => () => void;
+			onRepetirTutorial?: (cb: () => void) => () => void;
 		};
 	}
 }
@@ -958,6 +960,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 				{/* ⌘K (ticket 08): tampoco en las pantallas de intento, que no dan acceso a fuentes. */}
 				{!sinBarraLateral(pathname) && <Paleta />}
 				<KeyboardShortcuts />
+				{/* El tutorial del primer uso: resalta elementos reales de la interfaz y avanza con lo que el usuario hace. */}
+				<Tutorial />
 			</SettingsDialogProvider></InteractionLayersProvider>
 		</HostContentRootContext.Provider>
 		</HostRouteLifetimeProvider>

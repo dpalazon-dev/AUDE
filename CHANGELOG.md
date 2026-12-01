@@ -10,6 +10,7 @@ All notable changes to HarnessAcademico. The format follows [Keep a Changelog](h
 - The app downloads the pinned KBOL (v0.13.0, about 15 MB) by itself in the background, checks its SHA-256 and prepares it in `%LOCALAPPDATA%\HarnessAcademico\kbol\0.13.0`. A failure is logged and retried at the next launch; it never blocks the app.
 - *Preparar la lectura de PDF (≈1,3 GB)*, in Settings and where importing a PDF says it is missing, installs Docling only on request, with progress, cancellation and retry. The rest of the app works without it.
 - On a machine with no knowledge base, the app installs the `pre-commit` hook itself in the new repository.
+- Guided interactive tutorial on first launch: it highlights the real interface (the rest is dimmed) and moves on when you actually do each thing: connect a model, optionally prepare PDF reading, create a space and a plan, ask the tutor in a notebook, and practise. Steps already done are skipped. Repeat it from Settings → General or Help → Repeat the tutorial; its state is saved in `general.tutorial`.
 
 ### Changed
 

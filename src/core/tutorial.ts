@@ -1,0 +1,97 @@
+/**
+ * El tutorial interactivo del primer uso: su estado persistente y la máquina
+ * de pasos, sin dependencias de interfaz (se usa en el navegador y en el
+ * servidor, y se prueba sola).
+ *
+ * El estado vive en los ajustes del usuario (`general.tutorial`) como el resto
+ * de preferencias: solo guarda lo que el usuario ha decidido (en curso, hecho,
+ * descartado) y el paso en el que va. Qué pasos están cumplidos NO se guarda:
+ * se lee de lo que existe de verdad (modelos, espacios, planes...), así un
+ * usuario que ya lo ha hecho todo no repite nada.
+ */
+
+export const TUTORIAL_PASOS = ["bienvenida", "modelos", "pdf", "espacio", "plan", "cuaderno", "practica", "cierre"] as const;
+export type TutorialPasoId = (typeof TUTORIAL_PASOS)[number];
+
+export const TUTORIAL_ESTADOS = ["pendiente", "en-curso", "terminado", "descartado"] as const;
+export type TutorialEstado = (typeof TUTORIAL_ESTADOS)[number];
+
+/**
+ * Lo que se guarda en `general.tutorial`. `paso` y `repeticion` solo acompañan a «en-curso». `repeticion` marca que el
+ * usuario pidió repetirlo: entonces no se saltan los pasos que ya estaban hechos, ni siquiera tras recargar.
+ */
+export interface TutorialAjuste {
+	estado: TutorialEstado;
+	paso?: TutorialPasoId;
+	repeticion?: true;
+}
+
+export const esPasoDelTutorial = (v: unknown): v is TutorialPasoId =>
+	typeof v === "string" && (TUTORIAL_PASOS as readonly string[]).includes(v);
+const esEstado = (v: unknown): v is TutorialEstado =>
+	typeof v === "string" && (TUTORIAL_ESTADOS as readonly string[]).includes(v);
+
+/** Lee un valor de disco o de red: un estado válido o nada (ausente = «pendiente»). El paso desconocido se descarta. */
+export function sanitizeTutorial(raw: unknown): TutorialAjuste | undefined {
+	if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+	const r = raw as Record<string, unknown>;
+	if (!esEstado(r.estado)) return undefined;
+	const out: TutorialAjuste = { estado: r.estado };
+	if (r.estado === "en-curso" && esPasoDelTutorial(r.paso)) out.paso = r.paso;
+	if (r.estado === "en-curso" && r.repeticion === true) out.repeticion = true;
+	return out;
+}
+
+/** Lo que ya existe en la app y los pasos miran para darse por cumplidos. */
+export interface Instantanea {
+	/** Los tres modelos están guardados. */
+	modelos: boolean;
+	espacios: number;
+	planes: number;
+	/** Cuadernos con al menos un comentario del tutor pedido por el usuario. */
+	cuadernosConTutor: number;
+	intentos: number;
+}
+
+export const INSTANTANEA_VACIA: Instantanea = { modelos: false, espacios: 0, planes: 0, cuadernosConTutor: 0, intentos: 0 };
+
+/**
+ * ¿Está cumplido el paso? Compara lo que hay ahora con la base: en el primer
+ * uso la base está vacía (lo que ya existe cuenta como hecho); al repetir el
+ * tutorial es lo que había al llegar al paso (solo cuenta lo que cambia).
+ * Los pasos que no miden nada (bienvenida, pdf, cierre) nunca se cumplen solos.
+ */
+export function cumplido(paso: TutorialPasoId, ahora: Instantanea, base: Instantanea): boolean {
+	switch (paso) {
+		case "modelos": return ahora.modelos && !base.modelos;
+		case "espacio": return ahora.espacios > base.espacios;
+		case "plan": return ahora.planes > base.planes;
+		case "cuaderno": return ahora.cuadernosConTutor > base.cuadernosConTutor;
+		case "practica": return ahora.intentos > base.intentos;
+		default: return false;
+	}
+}
+
+/** El paso que sigue a `paso`, o null tras el último. */
+export function pasoSiguiente(paso: TutorialPasoId): TutorialPasoId | null {
+	return TUTORIAL_PASOS[TUTORIAL_PASOS.indexOf(paso) + 1] ?? null;
+}
+
+/** El primer paso desde `desde` (incluido) que no está cumplido de antemano. */
+export function primerPasoPendiente(desde: TutorialPasoId | null, ahora: Instantanea, base: Instantanea): TutorialPasoId | null {
+	for (let p = desde; p; p = pasoSiguiente(p)) if (!cumplido(p, ahora, base)) return p;
+	return null;
+}
+
+/**
+ * Por dónde empieza el tutorial en el primer uso. Si ya hay de todo (modelos,
+ * espacio, plan, cuaderno y práctica), no hay nada que enseñar: null, y se da
+ * por terminado sin mostrarse.
+ */
+export function pasoDeArranque(ahora: Instantanea): TutorialPasoId | null {
+	const resto = (["modelos", "espacio", "plan", "cuaderno", "practica"] as const).every(p => cumplido(p, ahora, INSTANTANEA_VACIA));
+	return resto ? null : "bienvenida";
+}
+
+/** ¿Debe lanzarse solo? Solo con el estado pendiente (instalación nueva o ajuste ausente). */
+export const debeLanzarse = (a: TutorialAjuste | undefined): boolean => (a?.estado ?? "pendiente") === "pendiente";

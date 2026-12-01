@@ -74,6 +74,15 @@ const region = (html: string, id: string) => html.match(new RegExp(`<(section|as
 /** El texto visible de un marcado, en una línea. */
 const texto = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
+describe("aviso de modelos (ancla del tutorial)", () => {
+	it("sin modelos ofrece «Configura tus modelos» y lo marca como ancla del tutorial; con modelos, nada", () => {
+		const sin = inicio({ sinModelos: true, acciones: { ...acciones, configurarModelos: nada } });
+		assert.match(sin, /<button[^>]*data-tutorial="configurar-modelos"[^>]*>Configura tus modelos<\/button>/);
+		assert.ok(!/configurar-modelos/.test(inicio({ sinModelos: false, acciones: { ...acciones, configurarModelos: nada } })), "con modelos no hay aviso");
+		assert.ok(!/configurar-modelos/.test(inicio({ sinModelos: true })), "sin la acción no se ofrece");
+	});
+});
+
 describe("cabecera", () => {
 	it("saludo en la letra de títulos, pregunta en gris y el día consultado con sus flechas", () => {
 		const html = inicio();

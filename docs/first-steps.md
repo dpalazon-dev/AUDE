@@ -4,6 +4,8 @@
 
 From the installer to your first practice attempt, in five steps. The animations are built from the real interface, which is in Spanish; the data is made up. Installation, folders and settings are covered in [First run](first-run.md).
 
+> **In-app tutorial.** The first time you open HarnessAcademico, a guided tutorial highlights the real interface and asks you to do each step (connect a model, create a space and a plan, write in a notebook, practise); it moves on when you actually do it. Anything you have already done is skipped. To repeat it: **Settings → General → Repetir el tutorial**, or **Ayuda → Repetir el tutorial** in the app menu. Esc closes it, with a confirmation.
+
 ## 1. Choose where your data lives
 
 ![The Windows first-run dialog, the "Preparando HarnessAcademico…" window and the empty app](assets/primeros-pasos/1-datos.gif)

@@ -4,6 +4,8 @@
 
 Del instalador a tu primera práctica, en cinco pasos. Las animaciones están hechas a partir de la interfaz real; los datos son de ejemplo. Los detalles de instalación, carpetas y ajustes están en [Primer uso](first-run.md).
 
+> **Tutorial dentro de la app.** La primera vez que abres HarnessAcademico, un tutorial guiado resalta la interfaz real y te pide que hagas cada paso (conectar un modelo, crear un espacio y un plan, escribir en un cuaderno, practicar); avanza cuando lo haces de verdad. Lo que ya tengas hecho se salta. Para repetirlo: **Ajustes → General → Repetir el tutorial**, o **Ayuda → Repetir el tutorial** en el menú de la app. Esc lo cierra, con confirmación.
+
 ## 1. Elige dónde guardar tus datos
 
 ![El cuadro de primer uso de Windows, la ventana «Preparando HarnessAcademico…» y la app vacía](assets/primeros-pasos/1-datos.gif)
