@@ -50,6 +50,13 @@ const pagina = (cambios: Partial<LecturaUnidad> = {}, extra: Props = {}) =>
 const en = (pestana: NonNullable<Props["pestana"]>, cambios: Partial<LecturaUnidad> = {}, extra: Props = {}) => pagina(cambios, { pestana, ...extra });
 const panel = (html: string) => html.slice(html.indexOf('data-testid="panel-contexto"'));
 
+describe("entrada a Conocimiento", () => {
+	it("la página de la unidad ofrece verla en Conocimiento, también archivada", () => {
+		assert.ok(pagina().includes("Ver en Conocimiento"));
+		assert.ok(pagina({ estado: "archivada" }).includes("Ver en Conocimiento"));
+	});
+});
+
 describe("PaginaUnidadEstudio", () => {
 	it("pinta título en serifa, objetivo, criterio y estado (con el tipo en la píldora)", () => {
 		const html = pagina();

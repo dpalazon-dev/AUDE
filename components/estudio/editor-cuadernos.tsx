@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { llamarEstudio } from "./llamar";
 import { camposDe, useRecorridoCampos } from "./recorrido-campos";
 import { rutaPracticar } from "./intento";
+import { RUTA_CONOCIMIENTO } from "./conocimiento-ruta";
 import { rutaLector, type DetalleDocumento, type DocumentoEstudio } from "./documentos";
 import { RUTA_CUADERNOS, crearCuaderno, pasajesDe, descargar, nuevoBloque, practicable, recuento, rutaCuaderno, type AnclaComentario, type BloqueCuaderno, type Cuaderno, type EnlaceNota, type EstadoProactivo, type InsertarAlAbrir, type LecturaProactiva, type ModoCuaderno, type Pasaje, type Simbolo, type Tinta, type TipoComentario } from "./cuadernos";
 import { ModoProactivo, TopeDiario } from "./modo-proactivo";
@@ -261,6 +262,7 @@ export function PropiedadesCuaderno({ cuaderno: c, unidades, documentos, ocupado
 				<span className="text-sm text-muted-foreground">El documento de la biblioteca del que salen tus notas.</span>
 				{rutaFuente && <a href={rutaFuente} onClick={ir(rutaFuente)} className="anillo-foco rounded-sm text-sm underline-offset-2 hover:underline">Abrir la fuente</a>}
 			</label>
+			<Button variant="outline" size="sm" className="justify-self-start" onClick={() => navegar(`${RUTA_CONOCIMIENTO}?cuaderno=${encodeURIComponent(c.id)}`)}>Ver en Conocimiento</Button>
 		</div>
 	);
 }

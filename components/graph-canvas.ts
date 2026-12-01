@@ -974,16 +974,27 @@ export class GraphCanvasRenderer {
 		this.markDirty();
 	}
 
-	/** Frame the whole graph (padding included). Keeps the camera on later
+	/** Frame the whole graph, or just the `only` nodes (padding included). Keeps the camera on later
 	 *  setData calls — call fit() only for an explicit re-frame (the
 	 *  first-ever open; afterwards the caller-persisted camera wins). */
-	fit(): void {
+	fit(only?: ReadonlySet<string>): void {
 		if (!this.data || this.data.nodes.length === 0 || !this.worldBBox) return;
 		const w = this.canvas.clientWidth;
 		const h = this.canvas.clientHeight;
 		if (w < 10 || h < 10) return; // layout not ready yet; the ResizeObserver retries
-		const t = fitTransform(this.worldBBox, w, h, 40);
-		this.kFit = t.k;
+		let box = this.worldBBox;
+		if (only) {
+			const dentro = this.data.nodes.filter((n) => only.has(n.id));
+			if (dentro.length > 0) {
+				box = {
+					minX: Math.min(...dentro.map((n) => n.x)), maxX: Math.max(...dentro.map((n) => n.x)),
+					minY: Math.min(...dentro.map((n) => n.y)), maxY: Math.max(...dentro.map((n) => n.y)),
+				};
+			}
+		}
+		const t = fitTransform(box, w, h, 40);
+		// The label gate's "1×" reference stays the whole graph's fit, so zooming in on a subset shows deeper text.
+		if (box === this.worldBBox) this.kFit = t.k;
 		this.hasFit = true;
 		select(this.canvas).call(
 			this.zoomBehavior.transform,

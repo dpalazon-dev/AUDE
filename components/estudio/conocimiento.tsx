@@ -13,6 +13,8 @@
  * `ConocimientoEstudio` es pura (pinta una lectura); `Conocimiento` la conecta con Estudio.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { XIcon } from "lucide-react";
 import { incrementalLayout, DEFAULT_RENDER_SETTINGS, type Position } from "@/src/core";
 import { useAppearance } from "@/components/settings/appearance";
 import { useServerEvent, useServerResync } from "@/components/server-events";
@@ -21,13 +23,16 @@ import {
 } from "@/components/graph-canvas";
 import { llamarEstudio } from "./llamar";
 import { BandaSuperior, CabeceraPagina, Vacio } from "./marco";
-import type { AreaLectura, LecturaGrafo, NodoGrafo, Peldano, TipoNodoGrafo } from "./tipos";
+import { rutaCuaderno } from "./cuadernos";
+import { rutaLector } from "./documentos";
+import type { AreaLectura, DetalleNodo, LecturaGrafo, LecturaPlanes, NodoGrafo, Peldano, PruebaGrafo, TipoNodoGrafo } from "./tipos";
 
 const MARCA: Record<Peldano, NodeMark> = { capturado: "outline", producido: "light", consolidado: "solid" };
-const PELDANOS: { id: Peldano; titulo: string; pista: string }[] = [
-	{ id: "capturado", titulo: "Capturado", pista: "Está en la base, sin ningún intento que lo respalde." },
-	{ id: "producido", titulo: "Producido", pista: "Lo has producido tú en algún intento." },
-	{ id: "consolidado", titulo: "Consolidado", pista: "La práctica lo da por consolidado." },
+/** `pista` es lo que dice la leyenda; `evidencia`, lo que dice el panel de un nodo con ese peldaño. */
+const PELDANOS: { id: Peldano; titulo: string; pista: string; evidencia: string }[] = [
+	{ id: "capturado", titulo: "Capturado", pista: "Está en la base, sin ningún intento que lo respalde.", evidencia: "Sin demostrar todavía" },
+	{ id: "producido", titulo: "Producido", pista: "Lo has producido tú en algún intento.", evidencia: "Falta repetirlo otro día sin pistas" },
+	{ id: "consolidado", titulo: "Consolidado", pista: "Dos éxitos sin pistas en días distintos.", evidencia: "Dos éxitos sin pistas separados al menos dos días" },
 ];
 const TIPO: Record<TipoNodoGrafo, string> = { hecho: "Hecho", sintesis: "Síntesis", pregunta: "Pregunta", entidad: "Entidad" };
 
@@ -97,6 +102,34 @@ export function coincide(n: Pick<NodoGrafo, "titulo" | "texto">, consulta: strin
 	return !q || sinAcentos(n.titulo).includes(q) || sinAcentos(n.texto).includes(q);
 }
 
+/** El filtro que trae la URL: los registros de una unidad, de un cuaderno o de las unidades de un plan. */
+export type Entrada =
+	| { tipo: "unidades"; unidades: string[]; origen: "unidad" | "plan" }
+	| { tipo: "cuaderno"; cuadernoId: string };
+export interface Parametros { unidad?: string; cuaderno?: string; plan?: string; evidencia?: string }
+
+/** El filtro de entrada de unos parámetros de URL; el de plan necesita la lectura de planes. Gana el más concreto. */
+export function entradaDe(p: Parametros, planes: LecturaPlanes | null): Entrada | null {
+	if (p.cuaderno) return { tipo: "cuaderno", cuadernoId: p.cuaderno };
+	if (p.unidad) return { tipo: "unidades", unidades: [p.unidad], origen: "unidad" };
+	const plan = p.plan ? planes?.planes.find(x => x.id === p.plan) : undefined;
+	if (!plan) return null;
+	return { tipo: "unidades", unidades: plan.elementos.flatMap(e => (e.unidad ? [e.unidad.id] : [])), origen: "plan" };
+}
+
+/** Los nodos que pasan la búsqueda, el peldaño y el filtro de entrada; null si no se filtra nada. */
+export function filtrarNodos(
+	nodos: readonly NodoGrafo[], f: { consulta: string; peldano: Peldano | "todos"; entrada: Entrada | null },
+): ReadonlySet<string> | null {
+	if (f.consulta.trim() === "" && f.peldano === "todos" && !f.entrada) return null;
+	const { entrada } = f;
+	const unidades = entrada?.tipo === "unidades" ? new Set(entrada.unidades) : null;
+	const deEntrada = (n: NodoGrafo) => !entrada || (entrada.tipo === "cuaderno" ? n.cuadernoId === entrada.cuadernoId : n.unidades.some(u => unidades!.has(u)));
+	return new Set(nodos.filter(n => deEntrada(n) && coincide(n, f.consulta) && (f.peldano === "todos" || n.peldano === f.peldano)).map(n => n.id));
+}
+
+const TEXTO_ENTRADA = { unidad: "Solo los registros de esta unidad", plan: "Solo los registros de las unidades de este plan", cuaderno: "Solo los registros nacidos en este cuaderno" };
+
 function tokenHex(variable: string): string {
 	const valor = getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
 	if (!valor) return "#888888";
@@ -118,15 +151,27 @@ function hojas(areas: AreaLectura[]): AreaLectura[] {
 interface Seleccion { nodo: NodoGrafo; x: number; y: number }
 const CAMPO = "lh-input h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground";
 
-export function ConocimientoEstudio({ lectura, error }: { lectura: LecturaGrafo | null; error?: string | null }) {
+export function ConocimientoEstudio({ lectura, error, entrada: entradaInicial = null, evidencia, leerDetalle, navegar }: {
+	lectura: LecturaGrafo | null;
+	error?: string | null;
+	/** El filtro con que se abre la vista (`?unidad=`, `?cuaderno=`, `?plan=`); se puede quitar. */
+	entrada?: Entrada | null;
+	/** El peldaño con que se abre el filtro de evidencia (`?evidencia=`). */
+	evidencia?: Peldano;
+	leerDetalle: (id: string) => Promise<DetalleNodo | null>;
+	navegar: (ruta: string) => void;
+}) {
 	const { resolvedMode, colors } = useAppearance();
 	const lienzo = useRef<HTMLCanvasElement>(null);
 	const renderer = useRef<GraphCanvasRenderer | null>(null);
 	const nodos = useRef<Map<string, NodoGrafo>>(new Map());
 	const encuadrado = useRef(false);
 	const [consulta, setConsulta] = useState("");
-	const [peldano, setPeldano] = useState<Peldano | "todos">("todos");
+	const [peldano, setPeldano] = useState<Peldano | "todos">(evidencia ?? "todos");
+	const [entrada, setEntrada] = useState<Entrada | null>(entradaInicial);
 	const [seleccion, setSeleccion] = useState<Seleccion | null>(null);
+	const [detalle, setDetalle] = useState<DetalleNodo | null | "cargando">("cargando");
+	const [sinCoincidencias, setSinCoincidencias] = useState(false);
 	const vacio = lectura !== null && lectura.nodos.length === 0;
 	const hayLienzo = lectura !== null && !vacio;
 
@@ -182,13 +227,35 @@ export function ConocimientoEstudio({ lectura, error }: { lectura: LecturaGrafo 
 
 	useEffect(() => {
 		if (!lectura) return;
-		const filtrado = consulta.trim() !== "" || peldano !== "todos";
-		const visibles = filtrado
-			? new Set(lectura.nodos.filter(n => coincide(n, consulta) && (peldano === "todos" || n.peldano === peldano)).map(n => n.id))
-			: null;
+		const visibles = filtrarNodos(lectura.nodos, { consulta, peldano, entrada });
 		renderer.current?.setVisible(visibles);
+		setSinCoincidencias(visibles !== null && visibles.size === 0);
 		setSeleccion(s => (s && (!visibles || visibles.has(s.nodo.id)) ? s : null));
-	}, [lectura, consulta, peldano, hayLienzo]);
+	}, [lectura, consulta, peldano, entrada, hayLienzo]);
+
+	// Al abrir con un filtro de entrada o al quitarlo, la cámara se centra en los nodos que quedan. Solo cuando cambia
+	// el filtro, no con cada refresco de datos: el encuadre del usuario manda.
+	const lecturaActual = useRef(lectura);
+	lecturaActual.current = lectura;
+	useEffect(() => {
+		if (!hayLienzo) return;
+		const nodosDe = lecturaActual.current?.nodos ?? [];
+		const visibles = entrada ? filtrarNodos(nodosDe, { consulta: "", peldano: "todos", entrada }) : null;
+		const r = renderer.current;
+		requestAnimationFrame(() => requestAnimationFrame(() => {
+			if (renderer.current === r) r?.fit(visibles && visibles.size > 0 ? visibles : undefined);
+		}));
+	}, [entrada, hayLienzo]);
+
+	// El detalle del nodo pinchado se lee al seleccionarlo; si llega tarde para otro nodo, se descarta.
+	const idSeleccionado = seleccion?.nodo.id ?? null;
+	useEffect(() => {
+		if (!idSeleccionado) return;
+		let vigente = true;
+		setDetalle("cargando");
+		leerDetalle(idSeleccionado).then(d => { if (vigente) setDetalle(d); }, () => { if (vigente) setDetalle(null); });
+		return () => { vigente = false; };
+	}, [idSeleccionado, leerDetalle]);
 
 	return (
 		<div className="relative flex h-dvh flex-col font-prose">
@@ -203,6 +270,14 @@ export function ConocimientoEstudio({ lectura, error }: { lectura: LecturaGrafo 
 								type="search" aria-label="Buscar" placeholder="Buscar" value={consulta} onChange={e => setConsulta(e.target.value)}
 								className={`${CAMPO} w-48`}
 							/>
+							{entrada && (
+								<span className="flex h-8 items-center gap-1 rounded-md bg-muted px-2 text-sm" data-testid="filtro-entrada">
+									{TEXTO_ENTRADA[entrada.tipo === "cuaderno" ? "cuaderno" : entrada.origen]}
+									<button type="button" aria-label="Quitar el filtro" onClick={() => setEntrada(null)} className="anillo-foco rounded-sm p-0.5 text-muted-foreground hover:text-foreground">
+										<XIcon aria-hidden="true" className="size-4" />
+									</button>
+								</span>
+							)}
 							<select aria-label="Evidencia" value={peldano} onChange={e => setPeldano(e.target.value as Peldano | "todos")} className={CAMPO}>
 								<option value="todos">Toda la evidencia</option>
 								{PELDANOS.map(p => <option key={p.id} value={p.id}>{p.titulo}</option>)}
@@ -218,7 +293,14 @@ export function ConocimientoEstudio({ lectura, error }: { lectura: LecturaGrafo 
 				<div className="relative min-h-0 flex-1 border-t border-border">
 					<canvas ref={lienzo} className="absolute inset-0 size-full" aria-label="Grafo de conocimiento" />
 					<Leyenda />
-					{seleccion && <Tarjeta s={seleccion} />}
+					{sinCoincidencias && (
+						<p className="pointer-events-none absolute inset-x-6 top-4 text-center text-sm text-muted-foreground" role="status">
+							Ningún registro de la base coincide con este filtro.
+						</p>
+					)}
+					{seleccion && (detalle === "cargando"
+						? <p className="absolute right-3 top-3 z-10 rounded-xl border border-border bg-card p-3 text-sm text-muted-foreground" role="status">Cargando…</p>
+						: <PanelNodo detalle={detalle ?? resumen(seleccion.nodo)} navegar={navegar} cerrar={() => setSeleccion(null)} />)}
 				</div>
 			)}
 		</div>
@@ -234,46 +316,130 @@ function Leyenda() {
 					{p.titulo}
 				</li>
 			))}
+			<li className="flex items-center gap-1.5" title="Un área con borde discontinuo tiene evidencia que solo existe por unidad, no por registro.">
+				<span aria-hidden className="h-2.5 w-4 rounded-sm border border-dashed border-foreground" />
+				Evidencia solo por unidad
+			</li>
 		</ul>
 	);
 }
 
-/** La tarjeta de un nodo pinchado, bajo él. El panel completo, con su evidencia, llega más adelante. */
-function Tarjeta({ s }: { s: Seleccion }) {
+/** Lo que se sabe de un nodo sin pedir su detalle: se usa si `kb-nodo` no lo devuelve. */
+const resumen = (n: NodoGrafo): DetalleNodo => ({
+	nodo: { id: n.id, tipo: n.tipo, titulo: n.titulo, texto: n.texto, citas: n.citas, anteriores: n.anteriores },
+	peldano: n.peldano, pruebas: [], nacimiento: null, unidades: [], cita: null, siguiente: null,
+});
+
+const dos = (n: number) => String(n).padStart(2, "0");
+/** `12/11/2026` de un instante (en la zona local) o de un día `AAAA-MM-DD`. */
+export function fechaCorta(valor: string): string {
+	const dia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
+	if (dia) return `${dia[3]}/${dia[2]}/${dia[1]}`;
+	const d = new Date(valor);
+	return Number.isNaN(d.getTime()) ? valor : `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+const TIPO_PRUEBA: Record<PruebaGrafo["tipo"], string> = { intento: "Intento", reconstruccion: "Reconstrucción", volcado: "Volcado" };
+
+function Prueba({ p }: { p: PruebaGrafo }) {
+	const notas = [
+		p.nota !== null && `Tu nota ${p.nota}`,
+		p.notaModelo !== null && `modelo ${p.notaModelo}`,
+		p.pista !== null && (p.pista === 0 ? "sin pistas" : "con pistas"),
+	].filter(Boolean).join(", ");
 	return (
-		<div
-			role="dialog" aria-label={s.nodo.titulo} data-testid="tarjeta-nodo"
-			className="absolute z-10 w-72 max-w-[calc(100%-1rem)] rounded-xl border border-border bg-card p-3 text-sm shadow-lg"
-			style={{ left: `clamp(0.5rem, ${s.x}px, calc(100% - 19rem))`, top: s.y + 16 }}
+		<li className="rounded-md border border-border px-2 py-1.5">
+			<p className="flex flex-wrap items-baseline gap-x-2">
+				<span className="font-medium tabular-nums">{fechaCorta(p.fecha)}</span>
+				<span className="text-xs text-muted-foreground">{TIPO_PRUEBA[p.tipo]}</span>
+			</p>
+			{notas && <p className="text-sm text-muted-foreground">{notas}</p>}
+			{p.discrepancia && <p role="status" className="mt-1 text-sm text-[var(--lh-warning)]">Tu nota y la del modelo difieren en dos puntos o más.</p>}
+			{p.sobreAnterior && <p className="mt-1 text-sm text-muted-foreground">Sobre la versión anterior del registro, no cuenta para el peldaño.</p>}
+		</li>
+	);
+}
+
+/** El panel de prueba de un nodo: su peldaño descrito como evidencia, las pruebas con fecha y desde dónde llegó. */
+export function PanelNodo({ detalle: d, navegar, cerrar }: { detalle: DetalleNodo; navegar: (ruta: string) => void; cerrar: () => void }) {
+	const peldano = PELDANOS.find(p => p.id === d.peldano)!;
+	const ir = (ruta: string) => (e: React.MouseEvent) => { e.preventDefault(); navegar(ruta); };
+	const unidades = d.unidades.length > 0 ? d.unidades : d.nacimiento?.unidadId ? [{ id: d.nacimiento.unidadId, titulo: "de nacimiento" }] : [];
+	const enlaces: { ruta: string; texto: string }[] = [
+		...(d.nacimiento?.chatId ? [{ ruta: `/chat/${encodeURIComponent(d.nacimiento.chatId)}`, texto: "Abrir la conversación donde nació" }] : []),
+		...(d.nacimiento?.cuadernoId ? [{ ruta: rutaCuaderno(d.nacimiento.cuadernoId), texto: "Abrir el cuaderno donde nació" }] : []),
+		...(d.cita ? [{ ruta: rutaLector(d.cita.documentoId, { pagina: d.cita.pagina }), texto: `Abrir la cita en la página ${d.cita.pagina}` }] : []),
+		...unidades.map(u => ({ ruta: `/unidad/${encodeURIComponent(u.id)}`, texto: `Abrir la unidad ${u.titulo}` })),
+	];
+	return (
+		<aside
+			role="dialog" aria-label={d.nodo.titulo} data-testid="tarjeta-nodo"
+			className="absolute bottom-3 right-3 top-3 z-10 flex w-96 max-w-[calc(100%-1.5rem)] flex-col gap-3 overflow-y-auto rounded-xl border border-border bg-card p-4 text-sm shadow-lg"
 		>
-			<p className="text-xs text-muted-foreground">{TIPO[s.nodo.tipo]}</p>
-			<h2 className="mt-0.5 text-base font-semibold tracking-tight">{s.nodo.titulo}</h2>
-			<p className="mt-1.5 max-h-48 overflow-y-auto text-muted-foreground">{s.nodo.texto}</p>
-			<p className="mt-2 text-xs text-muted-foreground">{PELDANOS.find(p => p.id === s.nodo.peldano)!.titulo}</p>
-		</div>
+			<header className="flex items-start gap-2">
+				<div className="min-w-0 flex-1">
+					<p className="text-xs text-muted-foreground">{TIPO[d.nodo.tipo]}</p>
+					<h2 className="mt-0.5 text-base font-semibold tracking-tight">{d.nodo.titulo}</h2>
+				</div>
+				<button type="button" aria-label="Cerrar el panel" onClick={cerrar} className="anillo-foco rounded-sm p-1 text-muted-foreground hover:text-foreground">
+					<XIcon aria-hidden="true" className="size-4" />
+				</button>
+			</header>
+			<p className="text-muted-foreground">{d.nodo.texto}</p>
+			<section aria-label="Evidencia del registro">
+				<p className="font-medium">{peldano.titulo}</p>
+				<p className="text-muted-foreground">{peldano.evidencia}</p>
+			</section>
+			<section aria-label="Pruebas">
+				<h3 className="mb-1.5 text-xs text-muted-foreground">Pruebas</h3>
+				{d.pruebas.length === 0
+					? <p className="text-muted-foreground">Ninguna prueba todavía.</p>
+					: <ul className="space-y-1.5">{d.pruebas.map((p, i) => <Prueba key={p.attemptId ?? `${p.fecha}-${i}`} p={p} />)}</ul>}
+			</section>
+			{d.siguiente && <p className="text-muted-foreground">Próxima prueba propuesta el {fechaCorta(d.siguiente)}.</p>}
+			{enlaces.length > 0 && (
+				<ul className="space-y-1">
+					{enlaces.map(l => (
+						<li key={l.ruta}><a href={l.ruta} onClick={ir(l.ruta)} className="anillo-foco rounded-sm underline-offset-2 hover:underline">{l.texto}</a></li>
+					))}
+				</ul>
+			)}
+		</aside>
 	);
 }
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** La página conectada: lee al entrar, al cambiar cualquier dato de Estudio y al reconectar. */
-export function Conocimiento() {
+/** La página conectada: lee al entrar, al cambiar cualquier dato de Estudio y al reconectar. Los parámetros de la URL
+ * (`unidad`, `cuaderno`, `plan`, `evidencia`) la abren filtrada y centrada. */
+export function Conocimiento({ parametros = {} }: { parametros?: Parametros }) {
+	const router = useRouter();
 	const [lectura, setLectura] = useState<LecturaGrafo | null>(null);
+	const [entrada, setEntrada] = useState<Entrada | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const ultima = useRef(0);
+	const { unidad, cuaderno, plan } = parametros;
 	const leer = useCallback(async () => {
 		const esta = ++ultima.current;
 		try {
-			const l = await llamarEstudio<LecturaGrafo>("kb-grafo");
+			const [l, planes] = await Promise.all([
+				llamarEstudio<LecturaGrafo>("kb-grafo"),
+				plan && !unidad && !cuaderno ? llamarEstudio<LecturaPlanes>("planes") : Promise.resolve(null),
+			]);
 			if (esta !== ultima.current) return;
+			setEntrada(entradaDe({ unidad, cuaderno, plan }, planes));
 			setLectura(l);
 			setError(null);
 		} catch (e) {
 			if (esta === ultima.current) setError(mensaje(e));
 		}
-	}, []);
+	}, [unidad, cuaderno, plan]);
+	const leerDetalle = useCallback((id: string) => llamarEstudio<DetalleNodo | null>("kb-nodo", { id }), []);
+	const navegar = useCallback((ruta: string) => router.push(ruta), [router]);
 	useEffect(() => { void leer(); }, [leer]);
 	useServerEvent("estudio-changed", () => { void leer(); });
 	useServerResync(() => void leer());
-	return <ConocimientoEstudio lectura={lectura} error={error} />;
+	const evidencia = PELDANOS.find(p => p.id === parametros.evidencia)?.id;
+	// El filtro de entrada llega con la primera lectura: la vista se monta de nuevo entonces para tomarlo como inicial.
+	return <ConocimientoEstudio key={lectura ? "leida" : "esperando"} lectura={lectura} error={error} entrada={entrada} evidencia={evidencia} leerDetalle={leerDetalle} navegar={navegar} />;
 }
