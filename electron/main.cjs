@@ -66,6 +66,8 @@ const AUTH_FILE = () => path.join(app.getPath("userData"), "auth.json");
 // default under userData: a missing file or path stops the launch. Dev
 // (LH_DEV_URL) leaves this null — Arrancar.ps1 sets the variables itself.
 let rutasServidor = null;
+// KBOL gestionado por la app (kbol-gestionado.cjs): {base, uv} cuando ni rutas.json ni el entorno fijan uno.
+let kbolAGestionar = null;
 const DATA_DIR = () => rutasServidor?.LH_DATA_DIR;
 
 // Resolve the saved palette before window creation; renderer reports keep
@@ -764,7 +766,6 @@ async function main() {
 			try {
 				hecho = await primerUso.prepararPrimerUso({
 					archivo: archivoRutas, documentos: app.getPath("documents"), dialog,
-					uv: primerUso.buscarUv({ env: process.env, home: app.getPath("home") }),
 				});
 			} catch (err) {
 				log(`first run failed: ${err?.message ?? err}`);
@@ -787,6 +788,20 @@ async function main() {
 			return;
 		}
 		rutasServidor = rutas.entorno;
+		// uv, git y el gancho: los del instalador si no hay otros (herramientas.cjs).
+		const { resolverHerramientas } = require("./herramientas.cjs");
+		const herramientas = resolverHerramientas({
+			env: process.env, empaquetada: app.isPackaged, recursos: process.resourcesPath, raiz: path.join(__dirname, ".."), fijadas: rutasServidor,
+		});
+		Object.assign(rutasServidor, herramientas.entorno);
+		log(`tools: uv ${herramientas.uv.ruta ?? "del PATH"} (${herramientas.uv.origen}) · git ${herramientas.git.ruta ?? "del PATH"} (${herramientas.git.origen})`);
+		// KBOL: el que fijan rutas.json o ESTUDIO_KBOL_DIR; si no, la copia que gestiona la app.
+		if (!rutasServidor.ESTUDIO_KBOL_DIR) {
+			const kbolGestionado = require("./kbol-gestionado.cjs");
+			kbolAGestionar = { base: kbolGestionado.carpetaBase({ env: process.env, home: app.getPath("home") }), uv: rutasServidor.ESTUDIO_UV ?? "uv" };
+			rutasServidor.ESTUDIO_KBOL_DIR = kbolGestionado.carpetaDe(kbolAGestionar.base);
+			rutasServidor.ESTUDIO_KBOL_ESTADO = kbolGestionado.archivoEstado(kbolAGestionar.base);
+		}
 	}
 
 	// The data folder (JSON files, no write arbitration) is shared by the
@@ -821,13 +836,19 @@ async function main() {
 
 	// Fork HarnessAcademico: which KBOL checkout the server will use, with its
 	// commit and versions, so the log says which revision wrote the base.
-	// Same resolution as Estudio (rutas.json/env, else ~\KBOL).
+	// Same resolution as Estudio (rutas.json/env, else the copy this app manages).
 	try {
 		const { describirKbol, lineaKbol } = require("./kbol-version.cjs");
-		const kbolDir = rutasServidor?.ESTUDIO_KBOL_DIR ?? process.env.ESTUDIO_KBOL_DIR ?? path.join(app.getPath("home"), "KBOL");
-		log(lineaKbol(describirKbol(kbolDir)));
+		const kbolDir = rutasServidor?.ESTUDIO_KBOL_DIR ?? process.env.ESTUDIO_KBOL_DIR;
+		if (kbolDir) log(lineaKbol(describirKbol(kbolDir)));
 	} catch (err) {
 		log(`kbol: not described (${err?.message ?? err})`);
+	}
+	// The managed copy is downloaded and prepared in the background, without
+	// asking and without blocking the launch; a failure is logged and retried
+	// at the next launch (never throws).
+	if (kbolAGestionar) {
+		void require("./kbol-gestionado.cjs").prepararKbol({ ...kbolAGestionar, log });
 	}
 
 	// Read the same record/custom theme the server uses before constructing

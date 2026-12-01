@@ -56,21 +56,32 @@ Create a space for a subject, state what you want to be able to do, and let the 
 | `datos` | yes | Usage data folder (must exist) | `LH_DATA_DIR` |
 | `conocimiento` | yes | Knowledge base folder (must exist) | `ESTUDIO_KB_DIR` |
 | `almacen` | yes | Imported PDFs folder (must exist) | `KBOL_ALMACEN` |
-| `uv` | no | Path to `uv.exe`. If given, it must exist. The first run fills it in when it finds `uv.exe` in `PATH` or `~\.local\bin`; if absent, the app runs `uv` from `PATH` | `ESTUDIO_UV` |
-| `kbol` | no | Checkout of the public [KBOL](https://github.com/dpalazon-dev/KBOL) (0.13 or later) used for PDF import and knowledge base validation. If given, it must be an existing folder. Default: `%USERPROFILE%\KBOL`. At every launch the log records its folder, commit and versions | `ESTUDIO_KBOL_DIR` |
+| `uv` | no | Path to `uv.exe`. If given, it must exist and it wins over the one the installer brings. Default: the `uv` that ships with the app (a development checkout uses the one in `PATH`) | `ESTUDIO_UV` |
+| `kbol` | no | Checkout of the public [KBOL](https://github.com/dpalazon-dev/KBOL) (0.13 or later) used for PDF import and knowledge base validation. If given, it must be an existing folder. Default: the copy the app manages itself, `%LOCALAPPDATA%\HarnessAcademico\kbol\0.13.0` (see below). At every launch the log records its folder, commit and versions | `ESTUDIO_KBOL_DIR` |
 | `nombre` | no | How the tutor and the knowledge base call you (one line, 60 characters at most). Default: your Windows user name with a capital first letter | `ESTUDIO_NOMBRE` |
 
 - Paths must be absolute; in JSON, backslashes are doubled.
 - An environment variable with the server variable's name wins over the file.
 - If the file is invalid or a path does not exist, the app shows which key and path are wrong and does not start.
 
-## Optional: PDF import and knowledge base validation
+## Tools the app brings, and what it downloads
 
-Importing PDFs (Docling) and validating the knowledge base use the tools of the public KBOL ([github.com/dpalazon-dev/KBOL](https://github.com/dpalazon-dev/KBOL), 0.13 or later: the version with commands, records and structure in English) through [uv](https://docs.astral.sh/uv/). To install them: install git and uv, clone the repository (`git clone https://github.com/dpalazon-dev/KBOL %USERPROFILE%\KBOL`), and run `uv sync` in its root (KBOL, about 15 MB) and again in its `tools/di` folder (Document Intelligence, with Docling: about 370 MB to download and 1.3 GB installed, plus the Docling models that Hugging Face serves the first time a PDF is converted). A KBOL older than 0.13 (the Spanish one) does not work: the `kbol:` line of the log says so. The app expects KBOL in `%USERPROFILE%\KBOL`, or in the folder named by the `kbol` key of `rutas.json` or the `ESTUDIO_KBOL_DIR` environment variable. Each launch writes the KBOL folder, commit and versions to `main.log` (line starting with `kbol:`). Without them the rest of the app works, and these two actions explain what is missing.
+You do not install anything by hand. The installer ships two small tools inside the app folder:
 
-The knowledge base has a git `pre-commit` hook (`scripts/conocimiento/pre-commit`, copied by hand to `conocimiento/.git/hooks/pre-commit`) that runs KBOL on every commit touching `kb/`. It checks the whole staged tree, so a broken record blocks every later commit until it is fixed (or you skip the hook once with `git commit --no-verify`); see `docs/sistema-comun/divergencias.md`.
+- **uv** (about 32 MB), which runs KBOL's Python tools. `rutas.json` or `ESTUDIO_UV` wins; otherwise the app uses its own copy.
+- **MinGit** (a portable git, about 90 MB unpacked), used for the knowledge base repository only when your machine has no `git` in `PATH`. If you already have git, the app uses yours.
 
-A knowledge base written with the Spanish KBOL (records with `clase`, `estado`, `F-…` ids) is migrated once with `node scripts/conocimiento/migrar-a-kbol-publico.mjs` (see the header of the script for its options): it rewrites the records and the store metadata, regenerates the structures with `di structure` and validates the result with KBOL. It commits nothing, and the hook installed in `conocimiento/.git/hooks` must be replaced by the current one. Try it on copies first.
+Both are pinned by SHA-256 in `scripts/tools-fetch.mjs` and their licences are in `licenses/tools` (MinGit is GPL-2.0, and the notice there says where its source is).
+
+**What the app downloads by itself, in the background.** On the first launch, without asking, the app downloads the pinned KBOL release (v0.13.0, about 15 MB) from GitHub, checks its SHA-256, unpacks it into `%LOCALAPPDATA%\HarnessAcademico\kbol\0.13.0` and runs `uv sync --no-dev` there, which fetches KBOL's own Python packages (and a Python, if the machine has none). It never blocks the app: if you are offline or a step fails, the reason goes to `main.log` and the next launch tries again. KBOL powers the knowledge base validation. Nothing about you or your study is sent: these are plain downloads of public files.
+
+**What it downloads only when you ask.** Reading PDFs uses Docling: about 370 MB to download and 1.3 GB installed, and its models (served by Hugging Face) are downloaded as well the first time a PDF is converted. The app never installs it on its own. Press **Preparar la lectura de PDF (≈1,3 GB)**, in *Ajustes → General* or where *Incorporar PDF* says it is missing: it shows progress, can be cancelled and can be repeated safely; if it fails it says so and offers to retry. Without it everything else works.
+
+**If you use your own KBOL** (a checkout, for development or to test another version), set the `kbol` key of `rutas.json` or `ESTUDIO_KBOL_DIR`: the app then manages nothing and uses that folder as it is. A KBOL older than 0.13 (the Spanish one) does not work: the `kbol:` line of `main.log` says so. Each launch writes the KBOL folder, commit and versions there.
+
+On a machine with no knowledge base yet, the app turns `conocimiento` into a git repository and installs the `pre-commit` hook itself (copied from the installed package, using the uv and KBOL it resolved). The hook runs KBOL on every commit touching `kb/`. It checks the whole staged tree, so a broken record blocks every later commit until it is fixed (or you skip the hook once with the `--no-verify` option of `git commit`); see `docs/sistema-comun/divergencias.md`. An existing hook that is not the app's own is left alone.
+
+A knowledge base written with the Spanish KBOL (records with `clase`, `estado`, `F-…` ids) is migrated once with `node scripts/conocimiento/migrar-a-kbol-publico.mjs` (see the header of the script for its options): it rewrites the records and the store metadata, regenerates the structures with `di structure` and validates the result with KBOL. It commits nothing, and the app refreshes its own hook in `conocimiento/.git/hooks` when it next sets the repository up. Try it on copies first.
 
 ## Updates
 
@@ -91,6 +102,7 @@ The app writes `datos\harnessacademico.lock` while it is open and refuses to sta
 | Path | Contents |
 |---|---|
 | `%LOCALAPPDATA%\Programs\harnessacademico` | The installed app. |
+| `%LOCALAPPDATA%\HarnessAcademico\kbol` | The KBOL copy the app manages, with its `estado.json`. Safe to delete: it is downloaded again. |
 | `%APPDATA%\HarnessAcademico` | `rutas.json`, window state, logs (`logs\main.log`) and account credentials (`auth.json`). Not your study data. |
 | Your data folder | `datos`, `conocimiento`, `almacen`. |
 

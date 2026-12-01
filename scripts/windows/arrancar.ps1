@@ -2,7 +2,7 @@
 # Electron toma el cerrojo de datos antes de iniciar su propio servidor Next.
 # Las carpetas de datos se pasan como parámetros o con las variables
 # LH_DATA_DIR, ESTUDIO_KB_DIR y KBOL_ALMACEN; sin ellas, la app usa sus valores por defecto.
-# -Kbol (o ESTUDIO_KBOL_DIR) dice qué checkout de KBOL se usa; sin él, ~\KBOL.
+# -Kbol (o ESTUDIO_KBOL_DIR) dice qué checkout de KBOL se usa; sin él, la copia que gestiona la app (\AppData\Local\HarnessAcademico\kbol).
 param(
     [string]$Datos,
     [string]$Conocimiento,

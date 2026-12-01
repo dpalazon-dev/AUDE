@@ -12,6 +12,7 @@ import { BibliotecaEstudio } from "../components/estudio/biblioteca.tsx";
 import { LectorEstudio } from "../components/estudio/lector.tsx";
 import { ANCLA_SUBIR, entidadesDe, rutaLector } from "../components/estudio/documentos.ts";
 import type { DetalleDocumento, DocumentoEstudio, PaginaDocumento } from "../components/estudio/documentos.ts";
+import { FALTA_DOCLING } from "../src/core/docling-estado.ts";
 
 const nada = () => {};
 const promesa = () => new Promise<never>(() => {});
@@ -75,6 +76,15 @@ describe("BibliotecaEstudio", () => {
 		assert.match(html, /Document Intelligence no respondió/);
 		assert.match(html, />Reintentar</);
 		assert.doesNotMatch(html, />Leer</, "solo se lee lo ya incorporado");
+	});
+
+	it("si falta preparar la lectura de PDF, el documento en error ofrece el botón en vez de un error técnico", () => {
+		const html = biblioteca({ documentos: [
+			{ ...DOC, id: "d4", status: "error", error: `${FALTA_DOCLING} Son unos 370 MB.`, paginas: null, contraste: null, revisar: [] },
+		] });
+		assert.match(html, /data-testid="lectura-pdf-bloque"/);
+		assert.match(html, /data-tutorial="preparar-pdf"/);
+		assert.match(html, /Preparar la lectura de PDF \(≈1,3 GB\)/);
 	});
 
 	it("durante una subida enseña su progreso en la zona de soltar", () => {
