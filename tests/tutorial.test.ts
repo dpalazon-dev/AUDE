@@ -15,7 +15,7 @@ import { colocar } from "../components/tutorial/colocar.ts";
 import { cuadernosConTutor } from "../components/tutorial/use-instantanea.ts";
 import { guardarTutorial, leerTutorial } from "../components/tutorial/persistencia.ts";
 
-const TODO: Instantanea = { modelos: true, espacios: 1, planes: 1, cuadernosConTutor: 1, intentos: 1 };
+const TODO: Instantanea = { modelos: true, espacios: 1, planes: 1, cuadernosConTutor: 1, intentos: 1, lecturaPdf: false };
 const con = (c: Partial<Instantanea>): Instantanea => ({ ...INSTANTANEA_VACIA, ...c });
 
 describe("pasos y condiciones de avance", () => {
@@ -34,6 +34,9 @@ describe("pasos y condiciones de avance", () => {
 		assert.ok(cumplido("cuaderno", con({ cuadernosConTutor: 1 }), INSTANTANEA_VACIA), "un cuaderno con comentario");
 		assert.ok(cumplido("practica", con({ intentos: 1 }), INSTANTANEA_VACIA), "un intento");
 		for (const p of ["bienvenida", "pdf", "cierre"] as const) assert.ok(!cumplido(p, TODO, INSTANTANEA_VACIA), `${p} no se cumple solo`);
+		assert.ok(cumplido("pdf", con({ lecturaPdf: true }), INSTANTANEA_VACIA), "con Docling listo o preparándose no hay botón que pulsar");
+		assert.ok(cumplido("pdf", con({ lecturaPdf: true }), con({ lecturaPdf: true })), "ni al repetir el tutorial con la base ya lista");
+		assert.ok(primerPasoPendiente("modelos", con({ modelos: true, lecturaPdf: true }), INSTANTANEA_VACIA) === "espacio", "el PDF se salta solo si ya está listo");
 	});
 
 	it("al repetir solo cuenta lo que cambia respecto a la base", () => {
