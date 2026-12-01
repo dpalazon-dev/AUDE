@@ -15,7 +15,7 @@
 import { ArrowUpToLine, CalendarClock, ChevronRight, Flag, History, ListChecks, Shuffle, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import type { TipoDeRecomendacion } from "@/src/core/a2ui/recomendacion-del-tutor";
+import type { TipoDeRecomendacion } from "@/src/core";
 
 export interface RecomendacionDelTutorVistaProps {
 	estado: "vigente" | "aceptada" | "descartada" | "caducada";
