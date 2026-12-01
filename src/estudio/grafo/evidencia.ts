@@ -1,4 +1,5 @@
-import { regulate, type TraceEntry } from '../practice/policy.ts';
+import { addDays } from '../assessment/calendar.ts';
+import { INTERVALS, regulate, type TraceEntry } from '../practice/policy.ts';
 import { unitStage, type UnitStage } from '../practice/stage.ts';
 import type { PracticeAttempt, PracticeTask } from '../practice/types.ts';
 import type { HechoCiclo } from '../study/hechos.ts';
@@ -37,12 +38,22 @@ export interface DepsUnidad extends DepsEvidencia { hechos: readonly HechoCiclo[
 const valorado = (a: PracticeAttempt) => a.status === 'graded' && a.grades.length > 0;
 const porFecha = (a: Prueba, b: Prueba) => a.fecha.localeCompare(b.fecha);
 
-/** Replays the unit's attempts as an active unit, so archived evidence still counts, and returns what the regulator
- * counted: the step it reached and the attempts that were a success and eligible. */
-function contar(unidad: StudyUnit, intentos: readonly PracticeAttempt[], deps: DepsEvidencia): { step: number; exitos: ReadonlySet<string> } {
+/** Replays the unit's attempts as an active unit, so archived evidence still counts, and reads what the regulator
+ * traced: the attempts that were a success and eligible, and how many of those are spaced. A success counts when it
+ * falls at least INTERVALS[0] days after the last counted one; an eligible failure with low access (the regulator's
+ * step -1) starts the count over; any other attempt leaves it as it is. */
+function contar(unidad: StudyUnit, intentos: readonly PracticeAttempt[], deps: DepsEvidencia): { espaciados: number; exitos: ReadonlySet<string> } {
   const trace: TraceEntry[] = [];
-  const { step } = regulate({ ...unidad, status: 'activa' }, intentos, deps.exposiciones(unidad.id), deps.now, deps.timeZone, trace);
-  return { step, exitos: new Set(trace.filter(t => t.success && t.eligible).map(t => t.attemptId)) };
+  regulate({ ...unidad, status: 'activa' }, intentos, deps.exposiciones(unidad.id), deps.now, deps.timeZone, trace);
+  let espaciados = 0;
+  let ultimo: string | null = null;
+  for (const t of trace) {
+    if (!t.eligible) continue;
+    if (t.success) {
+      if (ultimo === null || addDays(ultimo, INTERVALS[0]) <= t.day) { espaciados++; ultimo = t.day; }
+    } else if (t.access <= 1) { espaciados = 0; ultimo = null; }
+  }
+  return { espaciados, exitos: new Set(trace.filter(t => t.success && t.eligible).map(t => t.attemptId)) };
 }
 
 /** Un intento valorado como prueba. `exito` es lo que el regulador cuenta como éxito elegible; un intento que no traza
@@ -57,8 +68,8 @@ function pruebaDeIntento(a: PracticeAttempt, sobreAnterior: boolean, exitos: Rea
   };
 }
 
-/** Capturado es estar en la base; producido, una prueba propia con nota 2 o más; consolidado, que el regulador deje
- * una unidad en el paso 1 o más con los intentos de este registro. Los intentos de una unidad que ya no existe cuentan
+/** Capturado es estar en la base; producido, una prueba propia con nota 2 o más; consolidado, dos éxitos elegibles del
+ * regulador, separados por INTERVALS[0] días o más, en una misma unidad con los intentos de este registro. Los intentos de una unidad que ya no existe cuentan
  * para producido, no para consolidado: no hay unidad sobre la que regular. */
 export function peldanoRegistro(recordId: string, deps: DepsRegistro): { peldano: Peldano; pruebas: Prueba[] } {
   const registrosDe = new Map(deps.tareas.map(t => [t.id, t.registros ?? []]));
@@ -72,7 +83,7 @@ export function peldanoRegistro(recordId: string, deps: DepsRegistro): { peldano
   const conteos = deps.unidades.map(u => contar(u, propios.filter(a => a.unitId === u.id), deps));
   const exitos = new Set(conteos.flatMap(c => [...c.exitos]));
   const pruebas = [...propios.map(a => pruebaDeIntento(a, false, exitos)), ...anteriores.map(a => pruebaDeIntento(a, true, exitos))].sort(porFecha);
-  const consolidado = conteos.some(c => c.step >= 1);
+  const consolidado = conteos.some(c => c.espaciados >= 2);
   const producido = pruebas.some(p => !p.sobreAnterior && p.nota !== null && p.nota >= 2);
   return { peldano: consolidado ? 'consolidado' : producido ? 'producido' : 'capturado', pruebas };
 }
