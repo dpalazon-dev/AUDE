@@ -5,6 +5,7 @@ import type { StudyStore } from '../study/store.ts';
 import { StudyError, type StudyUnit } from '../study/types.ts';
 import { inArea, type AreaFilter } from '../study/areas.ts';
 import { abandon, addJudgment, freeze, grade, openSource, publicAttempt, revealCue, saveAnswer, type PublicAttempt } from './attempts.ts';
+import type { Registro } from './registros.ts';
 import { generateTask, judgeAttempt, scaffoldOwnTask, type GeneratedTask } from './model.ts';
 import { dailyQueue, regulate, type TraceEntry, type UnitRegulation } from './policy.ts';
 import { unitStage, type UnitStage } from './stage.ts';
@@ -55,6 +56,8 @@ export interface PracticeOptions {
   dailyCap?: number;
   /** Text of the unit's incorporated sources, capped for the prompt; null when it has none. */
   sourceExcerpt?: (unit: StudyUnit) => string | null;
+  /** Los registros KBOL de la base que la unidad puede poner a prueba: hechos que citan las fuentes de sus documentos y síntesis de la unidad. */
+  registrosDeUnidad?: (unit: StudyUnit) => Registro[];
 }
 
 const PREVIOUS_PROMPTS = 10;
@@ -197,7 +200,7 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
       return begin(unit, r.confidence, () => {
         const kind = regulation(unit).nextTaskKind;
         const previous = store.listTasks(unit.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, PREVIOUS_PROMPTS).map(t => t.prompt);
-        return generateTask(inference, unit, kind, previous, signal, options.sourceExcerpt?.(unit) ?? null);
+        return generateTask(inference, unit, kind, previous, signal, options.sourceExcerpt?.(unit) ?? null, options.registrosDeUnidad?.(unit) ?? []);
       });
     },
 

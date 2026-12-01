@@ -2,6 +2,7 @@ import type { Inferencia, ModeloSpec } from '../entorno.ts';
 import { fields, text } from '../study/schema.ts';
 import { StudyError, type StudyUnit } from '../study/types.ts';
 import { JUDGE_SYSTEM, judgeRequest, SCAFFOLD_SYSTEM, scaffoldRequest, TASK_SYSTEM, taskRequest } from './prompts.ts';
+import { entregarRegistros, idsDeclarados, type Registro } from './registros.ts';
 import { failureType, fidelity, LIMITS } from './schema.ts';
 import { CUE_COUNT, type ModelJudgment, type ModelRef, type PracticeTask, type TaskKind } from './types.ts';
 
@@ -53,19 +54,22 @@ function modelRef(spec: ModeloSpec): ModelRef {
   return { provider: spec.provider, id: spec.id };
 }
 
-export async function generateTask(inference: Inferencia, unit: StudyUnit, kind: TaskKind, previousPrompts: readonly string[], signal: AbortSignal, excerpt: string | null = null): Promise<GeneratedTask> {
+export async function generateTask(inference: Inferencia, unit: StudyUnit, kind: TaskKind, previousPrompts: readonly string[], signal: AbortSignal, excerpt: string | null = null, registros: readonly Registro[] = []): Promise<GeneratedTask> {
   const model = await strongModel(inference);
-  const value = await ask(inference, model, TASK_SYSTEM, taskRequest(unit, kind, previousPrompts, excerpt), signal, INVALID_TASK);
+  const entregados = entregarRegistros(registros);
+  const value = await ask(inference, model, TASK_SYSTEM, taskRequest(unit, kind, previousPrompts, excerpt, entregados), signal, INVALID_TASK);
   try {
-    const r = fields(value, ['prompt', 'cues', 'reference', 'rubric'], 'task');
+    const r = fields(value, ['prompt', 'cues', 'reference', 'rubric', 'registros'], 'task');
     if (!Array.isArray(r.cues) || r.cues.length !== CUE_COUNT) throw new Error('cues');
     if (!Array.isArray(r.rubric) || r.rubric.length < 1 || r.rubric.length > 20) throw new Error('rubric');
+    const declarados = idsDeclarados(r.registros, new Set(entregados.map(e => e.id)));
     return {
       kind,
       prompt: text(r.prompt, LIMITS.prompt, 'prompt', { required: true }),
       cues: r.cues.map((c, i) => text(c, LIMITS.cue, `cues[${i}]`, { required: true })),
       reference: text(r.reference, LIMITS.reference, 'reference', { required: true }),
       rubric: r.rubric.map((c, i) => text(c, LIMITS.rubricItem, `rubric[${i}]`, { required: true })),
+      ...(declarados.length > 0 ? { registros: declarados } : {}),
       model: modelRef(model),
     };
   } catch { throw new StudyError('INVALID_INPUT', INVALID_TASK); }
