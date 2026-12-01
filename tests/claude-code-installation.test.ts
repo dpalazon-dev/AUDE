@@ -70,3 +70,41 @@ test("missing executable is not mistaken for an unchecked version", async () => 
 	const launch = createClaudeLauncher({ findBinary: () => null, readVersion: async () => assert.fail("must not probe") });
 	assert.equal(await launch([], options), null);
 });
+
+for (const supported of [true, false]) test(`launcher ${supported ? "keeps" : "drops"} --thinking-display when the CLI ${supported ? "knows" : "lacks"} it`, async () => {
+	const child = {} as ChildProcessWithoutNullStreams;
+	const launch = createClaudeLauncher({ findBinary: () => binary, readVersion: async () => "2.1.310 (Claude Code)",
+		probeThinking: async (path) => { assert.equal(path, binary); return supported; },
+		spawnProcess: ((_path: string, args: string[]) => {
+			assert.deepEqual(args, supported
+				? ["-p", "--effort", "high", "--thinking-display", "summarized", "--tools", ""]
+				: ["-p", "--effort", "high", "--tools", ""]);
+			return child;
+		}) as typeof spawn,
+	});
+	assert.equal(await launch(["-p", "--effort", "high", "--thinking-display", "summarized", "--tools", ""], options), child);
+});
+
+test("launcher probes --thinking-display once per binary version, and again after an update", async () => {
+	let version = "2.1.310";
+	let probes = 0;
+	const launch = createClaudeLauncher({ findBinary: () => binary, readVersion: async () => version,
+		probeThinking: async () => { probes++; return true; },
+		spawnProcess: (() => ({}) as ChildProcessWithoutNullStreams) as unknown as typeof spawn,
+	});
+	const args = ["-p", "--thinking-display", "summarized"];
+	await launch(args, options);
+	await launch(args, options);
+	assert.equal(probes, 1);
+	version = "2.1.311";
+	await launch(args, options);
+	assert.equal(probes, 2);
+});
+
+test("launcher does not probe when the turn does not ask for thinking display", async () => {
+	const launch = createClaudeLauncher({ findBinary: () => binary, readVersion: async () => "2.1.310",
+		probeThinking: async () => assert.fail("must not probe"),
+		spawnProcess: (() => ({}) as ChildProcessWithoutNullStreams) as unknown as typeof spawn,
+	});
+	await launch(["-p"], options);
+});
