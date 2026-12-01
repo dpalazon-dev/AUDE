@@ -132,3 +132,16 @@ test('una tarea que declara el registro y su anterior cuenta como propia', () =>
   assert.equal(r.pruebas[0]!.sobreAnterior, false);
   assert.equal(r.peldano, 'producido');
 });
+
+test('dos éxitos el mismo día no consolidan', () => {
+  assert.equal(peldanoRegistro('r1', deps({ intentos: [intento(0), { ...intento(0), id: 'mismo-dia', frozenAt: at(0, 14) }] })).peldano, 'producido');
+});
+
+test('dos éxitos separados por un día no consolidan', () => {
+  assert.equal(peldanoRegistro('r1', deps({ intentos: [intento(0), intento(1)] })).peldano, 'producido');
+});
+
+test('un fallo de acceso elegible reinicia la cuenta', () => {
+  const r = peldanoRegistro('r1', deps({ intentos: [intento(0), intento(INTERVALS[0], { cue: 4, nota: 2 }), intento(INTERVALS[0] * 2)] }));
+  assert.equal(r.peldano, 'producido');
+});
