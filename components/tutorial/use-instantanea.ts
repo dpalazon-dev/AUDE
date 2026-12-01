@@ -6,12 +6,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Instantanea } from "@/src/core";
 import { llamarEstudio } from "@/components/estudio/llamar";
+import { useDoclingEstado } from "@/components/estudio/lectura-pdf";
 import type { Cuaderno } from "@/components/estudio/cuadernos";
 import type { LecturaPlanes } from "@/components/estudio/tipos";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import { useModelSetup } from "@/components/setup-cta";
 
-type Datos = Omit<Instantanea, "modelos">;
+type Datos = Omit<Instantanea, "modelos" | "lecturaPdf">;
 
 /** Cuántos cuadernos tienen un comentario que el usuario pidió (no uno que el tutor escribió por su cuenta). */
 export function cuadernosConTutor(cuadernos: readonly Pick<Cuaderno, "comments">[]): number {
@@ -24,6 +25,7 @@ export function cuadernosConTutor(cuadernos: readonly Pick<Cuaderno, "comments">
  */
 export function useInstantanea(ruta: string | null, vigilando: boolean, intentosAbiertos: number): Instantanea | null {
 	const { catalog, configured, zeroKeys } = useModelSetup(false);
+	const { estado: docling } = useDoclingEstado();
 	const [datos, setDatos] = useState<Datos | null>(null);
 	const ultima = useRef(0);
 
@@ -57,5 +59,6 @@ export function useInstantanea(ruta: string | null, vigilando: boolean, intentos
 	}, [vigilando, leer]);
 
 	if (!datos || !catalog) return null;
-	return { modelos: configured && !zeroKeys, ...datos, intentos: datos.intentos + intentosAbiertos };
+	const lecturaPdf = docling?.estado === "listo" || docling?.estado === "preparando";
+	return { modelos: configured && !zeroKeys, ...datos, lecturaPdf, intentos: datos.intentos + intentosAbiertos };
 }
