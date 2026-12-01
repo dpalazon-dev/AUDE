@@ -61,7 +61,7 @@ export const PASOS: Record<TutorialPasoId, PasoTutorial> = {
 	},
 	pdf: {
 		id: "pdf", tipo: "accion", esperaMs: 2800, sinAncla: "saltar", opcional: true, avanzaConClic: true,
-		abrirAjustes: ["general", "agent"],
+		abrirAjustes: ["general"],
 		anclas: [{ selector: '[data-tutorial="preparar-pdf"]', lado: "left" }],
 		titulo: "Prepara la lectura de PDF",
 		texto: "Para leer bien tus PDF, la app necesita instalar una herramienta aparte. Pulsa el botón ahora o déjalo para más tarde.",
