@@ -15,6 +15,7 @@ import { UpdateSettings, updateStatusText, UPDATE_DISABLED, MANUAL_UPDATE_HINT, 
 import UpdateBanner from "../components/update-banner.tsx";
 import { SettingsDialogBody, SettingsDialogProvider } from "../components/settings/settings-dialog.tsx";
 import nextConfig from "../next.config.ts";
+import { EVENTO_REPETIR_TUTORIAL } from "../components/tutorial/eventos.ts";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element,
@@ -254,6 +255,20 @@ describe("Settings integration", () => {
 		await click(q(host, "toggle-actualizaciones-automaticas"));
 		assert.deepEqual(puts, [{ autoUpdate: false, futureSibling: "keep" }]);
 		assert.equal(q(host, "toggle-actualizaciones-automaticas")!.getAttribute("aria-checked"), "false");
+	});
+
+	it("«Repetir el tutorial» cierra Ajustes y pide repetirlo", async () => {
+		bridge();
+		globalThis.fetch = async () => Response.json({ settings: { version: 1 } });
+		let cerrado = 0; let pedido = 0;
+		const alPedir = () => { pedido++; };
+		window.addEventListener(EVENTO_REPETIR_TUTORIAL, alPedir);
+		try {
+			const host = await mount(<SettingsDialogBody initialSection="general" onClose={() => { cerrado++; }} />);
+			assert.ok(q(host, "row-tutorial")!.textContent!.includes("recorrido guiado"), "la fila explica qué es");
+			await click(q(host, "repetir-tutorial"));
+			assert.ok(cerrado === 1 && pedido === 1, `cerró ${cerrado} veces y pidió ${pedido}`);
+		} finally { window.removeEventListener(EVENTO_REPETIR_TUTORIAL, alPedir); }
 	});
 
 	it("the shell's navigation request opens General, but opening alone never checks", async () => {
