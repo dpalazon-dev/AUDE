@@ -90,7 +90,7 @@ export function ListaCuadernosEstudio({ cuadernos, unidades, documentos, ocupado
 				descripcion="Tus notas, en tus palabras y con tu notación. Las preguntas de recuperación que escribas se practican como cualquier tarea y cuentan como evidencia."
 				acciones={<>
 					{conPreguntas && <Button variant="ghost" disabled={ocupado} onClick={acciones.exportarAnki}>Exportar preguntas a Anki</Button>}
-					<Button disabled={ocupado} onClick={acciones.nuevo}><PlusIcon />Nuevo cuaderno</Button>
+					<Button data-tutorial="nueva-nota" disabled={ocupado} onClick={acciones.nuevo}><PlusIcon />Nuevo cuaderno</Button>
 				</>}
 			/>
 			{error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}

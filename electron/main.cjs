@@ -620,6 +620,24 @@ function checkForUpdatesFromMenu() {
 	checkForUpdates({ manual: true });
 }
 
+/** «Ayuda › Repetir el tutorial»: pide a la ventana que lance el tutorial otra vez. El preload guarda el aviso hasta que React
+ * se suscribe, también si se reabre la ventana. */
+function repetirTutorialDesdeMenu() {
+	try {
+		const win = BrowserWindow.getAllWindows()[0] ?? reopenWindow?.();
+		if (!win) return;
+		if (win.isMinimized()) win.restore();
+		win.focus();
+		const pedir = () => {
+			try { win.webContents.send("lh:tutorial-repetir"); } catch { /* window closed */ }
+		};
+		if (win.webContents.isLoadingMainFrame()) win.webContents.once("did-finish-load", pedir);
+		else pedir();
+	} catch {
+		/* Sin ventana no hay tutorial que repetir. */
+	}
+}
+
 function zoomStep(win, dir) {
 	const current = win.webContents.getZoomFactor();
 	const next =
@@ -685,6 +703,7 @@ function installMenu() {
 			],
 		},
 		{ role: "windowMenu" },
+		{ label: "Ayuda", role: "help", submenu: [{ label: "Repetir el tutorial", click: () => repetirTutorialDesdeMenu() }] },
 	];
 	Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }

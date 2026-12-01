@@ -45,7 +45,9 @@ import {
 	type UserSettings,
 } from "@/src/core";
 import { useAppearance } from "./appearance.tsx";
-import { SettingsSection } from "./controls.tsx";
+import { SettingsRow, SettingsSection } from "./controls.tsx";
+import { Button } from "@/components/ui/button";
+import { pedirRepetirTutorial } from "@/components/tutorial/eventos";
 import { UpdateSettings } from "./update-settings.tsx";
 import { LecturaPdfFila } from "@/components/estudio/lectura-pdf";
 import { AgentSection } from "./agent-section.tsx";
@@ -85,7 +87,7 @@ type SectionId = (typeof SECTIONS)[number]["id"];
  *  section with that row unfolded (zero-keys wave). `row` is the KEY ID
  *  (the env-var name, e.g. TAVILY_API_KEY — KeysSection's openRow state),
  *  not the row's testid. */
-const DialogContext = createContext<{ open: (section?: string, row?: string) => void }>({ open: () => {} });
+const DialogContext = createContext<{ open: (section?: string, row?: string) => void; close: () => void }>({ open: () => {}, close: () => {} });
 // Authority belongs to the persistent Settings host, not a particular field or
 // open/close lifetime: a delayed response must not roll back a newer ACK.
 interface SettingsWriteOrder {
@@ -123,9 +125,10 @@ export function SettingsDialogProvider({
 		setShow(true);
 	}, [interactions, layerId]);
 	const close = useCallback((): CloseOutcome => { setShow(false); return "closed"; }, []);
+	const cerrar = useCallback(() => { setShow(false); }, []);
 	useEffect(() => window.lh?.onOpenSettings?.((section) => open(section)), [open]);
 	return (
-		<ChatGPTUIProvider><NativeSubscriptionUIProvider><WriteOrderContext.Provider value={writeOrder}><DialogContext.Provider value={{ open }}>
+		<ChatGPTUIProvider><NativeSubscriptionUIProvider><WriteOrderContext.Provider value={writeOrder}><DialogContext.Provider value={{ open, close: cerrar }}>
 			{children}
 			{show && (
 				<SettingsDialog onClose={close} initialSection={landOn} initialRow={landOnRow} navigationRequest={navigationRequest} layerId={layerId} />
@@ -429,10 +432,18 @@ export function SettingsDialogBody({
 									<UpdateSettings
 										autoUpdate={record.general?.autoUpdate ?? true}
 										onAutoUpdateChange={(on) =>
-											void write("general", { ...record.general, autoUpdate: on })
+											void write("general", { autoUpdate: on })
 										}
 									/>
 									<LecturaPdfFila />
+									<SettingsRow label="Tutorial" hint="Un recorrido guiado por la app, haciendo cada paso tú." testid="row-tutorial">
+										<Button
+											type="button" size="xs" variant="outline" className="cursor-pointer" data-testid="repetir-tutorial"
+											onClick={() => { onClose(); pedirRepetirTutorial(); }}
+										>
+											Repetir el tutorial
+										</Button>
+									</SettingsRow>
 								</SettingsSection>
 							)}
 							{active === "keys" && (

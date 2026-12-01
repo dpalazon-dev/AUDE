@@ -503,6 +503,7 @@ function CampoEspacio({ inicial, etiqueta, onAceptar, onCancelar }: {
 	return (
 		<input
 			ref={ref}
+			data-tutorial="campo-espacio"
 			value={valor}
 			aria-label={etiqueta}
 			placeholder={etiqueta}
