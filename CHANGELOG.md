@@ -6,6 +6,8 @@ All notable changes to HarnessAcademico. The format follows [Keep a Changelog](h
 
 ### Changed
 
+- The app works only with the public KBOL (`dpalazon-dev/KBOL` 0.13 or later, in English): commands (`validate`, `citations`, `integrity`, `di add`), record format, ID prefixes (`SRC`, `FACT`, `ROLE`, `SYN`), the `structure-v1` structure and the store metadata. Data written with the Spanish KBOL is migrated once with `scripts/conocimiento/migrar-a-kbol-publico.mjs`.
+- The pre-commit hook no longer treats a tree with records KBOL omits (unrecognised format) as an empty base.
 - Removing the plugin system: the startup migration deletes `plugins/`, `plugins-state.json` and the data of plugins in `core-plugin-data/*` except `estudio` (for example flashcard decks), per [ADR 0009](docs/adr/0009-sin-sistema-de-plugins-estudio-en-el-nucleo.md).
 - Tutor recommendations ship switched off by default; turn them on in Settings.
 - Tutor recommendations move to their own page in the sidebar; the tutor character, the spotlight, the notebook margin card and the chat side column are gone.
