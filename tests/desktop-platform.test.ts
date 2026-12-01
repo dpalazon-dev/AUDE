@@ -283,10 +283,10 @@ describe("desktop packaging policy", () => {
 			{ target: "AppImage", arch: ["x64"] }, { target: "deb", arch: ["x64"] },
 		]);
 		assert.equal(config.linux.syncDesktopName, true);
-		// Fork HarnessAcademico: own identity and no update feed.
+		// Fork HarnessAcademico: own identity and its own update feed (public GitHub Releases).
 		assert.equal(config.productName, "HarnessAcademico");
 		assert.notEqual(config.appId, "com.learnharness.LearnHarness");
-		assert.equal(config.publish, undefined);
+		assert.deepEqual(config.publish, { provider: "github", owner: "dpalazon-dev", repo: "harness-academico", releaseType: "release" });
 	});
 
 	it("deb has public maintainer metadata and a matching desktop identity", () => {
@@ -403,7 +403,7 @@ describe("desktop release workflow", () => {
 	});
 
 	it("packages only the Windows x64 installer and uploads it with its SHA-256 to the draft", () => {
-		// Fork HarnessAcademico: no macOS or Linux packaging, no signing secrets, no update feed.
+		// Fork HarnessAcademico: no macOS or Linux packaging, no signing secrets.
 		assert.equal(packaging["runs-on"], "windows-2025");
 		assert.equal(packaging.strategy, undefined);
 		assert.ok(!packaging.steps.some(step => step.uses === "maxim-lobanov/setup-xcode@v1"));
@@ -413,6 +413,7 @@ describe("desktop release workflow", () => {
 		assert.ok(build >= 0 && checksum > build && upload > checksum);
 		assert.equal(packaging.steps[upload]?.if, "github.event_name == 'push'");
 		assert.ok(packaging.steps[upload]?.run?.includes(".sha256"));
+		assert.ok(packaging.steps[upload]?.run?.includes(".blockmap") && packaging.steps[upload]?.run?.includes("dist/latest.yml"));
 		assert.equal(workflow.jobs.verify, undefined);
 
 		const ci = yaml.load(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
