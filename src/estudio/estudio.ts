@@ -12,6 +12,8 @@ import { createPaleta } from './paleta.ts';
 import { createPracticeService } from './practice/service.ts';
 import { DOCUMENT_PREFIX } from './practice/prompts.ts';
 import { createDocumentService, documentConfig } from './documents/incorporar.ts';
+import { createDoclingService } from './docling.ts';
+import { OP_DOCLING_CANCELAR, OP_DOCLING_ESTADO, OP_DOCLING_PREPARAR } from '../core/docling-estado.ts';
 import { fields, id, text } from './study/schema.ts';
 import { StudyError, type StudyUnit } from './study/types.ts';
 import { kbConfig, openKbRepo } from './kb/repo.ts';
@@ -99,6 +101,8 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   let invalidateGrafo = () => {};
   const changed = () => { invalidateKb(); invalidateGrafo(); invalidateSearch(); recomendaciones.pedir(); if (!disposed && !deps.signal.aborted) deps.avisar(CHANGED_TOPIC); };
   const docConfig = documentConfig();
+  // La lectura de PDF (Docling) se prepara solo cuando David lo pide; el estado llega a los clientes por `estudio-changed`.
+  const docling = createDoclingService(docConfig, { avisar: deps.avisar, signal: deps.signal });
   const documents = createDocumentService(study, { config: docConfig, now, newId: randomUUID, signal: deps.signal, onChange: changed, area: filter });
   const sourceExcerpt = (unit: StudyUnit): string | null => {
     const parts = unit.sources.filter(s => s.path.startsWith(DOCUMENT_PREFIX))
@@ -198,6 +202,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'activar-espacio': write(areas.activate),
     'mover-a-espacio': write(areas.move),
     'traer-sin-espacio': write(() => areas.adopt(deps.learning.listSessions().filter(s => s.messageCount > 0).map(s => s.id))),
+    [OP_DOCLING_ESTADO]: () => { assertActive(); return docling.estado(); },
+    [OP_DOCLING_PREPARAR]: () => { assertActive(); return docling.preparar(); },
+    [OP_DOCLING_CANCELAR]: () => { assertActive(); return docling.cancelar(); },
     'estado': () => { assertActive(); return ops.state(filter()); },
     'planes': () => { assertActive(); return lecturas.planes(filter()); },
     // La superficie A2UI de un registro de propuestas del plan (ticket 22): el chat y la página la leen igual.
