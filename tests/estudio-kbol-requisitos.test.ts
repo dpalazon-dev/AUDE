@@ -15,3 +15,8 @@ test('un uv sin ruta que no está en el PATH da la misma guía; otros errores no
   assert.equal(errorDeUv('C:/x/uv.exe', enoent), null);
   assert.equal(errorDeUv('uv', Object.assign(new Error('x'), { code: 'EACCES' })), null);
 });
+
+test('la guía lleva a instalar el KBOL público: clonar, uv sync en la raíz y en tools/di', () => {
+  assert.throws(() => comprobarKbol('Guardar', { kbolDir: 'C:/no/KBOL', uv: 'uv' }, '.', () => false),
+    (e: Error) => e.message.includes('https://github.com/dpalazon-dev/KBOL') && e.message.includes('uv sync') && e.message.includes('tools/di'));
+});

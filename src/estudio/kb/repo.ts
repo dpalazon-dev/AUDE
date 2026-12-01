@@ -3,14 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { newKbId, parseRecord, recordPath, renderRecord } from './records.ts';
-import { FOLDER, type KbPersona, type KbRol } from './types.ts';
+import { FOLDER, type KbPerson, type KbRole } from './types.ts';
 import { comprobarKbol, errorDeUv } from '../kbol-requisitos.ts';
 import { autorKbol, nombreEstudiante } from '../identidad.ts';
 
 export interface KbConfig {
   /** Git repository holding the knowledge base (`kb/` inside). */
   kbDir: string;
-  /** KBOL checkout whose `kbol validar` checks every record before it is written. */
+  /** KBOL checkout whose `kbol validate` checks every record before it is written. */
   kbolDir: string;
   uv: string;
 }
@@ -53,7 +53,7 @@ export interface StoredRecord { path: string; header: Record<string, unknown>; b
 export interface KbRepo {
   readonly config: KbConfig;
   ensureInitialized(): Promise<void>;
-  /** The person and role a `pregunta` names as responsible; records only, no governance. */
+  /** The person and role a `question` names as responsible; records only, no governance. */
   owner(): { persona: string; rol: string };
   list(): StoredRecord[];
   get(id: string): StoredRecord | null;
@@ -63,7 +63,7 @@ export interface KbRepo {
 
 const README = `# Learning
 
-Base de conocimiento de estudio de ${nombreEstudiante()}, en formato KBOL (registros en modo propuesta, validados con \`kbol validar\`).
+Base de conocimiento de estudio de ${nombreEstudiante()}, en formato KBOL (registros en modo propuesta, validados con \`kbol validate\`).
 Sin gobernanza: sin arranque, integración ni aprobaciones. Cada lote confirmado en la app Estudio es un commit.
 
 - \`kb/fuentes\`: papers (original y estructura de Document Intelligence); los PDF están en el almacén, fuera de git.
@@ -86,7 +86,7 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
         try {
           const { header, body } = parseRecord(fs.readFileSync(path.join(dir, name), 'utf8'));
           out.push({ path: `kb/${folder}/${name}`, header, body });
-        } catch { /* an unreadable file is skipped here; kbol validar reports it */ }
+        } catch { /* an unreadable file is skipped here; kbol validate reports it */ }
       }
     }
     return out;
@@ -94,8 +94,8 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
 
   function owner(): { persona: string; rol: string } {
     const records = readAll();
-    const persona = records.find(r => r.header.type === 'persona')?.header.id;
-    const rol = records.find(r => r.header.type === 'rol')?.header.id;
+    const persona = records.find(r => r.header.type === 'person')?.header.id;
+    const rol = records.find(r => r.header.type === 'role')?.header.id;
     if (typeof persona !== 'string' || typeof rol !== 'string') throw new Error('La base no está inicializada: faltan la persona y el rol de quien estudia');
     return { persona, rol };
   }
@@ -108,12 +108,14 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
       for (const [i, file] of files.entries()) {
         const target = path.join(dir, `${i}-${path.basename(file.path)}`);
         fs.writeFileSync(target, file.text, 'utf8');
-        const r = await run(config.uv, ['run', '--no-sync', 'kbol', 'validar', '--modo', 'propuesta', target], config.kbolDir, { ...process.env, PYTHONIOENCODING: 'utf-8' });
-        let resultado: { estado?: string; errores?: unknown[] } | undefined;
-        try { resultado = JSON.parse(r.stdout).resultado; } catch { /* reported below */ }
-        if (!resultado) errors.push(`${file.path}: kbol validar no devolvió un resultado (${(r.stderr || r.stdout).trim().slice(-300)})`);
-        else if (resultado.estado !== 'completado' || (resultado.errores ?? []).length > 0) {
-          errors.push(`${file.path}: ${(resultado.errores ?? []).map(e => typeof e === 'string' ? e : JSON.stringify(e)).join('; ') || resultado.estado}`);
+        const r = await run(config.uv, ['run', '--no-sync', 'kbol', 'validate', '--mode', 'proposal', target], config.kbolDir, { ...process.env, PYTHONIOENCODING: 'utf-8' });
+        let result: { state?: string; errors?: unknown[]; code?: string; reason?: string } | undefined;
+        try { result = JSON.parse(r.stdout).result; } catch { /* reported below */ }
+        if (!result) errors.push(`${file.path}: kbol validate no devolvió un resultado (${(r.stderr || r.stdout).trim().slice(-300)})`);
+        else if (result.state !== 'completed' || (result.errors ?? []).length > 0) {
+          // A `failed` result without `errors` carries `code` and `reason` instead.
+          const detail = (result.errors ?? []).map(e => typeof e === 'string' ? e : JSON.stringify(e)).join('; ') || [result.code, result.reason].filter(Boolean).join(': ') || result.state;
+          errors.push(`${file.path}: ${detail}`);
         }
       }
       return errors;
@@ -158,12 +160,12 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
     async ensureInitialized() {
       fs.mkdirSync(config.kbDir, { recursive: true });
       if (!fs.existsSync(path.join(config.kbDir, '.git'))) await git(config.kbDir, ['init', '-q', '-b', 'main']);
-      if (readAll().some(r => r.header.type === 'persona')) return;
+      if (readAll().some(r => r.header.type === 'person')) return;
       for (const folder of new Set(Object.values(FOLDER))) fs.mkdirSync(path.join(kbRoot, folder), { recursive: true });
-      const rolId = newKbId('rol'), personaId = newKbId('persona');
-      const common = { clase: 'registro' as const, ambito: AMBITO, autor: AUTHOR, eventos: [] as [], sources: [] };
-      const rol: KbRol = { ...common, id: rolId, type: 'rol', title: 'Responsable del estudio', description: 'Rol de referencia para las preguntas de la base de estudio; sin gobernanza.', estado: 'propuesta', ambitos: [AMBITO], capacidades: ['ratificar'], regla_aprobacion: 'uno' };
-      const persona: KbPersona = { ...common, id: personaId, type: 'persona', title: nombreEstudiante(), description: 'Autor y lector único de la base de estudio.', estado: 'propuesta', naturaleza: 'humana', identidad_ref: `declarada:${AUTHOR.slice('human:'.length)}`, ocupa: [{ rol: rolId, desde: now() }] };
+      const rolId = newKbId('role'), personaId = newKbId('person');
+      const common = { class: 'record' as const, scope: AMBITO, author: AUTHOR, events: [] as [], sources: [] };
+      const rol: KbRole = { ...common, id: rolId, type: 'role', title: 'Responsable del estudio', description: 'Rol de referencia para las preguntas de la base de estudio; sin gobernanza.', state: 'proposed', scopes: [AMBITO], capabilities: ['ratify'], approval_rule: 'one' };
+      const persona: KbPerson = { ...common, id: personaId, type: 'person', title: nombreEstudiante(), description: 'Autor y lector único de la base de estudio.', state: 'proposed', nature: 'human', identity_ref: `declarada:${AUTHOR.slice('human:'.length)}`, holds: [{ role: rolId, from: now() }] };
       // An existing repository keeps its own README and attributes.
       const extra: string[] = [];
       for (const [name, text] of [['README.md', README], ['.gitattributes', '* text eol=lf\n']] as const) {
