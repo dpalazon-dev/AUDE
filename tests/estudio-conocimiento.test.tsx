@@ -7,7 +7,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { aCanvas, coincide, detalleDe, entradaDe, filtrarNodos, textBandsPorDefecto, textoEtapa, ConocimientoEstudio, PanelArea, PanelNodo } from "../components/estudio/conocimiento.tsx";
+import { aCanvas, coincide, detalleDe, disponer, entradaDe, filtrarNodos, textBandsPorDefecto, textoEtapa, ConocimientoEstudio, PanelArea, PanelNodo } from "../components/estudio/conocimiento.tsx";
 import { RUTA_CONOCIMIENTO } from "../components/estudio/conocimiento-ruta.ts";
 import type { AreaLectura, DetalleNodo, LecturaGrafo, LecturaPlanes, NodoGrafo, Peldano, PruebaGrafo } from "../components/estudio/tipos.ts";
 
@@ -122,6 +122,30 @@ const detalle = (peldano: Peldano, pruebas: PruebaGrafo[], extra: Partial<Detall
 });
 const panel = (d: DetalleNodo, navegar: (r: string) => void = () => {}) =>
 	renderToStaticMarkup(<PanelNodo detalle={d} hoy="2026-12-01" navegar={navegar} cerrar={() => {}} />);
+
+describe("disponer", () => {
+	const lectura = (ids: string[]): LecturaGrafo => ({
+		nodos: ids.map(i => nodo(i)),
+		aristas: ids.slice(1).map((i, k) => ({ desde: ids[k]!, hacia: i, tipo: "relacion" }) as unknown as LecturaGrafo["aristas"][number]),
+		areas: [],
+	});
+
+	it("un registro nuevo no reordena los nodos que ya estaban", () => {
+		const primera = disponer(lectura(["a", "b", "c", "d"]), new Map());
+		const segunda = disponer(lectura(["a", "b", "c", "d", "e"]), primera);
+		assert.equal(segunda.size, 5);
+		for (const id of ["a", "b", "c", "d"]) {
+			const antes = primera.get(id)!;
+			const despues = segunda.get(id)!;
+			const desplazamiento = Math.hypot(antes.x - despues.x, antes.y - despues.y);
+			assert.ok(desplazamiento < 1, `${id} se movió ${desplazamiento}`);
+		}
+	});
+
+	it("sin nodos no hay posiciones", () => {
+		assert.equal(disponer({ nodos: [], aristas: [], areas: [] }, new Map()).size, 0);
+	});
+});
 
 describe("PanelNodo", () => {
 	it("el panel enseña el peldaño y las pruebas con fecha", () => {
