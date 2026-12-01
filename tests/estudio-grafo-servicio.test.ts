@@ -226,3 +226,16 @@ test('una unidad localizar no tiene siguiente repaso', () => {
   });
   assert.equal(servicio.nodo('HE-1')!.siguiente, null);
 });
+
+test('pruebasSinRegistro cuenta solo las pruebas de la unidad que no declaran registros', () => {
+  const lectura = (tasks: PracticeTask[]) => aplanar(createGrafoService({
+    registros: () => ['HE-1', 'HE-2'].map(id => registro(id)), now: () => NOW, timeZone: TZ,
+    store: almacen({
+      units: [unit({ id: 'U1', title: 'Bombas', createdAt: at(0) })], nacimientos: [nacido('HE-1', 'U1'), nacido('HE-2', 'U1')],
+      tasks, attempts: [intento(0, { taskId: 't1' }), intento(1, { taskId: 't2' })],
+    }),
+  }).lectura().areas).flatMap(a => a.unidades);
+  assert.ok(lectura([task({ id: 't1', registros: ['HE-1'] }), task({ id: 't2', registros: ['HE-2'] })]).every(u => u.pruebasSinRegistro === 0), 'todo declara registros');
+  assert.ok(lectura([task({ id: 't1', registros: ['HE-1'] }), task({ id: 't2' })]).every(u => u.pruebasSinRegistro === 1), 'un intento sin registros');
+  assert.ok(lectura([task({ id: 't1', registros: [] }), task({ id: 't2' })]).every(u => u.pruebasSinRegistro === 2), 'registros vacíos cuentan como sin registros');
+});

@@ -456,3 +456,34 @@ describe("applyClusterLabels (the label-only rename channel)", () => {
 		assert.equal(changed, false);
 	});
 });
+
+describe("encuadre de un subconjunto y selección de área", () => {
+	test("un solo nodo no se acerca más de SUBSET_FIT_MAX_ZOOM veces el encuadre completo y queda centrado", async () => {
+		const { subsetFitTransform, SUBSET_FIT_MAX_ZOOM } = await import("./../components/graph-canvas.ts");
+		const t = subsetFitTransform({ minX: 10, maxX: 10, minY: 20, maxY: 20 }, 800, 600, 0.5);
+		assert.equal(t.k, 0.5 * SUBSET_FIT_MAX_ZOOM);
+		assert.ok(Math.abs(10 * t.k + t.x - 400) < 1e-9 && Math.abs(20 * t.k + t.y - 300) < 1e-9, "el nodo queda en el centro");
+		assert.ok(subsetFitTransform({ minX: 0, maxX: 0, minY: 0, maxY: 0 }, 800, 600, 100).k <= 40, "nunca pasa del tope del lienzo");
+	});
+
+	test("dos nodos casi coincidentes tampoco disparan el zoom", async () => {
+		const { subsetFitTransform } = await import("./../components/graph-canvas.ts");
+		assert.equal(subsetFitTransform({ minX: 0, maxX: 1e-9, minY: 0, maxY: 0 }, 800, 600, 1).k, 4);
+	});
+
+	test("un subconjunto grande se encuadra con margen para sus etiquetas", async () => {
+		const { subsetFitTransform, SUBSET_FIT_PADDING } = await import("./../components/graph-canvas.ts");
+		const t = subsetFitTransform({ minX: 0, maxX: 1000, minY: 0, maxY: 500 }, 800, 600, 0.01);
+		assert.ok(t.x >= SUBSET_FIT_PADDING - 1e-9 && 1000 * t.k + t.x <= 800 - SUBSET_FIT_PADDING + 1e-9, "cabe dentro del margen");
+	});
+
+	test("pickRegion elige el área más profunda con un miembro visible al alcance", async () => {
+		const { pickRegion } = await import("./../components/graph-canvas.ts");
+		const nodos = new Map([["a", { x: 0, y: 0 }], ["b", { x: 100, y: 0 }], ["c", { x: 500, y: 500 }]]);
+		const areas = [{ id: "raiz", members: ["a", "b", "c"], depth: 0 }, { id: "hija", members: ["a"], depth: 1 }];
+		assert.equal(pickRegion(areas, nodos, null, 5, 5, 20), "hija");
+		assert.equal(pickRegion(areas, nodos, null, 95, 0, 20), "raiz");
+		assert.equal(pickRegion(areas, nodos, null, 300, 300, 20), null, "lejos de todo");
+		assert.equal(pickRegion(areas, nodos, new Set(["b"]), 5, 5, 20), null, "un miembro oculto no cuenta");
+	});
+});

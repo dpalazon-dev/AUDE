@@ -172,6 +172,8 @@ export interface RendererCallbacks {
 	onContext: (nodeId: string | null, screenPos: Pt) => void;
 	/** The empty stage was clicked. */
 	onStageClick: () => void;
+	/** The stage was clicked near an area's members (deepest area wins); without it the click is a stage click. */
+	onRegionSelect?: (clusterId: string, screenPos: Pt) => void;
 	/** Any camera move (pan/zoom) — the caller dismisses anchored UI and
 	 *  persists the camera (view state). */
 	onCameraMove: (transform: { k: number; x: number; y: number }) => void;
@@ -478,16 +480,59 @@ export function bandAlpha(
 	return bandEnter(ratio, bands, index, fade) * (1 - bandEnter(ratio, bands, index + 1, fade));
 }
 
+/** Un encuadre sobre una parte del grafo no pasa de este múltiplo del zoom que encuadra todo (los textos de detalle
+ *  aparecen mucho más cerca) ni del tope del lienzo, y deja margen para las etiquetas de los nodos de los bordes. */
+export const SUBSET_FIT_MAX_ZOOM = 4;
+export const SUBSET_FIT_PADDING = 96;
+const MAX_ZOOM = 40;
+
+/** El encuadre de un subconjunto de nodos (`bbox`): margen amplio y zoom acotado. `kFull` es el zoom que encuadra todo. */
+export function subsetFitTransform(
+	bbox: { minX: number; maxX: number; minY: number; maxY: number },
+	w: number,
+	h: number,
+	kFull: number,
+): { x: number; y: number; k: number } {
+	return fitTransform(bbox, w, h, SUBSET_FIT_PADDING, Math.min(kFull * SUBSET_FIT_MAX_ZOOM, MAX_ZOOM));
+}
+
+/** El área bajo un punto del mundo: la más profunda con algún miembro visible a `reach` o menos (las regiones son
+ *  un campo de densidad sin contorno, así que se decide por cercanía a sus miembros). */
+export function pickRegion(
+	clusters: readonly { id: string; members: readonly string[]; depth?: number }[],
+	nodes: ReadonlyMap<string, { x: number; y: number }>,
+	visible: ReadonlySet<string> | null,
+	wx: number,
+	wy: number,
+	reach: number,
+): string | null {
+	let best: { id: string; depth: number; dist: number } | null = null;
+	for (const c of clusters) {
+		let dist = Infinity;
+		for (const id of c.members) {
+			if (visible && !visible.has(id)) continue;
+			const n = nodes.get(id);
+			if (n) dist = Math.min(dist, Math.hypot(n.x - wx, n.y - wy));
+		}
+		if (dist > reach) continue;
+		const depth = c.depth ?? 0;
+		if (!best || depth > best.depth || (depth === best.depth && dist < best.dist)) best = { id: c.id, depth, dist };
+	}
+	return best?.id ?? null;
+}
+
 /** The camera transform that frames `bbox` in a w×h viewport with padding. */
 export function fitTransform(
 	bbox: { minX: number; maxX: number; minY: number; maxY: number },
 	w: number,
 	h: number,
 	padding: number,
+	/** Tope de zoom: un solo nodo (caja de tamaño cero) no debe acercarse sin límite. */
+	maxK = Infinity,
 ): { x: number; y: number; k: number } {
 	const bw = Math.max(bbox.maxX - bbox.minX, 1e-6);
 	const bh = Math.max(bbox.maxY - bbox.minY, 1e-6);
-	const k = Math.min((w - 2 * padding) / bw, (h - 2 * padding) / bh);
+	const k = Math.min((w - 2 * padding) / bw, (h - 2 * padding) / bh, maxK);
 	const cx = (bbox.minX + bbox.maxX) / 2;
 	const cy = (bbox.minY + bbox.maxY) / 2;
 	return { x: w / 2 - cx * k, y: h / 2 - cy * k, k };
@@ -983,18 +1028,17 @@ export class GraphCanvasRenderer {
 		const h = this.canvas.clientHeight;
 		if (w < 10 || h < 10) return; // layout not ready yet; the ResizeObserver retries
 		let box = this.worldBBox;
-		if (only) {
-			const dentro = this.data.nodes.filter((n) => only.has(n.id));
-			if (dentro.length > 0) {
-				box = {
-					minX: Math.min(...dentro.map((n) => n.x)), maxX: Math.max(...dentro.map((n) => n.x)),
-					minY: Math.min(...dentro.map((n) => n.y)), maxY: Math.max(...dentro.map((n) => n.y)),
-				};
-			}
+		const kFull = fitTransform(box, w, h, 40).k;
+		const dentro = only ? this.data.nodes.filter((n) => only.has(n.id)) : [];
+		if (dentro.length > 0) {
+			box = {
+				minX: Math.min(...dentro.map((n) => n.x)), maxX: Math.max(...dentro.map((n) => n.x)),
+				minY: Math.min(...dentro.map((n) => n.y)), maxY: Math.max(...dentro.map((n) => n.y)),
+			};
 		}
-		const t = fitTransform(box, w, h, 40);
+		const t = dentro.length > 0 ? subsetFitTransform(box, w, h, kFull) : fitTransform(box, w, h, 40);
 		// The label gate's "1×" reference stays the whole graph's fit, so zooming in on a subset shows deeper text.
-		if (box === this.worldBBox) this.kFit = t.k;
+		this.kFit = kFull;
 		this.hasFit = true;
 		select(this.canvas).call(
 			this.zoomBehavior.transform,
@@ -1145,7 +1189,9 @@ export class GraphCanvasRenderer {
 		this.downPos = null;
 		if (moved > CLICK_SLOP) return; // that was a drag (pan), not a click
 		const node = this.pickAt(pos.x, pos.y);
-		if (node) this.callbacks.onSelect(node.id, pos);
+		if (node) { this.callbacks.onSelect(node.id, pos); return; }
+		const region = this.callbacks.onRegionSelect ? this.pickRegionAt(pos.x, pos.y) : null;
+		if (region) this.callbacks.onRegionSelect!(region, pos);
 		else this.callbacks.onStageClick();
 	};
 
@@ -1190,6 +1236,12 @@ export class GraphCanvasRenderer {
 		const hit = pickNearest(projected, px, py, maxDist);
 		if (!hit) return null;
 		return this.nodeById.get(hit.id) ?? null;
+	}
+
+	private pickRegionAt(px: number, py: number): string | null {
+		if (!this.data) return null;
+		const { x: tx, y: ty, k } = this.transform;
+		return pickRegion(this.data.clusters, this.nodeById, this.visible, (px - tx) / k, (py - ty) / k, this.regionTuning.dilation);
 	}
 
 	private setHover(nodeId: string | null): void {

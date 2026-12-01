@@ -403,13 +403,15 @@ export function ProgresoEstudio({ progreso, actividad, planes = "cargando", inic
 						<div className="lg:row-span-2"><Subseccion titulo="Unidades por etapa"><Etapas unidades={progreso.units} abrirUnidad={abrirUnidad} /></Subseccion></div>
 						<Subseccion titulo="Calibración" nota="Cuánto se parece la confianza que declaras a lo que luego recuperas."><Calibracion c={progreso.calibration} /></Subseccion>
 						<Subseccion titulo="Tipos de fallo" nota="En todos los intentos valorados, también los de práctica."><Fallos fallos={progreso.failures} /></Subseccion>
-						<p className="text-sm text-muted-foreground lg:col-span-2">
-							La evidencia de cada registro de tu base está en Conocimiento:
-							{(["capturado", "producido", "consolidado"] as const).map(p => {
-								const ruta = `${RUTA_CONOCIMIENTO}?evidencia=${p}`;
-								return <a key={p} href={ruta} onClick={e => { e.preventDefault(); navegar(ruta); }} className="anillo-foco ml-3 rounded-sm text-foreground underline-offset-2 hover:underline">{p.charAt(0).toUpperCase() + p.slice(1)}</a>;
-							})}
-						</p>
+						<div className="text-sm text-muted-foreground lg:col-span-2">
+							<p>La evidencia de cada registro de tu base está en Conocimiento.</p>
+							<ul className="mt-1 flex flex-wrap gap-x-4">
+								{(["capturado", "producido", "consolidado"] as const).map(p => {
+									const ruta = `${RUTA_CONOCIMIENTO}?evidencia=${p}`;
+									return <li key={p}><a href={ruta} onClick={e => { e.preventDefault(); navegar(ruta); }} className="anillo-foco rounded-sm text-foreground underline-offset-2 hover:underline">{p.charAt(0).toUpperCase() + p.slice(1)}</a></li>;
+								})}
+							</ul>
+						</div>
 					</div>
 				)}
 			</Seccion>
