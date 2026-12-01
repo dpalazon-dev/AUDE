@@ -28,5 +28,5 @@ xai-credentials.json*
 docs/superpowers/
 .claude/worktrees/
 
-# Local dictation engine and model (scripts/stt-fetch.mjs): downloaded, never committed
+# Local dictation engine and model (scripts/stt-fetch.mjs) and the installer tools uv + MinGit (scripts/tools-fetch.mjs): downloaded, never committed
 /vendor/
