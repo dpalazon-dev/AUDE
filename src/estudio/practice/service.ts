@@ -123,6 +123,7 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
       throw new StudyError('INVALID_INPUT', 'confidence must be an integer in [0, 100]');
     }
     const resumable = store.listAttempts(unit.id).find(unfinished);
+    // Al reutilizar un intento abierto no se guardan los registros de la nueva pregunta (aceptado en v1).
     if (resumable) return view(resumable);
     const generated = await make();
     if (signal.aborted) throw new StudyError('INVALID_TRANSITION', 'Estudio está desactivado.');
