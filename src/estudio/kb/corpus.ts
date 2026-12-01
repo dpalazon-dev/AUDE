@@ -3,30 +3,31 @@ import { unitKind } from '../documents/estructura.ts';
 import { formatPdfAnchor } from '../documents/citas.ts';
 import type { StudyDocument } from '../documents/types.ts';
 import type { StoredRecord } from './repo.ts';
+import { tipoApp } from './types.ts';
 import { buildIndex, search, type SearchIndex, type SearchOptions, type SearchResult, type SearchDoc } from './search.ts';
 
-const LINKS = ['basada_en', 'afecta_a', 'dependencias', 'derivada_de'] as const;
+const LINKS = ['based_on', 'affects', 'dependencies', 'derived_from'] as const;
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 export function recordDoc(r: StoredRecord): SearchDoc {
   const h = r.header;
-  const text = [h.description, h.afirmacion, h.nombre, ...list(h.alias), h.clase_entidad, h.condicion_cierre, r.body].map(str).filter(Boolean).join('\n');
+  const text = [h.description, h.claim, h.name, ...list(h.aliases), h.entity_class, h.closing_condition, r.body].map(str).filter(Boolean).join('\n');
   return {
-    id: str(h.id), kind: str(h.type), title: str(h.title), text, links: LINKS.flatMap(k => list(h[k])),
-    ...(h.type === 'entidad' ? { names: [str(h.nombre), ...list(h.alias)].filter(Boolean) } : {}),
+    id: str(h.id), kind: tipoApp(h.type), title: str(h.title), text, links: LINKS.flatMap(k => list(h[k])),
+    ...(h.type === 'entity' ? { names: [str(h.name), ...list(h.aliases)].filter(Boolean) } : {}),
   };
 }
 
 /** Every unit of a ready paper is searchable with its physical page, so a hit can be cited and opened. */
 export function sectionDocs(doc: StudyDocument, almacen: string): SearchDoc[] {
   const estructura = readEstructura(almacen, doc.estructuraSha256!);
-  return estructura.unidades.filter(u => u.texto.trim() !== '').map(u => ({
-    id: `documento:${doc.id}#${u.clave}`,
-    kind: unitKind(u.clave),
-    title: [doc.title, ...(u.ruta ?? []), u.leyenda ?? ''].filter(Boolean).join(' › '),
-    text: u.texto,
-    locator: formatPdfAnchor(u.paginas[0] ?? 1),
+  return estructura.units.filter(u => u.text.trim() !== '').map(u => ({
+    id: `documento:${doc.id}#${u.key}`,
+    kind: unitKind(u.key),
+    title: [doc.title, ...(u.path ?? []), u.caption ?? ''].filter(Boolean).join(' › '),
+    text: u.text,
+    locator: formatPdfAnchor(u.pages[0] ?? 1),
     links: [],
   }));
 }
@@ -40,7 +41,7 @@ export interface KbSearch {
 export function createKbSearch(sources: { records: () => StoredRecord[]; documents: () => StudyDocument[]; almacen: string; conversations?: () => SearchDoc[]; notebooks?: () => SearchDoc[] }): KbSearch {
   let index: SearchIndex | null = null;
   function build(): SearchIndex {
-    const docs: SearchDoc[] = sources.records().filter(r => r.header.type !== 'persona' && r.header.type !== 'rol').map(recordDoc);
+    const docs: SearchDoc[] = sources.records().filter(r => r.header.type !== 'person' && r.header.type !== 'role').map(recordDoc);
     let notReady = 0;
     for (const d of sources.documents()) {
       if (d.status !== 'listo') { notReady++; continue; }
