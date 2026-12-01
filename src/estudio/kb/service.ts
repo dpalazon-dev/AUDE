@@ -11,14 +11,16 @@ import { recordPath, renderRecord } from './records.ts';
 import type { KbRepo } from './repo.ts';
 import { ENTITY_CLASSES, type EntityClass, type KbHecho, type KbRecord } from './types.ts';
 import { nombreEstudiante } from '../identidad.ts';
+import { parseNacimiento, type ContextoNacimiento } from '../grafo/nacimiento.ts';
 
 export interface RegisteredSources { original: string; derivada: string }
 
 export interface KbService {
   registerDocument(input: unknown): Promise<RegisteredSources>;
-  captureFact(input: unknown, origin: 'david' | 'tutor'): Promise<KbDraft>;
-  addQuestion(input: unknown, origin: 'david' | 'tutor'): Promise<KbDraft>;
-  addSynthesis(input: unknown, origin: 'david' | 'tutor'): Promise<KbDraft>;
+  /** `contexto` es dónde nace el registro (ver `Nacimiento`); sin él, o vacío, no se guarda ningún nacimiento. */
+  captureFact(input: unknown, origin: 'david' | 'tutor', contexto?: ContextoNacimiento): Promise<KbDraft>;
+  addQuestion(input: unknown, origin: 'david' | 'tutor', contexto?: ContextoNacimiento): Promise<KbDraft>;
+  addSynthesis(input: unknown, origin: 'david' | 'tutor', contexto?: ContextoNacimiento): Promise<KbDraft>;
   drafts(): KbDraft[];
   confirm(input: unknown): Promise<string>;
   discard(input: unknown): Promise<KbDraft>;
@@ -136,7 +138,20 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
     });
   }
 
-  function saveDraft(kind: KbDraft['kind'], summary: string, origin: KbDraft['origin'], records: Built<KbRecord>[]): KbDraft {
+  const NODOS = ['hecho', 'sintesis', 'pregunta', 'entidad'];
+
+  /** Saves the draft and, once per knowledge record it creates (not sources), where it was born. Nacimientos are checked
+   * before anything is written, so an invalid context leaves no draft behind. */
+  function saveDraft(kind: KbDraft['kind'], summary: string, origin: KbDraft['origin'], records: Built<KbRecord>[], contexto?: ContextoNacimiento): KbDraft {
+    const nacimientos = contexto && Object.keys(contexto).length > 0
+      ? records.filter(x => NODOS.includes(x.record.type)).map(x => parseNacimiento({ id: x.record.id, revision: 1, creadoEn: now(), contexto }))
+      : [];
+    const draft = writeDraft(kind, summary, origin, records);
+    for (const n of nacimientos) store.saveNacimiento(n, null);
+    return draft;
+  }
+
+  function writeDraft(kind: KbDraft['kind'], summary: string, origin: KbDraft['origin'], records: Built<KbRecord>[]): KbDraft {
     return store.saveDraft({ id: randomUUID(), revision: 1, kind, summary: summary.slice(0, 1000), origin, records, status: 'pendiente', createdAt: now(), commit: null }, null);
   }
 
@@ -195,7 +210,7 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
       });
     },
 
-    captureFact(input, origin) {
+    captureFact(input, origin, contexto) {
       const r = fields(input, ['documentId', 'page', 'quote', 'afirmacion', 'titulo', 'fecha', 'entidades'], 'input');
       const documentId = id(r.documentId, 'input.documentId');
       const quote = text(r.quote, 2000, 'input.quote', { required: true });
@@ -216,11 +231,11 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
           fecha: fecha.length === 4 ? `${fecha}-01-01` : fecha.length === 7 ? `${fecha}-01` : fecha,
           precision: fecha.length === 4 ? 'anio' : fecha.length === 7 ? 'mes' : 'dia', entidades: ids, origen: origin,
         });
-        return saveDraft('hecho', afirmacion, origin, [hecho, ...sources.created, ...created]);
+        return saveDraft('hecho', afirmacion, origin, [hecho, ...sources.created, ...created], contexto);
       });
     },
 
-    async addQuestion(input, origin) {
+    async addQuestion(input, origin, contexto) {
       const r = fields(input, ['titulo', 'texto', 'subtipo', 'condicionCierre', 'afectaA', 'basadaEn'], 'input');
       if (r.subtipo !== 'incognita' && r.subtipo !== 'discrepancia') throw new StudyError('INVALID_INPUT', 'subtipo debe ser incognita o discrepancia');
       await serial(() => repo.ensureInitialized());
@@ -229,15 +244,15 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
         condicionCierre: text(r.condicionCierre, 1000, 'input.condicionCierre', { required: true }), responsable: repo.owner().rol,
         afectaA: knownIds(r.afectaA, 'input.afectaA'), basadaEn: knownIds(r.basadaEn, 'input.basadaEn', EVIDENCE_TYPES),
       });
-      return saveDraft('pregunta', built.record.title, origin, [built]);
+      return saveDraft('pregunta', built.record.title, origin, [built], contexto);
     },
 
-    async addSynthesis(input, origin) {
+    async addSynthesis(input, origin, contexto) {
       const r = fields(input, ['titulo', 'texto', 'dependencias'], 'input');
       const dependencias = knownIds(r.dependencias, 'input.dependencias');
       if (dependencias.length === 0) throw new StudyError('INVALID_INPUT', 'Una síntesis depende de al menos una fuente, hecho o entidad');
       const built = sintesis({ titulo: text(r.titulo, 300, 'input.titulo', { required: true }), texto: text(r.texto, 20000, 'input.texto', { required: true }), dependencias });
-      return saveDraft('sintesis', built.record.title, origin, [built]);
+      return saveDraft('sintesis', built.record.title, origin, [built], contexto);
     },
 
     async confirm(input) {

@@ -61,7 +61,7 @@ export function createAceptacion(store: StudyStore, { kb, now, newId }: Aceptaci
       if (propuesta.estado === 'aceptada') return nb;
       if (propuesta.estado === 'descartada') throw new StudyError('INVALID_INPUT', 'La propuesta ya se descartó');
       if (propuesta.tipo === 'hecho') {
-        const draft = await kb.captureFact({ documentId: propuesta.documentId, page: propuesta.pagina, quote: propuesta.cita, afirmacion: propuesta.afirmacion }, 'tutor');
+        const draft = await kb.captureFact({ documentId: propuesta.documentId, page: propuesta.pagina, quote: propuesta.cita, afirmacion: propuesta.afirmacion }, 'tutor', { cuadernoId: notebookId, ...(nb.unitId ? { unidadId: nb.unitId } : {}) });
         // Other proposals and the page can still change during citation verification.
         const current = get(notebookId);
         const { comment: updated } = buscar(current, commentId, propuestaId);

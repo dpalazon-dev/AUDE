@@ -452,6 +452,7 @@ export function Lector({ documentId, unidadId, paginaPedida, initialConfigured }
 								...(d.titulo.trim() ? { titulo: d.titulo.trim() } : {}),
 								...(d.fecha.trim() ? { fecha: d.fecha.trim() } : {}),
 								entidades: entidadesDe(d.entidades),
+								...(unidadId ? { contexto: { unidadId } } : {}),
 							});
 							contar();
 						},

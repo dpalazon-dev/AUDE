@@ -115,7 +115,8 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
     execute: async (_id, input, signal) => {
       guard(signal);
       try {
-        const draft = await kb.captureFact(input, 'tutor');
+        const unidadId = cierre?.unidad();
+        const draft = await kb.captureFact(input, 'tutor', { chatId: context.chatId, ...(unidadId ? { unidadId } : {}) });
         return ok(`Claim drafted (${draft.id}). It waits for the learner to confirm it.`, { ok: true, draftId: draft.id });
       } catch (error) { return refused(error); }
     },
