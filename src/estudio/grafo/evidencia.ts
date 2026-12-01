@@ -1,5 +1,5 @@
-import { accessFromCue, regulate } from '../practice/policy.ts';
-import { unitStage } from '../practice/stage.ts';
+import { regulate, type TraceEntry } from '../practice/policy.ts';
+import { unitStage, type UnitStage } from '../practice/stage.ts';
 import type { PracticeAttempt, PracticeTask } from '../practice/types.ts';
 import type { HechoCiclo } from '../study/hechos.ts';
 import type { StudyUnit } from '../study/types.ts';
@@ -37,47 +37,58 @@ export interface DepsUnidad extends DepsEvidencia { hechos: readonly HechoCiclo[
 const valorado = (a: PracticeAttempt) => a.status === 'graded' && a.grades.length > 0;
 const porFecha = (a: Prueba, b: Prueba) => a.fecha.localeCompare(b.fecha);
 
-/** Un intento valorado como prueba; el éxito es el criterio del regulador: acceso sin pistas y fidelidad 3. */
-function pruebaDeIntento(a: PracticeAttempt, sobreAnterior: boolean): Prueba {
+/** Replays the unit's attempts as an active unit, so archived evidence still counts, and returns what the regulator
+ * counted: the step it reached and the attempts that were a success and eligible. */
+function contar(unidad: StudyUnit, intentos: readonly PracticeAttempt[], deps: DepsEvidencia): { step: number; exitos: ReadonlySet<string> } {
+  const trace: TraceEntry[] = [];
+  const { step } = regulate({ ...unidad, status: 'activa' }, intentos, deps.exposiciones(unidad.id), deps.now, deps.timeZone, trace);
+  return { step, exitos: new Set(trace.filter(t => t.success && t.eligible).map(t => t.attemptId)) };
+}
+
+/** Un intento valorado como prueba. `exito` es lo que el regulador cuenta como éxito elegible; un intento que no traza
+ * (unidad desconocida, política localizar, sin congelar) o que es sobre una versión anterior no es éxito. */
+function pruebaDeIntento(a: PracticeAttempt, sobreAnterior: boolean, exitos: ReadonlySet<string>): Prueba {
   const nota = a.grades.at(-1)!.fidelity;
   const notaModelo = a.judgments.at(-1)?.fidelity ?? null;
-  const pista = a.cueLevelAtFreeze;
   return {
-    fecha: a.frozenAt ?? a.openedAt, tipo: 'intento', attemptId: a.id, unidadId: a.unitId, nota, notaModelo, pista,
-    exito: pista !== null && accessFromCue(pista) === 3 && nota === 3,
+    fecha: a.frozenAt ?? a.openedAt, tipo: 'intento', attemptId: a.id, unidadId: a.unitId, nota, notaModelo, pista: a.cueLevelAtFreeze,
+    exito: !sobreAnterior && exitos.has(a.id),
     discrepancia: Math.abs(nota - (notaModelo ?? nota)) >= 2, sobreAnterior,
   };
 }
 
 /** Capturado es estar en la base; producido, una prueba propia con nota 2 o más; consolidado, que el regulador deje
- * una unidad en el paso 1 o más con los intentos de este registro. */
+ * una unidad en el paso 1 o más con los intentos de este registro. Los intentos de una unidad que ya no existe cuentan
+ * para producido, no para consolidado: no hay unidad sobre la que regular. */
 export function peldanoRegistro(recordId: string, deps: DepsRegistro): { peldano: Peldano; pruebas: Prueba[] } {
   const registrosDe = new Map(deps.tareas.map(t => [t.id, t.registros ?? []]));
   const propios: PracticeAttempt[] = [];
-  const pruebas: Prueba[] = [];
+  const anteriores: PracticeAttempt[] = [];
   for (const a of deps.intentos.filter(valorado)) {
     const registros = registrosDe.get(a.taskId) ?? [];
-    if (registros.includes(recordId)) { propios.push(a); pruebas.push(pruebaDeIntento(a, false)); }
-    else if (registros.some(r => deps.anteriores.includes(r))) pruebas.push(pruebaDeIntento(a, true));
+    if (registros.includes(recordId)) propios.push(a);
+    else if (registros.some(r => deps.anteriores.includes(r))) anteriores.push(a);
   }
-  pruebas.sort(porFecha);
-
-  const consolidado = deps.unidades.some(u => u.policy !== 'localizar'
-    && regulate({ ...u, status: 'activa' }, propios.filter(a => a.unitId === u.id), deps.exposiciones(u.id), deps.now, deps.timeZone).step >= 1);
+  const conteos = deps.unidades.map(u => contar(u, propios.filter(a => a.unitId === u.id), deps));
+  const exitos = new Set(conteos.flatMap(c => [...c.exitos]));
+  const pruebas = [...propios.map(a => pruebaDeIntento(a, false, exitos)), ...anteriores.map(a => pruebaDeIntento(a, true, exitos))].sort(porFecha);
+  const consolidado = conteos.some(c => c.step >= 1);
   const producido = pruebas.some(p => !p.sobreAnterior && p.nota !== null && p.nota >= 2);
   return { peldano: consolidado ? 'consolidado' : producido ? 'producido' : 'capturado', pruebas };
 }
 
-/** Toda la evidencia de una unidad, con o sin registros declarados, y la etapa que el regulador le da. */
-export function evidenciaUnidad(unidadId: string, deps: DepsUnidad): { etapa: string; pruebas: Prueba[] } {
+/** Toda la evidencia de una unidad, con o sin registros declarados. La etapa describe la unidad tal cual está (una
+ * archivada no tiene repaso); la evidencia cuenta como si estuviera activa. `hechos` son solo los de esta unidad. */
+export function evidenciaUnidad(unidadId: string, deps: DepsUnidad): { etapa: UnitStage; pruebas: Prueba[] } {
   const unidad = deps.unidades.find(u => u.id === unidadId);
   if (!unidad) throw new Error(`Unknown unit ${unidadId}`);
   const intentos = deps.intentos.filter(a => a.unitId === unidadId);
-  const regulacion = regulate({ ...unidad, status: 'activa' }, intentos, deps.exposiciones(unidadId), deps.now, deps.timeZone);
+  const valorados = intentos.filter(valorado);
+  const { exitos } = contar(unidad, intentos, deps);
+  const etapa = unitStage(regulate(unidad, intentos, deps.exposiciones(unidadId), deps.now, deps.timeZone), valorados.length);
   const hechos = deps.hechos.flatMap((h): Prueba[] => h.tipo === 'fuente-trabajada' ? [] : [{
     fecha: h.fecha, tipo: h.tipo === 'volcado' ? 'volcado' : 'reconstruccion', unidadId, nota: null, notaModelo: null, pista: null,
     exito: false, discrepancia: false, sobreAnterior: false,
   }]);
-  const pruebas = [...intentos.filter(valorado).map(a => pruebaDeIntento(a, false)), ...hechos].sort(porFecha);
-  return { etapa: unitStage(regulacion, intentos.filter(valorado).length).label, pruebas };
+  return { etapa, pruebas: [...valorados.map(a => pruebaDeIntento(a, false, exitos)), ...hechos].sort(porFecha) };
 }

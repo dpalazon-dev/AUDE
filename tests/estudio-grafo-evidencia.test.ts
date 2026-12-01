@@ -21,10 +21,10 @@ function intento(day: number, o: { taskId?: string; nota?: 0 | 1 | 2 | 3; modelo
   });
 }
 
-function deps(over: { anteriores?: string[]; tareas?: PracticeTask[]; intentos?: PracticeAttempt[]; unidades?: StudyUnit[] } = {}) {
+function deps(over: { exposiciones?: string[]; anteriores?: string[]; tareas?: PracticeTask[]; intentos?: PracticeAttempt[]; unidades?: StudyUnit[] } = {}) {
   return {
     anteriores: over.anteriores ?? [], tareas: over.tareas ?? [task({ registros: ['r1'] })], intentos: over.intentos ?? [],
-    unidades: over.unidades ?? [unit({ createdAt: at(0) })], exposiciones: () => [] as string[], now: NOW, timeZone: TZ,
+    unidades: over.unidades ?? [unit({ createdAt: at(0) })], exposiciones: () => over.exposiciones ?? [], now: NOW, timeZone: TZ,
   };
 }
 
@@ -105,5 +105,30 @@ test('la unidad suma reconstrucciones y volcados, y su etapa sale del regulador'
   });
   assert.deepEqual(u.pruebas.map(p => p.tipo), ['volcado', 'intento', 'intento', 'reconstruccion']);
   assert.ok(u.pruebas.filter(p => p.tipo !== 'intento').every(p => p.nota === null && p.exito === false && p.attemptId === undefined), 'sin nota');
-  assert.match(u.etapa, /intervalo/i);
+  assert.equal(u.etapa.kind, 'intervalo');
+});
+
+test('un éxito con exposición dentro de la ventana de 24 h no cuenta', () => {
+  const r = peldanoRegistro('r1', deps({ exposiciones: [at(INTERVALS[0], 8)], intentos: [intento(0), intento(INTERVALS[0])] }));
+  assert.equal(r.peldano, 'producido');
+  assert.deepEqual(r.pruebas.map(p => p.exito), [true, false]);
+});
+
+test('la etapa describe la unidad archivada tal cual, aunque su evidencia cuente', () => {
+  const unidades = [unit({ createdAt: at(0), status: 'archivada' })];
+  const intentos = [intento(0), intento(INTERVALS[0])];
+  assert.equal(evidenciaUnidad('u1', { ...deps({ unidades, intentos }), hechos: [] }).etapa.kind, 'fuera');
+  assert.deepEqual(peldanoRegistro('r1', deps({ unidades, intentos })).pruebas.map(p => p.exito), [true, true]);
+});
+
+test('los intentos de una unidad que ya no existe producen pero no consolidan', () => {
+  const r = peldanoRegistro('r1', deps({ unidades: [], intentos: [intento(0), intento(INTERVALS[0])] }));
+  assert.equal(r.peldano, 'producido');
+  assert.deepEqual(r.pruebas.map(p => p.exito), [false, false]);
+});
+
+test('una tarea que declara el registro y su anterior cuenta como propia', () => {
+  const r = peldanoRegistro('r1', deps({ anteriores: ['r0'], tareas: [task({ registros: ['r1', 'r0'] })], intentos: [intento(0)] }));
+  assert.equal(r.pruebas[0]!.sobreAnterior, false);
+  assert.equal(r.peldano, 'producido');
 });
