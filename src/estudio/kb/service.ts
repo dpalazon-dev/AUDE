@@ -250,7 +250,6 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
     async addSynthesis(input, origin, contexto) {
       const r = fields(input, ['titulo', 'texto', 'dependencias'], 'input');
       const dependencias = knownIds(r.dependencias, 'input.dependencias');
-      if (dependencias.length === 0) throw new StudyError('INVALID_INPUT', 'Una síntesis depende de al menos una fuente, hecho o entidad');
       const built = sintesis({ titulo: text(r.titulo, 300, 'input.titulo', { required: true }), texto: text(r.texto, 20000, 'input.texto', { required: true }), dependencias });
       return saveDraft('sintesis', built.record.title, origin, [built], contexto);
     },

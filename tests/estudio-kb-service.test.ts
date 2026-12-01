@@ -119,6 +119,14 @@ test('confirming writes every record of the drafts in one commit; discarding wri
   await assert.rejects(f.kb.confirm({ draftIds: [a.id] }), /no está pendiente/);
 });
 
+test('una síntesis sin dependencias es válida', async t => {
+  const f = await setup(t);
+  const draft = await f.kb.addSynthesis({ titulo: 'T', texto: 'X', dependencias: [] }, 'david');
+  assert.equal(draft.records.length, 1);
+  await f.kb.confirm({ draftIds: [draft.id] });
+  assert.ok(f.repo.get(draft.records[0]!.record.id), 'la síntesis debe quedar escrita');
+});
+
 test('questions are owned by David\'s role and references must exist', async t => {
   const f = await setup(t);
   const q = await f.kb.addQuestion({ titulo: '¿Qué umbral?', texto: 'No dice el umbral.', subtipo: 'incognita', condicionCierre: 'Encontrarlo.' }, 'david');
