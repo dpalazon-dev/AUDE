@@ -16,6 +16,7 @@ import { parseUnit } from '../src/estudio/study/schema.ts';
 import { parseHechos } from '../src/estudio/study/hechos.ts';
 import { registroDeHerramienta, type ComponenteDeRegistro } from '../src/core/a2ui/propuestas-del-plan.ts';
 import type { A2uiCreateSurface } from '../src/core/a2ui/protocolo.ts';
+import { localDate } from '../src/estudio/assessment/calendar.ts';
 
 type Tool = { name: string; execute: (id: string, input: unknown, signal?: AbortSignal) => Promise<{ details: unknown; isError?: boolean }> };
 interface Unit { id: string; revision: number; title: string }
@@ -41,7 +42,8 @@ async function fixture(t: TestContext) {
 
 const raiz = (s: A2uiCreateSurface | null) => s!.createSurface.components[0] as Record<string, unknown>;
 const llamadaDe = (accion: unknown) => (accion as { functionCall: { '@call': string; args: Record<string, unknown> } }).functionCall;
-const hoy = () => new Date().toISOString().slice(0, 10);
+// El código guarda el día en la zona del estudio (Europe/Madrid), no en UTC: se calcula igual.
+const hoy = () => localDate(new Date().toISOString(), 'Europe/Madrid');
 
 // ─── PropuestaDeCapacidad ────────────────────────────────────────────────────
 
