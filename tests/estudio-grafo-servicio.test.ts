@@ -1,13 +1,32 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
+import { crearEstudio } from '../src/estudio/estudio.ts';
+import type { Inferencia } from '../src/estudio/entorno.ts';
+import type { StudyDocument } from '../src/estudio/documents/types.ts';
+import type { Nacimiento } from '../src/estudio/grafo/nacimiento.ts';
+import { openKbRepo } from '../src/estudio/kb/repo.ts';
+import { INTERVALS } from '../src/estudio/practice/policy.ts';
+import type { PracticeAttempt, PracticeTask } from '../src/estudio/practice/types.ts';
+import { openStudyStore } from '../src/estudio/study/store.ts';
+import type { StudyUnit } from '../src/estudio/study/types.ts';
+import { attempt, frozen, MODEL, task } from './estudio-practice-fixtures.ts';
+import { unit } from './estudio-study-fixtures.ts';
 import { renderRecord } from '../src/estudio/kb/records.ts';
 import type { KbEntidad } from '../src/estudio/kb/types.ts';
 import { createGrafoService } from '../src/estudio/grafo/servicio.ts';
 import type { StoredRecord } from '../src/estudio/kb/repo.ts';
 import { fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
 
+const TZ = 'Europe/Madrid';
+const at = (days: number, hour = 10) => new Date(Date.UTC(2026, 10, 1 + days, hour)).toISOString();
+const NOW = at(40);
+
 /** Sin unidades, documentos ni nacimientos: lo que ve la base antes de que David estudie nada. */
-const store = { listUnits: () => [], listDocuments: () => [], listNacimientos: () => [] };
+const store = { listUnits: () => [], listDocuments: () => [], listNacimientos: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
+const reloj = { now: () => NOW, timeZone: TZ };
 
 const entidad = (id: string, nombre: string): KbEntidad => ({
   id, type: 'entidad', clase: 'registro', title: nombre, description: `${nombre}.`, ambito: 'estudio', autor: 'human:david',
@@ -28,7 +47,7 @@ test('lectura de la base: cada nodo es capturado y las áreas suman todos los no
     { path: 'kb/hechos/HE-2.md', text: renderRecord(hecho('HE-2', 'Dos') as never, '# Dos') },
     { path: 'kb/hechos/HE-3.md', text: renderRecord(hecho('HE-3', 'Tres') as never, '# Tres') },
   ], 'Añade registros');
-  const lectura = createGrafoService({ registros: () => repo.list(), store }).lectura();
+  const lectura = createGrafoService({ registros: () => repo.list(), store, ...reloj }).lectura();
   assert.equal(lectura.nodos.length, 4);
   assert.ok(lectura.nodos.every(n => n.peldano === 'capturado'), 'todo nodo es capturado en la fase 1');
   assert.equal(lectura.areas.reduce((suma, a) => suma + a.recuento.capturado, 0), 4);
@@ -36,12 +55,12 @@ test('lectura de la base: cada nodo es capturado y las áreas suman todos los no
 });
 
 test('una base vacía da una lectura vacía', () => {
-  assert.deepEqual(createGrafoService({ registros: () => [], store }).lectura(), { nodos: [], aristas: [], areas: [] });
+  assert.deepEqual(createGrafoService({ registros: () => [], store, ...reloj }).lectura(), { nodos: [], aristas: [], areas: [] });
 });
 
 test('el recuento de un área incluye a los miembros de sus hijas', () => {
   const registros = Array.from({ length: 12 }, (_, i) => rec(`HE-${i + 1}`, 'hecho'));
-  const { areas } = createGrafoService({ registros: () => registros, store }).lectura();
+  const { areas } = createGrafoService({ registros: () => registros, store, ...reloj }).lectura();
   const total = (a: (typeof areas)[number]): number => a.recuento.capturado;
   assert.equal(areas.reduce((s, a) => s + total(a), 0), 12);
   const revisar = (a: (typeof areas)[number]): void => {
@@ -53,7 +72,7 @@ test('el recuento de un área incluye a los miembros de sus hijas', () => {
 
 test('la lectura se cachea y se recalcula tras invalidar', () => {
   let llamadas = 0;
-  const servicio = createGrafoService({ registros: () => { llamadas++; return [rec('ENT-1', 'entidad')]; }, store });
+  const servicio = createGrafoService({ registros: () => { llamadas++; return [rec('ENT-1', 'entidad')]; }, store, ...reloj });
   const a = servicio.lectura();
   const b = servicio.lectura();
   assert.equal(llamadas, 1);
@@ -61,4 +80,126 @@ test('la lectura se cachea y se recalcula tras invalidar', () => {
   servicio.invalidate();
   servicio.lectura();
   assert.equal(llamadas, 2);
+});
+
+// --- Evidencia en la lectura y detalle de un nodo ---
+
+let seq = 0;
+function intento(day: number, o: { taskId?: string; unitId?: string; nota?: 0 | 1 | 2 | 3 } = {}): PracticeAttempt {
+  return attempt({
+    id: `a${++seq}`, unitId: o.unitId ?? 'U1', taskId: o.taskId ?? 't1', openedAt: at(day), frozenAt: at(day, 11), cueLevel: 0, cueLevelAtFreeze: 0,
+    answer: 'x', status: 'graded', judgments: [{ fidelity: o.nota ?? 3, failureType: null, rationale: '', judgedAt: at(day, 11), model: MODEL }],
+    grades: [{ fidelity: o.nota ?? 3, use: null, failureType: null, gradedAt: at(day, 11), correction: false }],
+  });
+}
+const nacido = (id: string, unidadId: string): Nacimiento => ({ id, revision: 1, creadoEn: at(0), contexto: { unidadId } });
+const registro = (id: string, extra: Record<string, unknown> = {}): StoredRecord => ({ path: `kb/${id}.md`, header: { id, type: 'hecho', title: id, description: id, ...extra }, body: '' });
+function almacen(o: { units?: StudyUnit[]; tasks?: PracticeTask[]; attempts?: PracticeAttempt[]; documents?: StudyDocument[]; nacimientos?: Nacimiento[] }) {
+  return {
+    listUnits: () => o.units ?? [], listDocuments: () => o.documents ?? [], listNacimientos: () => o.nacimientos ?? [],
+    listTasks: () => o.tasks ?? [], listAttempts: () => o.attempts ?? [], getExposures: () => null, getHechos: () => null,
+  };
+}
+const aplanar = <T extends { hijas: T[] }>(areas: T[]): T[] => areas.flatMap(a => [a, ...aplanar(a.hijas)]);
+
+test('una unidad aparece en cada área con sus registros', () => {
+  const A = ['A1', 'A2', 'A3', 'A4'];
+  const B = ['B1', 'B2', 'B3', 'B4'];
+  const enlazados = (ids: string[]) => ids.map((id, i) => registro(id, { title: `Bomba ${id}`, afecta_a: ids.slice(i + 1) }));
+  const servicio = createGrafoService({
+    registros: () => [...enlazados(A), ...enlazados(B)], now: () => NOW, timeZone: TZ,
+    store: almacen({ units: [unit({ id: 'U1', title: 'Bombas', createdAt: at(0) })], nacimientos: [nacido('A1', 'U1'), nacido('A2', 'U1'), nacido('B1', 'U1')] }),
+  });
+  const areas = aplanar(servicio.lectura().areas);
+  const deA = areas.find(a => [...a.miembros].sort().join() === A.join());
+  const deB = areas.find(a => [...a.miembros].sort().join() === B.join());
+  assert.ok(deA && deB, 'cada grupo enlazado es un área');
+  assert.deepEqual(deA.unidades.map(u => [u.unidadId, u.titulo, u.registrosAqui]), [['U1', 'Bombas', 2]]);
+  assert.deepEqual(deB.unidades.map(u => [u.unidadId, u.registrosAqui]), [['U1', 1]]);
+  assert.equal(deA.unidades[0]!.etapa.kind, 'nueva');
+});
+
+test('registros sin unidad no reciben evidencia de unidad', () => {
+  const registros = ['HE-1', 'HE-2', 'HE-3'].map(id => registro(id));
+  const lectura = createGrafoService({
+    registros: () => registros, now: () => NOW, timeZone: TZ,
+    store: almacen({ units: [unit({ id: 'U1', createdAt: at(0) })], tasks: [task({ registros: ['HE-1'] })], attempts: [intento(0)] }),
+  }).lectura();
+  assert.equal(lectura.nodos.find(n => n.id === 'HE-1')!.peldano, 'producido', 'su práctica cuenta para el peldaño');
+  assert.ok(aplanar(lectura.areas).every(a => a.unidades.length === 0), 'pero ninguna unidad se relaciona con él');
+  assert.equal(aplanar(lectura.areas).find(a => a.miembros.includes('HE-1'))!.recuento.producido, 1);
+});
+
+test('kb-nodo devuelve las pruebas con fecha, la cita, la unidad y el siguiente repaso', () => {
+  const doc = { id: 'D1', original: { sha256: 'abc', bytes: 1 } } as StudyDocument;
+  const servicio = createGrafoService({
+    registros: () => [registro('HE-1', { sources: [{ resource: 'F-1', hash: 'otro', ancla: 'pdf-v1:p=9' }, { resource: 'F-2', hash: 'abc', ancla: 'pdf-v1:p=3' }] }), registro('HE-2')],
+    now: () => NOW, timeZone: TZ,
+    store: almacen({
+      units: [unit({ id: 'U1', title: 'Bombas', createdAt: at(0) })], documents: [doc], nacimientos: [nacido('HE-1', 'U1')],
+      tasks: [task({ registros: ['HE-1'] })], attempts: [intento(0), intento(INTERVALS[0])],
+    }),
+  });
+  const d = servicio.nodo('HE-1')!;
+  assert.equal(d.peldano, 'consolidado');
+  assert.deepEqual(d.pruebas.map(p => [p.fecha, p.tipo, p.nota, p.exito]), [[at(0, 11), 'intento', 3, true], [at(INTERVALS[0], 11), 'intento', 3, true]]);
+  assert.deepEqual(d.unidades, [{ id: 'U1', titulo: 'Bombas' }]);
+  assert.deepEqual(d.nacimiento, { unidadId: 'U1' });
+  assert.deepEqual(d.cita, { documentoId: 'D1', pagina: 3 }, 'la primera cita a un documento de la app');
+  assert.ok(d.siguiente !== null && d.siguiente > at(INTERVALS[0]).slice(0, 10), `repaso tras el último éxito: ${d.siguiente}`);
+  const sin = servicio.nodo('HE-2')!;
+  assert.deepEqual([sin.peldano, sin.pruebas, sin.cita, sin.siguiente, sin.unidades], ['capturado', [], null, null, []]);
+  assert.equal(servicio.nodo('nada'), null);
+});
+
+test('una unidad archivada no tiene siguiente repaso', () => {
+  const servicio = createGrafoService({
+    registros: () => [registro('HE-1')], now: () => NOW, timeZone: TZ,
+    store: almacen({ units: [unit({ id: 'U1', createdAt: at(0), status: 'archivada' })], tasks: [task({ registros: ['HE-1'] })], attempts: [intento(0)] }),
+  });
+  assert.equal(servicio.nodo('HE-1')!.siguiente, null);
+  assert.equal(servicio.nodo('HE-1')!.peldano, 'producido', 'la evidencia archivada sigue contando');
+});
+
+test('corregir un intento invalida la lectura', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-grafo-op-'));
+  const kbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-grafo-kb-'));
+  const almacenDir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-grafo-almacen-'));
+  const previo = { kb: process.env.ESTUDIO_KB_DIR, kbol: process.env.ESTUDIO_KBOL_DIR, almacen: process.env.KBOL_ALMACEN };
+  process.env.ESTUDIO_KB_DIR = kbDir;
+  process.env.ESTUDIO_KBOL_DIR = kbDir;
+  process.env.KBOL_ALMACEN = almacenDir;
+  fakeKbol(t);
+  const repo = openKbRepo({ kbDir, kbolDir: kbDir, uv: 'uv' }, () => at(0));
+  await repo.ensureInitialized();
+  await repo.commit([
+    { path: 'kb/hechos/HE-1.md', text: renderRecord(hecho('HE-1', 'Uno') as never, '# Uno') },
+  ], 'Añade un hecho');
+  const estudio = crearEstudio({
+    dataDirectory: path.join(root, 'data'), signal: new AbortController().signal, avisar() {}, recomendacionesActivas: () => true,
+    learning: { getSession: () => null, listSessions: () => [] },
+    inference: { async catalog() { return { slots: {} }; }, async complete() { throw new Error('sin modelo'); } } as unknown as Inferencia,
+  } as unknown as Parameters<typeof crearEstudio>[0]);
+  t.after(() => {
+    estudio.detener();
+    for (const [clave, valor] of [['ESTUDIO_KB_DIR', previo.kb], ['ESTUDIO_KBOL_DIR', previo.kbol], ['KBOL_ALMACEN', previo.almacen]] as const) {
+      if (valor === undefined) delete process.env[clave]; else process.env[clave] = valor;
+    }
+    for (const dir of [root, kbDir, almacenDir]) fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const call = async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
+  const u = await call<{ id: string }>('crear-unidad', { title: 'Bombas' });
+  const store = openStudyStore(path.join(root, 'data', 'study'));
+  store.saveTask(task({ id: 'tx', unitId: u.id, registros: ['HE-1'] }), null);
+  store.saveAttempt(frozen('x', { id: 'ax', unitId: u.id, taskId: 'tx', openedAt: at(0), frozenAt: at(0, 11) }), null);
+
+  const antes = await call<{ nodos: { id: string; peldano: string }[] }>('kb-grafo');
+  assert.equal(antes.nodos.find(n => n.id === 'HE-1')!.peldano, 'capturado');
+  await call('autoevaluar', { attemptId: 'ax', fidelity: 2 });
+  const despues = await call<{ nodos: { id: string; peldano: string }[] }>('kb-grafo');
+  assert.equal(despues.nodos.find(n => n.id === 'HE-1')!.peldano, 'producido');
+  const detalle = await call<{ pruebas: { attemptId: string; nota: number }[] }>('kb-nodo', { id: 'HE-1' });
+  assert.deepEqual(detalle.pruebas.map(p => [p.attemptId, p.nota]), [['ax', 2]]);
+  assert.equal(await call('kb-nodo', { id: 'nada' }), null);
+  await assert.rejects(call('kb-nodo', { id: 'HE-1', extra: 1 }), /not allowed/);
 });
