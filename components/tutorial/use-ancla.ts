@@ -9,6 +9,8 @@ import { buscarAncla, capaAbierta, descubierto, type AnclaEncontrada } from "./a
 import type { PasoTutorial } from "./pasos";
 
 export interface EstadoAncla {
+	/** El paso al que pertenece esta lectura: la del paso anterior no vale para el nuevo. */
+	paso?: string;
 	/** `buscando`: aún dentro de la espera; `perdido`: pasó la espera sin ancla; `visible`: hay ancla (puede estar tapada). */
 	fase: "buscando" | "visible" | "perdido";
 	encontrada: AnclaEncontrada | null;
@@ -38,8 +40,9 @@ export function useAncla(paso: PasoTutorial | null, activo: boolean, enRuta: boo
 		setEstado(SIN_ANCLA);
 		const tic = () => {
 			marco = requestAnimationFrame(tic);
-			if (!enRuta) desde = performance.now();
 			const encontrada = buscarAncla(paso.anclas);
+			// La espera cuenta desde la última vez que el ancla estuvo a la vista (o desde que se llegó a la pantalla).
+			if (!enRuta || encontrada) desde = performance.now();
 			const capa = capaAbierta();
 			const capaRect = capa?.getBoundingClientRect() ?? null;
 			const libre = !!encontrada && descubierto(encontrada.el, encontrada.rect);
@@ -48,11 +51,11 @@ export function useAncla(paso: PasoTutorial | null, activo: boolean, enRuta: boo
 				&& previo.encontrada?.el === encontrada?.el && previo.encontrada?.ancla === encontrada?.ancla
 				&& mismoRect(previo.encontrada?.rect ?? null, encontrada?.rect ?? null) && mismoRect(previo.capaRect, capaRect);
 			if (igual) return;
-			previo = { fase, encontrada, libre, capa, capaRect };
+			previo = { paso: paso.id, fase, encontrada, libre, capa, capaRect };
 			setEstado(previo);
 		};
 		marco = requestAnimationFrame(tic);
 		return () => cancelAnimationFrame(marco);
 	}, [paso, activo, enRuta, reintento]);
-	return estado;
+	return estado.paso === paso?.id ? estado : SIN_ANCLA;
 }

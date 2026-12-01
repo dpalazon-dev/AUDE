@@ -731,7 +731,7 @@ function Parrafo({ nota: b, primera, escribir, tecla, marcas, resaltado, pedir, 
 				</blockquote>
 			)}
 			{!b.quote && b.locator && <p className="mb-1 text-xs text-muted-foreground">{b.locator}</p>}
-			<div ref={caja} className="relative" data-campo="texto" data-tutorial={primera ? "editor-cuaderno" : undefined}>
+			<div ref={caja} className="relative" data-campo="texto">
 				<EditorMarkdown
 					valor={textoDeNota(b)} alCambiar={(md, ed) => escribir("texto", md, ed)}
 					etiqueta={b.symbol ? `Párrafo (${significado(b.symbol)})` : "Párrafo"}

@@ -12,7 +12,7 @@
  *    biblioteca nueva sería una dependencia más sin quitar nada de esto.
  * La lógica de pasos es pura y vive en `src/core/tutorial.ts`; el posicionamiento, en `colocar.ts`.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { CheckIcon } from "lucide-react";
@@ -192,7 +192,7 @@ export function Tutorial() {
 			for (const seccion of def.abrirAjustes ?? []) {
 				if (!vivo) return;
 				ajustes.open(seccion);
-				if (await esperar(1100)) return;
+				if (await esperar(900)) return;
 			}
 			if (vivo) ajustes.close();
 		})();
@@ -210,10 +210,14 @@ export function Tutorial() {
 	}, [def, avanzar]);
 
 	// ── El ancla ───────────────────────────────────────────────────────────────────────────────────
-	const ancla = useAncla(def, def?.tipo === "accion" && !pausado && fase === "normal", enRuta, reintento);
+	// Al repetir, el ancla ausente es lo normal (ya hay modelos, ya hay plan): se espera poco antes de saltar.
+	const defMedido = useMemo(() => (def && repitiendo && def.sinAncla === "recuperar" ? { ...def, esperaMs: Math.min(def.esperaMs, 2500) } : def), [def, repitiendo]);
+	const ancla = useAncla(defMedido, def?.tipo === "accion" && !pausado && fase === "normal", enRuta, reintento);
+	// Al repetir el tutorial, lo que ya existe puede no ofrecer su ancla (sin «Configura tus modelos» si ya hay modelos): se salta.
+	const sinAncla = repitiendo && def?.sinAncla === "recuperar" ? "saltar" : def?.sinAncla;
 	useEffect(() => {
-		if (def?.sinAncla === "saltar" && ancla.fase === "perdido") avanzar();
-	}, [def, ancla.fase, avanzar]);
+		if (sinAncla === "saltar" && ancla.fase === "perdido") avanzar();
+	}, [sinAncla, ancla.fase, avanzar]);
 
 	// ── Escape: salir, con confirmación ligera ─────────────────────────────────────────────────
 	useEffect(() => {
@@ -248,10 +252,10 @@ export function Tutorial() {
 		contenido = <TarjetaCentral {...comun} def={def} alPrincipal={avanzar}
 			alSecundario={paso === "bienvenida" ? descartar : undefined} etiquetaSecundario="Ahora no" />;
 	} else if (ancla.fase === "perdido") {
-		if (def.sinAncla === "tarjeta") {
+		if (sinAncla === "tarjeta") {
 			anuncio = `${def.titulo}. ${def.textoSinAncla ?? def.texto}`;
 			contenido = <TarjetaCentral {...comun} def={def} texto={def.textoSinAncla} alPrincipal={avanzar} />;
-		} else if (def.sinAncla === "recuperar") {
+		} else if (sinAncla === "recuperar") {
 			anuncio = "No encuentro el elemento de este paso.";
 			contenido = <Recuperar {...comun} reintentar={() => { setReintento(n => n + 1); }} saltar={avanzar} />;
 		}
@@ -294,7 +298,7 @@ function Foco({ rect, dim, children }: { rect: DOMRect; dim: boolean; children?:
 	return (
 		<>
 			{dim && <div data-tutorial-dim="" aria-hidden className="pointer-events-none fixed z-40 rounded-xl shadow-[0_0_0_100vmax_rgb(0_0_0/0.5)] dark:shadow-[0_0_0_100vmax_rgb(0_0_0/0.62)]" style={caja} />}
-			<div data-tutorial-anillo="" aria-hidden className="pointer-events-none fixed z-[55] rounded-xl shadow-[0_0_0_2px_var(--primary),0_0_0_6px_color-mix(in_oklab,var(--primary)_22%,transparent)]" style={caja} />
+			<div data-tutorial-anillo="" aria-hidden className="pointer-events-none fixed z-[190] rounded-xl shadow-[0_0_0_2px_var(--primary),0_0_0_6px_color-mix(in_oklab,var(--primary)_22%,transparent)]" style={caja} />
 			{children}
 		</>
 	);
@@ -331,7 +335,7 @@ function Globo({ ancla, lado, titulo, texto, contador, confirmando, descartar, s
 	return (
 		<div
 			ref={ref} role="region" aria-label="Tutorial" data-tutorial-globo="" data-lado={pos.lado}
-			className="pointer-events-auto fixed z-[60] w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-popover p-4 font-prose text-popover-foreground shadow-xl"
+			className="pointer-events-auto fixed z-[200] w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-popover p-4 font-prose text-popover-foreground shadow-xl"
 			style={{ left: pos.left, top: pos.top }}
 		>
 			{!pos.esquina && (
@@ -376,7 +380,7 @@ function TarjetaCentral({ def, texto, contador, confirmando, descartar, seguir, 
 	const principal = useRef<HTMLButtonElement>(null);
 	useEffect(() => { if (!confirmando) principal.current?.focus(); }, [confirmando, def.id]);
 	return (
-		<div className="pointer-events-auto fixed inset-0 z-[60] grid place-items-center bg-black/50 p-4 dark:bg-black/60">
+		<div className="pointer-events-auto fixed inset-0 z-[200] grid place-items-center bg-black/50 p-4 dark:bg-black/60">
 			<div role="dialog" aria-modal="true" aria-labelledby="tutorial-titulo" data-tutorial-tarjeta="" className="w-full max-w-md rounded-2xl border border-border bg-popover p-6 font-prose text-popover-foreground shadow-2xl">
 				{confirmando ? <Salir descartar={descartar} seguir={seguir} /> : (
 					<>
@@ -398,7 +402,7 @@ function TarjetaCentral({ def, texto, contador, confirmando, descartar, seguir, 
 /** El ancla no aparece: no se rompe nada, se ofrece reintentar o saltar el paso. */
 function Recuperar({ contador, confirmando, descartar, seguir, reintentar, saltar }: ComunGlobo & { reintentar(): void; saltar(): void }) {
 	return (
-		<div role="region" aria-label="Tutorial" data-tutorial-recuperar="" className="pointer-events-auto fixed bottom-4 right-4 z-[60] w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-4 font-prose text-popover-foreground shadow-xl">
+		<div role="region" aria-label="Tutorial" data-tutorial-recuperar="" className="pointer-events-auto fixed bottom-4 right-4 z-[200] w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-4 font-prose text-popover-foreground shadow-xl">
 			{confirmando ? <Salir descartar={descartar} seguir={seguir} /> : (
 				<>
 					{contador && <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{contador}</p>}
@@ -417,7 +421,7 @@ function Recuperar({ contador, confirmando, descartar, seguir, reintentar, salta
 /** El usuario se fue a otra parte: el tutorial espera y ofrece volver. */
 function Pildora({ seguir, salir }: { seguir(): void; salir(): void }) {
 	return (
-		<div role="region" aria-label="Tutorial en pausa" data-tutorial-pausa="" className="pointer-events-auto fixed bottom-4 right-4 z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-1 rounded-full border border-border bg-popover py-1.5 pl-4 pr-2 font-prose text-sm text-popover-foreground shadow-lg">
+		<div role="region" aria-label="Tutorial en pausa" data-tutorial-pausa="" className="pointer-events-auto fixed bottom-4 right-4 z-[200] flex max-w-[calc(100vw-2rem)] items-center gap-1 rounded-full border border-border bg-popover py-1.5 pl-4 pr-2 font-prose text-sm text-popover-foreground shadow-lg">
 			<span className="mr-1 text-muted-foreground">Tutorial en pausa</span>
 			<Button type="button" size="xs" onClick={seguir}>Seguir con el tutorial</Button>
 			<Button type="button" size="xs" variant="ghost" onClick={salir} aria-label="Salir del tutorial">Salir</Button>
