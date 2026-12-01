@@ -2,6 +2,7 @@
 
 import { useControllableState } from "@radix-ui/react-use-controllable-state";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
+import { useAppearance } from "@/components/settings/appearance";
 import {
   Collapsible,
   CollapsibleContent,
@@ -228,15 +229,35 @@ export function hasReasoningToShow(text: string | undefined, isStreaming: boolea
 export type ReasoningPartProps = Omit<ReasoningProps, "children"> & { text: string | undefined };
 
 /** One reasoning part of a message: trigger and content, or nothing when it settled empty. */
-export const ReasoningPart = memo(({ text, isStreaming = false, ...props }: ReasoningPartProps) => {
+export const ReasoningPart = memo(({ text, isStreaming = false, className, ...props }: ReasoningPartProps) => {
+  const { appearance } = useAppearance();
+  if (!appearance.showReasoning) {
+    // Hidden reasoning (HarnessAcademico setting): the streaming row is also the
+    // turn's working signal (the placeholder hands over to it), so keep the
+    // spinner while the turn runs, without toggle or content; settled, nothing.
+    return isStreaming ? <ReasoningWorking className={className} /> : null;
+  }
   if (!hasReasoningToShow(text, isStreaming)) return null;
   return (
-    <Reasoning isStreaming={isStreaming} {...props}>
+    <Reasoning isStreaming={isStreaming} className={className} {...props}>
       <ReasoningTrigger />
       <ReasoningContent>{text ?? ""}</ReasoningContent>
     </Reasoning>
   );
 });
+
+/** The streaming row without toggle or content: same look as the trigger. */
+function ReasoningWorking({ className }: { className?: string }) {
+  return (
+    <div
+      data-testid="reasoning-working"
+      className={cn("not-prose mb-4 flex items-center gap-2 text-muted-foreground text-xs font-medium uppercase tracking-wide", className)}
+    >
+      <BrailleSpinner label="Razonando" />
+      <Shimmer duration={1}>Razonando…</Shimmer>
+    </div>
+  );
+}
 
 Reasoning.displayName = "Reasoning";
 ReasoningPart.displayName = "ReasoningPart";
