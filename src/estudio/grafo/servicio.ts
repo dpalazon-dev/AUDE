@@ -19,7 +19,9 @@ export interface AreaLectura extends Omit<Area, 'hijas'> {
   recuento: Record<Peldano, number>;
   unidades: EvidenciaUnidad[];
 }
-export interface LecturaGrafo { nodos: (NodoGrafo & { peldano: Peldano })[]; aristas: AristaGrafo[]; areas: AreaLectura[] }
+/** `unidades` son las unidades relacionadas con el registro y `cuadernoId` el cuaderno donde nació: lo que filtra la vista. */
+export interface NodoLectura extends NodoGrafo { peldano: Peldano; unidades: string[]; cuadernoId: string | null }
+export interface LecturaGrafo { nodos: NodoLectura[]; aristas: AristaGrafo[]; areas: AreaLectura[] }
 export interface DetalleNodo {
   nodo: NodoGrafo;
   peldano: Peldano;
@@ -129,7 +131,9 @@ export function createGrafoService(deps: DepsGrafo): GrafoService {
 
     const contextos = contextosParaAreas(nodos, { nacimientos, fuentes, unidades, documentos, porCita });
     const lectura: LecturaGrafo = {
-      nodos: nodos.map(n => ({ ...n, peldano: evidencia.get(n.id)!.peldano })),
+      nodos: nodos.map(n => ({
+        ...n, peldano: evidencia.get(n.id)!.peldano, unidades: relacionadas.get(n.id) ?? [], cuadernoId: nacimientos.get(n.id)?.contexto.cuadernoId ?? null,
+      })),
       aristas,
       areas: agruparAreas(nodos, aristas, { contextos }).map(leerArea),
     };

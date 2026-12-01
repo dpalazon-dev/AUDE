@@ -167,6 +167,9 @@ describe("EditorCuadernoEstudio", () => {
 });
 
 describe("PropiedadesCuaderno", () => {
+	it("ofrece ver en Conocimiento los registros nacidos en el cuaderno", () => {
+		assert.ok(renderToStaticMarkup(<PropiedadesCuaderno cuaderno={CUADERNO} unidades={UNIDADES} documentos={DOCUMENTOS} ocupado={false} cambiar={nada} navegar={nada} />).includes("Ver en Conocimiento"));
+	});
 	const propiedades = (props: Partial<React.ComponentProps<typeof PropiedadesCuaderno>> = {}) => renderToStaticMarkup(
 		<PropiedadesCuaderno cuaderno={CUADERNO} unidades={UNIDADES} documentos={DOCUMENTOS} ocupado={false} cambiar={nada} navegar={nada} {...props} />,
 	);

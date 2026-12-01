@@ -51,6 +51,7 @@ import type { CicloUnidad, EstadoGrupo, LecturaUnidad, Paso, PracticaUnidad, Tip
 import { ANCLA_VOLCADO, destinoDelPaso } from "./paso";
 import { RUTA_BIBLIOTECA, rutaLector } from "./documentos";
 import { crearCuaderno, rutaCuaderno } from "./cuadernos";
+import { RUTA_CONOCIMIENTO } from "./conocimiento-ruta";
 import { tintaDe } from "./pagina";
 import { EditorMarkdown, editarEnlace } from "./editor-markdown";
 import { TextoConMates } from "./texto-con-mates";
@@ -256,6 +257,9 @@ export function PaginaUnidadEstudio({
 										<PlayIcon className="size-4 fill-current" />Estudiar con el tutor
 									</Button>
 								)}
+								<Button variant="outline" onClick={() => acciones.navegar(`${RUTA_CONOCIMIENTO}?unidad=${encodeURIComponent(u.id)}`)} className="h-9 gap-2.5 rounded-[10px] px-5 text-base font-medium">
+									Ver en Conocimiento
+								</Button>
 								{activa && (
 									<Button
 										variant={principal === "practicar" ? "default" : "outline"} disabled={ocupado} onClick={practicar}

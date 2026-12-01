@@ -7,16 +7,17 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { aCanvas, coincide, detalleDe, textBandsPorDefecto, ConocimientoEstudio } from "../components/estudio/conocimiento.tsx";
+import { aCanvas, coincide, detalleDe, entradaDe, filtrarNodos, textBandsPorDefecto, ConocimientoEstudio, PanelNodo } from "../components/estudio/conocimiento.tsx";
 import { RUTA_CONOCIMIENTO } from "../components/estudio/conocimiento-ruta.ts";
-import type { AreaLectura, LecturaGrafo, NodoGrafo, Peldano } from "../components/estudio/tipos.ts";
+import type { AreaLectura, DetalleNodo, LecturaGrafo, LecturaPlanes, NodoGrafo, Peldano, PruebaGrafo } from "../components/estudio/tipos.ts";
 
 const COLORES = { node: "#111111", edge: "#222222", label: "#333333", hoverText: "#444444", clusterLightness: { ring: 42, label: 30 } };
 const nodo = (id: string, peldano: Peldano = "capturado", extra: Partial<NodoGrafo> = {}): NodoGrafo =>
-	({ id, tipo: "hecho", titulo: `Título ${id}`, texto: `Texto ${id}`, citas: [], anteriores: [], peldano, ...extra });
+	({ id, tipo: "hecho", titulo: `Título ${id}`, texto: `Texto ${id}`, citas: [], anteriores: [], peldano, unidades: [], cuadernoId: null, ...extra });
 const cero = { capturado: 0, producido: 0, consolidado: 0 };
 const area = (id: string, miembros: string[], profundidad: number, hijas: AreaLectura[] = [], unidades: AreaLectura["unidades"] = []): AreaLectura =>
 	({ id, nombre: `Área ${id}`, profundidad, miembros, hijas, recuento: cero, unidades });
+const SIN_RED = { leerDetalle: async () => null, navegar: () => {} };
 const POS = new Map([["a", { x: 0, y: 0 }], ["b", { x: 10, y: 5 }]]);
 
 describe("aCanvas", () => {
@@ -92,13 +93,13 @@ describe("coincide", () => {
 
 describe("ConocimientoEstudio", () => {
 	it("vacío: dice que no hay conocimiento y no pinta lienzo", () => {
-		const html = renderToStaticMarkup(<ConocimientoEstudio lectura={{ nodos: [], aristas: [], areas: [] }} />);
+		const html = renderToStaticMarkup(<ConocimientoEstudio lectura={{ nodos: [], aristas: [], areas: [] }} {...SIN_RED} />);
 		assert.ok(html.includes("Aún no hay conocimiento en tu base"));
 		assert.ok(!html.includes("<canvas"));
 	});
 
 	it("con nodos pinta el lienzo y los filtros", () => {
-		const html = renderToStaticMarkup(<ConocimientoEstudio lectura={{ nodos: [nodo("a")], aristas: [], areas: [] }} />);
+		const html = renderToStaticMarkup(<ConocimientoEstudio lectura={{ nodos: [nodo("a")], aristas: [], areas: [] }} {...SIN_RED} />);
 		assert.ok(html.includes("<canvas"));
 		assert.ok(html.includes("Buscar"));
 		assert.ok(html.includes("Evidencia"));
@@ -107,5 +108,115 @@ describe("ConocimientoEstudio", () => {
 
 	it("la ruta es /conocimiento", () => {
 		assert.equal(RUTA_CONOCIMIENTO, "/conocimiento");
+	});
+});
+
+const prueba = (extra: Partial<PruebaGrafo> = {}): PruebaGrafo => ({
+	fecha: "2026-11-12T10:00:00.000Z", tipo: "intento", attemptId: "A1", unidadId: "U1", nota: 3, notaModelo: 3, pista: 0, exito: true,
+	discrepancia: false, sobreAnterior: false, ...extra,
+});
+const detalle = (peldano: Peldano, pruebas: PruebaGrafo[], extra: Partial<DetalleNodo> = {}): DetalleNodo => ({
+	nodo: { id: "HE-1", tipo: "hecho", titulo: "Un hecho", texto: "Su afirmación.", citas: [], anteriores: [] },
+	peldano, pruebas, nacimiento: null, unidades: [], cita: null, siguiente: null, ...extra,
+});
+const panel = (d: DetalleNodo, navegar: (r: string) => void = () => {}) =>
+	renderToStaticMarkup(<PanelNodo detalle={d} navegar={navegar} cerrar={() => {}} />);
+
+describe("PanelNodo", () => {
+	it("el panel enseña el peldaño y las pruebas con fecha", () => {
+		const html = panel(detalle("producido", [prueba(), prueba({ fecha: "2026-11-20T10:00:00.000Z", nota: 2, notaModelo: 1, pista: 1 })]));
+		assert.ok(html.includes("Producido"));
+		assert.ok(html.includes("repetirlo otro día sin pistas"));
+		assert.ok(html.includes("12/11/2026") && html.includes("20/11/2026"));
+		assert.ok(html.includes("Tu nota 3") && html.includes("modelo 3"));
+		assert.ok(html.includes("Tu nota 2") && html.includes("modelo 1"));
+		assert.ok(html.includes("sin pistas") && html.includes("con pistas"));
+	});
+
+	it("consolidado describe la evidencia con la regla de dos éxitos y nunca dice sabes", () => {
+		const html = panel(detalle("consolidado", [prueba(), prueba({ fecha: "2026-11-20T10:00:00.000Z" })]));
+		assert.ok(html.includes("Consolidado") && html.includes("Dos éxitos sin pistas"));
+		for (const d of [detalle("capturado", []), detalle("producido", [prueba()]), detalle("consolidado", [prueba()])]) {
+			assert.ok(!/sabes|sabe|se sabe/i.test(panel(d)), "la vista no dice sabe");
+			assert.ok(!panel(d).includes("·"), "sin punto medio como separador");
+		}
+	});
+
+	it("sin evidencia dice no demostrado", () => {
+		const html = panel(detalle("capturado", []));
+		assert.ok(html.includes("Sin demostrar todavía"));
+		assert.ok(html.includes("Ninguna prueba todavía"));
+	});
+
+	it("discrepancia visible", () => {
+		const con = panel(detalle("producido", [prueba({ nota: 3, notaModelo: 1, discrepancia: true })]));
+		assert.ok(con.includes("difieren") && con.includes('role="status"'));
+		assert.ok(!panel(detalle("producido", [prueba()])).includes("difieren"));
+	});
+
+	it("prueba sobre la versión anterior rotulada", () => {
+		const html = panel(detalle("capturado", [prueba({ sobreAnterior: true })]));
+		assert.ok(html.includes("Sobre la versión anterior") && html.includes("no cuenta para el peldaño"));
+		assert.ok(!panel(detalle("producido", [prueba()])).includes("Sobre la versión anterior"));
+	});
+
+	it("enlaza a la conversación, el cuaderno, la unidad y la cita, y propone la siguiente prueba", () => {
+		const ir: string[] = [];
+		const html = panel(detalle("producido", [prueba()], {
+			nacimiento: { chatId: "C1", cuadernoId: "N1", unidadId: "U1" }, unidades: [{ id: "U1", titulo: "Vectores" }],
+			cita: { documentoId: "D1", pagina: 7 }, siguiente: "2026-12-03",
+		}), r => ir.push(r));
+		for (const ruta of ["/chat/C1", "/cuadernos/N1", "/unidad/U1", "/biblioteca/D1?pagina=7"]) assert.ok(html.includes(`href="${ruta}`), ruta);
+		assert.ok(html.includes("Vectores") && html.includes("página 7") && html.includes("03/12/2026"));
+	});
+});
+
+describe("filtros de entrada", () => {
+	const nodos = [
+		nodo("a", "capturado", { unidades: ["U1"], cuadernoId: "N1" }),
+		nodo("b", "producido", { unidades: ["U1", "U2"] }),
+		nodo("c", "capturado", { unidades: ["U2"], cuadernoId: "N1" }),
+		nodo("d", "consolidado"),
+	];
+	const planes: LecturaPlanes = {
+		planes: [{
+			id: "P1", revision: 1, objetivo: "Plan", estado: "activo", origen: "manual", hechos: 0, total: 2, cambios: [],
+			elementos: [
+				{ id: "t1", tipo: "tema", titulo: "T1", hecho: false, fecha: null, unidad: { id: "U2", titulo: "U", estado: "activa", ciclo: {} as never } },
+				{ id: "t2", tipo: "tarea", titulo: "T2", hecho: false, fecha: null, unidad: null },
+			],
+		}],
+		sinPlan: [],
+	};
+	const ids = (v: ReadonlySet<string> | null) => (v === null ? null : [...v].sort());
+
+	it("?unidad=U1 filtra a sus registros", () => {
+		const entrada = entradaDe({ unidad: "U1" }, null);
+		assert.deepEqual(ids(filtrarNodos(nodos, { consulta: "", peldano: "todos", entrada })), ["a", "b"]);
+	});
+
+	it("?cuaderno=N1 filtra a los registros nacidos en él", () => {
+		const entrada = entradaDe({ cuaderno: "N1" }, null);
+		assert.deepEqual(ids(filtrarNodos(nodos, { consulta: "", peldano: "todos", entrada })), ["a", "c"]);
+	});
+
+	it("filtro por plan: quedan los nodos de las unidades del plan", () => {
+		const entrada = entradaDe({ plan: "P1" }, planes);
+		assert.deepEqual(ids(filtrarNodos(nodos, { consulta: "", peldano: "todos", entrada })), ["b", "c"]);
+		assert.equal(entradaDe({ plan: "otro" }, planes), null, "un plan desconocido no filtra");
+	});
+
+	it("se combina con la búsqueda y el peldaño; sin nada no filtra", () => {
+		const entrada = entradaDe({ unidad: "U1" }, null);
+		assert.deepEqual(ids(filtrarNodos(nodos, { consulta: "", peldano: "producido", entrada })), ["b"]);
+		assert.deepEqual(ids(filtrarNodos(nodos, { consulta: "Título a", peldano: "todos", entrada })), ["a"]);
+		assert.equal(filtrarNodos(nodos, { consulta: "", peldano: "todos", entrada: null }), null);
+	});
+
+	it("un renderer simulado recibe solo esos nodos", () => {
+		const recibidos: (string[] | null)[] = [];
+		const renderer = { setVisible: (v: ReadonlySet<string> | null) => recibidos.push(ids(v)) };
+		renderer.setVisible(filtrarNodos(nodos, { consulta: "", peldano: "todos", entrada: entradaDe({ unidad: "U1" }, null) }));
+		assert.deepEqual(recibidos, [["a", "b"]]);
 	});
 });

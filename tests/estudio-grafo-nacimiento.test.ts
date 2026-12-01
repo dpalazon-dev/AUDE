@@ -179,3 +179,14 @@ test('el grafo ignora nacimientos de ids que no están en la base', () => {
   assert.ok(!con.nodos.some(n => n.id === 'HE-descartado'), 'el borrador descartado no es un nodo');
   assert.deepEqual(con.areas.map(a => a.miembros), sin.areas.map(a => a.miembros), 'un nacimiento suelto no cambia las áreas');
 });
+
+test('la lectura lleva en cada nodo sus unidades relacionadas y el cuaderno donde nació', () => {
+  const registros = [0, 1].map(i => ({ path: `kb/HE-${i}.md`, header: { id: `HE-${i}`, type: 'hecho', title: `HE-${i}`, description: 'x' }, body: '' }));
+  const unidad = unit({ id: 'U1', title: 'Vectores' });
+  const base = { listUnits: () => [unidad], listDocuments: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
+  const { nodos } = createGrafoService({
+    registros: () => registros, store: { ...base, listNacimientos: () => [nacido('HE-0', { unidadId: 'U1', cuadernoId: 'N1' })] },
+    now: () => '2026-11-11T10:00:00.000Z', timeZone: 'Europe/Madrid',
+  }).lectura();
+  assert.deepEqual(nodos.map(n => [n.id, n.unidades, n.cuadernoId]), [['HE-0', ['U1'], 'N1'], ['HE-1', [], null]]);
+});

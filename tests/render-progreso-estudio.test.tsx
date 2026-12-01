@@ -69,6 +69,10 @@ const pintar = (props: Partial<React.ComponentProps<typeof ProgresoEstudio>> = {
 	renderToStaticMarkup(<ProgresoEstudio progreso={PROGRESO} actividad={actividad({ "2026-11-03": 1, "2026-11-12": 3 })} error={null} abrirUnidad={() => {}} {...props} />);
 
 describe("ProgresoEstudio", () => {
+	it("enlaza cada peldaño a Conocimiento", () => {
+		const html = pintar();
+		for (const p of ["capturado", "producido", "consolidado"]) assert.ok(html.includes(`href="/conocimiento?evidencia=${p}"`), p);
+	});
 	it("muestra etapas, calibración, fallos y el año de actividad en lugar de los últimos 14 días", () => {
 		const html = pintar();
 		for (const t of ["Unidades por etapa", "Calibración", "Tipos de fallo", "Actividad del año"]) assert.match(html, new RegExp(t));

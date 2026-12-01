@@ -174,7 +174,9 @@ export interface LecturaProgreso {
 export type Peldano = "capturado" | "producido" | "consolidado";
 export type TipoNodoGrafo = "hecho" | "sintesis" | "pregunta" | "entidad";
 export type CampoAristaGrafo = "basada_en" | "afecta_a" | "dependencias";
-export interface NodoGrafo { id: string; tipo: TipoNodoGrafo; titulo: string; texto: string; citas: string[]; anteriores: string[]; peldano: Peldano }
+export interface NodoGrafo { id: string; tipo: TipoNodoGrafo; titulo: string; texto: string; citas: string[]; anteriores: string[]; peldano: Peldano;
+	/** Las unidades relacionadas con el registro y el cuaderno donde nació: lo que filtra la vista. */
+	unidades: string[]; cuadernoId: string | null }
 export interface AristaGrafo { desde: string; hacia: string; campo: CampoAristaGrafo }
 /** La etapa de una unidad según su práctica (`src/estudio/practice/stage.ts`); la vista redacta el texto. */
 /** Espejo de `UnitStage`: el cliente no importa `practice/stage.ts` porque arrastra el regulador, que es código de servidor. */
@@ -199,7 +201,7 @@ export interface PruebaGrafo {
 export interface ContextoNacimiento { chatId?: string; cuadernoId?: string; documentoId?: string; unidadId?: string }
 /** La operación `kb-nodo`. */
 export interface DetalleNodo {
-	nodo: Omit<NodoGrafo, "peldano">; peldano: Peldano; pruebas: PruebaGrafo[]; nacimiento: ContextoNacimiento | null;
+	nodo: Omit<NodoGrafo, "peldano" | "unidades" | "cuadernoId">; peldano: Peldano; pruebas: PruebaGrafo[]; nacimiento: ContextoNacimiento | null;
 	unidades: { id: string; titulo: string }[];
 	cita: { documentoId: string; pagina: number } | null;
 	siguiente: string | null;
