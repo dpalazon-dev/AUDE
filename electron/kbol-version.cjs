@@ -1,8 +1,8 @@
 "use strict";
-/** Qué KBOL usa la app (fork HarnessAcademico, estabilización 1, 27-nov-2026).
+/** Qué KBOL usa la app (KBOL público, dpalazon-dev/KBOL, 0.13 o posterior).
  *
- * Estudio ejecuta `kbol validar` y Document Intelligence desde un
- * checkout de KBOL (`ESTUDIO_KBOL_DIR`, por defecto `~\KBOL`). La carcasa deja
+ * Estudio ejecuta `kbol validate` y Document Intelligence (`python -m di add`)
+ * desde un checkout de KBOL (`ESTUDIO_KBOL_DIR`, por defecto `~\KBOL`). La carcasa deja
  * en su registro la carpeta, el commit y las versiones de `kbol` y de
  * `tools/di`, para saber con qué revisión se escribió la base. Solo lee
  * archivos: nada de procesos al arrancar. Nunca lanza: lo que no puede leer
@@ -75,10 +75,17 @@ function describirKbol(dir) {
 	};
 }
 
-/** La línea del registro: `kbol: C:\…\KBOL commit cfbb3cd7f59b kbol 0.11.0 di 0.3.0`. */
+/** Desde KBOL 0.13 los comandos, los registros y la estructura están en inglés: una versión anterior (el KBOL en español) no sirve. */
+function esAnterior013(version) {
+	const m = /^(\d+)\.(\d+)/.exec(version ?? "");
+	return m !== null && Number(m[1]) === 0 && Number(m[2]) < 13;
+}
+
+/** La línea del registro: `kbol: C:\…\KBOL commit cfbb3cd7f59b kbol 0.13.0 di 0.3.0`; con un KBOL anterior a 0.13, lo avisa. */
 function lineaKbol(d) {
 	if (!d.existe) return `kbol: ${d.dir} no existe (incorporar PDF y validar la base avisarán)`;
-	return `kbol: ${d.dir} commit ${d.commit?.slice(0, 12) ?? "desconocido"} kbol ${d.kbol ?? "?"} di ${d.di ?? "?"}`;
+	const linea = `kbol: ${d.dir} commit ${d.commit?.slice(0, 12) ?? "desconocido"} kbol ${d.kbol ?? "?"} di ${d.di ?? "?"}`;
+	return esAnterior013(d.kbol) ? `${linea} (la app necesita KBOL 0.13 o posterior: el KBOL público, en inglés)` : linea;
 }
 
 module.exports = { describirKbol, lineaKbol };

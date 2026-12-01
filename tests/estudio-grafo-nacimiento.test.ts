@@ -44,10 +44,10 @@ const nacido = (id: string, contexto: Nacimiento['contexto']): Nacimiento => ({ 
 test('capturar con contexto guarda el nacimiento de cada registro de conocimiento del borrador, no el de las fuentes', async t => {
   const f = await setup(t);
   const draft = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'GDN', clase_entidad: 'metodo' }] }, 'david', { unidadId: 'U1', chatId: 'c1' });
-  const hecho = draft.records.find(x => x.record.type === 'hecho')!.record.id;
+  const hecho = draft.records.find(x => x.record.type === 'fact')!.record.id;
   assert.equal(f.store.getNacimiento(hecho)?.contexto.unidadId, 'U1');
   assert.equal(f.store.getNacimiento(hecho)?.contexto.chatId, 'c1');
-  const nodos = draft.records.filter(x => x.record.type === 'hecho' || x.record.type === 'entidad').map(x => x.record.id).sort();
+  const nodos = draft.records.filter(x => x.record.type === 'fact' || x.record.type === 'entity').map(x => x.record.id).sort();
   assert.equal(nodos.length, 2, 'el borrador crea un hecho y una entidad nueva');
   assert.deepEqual(f.store.listNacimientos().map(n => n.id).sort(), nodos, 'las fuentes que crea el borrador no nacen en ningún contexto');
 });
@@ -63,7 +63,7 @@ test('una pregunta y una síntesis nacen con el contexto que se les pasa', async
   const f = await setup(t);
   const hecho = await f.kb.captureFact(FACT, 'david');
   await f.kb.confirm({ draftIds: [hecho.id] });
-  const id = hecho.records.find(x => x.record.type === 'hecho')!.record.id;
+  const id = hecho.records.find(x => x.record.type === 'fact')!.record.id;
   const pregunta = await f.kb.addQuestion({ titulo: '¿Y si?', texto: 'No se sabe.', subtipo: 'incognita', condicionCierre: 'Se mide.', basadaEn: [id] }, 'david', { cuadernoId: 'N1' });
   const sintesis = await f.kb.addSynthesis({ titulo: 'Resumen', texto: 'Texto.', dependencias: [id] }, 'tutor', { unidadId: 'U2' });
   assert.equal(f.store.getNacimiento(pregunta.records[0]!.record.id)?.contexto.cuadernoId, 'N1');
@@ -166,7 +166,7 @@ test('contextosParaAreas omite la clave presente en más de la mitad de los nodo
 });
 
 test('el grafo ignora nacimientos de ids que no están en la base', () => {
-  const registros = Array.from({ length: 3 }, (_, i) => ({ path: `kb/HE-${i}.md`, header: { id: `HE-${i}`, type: 'hecho', title: `HE-${i}`, description: 'x' }, body: '' }));
+  const registros = Array.from({ length: 3 }, (_, i) => ({ path: `kb/HE-${i}.md`, header: { id: `HE-${i}`, type: 'fact', title: `HE-${i}`, description: 'x' }, body: '' }));
   const base = { listUnits: () => [], listDocuments: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
   const reloj = { now: () => '2026-11-11T10:00:00.000Z', timeZone: 'Europe/Madrid' };
   const sin = createGrafoService({ registros: () => registros, store: { ...base, listNacimientos: () => [] }, ...reloj }).lectura();
@@ -181,7 +181,7 @@ test('el grafo ignora nacimientos de ids que no están en la base', () => {
 });
 
 test('la lectura lleva en cada nodo sus unidades relacionadas y el cuaderno donde nació', () => {
-  const registros = [0, 1].map(i => ({ path: `kb/HE-${i}.md`, header: { id: `HE-${i}`, type: 'hecho', title: `HE-${i}`, description: 'x' }, body: '' }));
+  const registros = [0, 1].map(i => ({ path: `kb/HE-${i}.md`, header: { id: `HE-${i}`, type: 'fact', title: `HE-${i}`, description: 'x' }, body: '' }));
   const unidad = unit({ id: 'U1', title: 'Vectores' });
   const base = { listUnits: () => [unidad], listDocuments: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
   const { nodos } = createGrafoService({

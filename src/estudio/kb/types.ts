@@ -1,116 +1,127 @@
-/** KBOL records as kbol/schema.py accepts them in proposal mode: exactly these fields, nothing else. */
+/** KBOL records as kbol/schema.py (KBOL 0.13, public) accepts them in proposal mode: exactly these fields, nothing else. */
 export interface KbSource {
   id: string;
   resource: string;
-  representacion_id?: string;
+  representation_id?: string;
   hash?: string;
-  ancla?: string;
-  contexto?: string;
+  anchor?: string;
+  context?: string;
 }
 
 interface Common {
   id: string;
-  clase: 'registro';
+  class: 'record';
   title: string;
   description: string;
-  ambito: string;
-  autor: string;
-  eventos: [];
+  scope: string;
+  author: string;
+  events: [];
   sources: KbSource[];
 }
 
-export interface Evaluation { metodo: string; resultado: 'conforme' | 'parcial' | 'no_conforme'; limites: string }
+/** One criterion of a derived source's `quality`: what was measured, how it came out and what it does not cover. */
+export interface Evaluation { method: string; result: 'conforming' | 'partial' | 'non_conforming'; limits: string }
 
-export interface KbFuenteOriginal extends Common {
-  type: 'fuente';
-  estado: 'registrada';
-  subtipo: 'original';
-  origen: string;
-  ubicacion: string;
-  formato: string;
+export interface KbSourceOriginal extends Common {
+  type: 'source';
+  state: 'registered';
+  subtype: 'original';
+  origin: string;
+  location: string;
+  format: string;
   sha256: string;
-  acceso: string;
+  access: string;
 }
 
-export interface KbFuenteDerivada extends Common {
-  type: 'fuente';
-  estado: 'registrada';
-  subtipo: 'derivada';
-  ubicacion: string;
-  formato: string;
+export interface KbSourceDerived extends Common {
+  type: 'source';
+  state: 'registered';
+  subtype: 'derived';
+  location: string;
+  format: string;
   sha256: string;
-  acceso: string;
-  derivada_de: string[];
-  procesador: string;
-  version_procesador: string;
-  configuracion_ref: string;
-  procesado_en: string;
-  procesamiento: 'procesado';
-  calidad: Record<string, Evaluation | 'no_evaluado'>;
+  access: string;
+  derived_from: string[];
+  processor: string;
+  processor_version: string;
+  configuration_ref: string;
+  processed_at: string;
+  processing: 'processed';
+  quality: Record<string, Evaluation | 'not_evaluated'>;
 }
 
-export interface KbHecho extends Common {
-  type: 'hecho';
-  estado: 'propuesta';
-  afirmacion: string;
-  clase_evidencia: 'declarado' | 'observado' | 'calculado' | 'modelado' | 'predicho' | 'supuesto';
-  precision: 'instante' | 'dia' | 'mes' | 'anio';
-  fecha: string;
-  basada_en: string[];
-  afecta_a?: string[];
+export interface KbFact extends Common {
+  type: 'fact';
+  state: 'proposed';
+  claim: string;
+  evidence_class: 'declared' | 'observed' | 'computed' | 'modeled' | 'predicted' | 'assumed';
+  precision: 'instant' | 'day' | 'month' | 'year';
+  date: string;
+  based_on: string[];
+  affects?: string[];
 }
 
-export interface KbEntidad extends Common {
-  type: 'entidad';
-  estado: 'propuesta';
-  nombre: string;
-  alias: string[];
-  clase_entidad: string;
+export interface KbEntity extends Common {
+  type: 'entity';
+  state: 'proposed';
+  name: string;
+  aliases: string[];
+  entity_class: string;
 }
 
-export interface KbPregunta extends Common {
-  type: 'pregunta';
-  estado: 'abierta';
-  subtipo: 'incognita' | 'discrepancia';
-  responsable: string;
-  condicion_cierre: string;
-  basada_en?: string[];
-  afecta_a?: string[];
+export interface KbQuestion extends Common {
+  type: 'question';
+  state: 'open';
+  subtype: 'unknown' | 'discrepancy';
+  owner: string;
+  closing_condition: string;
+  based_on?: string[];
+  affects?: string[];
 }
 
-export interface KbSintesis extends Common {
-  type: 'sintesis';
-  estado: 'borrador';
-  dependencias: string[];
-  evaluaciones: Evaluation[];
+export interface KbSynthesis extends Common {
+  type: 'synthesis';
+  state: 'draft';
+  dependencies: string[];
+  /** The app never writes evaluations: the field is required by KBOL and stays empty. */
+  evaluations: [];
 }
 
-export interface KbPersona extends Common {
-  type: 'persona';
-  estado: 'propuesta';
-  naturaleza: 'humana';
-  identidad_ref: string;
-  ocupa: { rol: string; desde: string }[];
+export interface KbPerson extends Common {
+  type: 'person';
+  state: 'proposed';
+  nature: 'human';
+  identity_ref: string;
+  holds: { role: string; from: string }[];
 }
 
-export interface KbRol extends Common {
-  type: 'rol';
-  estado: 'propuesta';
-  ambitos: string[];
-  capacidades: string[];
-  regla_aprobacion: 'uno';
+export interface KbRole extends Common {
+  type: 'role';
+  state: 'proposed';
+  scopes: string[];
+  capabilities: string[];
+  approval_rule: 'one';
 }
 
-export type KbFuente = KbFuenteOriginal | KbFuenteDerivada;
-export type KbRecord = KbFuente | KbHecho | KbEntidad | KbPregunta | KbSintesis | KbPersona | KbRol;
+export type KbSourceRecord = KbSourceOriginal | KbSourceDerived;
+export type KbRecord = KbSourceRecord | KbFact | KbEntity | KbQuestion | KbSynthesis | KbPerson | KbRole;
 
 export const ENTITY_CLASSES = ['tarea', 'metodo', 'dataset', 'metrica', 'concepto', 'familia_modelo'] as const;
 export type EntityClass = typeof ENTITY_CLASSES[number];
 
 export const PREFIX: Record<KbRecord['type'], string> = {
-  fuente: 'F', hecho: 'HE', entidad: 'ENT', pregunta: 'Q', sintesis: 'SIN', persona: 'PER', rol: 'ROL',
+  source: 'SRC', fact: 'FACT', entity: 'ENT', question: 'Q', synthesis: 'SYN', person: 'PER', role: 'ROLE',
 };
 
+/** Folders under `kb/` are free in KBOL; the app keeps its own names. */
 export const FOLDER: Record<KbRecord['type'], string> = {
-  fuente: 'fuentes', hecho: 'hechos', entidad: 'entidades', pregunta: 'preguntas', sintesis: 'sintesis', persona: 'personas', rol: 'personas',
+  source: 'fuentes', fact: 'hechos', entity: 'entidades', question: 'preguntas', synthesis: 'sintesis', person: 'personas', role: 'personas',
 };
+
+/** The app's own name for each record type (search kinds, graph nodes, the tutor's tools): what crosses into the interface. */
+export const TIPO_APP: Record<KbRecord['type'], string> = {
+  source: 'fuente', fact: 'hecho', entity: 'entidad', question: 'pregunta', synthesis: 'sintesis', person: 'persona', role: 'rol',
+};
+
+/** The app's name for a record's `type` as read from a header; an unknown type is shown as KBOL wrote it. */
+export const tipoApp = (type: unknown): string => (typeof type === 'string' && Object.hasOwn(TIPO_APP, type) ? TIPO_APP[type as KbRecord['type']] : String(type));

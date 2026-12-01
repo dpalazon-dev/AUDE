@@ -8,44 +8,44 @@ function rec(id: string, type: string, extra: Record<string, unknown> = {}): Sto
 }
 
 test('solo entran hecho, sintesis, pregunta y entidad', () => {
-  const { nodos } = modeloGrafo([rec('F-1', 'fuente'), rec('PER-1', 'persona'), rec('ROL-1', 'rol'), rec('HE-1', 'hecho'), rec('ENT-1', 'entidad')]);
-  assert.deepEqual(nodos.map(n => n.id), ['ENT-1', 'HE-1']);
+  const { nodos } = modeloGrafo([rec('SRC-1', 'source'), rec('PER-1', 'person'), rec('ROLE-1', 'role'), rec('FACT-1', 'fact'), rec('ENT-1', 'entity')]);
+  assert.deepEqual(nodos.map(n => n.id), ['ENT-1', 'FACT-1']);
 });
 
 test('las fuentes no son nodos pero quedan como citas', () => {
   const { nodos, aristas } = modeloGrafo([
-    rec('F-1', 'fuente'),
-    rec('HE-1', 'hecho', { afirmacion: 'Algo', basada_en: ['F-1#p3'], sources: [{ id: 's', resource: 'F-2#x' }, { id: 't', resource: 'otra' }] }),
+    rec('SRC-1', 'source'),
+    rec('FACT-1', 'fact', { claim: 'Algo', based_on: ['SRC-1#p3'], sources: [{ id: 's', resource: 'SRC-2#x' }, { id: 't', resource: 'otra' }] }),
   ]);
-  assert.deepEqual(nodos[0]!.citas, ['F-1', 'F-2']);
+  assert.deepEqual(nodos[0]!.citas, ['SRC-1', 'SRC-2']);
   assert.equal(nodos[0]!.texto, 'Algo');
   assert.deepEqual(aristas, []);
 });
 
-test('el texto cae a la description si no hay afirmacion', () => {
-  const { nodos } = modeloGrafo([rec('ENT-1', 'entidad')]);
+test('el texto cae a la description si no hay claim', () => {
+  const { nodos } = modeloGrafo([rec('ENT-1', 'entity')]);
   assert.equal(nodos[0]!.texto, 'Desc ENT-1');
   assert.equal(nodos[0]!.titulo, 'Titulo ENT-1');
 });
 
 test('aristas solo entre nodos visibles y sin enlaces rotos', () => {
-  const { aristas } = modeloGrafo([rec('ENT-1', 'entidad'), rec('HE-1', 'hecho', { afecta_a: ['ENT-1', 'ENT-NO'] })]);
-  assert.deepEqual(aristas, [{ desde: 'HE-1', hacia: 'ENT-1', campo: 'afecta_a' }]);
+  const { aristas } = modeloGrafo([rec('ENT-1', 'entity'), rec('FACT-1', 'fact', { affects: ['ENT-1', 'ENT-NO'] })]);
+  assert.deepEqual(aristas, [{ desde: 'FACT-1', hacia: 'ENT-1', campo: 'afecta_a' }]);
 });
 
 test('un hecho obsoleto se sustituye por su ultimo sucesor', () => {
   const { nodos, aristas } = modeloGrafo([
-    rec('ENT-1', 'entidad'),
-    rec('HE-1', 'hecho', { afecta_a: ['ENT-1'] }),
-    rec('HE-2', 'hecho', { deja_obsoleta: ['HE-1'] }),
-    rec('HE-3', 'hecho', { deja_obsoleta: ['HE-2#a'] }),
+    rec('ENT-1', 'entity'),
+    rec('FACT-1', 'fact', { affects: ['ENT-1'] }),
+    rec('FACT-2', 'fact', { supersedes: ['FACT-1'] }),
+    rec('FACT-3', 'fact', { supersedes: ['FACT-2#a'] }),
   ]);
-  assert.deepEqual(nodos.map(n => n.id), ['ENT-1', 'HE-3']);
-  assert.deepEqual(nodos[1]!.anteriores, ['HE-1', 'HE-2']);
-  assert.deepEqual(aristas, [{ desde: 'HE-3', hacia: 'ENT-1', campo: 'afecta_a' }]);
+  assert.deepEqual(nodos.map(n => n.id), ['ENT-1', 'FACT-3']);
+  assert.deepEqual(nodos[1]!.anteriores, ['FACT-1', 'FACT-2']);
+  assert.deepEqual(aristas, [{ desde: 'FACT-3', hacia: 'ENT-1', campo: 'afecta_a' }]);
 });
 
-test('un ciclo de deja_obsoleta no cuelga', () => {
-  const { nodos } = modeloGrafo([rec('HE-1', 'hecho', { deja_obsoleta: ['HE-2'] }), rec('HE-2', 'hecho', { deja_obsoleta: ['HE-1'] })]);
-  assert.deepEqual(nodos.map(n => n.id), ['HE-1', 'HE-2']);
+test('un ciclo de supersedes no cuelga', () => {
+  const { nodos } = modeloGrafo([rec('FACT-1', 'fact', { supersedes: ['FACT-2'] }), rec('FACT-2', 'fact', { supersedes: ['FACT-1'] })]);
+  assert.deepEqual(nodos.map(n => n.id), ['FACT-1', 'FACT-2']);
 });

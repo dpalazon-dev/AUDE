@@ -48,8 +48,8 @@ function fixture(t: TestContext) {
   cuaderno(store, 'nb-suelto', 'a');
   cuaderno(store, 'nb-otro', 'b');
   const records = [
-    registro({ id: 'HE-1', type: 'hecho', title: 'Atención en GNN', afirmacion: 'La red usa attention sobre sensores', sources: [{ id: 's1', resource: 'F-1', hash: ORIGINAL_SHA, ancla: 'pdf-v1:p=2' }] }),
-    registro({ id: 'ENT-1', type: 'entidad', title: 'Attention', nombre: 'attention', alias: [], sources: [] }),
+    registro({ id: 'HE-1', type: 'fact', title: 'Atención en GNN', claim: 'La red usa attention sobre sensores', sources: [{ id: 's1', resource: 'SRC-1', hash: ORIGINAL_SHA, anchor: 'pdf-v1:p=2' }] }),
+    registro({ id: 'ENT-1', type: 'entity', title: 'Attention', name: 'attention', aliases: [], sources: [] }),
   ];
   const search = createKbSearch({
     records: () => records, documents: () => store.listDocuments(), almacen,

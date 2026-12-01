@@ -1,52 +1,52 @@
-/** `estructura-v1`, generic profile, as produced by KBOL's tools/di (generica.py). Only what the app reads is typed. */
+/** `structure-v1`, generic profile, as produced by KBOL's tools/di (generic.py). Only what the app reads is typed. */
 export type Region = { p: number; r: [string, string, string, string] };
-export type PartType = 'resumen' | 'introduccion' | 'trabajos_relacionados' | 'metodo' | 'experimentos' | 'resultados'
-  | 'conclusiones' | 'referencias' | 'anexo' | 'agradecimientos' | null;
+export type PartType = 'abstract' | 'introduction' | 'related_work' | 'method' | 'experiments' | 'results'
+  | 'conclusions' | 'references' | 'appendix' | 'acknowledgments' | null;
 
 export interface EstructuraUnit {
-  clave: string;
-  paginas: number[];
-  regiones?: Region[];
-  texto: string;
-  titulo?: string | null;
-  numero?: string | null;
-  ruta?: string[];
-  tipo?: PartType;
-  leyenda?: string | null;
-  referencias?: string[];
+  key: string;
+  pages: number[];
+  regions?: Region[];
+  text: string;
+  title?: string | null;
+  number?: string | null;
+  path?: string[];
+  part_type?: PartType;
+  caption?: string | null;
+  references?: string[];
 }
 
 export interface EstructuraV1 {
-  perfil: 'estructura-v1';
+  profile: 'structure-v1';
   original_sha256: string;
-  paginas: { p: number; ancho?: number; alto?: number }[];
-  unidades: EstructuraUnit[];
-  referencias?: { clave: string; texto: string; paginas?: number[]; seccion?: string }[];
-  avisos?: string[];
+  pages: { p: number; width?: number; height?: number }[];
+  units: EstructuraUnit[];
+  references?: { key: string; text: string; pages?: number[]; section?: string }[];
+  warnings?: string[];
 }
 
 export type UnitKind = 'seccion' | 'tabla' | 'figura';
 
-/** The kind lives in the key's suffix: `seccion=N;pagina=P`, `seccion=N;tabla=M`, `seccion=N;figura=M`. */
-export function unitKind(clave: string): UnitKind {
-  if (/;tabla=\d+$/.test(clave)) return 'tabla';
-  if (/;figura=\d+$/.test(clave)) return 'figura';
+/** The kind lives in the key's suffix: `section=N;page=P`, `section=N;table=M`, `section=N;figure=M`. */
+export function unitKind(key: string): UnitKind {
+  if (/;table=\d+$/.test(key)) return 'tabla';
+  if (/;figure=\d+$/.test(key)) return 'figura';
   return 'seccion';
 }
 
-/** Text of a page as `kbol citas` reads it: every unit on that page, tables and figures included. Null if the page does not exist. */
+/** Text of a page as `kbol citations` reads it: every unit on that page, tables and figures included. Null if the page does not exist. */
 export function pageText(estructura: EstructuraV1, page: number): string | null {
-  if (!estructura.paginas.some(p => p.p === page)) return null;
-  return estructura.unidades.filter(u => u.paginas.includes(page)).map(u => u.texto).join('\n');
+  if (!estructura.pages.some(p => p.p === page)) return null;
+  return estructura.units.filter(u => u.pages.includes(page)).map(u => u.text).join('\n');
 }
 
 export function parseEstructura(value: unknown): EstructuraV1 {
   const e = value as Partial<EstructuraV1> | null;
-  if (!e || typeof e !== 'object' || e.perfil !== 'estructura-v1') throw new Error('La representación no es estructura-v1');
-  if (typeof e.original_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(e.original_sha256)) throw new Error('estructura-v1 sin huella del original');
-  if (!Array.isArray(e.paginas) || !Array.isArray(e.unidades)) throw new Error('estructura-v1 sin páginas o unidades');
-  for (const u of e.unidades) {
-    if (!u || typeof u.clave !== 'string' || typeof u.texto !== 'string' || !Array.isArray(u.paginas)) throw new Error('estructura-v1 con una unidad mal formada');
+  if (!e || typeof e !== 'object' || e.profile !== 'structure-v1') throw new Error('La representación no es structure-v1');
+  if (typeof e.original_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(e.original_sha256)) throw new Error('structure-v1 sin huella del original');
+  if (!Array.isArray(e.pages) || !Array.isArray(e.units)) throw new Error('structure-v1 sin páginas o unidades');
+  for (const u of e.units) {
+    if (!u || typeof u.key !== 'string' || typeof u.text !== 'string' || !Array.isArray(u.pages)) throw new Error('structure-v1 con una unidad mal formada');
   }
   return e as EstructuraV1;
 }

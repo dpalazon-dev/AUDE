@@ -27,7 +27,7 @@ function escribir(archivo: string, texto: string) {
 /** Un checkout con pyproject de kbol y de tools/di. */
 function checkout(nombre: string): string {
 	const dir = path.join(raiz, nombre);
-	escribir(path.join(dir, "pyproject.toml"), '[build-system]\nrequires = ["x"]\nversion = "no"\n\n[project]\nname = "kbol"\nversion = "0.11.0"\n\n[tool.x]\nversion = "9"\n');
+	escribir(path.join(dir, "pyproject.toml"), '[build-system]\nrequires = ["x"]\nversion = "no"\n\n[project]\nname = "kbol"\nversion = "0.13.0"\n\n[tool.x]\nversion = "9"\n');
 	escribir(path.join(dir, "tools", "di", "pyproject.toml"), '[project]\nname = "di"\nversion = "0.3.0"\n');
 	return dir;
 }
@@ -40,8 +40,14 @@ describe("describirKbol", () => {
 		const dir = checkout("suelta");
 		escribir(path.join(dir, ".git", "HEAD"), "ref: refs/heads/main\n");
 		escribir(path.join(dir, ".git", "refs", "heads", "main"), `${A}\n`);
-		assert.deepEqual(describirKbol(dir), { dir, existe: true, commit: A, kbol: "0.11.0", di: "0.3.0" });
-		assert.equal(lineaKbol(describirKbol(dir)), `kbol: ${dir} commit cfbb3cd7f59b kbol 0.11.0 di 0.3.0`);
+		assert.deepEqual(describirKbol(dir), { dir, existe: true, commit: A, kbol: "0.13.0", di: "0.3.0" });
+		assert.equal(lineaKbol(describirKbol(dir)), `kbol: ${dir} commit cfbb3cd7f59b kbol 0.13.0 di 0.3.0`);
+	});
+
+	it("un KBOL anterior a 0.13 (el de los comandos en español) se avisa en la línea", () => {
+		const dir = checkout("antiguo");
+		writeFileSync(path.join(dir, "pyproject.toml"), '[project]\nname = "kbol"\nversion = "0.12.0"\n');
+		assert.match(lineaKbol(describirKbol(dir)), /kbol 0\.12\.0 .*necesita KBOL 0\.13 o posterior/);
 	});
 
 	it("referencia empaquetada y HEAD separado", () => {

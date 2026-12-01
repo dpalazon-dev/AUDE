@@ -17,9 +17,12 @@ export function fakeKbol(t: TestContext): { calls: string[][] } {
   const script = path.join(dir, 'kbol.mjs');
   fs.writeFileSync(script, `
     import fs from 'node:fs';
-    const file = process.argv.at(-1);
+    // The public CLI: kbol validate --mode proposal FILE. Anything else is not a command of KBOL 0.13.
+    const args = process.argv.slice(2);
+    const file = args.at(-1);
+    if (args.slice(0, 5).join(' ') !== 'run --no-sync kbol validate --mode' || args[5] !== 'proposal') { process.stderr.write('unknown command: ' + args.join(' ')); process.exit(2); }
     const bad = fs.readFileSync(file, 'utf8').includes('INVALIDO');
-    process.stdout.write(JSON.stringify({ operacion: 'validar', resultado: { estado: bad ? 'fallido' : 'completado', errores: bad ? ['campo desconocido: INVALIDO'] : [] } }));
+    process.stdout.write(JSON.stringify({ operation: 'validate', result: { state: bad ? 'failed' : 'completed', errors: bad ? [{ code: 'INVALID_SCHEMA', path: '/', message: 'field not declared: INVALIDO', severity: 'error' }] : [] } }));
   `);
   const calls: string[][] = [];
   const fake = (command: string, args: string[], options: childProcess.SpawnOptions) => {

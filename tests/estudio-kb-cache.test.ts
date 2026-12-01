@@ -11,7 +11,7 @@ function repoFalso(records: StoredRecord[]) {
 }
 
 test('la caché lee una vez y vuelve a leer tras invalidar', () => {
-  const repo = repoFalso([rec('ENT-1'), rec('HE-1', { afecta_a: ['ENT-1#c1'] })]);
+  const repo = repoFalso([rec('ENT-1'), rec('HE-1', { affects: ['ENT-1#c1'] })]);
   const cache = createKbCache(repo);
   cache.list(); cache.list();
   assert.equal(cache.get('ENT-1')?.header.id, 'ENT-1');
@@ -26,9 +26,9 @@ test('la caché lee una vez y vuelve a leer tras invalidar', () => {
 test('inbound devuelve quién apunta a un registro, por cualquier enlace y sin anclas', () => {
   const cache = createKbCache(repoFalso([
     rec('ENT-1'), rec('F-1'),
-    rec('HE-1', { afecta_a: ['ENT-1#c1'], basada_en: ['F-1'] }),
-    rec('SIN-1', { dependencias: ['HE-1', 'ENT-1'] }),
-    rec('F-2', { derivada_de: ['F-1'] }),
+    rec('HE-1', { affects: ['ENT-1#c1'], based_on: ['F-1'] }),
+    rec('SIN-1', { dependencies: ['HE-1', 'ENT-1'] }),
+    rec('F-2', { derived_from: ['F-1'] }),
   ]));
   assert.deepEqual(cache.inbound('ENT-1'), ['HE-1', 'SIN-1']);
   assert.deepEqual(cache.inbound('F-1'), ['HE-1', 'F-2']);

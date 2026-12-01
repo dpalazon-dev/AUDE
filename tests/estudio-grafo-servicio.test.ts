@@ -15,7 +15,7 @@ import type { StudyUnit } from '../src/estudio/study/types.ts';
 import { attempt, frozen, MODEL, task } from './estudio-practice-fixtures.ts';
 import { unit } from './estudio-study-fixtures.ts';
 import { renderRecord } from '../src/estudio/kb/records.ts';
-import type { KbEntidad } from '../src/estudio/kb/types.ts';
+import type { KbEntity } from '../src/estudio/kb/types.ts';
 import { createGrafoService } from '../src/estudio/grafo/servicio.ts';
 import type { StoredRecord } from '../src/estudio/kb/repo.ts';
 import { fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
@@ -28,13 +28,13 @@ const NOW = at(40);
 const store = { listUnits: () => [], listDocuments: () => [], listNacimientos: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
 const reloj = { now: () => NOW, timeZone: TZ };
 
-const entidad = (id: string, nombre: string): KbEntidad => ({
-  id, type: 'entidad', clase: 'registro', title: nombre, description: `${nombre}.`, ambito: 'estudio', autor: 'human:david',
-  eventos: [], sources: [], estado: 'propuesta', nombre, alias: [], clase_entidad: 'dataset',
+const entidad = (id: string, nombre: string): KbEntity => ({
+  id, type: 'entity', class: 'record', title: nombre, description: `${nombre}.`, scope: 'estudio', author: 'human:david',
+  events: [], sources: [], state: 'proposed', name: nombre, aliases: [], entity_class: 'dataset',
 });
 const hecho = (id: string, texto: string) => ({
-  id, type: 'hecho', clase: 'registro', title: texto, description: texto, ambito: 'estudio', autor: 'human:david',
-  eventos: [], sources: [], estado: 'propuesta', afirmacion: texto,
+  id, type: 'fact', class: 'record', title: texto, description: texto, scope: 'estudio', author: 'human:david',
+  events: [], sources: [], state: 'proposed', claim: texto,
 });
 const rec = (id: string, type: string): StoredRecord => ({ path: `kb/${id}.md`, header: { id, type, title: id, description: id }, body: '' });
 
@@ -59,7 +59,7 @@ test('una base vacía da una lectura vacía', () => {
 });
 
 test('el recuento de un área incluye a los miembros de sus hijas', () => {
-  const registros = Array.from({ length: 12 }, (_, i) => rec(`HE-${i + 1}`, 'hecho'));
+  const registros = Array.from({ length: 12 }, (_, i) => rec(`HE-${i + 1}`, 'fact'));
   const { areas } = createGrafoService({ registros: () => registros, store, ...reloj }).lectura();
   const total = (a: (typeof areas)[number]): number => a.recuento.capturado;
   assert.equal(areas.reduce((s, a) => s + total(a), 0), 12);
@@ -72,7 +72,7 @@ test('el recuento de un área incluye a los miembros de sus hijas', () => {
 
 test('la lectura se cachea y se recalcula tras invalidar', () => {
   let llamadas = 0;
-  const servicio = createGrafoService({ registros: () => { llamadas++; return [rec('ENT-1', 'entidad')]; }, store, ...reloj });
+  const servicio = createGrafoService({ registros: () => { llamadas++; return [rec('ENT-1', 'entity')]; }, store, ...reloj });
   const a = servicio.lectura();
   const b = servicio.lectura();
   assert.equal(llamadas, 1);
@@ -93,7 +93,7 @@ function intento(day: number, o: { taskId?: string; unitId?: string; nota?: 0 | 
   });
 }
 const nacido = (id: string, unidadId: string): Nacimiento => ({ id, revision: 1, creadoEn: at(0), contexto: { unidadId } });
-const registro = (id: string, extra: Record<string, unknown> = {}): StoredRecord => ({ path: `kb/${id}.md`, header: { id, type: 'hecho', title: id, description: id, ...extra }, body: '' });
+const registro = (id: string, extra: Record<string, unknown> = {}): StoredRecord => ({ path: `kb/${id}.md`, header: { id, type: 'fact', title: id, description: id, ...extra }, body: '' });
 function almacen(o: { units?: StudyUnit[]; tasks?: PracticeTask[]; attempts?: PracticeAttempt[]; documents?: StudyDocument[]; nacimientos?: Nacimiento[]; hechosPedidos?: string[] }) {
   return {
     listUnits: () => o.units ?? [], listDocuments: () => o.documents ?? [], listNacimientos: () => o.nacimientos ?? [],
@@ -105,7 +105,7 @@ const aplanar = <T extends { hijas: T[] }>(areas: T[]): T[] => areas.flatMap(a =
 test('una unidad aparece en cada área con sus registros', () => {
   const A = ['A1', 'A2', 'A3', 'A4'];
   const B = ['B1', 'B2', 'B3', 'B4'];
-  const enlazados = (ids: string[]) => ids.map((id, i) => registro(id, { title: `Bomba ${id}`, afecta_a: ids.slice(i + 1) }));
+  const enlazados = (ids: string[]) => ids.map((id, i) => registro(id, { title: `Bomba ${id}`, affects: ids.slice(i + 1) }));
   const servicio = createGrafoService({
     registros: () => [...enlazados(A), ...enlazados(B)], now: () => NOW, timeZone: TZ,
     store: almacen({ units: [unit({ id: 'U1', title: 'Bombas', createdAt: at(0) })], nacimientos: [nacido('A1', 'U1'), nacido('A2', 'U1'), nacido('B1', 'U1')] }),
@@ -133,7 +133,7 @@ test('registros sin unidad no reciben evidencia de unidad', () => {
 test('kb-nodo devuelve las pruebas con fecha, la cita, la unidad y el siguiente repaso', () => {
   const doc = { id: 'D1', original: { sha256: 'abc', bytes: 1 } } as StudyDocument;
   const servicio = createGrafoService({
-    registros: () => [registro('HE-1', { sources: [{ resource: 'F-1', hash: 'otro', ancla: 'pdf-v1:p=9' }, { resource: 'F-2', hash: 'abc', ancla: 'pdf-v1:p=3' }] }), registro('HE-2')],
+    registros: () => [registro('HE-1', { sources: [{ resource: 'SRC-1', hash: 'otro', anchor: 'pdf-v1:p=9' }, { resource: 'SRC-2', hash: 'abc', anchor: 'pdf-v1:p=3' }] }), registro('HE-2')],
     now: () => NOW, timeZone: TZ,
     store: almacen({
       units: [unit({ id: 'U1', title: 'Bombas', createdAt: at(0) })], documents: [doc], nacimientos: [nacido('HE-1', 'U1')],
