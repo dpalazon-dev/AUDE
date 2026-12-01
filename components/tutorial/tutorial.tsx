@@ -62,7 +62,10 @@ export function Tutorial() {
 	/** `undefined` mientras se lee; `null` si no se pudo leer (entonces no se lanza nada). */
 	const [ajuste, setAjuste] = useState<TutorialAjuste | undefined | null | "leyendo">("leyendo");
 	const [mostrarPendiente, setMostrarPendiente] = useState(false);
-	const [base, setBase] = useState<Instantanea>(INSTANTANEA_VACIA);
+	const [base, setBaseEstado] = useState<Instantanea>(INSTANTANEA_VACIA);
+	/** Al recargar en plena repetición, la base se toma de lo que hay entonces: hasta tenerla no se da nada por cumplido. */
+	const [baseLista, setBaseLista] = useState(false);
+	const setBase = useCallback((b: Instantanea) => { setBaseEstado(b); setBaseLista(true); }, []);
 	const [intentosAbiertos, setIntentosAbiertos] = useState(0);
 	const [fase, setFase] = useState<Fase>("normal");
 	const [confirmando, setConfirmando] = useState(false);
@@ -114,7 +117,7 @@ export function Tutorial() {
 		setBase(nuevaBase);
 		const siguiente = primerPasoPendiente(sig, ahora, nuevaBase);
 		if (siguiente) ir(siguiente, repitiendo); else terminar();
-	}, [paso, ajustes, repitiendo, terminar, ir]);
+	}, [paso, ajustes, repitiendo, terminar, ir, setBase]);
 
 	// Primer uso: solo con el estado pendiente, y cuando ya se sabe lo que hay hecho.
 	const decidido = useRef(false);
@@ -132,11 +135,11 @@ export function Tutorial() {
 		reanudado.current = true;
 		const desde = ajuste.paso ?? "bienvenida";
 		// Una repetición pedida por el usuario no salta nada: lo que ya existe al recargar es la nueva base.
-		if (ajuste.repeticion) { setBase(instantanea); return; }
+		if (ajuste.repeticion) { if (!baseLista) setBase(instantanea); return; }
 		const siguiente = primerPasoPendiente(desde, instantanea, INSTANTANEA_VACIA);
 		if (siguiente && siguiente !== desde) ir(siguiente, false);
 		else if (!siguiente) terminar();
-	}, [instantanea, ajuste, ir, terminar]);
+	}, [instantanea, ajuste, ir, terminar, baseLista, setBase]);
 
 	// ── Repetir ────────────────────────────────────────────────────────────────────────────────────
 	const repetir = useCallback(() => {
@@ -146,7 +149,7 @@ export function Tutorial() {
 		setMostrarPendiente(false);
 		setConfirmando(false);
 		ir("bienvenida", true);
-	}, [ir]);
+	}, [ir, setBase]);
 	useEffect(() => {
 		window.addEventListener(EVENTO_REPETIR_TUTORIAL, repetir);
 		const quitar = window.lh?.onRepetirTutorial?.(repetir);
@@ -180,10 +183,10 @@ export function Tutorial() {
 
 	// ── Avance: la acción ocurrió de verdad ────────────────────────────────────────────────────
 	useEffect(() => {
-		if (!paso || !instantanea || fase !== "normal" || def?.tipo !== "accion" || pausado) return;
+		if (!paso || !instantanea || fase !== "normal" || def?.tipo !== "accion" || pausado || (repitiendo && !baseLista)) return;
 		if (!cumplido(paso, instantanea, baseUtil)) return;
 		setFase("hecho");
-	}, [paso, instantanea, fase, def, baseUtil, pausado]);
+	}, [paso, instantanea, fase, def, baseUtil, pausado, repitiendo, baseLista]);
 	useEffect(() => {
 		if (fase !== "hecho") return;
 		const id = setTimeout(avanzar, PAUSA_HECHO_MS);
