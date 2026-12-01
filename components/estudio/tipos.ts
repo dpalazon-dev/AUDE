@@ -177,6 +177,7 @@ export type CampoAristaGrafo = "basada_en" | "afecta_a" | "dependencias";
 export interface NodoGrafo { id: string; tipo: TipoNodoGrafo; titulo: string; texto: string; citas: string[]; anteriores: string[]; peldano: Peldano }
 export interface AristaGrafo { desde: string; hacia: string; campo: CampoAristaGrafo }
 /** La etapa de una unidad según su práctica (`src/estudio/practice/stage.ts`); la vista redacta el texto. */
+/** Espejo de `UnitStage`: el cliente no importa `practice/stage.ts` porque arrastra el regulador, que es código de servidor. */
 export interface EtapaUnidad { kind: "nueva" | "practicada" | "reaprendiendo" | "intervalo" | "mantenimiento" | "fuera"; label: string; days: number | null }
 export interface EvidenciaUnidad { unidadId: string; titulo: string; registrosAqui: number; etapa: EtapaUnidad }
 export interface AreaLectura {
@@ -198,7 +199,7 @@ export interface PruebaGrafo {
 export interface ContextoNacimiento { chatId?: string; cuadernoId?: string; documentoId?: string; unidadId?: string }
 /** La operación `kb-nodo`. */
 export interface DetalleNodo {
-	nodo: NodoGrafo; peldano: Peldano; pruebas: PruebaGrafo[]; nacimiento: ContextoNacimiento | null;
+	nodo: Omit<NodoGrafo, "peldano">; peldano: Peldano; pruebas: PruebaGrafo[]; nacimiento: ContextoNacimiento | null;
 	unidades: { id: string; titulo: string }[];
 	cita: { documentoId: string; pagina: number } | null;
 	siguiente: string | null;

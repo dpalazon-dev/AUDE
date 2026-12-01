@@ -7,7 +7,7 @@ import type { StudyStore } from '../study/store.ts';
 import type { StudyUnit } from '../study/types.ts';
 import { agruparAreas, type Area } from './areas.ts';
 import { evidenciaUnidad, peldanoRegistro, type Prueba } from './evidencia.ts';
-import { contextosParaAreas, unidadesRelacionadas, type ContextoNacimiento } from './nacimiento.ts';
+import { contextosParaAreas, resolutorPorCita, unidadesRelacionadas, type ContextoNacimiento } from './nacimiento.ts';
 import { modeloGrafo, type AristaGrafo, type NodoGrafo } from './modelo.ts';
 
 export type Peldano = 'capturado' | 'producido' | 'consolidado';
@@ -50,7 +50,8 @@ function agrupar<T>(items: readonly T[], clave: (item: T) => string): Map<string
   const grupos = new Map<string, T[]>();
   for (const item of items) {
     const k = clave(item);
-    grupos.set(k, [...(grupos.get(k) ?? []), item]);
+    const grupo = grupos.get(k);
+    if (grupo) grupo.push(item); else grupos.set(k, [item]);
   }
   return grupos;
 }
@@ -73,7 +74,10 @@ export function createGrafoService(deps: DepsGrafo): GrafoService {
     const unidadPorId = new Map(unidades.map(u => [u.id, u]));
     const intentosDeTarea = agrupar(intentos, a => a.taskId);
     const tareasDeRegistro = new Map<string, PracticeTask[]>();
-    for (const t of tareas) for (const r of new Set(t.registros ?? [])) tareasDeRegistro.set(r, [...(tareasDeRegistro.get(r) ?? []), t]);
+    for (const t of tareas) for (const r of new Set(t.registros ?? [])) {
+      const grupo = tareasDeRegistro.get(r);
+      if (grupo) grupo.push(t); else tareasDeRegistro.set(r, [t]);
+    }
     const exposiciones = new Map<string, readonly string[]>();
     const exposicionesDe = (unidadId: string) => {
       if (!exposiciones.has(unidadId)) exposiciones.set(unidadId, deps.store.getExposures(unidadId)?.instants ?? []);
@@ -93,8 +97,9 @@ export function createGrafoService(deps: DepsGrafo): GrafoService {
       }));
     }
 
+    const porCita = resolutorPorCita({ fuentes, unidades, documentos });
     const relacionadas = new Map(nodos.map(n => [n.id, unidadesRelacionadas(n.id, {
-      fuentes, unidades, documentos, nacimiento: nacimientos.get(n.id) ?? null, citas: n.citas,
+      porCita, nacimiento: nacimientos.get(n.id) ?? null, citas: n.citas,
     }).filter(u => unidadPorId.has(u))]));
     const etapas = new Map<string, UnitStage>();
     const etapaDe = (unidad: StudyUnit): UnitStage => {
@@ -122,7 +127,7 @@ export function createGrafoService(deps: DepsGrafo): GrafoService {
       return { ...area, hijas: area.hijas.map(leerArea), recuento, unidades: evidencias };
     };
 
-    const contextos = contextosParaAreas(nodos, { nacimientos, fuentes, unidades, documentos });
+    const contextos = contextosParaAreas(nodos, { nacimientos, fuentes, unidades, documentos, porCita });
     const lectura: LecturaGrafo = {
       nodos: nodos.map(n => ({ ...n, peldano: evidencia.get(n.id)!.peldano })),
       aristas,

@@ -94,10 +94,10 @@ function intento(day: number, o: { taskId?: string; unitId?: string; nota?: 0 | 
 }
 const nacido = (id: string, unidadId: string): Nacimiento => ({ id, revision: 1, creadoEn: at(0), contexto: { unidadId } });
 const registro = (id: string, extra: Record<string, unknown> = {}): StoredRecord => ({ path: `kb/${id}.md`, header: { id, type: 'hecho', title: id, description: id, ...extra }, body: '' });
-function almacen(o: { units?: StudyUnit[]; tasks?: PracticeTask[]; attempts?: PracticeAttempt[]; documents?: StudyDocument[]; nacimientos?: Nacimiento[] }) {
+function almacen(o: { units?: StudyUnit[]; tasks?: PracticeTask[]; attempts?: PracticeAttempt[]; documents?: StudyDocument[]; nacimientos?: Nacimiento[]; hechosPedidos?: string[] }) {
   return {
     listUnits: () => o.units ?? [], listDocuments: () => o.documents ?? [], listNacimientos: () => o.nacimientos ?? [],
-    listTasks: () => o.tasks ?? [], listAttempts: () => o.attempts ?? [], getExposures: () => null, getHechos: () => null,
+    listTasks: () => o.tasks ?? [], listAttempts: () => o.attempts ?? [], getExposures: () => null, getHechos: (unidadId: string) => { o.hechosPedidos?.push(unidadId); return null; },
   };
 }
 const aplanar = <T extends { hijas: T[] }>(areas: T[]): T[] => areas.flatMap(a => [a, ...aplanar(a.hijas)]);
@@ -202,4 +202,27 @@ test('corregir un intento invalida la lectura', async t => {
   assert.deepEqual(detalle.pruebas.map(p => [p.attemptId, p.nota]), [['ax', 2]]);
   assert.equal(await call('kb-nodo', { id: 'nada' }), null);
   await assert.rejects(call('kb-nodo', { id: 'HE-1', extra: 1 }), /not allowed/);
+});
+
+test('la etapa de una unidad practicada no es nueva, y a evidenciaUnidad solo llegan los hechos de su unidad', () => {
+  const pedidos: string[] = [];
+  const lectura = createGrafoService({
+    registros: () => ['HE-1', 'HE-2', 'HE-3'].map(id => registro(id)), now: () => NOW, timeZone: TZ,
+    store: almacen({
+      units: [unit({ id: 'U1', title: 'Bombas', createdAt: at(0) }), unit({ id: 'U2', title: 'Otra', createdAt: at(0) })],
+      nacimientos: [nacido('HE-1', 'U1'), nacido('HE-2', 'U1'), nacido('HE-3', 'U1')],
+      tasks: [task({ registros: ['HE-1'] })], attempts: [intento(0), intento(INTERVALS[0])], hechosPedidos: pedidos,
+    }),
+  }).lectura();
+  const unidades = aplanar(lectura.areas).flatMap(a => a.unidades);
+  assert.ok(unidades.length > 0 && unidades.every(u => u.unidadId === 'U1' && u.etapa.kind !== 'nueva'), 'la unidad practicada sale con su etapa');
+  assert.ok(pedidos.length > 0 && pedidos.every(id => id === 'U1'), `solo se piden los hechos de la unidad relacionada: ${pedidos}`);
+});
+
+test('una unidad localizar no tiene siguiente repaso', () => {
+  const servicio = createGrafoService({
+    registros: () => [registro('HE-1')], now: () => NOW, timeZone: TZ,
+    store: almacen({ units: [unit({ id: 'U1', createdAt: at(0), policy: 'localizar' })], tasks: [task({ registros: ['HE-1'] })], attempts: [intento(0)] }),
+  });
+  assert.equal(servicio.nodo('HE-1')!.siguiente, null);
 });
