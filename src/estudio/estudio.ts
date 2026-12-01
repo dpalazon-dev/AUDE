@@ -109,7 +109,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   // The knowledge base is opened lazily: nothing is created on disk until David uses it.
   const kbRepo = openKbRepo(kbConfig(), now);
   const kb = createKbService(study, kbRepo, documents, now);
-  const practice = createPracticeService(study, { inference: deps.inference, now, newId: randomUUID, timeZone: TIME_ZONE, signal: deps.signal, sourceExcerpt });
+  const practice = createPracticeService(study, { inference: deps.inference, now, newId: randomUUID, timeZone: TIME_ZONE, signal: deps.signal, sourceExcerpt, registrosDeUnidad: unit => registrosDeUnidad(unit) });
   const kbCache = createKbCache(kbRepo);
   invalidateKb = () => kbCache.invalidate();
   const kbRecords = () => { try { return kbCache.list(); } catch { return []; } };
@@ -148,13 +148,12 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   invalidateSearch = () => kbSearch.invalidate();
   const personajes = createPersonajes(deps.dataDirectory);
   const margen = createMargen(study, { inference: deps.inference, signal: deps.signal, now, newId: randomUUID, buscar: q => kbSearch.search(q, { k: 8 }), libro: createLibro(deps.dataDirectory, { now, timeZone: TIME_ZONE }), personajes });
-  // Lo que una pregunta generada puede declarar poner a prueba: los hechos que citan la fuente KBOL del documento y las síntesis relacionadas con la unidad.
-  const registrosParaPreguntas = (documentId: string, unit: StudyUnit) => {
+  // Lo que una pregunta o una tarea generadas pueden declarar poner a prueba: los hechos que citan las fuentes KBOL de los documentos dados y las síntesis relacionadas con la unidad.
+  const registrosDe = (documentIds: readonly string[], unit: StudyUnit) => {
     const registros = kbRecords();
-    const doc = study.getDocument(documentId);
-    const hash = doc?.original?.sha256;
+    const hashes = new Set(documentIds.map(d => study.getDocument(d)?.original?.sha256));
     const fuentes = fuentesOriginales(registros);
-    const citadas = new Set(fuentes.filter(f => f.sha256 === hash).map(f => f.id));
+    const citadas = new Set(fuentes.filter(f => hashes.has(f.sha256)).map(f => f.id));
     const datos = { fuentes, unidades: study.listUnits(), documentos: study.listDocuments() };
     return modeloGrafo(registros).nodos.flatMap(n => {
       const aplica = n.tipo === 'hecho' ? n.citas.some(c => citadas.has(c))
@@ -162,6 +161,8 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
       return aplica ? [{ id: n.id, texto: n.titulo === n.texto || !n.texto ? n.titulo : `${n.titulo}. ${n.texto}` }] : [];
     });
   };
+  const registrosParaPreguntas = (documentId: string, unit: StudyUnit) => registrosDe([documentId], unit);
+  const registrosDeUnidad = (unit: StudyUnit) => registrosDe(unit.sources.filter(s => s.path.startsWith(DOCUMENT_PREFIX)).map(s => s.path.slice(DOCUMENT_PREFIX.length)), unit);
   const preguntas = createGeneradorPreguntas(study, { inference: deps.inference, documents, signal: deps.signal, now, newId: randomUUID, registros: registrosParaPreguntas });
   // Las propuestas del margen (ticket 12d): aceptar crea el bloque o el borrador, descartar no deja rastro.
   const aceptacion = createAceptacion(study, { kb, now, newId: randomUUID });
