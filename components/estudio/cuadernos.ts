@@ -28,9 +28,9 @@ export interface EnlaceNota { notebookId: string; blockId: string }
 
 /** `Block`: una nota con su símbolo, un error (lo que creía, por qué y la corrección) o una pregunta de recuperación. */
 export type BloqueCuaderno =
-	| { id: string; kind: "nota"; symbol: Simbolo | null; text: string; locator: string; quote: string; estado?: EstadoNota; resolucion?: string; contrasta?: EnlaceNota; registros?: string[] }
+	| { id: string; kind: "nota"; symbol: Simbolo | null; text: string; locator: string; quote: string; estado?: EstadoNota; resolucion?: string; contrasta?: EnlaceNota }
 	| { id: string; kind: "error"; wrong: string; cause: string; fix: string }
-	| { id: string; kind: "recuperacion"; question: string; answer: string };
+	| { id: string; kind: "recuperacion"; question: string; answer: string; registros?: string[] };
 
 /** `CommentAnchor`: el fragmento de un párrafo al que cuelga un comentario, con el texto que lo rodea para reencontrarlo. */
 export interface AnclaComentario { blockId: string; text: string; start: number; end: number; prefix: string; suffix: string }
