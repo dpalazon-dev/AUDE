@@ -70,6 +70,16 @@ Importing PDFs (Docling) and validating the knowledge base use the KBOL tools th
 
 The knowledge base has a git `pre-commit` hook (`scripts/conocimiento/pre-commit`, copied by hand to `conocimiento/.git/hooks/pre-commit`) that runs KBOL on every commit touching `kb/`. It checks the whole staged tree, so a broken record blocks every later commit until it is fixed (or you skip the hook once with `git commit --no-verify`); see `docs/sistema-comun/divergencias.md`.
 
+## Updates
+
+HarnessAcademico looks for a newer version when it starts and every 6 hours while it is open. It does this by asking the project's public GitHub Releases page which version is the latest published one; if yours is older, it downloads the new installer in the background and installs it when you close the app. A message offers *Reiniciar ahora* if you would rather update straight away. Your data and settings stay as they are.
+
+The check sends nothing about you or your study: no identifier, no usage data, and the app has no telemetry. Only published releases count; drafts are invisible to the app.
+
+To turn the automatic check off, go to *Ajustes → General → Actualizaciones automáticas*. *Buscar actualizaciones* (also in the app menu, reachable with Alt) always checks on demand.
+
+The installer is unsigned, so Windows SmartScreen may warn again on an update, as it did on the first install, when the new file has changed enough to look unfamiliar. If the update installs silently on close you will not see it; if it asks, choose *More info → Run anyway*.
+
 ## Only one copy at a time
 
 The app writes `datos\harnessacademico.lock` while it is open and refuses to start a second copy on the same data. If the app was closed abruptly, the next launch replaces the stale lock. If you back up or sync the `datos` folder, leave that file out.
