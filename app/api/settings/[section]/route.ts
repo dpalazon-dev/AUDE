@@ -6,7 +6,8 @@
  * independent, so partial writes can never clobber each other.
  *
  *   section ∈ general | chat | agent | appearance | graph | compaction | models | dictation
- *   Body: the complete desired section object. Parse + validate strictly
+ *   Body: the complete desired section object (general is the one exception:
+ *   it merges BY KEY — see below). Parse + validate strictly
  *   (server/settings-body.ts): a bad shape/type is a 400 carrying the
  *   supported list where one exists. The chat and models sections
  *   additionally pass the catalog gate (validateChatSettings /
@@ -144,7 +145,10 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 
 	// Read-modify-write ONE section of the record; everything else rides
 	// along untouched (other sections, unknown keys — sanitize preserves).
-	const next = { ...record, [section]: sectionOut };
+	// `general` es la única sección que se fusiona por clave: la escriben dos clientes independientes (Ajustes guarda
+	// `autoUpdate`; el tutorial guarda `tutorial`) y cada uno envía solo lo suyo, así que ninguno pisa al otro aunque
+	// escriban a la vez. Todas sus claves son valores concretos, no hay «ausente = sin anulación» que perder.
+	const next = { ...record, [section]: section === "general" ? { ...record.general, ...(sectionOut as object) } : sectionOut };
 	const stored = writeSettingsRecord(next);
 	// Only a successful durable write changes admission. Increasing the
 	// limit immediately drains queued requests; decreasing never cancels active work.

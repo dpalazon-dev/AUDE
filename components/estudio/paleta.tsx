@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-	ArrowRightIcon, BookOpenIcon, BrainIcon, CircleDotIcon, FileTextIcon, LightbulbIcon, MessageSquareIcon, NotebookPenIcon, PlusIcon,
+	ArrowRightIcon, BookOpenIcon, BrainIcon, CircleDotIcon, FileTextIcon, LightbulbIcon, MessageSquareIcon, NotebookPenIcon, PlusIcon, RouteIcon,
 } from "lucide-react";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -28,6 +28,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Button } from "@/components/ui/button";
 import { fuzzyScore, kbdEventForAction } from "@/src/core";
 import { cn } from "@/lib/utils";
+import { pedirRepetirTutorial } from "@/components/tutorial/eventos";
 import { llamarEstudio } from "./llamar";
 import { useAbrirConversacion } from "./abrir-conversacion";
 import { destinoDelPaso } from "./paso";
@@ -68,7 +69,8 @@ export type Eleccion =
 	| { tipo: "paso"; paso: PasoDeUnidad }
 	| { tipo: "tutor" }
 	| { tipo: "nueva-unidad" }
-	| { tipo: "nuevo-cuaderno" };
+	| { tipo: "nuevo-cuaderno" }
+	| { tipo: "repetir-tutorial" };
 
 /** La pantalla de cada destino. */
 export function rutaDeDestino(d: DestinoPaleta): string {
@@ -124,6 +126,7 @@ export function ContenidoPaleta({
 			clave: "nuevo-cuaderno", texto: datos?.unidadActual ? `Nuevo cuaderno para «${datos.unidadActual.titulo}»` : "Nuevo cuaderno",
 			icono: NotebookPenIcon, eleccion: { tipo: "nuevo-cuaderno" } as const,
 		},
+		{ clave: "repetir-tutorial", texto: "Repetir el tutorial", icono: RouteIcon, eleccion: { tipo: "repetir-tutorial" } as const },
 	].filter(a => coincide(consulta, a.texto));
 	const grupos = hay ? busqueda?.grupos ?? [] : [];
 	const encontrado = !!paso || unidades.length > 0 || fuentes.length > 0 || recientes.length > 0 || grupos.length > 0;
@@ -407,6 +410,11 @@ export function Paleta() {
 				return;
 			case "nuevo-cuaderno":
 				void nuevoCuaderno();
+				return;
+			case "repetir-tutorial":
+				// Con la paleta ya cerrada: el cuadro modal de Radix ocultaría el tutorial mientras siga abierto.
+				alCerrar.current = pedirRepetirTutorial;
+				setAbierta(false);
 				return;
 		}
 	};
