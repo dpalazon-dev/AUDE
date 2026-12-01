@@ -60,7 +60,7 @@ export const PASOS: Record<TutorialPasoId, PasoTutorial> = {
 		textoCapa: "Conecta una suscripción (ChatGPT, GitHub Copilot, Grok) o pega una clave de API, y elige un modelo principal, otro económico y otro de visión. Hacen falta los tres.",
 	},
 	pdf: {
-		id: "pdf", tipo: "accion", esperaMs: 3600, sinAncla: "saltar", opcional: true, avanzaConClic: true,
+		id: "pdf", tipo: "accion", esperaMs: 2800, sinAncla: "saltar", opcional: true, avanzaConClic: true,
 		abrirAjustes: ["general", "agent"],
 		anclas: [{ selector: '[data-tutorial="preparar-pdf"]', lado: "left" }],
 		titulo: "Prepara la lectura de PDF",
@@ -68,7 +68,10 @@ export const PASOS: Record<TutorialPasoId, PasoTutorial> = {
 	},
 	espacio: {
 		id: "espacio", tipo: "accion", esperaMs: 6000, sinAncla: "recuperar", necesitaBarra: true,
-		anclas: [{ selector: '[data-testid="menu-espacio"]', lado: "right" }],
+		anclas: [
+			{ selector: '[data-tutorial="campo-espacio"]', lado: "right", texto: "Escribe el nombre de la materia y pulsa Intro." },
+			{ selector: '[data-testid="menu-espacio"]', lado: "right" },
+		],
 		titulo: "Crea un espacio",
 		texto: "Un espacio es una materia. Abre este menú y elige «Nuevo espacio…».",
 		textoCapa: "Elige «Nuevo espacio…», escribe el nombre de la materia y pulsa Intro.",
@@ -86,7 +89,7 @@ export const PASOS: Record<TutorialPasoId, PasoTutorial> = {
 		id: "cuaderno", tipo: "accion", esperaMs: 6000, sinAncla: "recuperar", rutas: ["/cuadernos"], necesitaBarra: true,
 		anclas: [
 			{ selector: '[data-barra-seleccion] [data-pedir="pregunta"]', lado: "bottom", texto: "Pulsa «Pregúntame»: el tutor te responde al margen, sin tocar tu texto." },
-			{ selector: '[data-tutorial="editor-cuaderno"]', lado: "bottom", texto: "Escribe una frase con tus palabras y selecciónala con el ratón." },
+			{ selector: 'li[data-block-id] [data-campo="texto"]', lado: "bottom", texto: "Escribe una frase con tus palabras y selecciónala con el ratón." },
 			{ selector: '[data-tutorial="nueva-nota"]', lado: "bottom", texto: "Crea un cuaderno nuevo: es donde escribes tú." },
 		],
 		titulo: "Escribe en un cuaderno",
