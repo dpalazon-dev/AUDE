@@ -165,6 +165,14 @@ function hojas(areas: AreaLectura[]): AreaLectura[] {
 	return areas.flatMap(a => (a.hijas.length === 0 ? [a] : hojas(a.hijas)));
 }
 
+/** La disposición de una lectura partiendo de las posiciones previas: conserva las de los nodos que ya estaban. */
+export function disponer(lectura: LecturaGrafo, previas: ReadonlyMap<string, Position>): Map<string, Position> {
+	if (lectura.nodos.length === 0) return new Map();
+	const ids = new Set(lectura.nodos.map(n => n.id));
+	const aristas = lectura.aristas.filter(a => ids.has(a.desde) && ids.has(a.hacia)).map(a => ({ from: a.desde, to: a.hacia }));
+	return incrementalLayout(lectura.nodos, aristas, previas, { clusters: hojas(lectura.areas).map(a => ({ members: a.miembros })) });
+}
+
 type Abierto = { tipo: "nodo"; nodo: NodoGrafo } | { tipo: "area"; area: AreaLectura };
 const CAMPO = "lh-input h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground";
 
@@ -193,13 +201,14 @@ export function ConocimientoEstudio({ lectura, error, entrada: entradaInicial = 
 	const vacio = lectura !== null && lectura.nodos.length === 0;
 	const hayLienzo = lectura !== null && !vacio;
 
-	// Las posiciones salen de una sola pasada del mismo motor que usa el resto de grafos, con las áreas del fondo como
-	// atracción. Cambian solo cuando cambia la lectura.
+	// Las posiciones salen del mismo motor que usa el resto de grafos, con las áreas del fondo como atracción. Cada
+	// lectura nueva parte de las posiciones anteriores: los nodos que ya estaban no se mueven y solo se colocan los nuevos.
+	const anteriores = useRef<ReadonlyMap<string, Position>>(new Map());
 	const posiciones = useMemo(() => {
-		if (!lectura || lectura.nodos.length === 0) return new Map<string, Position>();
-		const ids = new Set(lectura.nodos.map(n => n.id));
-		const aristas = lectura.aristas.filter(a => ids.has(a.desde) && ids.has(a.hacia)).map(a => ({ from: a.desde, to: a.hacia }));
-		return incrementalLayout(lectura.nodos, aristas, new Map(), { clusters: hojas(lectura.areas).map(a => ({ members: a.miembros })) });
+		if (!lectura) return new Map<string, Position>();
+		const nuevas = disponer(lectura, anteriores.current);
+		anteriores.current = nuevas;
+		return nuevas;
 	}, [lectura]);
 
 	const ajustes = useMemo(() => ({ ...DEFAULT_RENDER_SETTINGS, textBands: textBandsPorDefecto(niveles(lectura?.areas ?? [])) }), [lectura]);
@@ -339,7 +348,7 @@ export function ConocimientoEstudio({ lectura, error, entrada: entradaInicial = 
 
 function Leyenda() {
 	return (
-		<ul className="pointer-events-none absolute bottom-3 left-6 flex flex-wrap gap-x-4 gap-y-1 rounded-md bg-background/80 px-2 py-1 text-xs text-muted-foreground" aria-label="Evidencia">
+		<ul className="absolute bottom-3 left-6 flex flex-wrap gap-x-4 gap-y-1 rounded-md bg-background/80 px-2 py-1 text-xs text-muted-foreground" aria-label="Evidencia">
 			{PELDANOS.map(p => (
 				<li key={p.id} className="flex items-center gap-1.5" title={p.pista}>
 					<span aria-hidden className={`size-2.5 rounded-full border border-foreground ${p.id === "consolidado" ? "bg-foreground" : p.id === "producido" ? "bg-foreground/40" : ""}`} />

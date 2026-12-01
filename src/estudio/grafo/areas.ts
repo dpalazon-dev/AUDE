@@ -182,8 +182,9 @@ function cortar(d: Dendro, umbral: number, salida: Dendro[] = []): Dendro[] {
 /**
  * Hierarchical areas over the visible nodes. Deterministic (input order does not matter): average-linkage
  * agglomeration over a weighted affinity graph, cut at doubling thresholds per level. Weights: KBOL edge 1,
- * shared citation 0.6, shared context 0.4, text 0.3 x TF-IDF cosine (closest neighbours only, never added on top
- * of an edge or a citation: it fills gaps).
+ * shared citation 0.6, shared context 0.4, text 0.3 x TF-IDF cosine (closest neighbours only). Edge and text
+ * weights share one pairwise slot and combine by maximum, so text never adds on top of an edge; shared citations
+ * and contexts are kept as keys and add to the pair's affinity during agglomeration.
  */
 export function agruparAreas(
   nodos: readonly NodoGrafo[],
