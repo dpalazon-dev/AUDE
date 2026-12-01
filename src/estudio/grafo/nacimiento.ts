@@ -43,7 +43,9 @@ export interface DatosUnidades {
 
 /** Unidades que usan como fuente un documento cuya fuente original KBOL está entre las citas. Un documento no guarda el
  * id de su fuente KBOL: se casan por el hash del original. El índice se construye una vez y sirve a toda la base. */
-function resolutorPorCita({ fuentes, unidades, documentos }: DatosUnidades): (citas: readonly string[]) => string[] {
+export type PorCita = (citas: readonly string[]) => string[];
+
+export function resolutorPorCita({ fuentes, unidades, documentos }: DatosUnidades): PorCita {
   const hashDeFuente = new Map(fuentes.map(f => [f.id, f.sha256]));
   const documentosDeHash = new Map<string, string[]>();
   for (const d of documentos) {
@@ -72,9 +74,9 @@ function resolutorPorCita({ fuentes, unidades, documentos }: DatosUnidades): (ci
 const ordenadas = (ids: Iterable<string>): string[] => [...new Set(ids)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 /** La unidad de nacimiento más las unidades cuyas fuentes son documentos de los que el registro cita, sin duplicados y ordenadas. */
-export function unidadesRelacionadas(recordId: string, deps: DatosUnidades & { nacimiento: Nacimiento | null; citas: readonly string[] }): string[] {
+export function unidadesRelacionadas(recordId: string, deps: ({ porCita: PorCita } | DatosUnidades) & { nacimiento: Nacimiento | null; citas: readonly string[] }): string[] {
   const nacida = deps.nacimiento?.id === recordId ? deps.nacimiento.contexto.unidadId : undefined;
-  return ordenadas([...(nacida ? [nacida] : []), ...resolutorPorCita(deps)(deps.citas)]);
+  return ordenadas([...(nacida ? [nacida] : []), ...('porCita' in deps ? deps.porCita : resolutorPorCita(deps))(deps.citas)]);
 }
 
 /** Planes que tienen la unidad como tema. */
@@ -93,8 +95,8 @@ const NODOS_MINIMOS_PARA_FILTRAR = 20;
  * `NODOS_MINIMOS_PARA_FILTRAR`), porque no discrimina. Solo cuentan los nacimientos de nodos que están en la base: los
  * de un borrador descartado nunca llegan.
  */
-export function contextosParaAreas(nodos: readonly NodoGrafo[], datos: DatosUnidades & { nacimientos: ReadonlyMap<string, Nacimiento> }): Map<string, string[]> {
-  const porCita = resolutorPorCita(datos);
+export function contextosParaAreas(nodos: readonly NodoGrafo[], datos: DatosUnidades & { nacimientos: ReadonlyMap<string, Nacimiento>; porCita?: PorCita }): Map<string, string[]> {
+  const porCita = datos.porCita ?? resolutorPorCita(datos);
   const claves = new Map<string, string[]>();
   const frecuencia = new Map<string, number>();
   for (const nodo of nodos) {
