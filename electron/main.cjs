@@ -124,6 +124,14 @@ function serverEntry() {
 // helper owns no user data at all.
 if (process.argv.includes("--browser-service")) {
 	const { waitForBrowserService } = require("./browser-service-readiness.cjs");
+	const { useTemporaryProfile } = require("./browser-service-profile.cjs");
+	// Demos run here with model-written code: a throwaway profile per launch, never shared with the app or with the
+	// previous run, deleted on quit (H1/H7). Before app ready, which is when Chromium reads userData.
+	useTemporaryProfile(app);
+	// A demo must not open windows of its own: the page-level request filter only covers the page it was given.
+	app.on("web-contents-created", (_event, contents) => {
+		contents.setWindowOpenHandler(() => ({ action: "deny" }));
+	});
 	// Own the helper's entire startup lifetime, including the readiness wait.
 	const lifetime = new AbortController();
 	const parentClosed = () => {

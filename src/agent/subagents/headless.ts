@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { hardenDemoHtml } from "../../core/sandbox-html.ts";
 import { standardFontsDir } from "./pdf-ops";
 import { svgImageSource } from "../../../lib/svg-image-source";
 
@@ -94,6 +95,15 @@ const CHROME_CANDIDATES = [
 	"/usr/bin/chromium",
 	"/usr/bin/chromium-browser",
 ];
+
+/** Flags for the system-Chrome fallback (pure; exported for tests). Chrome's own sandbox stays ON, except where
+ *  Linux refuses to start it: Chrome cannot run its sandbox as root (typical of a container or CI runner), and there
+ *  --no-sandbox is the only way to launch it. On Windows and macOS it is never needed. */
+export function chromeFallbackArgs(platform: string, uid: number | undefined): string[] {
+	const args = ["--disable-gpu", "--disable-dev-shm-usage"];
+	if (platform === "linux" && uid === 0) args.push("--no-sandbox");
+	return args;
+}
 
 export function resolveChromeExecutablePath(): string | null {
 	const candidates = [process.env.CHROME_PATH, ...CHROME_CANDIDATES].filter(
@@ -282,7 +292,7 @@ async function withBrowserPage<T>(fn: (page: import("puppeteer-core").Page) => P
 		// Explicit path when we found one; otherwise let puppeteer resolve the
 		// system Chrome install itself via the "chrome" channel.
 		...(executablePath ? { executablePath } : { channel: "chrome" as const }),
-		args: ["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"],
+		args: chromeFallbackArgs(process.platform, process.getuid?.()),
 	});
 	try {
 		const page = await browser.newPage();
@@ -293,20 +303,63 @@ async function withBrowserPage<T>(fn: (page: import("puppeteer-core").Page) => P
 }
 
 // ─── Isolated page loading ───────────────────────────────────────────────────
-// Demo HTML is model output, so it is untrusted.
-// They load in memory on about:blank, which gives the document an opaque
-// origin like the learner's sandboxed iframe. A file:// document could read
-// any local file. As a second layer, requests for any other scheme (file:
-// included) are aborted while the page is loaded.
+// Demo HTML is model output, so it is untrusted. It must behave like the demo in the app's iframe: no network at all.
+// - It loads in memory on about:blank (opaque origin, like the sandboxed iframe). A file:// document could read any
+//   local file.
+// - The document gets the same CSP as the app's (hardenDemoHtml) and a <base> on a fixed origin that cannot resolve
+//   (vendor.lh.invalid), so the root-relative /vendor/... URLs the model is told to use point somewhere that this
+//   interceptor owns. In the app they resolve against the app's origin; here nothing is listening anywhere.
+// - Every request is decided by decideIsolatedPageRequest: data:, blob: and about: pass; https://vendor.lh.invalid/vendor/<file>
+//   is answered from public/vendor with request.respond (the request never leaves the process); everything else, real
+//   http/https included, is aborted. Headless therefore never touches the network.
 
-const ISOLATED_PAGE_SCHEMES = new Set(["http:", "https:", "data:", "blob:", "about:"]);
+/** Fixed, non-resolvable origin that stands for the app's origin inside headless runs. */
+export const HEADLESS_VENDOR_ORIGIN = "https://vendor.lh.invalid";
 
-/** Request filter for isolated pages (pure; exported for tests). */
-export function isIsolatedPageRequestAllowed(url: string): boolean {
+const LOCAL_PAGE_SCHEMES = new Set(["data:", "blob:", "about:"]);
+const VENDOR_CONTENT_TYPES: Record<string, string> = {
+	".js": "text/javascript; charset=utf-8",
+	".css": "text/css; charset=utf-8",
+	".woff2": "font/woff2",
+};
+// One or more safe segments; no dot segments, no encoded or backslash characters, no empty segment.
+const VENDOR_RELATIVE_PATH = /^(?!\.{1,2}(?:\/|$))[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/(?!\.{1,2}(?:\/|$))[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$/;
+
+/** Folder served as /vendor/: public/vendor under the server's working directory (the standalone root when packaged,
+ *  the repo root in dev); failing that, relative to this module (source layout). */
+function vendorDirectory(): string {
+	const fromCwd = path.join(process.cwd(), "public", "vendor");
+	if (fs.existsSync(fromCwd)) return fromCwd;
+	return path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "public", "vendor");
+}
+
+export type IsolatedPageDecision =
+	| { action: "continue" }
+	| { action: "abort" }
+	| { action: "respond"; contentType: string; body: Buffer };
+
+/** Request filter for isolated pages (pure over the vendor folder; exported for tests). */
+export function decideIsolatedPageRequest(url: string): IsolatedPageDecision {
+	let parsed: URL;
 	try {
-		return ISOLATED_PAGE_SCHEMES.has(new URL(url).protocol);
+		parsed = new URL(url);
 	} catch {
-		return false;
+		return { action: "abort" };
+	}
+	if (LOCAL_PAGE_SCHEMES.has(parsed.protocol)) return { action: "continue" };
+	if (parsed.origin !== HEADLESS_VENDOR_ORIGIN || parsed.username || parsed.password || !parsed.pathname.startsWith("/vendor/")) {
+		return { action: "abort" };
+	}
+	const relative = parsed.pathname.slice("/vendor/".length);
+	const contentType = VENDOR_CONTENT_TYPES[path.extname(relative).toLowerCase()];
+	if (!contentType || !VENDOR_RELATIVE_PATH.test(relative)) return { action: "abort" };
+	const root = vendorDirectory();
+	const file = path.resolve(root, relative);
+	if (!file.startsWith(root + path.sep)) return { action: "abort" };
+	try {
+		return { action: "respond", contentType, body: fs.readFileSync(file) };
+	} catch {
+		return { action: "abort" };
 	}
 }
 
@@ -317,13 +370,19 @@ type IsolatedPage = Pick<
 
 class IsolatedPageCleanupError extends Error {}
 
-/** Load untrusted markup in memory with the request filter on. Cleanup first
+/** Load untrusted markup in memory with the request filter on, hardened like the app's demo iframe (CSP and base). Cleanup first
  * retires the document under that same guard, then disables interception.
  * If retirement fails, leave the guard installed and discard the helper. */
 export async function loadIsolatedPage(page: IsolatedPage, html: string): Promise<() => Promise<void>> {
 	const onRequest = (request: import("puppeteer-core").HTTPRequest) => {
-		const decision = isIsolatedPageRequestAllowed(request.url()) ? request.continue() : request.abort("accessdenied");
-		void decision.catch(() => {});
+		const decision = decideIsolatedPageRequest(request.url());
+		const answered = decision.action === "continue"
+			? request.continue()
+			: decision.action === "respond"
+				// CORS: the document has an opaque origin and the browser asks for fonts with CORS.
+				? request.respond({ status: 200, contentType: decision.contentType, headers: { "access-control-allow-origin": "*" }, body: decision.body })
+				: request.abort("accessdenied");
+		void answered.catch(() => {});
 	};
 	let retirement: Promise<void> | undefined;
 	const cleanup = () => retirement ??= (async () => {
@@ -340,7 +399,7 @@ export async function loadIsolatedPage(page: IsolatedPage, html: string): Promis
 		await page.setRequestInterception(true);
 		// setContent retains the current origin; reset under the guard first.
 		if (page.url() !== "about:blank") await page.goto("about:blank", { timeout: 5_000 });
-		await page.setContent(html, { waitUntil: "load", timeout: 30_000 });
+		await page.setContent(hardenDemoHtml(html, HEADLESS_VENDOR_ORIGIN, { baseHref: `${HEADLESS_VENDOR_ORIGIN}/` }), { waitUntil: "load", timeout: 30_000 });
 		return cleanup;
 	} catch (err) {
 		await cleanup();
