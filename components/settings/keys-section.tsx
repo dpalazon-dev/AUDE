@@ -35,6 +35,7 @@ import {
 	type CustomModelOverride,
 } from "@/src/core";
 import { SettingsGroup } from "./controls.tsx";
+import { SELECT_VACIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SubscriptionConnections } from "./subscription-connections.tsx";
 import { ClaudeCodeInstallationStatus } from "./claude-code-status.tsx";
 import { ProviderMenuList } from "./model-menu.tsx";
@@ -907,9 +908,12 @@ function CustomEndpointEditor({
 				className="h-7 min-w-0 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
 			/>
 			<label className="flex items-center gap-2 text-xs">Autenticación
-				<select aria-label="Autenticación del servidor propio" data-testid="custom-auth-mode" value={authMode} disabled={busy || pinsBusy} onChange={(e) => { setAuthMode(e.target.value as "keyless" | "apiKey"); setReuseKey(false); }}>
-					<option value="keyless">Sin clave</option><option value="apiKey">Clave de API</option>
-				</select>
+				<Select value={authMode} disabled={busy || pinsBusy} onValueChange={(v) => { setAuthMode(v as "keyless" | "apiKey"); setReuseKey(false); }}>
+					<SelectTrigger size="xs" aria-label="Autenticación del servidor propio" data-testid="custom-auth-mode" className="w-auto"><SelectValue /></SelectTrigger>
+					<SelectContent>
+						<SelectItem value="keyless" className="text-xs">Sin clave</SelectItem><SelectItem value="apiKey" className="text-xs">Clave de API</SelectItem>
+					</SelectContent>
+				</Select>
 			</label>
 			{authMode === "apiKey" && keySource === "env" && <p className="text-xs text-muted-foreground" data-testid="custom-env-owned">La clave en uso viene de una variable de entorno. Para sustituirla, cambia esa variable.</p>}
 			{authMode === "apiKey" && keyPresent && (changedTarget || keyReuseRequired) && <label className="text-xs"><input type="checkbox" data-testid="custom-reuse-key" checked={reuseKey} onChange={(e) => setReuseKey(e.target.checked)} /> Usar con esta URL la clave que ya está en uso</label>}
@@ -994,18 +998,23 @@ function CustomEndpointEditor({
 										disabled={pinsBusy}
 										className="h-7 w-20 shrink-0 rounded-sm border border-border bg-background px-1.5 text-right font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
 									/>
-									<select
-										value={d.reasoning}
-										onChange={(e) => setDraft(m, { reasoning: e.target.value as PinDraft["reasoning"] })}
-										aria-label={`${m.id}: si admite esfuerzo de razonamiento`}
-										data-testid={pinTestid("custom-pin-reasoning", m.id)}
+									<Select
+										value={d.reasoning || SELECT_VACIO}
+										onValueChange={(v) => setDraft(m, { reasoning: (v === SELECT_VACIO ? "" : v) as PinDraft["reasoning"] })}
 										disabled={pinsBusy}
-										className="h-7 shrink-0 rounded-sm border border-border bg-background px-1 font-ui text-xs text-foreground outline-none focus:border-muted-foreground/50"
 									>
-										<option value="">Razonamiento: lo que diga el servidor</option>
-										<option value="on">Razonamiento: admitido</option>
-										<option value="off">Razonamiento: no admitido</option>
-									</select>
+										<SelectTrigger
+											size="xs"
+											aria-label={`${m.id}: si admite esfuerzo de razonamiento`}
+											data-testid={pinTestid("custom-pin-reasoning", m.id)}
+											className="w-auto shrink-0"
+										><SelectValue /></SelectTrigger>
+										<SelectContent>
+											<SelectItem value={SELECT_VACIO} className="text-xs">Razonamiento: lo que diga el servidor</SelectItem>
+											<SelectItem value="on" className="text-xs">Razonamiento: admitido</SelectItem>
+											<SelectItem value="off" className="text-xs">Razonamiento: no admitido</SelectItem>
+										</SelectContent>
+									</Select>
 								</div>
 							);
 						})}

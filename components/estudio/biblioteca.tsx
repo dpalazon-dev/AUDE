@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpenIcon, ChevronDownIcon, UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BandaSuperior, CabeceraPagina, MARCO_LISTA } from "./marco";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import { cn } from "@/lib/utils";
@@ -272,12 +273,12 @@ function Detalle({ detalle, unidades, ocupado, acciones }: { detalle: DetalleDoc
 							acciones.vincular(u, id, localizador.trim());
 						}}
 					>
-						<select
-							aria-label="Unidad" value={unidadId} onChange={(e) => setUnidadId(e.target.value)}
-							className="lh-input h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-foreground"
-						>
-							{unidades.map(u => <option key={u.id} value={u.id}>{u.title}</option>)}
-						</select>
+						<Select value={unidadId} onValueChange={setUnidadId}>
+							<SelectTrigger size="sm" aria-label="Unidad" className="min-w-0 flex-1"><SelectValue /></SelectTrigger>
+							<SelectContent>
+								{unidades.map(u => <SelectItem key={u.id} value={u.id}>{u.title}</SelectItem>)}
+							</SelectContent>
+						</Select>
 						<input
 							aria-label="Sección" value={localizador} onChange={(e) => setLocalizador(e.target.value)} placeholder="Sección o página (opcional): 3, 3.2 o p. 4"
 							className="lh-input h-8 w-44 rounded-md border border-border bg-background px-2 text-foreground"

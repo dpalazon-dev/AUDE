@@ -82,6 +82,7 @@ import { isInteractionScopeEligible } from "@/components/interaction-scope";
 import { DeleteNodeDialog } from "@/components/delete-node-dialog.tsx";
 import { ChainTableOverlay } from "@/components/chain-table.tsx";
 import { Hint } from "@/components/ui/hint";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
 	ARROW_LENGTH_LADDER,
 	CHARGE_RANGE,
@@ -584,23 +585,25 @@ function GraphSettingsControl({
 								className={`flex items-center justify-between gap-2 text-xs text-muted-foreground${!regionTuning.enabled ? " opacity-40" : ""}`}
 							>
 								<span>Bitmap resolution</span>
-								<select
+								<Select
 									disabled={!regionTuning.enabled}
-									className="rounded-md border bg-background px-1.5 py-0.5 text-xs tabular-nums text-foreground"
-									value={regionTuning.bitmap}
-									onChange={(e) =>
+									value={String(regionTuning.bitmap)}
+									onValueChange={(v) =>
 										changeSettings((cur) => ({
 											...cur,
-											regions: { ...cur.regions, bitmap: Number(e.target.value) },
+											regions: { ...cur.regions, bitmap: Number(v) },
 										}))
 									}
 								>
-									{REGION_BITMAP_OPTIONS.map((o) => (
-										<option key={o} value={o}>
-											{o}
-										</option>
-									))}
-								</select>
+									<SelectTrigger size="xs" aria-label="Bitmap resolution" className="w-auto tabular-nums"><SelectValue /></SelectTrigger>
+									<SelectContent>
+										{REGION_BITMAP_OPTIONS.map((o) => (
+											<SelectItem key={o} value={String(o)} className="text-xs tabular-nums">
+												{o}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
 							</label>
 							{/* Cluster labels moved here 2026-09-16 (user: cluster
 							    stuff lives in the regions section). Decoupled from
@@ -729,20 +732,22 @@ function GraphSettingsControl({
 							    as a self-contained sub-section. */}
 							<label className="flex items-center justify-between gap-2 text-xs">
 								Depth anchor
-								<select
-									className="rounded border bg-background px-1 py-0.5 text-xs"
+								<Select
 									value={physicsTuning.depthMode}
-									onChange={(e) =>
+									onValueChange={(v) =>
 										changeSettings((cur) => ({
 											...cur,
-											physics: { ...cur.physics, depthMode: e.target.value as GraphRenderSettings["physics"]["depthMode"] },
+											physics: { ...cur.physics, depthMode: v as GraphRenderSettings["physics"]["depthMode"] },
 										}))
 									}
 								>
-									<option value="off">Off</option>
-									<option value="vertical">Vertical (up)</option>
-									<option value="radial">Radial (outward)</option>
-								</select>
+									<SelectTrigger size="xs" aria-label="Depth anchor" className="w-auto"><SelectValue /></SelectTrigger>
+									<SelectContent>
+										<SelectItem value="off" className="text-xs">Off</SelectItem>
+										<SelectItem value="vertical" className="text-xs">Vertical (up)</SelectItem>
+										<SelectItem value="radial" className="text-xs">Radial (outward)</SelectItem>
+									</SelectContent>
+								</Select>
 							</label>
 							<SettingSlider
 								label="Depth strength"

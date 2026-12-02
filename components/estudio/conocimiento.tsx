@@ -26,6 +26,7 @@ import { BandaSuperior, CabeceraPagina, Vacio } from "./marco";
 import { rutaCuaderno } from "./cuadernos";
 import { rutaLector } from "./documentos";
 import type { AreaLectura, DetalleNodo, EtapaUnidad, LecturaGrafo, LecturaPlanes, NodoGrafo, Peldano, PruebaGrafo, TipoNodoGrafo } from "./tipos";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const MARCA: Record<Peldano, NodeMark> = { capturado: "outline", producido: "light", consolidado: "solid" };
 /** `pista` es lo que dice la leyenda; `evidencia`, lo que dice el panel de un nodo con ese peldaño. */
@@ -313,10 +314,13 @@ export function ConocimientoEstudio({ lectura, error, entrada: entradaInicial = 
 									</button>
 								</span>
 							)}
-							<select aria-label="Evidencia" value={peldano} onChange={e => setPeldano(e.target.value as Peldano | "todos")} className={CAMPO}>
-								<option value="todos">Toda la evidencia</option>
-								{PELDANOS.map(p => <option key={p.id} value={p.id}>{p.titulo}</option>)}
-							</select>
+							<Select value={peldano} onValueChange={v => setPeldano(v as Peldano | "todos")}>
+								<SelectTrigger size="sm" aria-label="Evidencia" className="w-auto min-w-44"><SelectValue /></SelectTrigger>
+								<SelectContent>
+									<SelectItem value="todos">Toda la evidencia</SelectItem>
+									{PELDANOS.map(p => <SelectItem key={p.id} value={p.id}>{p.titulo}</SelectItem>)}
+								</SelectContent>
+							</Select>
 						</>
 					)}
 				/>

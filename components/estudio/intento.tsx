@@ -16,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MessageSquareIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SELECT_VACIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { llamarEstudio } from "./llamar";
 import { useAbrirConversacion } from "./abrir-conversacion";
@@ -358,11 +359,13 @@ function Valorar({ intento, ocupado, autoevaluar }: { intento: IntentoPublico; o
 			<h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Tu valoración</h2>
 			<label className="grid max-w-xs gap-1 text-xs text-muted-foreground">
 				Tipo de fallo
-				<select aria-label="Tipo de fallo" value={fallo} disabled={ocupado} onChange={(e) => setFallo(e.target.value as TipoFallo | "")}
-					className="lh-input h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground">
-					<option value="">Sin fallo</option>
-					{(Object.keys(FALLO) as TipoFallo[]).map(k => <option key={k} value={k}>{FALLO[k]}</option>)}
-				</select>
+				<Select value={fallo || SELECT_VACIO} disabled={ocupado} onValueChange={(v) => setFallo(v === SELECT_VACIO ? "" : v as TipoFallo)}>
+					<SelectTrigger aria-label="Tipo de fallo"><SelectValue /></SelectTrigger>
+					<SelectContent>
+						<SelectItem value={SELECT_VACIO}>Sin fallo</SelectItem>
+						{(Object.keys(FALLO) as TipoFallo[]).map(k => <SelectItem key={k} value={k}>{FALLO[k]}</SelectItem>)}
+					</SelectContent>
+				</Select>
 			</label>
 			{aplicada && (
 				<div role="group" aria-label="¿Lo aplicaste?" className="flex flex-wrap items-center gap-2 text-sm">
@@ -449,7 +452,7 @@ export function PantallaPracticar({ unitId, volver: pedido, pregunta }: { unitId
 function useEscape(salir: () => void, ocupado: boolean) {
 	useEffect(() => {
 		const tecla = (e: KeyboardEvent) => {
-			const campo = e.target instanceof Element && e.target.closest("textarea, input, select, [contenteditable='true']");
+			const campo = e.target instanceof Element && e.target.closest("textarea, input, select, [role='combobox'], [contenteditable='true']");
 			if (e.key === "Escape" && !e.defaultPrevented && !ocupado && !campo) salir();
 		};
 		window.addEventListener("keydown", tecla);
