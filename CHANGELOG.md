@@ -6,6 +6,8 @@ All notable changes to HarnessAcademico. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Inline visuals in the lesson and in free conversation ([ADR 0010](docs/adr/0010-genui-politica-widget-y-explorador.md)). `widget`: the tutor draws an SVG or HTML fragment that renders in place, in a sandboxed frame with the app's theme (no access to the app, its data or the network; scripts only from the KaTeX and Chart.js paths on cdnjs). `explore_function`: for a quantity that depends on a parameter, the tutor describes the function as data, the server compiles it with a safe expression interpreter and computes the initial readouts, and the learner moves sliders without a new turn.
+
 - The installer ships `uv` and a portable git (MinGit), pinned by SHA-256 (`scripts/tools-fetch.mjs`), so a new machine needs nothing installed by hand. The app uses your own git when it finds one, and a `uv` set in `rutas.json` wins over the bundled one.
 - The app downloads the pinned KBOL (v0.13.0, about 15 MB) by itself in the background, checks its SHA-256 and prepares it in `%LOCALAPPDATA%\HarnessAcademico\kbol\0.13.0`. A failure is logged and retried at the next launch; it never blocks the app.
 - *Preparar la lectura de PDF (≈1,3 GB)*, in Settings and where importing a PDF says it is missing, installs Docling only on request, with progress, cancellation and retry. The rest of the app works without it.
@@ -14,6 +16,7 @@ All notable changes to HarnessAcademico. The format follows [Keep a Changelog](h
 
 ### Changed
 
+- The tutor and the prober follow a communication policy with reference examples: the first sentence is the answer, length follows the content (a definition gets two or three sentences), and the medium follows the question (draw a mechanism, prose for a "why", an explorer for "how does it change with…", mermaid for parts or steps). Questions to the learner still go through the question cards only. The free conversation before «Empezar» no longer asks for plain text. Function plots move from `visual` to `explore_function`.
 - The first run no longer looks for `uv` or writes it into `rutas.json`, and the default KBOL is no longer `%USERPROFILE%\KBOL`.
 - The pre-commit hook starts with `#!/bin/sh` and POSIX syntax: with `#!/bin/bash`, Git for Windows ran the WSL `bash.exe` when it was installed.
 - The app works only with the public KBOL (`dpalazon-dev/KBOL` 0.13 or later, in English): commands (`validate`, `citations`, `integrity`, `di add`), record format, ID prefixes (`SRC`, `FACT`, `ROLE`, `SYN`), the `structure-v1` structure and the store metadata. Data written with the Spanish KBOL is migrated once with `scripts/conocimiento/migrar-a-kbol-publico.mjs`.
