@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * El personaje del cuaderno (ticket 12g): quién comenta solo aquí, elegido en la cabecera, y los personajes de David.
+ * El personaje del cuaderno (ticket 12g): quién comenta solo aquí, elegido en la cabecera, y los personajes de quien estudia.
  * Es la forma de los varios lectores de riddled.ai («Make a Riddler»: criterios distintos sobre la misma frase), sin su
  * marca ni sus textos. En la cabecera ocupa un hueco del tamaño de un botón de texto, con el punto de su tinta; crear,
  * editar y borrar personajes se hace en un diálogo que solo se abre desde su menú.
@@ -16,7 +16,7 @@ import type { Tinta } from "./cuadernos";
 import { colorDePersonaje as punto, todos, type ListaPersonajes, type Personaje } from "./personajes";
 import { TINTAS, colorDeTinta } from "./tintas";
 
-/** Lo que David escribe de un personaje suyo; con `id`, edita ese. */
+/** Lo que quien estudia escribe de un personaje suyo; con `id`, edita ese. */
 export interface CambioPersonaje { id?: string; nombre: string; descripcion: string; tinta: Tinta }
 
 export interface PersonajeCuadernoProps {

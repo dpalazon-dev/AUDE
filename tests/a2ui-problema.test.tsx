@@ -271,7 +271,7 @@ describe("pendiente: escribir y enviar", () => {
 		assert.deepEqual(m.guardados.at(-1), { texto: "" }, "el borrador también se vacía");
 	});
 
-	it("si David sigue escribiendo mientras el servidor acepta, no se pisa lo nuevo", async () => {
+	it("si quien estudia sigue escribiendo mientras el servidor acepta, no se pisa lo nuevo", async () => {
 		const m = await montar();
 		await m.escribir(m.campo(), "intento 1");
 		await m.tecla(m.campo(), "Enter");

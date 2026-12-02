@@ -601,7 +601,7 @@ body {
    utilities read these vars; Source Sans 3 remains the default/loading face. */
 @theme {
 	--font-prose: var(--font-inter), var(--font-sans3), ui-sans-serif, system-ui, sans-serif;
-	/* HarnessAcademico (decisión de David del 23-nov-2026): títulos en Atkinson negrita, sin serifa; CMU sigue elegible. */
+	/* HarnessAcademico (decisión de quien estudia del 23-nov-2026): títulos en Atkinson negrita, sin serifa; CMU sigue elegible. */
 	--font-title: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -652,7 +652,7 @@ body {
 	--sidebar-ring: var(--ring);
 }
 
-/* HarnessAcademico (aspecto «limpio», 24-nov-2026): iconos de trazo fino, como en la referencia elegida por David. */
+/* HarnessAcademico (aspecto «limpio», 24-nov-2026): iconos de trazo fino, como en la referencia elegida por el proyecto. */
 svg.lucide {
 	stroke-width: 1.75;
 }

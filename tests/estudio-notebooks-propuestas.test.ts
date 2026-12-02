@@ -203,7 +203,7 @@ for (const primera of ['aceptar', 'descartar'] as const) {
   });
 }
 
-test('accepting a question inserts David\'s own retrieval block right after the paragraph, with the proposed question and answer', async t => {
+test('accepting a question inserts the learner\'s own retrieval block right after the paragraph, with the proposed question and answer', async t => {
   const f = await fixture(t);
   const nb = await conPropuestas(f);
   const out = await aceptar(f, nb, 'recuperacion');

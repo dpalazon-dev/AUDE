@@ -9,7 +9,7 @@ const textOf = (content: unknown): string => {
   return content.filter(b => b && (b as { type?: unknown }).type === 'text').map(b => String((b as { text?: unknown }).text ?? '')).join('\n');
 };
 
-/** What David and the tutor said, in order; tool traffic, thinking and failed turns are left out. */
+/** What the learner and the tutor said, in order; tool traffic, thinking and failed turns are left out. */
 export function transcriptText(record: ChatRecord): string {
   const lines: string[] = [];
   for (const message of record.messages as Message[]) {

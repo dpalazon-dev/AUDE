@@ -90,7 +90,7 @@ export async function judgeAttempt(inference: Inferencia, task: PracticeTask, an
   } catch { throw new StudyError('INVALID_INPUT', INVALID_JUDGMENT); }
 }
 
-/** Cues and rubric for a question David wrote: his question and answer go into the task verbatim. */
+/** Cues and rubric for a question the learner wrote: his question and answer go into the task verbatim. */
 export async function scaffoldOwnTask(inference: Inferencia, question: string, answer: string, signal: AbortSignal): Promise<GeneratedTask> {
   const model = await strongModel(inference);
   const value = await ask(inference, model, SCAFFOLD_SYSTEM, scaffoldRequest(question, answer), signal, INVALID_TASK);

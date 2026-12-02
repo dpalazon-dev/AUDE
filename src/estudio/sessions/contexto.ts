@@ -18,12 +18,12 @@ export interface ContextoConversacion {
   content: string;
   details: {
     tipo: TipoContexto; titulo: string; lineas: string[]; unidadId: string | null;
-    /** Solo un pasaje del lector: qué quiere David del tutor, la nota sobre la que preguntó y lo que falta. */
+    /** Solo un pasaje del lector: qué quiere quien estudia del tutor, la nota sobre la que preguntó y lo que falta. */
     intencion?: Intencion; nota?: { notebookId: string; blockId: string }; aviso?: string;
   };
 }
 
-/** Las tres intenciones con las que David pregunta por un pasaje; sin ninguna, el tutor empieza preguntándole qué entiende. */
+/** Las tres intenciones con las que quien estudia pregunta por un pasaje; sin ninguna, el tutor empieza preguntándole qué entiende. */
 export const INTENCIONES = ['entender', 'contrastar', 'contradiccion'] as const;
 export type Intencion = typeof INTENCIONES[number];
 
@@ -234,7 +234,7 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
         ...(u.capacidad ? [`What he wants to be able to do: ${u.capacidad}`] : []),
         ...(u.criterio ? [`How he will know he can: ${u.criterio}`] : []),
         ...visto,
-        // La Propuesta de la recomendación: la capacidad y el criterio que el tutor redactó y que siguen esperando a David (ahora en «Por decidir»).
+        // La Propuesta de la recomendación: la capacidad y el criterio que el tutor redactó y que siguen esperando a quien estudia (ahora en «Por decidir»).
         ...(u.sugerencia ? ['The tutor also drafted this new definition of the unit, still pending his decision:', `- Capability: ${u.sugerencia.capacidad}`, `- Criterion: ${u.sugerencia.criterio}`] : []),
         ...(intentos.length ? ['Recent attempts, most recent first:', ...intentos.map(i => `- ${i}`)] : []),
         ...(u.fuentes.length ? ['Sources:', ...u.fuentes.map(f => `- «${f.titulo}»: ${f.capturas} note(s) captured`)] : ['No sources linked yet.']),
@@ -251,7 +251,7 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
     if (sobre.tipo === 'hito') {
       const { plan, hito } = sobre;
       const hasta = plan.elementos.slice(0, plan.elementos.findIndex(e => e.id === hito.id) + 1).filter(e => !e.hecho);
-      // La Propuesta de la recomendación: el cambio que el tutor redactó y que sigue esperando a David (ahora en «Por decidir»).
+      // La Propuesta de la recomendación: el cambio que el tutor redactó y que sigue esperando a quien estudia (ahora en «Por decidir»).
       const cambio = r.propuestaId ? store.getProposal(r.propuestaId) : null;
       const enRiesgo = r.tipo === 'plan-en-riesgo';
       const content = [
@@ -275,7 +275,7 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
     }
     if (sobre.tipo === 'tema') {
       const { plan, tema } = sobre;
-      // La Propuesta de la recomendación: el cambio que el tutor redactó y que sigue esperando a David (ahora en «Por decidir»).
+      // La Propuesta de la recomendación: el cambio que el tutor redactó y que sigue esperando a quien estudia (ahora en «Por decidir»).
       const cambio = r.propuestaId ? store.getProposal(r.propuestaId) : null;
       const content = [
         `[Study context] — the learner opened this conversation from a tutor recommendation to give priority to a topic of his plan «${plan.goal}» that is falling behind the rest.`,

@@ -8,7 +8,7 @@ if (process.platform !== "win32" || process.arch !== "x64") {
 	throw new Error("desktop:dist:win requiere Node x64 en Windows");
 }
 
-// Any clean clone works; David's machine builds from the dedicated worktree work/compilado.
+// Any clean clone works; the learner's machine builds from the dedicated worktree work/compilado.
 const root = realpathSync(join(import.meta.dirname, ".."));
 const npm = process.env.npm_execpath;
 if (!npm) throw new Error("Ejecuta npm run desktop:dist:win");

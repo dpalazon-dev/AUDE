@@ -147,11 +147,11 @@ describe("vistas", () => {
 		assert.match(pregunta, /Pregunta para la base de conocimiento[\s\S]*¿Por qué\?[\s\S]*Falla en WADI\./);
 	});
 
-	it("un borrador del tutor lo dice en la cabecera y en la línea resuelta; uno de David, no", () => {
+	it("un borrador del tutor lo dice en la cabecera y en la línea resuelta; uno de quien estudia, no", () => {
 		const tutor = renderToStaticMarkup(<BorradorDeConocimientoVista estado="pendiente" origen="tutor" {...BORRADOR} confirmar={() => {}} descartar={() => {}} />);
 		assert.match(tutor, /Hecho para la base de conocimiento · del tutor/);
 		assert.match(renderToStaticMarkup(<BorradorDeConocimientoVista estado="confirmado" origen="tutor" {...BORRADOR} />), /Hecho para la base, del tutor ·/);
-		assert.doesNotMatch(renderToStaticMarkup(<BorradorDeConocimientoVista estado="pendiente" origen="david" {...BORRADOR} />), /del tutor/);
+		assert.doesNotMatch(renderToStaticMarkup(<BorradorDeConocimientoVista estado="pendiente" origen="estudiante" {...BORRADOR} />), /del tutor/);
 		assert.equal((raiz(borradorDeConocimiento({ ...BORRADOR, estado: "pendiente", origen: "tutor" })) as Record<string, unknown>).origen, "tutor");
 		assert.ok(crearProcesador(borradorDeConocimiento({ ...BORRADOR, estado: "pendiente", origen: "tutor" }), "BorradorDeConocimiento:d1", () => {}));
 	});

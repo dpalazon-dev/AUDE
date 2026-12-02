@@ -8,7 +8,7 @@ import { LIMITE_PROPUESTA, MAX_PROPUESTAS, type Propuesta } from './types.ts';
 
 const ABRE = '<propuestas>', CIERRA = '</propuestas>';
 
-/** The comment as David reads it, and the JSON the model attached (null when absent or unreadable). The tag never reaches the
+/** The comment as the learner reads it, and the JSON the model attached (null when absent or unreadable). The tag never reaches the
  * visible text, even when it is malformed or was cut short: markup in a margin note would be worse than a lost proposal. */
 export function separarPropuestas(raw: string): { texto: string; json: unknown | null } {
   const desde = raw.lastIndexOf(ABRE);

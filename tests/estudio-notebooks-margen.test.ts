@@ -31,7 +31,7 @@ function fixture(t: TestContext, { fuerte = true, respuesta = 'Pregunta tutor: �
   const llamadas: Llamada[] = [];
   const consultas: string[] = [];
   let hits: SearchResult = SIN_HITS;
-  /** Lo que ocurre mientras el modelo piensa: David sigue escribiendo, descartando... */
+  /** Lo que ocurre mientras el modelo piensa: quien estudia sigue escribiendo, descartando... */
   let durante: (() => void) | null = null;
   let texto = respuesta;
   const inference = {
@@ -64,7 +64,7 @@ test('a notebook without comments reads as before and keeps the field out of the
   assert.equal('comments' in parseNotebook(JSON.parse(JSON.stringify(nb))), false);
 });
 
-test('asking the tutor stores one comment in the notebook and never touches David\'s text', async t => {
+test('asking the tutor stores one comment in the notebook and never touches the learner\'s text', async t => {
   const f = fixture(t);
   const antes = f.crear();
   const out = await f.margen.comentar({ id: antes.id, anchor: ANCLA, kind: 'pregunta' });
@@ -216,14 +216,14 @@ async function conComentario(f: ReturnType<typeof fixture>, unitId: string | nul
 
 const roles = (f: ReturnType<typeof fixture>) => f.cuadernos.list()[0]!.comments![0]!.thread.map(m => m.role);
 
-test('David\'s reply joins the thread, persists, calls no model and never touches the page', async t => {
+test('The learner\'s reply joins the thread, persists, calls no model and never touches the page', async t => {
   const f = fixture(t);
   const { nb, comentario } = await conComentario(f);
   const out = f.margen.responder({ id: nb.id, commentId: comentario.id, text: '  Denso frente a one-hot.  ' });
   assert.deepEqual(out.blocks, nb.blocks);
   assert.equal(out.title, nb.title);
   assert.equal(out.revision, nb.revision + 1);
-  assert.deepEqual(out.comments![0]!.thread.map(m => [m.role, m.text]), [['tutor', 'Pregunta tutor: ¿denso respecto a qué?'], ['david', 'Denso frente a one-hot.']]);
+  assert.deepEqual(out.comments![0]!.thread.map(m => [m.role, m.text]), [['tutor', 'Pregunta tutor: ¿denso respecto a qué?'], ['estudiante', 'Denso frente a one-hot.']]);
   assert.equal(f.llamadas.length, 1, 'only the first comment called the model');
   assert.deepEqual(f.cuadernos.list()[0]!.comments, out.comments);
 });
@@ -238,7 +238,7 @@ test('a reply needs text, a live comment and room in the thread', async t => {
   assert.throws(() => f.margen.responder({ id: nb.id, commentId: comentario.id, text: 'hola' }), /descartado/);
   const g = fixture(t);
   const { nb: nb2, comentario: c2 } = await conComentario(g);
-  const lleno = Array.from({ length: 100 }, (_, i) => ({ id: `m${i}`, role: i % 2 ? 'david' as const : 'tutor' as const, text: 'x', at: NOW }));
+  const lleno = Array.from({ length: 100 }, (_, i) => ({ id: `m${i}`, role: i % 2 ? 'estudiante' as const : 'tutor' as const, text: 'x', at: NOW }));
   const actual = g.cuadernos.list()[0]!;
   g.store.saveNotebook({ ...actual, revision: actual.revision + 1, comments: [{ ...c2, thread: lleno }] }, actual.revision);
   assert.throws(() => g.margen.responder({ id: nb2.id, commentId: c2.id, text: 'hola' }), /lleno/);
@@ -264,35 +264,35 @@ test('the tutor answers in the thread with the strong model and the notebook plu
   assert.ok(l.user.trimEnd().endsWith('His latest message is the last one of the thread: answer it.'));
   assert.ok(l.user.indexOf('Tutor: Pregunta') < l.user.indexOf(`${nombreEstudiante()}: Respecto`), 'the thread goes in order');
   assert.deepEqual(out.comments![0]!.thread.map(m => [m.role, m.text]), [
-    ['tutor', 'Pregunta tutor: ¿denso respecto a qué?'], ['david', 'Respecto a one-hot, creo.'], ['tutor', 'Bien, ¿y qué ganas con ello?'],
+    ['tutor', 'Pregunta tutor: ¿denso respecto a qué?'], ['estudiante', 'Respecto a one-hot, creo.'], ['tutor', 'Bien, ¿y qué ganas con ello?'],
   ]);
   assert.deepEqual(out.blocks, nb.blocks);
   assert.equal(out.comments![0]!.state, 'abierto');
 });
 
-test('there is nothing to answer unless David spoke last', async t => {
+test('there is nothing to answer unless the learner spoke last', async t => {
   const f = fixture(t);
   const { nb, comentario } = await conComentario(f);
   await assert.rejects(() => f.margen.contestar({ id: nb.id, commentId: comentario.id }), /nada que contestar/);
   assert.equal(f.llamadas.length, 1, 'refused before paying for a call');
 });
 
-test('a failed or empty answer leaves the thread as it was, with David\'s message in it', async t => {
+test('a failed or empty answer leaves the thread as it was, with the learner\'s message in it', async t => {
   const f = fixture(t);
   const { nb, comentario } = await conComentario(f);
   f.margen.responder({ id: nb.id, commentId: comentario.id, text: 'Hola' });
   f.mientrasPiensa(() => { throw new Error('red caída'); });
   await assert.rejects(() => f.margen.contestar({ id: nb.id, commentId: comentario.id }), /red caída/);
-  assert.deepEqual(roles(f), ['tutor', 'david']);
+  assert.deepEqual(roles(f), ['tutor', 'estudiante']);
   f.mientrasPiensa(null);
   f.responderCon('   ');
   await assert.rejects(() => f.margen.contestar({ id: nb.id, commentId: comentario.id }), /no devolvió ninguna respuesta/);
-  assert.deepEqual(roles(f), ['tutor', 'david']);
+  assert.deepEqual(roles(f), ['tutor', 'estudiante']);
   f.responderCon('Ahora sí.');
-  assert.deepEqual((await f.margen.contestar({ id: nb.id, commentId: comentario.id })).comments![0]!.thread.map(m => m.role), ['tutor', 'david', 'tutor'], 'it can be asked again');
+  assert.deepEqual((await f.margen.contestar({ id: nb.id, commentId: comentario.id })).comments![0]!.thread.map(m => m.role), ['tutor', 'estudiante', 'tutor'], 'it can be asked again');
 });
 
-test('an answer in flight is not lost when David edits the page meanwhile', async t => {
+test('an answer in flight is not lost when the learner edits the page meanwhile', async t => {
   const f = fixture(t);
   const { nb, comentario } = await conComentario(f);
   f.margen.responder({ id: nb.id, commentId: comentario.id, text: 'Sigo' });
@@ -303,7 +303,7 @@ test('an answer in flight is not lost when David edits the page meanwhile', asyn
   });
   const out = await f.margen.contestar({ id: nb.id, commentId: comentario.id });
   assert.equal(out.comments![0]!.thread.length, 3);
-  assert.equal((out.blocks[1] as { text: string }).text, '¿Por qué no basta el one-hot? Editado.', 'David\'s edit survives the answer');
+  assert.equal((out.blocks[1] as { text: string }).text, '¿Por qué no basta el one-hot? Editado.', 'Quien estudia\'s edit survives the answer');
   assert.equal(out.revision, guardado!.revision + 1);
   assert.deepEqual(f.cuadernos.list()[0], out);
 });
@@ -314,7 +314,7 @@ test('an answer for a thread discarded or continued meanwhile is not written', a
   f.margen.responder({ id: nb.id, commentId: comentario.id, text: 'Uno' });
   f.mientrasPiensa(() => { f.margen.descartar({ id: nb.id, commentId: comentario.id }); });
   await assert.rejects(() => f.margen.contestar({ id: nb.id, commentId: comentario.id }), /descartado/);
-  assert.deepEqual(roles(f), ['tutor', 'david']);
+  assert.deepEqual(roles(f), ['tutor', 'estudiante']);
   const g = fixture(t);
   const { nb: nb2, comentario: c2 } = await conComentario(g);
   g.margen.responder({ id: nb2.id, commentId: c2.id, text: 'Uno' });
@@ -372,11 +372,11 @@ test('the thread instructions share the rules of the margin about his page', () 
   assert.match(THREAD_SYSTEM, /Spanish/);
 });
 
-test('David cannot write the message the tutor would have no room to answer', async t => {
+test('The learner cannot write the message the tutor would have no room to answer', async t => {
   const f = fixture(t);
   const { nb, comentario } = await conComentario(f);
   const actual = f.cuadernos.list()[0]!;
-  const hilo = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `m${i}`, role: i % 2 ? 'david' as const : 'tutor' as const, text: 'x', at: NOW }));
+  const hilo = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `m${i}`, role: i % 2 ? 'estudiante' as const : 'tutor' as const, text: 'x', at: NOW }));
   f.store.saveNotebook({ ...actual, revision: actual.revision + 1, comments: [{ ...comentario, thread: hilo(98) }] }, actual.revision);
   assert.equal(f.margen.responder({ id: nb.id, commentId: comentario.id, text: 'cabe' }).comments![0]!.thread.length, 99);
   assert.throws(() => f.margen.responder({ id: nb.id, commentId: comentario.id, text: 'ya no' }), /lleno/);

@@ -54,7 +54,7 @@ test('a space can hold several plans; archived plans are left out and the latest
   assert.throws(() => ops.editPlan({ id: a.id, expectedRevision: 1, goal: 'X' }), /cambió mientras tanto/);
 });
 
-test("David's edits apply at once, guarded by the plan revision", t => {
+test("The learner's edits apply at once, guarded by the plan revision", t => {
   const { ops } = setup(t);
   const p = ops.createPlan({ goal: 'ML' });
   const one = ops.changePlan({ id: p.id, expectedRevision: 1, ops: [
@@ -99,7 +99,7 @@ test('a tema of a proposed plan cannot be worked on, and the tutor cannot propos
   assert.deepEqual(ops.applyProposal({ id: change.id }).elementos.map(e => e.titulo), ['Regresión', 'Ejercicios']);
 });
 
-test("the tutor's capability and criterion wait on the unit until David accepts or discards them", t => {
+test("the tutor's capability and criterion wait on the unit until the learner accepts or discards them", t => {
   const { store, ops } = setup(t, () => LATER);
   store.saveUnit(unit({ id: 'u1', capability: '', criterion: '' }), null);
   const suggested = ops.suggestCapability('u1', { capability: 'Ajustar una recta', criterion: 'Sin mirar' }, 'chat1');

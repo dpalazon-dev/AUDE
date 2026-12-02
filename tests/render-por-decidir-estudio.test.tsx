@@ -18,7 +18,7 @@ const UNA_DE_CADA: LecturaPorDecidir = {
 	planes: [{ id: "p7", revision: 1, objetivo: "Planaridad", elementos: 4 }],
 	cambios: [{ id: "cp1", planId: "p1", objetivo: "Dominar grafos", descripcion: ["Quitar el tema «Recorridos BFS y DFS»"], motivo: "Ya lo dominas.", caducado: null }],
 	sugerencias: [{ unitId: "u1", revision: 2, titulo: "Dijkstra", capacidad: "Explicar la relajación", criterio: "Sin mirar" }],
-	borradores: [{ id: "d1", tipo: "pregunta", resumen: "¿Por qué GDN falla en WADI?", origen: "david", registros: 1 }],
+	borradores: [{ id: "d1", tipo: "pregunta", resumen: "¿Por qué GDN falla en WADI?", origen: "estudiante", registros: 1 }],
 };
 const lista = (props: Partial<React.ComponentProps<typeof ListaPorDecidir>> = {}) =>
 	renderToStaticMarkup(<ListaPorDecidir lectura={UNA_DE_CADA} acciones={acciones} {...props} />);

@@ -506,7 +506,7 @@ export const DEFAULT_CONFIDENCE_INDEX = 2;
 
 // ─── borradores de las superficies A2UI (en memoria) ──────────────────────────
 
-/** Lo que David lleva escrito en una superficie A2UI pendiente (texto de `Explicacion`, razonamiento, «Otra…» de
+/** Lo que quien estudia lleva escrito en una superficie A2UI pendiente (texto de `Explicacion`, razonamiento, «Otra…» de
  *  `Pregunta`): sobrevive a navegar y volver, por llamada, en el almacén de borradores de la sesión. */
 export interface BorradorDeSuperficie {
 	texto?: string;

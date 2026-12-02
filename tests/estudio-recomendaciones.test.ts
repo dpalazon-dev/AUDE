@@ -117,7 +117,7 @@ test('la primera tarea pendiente del plan activo recibe una recomendación vigen
 
 test('el motivo dice cómo abordar la tarea: nunca «ponte con X» ni repite el paso propuesto', async t => {
   const f = await fixture(t);
-  // Un paso propuesto en el mismo espacio: una unidad propuesta que David aún no ha decidido.
+  // Un paso propuesto en el mismo espacio: una unidad propuesta que quien estudia aún no ha decidido.
   await f.call('crear-unidad', { title: 'Producto escalar' });
   const inicio = await f.call<{ paso: { accion: string; motivo: string; titulo: string } | null }>('inicio');
   assert.ok(inicio.paso, 'hay un paso propuesto que la recomendación no debe repetir');
@@ -135,14 +135,14 @@ test('sin plan activo, sin tareas pendientes o con el plan propuesto o archivado
   assert.equal(await f.vigente(), null, 'sin planes');
   await plan(f, 'Solo temas', ['tema:Vectores', 'hito:Examen']);
   assert.equal(await f.vigente(), null, 'sin tareas');
-  // Un plan que el tutor propuso y David aún no aceptó.
+  // Un plan que el tutor propuso y quien estudia aún no aceptó.
   const ahora = new Date().toISOString();
   f.store.savePlan({
     id: 'plan-propuesto', revision: 1, createdAt: ahora, updatedAt: ahora, goal: 'Lo propone el tutor', estado: 'propuesto',
     elementos: [{ id: 'e1', tipo: 'tarea', titulo: 'Tarea del tutor', hecho: false }], origen: 'tutor', areaId: null,
   }, null);
   await f.call('crear-espacio', { name: 'Otro' }); // cualquier escritura: un evento
-  assert.equal(await f.vigente(), null, 'un plan que David aún no aceptó no recomienda');
+  assert.equal(await f.vigente(), null, 'un plan que quien estudia aún no aceptó no recomienda');
   const conTarea = await plan(f, 'Con tarea', ['tarea:Hoja 1']);
   assert.ok(await f.vigente());
   await f.call('editar-plan', { id: conTarea.id, expectedRevision: conTarea.revision, estado: 'archivado' });
@@ -360,7 +360,7 @@ test('un turno asentado es un evento: la conversación que vuelve a tener activi
   f.avanzar(29 * DIA);
   const nueva = (await f.vigente())!;
   assert.notEqual(nueva.id, primera.id, 'pasadas las cuatro semanas, la tarea vuelve a ser candidata');
-  // David retoma la conversación y el núcleo anuncia el fin del turno.
+  // Quien estudia retoma la conversación y el núcleo anuncia el fin del turno.
   f.chats.get('chat-tarea')!.updatedAt = new Date().toISOString();
   f.estudio.alTerminarTurno('chat-tarea');
   f.avanzar(1000);

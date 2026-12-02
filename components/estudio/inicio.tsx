@@ -59,7 +59,7 @@ export interface AccionesInicio {
 	abrirUnidad(unitId: string): void;
 	/** Crea un plan del espacio con su objetivo, sin pasar por el tutor, y lo abre. Un espacio admite varios. */
 	crearPlan(objetivo: string): void;
-	/** Abre la práctica de una unidad elegida por David, toque o no. */
+	/** Abre la práctica de una unidad elegida por el proyecto, toque o no. */
 	ponerAPrueba(unitId: string): void;
 	/** Biblioteca, en su acción de subir una fuente. */
 	anadirMaterial(): void;
@@ -103,7 +103,7 @@ export function InicioEstudio({ lectura, unidades, sinModelos = false, sinPlanes
 	ocupado: boolean;
 	error: string | null;
 	acciones: AccionesInicio;
-	/** Lo que espera una decisión de David y cómo abrir su panel; sin ello no se enseña la sección. */
+	/** Lo que espera una decisión de quien estudia y cómo abrir su panel; sin ello no se enseña la sección. */
 	porDecidir?: { total: number; abrir(): void; lectura: LecturaPorDecidir | null };
 }) {
 	const paso = lectura?.paso ?? null;

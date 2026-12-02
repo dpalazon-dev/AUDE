@@ -260,7 +260,7 @@ export function createSessionService(deps: SessionDeps): SessionService {
     async summarizeNow(chatId) {
       if (!CHAT_ID.test(chatId)) throw new Error('Conversación desconocida');
       // A background summary already queued is waited for; if it left the summary current, that is the answer,
-      // otherwise this request runs as David's own, so its errors reach him.
+      // otherwise this request runs as the learner's own, so its errors reach him.
       const pending = queued.get(chatId);
       if (pending) await pending.catch(() => {});
       const session = learning.listSessions().find(s => s.id === chatId);

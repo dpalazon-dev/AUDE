@@ -31,7 +31,7 @@ const pagina = (cambios: Partial<PlanLeido> = {}, extra: Partial<React.Component
 	renderToStaticMarkup(<PaginaPlanEstudio plan={{ ...PLAN, ...cambios }} ocupado={false} error={null} acciones={acciones} {...extra} />);
 
 describe("PaginaPlanEstudio", () => {
-	it("pinta el objetivo editable, el progreso como marca de David y los elementos en orden, con su tipo", () => {
+	it("pinta el objetivo editable, el progreso como marca de quien estudia y los elementos en orden, con su tipo", () => {
 		const html = pagina();
 		assert.match(html, /aria-label="Objetivo del plan"[^>]*>Aprender Machine Learning<\/textarea>/);
 		assert.match(html, /role="progressbar" aria-label="Elementos del plan marcados como hechos"[^>]*aria-valuemax="4" aria-valuenow="1"/);

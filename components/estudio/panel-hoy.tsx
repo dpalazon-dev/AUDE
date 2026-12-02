@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Piezas del panel de hoy (Inicio, variante B elegida por David el 24-nov-2026), fieles a la maqueta
+ * Piezas del panel de hoy (Inicio, variante B elegida por el proyecto el 24-nov-2026), fieles a la maqueta
  * `maquetas/inicio-tipografia-chat.html`: lista compacta «Para hoy» y las propuestas de «Por decidir» una a una.
  */
 import { cn } from "@/lib/utils";

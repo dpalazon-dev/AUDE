@@ -1,7 +1,7 @@
 /** El main REAL del compilado, sin pantalla: resuelve rutas.json y toma el
  * cerrojo de datos antes de lanzar el servidor, y se niega a arrancar si algo
  * falta o ya hay otra instancia. Carpetas temporales para userData y para las
- * rutas; nunca los datos de David. El módulo de cerrojo se ensaya aparte
+ * rutas; nunca los datos de quien estudia. El módulo de cerrojo se ensaya aparte
  * (cerrojo.test.ts): aquí se sustituye para no escribir archivos. */
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";

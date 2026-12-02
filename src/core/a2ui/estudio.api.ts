@@ -70,7 +70,7 @@ export const BorradorDeConocimientoApi = {
 	schema: z.object({
 		estado: z.enum(["pendiente", "confirmado", "descartado"]),
 		tipo: z.enum(["hecho", "pregunta", "sintesis"]),
-		origen: z.enum(["david", "tutor"]).optional(),
+		origen: z.enum(["estudiante", "tutor"]).optional(),
 		resumen: z.string(),
 		formulacion: z.string().optional(),
 		cita: z.object({ texto: z.string(), pagina: z.number().optional() }).optional(),
@@ -107,7 +107,7 @@ export const OfertaDelMargenApi = {
 	}),
 };
 
-/** Un diagrama Mermaid que el tutor dibujó a petición de David, en el margen de Cuadernos; el ancla es el comentario. */
+/** Un diagrama Mermaid que el tutor dibujó a petición del proyecto, en el margen de Cuadernos; el ancla es el comentario. */
 export const DibujoDelTutorApi = {
 	name: "DibujoDelTutor",
 	schema: z.object({
@@ -162,7 +162,7 @@ export const CierreDeBloqueApi = {
 	}),
 };
 
-/** Las funciones de dominio: locales, sin turno y solo con un gesto de David (`requiresUserActivation`). */
+/** Las funciones de dominio: locales, sin turno y solo con un gesto de quien estudia (`requiresUserActivation`). */
 export const AceptarPlanFn = {
 	name: "aceptarPlan",
 	returnType: "void" as const,

@@ -1,6 +1,6 @@
 /** Qué KBOL usa la app: la carcasa lee carpeta, commit y versiones sin lanzar
  * procesos (electron/kbol-version.cjs). Carpetas temporales con un `.git` de
- * mentira: nunca se toca el KBOL de David. */
+ * mentira: nunca se toca el KBOL de quien estudia. */
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";

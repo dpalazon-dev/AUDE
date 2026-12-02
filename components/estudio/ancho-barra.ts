@@ -1,5 +1,5 @@
 /**
- * El ancho de la barra lateral desplegada, que David ajusta arrastrando su borde (petición del 23-nov-2026):
+ * El ancho de la barra lateral desplegada, que quien estudia ajusta arrastrando su borde (petición del 23-nov-2026):
  * entre 200 y 480 px, 256 por defecto (el de shadcn, en la escala del tema), y se recuerda en este navegador como las secciones plegadas.
  */
 export const ANCHO_MINIMO = 200;

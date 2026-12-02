@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Progreso (ticket 10, historia 41; rediseño `.scratch/rediseno-ux`, decisión de David del 27-nov-2026: «Tres
+ * Progreso (ticket 10, historia 41; rediseño `.scratch/rediseno-ux`, decisión de quien estudia del 27-nov-2026: «Tres
  * bloques»). Responde a dónde estás, qué has avanzado y qué necesita atención, y separa tres cosas que no son lo mismo:
  *
  * - Qué toca ahora: los pasos propuestos y los repasos de hoy, de la lectura `inicio`.
@@ -57,7 +57,7 @@ export function veredictoCalibracion(c: NonNullable<LecturaProgreso["calibration
 	return brecha > 0 ? "Confías más de lo que recuperas sin ayuda." : "Recuperas más de lo que crees.";
 }
 
-/** Lo que cuentan los planes del espacio: los temas que ya tienen unidad y las marcas de David por tipo. */
+/** Lo que cuentan los planes del espacio: los temas que ya tienen unidad y las marcas de quien estudia por tipo. */
 export interface CuentaPlanes {
 	temas: { trabajados: number; total: number };
 	tareas: { hechas: number; total: number };

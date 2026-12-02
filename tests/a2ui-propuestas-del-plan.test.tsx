@@ -243,7 +243,7 @@ describe("el chat y la página leen lo mismo: el registro", () => {
 		assert.deepEqual(llamadas[0], { operation: "superficie", input: { componente: "PropuestaDePlan", id: "plan_1" } });
 		assert.match(m.host.textContent ?? "", /Plan propuesto/);
 
-		// David lo acepta en la página del plan, sin turno: el registro cambia y Estudio avisa.
+		// Quien estudia lo acepta en la página del plan, sin turno: el registro cambia y Estudio avisa.
 		estado = "aceptado";
 		await c.avisar("estudio-changed");
 		await esperar(() => /aceptado:/.test(m.host.textContent ?? ""));

@@ -35,7 +35,7 @@ export interface VozVista {
 	activo: boolean;
 	/** El id del mensaje que suena ahora, si suena alguno. */
 	leyendo: string | null;
-	/** Lo que David debe saber: no hay voz en español (se usa la predeterminada) o el motor falló. */
+	/** Lo que quien estudia debe saber: no hay voz en español (se usa la predeterminada) o el motor falló. */
 	aviso: "sin-espanol" | "fallo" | null;
 	alternar(): void;
 	leer(mensajeId: string, texto: string): void;

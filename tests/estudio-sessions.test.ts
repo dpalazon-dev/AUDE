@@ -51,7 +51,7 @@ function setup(t: TestContext, options: { chats?: ChatRecord[]; cheap?: boolean;
   return { store, chats, sessions, requests, changes: () => changes };
 }
 
-test('the transcript keeps what David and the tutor said, without thinking, tools or failed turns; a long one keeps its end', () => {
+test('the transcript keeps what the learner and the tutor said, without thinking, tools or failed turns; a long one keeps its end', () => {
   const text = transcriptText(chat('c1', NOW, [], 'Hola'));
   assert.equal(text, `${nombreEstudiante()}: Hola\n\nTutor: Respuesta del tutor.`);
   const clipped = clip('a'.repeat(50) + 'FINAL', 30);

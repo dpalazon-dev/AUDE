@@ -179,7 +179,7 @@ test("sin modo proactivo (o sin modelo, o con el tope agotado) no hay nada que h
 	assert.deepEqual(s.decidir(), { accion: "nada", motivo: "inactivo" });
 });
 
-test("tras un fallo no reintenta hasta que David escriba de nuevo y haya una pausa", () => {
+test("tras un fallo no reintenta hasta que quien estudia escriba de nuevo y haya una pausa", () => {
 	const s = sesion();
 	s.escribir("a", P1);
 	s.pasar(8 * S);
@@ -213,12 +213,12 @@ test("secuencia entera: escribe, pausa, lee, escribe otro, pausa, lee, y a los t
 	s.escribir("d", `${P2} (cuarto)`); s.pasar(8 * S);
 	assert.deepEqual(paso(), { accion: "nada", motivo: "abiertos" });
 	assert.deepEqual(leidas, ["a", "b", "c"]);
-	// David atiende uno: vuelve a poder leer.
+	// Quien estudia atiende uno: vuelve a poder leer.
 	abiertos = 2;
 	assert.deepEqual(paso(), { accion: "leer", blockId: "d" });
 });
 
-test("abiertosSinAtender cuenta los abiertos a los que David no ha respondido, de cualquier origen", () => {
+test("abiertosSinAtender cuenta los abiertos a los que quien estudia no ha respondido, de cualquier origen", () => {
 	const c = (state: Comentario["state"], origen?: "proactivo"): Comentario => ({
 		id: `${state}-${Math.random()}`, anchor: { blockId: "a", text: "x", start: 0, end: 1, prefix: "", suffix: "" },
 		persona: "tutor", kind: "pregunta", state, createdAt: "", thread: [], ...(origen ? { origen } : {}),
@@ -226,11 +226,11 @@ test("abiertosSinAtender cuenta los abiertos a los que David no ha respondido, d
 	assert.equal(abiertosSinAtender(undefined), 0);
 	assert.equal(abiertosSinAtender([c("abierto"), c("abierto", "proactivo"), c("atendido"), c("descartado")]), 2);
 	// Responder en el hilo lo atiende, aunque siga abierto: el tutor vuelve a poder comentar.
-	const respondido: Comentario = { ...c("abierto"), thread: [{ id: "m1", role: "tutor", text: "¿Por qué?", at: "" }, { id: "m2", role: "david", text: "Porque…", at: "" }] };
+	const respondido: Comentario = { ...c("abierto"), thread: [{ id: "m1", role: "tutor", text: "¿Por qué?", at: "" }, { id: "m2", role: "estudiante", text: "Porque…", at: "" }] };
 	assert.equal(abiertosSinAtender([respondido, c("abierto")]), 1);
 });
 
-test("parrafosParaLeer toma las notas con su texto como lo ve David, símbolo incluido, y deja fuera bloques y citas", () => {
+test("parrafosParaLeer toma las notas con su texto como lo ve quien estudia, símbolo incluido, y deja fuera bloques y citas", () => {
 	const lista = parrafosParaLeer([
 		{ id: "a", kind: "nota", symbol: "?", text: "¿Por qué?", locator: "", quote: "" },
 		{ id: "b", kind: "error", wrong: "x", cause: "y", fix: "z" },

@@ -43,7 +43,7 @@ const nacido = (id: string, contexto: Nacimiento['contexto']): Nacimiento => ({ 
 
 test('capturar con contexto guarda el nacimiento de cada registro de conocimiento del borrador, no el de las fuentes', async t => {
   const f = await setup(t);
-  const draft = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'GDN', clase_entidad: 'metodo' }] }, 'david', { unidadId: 'U1', chatId: 'c1' });
+  const draft = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'GDN', clase_entidad: 'metodo' }] }, 'estudiante', { unidadId: 'U1', chatId: 'c1' });
   const hecho = draft.records.find(x => x.record.type === 'fact')!.record.id;
   assert.equal(f.store.getNacimiento(hecho)?.contexto.unidadId, 'U1');
   assert.equal(f.store.getNacimiento(hecho)?.contexto.chatId, 'c1');
@@ -54,17 +54,17 @@ test('capturar con contexto guarda el nacimiento de cada registro de conocimient
 
 test('sin contexto no guarda nada, y un contexto vacío tampoco', async t => {
   const f = await setup(t);
-  await f.kb.captureFact(FACT, 'david');
-  await f.kb.captureFact({ ...FACT, afirmacion: 'Otra afirmación distinta.' }, 'david', {});
+  await f.kb.captureFact(FACT, 'estudiante');
+  await f.kb.captureFact({ ...FACT, afirmacion: 'Otra afirmación distinta.' }, 'estudiante', {});
   assert.deepEqual(f.store.listNacimientos(), []);
 });
 
 test('una pregunta y una síntesis nacen con el contexto que se les pasa', async t => {
   const f = await setup(t);
-  const hecho = await f.kb.captureFact(FACT, 'david');
+  const hecho = await f.kb.captureFact(FACT, 'estudiante');
   await f.kb.confirm({ draftIds: [hecho.id] });
   const id = hecho.records.find(x => x.record.type === 'fact')!.record.id;
-  const pregunta = await f.kb.addQuestion({ titulo: '¿Y si?', texto: 'No se sabe.', subtipo: 'incognita', condicionCierre: 'Se mide.', basadaEn: [id] }, 'david', { cuadernoId: 'N1' });
+  const pregunta = await f.kb.addQuestion({ titulo: '¿Y si?', texto: 'No se sabe.', subtipo: 'incognita', condicionCierre: 'Se mide.', basadaEn: [id] }, 'estudiante', { cuadernoId: 'N1' });
   const sintesis = await f.kb.addSynthesis({ titulo: 'Resumen', texto: 'Texto.', dependencias: [id] }, 'tutor', { unidadId: 'U2' });
   assert.equal(f.store.getNacimiento(pregunta.records[0]!.record.id)?.contexto.cuadernoId, 'N1');
   assert.equal(f.store.getNacimiento(sintesis.records[0]!.record.id)?.contexto.unidadId, 'U2');
@@ -72,7 +72,7 @@ test('una pregunta y una síntesis nacen con el contexto que se les pasa', async
 
 test('un contexto inválido no deja borrador ni nacimientos', async t => {
   const f = await setup(t);
-  await assert.rejects(f.kb.captureFact(FACT, 'david', { unidadId: 'con espacios' }), /unidadId/);
+  await assert.rejects(f.kb.captureFact(FACT, 'estudiante', { unidadId: 'con espacios' }), /unidadId/);
   assert.deepEqual(f.store.listDrafts(), []);
   assert.deepEqual(f.store.listNacimientos(), []);
 });

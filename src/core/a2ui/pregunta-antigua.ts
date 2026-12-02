@@ -2,7 +2,7 @@
  * Adaptador de lectura de las preguntas antiguas (ADR 0008, ticket 18): el resultado de una respuesta guardada antes de
  * A2UI (sin `details.a2ui`) se lee como la superficie resuelta de `Pregunta`. Nunca se reescribe la transcripción y
  * nunca se recalcula nada: el orden de las opciones, lo elegido y la calificación son los que quedaron registrados
- * (`options` es la instantánea de lo que David vio, ya barajada); de la llamada solo vienen los textos que escribió el
+ * (`options` es la instantánea de lo que quien estudia vio, ya barajada); de la llamada solo vienen los textos que escribió el
  * modelo (enunciado, detalles, descripciones), como en la tarjeta de siempre.
  */
 

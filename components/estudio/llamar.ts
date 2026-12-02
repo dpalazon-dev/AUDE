@@ -11,7 +11,7 @@ export async function llamarEstudio<T = unknown>(operation: string, input?: unkn
 	return body?.result as T;
 }
 
-/** Un cambio de David en los elementos de su plan; se aplica al momento (spec de planes, decisión 9). */
+/** Un cambio de quien estudia en los elementos de su plan; se aplica al momento (spec de planes, decisión 9). */
 export type CambioDelPlan =
 	| { op: "add"; tipo: "tema" | "tarea" | "hito"; titulo: string; fecha?: string; index?: number }
 	| { op: "remove"; elementoId: string }

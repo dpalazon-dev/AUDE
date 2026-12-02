@@ -2,7 +2,7 @@
 
 /**
  * La vista de `BorradorDeConocimiento` (ADR 0008, ticket 23): un hecho, una pregunta o una síntesis para la base de
- * conocimiento que espera la confirmación de David, con su formulación y, si es un hecho, su cita. Pendiente: «Confirmar»
+ * conocimiento que espera la confirmación de quien estudia, con su formulación y, si es un hecho, su cita. Pendiente: «Confirmar»
  * (acción principal) y «Descartar» (enlace de texto secundario), sin abrir turno. Resuelto: una línea con el estado que se
  * despliega con la formulación y la cita. Mismo componente en el chat y en «Por decidir». Vista pura.
  */
@@ -15,7 +15,7 @@ import { FOCO } from "./pregunta-vista";
 export interface BorradorDeConocimientoVistaProps {
 	estado: "pendiente" | "confirmado" | "descartado";
 	tipo: "hecho" | "pregunta" | "sintesis";
-	origen?: "david" | "tutor";
+	origen?: "estudiante" | "tutor";
 	resumen: string;
 	formulacion?: string;
 	cita?: { texto: string; pagina?: number };

@@ -120,7 +120,7 @@ test('Markdown keeps the notation and quotes; Anki gets only complete questions,
   assert.match(out.text, /estudio-b\t¿Qué minimiza\?\tEl error cuadrático<br>regularizado\testudio Factorizacion\n$/);
 });
 
-test('los límites de la página que David puede alcanzar se dicen en español', t => {
+test('los límites de la página que quien estudia puede alcanzar se dicen en español', t => {
   const { s } = service(t);
   const nb = s.create({ title: 'Límites', kind: 'libre' });
   const nota = (i: number, text = 'x') => ({ id: `n${i}`, kind: 'nota', symbol: null, text, locator: '', quote: '' });

@@ -10,7 +10,7 @@ export type Tarea = "guiada" | "libre" | "estructural" | "aplicada" | "comparaci
 
 export type TipoElemento = "tema" | "tarea" | "hito";
 export type EstadoPlan = "propuesto" | "activo" | "archivado";
-/** Un elemento de un plan; un tema que David decidió trabajar lleva su unidad. */
+/** Un elemento de un plan; un tema que quien estudia decidió trabajar lleva su unidad. */
 export interface ElementoPlan {
 	id: string;
 	tipo: TipoElemento;
@@ -100,7 +100,7 @@ export interface LecturaPorDecidir {
 	/** `caducado`: por qué ya no se puede aplicar; solo cabe descartarlo. */
 	cambios: { id: string; planId: string; objetivo: string; descripcion: string[]; motivo: string; caducado: string | null }[];
 	sugerencias: { unitId: string; revision: number; titulo: string; capacidad: string; criterio: string }[];
-	borradores: { id: string; tipo: "hecho" | "pregunta" | "sintesis"; resumen: string; origen: "david" | "tutor"; registros: number }[];
+	borradores: { id: string; tipo: "hecho" | "pregunta" | "sintesis"; resumen: string; origen: "estudiante" | "tutor"; registros: number }[];
 }
 
 /** La lectura `agenda` (`src/estudio/agenda.ts`): por día con algo, lo pendiente y lo hecho del espacio. */

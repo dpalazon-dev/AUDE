@@ -10,7 +10,7 @@ import type { KbEntity } from '../src/estudio/kb/types.ts';
 import { fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
 
 const entidad = (id: string, nombre: string): KbEntity => ({
-  id, type: 'entity', class: 'record', title: nombre, description: `${nombre}.`, scope: 'estudio', author: 'human:david',
+  id, type: 'entity', class: 'record', title: nombre, description: `${nombre}.`, scope: 'estudio', author: 'human:ana',
   events: [], sources: [], state: 'proposed', name: nombre, aliases: [], entity_class: 'dataset',
 });
 

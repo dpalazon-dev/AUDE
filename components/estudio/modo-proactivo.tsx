@@ -2,7 +2,7 @@
 
 /**
  * El modo del tutor en la cabecera del cuaderno (ticket 12e): un interruptor entre «Lee y comenta solo» y «Cuando se lo
- * pido» y, debajo, el aviso cuando dejó de comentar solo por algo que David debe saber. Lo que ha gastado hoy frente a su
+ * pido» y, debajo, el aviso cuando dejó de comentar solo por algo que quien estudia debe saber. Lo que ha gastado hoy frente a su
  * tope diario (`TopeDiario`) vive en Propiedades desde la revisión de la cabecera (23-nov-2026): la cabecera solo enseña lo
  * esencial. Es la forma de la línea de modo de riddled.ai, con la tinta
  * del margen en el punto; ni su marca ni sus textos.

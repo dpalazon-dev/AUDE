@@ -2,13 +2,13 @@ import { fields, id, text } from '../study/schema.ts';
 import { StudyError } from '../study/types.ts';
 import type { KbRecord } from './types.ts';
 
-/** Knowledge waiting for David: nothing reaches the KBOL repository until he confirms it. */
+/** Knowledge waiting for the learner: nothing reaches the KBOL repository until he confirms it. */
 export interface KbDraft {
   id: string;
   revision: number;
   kind: 'hecho' | 'pregunta' | 'sintesis';
   summary: string;
-  origin: 'david' | 'tutor';
+  origin: 'estudiante' | 'tutor';
   records: { record: KbRecord; body: string }[];
   status: 'pendiente' | 'confirmado' | 'descartado';
   createdAt: string;
@@ -20,7 +20,7 @@ function invalid(message: string): never { throw new StudyError('INVALID_INPUT',
 export function parseDraft(value: unknown): KbDraft {
   const r = fields(value, ['id', 'revision', 'kind', 'summary', 'origin', 'records', 'status', 'createdAt', 'commit'], 'draft');
   if (!['hecho', 'pregunta', 'sintesis'].includes(r.kind as string)) invalid('draft.kind has an unsupported value');
-  if (!['david', 'tutor'].includes(r.origin as string)) invalid('draft.origin has an unsupported value');
+  if (!['estudiante', 'tutor'].includes(r.origin as string)) invalid('draft.origin has an unsupported value');
   if (!['pendiente', 'confirmado', 'descartado'].includes(r.status as string)) invalid('draft.status has an unsupported value');
   if (!Number.isSafeInteger(r.revision) || (r.revision as number) < 1) invalid('draft.revision must be a positive integer');
   if (!Array.isArray(r.records) || r.records.length === 0) invalid('draft.records must be a non-empty list');

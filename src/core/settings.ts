@@ -167,7 +167,7 @@ export interface ProviderKeyMissing {
 const PROVIDER_KEY_MISSING_TAIL = "key is set — add one in Settings → Keys";
 const CLAUDE_CODE_UNAVAILABLE = "Claude Code is unavailable. Enable and set it up in Settings → Providers.";
 /** HarnessAcademico: los proveedores sin clave (ChatGPT y las suscripciones) se conectan con una cuenta; decirles «añade una
- * clave» mandaba a David a un sitio equivocado. Cola fija para el comparador, como la de arriba. */
+ * clave» mandaba a quien estudia a un sitio equivocado. Cola fija para el comparador, como la de arriba. */
 const SIN_CONEXION_TAIL = "no está conectado. Conéctalo en Ajustes › Proveedores.";
 const NOMBRE_CONEXION: Record<string, string> = { chatgpt: "ChatGPT", "github-copilot": "GitHub Copilot", xai: "Grok" };
 export function providerKeyMissing(provider: string, slots: ModelSlotName[]): ProviderKeyMissing {

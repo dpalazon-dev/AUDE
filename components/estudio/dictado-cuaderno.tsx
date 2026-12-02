@@ -2,7 +2,7 @@
 
 /**
  * Dictar en el cuaderno (ticket 12i). Un micrófono en la cabecera y el atajo de dictado con el cursor en la página. Lo dictado
- * entra donde estaba el cursor al empezar (un párrafo, un campo de una tarjeta o el título), como texto de David, sin tocar el
+ * entra donde estaba el cursor al empezar (un párrafo, un campo de una tarjeta o el título), como texto de quien estudia, sin tocar el
  * resto de la página. El reconocimiento es local (Parakeet, `src/server/stt.ts`): el audio no sale del equipo.
  *
  * El texto entra por el mismo camino que lo tecleado: se cambia el valor del campo y se lanza su evento `input`, así cada campo

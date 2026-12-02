@@ -37,7 +37,7 @@ export interface SuperficieProps {
 	plegable?: boolean;
 	/** Descarta la pregunta pendiente (el mismo efecto que el diálogo de abortar). */
 	onDescartar?: () => void;
-	/** Lo que David dejó escrito y dónde se guarda lo que escribe (solo la pregunta activa). */
+	/** Lo que quien estudia dejó escrito y dónde se guarda lo que escribe (solo la pregunta activa). */
 	borrador?: BorradorDeSuperficie;
 	onBorrador?: (cambio: Partial<BorradorDeSuperficie>) => void;
 	/** Solo `Trabajo` resuelta: el resultado del mensaje que la porta (la superficie nunca lo lleva). */

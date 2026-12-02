@@ -3,7 +3,7 @@
 /**
  * La nota de la que nació una conversación (ticket 07 de «marcas propias»). Bajo la tarjeta de contexto, una línea pequeña dice
  * de qué nota viene y ofrece «Resolver la nota», que abre la misma línea de resolución del cuaderno, vacía. El tutor no resuelve
- * ni sugiere la resolución: la escribe David y se guarda con `resolver-nota`, que no toca el texto de la nota. Con la nota ya
+ * ni sugiere la resolución: la escribe quien estudia y se guarda con `resolver-nota`, que no toca el texto de la nota. Con la nota ya
  * resuelta, la línea lo dice y ofrece abrirla; si la nota ya no existe, o su símbolo no es `?` ni `⚠`, no se pinta nada.
  */
 import { useEffect, useState } from "react";

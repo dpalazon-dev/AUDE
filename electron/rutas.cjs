@@ -1,7 +1,7 @@
 "use strict";
 /** Rutas de trabajo del compilado de HarnessAcademico (fork, 2026-11).
  *
- * `<userData>\rutas.json` dice dónde viven los datos de David. La carcasa las
+ * `<userData>\rutas.json` dice dónde viven los datos de quien estudia. La carcasa las
  * pasa al servidor como variables de entorno. Una variable ya definida gana a
  * la clave del archivo. Nunca hay valores por defecto: si falta algo o una
  * ruta no existe, se devuelve el error y la carcasa se niega a arrancar. */

@@ -10,7 +10,7 @@ export type TipoRecomendacion = typeof TIPOS_RECOMENDACION[number];
 export const ESTADOS_RECOMENDACION = ['vigente', 'aceptada', 'descartada', 'caducada'] as const;
 export type EstadoRecomendacion = typeof ESTADOS_RECOMENDACION[number];
 
-/** Por qué caducó: su disparador dejó de cumplirse, pasaron siete días sin atenderla, se cambió de espacio activo o David apagó las recomendaciones. */
+/** Por qué caducó: su disparador dejó de cumplirse, pasaron siete días sin atenderla, se cambió de espacio activo o quien estudia apagó las recomendaciones. */
 export const CAUSAS_DE_CADUCIDAD = ['disparador', 'tiempo', 'espacio', 'ajuste'] as const;
 export type CausaDeCaducidad = typeof CAUSAS_DE_CADUCIDAD[number];
 
@@ -60,7 +60,7 @@ export interface RecomendacionTutor {
   creadaEn: string;
   /** Cuándo dejó de estar vigente; null mientras lo está. */
   cerradaEn: string | null;
-  /** Cuándo David la dejó para más tarde (la primera vez); la recomendación sigue vigente. */
+  /** Cuándo quien estudia la dejó para más tarde (la primera vez); la recomendación sigue vigente. */
   aplazadaEn: string | null;
   /** Cuándo se abrió el spotlight (la primera vez): una sola entrada por recomendación, también tras recargar. */
   mostradaEn: string | null;

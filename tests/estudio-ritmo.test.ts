@@ -114,7 +114,7 @@ test('días estudiados y racha con la definición de la agenda; otro espacio no 
   intento(f.store, flujo!.id, 'i-hoy', d(0));
   volcado(f.store, cortes!.id, d(1));
   intento(f.store, cortes!.id, 'i-ayer', d(1));
-  conversacion(f, 'c-david', area, [{ role: 'user', at: d(2) }, { role: 'assistant', at: d(2) }]);
+  conversacion(f, 'c-ana', area, [{ role: 'user', at: d(2) }, { role: 'assistant', at: d(2) }]);
   // Solo escribió el tutor: hace tres días no se estudió y la racha se corta ahí.
   conversacion(f, 'c-tutor', area, [{ role: 'user', at: d(40) }, { role: 'assistant', at: d(3) }]);
   volcado(f.store, flujo!.id, d(5));

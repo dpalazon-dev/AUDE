@@ -3,7 +3,7 @@
 /**
  * La vista de `OfertaDelMargen` (ADR 0008, ticket 24): lo que el tutor ofrece junto a un comentario del margen de Cuadernos,
  * bajo el comentario y sin tocar la página. Pendiente: lo ofrecido, «Aceptar» (acción principal) y «Descartar» (enlace de texto),
- * y no hace nada hasta que David pulsa; una conexión no se acepta, se abre. Si ya no aplica solo admite descartarse. Resuelta:
+ * y no hace nada hasta que quien estudia pulsa; una conexión no se acepta, se abre. Si ya no aplica solo admite descartarse. Resuelta:
  * una línea que dice dónde quedó y se despliega con lo ofrecido. Vista pura: la implementación del catálogo conecta las funciones.
  */
 

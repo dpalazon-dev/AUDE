@@ -1,6 +1,6 @@
 /**
  * Plantilla de `DibujoDelTutor` del catálogo `estudio` (ADR 0008, ticket 25): un diagrama Mermaid que el tutor dibujó a
- * petición de David, en el margen de Cuadernos. Pura y determinista.
+ * petición del proyecto, en el margen de Cuadernos. Pura y determinista.
  *
  * Como `OfertaDelMargen`, nace SIN turno: la verdad es el dibujo guardado en el comentario y la superficie es su proyección.
  * El ancla es el comentario. `surfaceId` = `DibujoDelTutor:<id>` con `id` = `<cuaderno>:<comentario>:<dibujo>`. Un dibujo

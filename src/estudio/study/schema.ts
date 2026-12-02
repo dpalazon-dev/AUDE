@@ -231,7 +231,7 @@ export function parsePlanOp(value: unknown, path: string): PlanOp {
   }
 }
 
-/** David's direct edits: the proposal ops plus `edit`. */
+/** The learner's direct edits: the proposal ops plus `edit`. */
 export function parseCambioPlan(value: unknown, path: string): CambioPlan {
   const r = object(value, path);
   if (r.op !== 'edit') return parsePlanOp(r, path);
@@ -260,7 +260,7 @@ export function parseProposal(value: unknown): PlanProposal {
     baseRevision: revision(r.baseRevision, 'proposal.baseRevision'),
     ops: list(r.ops, 100, 'proposal.ops', parsePlanOp),
     rationale: text(r.rationale, LIMITS.rationale, 'proposal.rationale'),
-    author: member(r.author, ['tutor', 'david'] as const, 'proposal.author'),
+    author: member(r.author, ['tutor', 'estudiante'] as const, 'proposal.author'),
     status: member(r.status, ['pendiente', 'aplicada', 'rechazada', 'obsoleta'] as const, 'proposal.status'),
     createdAt: instant(r.createdAt, 'proposal.createdAt'),
   };

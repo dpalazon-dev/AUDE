@@ -12,7 +12,7 @@ import { deducirNota, textoDeNota, type Nota } from "./pagina";
 export interface ConfigProactiva {
 	/** Silencio, en ms, desde la última edición o la última lectura, antes de que el tutor lea. */
 	pausaMs: number;
-	/** Con este número de comentarios abiertos sin atender, el tutor calla hasta que David responda o descarte. */
+	/** Con este número de comentarios abiertos sin atender, el tutor calla hasta que quien estudia responda o descarte. */
 	maxAbiertos: number;
 	/** Un párrafo con menos letras que esto (sin contar su símbolo) no merece una llamada. */
 	minCaracteres: number;
@@ -20,7 +20,7 @@ export interface ConfigProactiva {
 
 export const CONFIG_PROACTIVA: ConfigProactiva = { pausaMs: 8000, maxAbiertos: 3, minCaracteres: 30 };
 
-/** Un párrafo de la página tal y como lo ve David: su texto con el símbolo al principio. */
+/** Un párrafo de la página tal y como lo ve quien estudia: su texto con el símbolo al principio. */
 export interface Parrafo { id: string; texto: string }
 
 export interface EntradaLectura {
@@ -41,7 +41,7 @@ export interface EntradaLectura {
 	enVuelo: boolean;
 	/** El cuaderno está en «Lee y comenta solo», hay modelo barato y no se ha agotado el tope. */
 	activo: boolean;
-	/** La última lectura falló y David no ha escrito desde entonces. */
+	/** La última lectura falló y quien estudia no ha escrito desde entonces. */
 	fallo: boolean;
 }
 
@@ -51,7 +51,7 @@ export type Decision =
 	| { accion: "esperar"; enMs: number }
 	| { accion: "nada"; motivo: MotivoNada };
 
-/** Lo que había en la página al abrir el cuaderno: nada de lo que ya estaba se comenta sin que David lo toque. */
+/** Lo que había en la página al abrir el cuaderno: nada de lo que ya estaba se comenta sin que quien estudia lo toque. */
 export const estadoInicialLectura = (parrafos: readonly Parrafo[]): Record<string, string> =>
 	Object.fromEntries(parrafos.map(p => [p.id, p.texto]));
 
@@ -59,9 +59,9 @@ export const estadoInicialLectura = (parrafos: readonly Parrafo[]): Record<strin
 export const parrafosParaLeer = (blocks: readonly BloqueCuaderno[]): Parrafo[] =>
 	blocks.filter((b): b is Nota => b.kind === "nota").map(b => ({ id: b.id, texto: textoDeNota(b) }));
 
-/** Comentarios abiertos a los que David aún no ha respondido en su hilo: responder (o descartar, o volver a la nota) lo atiende. */
+/** Comentarios abiertos a los que quien estudia aún no ha respondido en su hilo: responder (o descartar, o volver a la nota) lo atiende. */
 export const abiertosSinAtender = (comments: readonly Comentario[] | undefined): number =>
-	(comments ?? []).filter(c => c.state === "abierto" && !c.thread.some(m => m.role === "david")).length;
+	(comments ?? []).filter(c => c.state === "abierto" && !c.thread.some(m => m.role === "estudiante")).length;
 
 /** Los párrafos que ya recibieron un comentario del tutor por su cuenta. */
 export const comentadosPorElTutor = (comments: readonly Comentario[] | undefined): Set<string> =>
@@ -78,7 +78,7 @@ function candidato(e: EntradaLectura, config: ConfigProactiva): string | null {
 
 /**
  * Qué toca ahora. Se llama tras cada cambio y cuando vence el aplazamiento que devolvió.
- * - «esperar»: hay algo que leer, pero David acaba de escribir (o acaba de terminar una lectura): faltan `enMs`.
+ * - «esperar»: hay algo que leer, pero quien estudia acaba de escribir (o acaba de terminar una lectura): faltan `enMs`.
  * - «leer»: pausa cumplida; se lee ese párrafo.
  * - «nada»: no toca, o no puede tocar; no hace falta volver a llamar hasta que algo cambie.
  */
@@ -95,7 +95,7 @@ export function decidirLectura(e: EntradaLectura, config: ConfigProactiva = CONF
 	return falta > 0 ? { accion: "esperar", enMs: falta } : { accion: "leer", blockId };
 }
 
-/** Lo que la cabecera cuenta cuando el tutor no comenta solo por algo más que la decisión de David. */
+/** Lo que la cabecera cuenta cuando el tutor no comenta solo por algo más que la decisión de quien estudia. */
 export type MotivoAviso = "tope" | "fallos" | "sin-modelo";
 
 export function textoAviso(motivo: MotivoAviso, tope: number): string {

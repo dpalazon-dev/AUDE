@@ -128,7 +128,7 @@ describe("la nota de la conversación", () => {
 	it("si la revisión cambió, relee, reintenta una vez con la nueva y guarda", async () => {
 		const s = servidor(cuaderno([nota("n1", "?", "¿por qué?")], 1));
 		const p = await montar(s);
-		s.nb = { ...s.nb, revision: 2 }; // otro cambio en el cuaderno mientras David escribía
+		s.nb = { ...s.nb, revision: 2 }; // otro cambio en el cuaderno mientras quien estudia escribía
 		await p.pulsar("[data-resolver-nota]");
 		await p.teclear("Resuelto");
 		await p.pulsar("[data-guardar-resolucion]");

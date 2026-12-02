@@ -5,7 +5,7 @@
  * regiones, la barra global, el área de la unidad y un panel de contexto plegable con sus fuentes, cuadernos, notas,
  * preguntas y conversaciones.
  *
- * El ciclo se muestra como cuatro pestañas sin números ni orden obligatorio (decisión de David, 27-nov-2026): cada una
+ * El ciclo se muestra como cuatro pestañas sin números ni orden obligatorio (decisión de quien estudia, 27-nov-2026): cada una
  * lleva el estado que sale de la evidencia (hecho, pendiente, sin empezar) y cambiar de pestaña no cambia nada. La
  * página se abre en la pestaña a la que apunta el paso propuesto (ADR 0004).
  *
