@@ -14,7 +14,10 @@ export const TUTORIAL_PASOS = [
 	"bienvenida", "modelos", "pdf", "espacio", "plan",
 	// «Conoce la app»: un paso informativo por sección, en el orden de la barra lateral.
 	"recorrido-espacios", "recorrido-buscar", "recorrido-por-decidir", "recorrido-inicio", "recorrido-planes", "recorrido-biblioteca",
-	"recorrido-cuadernos", "recorrido-conversaciones", "recorrido-conocimiento", "recorrido-progreso", "recorrido-recomendaciones", "recorrido-ajustes",
+	"recorrido-cuadernos", "recorrido-conversaciones",
+	// Conocimiento tiene su sub-bloque: qué es, de dónde sale, dónde se confirma y cómo se lee el grafo.
+	"recorrido-conocimiento", "recorrido-conocimiento-origen", "recorrido-conocimiento-confirmar", "recorrido-conocimiento-grafo", "recorrido-conocimiento-nodo",
+	"recorrido-progreso", "recorrido-recomendaciones", "recorrido-ajustes",
 	"cuaderno", "practica", "cierre",
 ] as const;
 export type TutorialPasoId = (typeof TUTORIAL_PASOS)[number];

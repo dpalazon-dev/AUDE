@@ -184,7 +184,8 @@ export function Tutorial() {
 	}, [ir]);
 	useEffect(() => {
 		window.addEventListener(EVENTO_RECORRER_APP, recorrer);
-		return () => window.removeEventListener(EVENTO_RECORRER_APP, recorrer);
+		const quitar = window.lh?.onRecorrerApp?.(recorrer);
+		return () => { window.removeEventListener(EVENTO_RECORRER_APP, recorrer); quitar?.(); };
 	}, [recorrer]);
 
 	// ── La barra lateral a la vista durante el recorrido ───────────────────────────────────────────

@@ -348,7 +348,7 @@ export function ConocimientoEstudio({ lectura, error, entrada: entradaInicial = 
 
 function Leyenda() {
 	return (
-		<ul className="absolute bottom-3 left-6 flex flex-wrap gap-x-4 gap-y-1 rounded-md bg-background/80 px-2 py-1 text-xs text-muted-foreground" aria-label="Evidencia">
+		<ul className="absolute bottom-3 left-6 flex flex-wrap gap-x-4 gap-y-1 rounded-md bg-background/80 px-2 py-1 text-xs text-muted-foreground" aria-label="Evidencia" data-tutorial="leyenda-grafo">
 			{PELDANOS.map(p => (
 				<li key={p.id} className="flex items-center gap-1.5" title={p.pista}>
 					<span aria-hidden className={`size-2.5 rounded-full border border-foreground ${p.id === "consolidado" ? "bg-foreground" : p.id === "producido" ? "bg-foreground/40" : ""}`} />
