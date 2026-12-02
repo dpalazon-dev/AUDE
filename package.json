@@ -18,7 +18,7 @@
 	},
 	"bugs": "https://github.com/dpalazon-dev/AUDE/issues",
 	"desktopName": "learnharness.desktop",
-	"description": "A desktop study app where the AI tutor critiques what you produce instead of producing it for you.",
+	"description": "A desktop study app where AI sharpens your judgment instead of replacing it.",
 	"type": "module",
 	"private": true,
 	"main": "electron/main.cjs",

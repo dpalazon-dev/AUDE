@@ -6,10 +6,6 @@
 </p>
 
 <p align="center">
-  A desktop study app where the AI tutor critiques what you produce instead of producing it for you.
-</p>
-
-<p align="center">
   <a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/github/license/dpalazon-dev/AUDE"></a>
   <img alt="Platform: Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-blue">
   <a href="https://github.com/dpalazon-dev/AUDE/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/dpalazon-dev/AUDE/actions/workflows/ci.yml/badge.svg"></a>
@@ -23,9 +19,18 @@
   <a href="README.es.md">Español</a>
 </p>
 
+<p align="center">
+  <strong>AI that sharpens your judgment instead of replacing it.</strong><br>
+  Aude is a desktop study app with an AI tutor that asks, contrasts and points out gaps while you write, recall and explain. Nothing it proposes enters your notes until you accept it.
+</p>
+
+- **You do the thinking.** Notes, answers and explanations are yours; the tutor works from the margin.
+- **Evidence, not flashcards.** You answer without the source, your answer is frozen, then contrasted; reviews follow from your own attempts.
+- **Your models, your data.** Bring your own key, subscription or local model; your study lives in plain files, in folders you choose.
+
 ## Why Aude
 
-The name comes from the Latin *sapere aude*: dare to know, dare to think for yourself. Aude is built on that idea. You write, recall, explain and decide. The tutor asks, contrasts and points out gaps, from the margin. It does not write your notes for you, and nothing it proposes enters them until you accept it.
+The name comes from the Latin *sapere aude*: dare to know, dare to think for yourself. Aude is built on that idea. You write, recall, explain and decide. The tutor does not write your notes for you: it questions them.
 
 Study is organised around what you want to be able to *do*. Each subject becomes a plan of units, and each unit names a capability and the observable criterion that shows you have it. Practice attempts and spaced reviews come from your own evidence, not from flashcards you did not write.
 
