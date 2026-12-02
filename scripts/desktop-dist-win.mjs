@@ -73,7 +73,8 @@ try {
 		writeFileSync(nextTypes, devTypes);
 	}
 }
-run("Descargar y verificar el motor de dictado", node, ["scripts/stt-fetch.mjs"]);
+// Only the engine ships in the installer; the voice model is downloaded on request (src/server/stt-modelo.ts).
+run("Descargar y verificar el motor de dictado", node, ["scripts/stt-fetch.mjs", "--engine"]);
 run("Descargar y verificar uv y MinGit", node, ["scripts/tools-fetch.mjs"]);
 run("Comprobar proveedores en el trazado de Next", node, ["scripts/smoke-provider-runtime.mjs"]);
 run("Preparar servidor standalone", node, ["scripts/build-server.mjs"]);

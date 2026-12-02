@@ -14,6 +14,7 @@ import { BrailleSpinner } from "@/components/braille-spinner";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { SettingsDialogProvider, useSettingsDialog } from "@/components/settings/settings-dialog.tsx";
 import { Tutorial } from "@/components/tutorial/tutorial";
+import { OfertaDictado } from "@/components/dictado-modelo";
 import { Hint } from "@/components/ui/hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -963,6 +964,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 				<KeyboardShortcuts />
 				{/* El tutorial del primer uso: resalta elementos reales de la interfaz y avanza con lo que el usuario hace. */}
 				<Tutorial />
+				{/* Sin el modelo de voz, el micrófono y Ctrl+D abren este cuadro para prepararlo. */}
+				<OfertaDictado />
 			</SettingsDialogProvider></InteractionLayersProvider>
 		</HostContentRootContext.Provider>
 		</HostRouteLifetimeProvider>

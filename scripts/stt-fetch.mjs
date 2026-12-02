@@ -1,19 +1,26 @@
 // Downloads and verifies the local dictation engine (ticket 12i) into
-// vendor/stt, the folder that development reads directly and that the
-// Windows installer copies to resources/stt:
+// vendor/stt, the folder that development reads directly:
 //
 //   vendor/stt/bin/     parakeet-cli.exe + parakeet/ggml libraries
-//   vendor/stt/models/  ggml-parakeet-tdt-0.6b-v3-q8_0.bin
+//   vendor/stt/models/  ggml-parakeet-tdt-0.6b-v3-q8_0.bin   (development only)
+//
+// The Windows installer copies only the engine (bin/, about 18 MB) to
+// resources/stt: the model (about 670 MB) is NOT packaged, the app downloads
+// it on request (src/server/stt-modelo.ts) from the revision pinned in
+// src/core/dictado-modelo.ts. The packaging script therefore passes --engine.
 //
 // Every download is pinned by SHA-256; a mismatch aborts. Downloads are
 // cached in vendor/stt-cache, so a second run is offline and instant.
-// Usage: node scripts/stt-fetch.mjs [--check]   (--check: verify only, no network)
+// Usage: node scripts/stt-fetch.mjs [--check] [--engine]
+//   --check   verify only, no network
+//   --engine  fetch the engine only, not the model (what the installer needs)
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, copyFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { DICTADO_MODELO } from "../src/core/dictado-modelo.ts";
 
 const root = join(import.meta.dirname, "..");
 const vendor = join(root, "vendor", "stt");
@@ -31,12 +38,12 @@ export const ENGINE = {
 	keep: /\.(exe|dll)$/i,
 };
 
-/** Parakeet TDT 0.6B v3, 8-bit (NVIDIA, CC-BY-4.0; GGUF conversion by ggml-org, MIT). */
+/** Parakeet TDT 0.6B v3, 8-bit: the same pinned revision the app downloads at run time. */
 export const MODEL = {
-	name: "ggml-parakeet-tdt-0.6b-v3-q8_0.bin",
-	url: "https://huggingface.co/ggml-org/parakeet-GGUF/resolve/main/ggml-parakeet-tdt-0.6b-v3-q8_0.bin",
-	sha256: "4d64e9e96c2792186d072fde0034df0ad670cf680a2f53069052ead827fd600e",
-	size: 668757119,
+	name: DICTADO_MODELO.file,
+	url: DICTADO_MODELO.url,
+	sha256: DICTADO_MODELO.sha256,
+	size: DICTADO_MODELO.size,
 };
 
 async function sha256(file) {
@@ -69,15 +76,15 @@ function listFiles(dir) {
 	return readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? listFiles(join(dir, e.name)) : [join(dir, e.name)]);
 }
 
-export async function fetchStt({ offline = false } = {}) {
+export async function fetchStt({ offline = false, engineOnly = false } = {}) {
 	const zip = await obtain(ENGINE, offline);
-	const model = await obtain(MODEL, offline);
+	const model = engineOnly ? null : await obtain(MODEL, offline);
 
 	const bin = join(vendor, "bin");
 	const models = join(vendor, "models");
 	rmSync(bin, { recursive: true, force: true });
 	mkdirSync(bin, { recursive: true });
-	mkdirSync(models, { recursive: true });
+	if (!engineOnly) mkdirSync(models, { recursive: true });
 
 	const unpack = mkdtempSync(join(cache, "unpack-"));
 	try {
@@ -93,11 +100,13 @@ export async function fetchStt({ offline = false } = {}) {
 		rmSync(unpack, { recursive: true, force: true });
 	}
 
-	const target = join(models, MODEL.name);
-	if (!existsSync(target) || statSync(target).size !== MODEL.size) copyFileSync(model, target);
-	console.log(`[stt-fetch] Motor de dictado listo en ${vendor}`);
+	if (model) {
+		const target = join(models, MODEL.name);
+		if (!existsSync(target) || statSync(target).size !== MODEL.size) copyFileSync(model, target);
+	}
+	console.log(`[stt-fetch] Motor de dictado listo en ${vendor}${engineOnly ? " (sin modelo)" : ""}`);
 }
 
 if (import.meta.main ?? process.argv[1]?.endsWith("stt-fetch.mjs")) {
-	await fetchStt({ offline: process.argv.includes("--check") });
+	await fetchStt({ offline: process.argv.includes("--check"), engineOnly: process.argv.includes("--engine") });
 }
