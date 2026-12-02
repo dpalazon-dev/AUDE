@@ -20,12 +20,12 @@ const root = join(import.meta.dirname, "..");
 const vendor = join(root, "vendor", "tools");
 const cache = join(root, "vendor", "tools-cache");
 
-/** uv 0.13.9 (17-nov-2026), Windows x64. SHA-256 publicado por Astral junto al zip. */
+/** uv 0.13.10 (24-nov-2026), Windows x64. SHA-256 publicado por Astral junto al zip. */
 export const UV = {
-	name: "uv-0.13.9-x86_64-pc-windows-msvc.zip",
-	version: "0.13.9",
-	url: "https://github.com/astral-sh/uv/releases/download/0.13.9/uv-x86_64-pc-windows-msvc.zip",
-	sha256: "edd61f7f5728a56cc62455386661860bdfc7bab65872f39b0c25bdcc1d8e1beb",
+	name: "uv-0.13.10-x86_64-pc-windows-msvc.zip",
+	version: "0.13.10",
+	url: "https://github.com/astral-sh/uv/releases/download/0.13.10/uv-x86_64-pc-windows-msvc.zip",
+	sha256: "297b3881fe1adfb922becc2c1613202abb41dc83ea5ff43d472aa087ca1f8683",
 };
 
 /** MinGit 2.56.1 (Git for Windows v2.56.1.windows.1, 10-nov-2026), x64. Es la variante
