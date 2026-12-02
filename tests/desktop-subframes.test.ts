@@ -47,11 +47,12 @@ describe("subframe requests", () => {
 			assert.ok(!allowed(url), `${url} must be denied`);
 		}
 	});
-	it("TEMPORAL: keeps exactly the two cdnjs prefixes used today", () => {
-		assert.ok(allowed("https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"));
-		assert.ok(allowed("https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"));
-		assert.ok(!allowed("https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"));
-		assert.ok(!allowed("http://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"));
+	it("denies cdnjs now that KaTeX and Chart.js are local", () => {
+		for (const url of [
+			"https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js",
+			"https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js",
+			"http://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js",
+		]) assert.ok(!allowed(url), `${url} must be denied`);
 	});
 });
 
