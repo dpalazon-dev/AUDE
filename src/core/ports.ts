@@ -12,6 +12,7 @@
 import type { LhMessage } from "./native-messages.ts";
 import type {
 	ChatFlags,
+	ConcesionChat,
 	ChatRecord,
 	ImageSnapshot,
 	ChatSettings,
@@ -87,6 +88,14 @@ export interface ChatStore {
 	/** HarnessAcademico: guarda los mensajes fijados. Silencioso y sin tocar
 	 *  updatedAt: no cambia la lista ni es actividad. Una lista vacía borra el campo. */
 	setPinnedMessages(id: string, messageIds: string[]): ChatRecord;
+	/** Concesiones de lectura de ficheros de esta conversacion (H1/H3). Lectura saneada: una entrada mal
+	 *  formada se descarta, nunca amplia nada. Chat desconocido = lista vacia. */
+	listFileGrants(id: string): ConcesionChat[];
+	/** Anade una concesion (sin duplicados por ruta; repetir la misma ruta no cambia la lista). Silencioso
+	 *  y sin tocar updatedAt: no es actividad. Devuelve la lista resultante. */
+	addFileGrant(id: string, grant: ConcesionChat): ConcesionChat[];
+	/** Quita la concesion de una ruta (estrechar: no necesita ficha). Devuelve la lista resultante. */
+	removeFileGrant(id: string, ruta: string): ConcesionChat[];
 }
 
 // ─── GraphStore — the append-only evidence ledgers (data/graph) ──────────────

@@ -279,11 +279,13 @@ describe("live policy and all learner-source surfaces", () => {
 });
 
 describe("settings parsing and UI", () => {
-	it("normalizes explicit mode/folders, preserves default OFF and rejects malformed policy", () => {
+	it("normalizes explicit mode/folders, defaults to restricted (an explicit false is preserved) and rejects malformed policy", () => {
 		const parsed = parseAgentSettingsBody({ fileAccess: { restricted: true, folders: [" ~/Study ", a, "~/Study"] } });
 		assert.ok(parsed.ok);
 		assert.deepEqual(parsed.settings.fileAccess, { restricted: true, folders: ["~/Study", a] });
-		assert.deepEqual(parseAgentSettingsBody({ fileAccess: { folders: [a] } }), { ok: true, settings: { fileAccess: { restricted: false, folders: [a] } } });
+		// Default deny (H1): a list without `restricted` is restricted; only an explicit false opens the disk.
+		assert.deepEqual(parseAgentSettingsBody({ fileAccess: { folders: [a] } }), { ok: true, settings: { fileAccess: { restricted: true, folders: [a] } } });
+		assert.deepEqual(parseAgentSettingsBody({ fileAccess: { restricted: false, folders: [a] } }), { ok: true, settings: { fileAccess: { restricted: false, folders: [a] } } });
 		for (const bad of [null, [], "on", { restricted: "yes" }, { folders: "~/Study" }, { folders: ["Study"] }, { folders: [3] }, { restricted: true, folders: [a, "bad"] }, { restrictd: true }]) {
 			assert.equal(parseAgentSettingsBody({ fileAccess: bad }).ok, false);
 			assert.deepEqual(sanitizeUserSettings({ version: 1, agent: { fileAccess: bad } })?.agent?.fileAccess, { restricted: true, folders: [] });

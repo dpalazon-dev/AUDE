@@ -55,10 +55,23 @@ export interface ChatRecord {
 	forkedFrom?: ChatFork;
 	/** HarnessAcademico: mensajes fijados para volver a ellos (ids de la vista), en orden de fijado. */
 	pinnedMessages?: string[];
+	/** Concesiones de lectura de ficheros de ESTA conversacion (H1/H3): lo que el alumno adjunto con un
+	 * gesto nativo. Se suman a las carpetas de Ajustes solo para las llamadas de este chat. Ausente = ninguna. */
+	concesiones?: ConcesionChat[];
 	/** Schema version. Absence denotes version 1; writes stamp the current
 	 * supported version. Reads refuse records stamped newer than this build
 	 * so a downgraded app cannot rewrite an unsupported record. */
 	version?: number;
+}
+
+/** Una concesion de lectura ligada a una conversacion. `ruta` es el realpath en el momento de concederse:
+ * un archivo concede exactamente esa ruta; una carpeta, su subarbol. La comparacion se hace siempre contra el
+ * realpath ACTUAL del objetivo, asi que un enlace o una sustitucion posterior no amplia lo concedido. */
+export interface ConcesionChat {
+	ruta: string;
+	tipo: "archivo" | "carpeta";
+	/** ISO 8601 del momento de la concesion. */
+	concedida: string;
 }
 
 /** HarnessAcademico: de dónde salió una rama. El título se guarda para el aviso aunque el original cambie o se borre. */

@@ -4,6 +4,7 @@ import { normalizeContext } from "@earendil-works/pi-ai";
 import { processImage, type ProcessImageResult } from "../image-processing/index.ts";
 import { Type } from "typebox";
 import { resolveSourcePath } from "../tools/fs-shared.ts";
+import { enChat } from "../tools/concesiones-chat.ts";
 import { piEngineFor, type PiEngine, type ThinkingLevel } from "../models.ts";
 import { providerEventObserver, type ProviderEventObserver } from "../provider-events.ts";
 import { backgroundCaptureStream, createBackgroundCapture, type BackgroundCapture } from "../background-capture.ts";
@@ -174,7 +175,9 @@ export async function runPdfReaderAgent(
 	// Source denial is an ordinary upfront PDF failure, before parsing,
 	// rendering or any model request (including direct reader invocations).
 	try {
-		pdfPath = resolveSourcePath(input.path);
+		// El job corre despues, fuera de la llamada de la herramienta (y tras un reinicio): la conversacion del job
+		// se fija aqui para que la politica incluya las concesiones de ESE chat. Sin chat, solo la politica global.
+		pdfPath = opts.chatId ? enChat(opts.chatId, () => resolveSourcePath(input.path)) : resolveSourcePath(input.path);
 		openError = await probeReadable(pdfPath);
 	} catch (err) {
 		openError = err instanceof Error ? err.message : String(err);
