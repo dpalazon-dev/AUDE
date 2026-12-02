@@ -7,7 +7,7 @@ import { tempStore, NOW } from './estudio-study-fixtures.ts';
 test('un símbolo de la notación al inicio del párrafo, seguido de un espacio, se separa del texto', () => {
   assert.deepEqual(deduceNote('? ¿Por qué converge?'), { symbol: '?', text: '¿Por qué converge?' });
   assert.deepEqual(deduceNote('→ Relaja aristas'), { symbol: '→', text: 'Relaja aristas' });
-  assert.deepEqual(deduceNote('Ex: el grafo de la red de agua'), { symbol: 'Ex:', text: 'el grafo de la red de agua' });
+  assert.deepEqual(deduceNote('Ex: el grafo de la red vial'), { symbol: 'Ex:', text: 'el grafo de la red vial' });
   assert.deepEqual(deduceNote('CE: pesos negativos'), { symbol: 'CE:', text: 'pesos negativos' });
   assert.deepEqual(deduceNote('Δ Antes creía otra cosa'), { symbol: 'Δ', text: 'Antes creía otra cosa' });
   assert.deepEqual(deduceNote('− Cuesta memoria'), { symbol: '−', text: 'Cuesta memoria' });

@@ -176,9 +176,9 @@ test('the briefing is composed on a conversation\'s first turn and stays the sam
   const briefing = f.briefing;
   const first = briefing({ chatId: 'chat-9', agent: 'teacher' });
   assert.match(first, /No study plan yet/);
-  f.call('crear-plan', { goal: 'Entender GDN' });
+  f.call('crear-plan', { goal: 'Entender ModeloA' });
   assert.equal(briefing({ chatId: 'chat-9', agent: 'prober' }), first);
-  assert.match(briefing({ chatId: 'chat-10', agent: 'teacher' }), /goal: Entender GDN/);
+  assert.match(briefing({ chatId: 'chat-10', agent: 'teacher' }), /goal: Entender ModeloA/);
 });
 
 test('the route reports the stage of a new unit, and the focus operations are gone', async t => {

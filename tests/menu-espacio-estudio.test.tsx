@@ -37,7 +37,7 @@ afterEach(async () => {
 
 const ESPACIOS: DatosBarraLateral["espacios"] = { areas: [
 	{ id: "a1", name: "Grafos", archived: false, revision: 1 },
-	{ id: "a2", name: "Doctorado", archived: false, revision: 1 },
+	{ id: "a2", name: "Idiomas", archived: false, revision: 1 },
 	{ id: "a3", name: "Viejo", archived: true, revision: 4 },
 ], activeAreaId: "a1" };
 const PLANES: DatosBarraLateral["planes"] = { planes: [], sinPlan: [] };

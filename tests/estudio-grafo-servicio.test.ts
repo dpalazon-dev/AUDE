@@ -42,7 +42,7 @@ test('lectura de la base: cada nodo es capturado y las áreas suman todos los no
   fakeKbol(t);
   const repo = await tempKb(t);
   await repo.commit([
-    { path: 'kb/entidades/ENT-1.md', text: renderRecord(entidad('ENT-1', 'SWaT'), '# SWaT') },
+    { path: 'kb/entidades/ENT-1.md', text: renderRecord(entidad('ENT-1', 'AlphaSet'), '# AlphaSet') },
     { path: 'kb/hechos/HE-1.md', text: renderRecord(hecho('HE-1', 'Uno') as never, '# Uno') },
     { path: 'kb/hechos/HE-2.md', text: renderRecord(hecho('HE-2', 'Dos') as never, '# Dos') },
     { path: 'kb/hechos/HE-3.md', text: renderRecord(hecho('HE-3', 'Tres') as never, '# Tres') },

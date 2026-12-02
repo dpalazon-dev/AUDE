@@ -104,7 +104,7 @@ export async function subirArchivo(archivo: ArchivoSubida, alAvanzar: (p: Progre
 	}
 }
 
-/** Las entidades de una captura, una por línea: `dataset: SWaT` (`parseEntityLines` de Estudio). */
+/** Las entidades de una captura, una por línea: `dataset: AlphaSet` (`parseEntityLines` de Estudio). */
 export function entidadesDe(texto: string): { nombre: string; clase_entidad?: string }[] {
 	return texto.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(linea => {
 		const m = /^(tarea|metodo|método|dataset|metrica|métrica|concepto|familia_modelo)\s*:\s*(.+)$/i.exec(linea);

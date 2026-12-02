@@ -194,9 +194,9 @@ function guardarBorrador(f: Awaited<ReturnType<typeof fixture>>, id: string, kin
 test('un hecho propuesto lleva su formulación y su cita con la página, y sus dos acciones; descartarlo lo deja descartado, sin acciones', async t => {
   const f = await fixture(t);
   guardarBorrador(f, 'draft-1', 'hecho', [{
-    id: 'FACT-1', type: 'fact', title: 'GDN en SWaT', description: 'GDN obtiene F1 0,81 en SWaT.', claim: 'GDN obtiene F1 0,81 en SWaT.',
-    sources: [{ id: 's1', resource: 'SRC-1', anchor: 'pdf-v1:p=7', context: 'achieves an F1 of 0.81 on SWaT' }],
-  }, { id: 'SRC-1', type: 'source', title: 'GDN', description: 'x', sources: [] }], 'GDN obtiene F1 0,81 en SWaT.');
+    id: 'FACT-1', type: 'fact', title: 'ModeloA en AlphaSet', description: 'ModeloA obtiene F1 0,81 en AlphaSet.', claim: 'ModeloA obtiene F1 0,81 en AlphaSet.',
+    sources: [{ id: 's1', resource: 'SRC-1', anchor: 'pdf-v1:p=7', context: 'achieves an F1 of 0.81 on AlphaSet' }],
+  }, { id: 'SRC-1', type: 'source', title: 'ModeloA', description: 'x', sources: [] }], 'ModeloA obtiene F1 0,81 en AlphaSet.');
   assert.deepEqual(registroDeHerramienta('estudio_proponer_hecho', { ok: true, draftId: 'draft-1' }), { componente: 'BorradorDeConocimiento', id: 'draft-1' });
 
   const s = await f.superficie('BorradorDeConocimiento', 'draft-1');
@@ -204,8 +204,8 @@ test('un hecho propuesto lleva su formulación y su cita con la página, y sus d
   assert.deepEqual(s!.createSurface.dataModel, { ocupado: false, error: '' });
   const r = raiz(s);
   assert.equal(r.origen, 'tutor');
-  assert.deepEqual([r.component, r.estado, r.tipo, r.resumen, r.formulacion], ['BorradorDeConocimiento', 'pendiente', 'hecho', 'GDN obtiene F1 0,81 en SWaT.', undefined]);
-  assert.deepEqual(r.cita, { texto: 'achieves an F1 of 0.81 on SWaT', pagina: 7 });
+  assert.deepEqual([r.component, r.estado, r.tipo, r.resumen, r.formulacion], ['BorradorDeConocimiento', 'pendiente', 'hecho', 'ModeloA obtiene F1 0,81 en AlphaSet.', undefined]);
+  assert.deepEqual(r.cita, { texto: 'achieves an F1 of 0.81 on AlphaSet', pagina: 7 });
   assert.deepEqual(llamadaDe(r.confirmar), { '@call': 'confirmarBorrador', args: { id: 'draft-1' } });
   assert.deepEqual(llamadaDe(r.descartar), { '@call': 'descartarBorrador', args: { id: 'draft-1' } });
 
@@ -213,15 +213,15 @@ test('un hecho propuesto lleva su formulación y su cita con la página, y sus d
   await f.call('kb-descartar', { draftId: 'draft-1' });
   assert.ok(f.avisos.length > antes);
   const despues = raiz(await f.superficie('BorradorDeConocimiento', 'draft-1'));
-  assert.deepEqual([despues.estado, despues.resumen, despues.confirmar, despues.descartar], ['descartado', 'GDN obtiene F1 0,81 en SWaT.', undefined, undefined]);
+  assert.deepEqual([despues.estado, despues.resumen, despues.confirmar, despues.descartar], ['descartado', 'ModeloA obtiene F1 0,81 en AlphaSet.', undefined, undefined]);
   await assert.rejects(() => f.call('kb-descartar', { draftId: 'draft-1' }), /no está pendiente/);
 });
 
 test('una pregunta o una síntesis llevan su texto como formulación y ninguna cita; un borrador confirmado sale resuelto; uno que no existe, nada', async t => {
   const f = await fixture(t);
-  guardarBorrador(f, 'draft-2', 'pregunta', [{ id: 'Q-1', type: 'question', title: '¿Por qué GDN falla en WADI?', description: 'Falla en WADI y no en SWaT; hay que ver por qué.', sources: [] }], '¿Por qué GDN falla en WADI?');
+  guardarBorrador(f, 'draft-2', 'pregunta', [{ id: 'Q-1', type: 'question', title: '¿Por qué ModeloA falla en BetaSet?', description: 'Falla en BetaSet y no en AlphaSet; hay que ver por qué.', sources: [] }], '¿Por qué ModeloA falla en BetaSet?');
   const r = raiz(await f.superficie('BorradorDeConocimiento', 'draft-2'));
-  assert.deepEqual([r.tipo, r.resumen, r.formulacion, r.cita], ['pregunta', '¿Por qué GDN falla en WADI?', 'Falla en WADI y no en SWaT; hay que ver por qué.', undefined]);
+  assert.deepEqual([r.tipo, r.resumen, r.formulacion, r.cita], ['pregunta', '¿Por qué ModeloA falla en BetaSet?', 'Falla en BetaSet y no en AlphaSet; hay que ver por qué.', undefined]);
 
   const guardado = f.store.getDraft('draft-2')!;
   f.store.saveDraft({ ...guardado, revision: 2, status: 'confirmado', commit: 'abc123' }, 1);

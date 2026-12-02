@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Migración de una sola vez: de la base de conocimiento y el almacén escritos con el KBOL en español (privado, anterior a
+ * Migración de una sola vez: de la base de conocimiento y el almacén escritos con el KBOL en español (anterior a
  * 0.13) al KBOL público (dpalazon-dev/KBOL 0.13 o posterior, en inglés). `kbol migrate` no sirve para esto: el glosario
  * (docs/glossary-es-en.md del KBOL público) dice qué se renombra, y este script lo aplica a lo que la app escribe.
  *

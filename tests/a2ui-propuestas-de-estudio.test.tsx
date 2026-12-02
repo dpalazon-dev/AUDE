@@ -38,7 +38,7 @@ afterEach(async () => {
 });
 
 const CAPACIDAD = { id: "u1", revision: 3, unidad: "Regla de la cadena", capacidad: "Derivar con la regla de la cadena", criterio: "Sin mirar, a la semana" } as const;
-const BORRADOR = { id: "d1", tipo: "hecho", resumen: "GDN obtiene F1 0,81 en SWaT.", cita: { texto: "achieves an F1 of 0.81", pagina: 7 } } as const;
+const BORRADOR = { id: "d1", tipo: "hecho", resumen: "ModeloA obtiene F1 0,81 en AlphaSet.", cita: { texto: "achieves an F1 of 0.81", pagina: 7 } } as const;
 const CIERRE = { id: "u1:0", unitId: "u1", unidad: "Regla de la cadena", fecha: "2026-11-20", delta: "Distingo la cadena del producto", dudas: "¿Y con tres funciones?" } as const;
 const raiz = (s: A2uiCreateSurface) => s.createSurface.components[0]!;
 
@@ -142,9 +142,9 @@ describe("vistas", () => {
 
 	it("BorradorDeConocimiento pendiente: tipo, resumen, cita con página, Confirmar y Descartar; una pregunta lleva su texto", () => {
 		const hecho = renderToStaticMarkup(<BorradorDeConocimientoVista estado="pendiente" {...BORRADOR} confirmar={() => {}} descartar={() => {}} />);
-		assert.match(hecho, /Hecho para la base de conocimiento[\s\S]*GDN obtiene F1 0,81 en SWaT\.[\s\S]*«achieves an F1 of 0\.81» · p\. 7[\s\S]*>Confirmar<[\s\S]*>Descartar</);
-		const pregunta = renderToStaticMarkup(<BorradorDeConocimientoVista estado="pendiente" tipo="pregunta" resumen="¿Por qué?" formulacion="Falla en WADI." confirmar={() => {}} descartar={() => {}} />);
-		assert.match(pregunta, /Pregunta para la base de conocimiento[\s\S]*¿Por qué\?[\s\S]*Falla en WADI\./);
+		assert.match(hecho, /Hecho para la base de conocimiento[\s\S]*ModeloA obtiene F1 0,81 en AlphaSet\.[\s\S]*«achieves an F1 of 0\.81» · p\. 7[\s\S]*>Confirmar<[\s\S]*>Descartar</);
+		const pregunta = renderToStaticMarkup(<BorradorDeConocimientoVista estado="pendiente" tipo="pregunta" resumen="¿Por qué?" formulacion="Falla en BetaSet." confirmar={() => {}} descartar={() => {}} />);
+		assert.match(pregunta, /Pregunta para la base de conocimiento[\s\S]*¿Por qué\?[\s\S]*Falla en BetaSet\./);
 	});
 
 	it("un borrador del tutor lo dice en la cabecera y en la línea resuelta; uno de quien estudia, no", () => {
@@ -158,7 +158,7 @@ describe("vistas", () => {
 
 	it("BorradorDeConocimiento resuelto: una línea con el estado y el resumen", () => {
 		const html = renderToStaticMarkup(<BorradorDeConocimientoVista estado="confirmado" {...BORRADOR} />);
-		assert.match(html, /Hecho para la base ·[\s\S]*confirmado:[\s\S]*GDN obtiene F1 0,81 en SWaT\./);
+		assert.match(html, /Hecho para la base ·[\s\S]*confirmado:[\s\S]*ModeloA obtiene F1 0,81 en AlphaSet\./);
 		assert.doesNotMatch(html, /<button[^>]*>(Confirmar|Descartar)</);
 	});
 

@@ -8,10 +8,10 @@ const ORIGINAL = 'SRC-11111111-1111-4111-8111-111111111111';
 export function hecho(over: Partial<KbFact> = {}): KbFact {
   return {
     id: 'FACT-22222222-2222-4222-8222-222222222222', type: 'fact', class: 'record',
-    title: 'GDN: «atención» sobre sensores: resultado en SWaT', description: 'GDN obtiene F1 0,81 en SWaT.',
+    title: 'ModeloA: «atención» sobre sensores: resultado en AlphaSet', description: 'ModeloA obtiene F1 0,81 en AlphaSet.',
     scope: 'estudio', author: 'human:ana', events: [],
-    sources: [{ id: 's1', resource: ORIGINAL, representation_id: 'SRC-33333333-3333-4333-8333-333333333333', hash: 'a'.repeat(64), anchor: 'pdf-v1:p=7', context: 'GDN achieves an F1 of 0.81' }],
-    state: 'proposed', claim: 'GDN obtiene F1 0,81 en SWaT: según el paper.', evidence_class: 'declared', precision: 'day', date: '2021-05-18',
+    sources: [{ id: 's1', resource: ORIGINAL, representation_id: 'SRC-33333333-3333-4333-8333-333333333333', hash: 'a'.repeat(64), anchor: 'pdf-v1:p=7', context: 'ModeloA achieves an F1 of 0.81' }],
+    state: 'proposed', claim: 'ModeloA obtiene F1 0,81 en AlphaSet: según el paper.', evidence_class: 'declared', precision: 'day', date: '2021-05-18',
     based_on: [ORIGINAL], affects: ['ENT-44444444-4444-4444-8444-444444444444'], ...over,
   };
 }
@@ -36,8 +36,8 @@ test('a record round-trips: dates stay text, accents and quotes survive, common 
 });
 
 test('an entity with empty aliases and empty sources renders as KBOL expects', () => {
-  const e: KbEntity = { id: 'ENT-1', type: 'entity', class: 'record', title: 'SWaT', description: 'Banco de pruebas.', scope: 'estudio', author: 'human:ana', events: [], sources: [], state: 'proposed', name: 'SWaT', aliases: [], entity_class: 'dataset' };
-  const text = renderRecord(e, '# SWaT');
+  const e: KbEntity = { id: 'ENT-1', type: 'entity', class: 'record', title: 'AlphaSet', description: 'Banco de pruebas.', scope: 'estudio', author: 'human:ana', events: [], sources: [], state: 'proposed', name: 'AlphaSet', aliases: [], entity_class: 'dataset' };
+  const text = renderRecord(e, '# AlphaSet');
   assert.match(text, /events: \[\]\nsources: \[\]/);
   assert.match(text, /aliases: \[\]/);
 });

@@ -173,7 +173,7 @@ test('en Estudio, la tarea del regulador recibe los hechos que citan las fuentes
 
   const store = openStudyStore(path.join(root, 'data', 'study'));
   store.saveDocument({
-    id: 'd1', revision: 1, title: 'GDN paper', path: 'C:/p.pdf', status: 'listo', error: null, startedAt: NOW, finishedAt: NOW,
+    id: 'd1', revision: 1, title: 'ModeloA paper', path: 'C:/p.pdf', status: 'listo', error: null, startedAt: NOW, finishedAt: NOW,
     original: { sha256: ORIGINAL_SHA, bytes: 22 }, doclingSha256: null, estructuraSha256: estructuraSha, paginas: 2, contraste: null, revisar: [], areaId: null,
   } as never, null);
   store.saveUnit(unit({ id: 'u1', sources: [{ path: 'documento:d1' }] }), null);

@@ -111,7 +111,7 @@ describe("PaginaPlanEstudio", () => {
 	});
 
 	it("llevarlo a otro espacio y archivarlo van en su menú, no al pie", () => {
-		const html = pagina({}, { espacios: [{ id: "a2", name: "Doctorado" }] });
+		const html = pagina({}, { espacios: [{ id: "a2", name: "Idiomas" }] });
 		assert.match(html, /aria-label="Más acciones del plan"/);
 		assert.doesNotMatch(html, /Archivar el plan/);
 	});
@@ -172,9 +172,9 @@ describe("PaginaPlanEstudio", () => {
 	});
 
 	it("Configuración ofrece objetivo, espacio, favoritos y archivar el plan; uno propuesto solo el objetivo", () => {
-		const html = pagina({}, { pestana: "configuracion", espacios: [{ id: "a2", name: "Doctorado" }], acciones: { ...acciones, alternarFavorito: nada } });
+		const html = pagina({}, { pestana: "configuracion", espacios: [{ id: "a2", name: "Idiomas" }], acciones: { ...acciones, alternarFavorito: nada } });
 		assert.match(html, /id="config-objetivo"[^>]*value="Aprender Machine Learning"/);
-		assert.match(html, /<option value="a2">Doctorado<\/option>/);
+		assert.match(html, /<option value="a2">Idiomas<\/option>/);
 		assert.match(html, /data-testid="config-favorito"[^>]*>Añadir a favoritos/);
 		assert.match(html, /data-testid="config-archivar"[^>]*>Archivar el plan…/);
 		const propuesto = pagina({ estado: "propuesto" }, { pestana: "configuracion" });
