@@ -113,6 +113,26 @@ export const TrabajoApi = {
 	}),
 };
 
+/** Explorador declarativo de una función con parámetros (ADR 0010: datos, sin código). La
+ *  especificación la valida el servidor al compilarla (`src/core/a2ui/explorador.ts`); aquí basta con su forma. Los
+ *  valores de los parámetros viven en el modelo de datos (`/valores`), así que los deslizadores no llaman al modelo. */
+export const ExploradorDeFuncionApi = {
+	name: "ExploradorDeFuncion",
+	schema: z.object({
+		especificacion: z.record(z.unknown()),
+		valores: CommonSchemas.DynamicValue,
+	}),
+};
+
+/** Un visual en línea que escribe el tutor (SVG o fragmento HTML), pintado en un iframe aislado. */
+export const WidgetApi = {
+	name: "Widget",
+	schema: z.object({
+		titulo: z.string(),
+		codigo: z.string(),
+	}),
+};
+
 export const ImagenApi = {
 	name: "Imagen",
 	schema: z.object({
