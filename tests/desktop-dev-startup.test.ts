@@ -135,20 +135,25 @@ describe("packaged server readiness", () => {
 		});
 	});
 });
-function boot() {
+type Frame = { url: string };
+function boot({ managed = false } = {}) {
 	let ready!: () => void, fail!: (error: Error) => void;
 	const readiness = new Promise<void>((resolve, reject) => { ready = resolve; fail = reject; });
 	type Details = { url: string; resourceType: string; frame?: { parent: object | null } | null; initiatorOrigin?: string };
 	let beforeRequest: ((details: Details, callback: (response: { cancel?: boolean }) => void) => void) | undefined;
 	const contents: EventEmitter[] = [];
+	const managedStarts: { env: Record<string, string> | undefined; url: string }[] = [];
+	let beforeSendHeaders: ((details: Record<string, unknown>, callback: (response: { requestHeaders: Record<string, string> }) => void) => void) | undefined;
 	const windows: string[] = [], exits: number[] = [], logs: string[] = [], probes: { url: string; signal: AbortSignal }[] = [];
 	const app = Object.assign(new EventEmitter(), {
 		setName() {}, getPath: () => "/fixture/LearnHarness", setPath() {}, requestSingleInstanceLock: () => false,
 		quit() {}, whenReady: async () => {}, exit: (code: number) => exits.push(code), isPackaged: false,
 	});
 	class FakeWindow extends EventEmitter {
-		webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {}, send() {}, getZoomFactor: () => 1 });
+		mainFrame: Frame = { url: "" };
+		webContents = Object.assign(new EventEmitter(), { id: 5, mainFrame: this.mainFrame, setWindowOpenHandler() {}, send() {}, getZoomFactor: () => 1, isDestroyed: () => false });
 		constructor() { super(); contents.push(this.webContents); }
+		isDestroyed() { return false; }
 		loadURL(url: string) { windows.push(url); }
 	}
 	const electron = {
@@ -156,24 +161,32 @@ function boot() {
 		Menu: { buildFromTemplate() {}, setApplicationMenu() {} },
 		session: { defaultSession: {
 			setPermissionRequestHandler() {}, setPermissionCheckHandler() {},
-			webRequest: { onBeforeRequest(_filter: unknown, listener: typeof beforeRequest) { beforeRequest = listener; } },
+			webRequest: {
+				onBeforeRequest(_filter: unknown, listener: typeof beforeRequest) { beforeRequest = listener; },
+				onBeforeSendHeaders(_filter: unknown, listener: typeof beforeSendHeaders) { beforeSendHeaders = listener; },
+			},
 		} },
 	};
 	const context = {
 		require: (id: string) => id === "electron" ? electron : id === "node:fs" ? { mkdirSync() {}, appendFileSync() {} }
 			: id === "./cerrojo.cjs" ? { tomarCerrojo: () => ({ ok: true, liberar() {} }) } // tested in cerrojo.test.ts
 			: id === "./appearance-chrome.cjs" ? { ...mainRequire(id), readAppearance: () => ({ mode: "dark", background: "#141414" }) }
+			: id === "./managed-dev.cjs" ? { startManagedDev: async (_root: string, _node: unknown, _log: unknown, supervise: (child: EventEmitter) => void, env?: Record<string, string>) => {
+				const child = new EventEmitter(); supervise(child); managedStarts.push({ env, url: "http://127.0.0.1:4321" });
+				return { url: "http://127.0.0.1:4321", child };
+			} }
 			: id === "./dev-server-readiness.cjs" ? { waitForDevServer: (url: string, { signal }: { signal: AbortSignal }) => {
 				probes.push({ url, signal }); signal.addEventListener("abort", () => fail(signal.reason), { once: true }); return readiness;
 			} } : mainRequire(id),
-		process: Object.assign(new EventEmitter(), { platform: "darwin", argv: [], env: { LH_DEV_URL: "http://localhost:3000" } }),
+		process: Object.assign(new EventEmitter(), { platform: "darwin", argv: managed ? ["--lh-managed-dev"] : [], env: managed ? {} : { LH_DEV_URL: "http://localhost:3000" } }),
 		__dirname: dirname(mainFile), AbortController, URL,
 		console: { log: (line: string) => logs.push(line) },
 	};
 	runInNewContext(mainSource, context, { filename: mainFile });
 	const done = runInNewContext("main()", context) as Promise<void>;
 	const request = (details: Details) => { let cancelled = false; beforeRequest!(details, (response) => { cancelled = response.cancel === true; }); return cancelled; };
-	return { app, windows, exits, logs, probes, ready, fail, done, contents, request };
+	const sendHeaders = (details: Record<string, unknown>) => { let headers: Record<string, string> | undefined; beforeSendHeaders!(details, (response) => { headers = response.requestHeaders; }); return headers!; };
+	return { app, windows, exits, logs, probes, ready, fail, done, contents, request, managedStarts, sendHeaders, hasHeaderHook: () => beforeSendHeaders !== undefined };
 }
 
 describe("real Electron main dev startup wiring", () => {
@@ -236,5 +249,41 @@ describe("subframe guards wired by the real Electron main", () => {
 		assert.ok(!f.request({ url: "http://localhost:3000/vendor/katex.js", resourceType: "script", frame: child }), "vendor must pass");
 		assert.ok(!f.request({ url: "data:text/plain,hola", resourceType: "image", frame: child }), "data: must pass");
 		assert.ok(f.logs.some(line => line.includes("subframe request blocked (https://evil.example)")), "blocked request not logged");
+	});
+});
+
+describe("managed development gets the per-launch desktop secret", () => {
+	const origin = "http://127.0.0.1:4321";
+	async function started() { const f = boot({ managed: true }); await delay(0); f.ready(); await f.done; return f; }
+	it("passes LH_DESKTOP_SERVER and a 256-bit secret to the Next child, and opens the window on the dev origin", async () => {
+		const f = await started();
+		assert.equal(f.managedStarts.length, 1);
+		const env = f.managedStarts[0]!.env!;
+		assert.equal(env.LH_DESKTOP_SERVER, "1");
+		assert.equal(env.LH_SUSCRIPCIONES_WEB, "1", "no IPC in this child: web transport selected explicitly");
+		assert.match(env.LH_DESKTOP_API_SECRET!, /^[0-9a-f]{64}$/);
+		assert.deepEqual(f.windows, [origin]);
+		assert.deepEqual(f.exits, []);
+	});
+	it("probes readiness on the root URL, never on /api, so it needs no secret", async () => {
+		const f = boot({ managed: true }); await delay(0);
+		assert.equal(f.probes.length, 1);
+		assert.equal(f.probes[0]!.url, origin);
+		f.ready(); await f.done;
+	});
+	it("injects the secret into API requests of the trusted main frame only", async () => {
+		const f = await started(), secret = f.managedStarts[0]!.env!.LH_DESKTOP_API_SECRET!;
+		const win = f.contents[0]!, mainFrame = { url: `${origin}/` };
+		(win as unknown as { mainFrame: Frame }).mainFrame = mainFrame;
+		const request = (extra: Record<string, unknown>) => f.sendHeaders({ url: `${origin}/api/chats`, webContentsId: 5, webContents: win, frame: mainFrame, initiatorOrigin: origin, requestHeaders: {}, ...extra });
+		assert.equal(request({})["x-learnharness-desktop"], secret);
+		assert.ok(!("x-learnharness-desktop" in request({ url: "https://evil.example/api/chats" })), "external origin must not receive the secret");
+		assert.ok(!("x-learnharness-desktop" in request({ frame: { url: "about:srcdoc", parent: mainFrame } })), "a subframe must not receive the secret");
+		assert.ok(!("x-learnharness-desktop" in request({ url: `${origin}/chat` })), "non-API paths carry no secret");
+	});
+	it("an external LH_DEV_URL server keeps the browser-only model: no secret, no header hook", async () => {
+		const f = boot(); await delay(0); f.ready(); await f.done;
+		assert.deepEqual(f.managedStarts, []);
+		assert.equal(f.hasHeaderHook(), false);
 	});
 });

@@ -936,7 +936,15 @@ async function main() {
 		try {
 			const { startManagedDev } = require("./managed-dev.cjs");
 			const logDev = (line) => { if (!registro?.desdeServidor(line)) log(line); };
-			const { url, child } = await startManagedDev(path.join(__dirname, ".."), process.env.LH_DEV_NODE, logDev, (started) => { managedDevChild = started; });
+			// Managed dev has the same per-launch capability as the packaged app; the external
+			// LH_DEV_URL server (launched by hand) keeps the documented browser-only model.
+			desktopAPISecret = randomBytes(32).toString("hex");
+			const { url, child } = await startManagedDev(path.join(__dirname, ".."), process.env.LH_DEV_NODE, logDev, (started) => { managedDevChild = started; }, {
+				LH_DESKTOP_SERVER: "1",
+				LH_DESKTOP_API_SECRET: desktopAPISecret,
+				// This child has no IPC to Electron: sign-in uses the web transport the window already selects.
+				LH_SUSCRIPCIONES_WEB: "1",
+			});
 			devUrl = url;
 			child.once("exit", (code, signal) => {
 				log(`Next dev exited (code=${code}, signal=${signal})`);
@@ -953,13 +961,15 @@ async function main() {
 	let espera; // wait notice shown while the packaged server warms up
 	const url = devUrl ?? `http://127.0.0.1:${await freePort()}`;
 	installSubframeRequestGuard(new URL(url).origin);
-	if (!devUrl) {
-		desktopAPISecret = randomBytes(32).toString("hex");
+	if (!devUrl) desktopAPISecret = randomBytes(32).toString("hex");
+	if (desktopAPISecret) {
 		const ownedOrigin = new URL(url).origin;
 		// All URLs, not only /api: remove the header again on external redirects.
 		session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ["<all_urls>"] }, (details, callback) => {
 			callback({ requestHeaders: desktopAPIHeaders(details, ownedOrigin, desktopAPISecret, [...trustedAppWindows]) });
 		});
+	}
+	if (!devUrl) {
 		chatgpt = createChatGPT({
 			store: fileStore(path.join(app.getPath("userData"), "chatgpt-credentials.json")),
 			openExternal: (target) => shell.openExternal(target),
@@ -1040,7 +1050,7 @@ async function main() {
 	// Next server may be resolved here; never accept an arbitrary external URL.
 	ipcMain.handle("lh:subscriptions:web-browser", async (event, action) => {
 		if (!devUrl || !trustedAppWindows.has(BrowserWindow.fromWebContents(event.sender)) || !trustedSender(event, new URL(url).origin, BrowserWindow)) throw new Error("Untrusted development request.");
-		await openWebSubscriptionBrowser(action, new URL(url).origin, { openExternal: (target) => shell.openExternal(target) });
+		await openWebSubscriptionBrowser(action, new URL(url).origin, { openExternal: (target) => shell.openExternal(target), desktopSecret: desktopAPISecret });
 	});
 
 	ipcMain.handle("lh:attachment:pick", (event, mode) => pickAttachmentPath(event, mode, {
