@@ -30,3 +30,6 @@ docs/superpowers/
 
 # Local dictation engine and model (scripts/stt-fetch.mjs) and the installer tools uv + MinGit (scripts/tools-fetch.mjs): downloaded, never committed
 /vendor/
+
+# Fuentes de la marca (sistema de diseño, lienzo, logos originales): solo locales
+/marca/
