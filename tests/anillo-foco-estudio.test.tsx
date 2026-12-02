@@ -19,7 +19,7 @@ const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8")
 describe("anillo de foco común", () => {
 	it("globals.css sigue sin contorno del navegador y define el anillo con el token del tema, solo con :focus-visible", () => {
 		assert.match(css, /\*:focus,\s*\*:focus-visible \{\s*outline: none;\s*\}/);
-		assert.match(css, /@utility anillo-foco \{\s*@apply outline-none focus-visible:ring-2 focus-visible:ring-ring;\s*\}/);
+		assert.match(css, /@utility anillo-foco \{\s*@apply outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;\s*\}/);
 	});
 
 	it("los botones hechos a mano lo llevan", () => {

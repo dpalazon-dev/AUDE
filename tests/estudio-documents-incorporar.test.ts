@@ -176,7 +176,8 @@ test('stdout noise before the JSON is skipped, and a structure of another origin
 test('network paths are refused and a missing section or document never yields an ungrounded excerpt', async t => {
   const f = setup(t, sha => ({ stdout: OUTPUT(sha) }));
   const s = f.service();
-  assert.throws(() => s.incorporate({ path: String.raw`\\server\share\paper.pdf` }), /rutas de red/);
+  // `\\server\share` es una ruta absoluta (UNC) solo en Windows; en POSIX ni siquiera es una ruta completa y se rechaza antes.
+  assert.throws(() => s.incorporate({ path: String.raw`\\server\share\paper.pdf` }), process.platform === 'win32' ? /rutas de red/ : /ruta completa/);
   assert.throws(() => s.incorporate({ path: '//server/share/paper.pdf' }), /rutas de red/);
   const doc = s.incorporate({ path: f.pdf });
   await s.idle();

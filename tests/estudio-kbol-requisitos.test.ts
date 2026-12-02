@@ -13,20 +13,24 @@ function estadoKbol(t: test.TestContext, estado: object): string {
   return archivo;
 }
 
+// Una ruta absoluta según el anfitrión: `C:/…` solo lo es en Windows; en POSIX es relativa y `comprobarKbol`/`errorDeUv` la tratan como un uv del PATH.
+const uvAbsoluto = path.resolve('/no/uv.exe');
+const gitAbsoluto = path.resolve('/x/git.exe');
+
 test('sin KBOL o sin el uv indicado, el error dice qué falta y qué hacer', () => {
   assert.throws(() => comprobarKbol('Incorporar un PDF', { kbolDir: 'C:/no/KBOL', uv: 'uv' }, 'tools', () => false),
     (e: Error) => /Incorporar un PDF necesita KBOL y uv/.test(e.message) && /KBOL en/.test(e.message) && /La app descarga y prepara KBOL sola/.test(e.message));
-  assert.throws(() => comprobarKbol('Guardar', { kbolDir: 'C:/KBOL', uv: 'C:/no/uv.exe' }, '.', f => !String(f).includes('uv.exe')), /uv en C:\/no\/uv\.exe/);
+  assert.throws(() => comprobarKbol('Guardar', { kbolDir: 'C:/KBOL', uv: uvAbsoluto }, '.', f => !String(f).includes('uv.exe')), (e: Error) => e.message.includes(`uv en ${uvAbsoluto}`));
   assert.doesNotThrow(() => comprobarKbol('Guardar', { kbolDir: 'C:/KBOL', uv: 'uv' }, '.', () => true));
 });
 
 test('un uv o un git sin ruta que no están en el PATH dan una guía; otros errores no se traducen', () => {
   const enoent = Object.assign(new Error('spawn uv ENOENT'), { code: 'ENOENT' });
   assert.match(errorDeUv('uv', enoent)!, /No encuentro uv en el PATH/);
-  assert.equal(errorDeUv('C:/x/uv.exe', enoent), null);
+  assert.equal(errorDeUv(path.resolve('/x/uv.exe'), enoent), null);
   assert.equal(errorDeUv('uv', Object.assign(new Error('x'), { code: 'EACCES' })), null);
   assert.match(errorDeGit('git', enoent)!, /No encuentro git.*lleva uno/);
-  assert.equal(errorDeGit('C:/x/git.exe', enoent), null);
+  assert.equal(errorDeGit(gitAbsoluto, enoent), null);
 });
 
 test('la guía ya no manda a clonar ni a ejecutar uv sync a mano: la app prepara KBOL y avisa de rutas.json', () => {

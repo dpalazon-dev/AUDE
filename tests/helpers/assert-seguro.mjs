@@ -98,9 +98,10 @@ function parchear(objetivo, soloEstricto) {
 		const original = objetivo[nombre];
 		if (typeof original !== "function") continue;
 		const estrictoReal = estricto || soloEstricto;
-		const envuelto = function (actual, esperado, mensaje, ...resto) {
+		const envuelto = function (actual, esperado, mensaje) {
 			const peligro = profundo ? contienePeligro(actual) || contienePeligro(esperado) : esPeligroso(actual) || esPeligroso(esperado);
-			if (!peligro) return original.call(this, actual, esperado, mensaje, ...resto);
+			// Se reenvían los argumentos tal cual llegaron: node:assert rechaza un `message` explícito `undefined`.
+			if (!peligro) return Reflect.apply(original, this, arguments);
 			const ok = profundo ? iguales(actual, esperado, estrictoReal) : actual === esperado;
 			if (ok === negado) {
 				fallar(mensaje, negado ? `${nombre} (no debían ser iguales)` : nombre, actual, esperado, envuelto);
