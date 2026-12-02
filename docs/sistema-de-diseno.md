@@ -19,7 +19,7 @@ Todo el sistema sirve a una regla: **lo que es de la persona y lo que viene del 
 
 Estilo **«papel tranquilo»**, del tipo de Notion: claro y cálido, sin líneas entre zonas (la barra lateral, la cabecera y el contenido se separan por un fondo apenas distinto), mucho aire y una columna de lectura estrecha con letra grande. Superficies planas, un color de texto fuerte y uno apagado, sin sombras salvo en lo que flota (menús, diálogos), movimiento corto y solo cuando explica un cambio. La página es del contenido (la prosa del tutor, las notas de quien estudia); los controles se retiran a la periferia y aparecen cuando hacen falta, como las acciones de un mensaje al pasar el ratón.
 
-Ese estilo lo encarnan los temas de marca **«Aude»** (claro) y **«Aude noche»** (oscuro), de `src/core/themes.ts`. El tema de fábrica sigue siendo «Limpio» (fondo blanco, acento violeta) hasta que se decida cambiarlo; los demás temas siguen elegibles en Ajustes. No confundas el tema «Papel» de la app (un preset antiguo, beis) con `papel`, el token de fondo de página de Aude.
+Ese estilo lo encarnan los temas de marca **«Aude»** (claro) y **«Aude noche»** (oscuro), de `src/core/themes.ts`. El tema de fábrica es «Aude» (claro); quien ya eligió otro tema lo conserva, y los demás temas siguen elegibles en Ajustes, «Aude noche» incluido (la app no sigue el modo claro/oscuro del sistema, así que no hay emparejamiento automático). No confundas el tema «Papel» de la app (un preset antiguo, beis) con `papel`, el token de fondo de página de Aude.
 
 **Ningún borde a la izquierda.** Ni en citas, ni en mensajes, ni en comentarios del margen, ni para marcar la fila activa. Lo que antes se marcaba con una raya lateral se marca con un fondo suave (`bg-card` o `bg-muted`) y esquinas redondeadas. Las únicas líneas verticales permitidas son estructurales: el margen del cuaderno y el borde de un panel lateral (`Sheet`, el hilo al margen).
 
@@ -89,7 +89,7 @@ Regla de los cinco minutos: si vas a escribir un control que no está en esta ta
 
 | Estilo | Tamaño | Peso | Uso |
 |---|---|---|---|
-| `titulo-pagina` | 32 px | 600 | Título de página. Utilidad `text-3xl`; su valor en el código (30 px) debe subir a 32 px |
+| `titulo-pagina` | 32 px | 600 | Título de página. Utilidad `titulo-pagina` (32 px, interlineado 1,25) en `globals.css`; `text-3xl` (30 px) queda para otros usos, como las cifras grandes |
 | `titulo-bloque` | 24 px | 600 | `text-2xl` |
 | `titulo-seccion` | 20 px | 600 | `text-xl` |
 | `prosa` | 17 px, interlineado 1,7 | 400 | Todo texto largo, sea de la persona o del tutor |
@@ -101,7 +101,7 @@ Regla de los cinco minutos: si vas a escribir un control que no está en esta ta
 
 - **Mínimo 12 px** (`--text-xs`, `rotulo`). Quedan prohibidos 9, 10 y 11 px en cualquier sitio, incluidos los rótulos en mayúsculas.
 - **Dos colores de texto**: `foreground` (`tinta`) y `muted-foreground` (`grafito`). **Sin opacidad añadida** sobre `muted-foreground` (`/40`, `/50`, `/70`, `/80`): si algo tiene que pesar menos, se quita o se pliega. Excepción única: el `placeholder` de un campo usa `muted-foreground` sin más.
-- **Prosa** en una columna de 47 rem (`columna-lectura`, ≈ 75 caracteres por línea), alineada a la izquierda ([WCAG 1.4.8](https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation)). El código usa hoy 16 px (`--lh-prose-size`); el objetivo es 17 px.
+- **Prosa** en una columna de 47 rem (`columna-lectura`, ≈ 75 caracteres por línea), alineada a la izquierda ([WCAG 1.4.8](https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation)). `--lh-prose-size` es 17 px y `--lh-prose-leading` 1,7 (el ajuste «Tamaño de la letra de lectura» de Ajustes lo sustituye; por defecto, 17).
 - **Ecuaciones**: siempre renderizadas con KaTeX (`$…$` en línea y `$$…$$` en bloque, plugin de matemáticas de streamdown). Nunca se enseña LaTeX en crudo ni una fórmula como código. KaTeX conserva su letra matemática con cualquier fuente de lectura.
 - **Rótulos de sección** (el «eyebrow»): `rotulo`, en `muted-foreground` o, si es del tutor, en `prusia`. Se usa poco; un título de sección suele bastar.
 - Mayúscula solo al principio de frase y en nombres propios («Crear plan», no «Crear Plan»). Sin «·» como separador ni dos puntos en las etiquetas.
@@ -133,7 +133,7 @@ Los componentes los usan por variable (`bg-[var(--lh-realce)]`) o con su propia 
 ## Foco visible
 
 - Todo control interactivo muestra el foco de teclado con un **anillo sólido de 2 px en `prusia` (el `--ring` de los temas Aude) con 2 px de separación**, solo con `:focus-visible`: no se ve con el ratón y vuelve con el teclado. Se aplica una sola vez en la base de cada pieza de `components/ui/` (Button, Input, Textarea, Switch, Select, ToggleGroup…), no en cada uso. Nunca se quita el contorno sin poner otro.
-- Hoy `Button` e `Input` traen el halo suave de shadcn (`ring-[3px] ring-ring/50`) y `globals.css` un `ring-2` global: se sustituyen por el anillo de 2 px con separación (`ring-2 ring-ring ring-offset-2`) al tocar esas piezas.
+- `Button`, `Input`, `Textarea`, `Calendar`, la utilidad `anillo-foco` y las constantes de foco de los controles a mano ya usan `ring-2 ring-ring ring-offset-2 ring-offset-background` con `:focus-visible` (antes, el halo de shadcn `ring-[3px] ring-ring/50`). Los estilos de `aria-invalid` se mantienen.
 - **Filas de lista** (barra lateral, paleta, menús): fondo `--lh-realce` con el foco, sin barra lateral ni contorno.
 - El foco nunca se pierde: al cerrar un popover, un diálogo o un menú, vuelve al control que lo abrió (Radix lo hace si se usa la pieza).
 - Todo lo que se hace con el ratón se puede hacer con el teclado, y los atajos se ven en `Hint` o en Ajustes › Teclado, no solo en `title`.

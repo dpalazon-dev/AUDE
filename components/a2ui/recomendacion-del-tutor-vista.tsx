@@ -84,7 +84,7 @@ export function RecomendacionDelTutorVista({ estado, tipo, consejo, porque, vist
 				</div>
 			)}
 			<Collapsible className="w-full">
-				<CollapsibleTrigger data-desplegable className="group flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+				<CollapsibleTrigger data-desplegable className="group flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
 					<ChevronRight aria-hidden="true" className="size-3 transition-transform group-data-[state=open]:rotate-90" />
 					Por qué te lo digo
 				</CollapsibleTrigger>

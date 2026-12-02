@@ -31,72 +31,81 @@
    enlaces y <summary> que no son el Button de shadcn). La ley de arriba sigue: nunca el contorno del navegador; el
    anillo es el del token --ring del tema activo, como el de los botones de shadcn, y solo con :focus-visible. */
 @utility anillo-foco {
-	@apply outline-none focus-visible:ring-2 focus-visible:ring-ring;
+	@apply outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
 }
 
-/* Palette (owner's hexes): main #141414, raised #1C1C1C, edges #434343.
+/* Guide `titulo-pagina`: 32px / 1.25 for the title of each page. text-3xl (30px) stays for
+   other 30px roles (stat numbers). */
+@utility titulo-pagina {
+	font-size: 32px;
+	line-height: 1.25;
+}
+
+/* Palette (the original dark Default, kept as a preset): main #141414, raised #1C1C1C, edges #434343.
    Mono chrome = JetBrains Mono; prose = Source Sans 3; titles = CMU Serif.
-   Dark is the default variant (:root) and the `.dark` class on <html>.
+   Light (Aude) is the :root default; the `.dark` class on <html> flips the UA scheme.
    THEMES (theme wave, 2026-11-04): the active theme's colors land as
    inline variables on <html> (app/layout.tsx first paint, then the
-   appearance provider), so these literals are the Default theme's —
-   themeVars(DEFAULT_THEME) in src/core/themes.ts; tests/themes.test.ts
+   appearance provider), so these literals are the factory theme's (Aude) —
+   themeVars(FACTORY_THEME) in src/core/themes.ts; tests/themes.test.ts
    pins the two equal. */
-:root,
-.dark {
-	color-scheme: dark;
+:root {
+	color-scheme: light;
 	--radius: 8px;
-	--background: #141414;
-	--foreground: #e6e6e6;
-	--card: #1c1c1c;
-	--card-foreground: #e6e6e6;
-	--popover: #1c1c1c;
-	--popover-foreground: #e6e6e6;
-	--primary: #e6e6e6;
-	--primary-foreground: #141414;
-	--secondary: #1c1c1c;
-	--secondary-foreground: #e6e6e6;
-	--muted: #1c1c1c;
-	--muted-foreground: #8d8d8d;
-	--accent: #2a2a2a;
-	--accent-foreground: #e6e6e6;
-	--destructive: #ef4444;
-	--border: #434343;
-	--input: #434343;
-	--ring: #8d8d8d;
+	--background: #faf8f5;
+	--foreground: #12161d;
+	--card: #ffffff;
+	--card-foreground: #12161d;
+	--popover: #ffffff;
+	--popover-foreground: #12161d;
+	--primary: #12161d;
+	--primary-foreground: #faf8f5;
+	--secondary: #ffffff;
+	--secondary-foreground: #12161d;
+	--muted: #ffffff;
+	--muted-foreground: #5f6168;
+	--accent: #f1f1f1;
+	--accent-foreground: #12161d;
+	--destructive: #b42318;
+	--border: #e4e2dc;
+	--input: #e4e2dc;
+	--ring: #24557f;
 	/* The theme accent (rings, toggles, the selected theme card). The
 	   shadcn --accent above is the HOVER surface, not this. */
-	--lh-accent: #8d8d8d;
+	--lh-accent: #24557f;
 	/* The strong line ink: plan-map outlines, callout borders, the LH mark. */
-	--lh-line-strong: #e6e6e6;
+	--lh-line-strong: #12161d;
 	/* Emphasis inks default to the REGULAR TEXT COLOR (owner ruling,
 	   appearance wave 2026-09-26); themes give them their own colors. */
-	--lh-ink-strong: #e6e6e6;
-	--lh-ink-italic: #e6e6e6;
-	--lh-ink-code: #e6e6e6;
+	--lh-ink-strong: #12161d;
+	--lh-ink-italic: #12161d;
+	--lh-ink-code: #12161d;
 	/* Status inks (text-error, bg-success/15, border-warning/40, …). */
-	--lh-error: #ef4444;
-	--lh-success: #22c55e;
-	--lh-warning: #f59e0b;
-	/* Brand tokens (Aude). Default's values, derived from its 12 colors by
-	   core/themes.ts resolveExtras; every theme overrides them inline. */
-	--lh-realce: #2a2a2a;
-	--lh-linea-control: #8d8d8d;
-	--lh-prusia-suave: #232323;
-	--lh-lumbre: #f59e0b;
-	--lh-lumbre-resaltado: #f59e0b40;
-	--lh-sobre-tinta: #141414;
-	--lh-sobre-prusia: #141414;
-	/* THE READING SIZE = the ladder's 16px rung (--text-lg). Can't be
-	   var()-linked: @theme inline inlines literals into utilities without
-	   emitting runtime vars — so this is the one documented duplication:
-	   change one, change both. (owner, typography round 4: snapped from
-	   the reskin's hand-tuned 16.5 to the ladder's 16.) */
-	--lh-prose-size: 16px;
-	/* HarnessAcademico (estilo «papel tranquilo»): interlineado amplio para leer. */
-	--lh-prose-leading: 1.6;
+	--lh-error: #b42318;
+	--lh-success: #2b6e46;
+	--lh-warning: #8a5300;
+	/* Brand tokens (Aude). The factory theme's values (Aude, light); every
+	   theme overrides them inline. */
+	--lh-realce: #f1eee8;
+	--lh-linea-control: #8a8c93;
+	--lh-prusia-suave: #eaf0f6;
+	--lh-lumbre: #e9a93a;
+	--lh-lumbre-resaltado: #e9a93a59;
+	--lh-sobre-tinta: #faf8f5;
+	--lh-sobre-prusia: #ffffff;
+	/* THE READING SIZE = guide `prosa`: 17px (above the ladder's 16px
+	   --text-lg rung). Can't be var()-linked: @theme inline inlines
+	   literals into utilities without emitting runtime vars. The Settings
+	   reading-size preference overrides it inline on <html>. */
+	--lh-prose-size: 17px;
+	/* Guide `prosa`: line-height 1.7. */
+	--lh-prose-leading: 1.7;
 	/* Markdown heading weight (appearance settings; 900 = the Black cut). */
 	--lh-heading-weight: 700;
+}
+
+.dark {
+	color-scheme: dark;
 }
 
 /* The light variant: the colors come from the active light theme (inline

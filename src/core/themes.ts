@@ -287,9 +287,9 @@ export const BUILTIN_THEMES: readonly Theme[] = [
 /** The app's original dark palette, and the fallback for a missing id. */
 export const DEFAULT_THEME: Theme = BUILTIN_THEMES[0]!;
 
-/** HarnessAcademico (guía de diseño): el tema de fábrica es «Papel»; Default
+/** Aude (marca): el tema de fábrica es «Aude» (claro); Default
  *  sigue siendo la paleta oscura original (y la de los literales de globals.css). */
-export const FACTORY_THEME_ID = "limpio";
+export const FACTORY_THEME_ID = "aude";
 export const FACTORY_THEME: Theme = BUILTIN_THEMES.find((t) => t.id === FACTORY_THEME_ID)!;
 
 /** Preset ids are reserved: imports never take them, DELETE refuses them. */

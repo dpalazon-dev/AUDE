@@ -449,7 +449,7 @@ function Objetivo({ objetivo, ocupado, guardar }: { objetivo: string; ocupado: b
 			onChange={(e) => setTexto(e.target.value)}
 			onBlur={confirmar}
 			onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } if (e.key === "Escape") setTexto(objetivo); }}
-			className="mt-1 field-sizing-content block w-full resize-none overflow-hidden rounded-md bg-transparent font-title text-3xl font-semibold leading-[1.15] tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-100"
+			className="mt-1 field-sizing-content block w-full resize-none overflow-hidden rounded-md bg-transparent font-title titulo-pagina font-semibold leading-[1.15] tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-100"
 		/>
 	);
 }
