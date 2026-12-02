@@ -29,6 +29,48 @@ export function Foco({ rect, dim, children }: { rect: DOMRect; dim: boolean; chi
 
 export interface ComunGlobo { contador: string | null; confirmando: boolean; descartar(): void; seguir(): void; pedirSalir(): void }
 
+/** Los controles de un paso del recorrido «Conoce la app». */
+export interface DatosRecorrido {
+	anterior?(): void;
+	siguiente(): void;
+	etiquetaSiguiente: string;
+	/** Salta todo el bloque, no solo este paso. */
+	saltar(): void;
+	/** Quien estudia se fue a otra pantalla: lleva de vuelta a la de este paso. */
+	irAqui?(): void;
+}
+
+/** La línea de arriba de un paso del recorrido: dónde va y, siempre a mano, «Salir». */
+function CabeceraRecorrido({ contador, pedirSalir }: { contador: string | null; pedirSalir(): void }) {
+	return (
+		<div className="mb-1 flex items-center justify-between gap-2">
+			<p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{contador}</p>
+			<Button type="button" variant="ghost" size="xs" onClick={pedirSalir} className="-mr-2 text-muted-foreground">Salir</Button>
+		</div>
+	);
+}
+
+/** Los botones de un paso del recorrido: «Anterior» y «Siguiente», y «Saltar el recorrido» para todo el bloque. */
+function PieRecorrido({ recorrido, siguienteRef }: { recorrido: DatosRecorrido; siguienteRef?: React.Ref<HTMLButtonElement> }) {
+	return (
+		<>
+			{recorrido.irAqui && (
+				<p className="mt-2 text-xs text-muted-foreground">
+					Estás en otra pantalla.{" "}
+					<button type="button" onClick={recorrido.irAqui} className="rounded-sm underline underline-offset-2 hover:text-foreground">Volver a esta sección</button>
+				</p>
+			)}
+			<div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+				<Button type="button" variant="ghost" size="xs" onClick={recorrido.saltar} className="-ml-2 text-muted-foreground">Saltar el recorrido</Button>
+				<div className="flex items-center gap-1.5">
+					{recorrido.anterior && <Button type="button" variant="outline" size="xs" onClick={recorrido.anterior}>Anterior</Button>}
+					<Button ref={siguienteRef} type="button" size="xs" onClick={recorrido.siguiente}>{recorrido.etiquetaSiguiente}</Button>
+				</div>
+			</div>
+		</>
+	);
+}
+
 const FLECHA: Record<Lado, string> = {
 	bottom: "-top-[6px] border-0 border-l border-t",
 	top: "-bottom-[6px] border-0 border-r border-b",
@@ -37,8 +79,8 @@ const FLECHA: Record<Lado, string> = {
 };
 
 /** El globo junto al elemento. Sin `ancla`, va en la esquina de la ventana. */
-export function Globo({ ancla, lado, titulo, texto, contador, confirmando, descartar, seguir, pedirSalir, opcional, alOmitir, hecho }: ComunGlobo & {
-	def?: PasoTutorial; ancla: DOMRect | null; lado?: Lado; titulo: string; texto: string; opcional?: boolean; alOmitir?(): void; hecho?: boolean;
+export function Globo({ ancla, lado, titulo, texto, contador, confirmando, descartar, seguir, pedirSalir, opcional, alOmitir, hecho, recorrido }: ComunGlobo & {
+	def?: PasoTutorial; ancla: DOMRect | null; lado?: Lado; titulo: string; texto: string; opcional?: boolean; alOmitir?(): void; hecho?: boolean; recorrido?: DatosRecorrido;
 }) {
 	const ref = useRef<HTMLDivElement>(null);
 	const [tam, setTam] = useState({ width: 320, height: 150 });
@@ -67,10 +109,12 @@ export function Globo({ ancla, lado, titulo, texto, contador, confirmando, desca
 			)}
 			{confirmando ? <Salir descartar={descartar} seguir={seguir} /> : (
 				<>
-					{contador && <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{contador}</p>}
+					{recorrido ? <CabeceraRecorrido contador={contador} pedirSalir={pedirSalir} />
+						: contador && <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{contador}</p>}
 					<h2 className="flex items-center gap-1.5 font-title text-base font-semibold leading-snug">{hecho && <CheckIcon aria-hidden className="size-4" />}{titulo}</h2>
 					<p className="mt-1 text-sm leading-relaxed text-muted-foreground">{texto}</p>
-					{!hecho && (
+					{recorrido && <PieRecorrido recorrido={recorrido} />}
+					{!hecho && !recorrido && (
 						<div className="mt-3 flex items-center justify-between gap-2">
 							<Button type="button" variant="ghost" size="xs" onClick={alOmitir ?? undefined} disabled={!alOmitir} className={cn("-ml-2 text-muted-foreground", !alOmitir && "invisible")}>{opcional ? "Más tarde" : "Saltar este paso"}</Button>
 							<Button type="button" variant="ghost" size="xs" onClick={pedirSalir} className="text-muted-foreground">Salir</Button>
@@ -97,8 +141,8 @@ export function Salir({ descartar, seguir }: { descartar(): void; seguir(): void
 }
 
 /** Tarjeta centrada (bienvenida, cierre, pasos sin ancla): atenúa la ventana y toma el foco. */
-export function TarjetaCentral({ def, texto, contador, confirmando, descartar, seguir, alPrincipal, alSecundario, etiquetaSecundario }: ComunGlobo & {
-	def: PasoTutorial; texto?: string; alPrincipal(): void; alSecundario?(): void; etiquetaSecundario?: string;
+export function TarjetaCentral({ def, texto, contador, confirmando, descartar, seguir, pedirSalir, alPrincipal, alSecundario, etiquetaSecundario, recorrido }: ComunGlobo & {
+	def: PasoTutorial; texto?: string; alPrincipal(): void; alSecundario?(): void; etiquetaSecundario?: string; recorrido?: DatosRecorrido;
 }) {
 	const principal = useRef<HTMLButtonElement>(null);
 	useEffect(() => { if (!confirmando) principal.current?.focus(); }, [confirmando, def.id]);
@@ -107,14 +151,17 @@ export function TarjetaCentral({ def, texto, contador, confirmando, descartar, s
 			<div role="dialog" aria-modal="true" aria-labelledby="tutorial-titulo" data-tutorial-tarjeta="" className="w-full max-w-md rounded-2xl border border-border bg-popover p-6 font-prose text-popover-foreground shadow-2xl">
 				{confirmando ? <Salir descartar={descartar} seguir={seguir} /> : (
 					<>
-						{contador && <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{contador}</p>}
+						{recorrido ? <CabeceraRecorrido contador={contador} pedirSalir={pedirSalir} />
+							: contador && <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{contador}</p>}
 						<h2 id="tutorial-titulo" className="font-title text-xl font-semibold leading-snug">{def.titulo}</h2>
 						<p className="mt-2 text-base leading-relaxed text-muted-foreground">{texto ?? def.texto}</p>
 						{def.id === "bienvenida" && <p className="mt-3 text-sm text-muted-foreground">Si prefieres dejarlo, puedes verlo después en Ajustes → General.</p>}
-						<div className="mt-5 flex flex-wrap justify-end gap-2">
-							{alSecundario && <Button type="button" variant="ghost" onClick={alSecundario}>{etiquetaSecundario}</Button>}
-							<Button ref={principal} type="button" onClick={alPrincipal}>{def.boton ?? "Entendido"}</Button>
-						</div>
+						{recorrido ? <PieRecorrido recorrido={recorrido} siguienteRef={principal} /> : (
+							<div className="mt-5 flex flex-wrap justify-end gap-2">
+								{alSecundario && <Button type="button" variant="ghost" onClick={alSecundario}>{etiquetaSecundario}</Button>}
+								<Button ref={principal} type="button" onClick={alPrincipal}>{def.boton ?? "Entendido"}</Button>
+							</div>
+						)}
 					</>
 				)}
 			</div>
