@@ -52,6 +52,7 @@ const EXCLUDED_DIR_NAMES = new Set(["node_modules", ".git", "Library", ".Trash"]
 const SENSITIVE_HOME_PATHS = [
 	".claude",
 	".codex",
+	".pi",
 	".cursor",
 	".gemini",
 	".ssh",
@@ -59,6 +60,8 @@ const SENSITIVE_HOME_PATHS = [
 	".aws",
 	".azure",
 	".config/gcloud",
+	".config/gh",
+	".gitconfig",
 	".kube",
 	".docker",
 	".netrc",
@@ -81,7 +84,22 @@ const SENSITIVE_HOME_PATHS = [
 	"AppData/Local/BraveSoftware",
 	"AppData/Local/Microsoft/Edge",
 	"AppData/Roaming/Mozilla",
+	// Almacenes de credenciales de Windows (DPAPI, Credential Manager) y el historial de PowerShell, que guarda
+	// lo que el usuario tecleo, contrasenas y tokens incluidos.
+	"AppData/Roaming/Microsoft/Credentials",
+	"AppData/Roaming/Microsoft/Protect",
+	"AppData/Roaming/Microsoft/Vault",
+	"AppData/Local/Microsoft/Credentials",
+	"AppData/Local/Microsoft/Vault",
+	"AppData/Roaming/Microsoft/Windows/PowerShell/PSReadLine",
 ];
+
+/**
+ * Nombres que delatan material de claves en CUALQUIER carpeta: certificados y claves privadas, bolsas PKCS#12
+ * y bases de contrasenas. Se compara el nombre completo sin distinguir mayusculas: la extension ha de ser exactamente
+ * esa (`notes.key.md` o `monkey` no coinciden) y las claves SSH se reconocen por su prefijo (`id_rsa`, `id_rsa.pub`...).
+ */
+const SENSITIVE_NAME = /(?:\.(?:pem|key|p12|pfx|kdbx)|^id_(?:rsa|ed25519|ecdsa).*)$/i;
 
 /** Templates are deliberately included: their names do not guarantee safe contents. */
 const ENV_FILE = /^\.env(\..*)?$/i;
@@ -108,7 +126,7 @@ function isCredentialTemp(absolute: string, directory: string, authBasename: str
  *  Only credentials are app-private denials: learning data remains readable. */
 export function isSensitivePath(absolute: string, home: string = os.homedir(), authFile: string = AUTH_FILE): boolean {
 	const file = comparisonPath(absolute);
-	return ENV_FILE.test(path.basename(file)) ||
+	return ENV_FILE.test(path.basename(file)) || SENSITIVE_NAME.test(path.basename(file)) ||
 		SENSITIVE_HOME_PATHS.some((p) => isWithin(file, path.join(home, p), true)) ||
 		credentialFiles(authFile).some((p) => isWithin(file, p)) ||
 		isCredentialTemp(file, path.dirname(authFile), path.basename(comparisonPath(authFile)));

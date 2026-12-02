@@ -234,7 +234,9 @@ describe("sensitive locations under home are off-limits", () => {
 		assert.equal(isSensitivePath(path.join(home, "notes", "claude.md"), home), false);
 		assert.equal(isSensitivePath(path.join(home, ".config", "nvim", "init.lua"), home), false);
 		assert.equal(isSensitivePath(path.join(home, "notes", "environment.md"), home), false);
-		assert.equal(isSensitivePath(path.join(os.tmpdir(), ".ssh", "id_rsa"), home), false);
+		// Un .ssh fuera del home no es el del usuario; pero un fichero de clave se reconoce por su nombre en cualquier carpeta.
+		assert.equal(isSensitivePath(path.join(os.tmpdir(), ".ssh", "config"), home), false);
+		assert.equal(isSensitivePath(path.join(os.tmpdir(), ".ssh", "id_rsa"), home), true);
 	});
 
 	it("walkFiles never enters them", async () => {
