@@ -78,6 +78,15 @@
 	--lh-error: #ef4444;
 	--lh-success: #22c55e;
 	--lh-warning: #f59e0b;
+	/* Brand tokens (Aude). Default's values, derived from its 12 colors by
+	   core/themes.ts resolveExtras; every theme overrides them inline. */
+	--lh-realce: #2a2a2a;
+	--lh-linea-control: #8d8d8d;
+	--lh-prusia-suave: #232323;
+	--lh-lumbre: #f59e0b;
+	--lh-lumbre-resaltado: #f59e0b40;
+	--lh-sobre-tinta: #141414;
+	--lh-sobre-prusia: #141414;
 	/* THE READING SIZE = the ladder's 16px rung (--text-lg). Can't be
 	   var()-linked: @theme inline inlines literals into utilities without
 	   emitting runtime vars — so this is the one documented duplication:
@@ -112,7 +121,7 @@
 	   (Source Sans 3 by default). The loading-face variables attach in
 	   app/layout.tsx. Keep the sans alias pointed at the RUNTIME prose token,
 	   not the loading face, so font-sans also honors Appearance changes. */
-	/* HarnessAcademico: la interfaz en Atkinson Hyperlegible Next (guía de diseño); la monoespaciada, solo para código. */
+	/* Aude: la interfaz, los textos de quien estudia y las respuestas del tutor van en Inter; la monoespaciada, solo para código. */
 	--font-ui: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 	--font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 	--font-sans: var(--font-prose);
@@ -601,7 +610,7 @@ body {
    utilities read these vars; Source Sans 3 remains the default/loading face. */
 @theme {
 	--font-prose: var(--font-inter), var(--font-sans3), ui-sans-serif, system-ui, sans-serif;
-	/* HarnessAcademico (decisión de quien estudia del 23-nov-2026): títulos en Atkinson negrita, sin serifa; CMU sigue elegible. */
+	/* Aude: títulos en Inter, sin serifa; CMU sigue elegible en Ajustes. */
 	--font-title: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 

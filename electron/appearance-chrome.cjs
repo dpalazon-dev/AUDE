@@ -19,6 +19,9 @@ const PRESET_APPEARANCE = {
 	// HarnessAcademico: «Papel», el tema de fábrica (src/core/themes.ts FACTORY_THEME_ID).
 	limpio: { mode: "light", background: "#ffffff" },
 	papel: { mode: "light", background: "#f7f3ea" },
+	// Aude (marca): src/core/themes.ts.
+	aude: { mode: "light", background: "#FAF8F5" },
+	"aude-noche": { mode: "dark", background: "#121418" },
 	"nvchad-onedark": { mode: "dark", background: "#1e222a" },
 };
 const HEX = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
