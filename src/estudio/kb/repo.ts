@@ -198,8 +198,8 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
       // An existing repository keeps its own README and attributes.
       const extra: string[] = [];
       for (const [name, text] of [['README.md', README], ['.gitattributes', '* text eol=lf\n']] as const) {
-        const target = path.join(config.kbDir, name);
-        if (fs.existsSync(target)) continue;
+        const target = path.join(/*turbopackIgnore: true*/ config.kbDir, name);
+        if (fs.existsSync(/*turbopackIgnore: true*/ target)) continue;
         fs.writeFileSync(target, text, 'utf8');
         extra.push(name);
       }

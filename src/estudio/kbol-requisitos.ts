@@ -33,7 +33,7 @@ export function comprobarKbol(uso: string, config: RequisitosKbol, carpeta = '.'
   const noListo = kbolNoListo(config.kbolEstado);
   if (noListo) throw new Error(`${uso} necesita KBOL. ${noListo}.`);
   const faltan: string[] = [];
-  if (!existe(path.join(config.kbolDir, carpeta))) faltan.push(`KBOL en ${path.join(config.kbolDir, carpeta)}`);
+  if (!existe(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ config.kbolDir, carpeta))) faltan.push(`KBOL en ${path.join(/*turbopackIgnore: true*/ config.kbolDir, carpeta)}`);
   if (path.isAbsolute(config.uv) && !existe(config.uv)) faltan.push(`uv en ${config.uv}`);
   if (faltan.length > 0) throw new Error(`${uso} necesita KBOL y uv. Falta ${faltan.join(' y ')}. ${GUIA_KBOL}`);
 }

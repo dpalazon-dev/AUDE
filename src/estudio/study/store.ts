@@ -83,7 +83,7 @@ export interface StudyStore {
 
 /** One JSON file per record, written atomically. Single-process, so revisions guard against stale writers. */
 export function openStudyStore(root: string): StudyStore {
-  for (const collection of COLLECTIONS) fs.mkdirSync(path.join(root, collection), { recursive: true });
+  for (const collection of COLLECTIONS) fs.mkdirSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ root, collection), { recursive: true });
 
   function file(collection: Collection, id: string): string {
     return path.join(root, collection, `${id}.json`);

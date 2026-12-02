@@ -35,19 +35,19 @@ export type SttEngine = { cli: string; model: string };
 
 export function sttDir(env: Record<string, string | undefined> = process.env): string {
 	// Absolute: the CLI runs with its own folder as the working directory.
-	return path.resolve(env.LH_STT_DIR || path.join(process.cwd(), "vendor", "stt"));
+	return path.resolve(/*turbopackIgnore: true*/ env.LH_STT_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), "vendor", "stt"));
 }
 
 /** parakeet-cli, or null when the engine is not installed. */
 export function findSttCli(dir: string = sttDir()): string | null {
-	const cli = path.join(path.resolve(dir), "bin", process.platform === "win32" ? "parakeet-cli.exe" : "parakeet-cli");
-	return existsSync(cli) ? cli : null;
+	const cli = path.join(/*turbopackIgnore: true*/ path.resolve(/*turbopackIgnore: true*/ dir), "bin", process.platform === "win32" ? "parakeet-cli.exe" : "parakeet-cli");
+	return existsSync(/*turbopackIgnore: true*/ cli) ? cli : null;
 }
 
 /** The model: the one under the engine folder (development), else the downloaded one; null when neither exists. */
 export function findSttModel(dir: string = sttDir()): string | null {
-	const local = path.join(path.resolve(dir), "models", STT_MODEL_FILE);
-	return existsSync(local) ? local : modeloGestionado();
+	const local = path.join(/*turbopackIgnore: true*/ path.resolve(/*turbopackIgnore: true*/ dir), "models", STT_MODEL_FILE);
+	return existsSync(/*turbopackIgnore: true*/ local) ? local : modeloGestionado();
 }
 
 /** The engine's files, or null when any is missing. */
