@@ -94,7 +94,7 @@ export function createDoclingService(config: RequisitosKbol, deps: { avisar(tema
       comprobarKbol('Preparar la lectura de PDF', config, path.join(...DI));
       fallo = null; fase = 'Empezando'; linea = null; cancelando = false;
       fs.writeFileSync(path.join(diDir(), INCOMPLETO), `${new Date().toISOString()}\n`);
-      const proceso = childProcess.spawn(config.uv, ['sync', '--no-dev'], {
+      const proceso = childProcess.spawn(config.uv, ['sync', '--locked', '--no-dev'], {
         cwd: diDir(), env: { ...process.env, UV_NO_PROGRESS: '1', PYTHONIOENCODING: 'utf-8' }, windowsHide: true,
       });
       child = proceso;
