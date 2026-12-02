@@ -304,9 +304,12 @@ describe("workflow action versions", () => {
 	type Step = { uses?: string; with?: Record<string, unknown> };
 	type Workflow = { jobs: Record<string, { steps: Step[] }> };
 	const yaml = require("js-yaml") as { load(source: string): Workflow };
+	// The CI Node major is the one the package declares in engines (">=24 <25" -> "24").
+	const engines = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { engines: { node: string } }).engines.node;
+	const nodeMajor = /\d+/.exec(engines)?.[0];
 
 	for (const filename of ["ci.yml", "release.yml"]) {
-		it(`${filename} uses supported Action runtimes without changing the app's Node 26`, () => {
+		it(`${filename} uses supported Action runtimes without changing the app's Node runtime`, () => {
 			const workflow = yaml.load(readFileSync(new URL(`../.github/workflows/${filename}`, import.meta.url), "utf8"));
 			const expected = ["actions/checkout@v7", "actions/setup-node@v7"];
 			if (filename === "release.yml") {
@@ -319,7 +322,7 @@ describe("workflow action versions", () => {
 					assert.ok(expected.includes(step.uses), `unexpected Action reference: ${step.uses}`);
 					observed.add(step.uses);
 					if (step.uses === "actions/setup-node@v7") {
-						assert.equal(step.with?.["node-version"], "26");
+						assert.equal(step.with?.["node-version"], nodeMajor);
 						assert.equal(step.with?.cache, "npm");
 					}
 					if (step.uses === "actions/upload-artifact@v7") {
