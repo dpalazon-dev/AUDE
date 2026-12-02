@@ -31,6 +31,7 @@ const { attachChatGPTChild, trustedSender, chatGPTControl } = require("./chatgpt
 const { createSubscriptions, loadSubscriptionSDK } = require("./subscriptions.cjs");
 const { attachSubscriptionChild, subscriptionControl } = require("./subscription-ipc.cjs");
 const { desktopAPIHeaders } = require("./desktop-api.cjs");
+const subframes = require("./subframes.cjs");
 const { openWebSubscriptionBrowser } = require("./web-subscription-browser.cjs");
 const { resolverRutas } = require("./rutas.cjs");
 const { tomarCerrojo } = require("./cerrojo.cjs");
@@ -355,6 +356,20 @@ function openExternalLink(target) {
 	log(`external link blocked (scheme ${scheme.slice(0, 40)})`);
 }
 
+/** Filtro de red de los subframes (iframes de widgets y demos): solo datos locales y /vendor/.
+ *  Las peticiones del documento principal no pasan por aquí. Electron admite un único
+ *  oyente de onBeforeRequest por sesión; onBeforeSendHeaders es otro evento y no se toca. */
+function installSubframeRequestGuard(origin) {
+	session.defaultSession.webRequest.onBeforeRequest({ urls: ["<all_urls>"] }, (details, callback) => {
+		if (!subframes.isSubframeRequest(details) || subframes.subframeRequestAllowed(details.url, origin)) {
+			callback({});
+			return;
+		}
+		log(`subframe request blocked (${subframes.describeForLog(details.url)})`);
+		callback({ cancel: true });
+	});
+}
+
 /** Security posture (all defaults asserted explicitly; the guards are the
  *  checklist's own recommendations for localhost-app shells):
  *  - deny-by-default permission handler allowing only our loopback origin
@@ -443,6 +458,19 @@ function createWindow(url) {
 			event.preventDefault();
 			openExternalLink(target);
 		}
+	});
+	// Subframes (iframes con sandbox de widgets y demos): no navegan a ningún sitio salvo su
+	// propio documento incrustado. El frame principal sigue con will-navigate.
+	win.webContents.on("will-frame-navigate", (event) => {
+		if (event.isMainFrame || subframes.subframeNavigationAllowed(event.url)) return;
+		event.preventDefault();
+		log(`subframe navigation blocked (${subframes.describeForLog(event.url)})`);
+	});
+	// Las redirecciones del frame principal también quedan en el origen de la app (sin abrir fuera).
+	win.webContents.on("will-redirect", (event) => {
+		if (!event.isMainFrame || !subframes.mainFrameRedirectBlocked(event.url, allowedOrigin())) return;
+		event.preventDefault();
+		log(`main-frame redirect blocked (${subframes.describeForLog(event.url)})`);
 	});
 	win.webContents.setWindowOpenHandler(({ url: target }) => {
 		openExternalLink(target);
@@ -924,6 +952,7 @@ async function main() {
 	}
 	let espera; // wait notice shown while the packaged server warms up
 	const url = devUrl ?? `http://127.0.0.1:${await freePort()}`;
+	installSubframeRequestGuard(new URL(url).origin);
 	if (!devUrl) {
 		desktopAPISecret = randomBytes(32).toString("hex");
 		const ownedOrigin = new URL(url).origin;
