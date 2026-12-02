@@ -27,7 +27,8 @@ export const FICHAS_INSTRUCCIONES: Readonly<Record<string, FichaInstruccion>> = 
 	"shared/25-confidence.md": { nombre: "Confianza", proposito: "Cómo interpretar la seguridad que declaras en cada respuesta." },
 	"shared/30-learner-files.md": { nombre: "Tus archivos", proposito: "Encuentra y lee tus archivos por su ruta o descripción; nunca te pide que pegues su contenido." },
 	"shared/35-side-conversations.md": { nombre: "Preguntas al margen", proposito: "Cómo leer lo que hablaste con el ayudante de las preguntas al margen." },
-	"shared/40-formatting.md": { nombre: "Formato", proposito: "Escribe como documentos en Markdown, con LaTeX para las fórmulas, no como mensajes de chat." },
+	"shared/40-formatting.md": { nombre: "Forma de la respuesta", proposito: "La primera frase responde, la extensión la marca el contenido y el medio la pregunta: texto, tabla, diagrama, dibujo o explorador." },
+	"shared/45-shape-examples.md": { nombre: "Respuestas de referencia", proposito: "Ejemplos que calibran cuándo basta una frase y cuándo conviene una tabla, un dibujo o un explorador." },
 };
 
 /** La ficha de un fragmento, o su ruta como nombre si no tiene. */
