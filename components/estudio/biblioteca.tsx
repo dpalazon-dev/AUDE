@@ -98,6 +98,7 @@ export function BibliotecaEstudio({ documentos, subiendo, detalle, unidades, ocu
 
 			<div
 				id={ANCLA_SUBIR}
+				data-tutorial="zona-subida"
 				role="group"
 				aria-label="Añadir documentos"
 				data-state={subiendo ? "uploading" : encima ? "over" : undefined}
@@ -121,7 +122,7 @@ export function BibliotecaEstudio({ documentos, subiendo, detalle, unidades, ocu
 						<p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
 							Libros, apuntes, artículos o manuales. Se extraen su texto y su estructura por páginas, y quedan listos para leer, buscar y citar.
 						</p>
-						<Button ref={elegir} className="mt-4" size="sm" disabled={ocupado} onClick={() => selector.current?.click()}>Elegir archivos</Button>
+						<Button ref={elegir} data-tutorial="elegir-archivos" className="mt-4" size="sm" disabled={ocupado} onClick={() => selector.current?.click()}>Elegir archivos</Button>
 					</>
 				)}
 				<input
