@@ -1,7 +1,7 @@
 cff-version: 1.2.0
-message: "If you use HarnessAcademico in your research or teaching, please cite it as below."
+message: "If you use Aude in your research or teaching, please cite it as below."
 type: software
-title: "HarnessAcademico"
+title: "Aude"
 abstract: "Windows desktop application for studying with an AI tutor that critiques what the learner produces instead of producing it for them. A modified version of LearnHarness 0.6.0."
 authors:
   - family-names: "Palazón"
@@ -9,7 +9,7 @@ authors:
 version: "0.1.1"
 date-released: "2026-11-23"
 license: AGPL-3.0-only
-repository-code: "https://github.com/dpalazon-dev/harness-academico"
+repository-code: "https://github.com/dpalazon-dev/AUDE"
 keywords:
   - ai-tutor
   - education

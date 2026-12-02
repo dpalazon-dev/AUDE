@@ -38,7 +38,7 @@ describe("preparar el primer uso", () => {
 		const archivo = path.join(raiz, "ud1", "rutas.json");
 		const r = await prepararPrimerUso({ archivo, documentos, dialog: dialogo([2]) });
 		assert.deepEqual(r, { ok: false });
-		assert.equal(existsSync(archivo), false); assert.equal(existsSync(path.join(documentos, "HarnessAcademico")), false);
+		assert.equal(existsSync(archivo), false); assert.equal(existsSync(path.join(documentos, "Aude")), false);
 	});
 	it("«Usar esta carpeta» crea las tres carpetas y rutas.json sin uv ni kbol (los pone la app); avisa de la descarga de KBOL", async () => {
 		const documentos = mkdtempSync(path.join(raiz, "docs-"));
@@ -46,7 +46,7 @@ describe("preparar el primer uso", () => {
 		const d = dialogo([0]);
 		const r = await prepararPrimerUso({ archivo, documentos, dialog: d });
 		assert.ok(r.ok);
-		const base = path.join(documentos, "HarnessAcademico");
+		const base = path.join(documentos, "Aude");
 		for (const n of ["datos", "conocimiento", "almacen"]) assert.ok(existsSync(path.join(base, n)));
 		assert.deepEqual(JSON.parse(readFileSync(archivo, "utf8")), { datos: path.join(base, "datos"), conocimiento: path.join(base, "conocimiento"), almacen: path.join(base, "almacen") });
 		assert.doesNotMatch(d.mensajes[0]!, /No encuentro uv/);
@@ -61,7 +61,7 @@ describe("preparar el primer uso", () => {
 		assert.ok(r.ok); assert.equal(r.base, otra);
 		assert.equal(d.mensajes.length, 2); assert.ok(d.mensajes[1]!.includes(otra));
 		assert.equal("uv" in JSON.parse(readFileSync(archivo, "utf8")), false);
-		assert.equal(existsSync(path.join(documentos, "HarnessAcademico")), false);
+		assert.equal(existsSync(path.join(documentos, "Aude")), false);
 	});
 	it("nunca sobrescribe un rutas.json que apareció entretanto", async () => {
 		const documentos = mkdtempSync(path.join(raiz, "docs-"));

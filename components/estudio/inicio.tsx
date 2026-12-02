@@ -134,7 +134,7 @@ export function InicioEstudio({ lectura, unidades, sinModelos = false, sinPlanes
 					<div className="flex min-w-0 flex-col gap-8">
 						<header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
 							<div className="min-w-0">
-								<h1 className="font-title text-3xl font-semibold leading-tight tracking-tight" suppressHydrationWarning>{saludo(ahora)}</h1>
+								<h1 className="font-title titulo-pagina font-semibold leading-tight tracking-tight" suppressHydrationWarning>{saludo(ahora)}</h1>
 								<p className="mt-1 text-lg text-muted-foreground">¿Qué vas a aprender hoy?</p>
 							</div>
 							<SelectorDeDia dia={dia} hoy={hoy} cambiar={(d) => setConsultado(d === hoy ? null : d)} />

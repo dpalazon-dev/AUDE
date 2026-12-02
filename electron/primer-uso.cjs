@@ -1,8 +1,8 @@
 "use strict";
-/** Primer uso del compilado en un equipo sin `rutas.json` (fork HarnessAcademico).
+/** Primer uso del compilado en un equipo sin `rutas.json` .
  *
  * Antes, sin el archivo la app mostraba un error y se cerraba: solo servía en
- * el equipo de quien estudia. Ahora propone una carpeta base (Documentos\HarnessAcademico),
+ * el equipo de quien estudia. Ahora propone una carpeta base (Documentos\Aude),
  * deja elegir otra, y solo al aceptar crea `datos`, `conocimiento` y `almacen`
  * y escribe `rutas.json`. Nada se crea sin confirmación (spec, decisión 3).
  * `uv`, git y KBOL no se piden ni se apuntan aquí: el instalador lleva `uv` y una git
@@ -27,11 +27,11 @@ function necesitaPrimerUso({ archivo, env }) {
  * @returns {Promise<{ok: true, base: string, rutas: Record<string, string>} | {ok: false}>}
  */
 async function prepararPrimerUso({ archivo, documentos, dialog }) {
-	let base = path.join(documentos, "HarnessAcademico");
+	let base = path.join(documentos, "Aude");
 	for (;;) {
 		const { response } = await dialog.showMessageBox({
 			type: "info",
-			title: "HarnessAcademico: primer uso",
+			title: "Aude: primer uso",
 			message: "¿Dónde guardo tus datos de estudio?",
 			detail: `Se crearán tres carpetas en:\n${base}\n\n• datos: conversaciones, unidades y ajustes\n• conocimiento: tu base de conocimiento\n• almacen: los PDF que incorpores\n\n` +
 				"La primera vez, la app descarga de GitHub, en segundo plano, KBOL (unos 15 MB), el formato de tu base de conocimiento. No envía datos tuyos.\n\n" +
@@ -42,7 +42,7 @@ async function prepararPrimerUso({ archivo, documentos, dialog }) {
 		if (response === 2) return { ok: false };
 		if (response === 1) {
 			const elegida = await dialog.showOpenDialog({
-				title: "Carpeta para los datos de HarnessAcademico",
+				title: "Carpeta para los datos de Aude",
 				defaultPath: documentos,
 				properties: ["openDirectory", "createDirectory"],
 			});

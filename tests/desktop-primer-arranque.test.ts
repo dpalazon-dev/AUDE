@@ -38,7 +38,7 @@ describe("aviso de primer arranque", () => {
 		assert.equal(created.length, 1);
 		const web = created[0]!.options.webPreferences as Record<string, unknown>;
 		assert.deepEqual(web, { sandbox: true, contextIsolation: true, nodeIntegration: false });
-		assert.match(created[0]!.loaded, /^data:text\/html/); assert.match(decodeURIComponent(created[0]!.loaded), /Preparando HarnessAcademico/);
+		assert.match(created[0]!.loaded, /^data:text\/html/); assert.match(decodeURIComponent(created[0]!.loaded), /Preparando Aude/);
 		aviso.cerrar();
 		assert.equal(created[0]!.destroyed, true); assert.equal(aviso.cancelada, false);
 	});

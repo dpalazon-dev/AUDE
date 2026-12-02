@@ -52,7 +52,7 @@ type IdRecorrido = Extract<TutorialPasoId, `recorrido-${string}`>;
 const BASE: Record<Exclude<TutorialPasoId, IdRecorrido>, PasoTutorial> = {
 	bienvenida: {
 		id: "bienvenida", tipo: "tarjeta", esperaMs: 0, sinAncla: "tarjeta",
-		titulo: "Te damos la bienvenida a HarnessAcademico",
+		titulo: "Te damos la bienvenida a Aude",
 		texto: "Es un tutor de estudio con IA que te pregunta y critica lo que haces, en lugar de hacerlo por ti. En unos minutos lo vemos juntos, haciéndolo tú.",
 		boton: "Empezar",
 	},
@@ -69,6 +69,13 @@ const BASE: Record<Exclude<TutorialPasoId, IdRecorrido>, PasoTutorial> = {
 		anclas: [{ selector: '[data-tutorial="preparar-pdf"]', lado: "left" }],
 		titulo: "Prepara la lectura de PDF",
 		texto: "Para leer bien tus PDF, la app necesita instalar una herramienta aparte. Pulsa el botón ahora o déjalo para más tarde.",
+	},
+	dictado: {
+		id: "dictado", tipo: "accion", esperaMs: 2800, sinAncla: "saltar", opcional: true, avanzaConClic: true,
+		abrirAjustes: ["general"],
+		anclas: [{ selector: '[data-tutorial="preparar-dictado"]', lado: "left" }],
+		titulo: "Prepara el dictado por voz",
+		texto: "Para dictar con el micrófono, la app descarga una vez el modelo de voz (≈670 MB); el audio nunca sale de tu equipo. Pulsa el botón ahora o déjalo para más tarde.",
 	},
 	espacio: {
 		id: "espacio", tipo: "accion", esperaMs: 6000, sinAncla: "recuperar", necesitaBarra: true,

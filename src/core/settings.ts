@@ -555,12 +555,12 @@ export const FACTORY_SETTINGS: FactorySettings = {
 	agent: { workerRequestConcurrency: 8 },
 	general: { autoUpdate: true },
 	appearance: {
-		// HarnessAcademico (guía de diseño): «papel tranquilo» y prosa a 17 px por defecto.
-		theme: "limpio",
+		// Aude (marca): el tema de fábrica es «Aude» (claro); los demás siguen elegibles.
+		theme: "aude",
 		background: null, // null = the active theme's background
 		colors: {}, // no overrides: every color is the theme's
 		fontFamily: null, // Atkinson Hyperlegible Next (HarnessAcademico)
-		proseFontSize: 15, // HarnessAcademico: 15 px (27-nov-2026: 17 se veía grande junto a la interfaz de 14 px)
+		proseFontSize: 17, // Aude (guía de diseño, `prosa`): 17 px, interlineado 1,7
 		codeLigatures: false,
 		showReasoning: true,
 		sessionNameSerif: true,

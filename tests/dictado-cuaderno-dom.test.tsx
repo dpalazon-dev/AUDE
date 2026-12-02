@@ -36,7 +36,9 @@ test("el texto transcrito entra en el párrafo donde estaba el cursor, por su on
 		navigator: { userAgent: "", platform: "", mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } },
 		AudioContext: class { state = "running"; destination = {}; audioWorklet = { addModule: async () => {} }; createMediaStreamSource() { return { connect() {}, disconnect() {} }; } },
 		AudioWorkletNode: Worklet,
-		fetch: () => new Promise<Response>((done) => { reply = done; }),
+		fetch: (url: string) => url === "/api/stt/model"
+			? Promise.resolve(Response.json({ estado: "listo", fase: null, descargado: 1, total: 1, porcentaje: null, mensaje: null }))
+			: new Promise<Response>((done) => { reply = done; }),
 	})) {
 		previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
 		Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });

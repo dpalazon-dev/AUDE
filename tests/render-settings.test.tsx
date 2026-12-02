@@ -396,10 +396,10 @@ describe("AppearanceSection (thin SSR)", () => {
 		assert.ok(!html.includes("theme-remove-"), "presets cannot be removed");
 	});
 
-	// HarnessAcademico: el tema de fábrica es Limpio.
-	it("absent theme = the Limpio card pressed", () => {
+	// El tema de fábrica es Aude.
+	it("absent theme = the Aude card pressed", () => {
 		const html = renderAppearance(undefined);
-		assert.ok(tagOf(html, "theme-card-limpio").includes('aria-pressed="true"'));
+		assert.ok(tagOf(html, "theme-card-aude").includes('aria-pressed="true"'));
 	});
 
 	it("an imported theme gets a custom card with a remove button", () => {
@@ -435,7 +435,7 @@ describe("AppearanceSection (thin SSR)", () => {
 		assert.ok(html.includes('data-testid="font-trigger"'));
 		assert.ok(html.includes('data-testid="row-prose-size"'));
 		assert.ok(html.includes('data-testid="row-heading-weight"'));
-		assert.ok(html.includes("15px")); // HarnessAcademico
+		assert.ok(html.includes("17px")); // guía: prosa a 17 px
 		assert.ok(!html.includes('data-testid="row-mode"'), "the mode row is gone — the theme declares it");
 	});
 });

@@ -283,10 +283,11 @@ describe("desktop packaging policy", () => {
 			{ target: "AppImage", arch: ["x64"] }, { target: "deb", arch: ["x64"] },
 		]);
 		assert.equal(config.linux.syncDesktopName, true);
-		// Fork HarnessAcademico: own identity and its own update feed (public GitHub Releases).
-		assert.equal(config.productName, "HarnessAcademico");
+		// Own identity (Aude) and its own update feed (public GitHub Releases); appId stays so installs upgrade in place.
+		assert.equal(config.productName, "Aude");
+		assert.equal(config.appId, "com.harnessacademico.app");
 		assert.notEqual(config.appId, "com.learnharness.LearnHarness");
-		assert.deepEqual(config.publish, { provider: "github", owner: "dpalazon-dev", repo: "harness-academico", releaseType: "release" });
+		assert.deepEqual(config.publish, { provider: "github", owner: "dpalazon-dev", repo: "AUDE", releaseType: "release" });
 	});
 
 	it("deb has public maintainer metadata and a matching desktop identity", () => {
@@ -294,7 +295,7 @@ describe("desktop packaging policy", () => {
 		assert.equal(pkg.author.name, "Amos Blomqvist");
 		assert.equal(pkg.author.email, "255718537+amosblomqvist@users.noreply.github.com");
 		// Fork HarnessAcademico: the homepage is the fork's public repository.
-		assert.equal(pkg.homepage, "https://github.com/dpalazon-dev/harness-academico");
+		assert.equal(pkg.homepage, "https://github.com/dpalazon-dev/AUDE");
 		assert.equal(pkg.desktopName, "learnharness.desktop");
 	});
 });

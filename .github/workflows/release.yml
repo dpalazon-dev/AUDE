@@ -83,7 +83,7 @@ jobs:
             });
             core.info(`Created draft ${data.id} for ${tag}`);
 
-  # HarnessAcademico ships only the Windows x64 installer (unsigned). latest.yml
+  # Aude ships only the Windows x64 installer (unsigned). latest.yml
   # and the .blockmap are the in-app updater's feed; they travel with the
   # draft. desktop:dist:win builds, smoke-tests the standalone server
   # and the packaged app, and refuses local data or credentials in the package.
@@ -125,14 +125,14 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          installer=$(ls HarnessAcademico-*-x64-setup.exe)
+          installer=$(ls Aude-*-x64-setup.exe)
           sha256sum "$installer" > "$installer.sha256"
           cat "$installer.sha256"
       - name: Upload installer, checksum and update feed to the tag's draft
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/HarnessAcademico-*-x64-setup.exe dist/HarnessAcademico-*-x64-setup.exe.sha256 dist/HarnessAcademico-*-x64-setup.exe.blockmap dist/latest.yml --clobber
+        run: gh release upload "$GITHUB_REF_NAME" dist/Aude-*-x64-setup.exe dist/Aude-*-x64-setup.exe.sha256 dist/Aude-*-x64-setup.exe.blockmap dist/latest.yml --clobber
       # The last gate before a human publishes. Read-only: it never creates,
       # edits, publishes, or deletes anything.
       - name: Verify the draft holds exactly the installer, checksum and update feed
@@ -142,7 +142,7 @@ jobs:
         run: |
           set -euo pipefail
           version=$(node -p 'require("./package.json").version')
-          installer="HarnessAcademico-$version-x64-setup.exe"
+          installer="Aude-$version-x64-setup.exe"
           grep -qx "path: $installer" dist/latest.yml || { echo "::error::latest.yml does not point to $installer"; exit 1; }
           grep -qx "version: $version" dist/latest.yml || { echo "::error::latest.yml has another version"; exit 1; }
           draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)
@@ -156,11 +156,11 @@ jobs:
       - name: Save installer (rehearsals and pushes)
         uses: actions/upload-artifact@v7
         with:
-          name: harnessacademico-windows-x64
+          name: aude-windows-x64
           retention-days: 7
           if-no-files-found: error
           path: |
-            dist/HarnessAcademico-*-x64-setup.exe
-            dist/HarnessAcademico-*-x64-setup.exe.sha256
-            dist/HarnessAcademico-*-x64-setup.exe.blockmap
+            dist/Aude-*-x64-setup.exe
+            dist/Aude-*-x64-setup.exe.sha256
+            dist/Aude-*-x64-setup.exe.blockmap
             dist/latest.yml

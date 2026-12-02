@@ -45,5 +45,5 @@ export function errorDeUv(uv: string, error: NodeJS.ErrnoException): string | nu
 
 /** Lo mismo para `git`: el instalador lleva uno, así que solo falta en el desarrollo sin git instalado. */
 export function errorDeGit(git: string, error: NodeJS.ErrnoException): string | null {
-  return error.code === 'ENOENT' && !path.isAbsolute(git) ? 'No encuentro git. El instalador de HarnessAcademico lleva uno; si ejecutas la versión de desarrollo, instala Git for Windows.' : null;
+  return error.code === 'ENOENT' && !path.isAbsolute(git) ? 'No encuentro git. El instalador de Aude lleva uno; si ejecutas la versión de desarrollo, instala Git for Windows.' : null;
 }

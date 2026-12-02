@@ -1,6 +1,6 @@
 {
 	"name": "harnessacademico",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"license": "AGPL-3.0-only",
 	"author": {
 		"name": "Amos Blomqvist",
@@ -11,12 +11,12 @@
 			"name": "David Palazón"
 		}
 	],
-	"homepage": "https://github.com/dpalazon-dev/harness-academico",
+	"homepage": "https://github.com/dpalazon-dev/AUDE",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/dpalazon-dev/harness-academico.git"
+		"url": "git+https://github.com/dpalazon-dev/AUDE.git"
 	},
-	"bugs": "https://github.com/dpalazon-dev/harness-academico/issues",
+	"bugs": "https://github.com/dpalazon-dev/AUDE/issues",
 	"desktopName": "learnharness.desktop",
 	"description": "A desktop study app where the AI tutor critiques what you produce instead of producing it for you.",
 	"type": "module",

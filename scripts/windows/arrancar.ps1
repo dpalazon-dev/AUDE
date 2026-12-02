@@ -1,8 +1,8 @@
-# Arranca HarnessAcademico en modo desarrollo desde este repositorio (Windows).
+# Arranca Aude en modo desarrollo desde este repositorio (Windows).
 # Electron toma el cerrojo de datos antes de iniciar su propio servidor Next.
 # Las carpetas de datos se pasan como parámetros o con las variables
 # LH_DATA_DIR, ESTUDIO_KB_DIR y KBOL_ALMACEN; sin ellas, la app usa sus valores por defecto.
-# -Kbol (o ESTUDIO_KBOL_DIR) dice qué checkout de KBOL se usa; sin él, la copia que gestiona la app (\AppData\Local\HarnessAcademico\kbol).
+# -Kbol (o ESTUDIO_KBOL_DIR) dice qué checkout de KBOL se usa; sin él, la copia que gestiona la app (\AppData\Local\Aude\kbol).
 param(
     [string]$Datos,
     [string]$Conocimiento,
@@ -34,7 +34,7 @@ Push-Location -LiteralPath $app
 try {
     $shell = Start-Process -FilePath $electron -ArgumentList "`"$app`" --lh-managed-dev" -WorkingDirectory $app -Wait -PassThru
     if ($shell.ExitCode) {
-        throw "HarnessAcademico terminó con código $($shell.ExitCode). Consulta %APPDATA%\HarnessAcademico-dev\logs\main.log."
+        throw "Aude terminó con código $($shell.ExitCode). Consulta %APPDATA%\Aude-dev\logs\main.log."
     }
 } finally {
     Pop-Location

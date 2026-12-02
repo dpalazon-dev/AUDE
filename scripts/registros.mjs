@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Resumen de las sesiones registradas por HarnessAcademico (electron/registro.cjs).
+// Resumen de las sesiones registradas por Aude (electron/registro.cjs).
 //
 //   npm run registros                     última sesión (instalada o de desarrollo)
 //   npm run registros -- --ultimas 5      tabla de las 5 últimas y errores comunes
@@ -29,8 +29,8 @@ function raices() {
 	const carpeta = valor("--carpeta");
 	if (carpeta) return [path.resolve(carpeta)];
 	const appdata = process.env.APPDATA ?? path.join(process.env.HOME ?? "", ".config");
-	const instalado = path.join(appdata, "HarnessAcademico", "logs", "sesiones");
-	const dev = path.join(appdata, "HarnessAcademico-dev", "logs", "sesiones");
+	const instalado = path.join(appdata, "Aude", "logs", "sesiones");
+	const dev = path.join(appdata, "Aude-dev", "logs", "sesiones");
 	if (opcion("--dev")) return [dev];
 	if (opcion("--instalado")) return [instalado];
 	return [instalado, dev];

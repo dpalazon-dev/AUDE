@@ -50,10 +50,10 @@ export function createClaudeLauncher({
 		if (!binary) return null;
 		const status = await inspectClaudeInstallation(() => binary, readVersion);
 		if (status.state === "update-required") {
-			throw new ClaudeLaunchError(`Claude Code ${status.version} requires an update. HarnessAcademico requires at least ${status.minimumVersion}; update Claude Code outside HarnessAcademico.`);
+			throw new ClaudeLaunchError(`Claude Code ${status.version} requires an update. Aude requires at least ${status.minimumVersion}; update Claude Code outside Aude.`);
 		}
 		if (status.state !== "meets-minimum") {
-			throw new ClaudeLaunchError("Claude Code's version could not be checked. Check your installation outside HarnessAcademico and try again.");
+			throw new ClaudeLaunchError("Claude Code's version could not be checked. Check your installation outside Aude and try again.");
 		}
 		let launchArgs = args;
 		if (args.includes(THINKING_DISPLAY)) {

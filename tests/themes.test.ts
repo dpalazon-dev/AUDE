@@ -70,15 +70,16 @@ describe("presets", () => {
 		}
 		assert.deepEqual([...ids], [
 			"default", "catppuccin-latte", "catppuccin-frappe", "catppuccin-macchiato", "catppuccin-mocha",
-			"rose-pine", "rose-pine-dawn", "gruvbox-dark", "ivory", "pastel", "limpio", "papel", "nvchad-onedark",
+			"rose-pine", "rose-pine-dawn", "gruvbox-dark", "ivory", "pastel", "limpio", "papel", "aude", "aude-noche", "nvchad-onedark",
 		]);
 	});
 
-	// HarnessAcademico: el tema de fábrica es «Limpio»; Default sigue siendo la paleta oscura original.
-	it("an unknown or removed id resolves to the factory theme (Limpio)", () => {
+	// Aude: el tema de fábrica es «Aude» (claro); Default sigue siendo la paleta oscura original.
+	it("an unknown or removed id resolves to the factory theme (Aude)", () => {
 		assert.equal(resolveTheme(undefined), FACTORY_THEME);
 		assert.equal(resolveTheme("gone"), FACTORY_THEME);
-		assert.equal(FACTORY_THEME.id, "limpio");
+		assert.equal(FACTORY_THEME.id, "aude");
+		assert.equal(FACTORY_THEME.mode, "light");
 		assert.equal(DEFAULT_THEME.mode, "dark");
 		const custom: Theme = { ...validFile, mode: "dark", id: "my-ayu", builtin: false };
 		assert.equal(resolveTheme("my-ayu", [custom]), custom);
@@ -96,11 +97,11 @@ function cssBlock(css: string, selector: string): Map<string, string> {
 }
 
 describe("themeVars — the adapter", () => {
-	it("Default reproduces app/globals.css's literals exactly", () => {
+	it("the factory theme reproduces app/globals.css literals exactly", () => {
 		const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-		const block = cssBlock(css, ":root,\n.dark");
-		for (const [token, value] of Object.entries(themeVars(DEFAULT_THEME.colors, "dark"))) {
-			assert.equal(block.get(token), value, token);
+		const block = cssBlock(css, ":root");
+		for (const [token, value] of Object.entries(themeVars(FACTORY_THEME.colors, FACTORY_THEME.mode, FACTORY_THEME.extras))) {
+			assert.equal(block.get(token)?.toLowerCase(), value.toLowerCase(), token);
 		}
 	});
 
