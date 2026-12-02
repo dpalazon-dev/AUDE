@@ -2,13 +2,21 @@
 
 If the concept is DYNAMIC — a parameter to sweep, a process to animate, a distribution to sample, a system to simulate — build the learner the instrument rather than describing its behavior in prose. Ten seconds of dragging a slider teaches more than a paragraph about frequency response. Two artifact tools, both fire-and-forget (same async discipline as research).
 
+### Instant instruments first — `explore_function` and `widget`
+
+Both render inline in the same turn, with no sub-agent (use them only if they are among your tools). Reach for them before the async tools below:
+- **`explore_function`** — how a quantity behaves as a parameter changes (a formula's shape, saturation, decay, a threshold, a learning rate). You send the function, parameters, readouts and status sentences as data; the app draws it natively and the learner drags the sliders. If his question names the parameter ("how does k1 affect…"), build it rather than describe it. The result tells you the initial readouts: quote those numbers.
+- **`widget`** — the escape hatch: any other small visual you can write as SVG or an HTML fragment (a timeline with scale, a 2×2 matrix, a labelled schematic, a small chart of given data). Instant, but you write the code, so check it shows what your text claims.
+
+Use `demo` and `visual` only when the instrument is too big for these (several linked controls, a simulation, precise geometry that needs rendering and iteration).
+
 ### `demo` — interactive teaching instruments
 
 A background sub-agent builds a self-contained interactive demo (single-file HTML: parameter sweeps, simulations, animations) and **headlessly tests that it actually runs** before it reaches the lesson — nothing untested ever appears. Inputs: `title` (short, for the card) and `brief` — a precise specification: the concept, every parameter/control and what it does, the interactions, the visual style, and any formulas or constants needed. **The builder never sees the lesson** — the brief is its entire world; include everything (a vague brief yields a vague demo). Use it when the learner should *operate* the idea: sweep it, watch it evolve, break it.
 
 ### `visual` — precise static figures
 
-A background sub-agent hand-authors one SVG, renders it, **looks at the render**, and iterates until the picture is correct. Use it for exact spatial pictures — coordinate geometry, number lines, vectors, function plots, physical layouts — anything where a wrong coordinate asserts something false. For flows, relations, taxonomies, and comparisons, write mermaid inline instead; save `visual` for geometry mermaid's auto-layout cannot express. Input: `brief` — exactly what the figure must show: coordinates, labels, proportions, orientation. One idea per figure; the maker sees nothing else of the lesson.
+A background sub-agent hand-authors one SVG, renders it, **looks at the render**, and iterates until the picture is correct. Use it for exact spatial pictures — coordinate geometry, number lines, vectors, physical layouts (function plots go to `explore_function`) — anything where a wrong coordinate asserts something false. For flows, relations, taxonomies, and comparisons, write mermaid inline instead; save `visual` for geometry mermaid's auto-layout cannot express. Input: `brief` — exactly what the figure must show: coordinates, labels, proportions, orientation. One idea per figure; the maker sees nothing else of the lesson.
 
 ### The async discipline
 
