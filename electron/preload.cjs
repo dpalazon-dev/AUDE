@@ -30,6 +30,9 @@
  *   window.lh.onRepetirTutorial(cb) — «Ayuda › Repetir el tutorial» del menú, con el mismo
  *   búfer que onOpenSettings.
  *
+ *   window.lh.onRecorrerApp(cb) — «Ayuda › Recorrer la app» del menú (solo el recorrido
+ *   por las secciones), con el mismo búfer.
+ *
  *   window.lh.setAppearance(a) — the active theme's { mode, background }
  *   (theme wave, 2026-11-04): main sets nativeTheme.themeSource and
  *   repaints the native window background / control overlay to match.
@@ -50,6 +53,13 @@ let repetirTutorialPendiente = false;
 ipcRenderer.on("lh:tutorial-repetir", () => {
 	if (repetirTutorialListener) repetirTutorialListener();
 	else repetirTutorialPendiente = true;
+});
+
+let recorrerAppListener = null;
+let recorrerAppPendiente = false;
+ipcRenderer.on("lh:tutorial-recorrido", () => {
+	if (recorrerAppListener) recorrerAppListener();
+	else recorrerAppPendiente = true;
 });
 
 contextBridge.exposeInMainWorld("lh", {
@@ -115,6 +125,16 @@ contextBridge.exposeInMainWorld("lh", {
 		}
 		return () => {
 			if (repetirTutorialListener === cb) repetirTutorialListener = null;
+		};
+	},
+	onRecorrerApp: (cb) => {
+		recorrerAppListener = cb;
+		if (recorrerAppPendiente) {
+			recorrerAppPendiente = false;
+			cb();
+		}
+		return () => {
+			if (recorrerAppListener === cb) recorrerAppListener = null;
 		};
 	},
 	onOpenSettings: (cb) => {

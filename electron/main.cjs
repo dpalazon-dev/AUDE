@@ -620,16 +620,16 @@ function checkForUpdatesFromMenu() {
 	checkForUpdates({ manual: true });
 }
 
-/** «Ayuda › Repetir el tutorial»: pide a la ventana que lance el tutorial otra vez. El preload guarda el aviso hasta que React
- * se suscribe, también si se reabre la ventana. */
-function repetirTutorialDesdeMenu() {
+/** «Ayuda › Repetir el tutorial» y «Ayuda › Recorrer la app»: piden a la ventana que lance el tutorial otra vez o solo su
+ * recorrido por las secciones (`canal`). El preload guarda el aviso hasta que React se suscribe, también si se reabre la ventana. */
+function repetirTutorialDesdeMenu(canal = "lh:tutorial-repetir") {
 	try {
 		const win = BrowserWindow.getAllWindows()[0] ?? reopenWindow?.();
 		if (!win) return;
 		if (win.isMinimized()) win.restore();
 		win.focus();
 		const pedir = () => {
-			try { win.webContents.send("lh:tutorial-repetir"); } catch { /* window closed */ }
+			try { win.webContents.send(canal); } catch { /* window closed */ }
 		};
 		if (win.webContents.isLoadingMainFrame()) win.webContents.once("did-finish-load", pedir);
 		else pedir();
@@ -703,7 +703,10 @@ function installMenu() {
 			],
 		},
 		{ role: "windowMenu" },
-		{ label: "Ayuda", role: "help", submenu: [{ label: "Repetir el tutorial", click: () => repetirTutorialDesdeMenu() }] },
+		{ label: "Ayuda", role: "help", submenu: [
+			{ label: "Repetir el tutorial", click: () => repetirTutorialDesdeMenu() },
+			{ label: "Recorrer la app", click: () => repetirTutorialDesdeMenu("lh:tutorial-recorrido") },
+		] },
 	];
 	Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }

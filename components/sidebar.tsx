@@ -92,6 +92,7 @@ declare global {
 			installUpdate?: () => void;
 			onOpenSettings?: (cb: (section: string) => void) => () => void;
 			onRepetirTutorial?: (cb: () => void) => () => void;
+			onRecorrerApp?: (cb: () => void) => () => void;
 		};
 	}
 }
