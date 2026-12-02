@@ -193,7 +193,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 					</Button>
 				</div>
 			</div>
-			<h1 className="mt-4 font-title text-3xl tracking-tight">{vista.title}</h1>
+			<h1 className="mt-4 font-title titulo-pagina tracking-tight">{vista.title}</h1>
 			{unidad && (
 				<p className="mt-1 text-sm text-muted-foreground">
 					Leyendo para «{unidad.titulo}». Lo que anotes queda en la unidad

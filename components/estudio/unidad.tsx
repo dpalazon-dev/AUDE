@@ -199,7 +199,7 @@ export function PaginaUnidadEstudio({
 					<header>
 						<div className="flex items-center gap-4">
 							<BoxIcon aria-hidden="true" strokeWidth={1.5} className="size-8 shrink-0" />
-							<h1 className="min-w-0 font-title text-3xl font-semibold leading-tight tracking-tight">{titulo.titulo}</h1>
+							<h1 className="min-w-0 font-title titulo-pagina font-semibold leading-tight tracking-tight">{titulo.titulo}</h1>
 						</div>
 						<div className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
 							<div className="min-w-0 flex-1 basis-[24rem] pt-0.5">

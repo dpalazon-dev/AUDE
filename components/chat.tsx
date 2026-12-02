@@ -1801,7 +1801,7 @@ ${m.texto}` : m.texto);
 										// HarnessAcademico (chat estilo assistant-ui): tus mensajes, en burbuja a la derecha.
 										className="group/mensaje my-2 ml-auto flex w-fit max-w-[80%] flex-col items-end"
 									>
-											<div className="rounded-3xl bg-card px-5 py-2.5">
+											<div className="rounded-3xl bg-(--lh-realce) px-5 py-2.5">
 												<span className="sr-only">Tú: </span>
 												<div className="lh-prose whitespace-pre-wrap text-foreground">
 													<PathText text={m.parts.filter((p) => p.type === "text").map((p) => p.text).join("\n")} />

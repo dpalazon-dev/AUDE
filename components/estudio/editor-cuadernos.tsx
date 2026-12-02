@@ -553,7 +553,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 				value={tituloVisto}
 				onChange={(e) => { setTituloVisto(e.target.value); if (e.target.value.trim()) cambiar({ title: e.target.value }); }}
 				onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); aplicarFoco(focoAlInicio(vista[0]!)); } }}
-				className="mt-12 w-full text-ellipsis bg-transparent font-title text-3xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground"
+				className="mt-12 w-full text-ellipsis bg-transparent font-title titulo-pagina font-semibold tracking-tight outline-none placeholder:text-muted-foreground"
 				placeholder="Título del cuaderno"
 			/>
 

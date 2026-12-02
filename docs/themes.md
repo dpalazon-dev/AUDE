@@ -1,7 +1,7 @@
 # Themes
 
 **Settings → Appearance → Theme** sets the app's UI palette.
-The app ships these presets: Default (the original dark palette), Catppuccin
+The factory theme is **Aude** (light): it is what you see until you pick another one, and a saved choice is never changed. The app does not follow the system light/dark setting (the theme alone decides the variant), so there is no automatic light/dark pairing; **Aude noche** is one click away in Settings. The other presets stay available: Default (the original dark palette), Catppuccin
 Latte, Frappé, Macchiato and Mocha, Rosé Pine and Rosé Pine Dawn, Gruvbox Dark, Ivory, Pastel, Limpio, Papel, NvChad Onedark and the two brand themes **Aude** (light) and **Aude noche** (dark).
 Each theme declares whether it is dark or light. The native window background
 follows the effective background, including your override; native control symbols

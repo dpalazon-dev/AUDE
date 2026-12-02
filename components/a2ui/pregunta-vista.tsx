@@ -82,7 +82,7 @@ export interface PreguntaVistaProps {
 	Md: ComponentType<{ markdown: string }>;
 }
 
-export const FOCO = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+export const FOCO = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 function veredicto(r: ResultadoPregunta): { texto: string; tono: "ok" | "mal" | "neutro" } {
 	if (r.noLoSe) return { texto: "No lo sabías", tono: "neutro" };
