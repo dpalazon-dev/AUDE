@@ -5,7 +5,7 @@ import { separarPropuestas, validarPropuestas, type ContextoPropuestas } from '.
 import type { Block, Propuesta } from '../src/estudio/notebooks/types.ts';
 import { parseComment } from '../src/estudio/notebooks/types.ts';
 
-const CITA = { documentId: 'd1', pagina: 3, cita: 'water treatment plants is hard' };
+const CITA = { documentId: 'd1', pagina: 3, cita: 'road networks is hard' };
 function contexto(cambios: Partial<ContextoPropuestas> = {}): ContextoPropuestas {
   let n = 0;
   return {
@@ -16,7 +16,7 @@ function contexto(cambios: Partial<ContextoPropuestas> = {}): ContextoPropuestas
 }
 const TODAS = {
   recuperacion: { pregunta: '¿Por qué es denso un embedding?', respuesta: 'Porque cada dimensión lleva información.' },
-  hecho: { afirmacion: 'Detectar anomalías en plantas de agua es difícil.' },
+  hecho: { afirmacion: 'Predecir el tráfico en redes viales es difícil.' },
   conexion: { tipo: 'unidad', id: 'u2', motivo: 'Usa el mismo gradiente.' },
 };
 
@@ -50,7 +50,7 @@ test('each kind becomes one pending proposal with its own id; the citation comes
   const out = validarPropuestas({ ...TODAS, hecho: { afirmacion: 'Una afirmación.', documentId: 'otro', pagina: 99, cita: 'inventada' } }, contexto());
   assert.deepEqual(out.map(p => [p.id, p.tipo, p.estado]), [['p1', 'recuperacion', 'pendiente'], ['p2', 'hecho', 'pendiente'], ['p3', 'conexion', 'pendiente']]);
   const hecho = out[1] as Extract<Propuesta, { tipo: 'hecho' }>;
-  assert.deepEqual([hecho.documentId, hecho.pagina, hecho.cita, hecho.afirmacion], ['d1', 3, 'water treatment plants is hard', 'Una afirmación.']);
+  assert.deepEqual([hecho.documentId, hecho.pagina, hecho.cita, hecho.afirmacion], ['d1', 3, 'road networks is hard', 'Una afirmación.']);
   const conexion = out[2] as Extract<Propuesta, { tipo: 'conexion' }>;
   assert.deepEqual([conexion.destino, conexion.titulo, conexion.motivo], [{ tipo: 'unidad', id: 'u2' }, 'Gradiente', 'Usa el mismo gradiente.']);
 });
@@ -100,7 +100,7 @@ test('what is not an object proposes nothing', () => {
 test('one pending proposal of each kind per comment; the same text is not offered again, even after it was discarded', () => {
   const existentes: Propuesta[] = [
     { id: 'a', tipo: 'recuperacion', estado: 'pendiente', pregunta: '¿Uno?', respuesta: 'Sí.' },
-    { id: 'b', tipo: 'hecho', estado: 'descartada', afirmacion: 'Detectar anomalías en plantas de agua es difícil.', documentId: 'd1', pagina: 3, cita: 'water treatment plants is hard' },
+    { id: 'b', tipo: 'hecho', estado: 'descartada', afirmacion: 'Predecir el tráfico en redes viales es difícil.', documentId: 'd1', pagina: 3, cita: 'road networks is hard' },
   ];
   const out = validarPropuestas(TODAS, contexto({ existentes }));
   assert.deepEqual(out.map(p => p.tipo), ['conexion'], 'question: one is pending; fact: same text was discarded');

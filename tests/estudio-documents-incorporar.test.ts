@@ -106,12 +106,12 @@ test('detail summarises the structure for orientation and verify checks quotes a
   await s.idle();
   const detail = s.detail({ id: doc.id });
   assert.deepEqual(detail.secciones.map(x => [x.numero, x.tipo]), [['1', 'introduction'], ['2', 'method']]);
-  assert.deepEqual(detail.tablas.map(x => x.leyenda), ['Table 1: Results on SWaT']);
+  assert.deepEqual(detail.tablas.map(x => x.leyenda), ['Table 1: Results on AlphaSet']);
   assert.deepEqual(detail.figuras.map(x => x.leyenda), ['Figure 1: Architecture']);
   assert.equal(detail.referencias.length, 1);
-  assert.equal(s.verify({ documentId: doc.id, page: 1, quote: 'water treatment plants' }).estado, 'resuelta');
-  assert.equal(s.verify({ documentId: doc.id, page: 2, quote: 'water treatment plants' }).estado, 'rota');
-  assert.match(s.excerpt(doc.id, undefined, 1000)!, /Anomaly detection/);
+  assert.equal(s.verify({ documentId: doc.id, page: 1, quote: 'road networks' }).estado, 'resuelta');
+  assert.equal(s.verify({ documentId: doc.id, page: 2, quote: 'road networks' }).estado, 'rota');
+  assert.match(s.excerpt(doc.id, undefined, 1000)!, /Traffic forecasting/);
   assert.match(s.excerpt(doc.id, '2', 1000)!, /graph neural/);
   assert.equal(s.excerpt(doc.id, undefined, 10)!.endsWith('[…]'), true);
 });
@@ -123,8 +123,8 @@ test('a page lists its sections, tables and figures in order, with headings, and
   await s.idle();
   const page = s.page({ id: doc.id, page: 1 });
   assert.deepEqual([page.page, page.total, page.title], [1, 2, 'Paper GNN']);
-  assert.deepEqual(page.blocks.map(b => [b.kind, b.heading]), [['seccion', '1 Introduction'], ['tabla', 'Table 1: Results on SWaT']]);
-  assert.match(page.blocks[0]!.text, /water treatment plants/);
+  assert.deepEqual(page.blocks.map(b => [b.kind, b.heading]), [['seccion', '1 Introduction'], ['tabla', 'Table 1: Results on AlphaSet']]);
+  assert.match(page.blocks[0]!.text, /road networks/);
   assert.throws(() => s.page({ id: doc.id, page: 3 }), /entre 1 y 2/);
 });
 
@@ -191,7 +191,7 @@ test('a page locator ("p. 2", as the reader shows passages) selects the sections
   await s.idle();
   assert.match(s.excerpt(doc.id, 'p. 2', 1000), /graph neural/);
   assert.match(s.excerpt(doc.id, 'pág. 2', 1000), /graph neural/);
-  assert.doesNotMatch(s.excerpt(doc.id, 'p. 2', 1000), /Anomaly detection/);
+  assert.doesNotMatch(s.excerpt(doc.id, 'p. 2', 1000), /Traffic forecasting/);
   assert.throws(() => s.excerpt(doc.id, 'p. 9', 1000), /página 9 no tiene secciones/);
   assert.doesNotThrow(() => s.checkLocator(doc.id, '2'));
   assert.doesNotThrow(() => s.checkLocator(doc.id, 'p. 1'));

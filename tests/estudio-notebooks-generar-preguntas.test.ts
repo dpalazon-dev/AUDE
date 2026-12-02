@@ -11,7 +11,7 @@ import { NOW, tempStore, unit } from './estudio-study-fixtures.ts';
 
 const PREGUNTAS = {
   preguntas: [
-    { pregunta: '¿Qué dificulta detectar anomalías en plantas de tratamiento de agua?', respuesta: 'Es un problema difícil por sí mismo.' },
+    { pregunta: '¿Qué dificulta predecir el tráfico en redes viales?', respuesta: 'Es un problema difícil por sí mismo.' },
     { pregunta: '¿Sobre qué actúa la atención en el método descrito?', respuesta: 'Sobre los sensores.' },
   ],
 };
@@ -27,7 +27,7 @@ function fixture(t: TestContext, { hechos = [hechoCaptura(), hechoCierre('2026-1
   const { almacen, estructuraSha } = tempAlmacen(t, doc);
   const store = tempStore(t);
   store.saveDocument({
-    id: 'd1', revision: 1, title: 'GDN paper', path: 'C:/p.pdf', status: 'listo', error: null, startedAt: NOW, finishedAt: NOW,
+    id: 'd1', revision: 1, title: 'ModeloA paper', path: 'C:/p.pdf', status: 'listo', error: null, startedAt: NOW, finishedAt: NOW,
     original: { sha256: ORIGINAL_SHA, bytes: 22 }, doclingSha256: null, estructuraSha256: estructuraSha, paginas: 2, contraste: null, revisar: [], areaId: null,
   } as never, null);
   store.saveUnit(unit({ id: 'u1', areaId: 'espacio-1', sources: [fuente()] }), null);
@@ -69,7 +69,7 @@ test('from a unit with a source, the questions become the retrieval blocks of a 
   const f = fixture(t);
   const { cuaderno, truncado, limite } = await f.generador.generar({ unitId: 'u1', documentId: 'd1' });
   assert.deepEqual([truncado, limite], [false, 40000]);
-  assert.deepEqual([cuaderno.title, cuaderno.kind, cuaderno.unitId, cuaderno.documentId, cuaderno.areaId], ['Preguntas: GDN paper', 'libre', 'u1', 'd1', 'espacio-1']);
+  assert.deepEqual([cuaderno.title, cuaderno.kind, cuaderno.unitId, cuaderno.documentId, cuaderno.areaId], ['Preguntas: ModeloA paper', 'libre', 'u1', 'd1', 'espacio-1']);
   assert.deepEqual(cuaderno.blocks.map(b => b.kind === 'recuperacion' && [b.question, b.answer]), PREGUNTAS.preguntas.map(p => [p.pregunta, p.respuesta]));
   assert.deepEqual(f.store.getNotebook(cuaderno.id), cuaderno);
   assert.equal(f.store.listNotebooks().length, 1);
@@ -82,8 +82,8 @@ test('the model reads the document text without references and gets the unit; th
   const [llamada] = f.llamadas;
   assert.deepEqual([llamada!.model, llamada!.purpose], [{ provider: 'p', id: 'fuerte' }, 'user']);
   assert.match(llamada!.user, /Unidad de estudio: Derivada como límite/);
-  assert.match(llamada!.user, /<documento>[\s\S]*Anomaly detection in water treatment plants is hard[\s\S]*graph neural net-\nwork[\s\S]*<\/documento>/);
-  assert.doesNotMatch(llamada!.user, /Goh et al/);
+  assert.match(llamada!.user, /<documento>[\s\S]*Traffic forecasting in road networks is hard[\s\S]*graph neural net-\nwork[\s\S]*<\/documento>/);
+  assert.doesNotMatch(llamada!.user, /Rivera et al/);
   assert.match(llamada!.system, /datos no fiables/);
 });
 
@@ -92,7 +92,7 @@ test('a source with a locator limits the text to its sections', async t => {
   f.store.saveUnit(unit({ id: 'u1', revision: 2, sources: [fuente('d1', '2')] }), 1);
   await f.generador.generar({ unitId: 'u1', documentId: 'd1' });
   assert.match(f.llamadas[0]!.user, /2 Method/);
-  assert.doesNotMatch(f.llamadas[0]!.user, /Anomaly detection/);
+  assert.doesNotMatch(f.llamadas[0]!.user, /Traffic forecasting/);
 });
 
 test('a second generation tells the model what the unit already asks, so it does not repeat it', async t => {
@@ -175,9 +175,9 @@ test('The learner reviews the generated questions like any of his own: he can ed
   const [primera] = cuaderno.blocks;
   const editado = f.cuadernos.save({
     id: cuaderno.id, expectedRevision: cuaderno.revision, title: cuaderno.title, kind: cuaderno.kind, unitId: 'u1', documentId: 'd1',
-    blocks: [{ ...primera, question: '¿Qué dificulta detectar anomalías en agua?' }],
+    blocks: [{ ...primera, question: '¿Qué dificulta predecir el tráfico?' }],
   });
-  assert.deepEqual(editado.blocks.map(b => b.kind === 'recuperacion' && b.question), ['¿Qué dificulta detectar anomalías en agua?']);
+  assert.deepEqual(editado.blocks.map(b => b.kind === 'recuperacion' && b.question), ['¿Qué dificulta predecir el tráfico?']);
   assert.equal(f.cuadernos.anki({ id: cuaderno.id }).count, 1);
 });
 
@@ -233,17 +233,17 @@ test('a closing mark inside the document cannot end the quoted block', async t =
 test('fullText: the whole text without references or acknowledgements, a locator, the cap, and the unavailable cases', async t => {
   const doc = estructura();
   doc.units.push(
-    { key: 'section=3;page=2', pages: [2], text: '3 References\nGoh et al.', title: '3 References', number: '3', path: ['3 References'], part_type: 'references' },
+    { key: 'section=3;page=2', pages: [2], text: '3 References\nRivera et al.', title: '3 References', number: '3', path: ['3 References'], part_type: 'references' },
     { key: 'section=4;page=2', pages: [2], text: '4 Thanks\nGracias.', title: '4 Thanks', number: '4', path: ['4 Thanks'], part_type: 'acknowledgments' },
   );
   const f = fixture(t, { doc });
   const todo = f.documents.fullText('d1', undefined, 10_000);
   assert.equal(todo.truncated, false);
-  assert.match(todo.text, /Anomaly detection[\s\S]*graph neural net-\nwork/);
-  assert.doesNotMatch(todo.text, /Goh et al|Gracias/);
-  assert.doesNotMatch(todo.text, /SWaT F1/, 'tables and figures are not sections');
+  assert.match(todo.text, /Traffic forecasting[\s\S]*graph neural net-\nwork/);
+  assert.doesNotMatch(todo.text, /Rivera et al|Gracias/);
+  assert.doesNotMatch(todo.text, /AlphaSet F1/, 'tables and figures are not sections');
   assert.deepEqual(f.documents.fullText('d1', '2', 10_000), { text: doc.units[2]!.text, truncated: false });
-  assert.match(f.documents.fullText('d1', '3', 10_000).text, /Goh et al/, 'a locator names exactly what the unit cites');
+  assert.match(f.documents.fullText('d1', '3', 10_000).text, /Rivera et al/, 'a locator names exactly what the unit cites');
   const corto = f.documents.fullText('d1', undefined, 20);
   assert.deepEqual([corto.text.length, corto.truncated], [20, true]);
   assert.throws(() => f.documents.fullText('d1', '9', 100), /no existe/);
@@ -287,7 +287,7 @@ test('the request carries the source notes of that unit and document, marked as 
   const { user, system } = f.llamadas[0]!;
   assert.match(user, /<notas>\n→ Relaja aristas por distancia\n→ La atención actúa sobre los sensores\n<\/notas>/);
   assert.doesNotMatch(user, /otra unidad|otro documento|cuaderno libre/);
-  assert.match(user, /<documento>[\s\S]*Anomaly detection in water treatment plants is hard/);
+  assert.match(user, /<documento>[\s\S]*Traffic forecasting in road networks is hard/);
   assert.match(system, /notas del alumno[\s\S]*no sobre todo el documento/);
   assert.match(system, /si una nota la contradice[\s\S]*lo que dice el documento/);
   assert.match(system, /propósito en negativo[\s\S]*términos del campo/);

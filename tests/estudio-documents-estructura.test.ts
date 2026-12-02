@@ -11,7 +11,7 @@ test('the unit kind comes from the key suffix', () => {
 });
 
 test('page text joins every unit on the page, tables and figures included; a missing page is null', () => {
-  assert.equal(pageText(estructura(), 1), '1 Introduction\nAnomaly detection in water treatment plants is hard.\nSWaT F1 0.89');
+  assert.equal(pageText(estructura(), 1), '1 Introduction\nTraffic forecasting in road networks is hard.\nAlphaSet F1 0.89');
   assert.match(pageText(estructura(), 2)!, /Figure 1: Architecture/);
   assert.equal(pageText(estructura(), 3), null);
 });

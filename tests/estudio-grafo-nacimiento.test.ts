@@ -19,14 +19,14 @@ import { fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
 import { plan, tema, tempStore, unit } from './estudio-study-fixtures.ts';
 
 const AT = '2026-11-11T11:00:00.000Z';
-const FACT = { documentId: 'd1', page: 1, quote: 'water treatment plants is hard', afirmacion: 'Detectar anomalías en plantas de tratamiento de agua es difícil.' };
+const FACT = { documentId: 'd1', page: 1, quote: 'road networks is hard', afirmacion: 'Predecir el tráfico en redes viales es difícil.' };
 
 async function setup(t: TestContext) {
   fakeKbol(t);
   const { almacen, estructuraSha } = tempAlmacen(t);
   const store = tempStore(t);
   store.saveDocument({
-    id: 'd1', revision: 1, title: 'GDN paper', path: 'C:/p.pdf', status: 'listo', error: null, startedAt: '2026-11-11T10:00:00.000Z', finishedAt: '2026-11-11T10:02:00.000Z',
+    id: 'd1', revision: 1, title: 'ModeloA paper', path: 'C:/p.pdf', status: 'listo', error: null, startedAt: '2026-11-11T10:00:00.000Z', finishedAt: '2026-11-11T10:02:00.000Z',
     original: { sha256: ORIGINAL_SHA, bytes: 22 }, doclingSha256: null, estructuraSha256: estructuraSha, paginas: 2, contraste: { recuerdo: 0.99, respaldo: 0.99, paginasSinTexto: [] }, revisar: [], areaId: null,
   }, null);
   const documents = createDocumentService(store, { config: { ...documentConfig({} as NodeJS.ProcessEnv), almacen }, now: () => AT, newId: () => 'x', signal: new AbortController().signal, onChange: () => {} });
@@ -43,7 +43,7 @@ const nacido = (id: string, contexto: Nacimiento['contexto']): Nacimiento => ({ 
 
 test('capturar con contexto guarda el nacimiento de cada registro de conocimiento del borrador, no el de las fuentes', async t => {
   const f = await setup(t);
-  const draft = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'GDN', clase_entidad: 'metodo' }] }, 'estudiante', { unidadId: 'U1', chatId: 'c1' });
+  const draft = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'ModeloA', clase_entidad: 'metodo' }] }, 'estudiante', { unidadId: 'U1', chatId: 'c1' });
   const hecho = draft.records.find(x => x.record.type === 'fact')!.record.id;
   assert.equal(f.store.getNacimiento(hecho)?.contexto.unidadId, 'U1');
   assert.equal(f.store.getNacimiento(hecho)?.contexto.chatId, 'c1');
