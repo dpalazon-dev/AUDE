@@ -32,6 +32,7 @@
  */
 
 import { FACTORY_THEME_ID, isBuiltinThemeId, type AgentSettings, type AppearanceSettings, type ChatSettings, type ModelsSettings } from "@/src/core";
+import { ampliacionDeAccesoRechazada } from "@/src/server/acceso-archivos";
 import {
 	SETTINGS_SECTIONS,
 	allSegmentPaths,
@@ -103,6 +104,12 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 			}
 			appearance.theme = FACTORY_THEME_ID; // el tema de fábrica es Aude
 		}
+	}
+	// Ampliar el acceso a ficheros (quitar la restriccion, anadir una carpeta) no se hace por esta via en el
+	// escritorio: exige una ficha de un gesto nativo (H1/H3). Estrechar si. En modo navegador no cambia nada.
+	if (section === "agent") {
+		const widening = ampliacionDeAccesoRechazada(record.agent?.fileAccess, (parsed.settings as AgentSettings).fileAccess);
+		if (widening) return Response.json({ error: widening }, { status: 403, headers: { "Cache-Control": "no-store" } });
 	}
 	if (section === "agent") {
 		// Orphan-heal (contract fix, interlude 2026-09-26): an ON switch
