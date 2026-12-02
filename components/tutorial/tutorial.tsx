@@ -30,7 +30,7 @@ import { guardarTutorial, leerTutorial } from "./persistencia";
 import { useAncla } from "./use-ancla";
 import { useInstantanea } from "./use-instantanea";
 
-/** Los pasos que cuentan en «Paso n de 6»: los de hacer. Ni la bienvenida, ni el cierre, ni el recorrido (que lleva su propia cuenta). */
+/** Los pasos que cuentan en «Paso n de 7»: los de hacer. Ni la bienvenida, ni el cierre, ni el recorrido (que lleva su propia cuenta). */
 const PASOS_NUMERADOS: readonly TutorialPasoId[] = TUTORIAL_PASOS.filter(p => p !== "bienvenida" && p !== "cierre" && !esPasoDeRecorrido(p));
 /** Los pasos de «Conoce la app», para su cuenta «n de 12». */
 const PASOS_RECORRIDO: readonly TutorialPasoId[] = TUTORIAL_PASOS.filter(esPasoDeRecorrido);
