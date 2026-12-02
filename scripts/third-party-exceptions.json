@@ -1,14 +1,5 @@
 {
 	"_comment": "Excepciones a la politica de licencias de scripts/third-party.mjs. Clave: nombre@version exactos (una version nueva exige verificar de nuevo). Cada entrada necesita license (SPDX verificada), verified.on y verified.source (URL del fichero de licencia en el repositorio, a la version exacta); licenseSha256 fija el texto verificado, y licenseText aporta el texto si el paquete no trae fichero.",
-	"khroma@2.1.0": {
-		"license": "MIT",
-		"packageLicenseSha256": "5135f3f7607134fae453693e070d5afb8704957fa2f4388dd4abdc14b99aebfb",
-		"verified": {
-			"on": "2026-12-02",
-			"source": "https://raw.githubusercontent.com/fabiospampinato/khroma/v2.1.0/license",
-			"note": "Ni su package.json ni el lockfile declaran licencia. El fichero license del paquete y el del repositorio en la etiqueta v2.1.0 son el mismo texto MIT (Copyright 2019-present Fabio Spampinato, Andrew Maney)."
-		}
-	},
 	"@aws-sdk/credential-provider-http@3.972.86": {
 		"license": "Apache-2.0",
 		"texts": [
@@ -261,6 +252,23 @@
 			"on": "2026-12-02",
 			"source": "https://github.com/wilsonpage/fastdom/blob/20e3e201c9bf4d875ad5fa8e9d99c6c61c2142d5/README.md",
 			"note": "Sin fichero de licencia en paquete ni repositorio; texto MIT en la sección License del README del paquete (1.0.12), copiada tal cual."
+		}
+	},
+	"khroma@2.1.0": {
+		"license": "MIT",
+		"packageLicenseSha256": "5135f3f7607134fae453693e070d5afb8704957fa2f4388dd4abdc14b99aebfb",
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/fabiospampinato/khroma/v2.1.0/license",
+			"note": "Ni su package.json ni el lockfile declaran licencia. El fichero license del paquete y el del repositorio en la etiqueta v2.1.0 son el mismo texto MIT (Copyright 2019-present Fabio Spampinato, Andrew Maney)."
+		}
+	},
+	"lazy-val@1.0.5": {
+		"license": "MIT",
+		"noText": "Ni el paquete ni el repositorio traen texto de licencia: solo la declaración MIT en package.json (la del paquete y la del repositorio en el commit indicado).",
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/develar/lazy-val/b69ad4119f1b19bdab13c61ee2fcc88d46b89071/package.json"
 		}
 	},
 	"proxy-agent-negotiate@1.1.0": {
