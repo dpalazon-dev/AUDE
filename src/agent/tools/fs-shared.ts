@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { AUTH_FILE } from "../../../config.ts";
-import { comparisonPath, guardSourcePath, isWithin, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
+import { comparisonPath, fileAccessPolicy, guardSourcePath, isUncPath, isWithin, lexicalSourcePath, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
 
 /**
  * Shared plumbing for the learner-filesystem tools (ls / find / grep) —
@@ -163,7 +163,7 @@ function sourcePathCheck(home = os.homedir()): (absolute: string) => boolean {
 		files.some((p) => isWithin(absolute, p)) || isCredentialTemp(absolute, credentialDir, path.basename(comparisonPath(AUTH_FILE)));
 }
 
-function checkedSourcePath(absolute: string, denied: (absolute: string) => boolean): string {
+function checkedSourcePath(absolute: string, denied: (absolute: string) => boolean, uncAllowed: (real: string) => boolean): string {
 	const refuse = () => {
 		throw new Error(
 			`Access denied: ${absolute} is a protected location. Learner file tools cannot open it. ` +
@@ -172,8 +172,29 @@ function checkedSourcePath(absolute: string, denied: (absolute: string) => boole
 	};
 	if (denied(absolute)) refuse();
 	const real = realOrMissing(absolute);
+	// A mapped drive letter or a link can lead to a network share: the lexical check cannot see it.
+	if (isUncPath(real) && !uncAllowed(real)) {
+		throw new Error(`Access denied: ${absolute} resolves to a network location. Learner file tools only open local paths or a network folder added in Settings → Agent → Tools → File access.`);
+	}
 	if (denied(real)) refuse();
 	return real;
+}
+
+/** Network folders chosen by the learner, compared as text (no filesystem call). The configured
+ *  list is used when no resolved snapshot is at hand. */
+function configuredFolders(policy?: ResolvedFileAccessPolicy): () => readonly string[] {
+	return () => {
+		if (policy) return policy.folders;
+		const current = fileAccessPolicy();
+		return current.restricted ? current.folders : [];
+	};
+}
+
+/** A real network location is acceptable only inside a folder the learner added in Settings whose
+ *  own canonical path is a network path, or inside a home directory that itself lives on a share. */
+function uncAllowedFor(home: string, policy?: ResolvedFileAccessPolicy): (real: string) => boolean {
+	return (real) => (isUncPath(home) && isWithin(real, home)) ||
+		(policy ?? resolvePolicy()).folders.some((folder) => isUncPath(folder) && isWithin(real, folder));
 }
 
 /** Relative/absent → home; leading ~ expands, ~user stays literal. Return
@@ -181,10 +202,12 @@ function checkedSourcePath(absolute: string, denied: (absolute: string) => boole
  *  These path checks are not protection against a hostile concurrent OS user. */
 export function resolveSourcePath(p?: string, policy?: ResolvedFileAccessPolicy): string {
 	const home = os.homedir();
-	const resolved = !p ? home : p === "~" || p.startsWith("~/") || p.startsWith(`~${path.sep}`)
-		? path.join(home, p.slice(1))
-		: path.resolve(home, p);
-	return guardSourcePath(checkedSourcePath(resolved, sourcePathCheck(home)), policy);
+	// Before ANY filesystem call: realpath on a network or device path already opens SMB (NTLM leak).
+	const text = p === undefined || p === "" ? p : lexicalSourcePath(p, configuredFolders(policy));
+	const resolved = !text ? home : text === "~" || text.startsWith("~/") || text.startsWith(`~${path.sep}`)
+		? path.join(home, text.slice(1))
+		: path.resolve(home, text);
+	return guardSourcePath(checkedSourcePath(resolved, sourcePathCheck(home), uncAllowedFor(home, policy)), policy);
 }
 
 /** Explicit paths retain their HOME meaning. Only an omitted directory in
@@ -299,6 +322,7 @@ export async function walkFiles(
 	signal?: AbortSignal,
 	options: { policy?: ResolvedFileAccessPolicy; deadline?: number } = {},
 ): Promise<{ timedOut: boolean; aborted: boolean }> {
+	const lexicalRoot = lexicalSourcePath(root, configuredFolders(options.policy));
 	const deadline = options.deadline ?? Date.now() + WALK_TIMEOUT_MS;
 	let timedOut = false;
 	let aborted = false;
@@ -306,7 +330,7 @@ export async function walkFiles(
 	const denied = sourcePathCheck();
 	// A caller may supply an alias of home as its root. Start from the real
 	// root and compare descendants against the same canonical protected roots.
-	const realRoot = guardSourcePath(checkedSourcePath(path.resolve(root), denied), options.policy);
+	const realRoot = guardSourcePath(checkedSourcePath(path.resolve(lexicalRoot), denied, uncAllowedFor(os.homedir(), options.policy)), options.policy);
 
 	const walkDir = async (dir: string): Promise<boolean> => {
 		if (Date.now() > deadline) {

@@ -46,6 +46,47 @@ export function comparisonPath(absolute: string): string {
 	return normalized;
 }
 
+/** Windows reserved device names, with or without extension (CON, NUL, COM1, ...). */
+const RESERVED_DEVICE_NAME = /^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])$/i;
+const VERBATIM_DRIVE = /^[\\/]{2}\?[\\/]([A-Za-z]:)(?:[\\/]([\s\S]*))?$/;
+
+/** A network share (\\host\share) once Windows canonicalises it; false elsewhere. */
+export function isUncPath(absolute: string): boolean {
+	return process.platform === "win32" && comparisonPath(absolute).startsWith("\\\\");
+}
+
+/**
+ * Purely lexical gate for a path typed or produced by the agent, to run BEFORE any filesystem call.
+ * Even realpath/stat on \\attacker\share makes Windows open an SMB session and send the user's
+ * NTLM hash (CWE-73/CWE-522). Rejected: NUL bytes, UNC (\\host\share, //host/share), \\?\UNC\,
+ * the \\.\ device namespace, any \\?\ form other than \\?\X:\ (normalised to X:\) and, on
+ * Windows, reserved DOS device names as any component (also with extension, trailing dots or
+ * spaces). A plain UNC path is accepted only inside a network folder the learner added in Settings
+ * (`networkFolders`, compared as text). Returns the path to use from here on.
+ */
+export function lexicalSourcePath(raw: string, networkFolders: () => readonly string[]): string {
+	const refuse = (why: string): never => {
+		const shown = raw.length > 200 ? `${raw.slice(0, 200)}…` : raw;
+		throw new Error(`Access denied: ${shown} is ${why}. Learner file tools only open local paths.`);
+	};
+	if (raw.includes("\0")) refuse("not a valid path");
+	let text = raw;
+	const verbatim = VERBATIM_DRIVE.exec(raw);
+	if (verbatim) text = `${verbatim[1]}\\${verbatim[2] ?? ""}`;
+	else if (/^[\\/]{2}/.test(raw)) {
+		const device = /^[\\/]{2}[?.](?:[\\/]|$)/.test(raw);
+		if (device || !networkFolders().some((folder) => isUncPath(folder) && isWithin(raw, folder))) refuse("a network or device path");
+	}
+	if (process.platform === "win32") {
+		for (const component of text.split(/[\\/]/)) {
+			// "NUL.txt", "nul .txt", "CON...", "aux:stream" all open the device.
+			const base = component.split(/[.:]/)[0]!.trimEnd();
+			if (RESERVED_DEVICE_NAME.test(base)) refuse("a reserved device name");
+		}
+	}
+	return text;
+}
+
 /** Segment-aware containment; ignoreCase is ONLY for the existing home
  * denylist. Do not globally casefold configured allowed folders. */
 export function isWithin(absolute: string, root: string, ignoreCase = false): boolean {
