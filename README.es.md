@@ -14,12 +14,13 @@ Es una versión modificada de [LearnHarness](https://github.com/amosblomqvist/le
 
 ## Qué hace
 
+- **Tutorial guiado y recorrido por la app.** Al abrirla por primera vez, un tutorial resalta la interfaz real y solo avanza cuando haces cada cosa de verdad: conectar un modelo, preparar opcionalmente la lectura de PDF, crear un espacio y un plan, preguntar al tutor en un cuaderno y practicar. Después, un recorrido («Conoce la app») visita cada sección de la barra lateral y la explica en pocas frases. Se pueden repetir o saltar; véase [Primeros pasos](docs/primeros-pasos.md).
 - **Espacios, planes y unidades.** Un espacio por materia, con su plan, sus unidades, sus documentos, sus cuadernos y sus conversaciones. El tutor puede proponer cambios del plan o unidades nuevas; nada cambia hasta que lo confirmas.
 - **Un ciclo, no una cadena de fases.** Volcado inicial antes de leer, captura desde las fuentes, reconstrucción sin la fuente, contraste y reparación, uso y recuperación espaciada. La app propone el siguiente paso con su motivo en una frase y nunca bloquea los demás.
 - **Práctica que cuenta como evidencia.** Un intento es confianza declarada, respuesta sin fuente, contraste y autoevaluación. La respuesta se congela antes de ver la referencia. Los intervalos de repaso salen de esos intentos.
 - **Biblioteca.** Adjunta PDF y léelos por páginas, con notas que conservan su localizador.
-- **Cuadernos.** Escribes con tus palabras; el tutor anota al margen, dibuja un diagrama Mermaid si se lo pides y ofrece preguntas de recuperación o hechos que solo entran en tu cuaderno si los aceptas. Un modo proactivo decide si comenta por su cuenta. Los comentarios se pueden escuchar, solo con voces locales de Windows.
-- **Base de conocimiento.** Los hechos confirmados, cada uno con su cita, se guardan como archivos de texto en un repositorio git con formato KBOL. Es opcional: lo demás funciona sin ella. El instalador trae `uv` y un git portátil; la app descarga sola, en segundo plano, el [KBOL público](https://github.com/dpalazon-dev/KBOL) (unos 15 MB) y la lectura de PDF (Docling, unos 1,3 GB) solo cuando pulsas un botón. No envía datos tuyos. Detalles en [Primer uso](docs/first-run.md) (en inglés).
+- **Cuadernos.** Escribes con tus palabras; el tutor anota al margen, dibuja un diagrama Mermaid si se lo pides y ofrece preguntas de recuperación o hechos que solo entran en tu cuaderno si los aceptas. Un modo proactivo decide si comenta por su cuenta. Los comentarios se pueden escuchar, solo con voces locales de Windows, y puedes dictar por voz: el dictado funciona en tu equipo con un modelo de voz local, así que el audio no sale de él.
+- **Base de conocimiento.** Los hechos confirmados, cada uno con su cita, se guardan como archivos de texto en un repositorio git con formato KBOL. Es opcional: lo demás funciona sin ella. El instalador trae `uv` y un git portátil; la app descarga sola, en segundo plano, el [KBOL público](https://github.com/dpalazon-dev/KBOL) (unos 15 MB) y la lectura de PDF (Docling, unos 1,3 GB) solo bajo demanda, cuando pulsas un botón. No envía datos tuyos. Detalles en [Primer uso](docs/first-run.md) (en inglés).
 - **Tus modelos, tus datos.** Usa una clave de API, una suscripción compatible, la CLI de Claude Code o un servicio compatible con OpenAI (también uno local). La app es un agente: con una suscripción gasta el uso para agentes de tu plan (Codex con ChatGPT, Claude Code con Claude), no el de la versión de chat. Tus datos viven en las carpetas que elijas, en JSON y Markdown.
 
 ## Instalar (Windows x64)
@@ -32,14 +33,14 @@ El primer arranque tras instalar puede tardar 30 s o más mientras Windows Defen
 
 Detalles, ajustes opcionales y cómo desinstalarla: [docs/first-run.md](docs/first-run.md) (en inglés; la tabla de claves es la misma).
 
-macOS y Linux vienen heredados de LearnHarness, pero no se han compilado ni probado en este fork.
+macOS y Linux vienen heredados de LearnHarness, pero no se han compilado ni probado en este fork. Ejecutarla desde el código puede funcionar ahí; se agradecen los avisos.
 
 ## Privacidad
 
 - Tus datos de estudio se quedan en las carpetas que elegiste. La app no los copia ni los sincroniza.
 - Las peticiones al modelo envían al proveedor que configures el contexto que necesita la tarea. Guardar en local no significa procesar sin conexión.
 - Las claves de API y las credenciales se guardan en `%APPDATA%\HarnessAcademico`, fuera de tus carpetas de datos.
-- No hay telemetría ni actualizaciones automáticas.
+- No hay telemetría. Lo único que la app hace por su cuenta es consultar la página pública de Releases de GitHub para ver si hay una versión más reciente (cada 6 horas; se puede desactivar en Ajustes) y descargarla; la nueva versión se instala al cerrar la app. Detalles en [Primer uso](docs/first-run.md).
 
 ## Desde el código
 
@@ -55,7 +56,7 @@ npm run desktop:dist:win                             # instalador de Windows en 
 
 Sin `LH_DATA_DIR`, los datos de desarrollo van a `data/` dentro del repositorio.
 
-La mayor parte del estudio vive en [src/estudio](src/estudio). El vocabulario está en [GLOSSARY.md](GLOSSARY.md) y las diferencias con LearnHarness en [docs/sistema-comun/divergencias.md](docs/sistema-comun/divergencias.md).
+Véanse [desarrollo](docs/development.md) y [arquitectura](docs/architecture.md) (en inglés). La mayor parte del estudio vive en [src/estudio](src/estudio). El vocabulario (en español) está en [GLOSSARY.md](GLOSSARY.md) y las diferencias con LearnHarness en [docs/sistema-comun/divergencias.md](docs/sistema-comun/divergencias.md).
 
 ## Ayuda
 
