@@ -1,10 +1,10 @@
 # First run on Windows
 
-This guide covers installing HarnessAcademico, choosing where your data lives, the optional settings and how to remove the app. For models, dictation and files, see [Getting started](getting-started.md).
+This guide covers installing Aude, choosing where your data lives, the optional settings and how to remove the app. For models, dictation and files, see [Getting started](getting-started.md).
 
 ## 1. Install
 
-Download `HarnessAcademico-<version>-x64-setup.exe` from [Releases](https://github.com/dpalazon-dev/harness-academico/releases/latest) and run it. It installs for your user only, in `%LOCALAPPDATA%\Programs\harnessacademico`, without asking for administrator rights.
+Download `HarnessAcademico-<version>-x64-setup.exe` from [Releases](https://github.com/dpalazon-dev/AUDE/releases) and run it. It installs for your user only, in `%LOCALAPPDATA%\Programs\harnessacademico`, without asking for administrator rights.
 
 The installer is not signed. SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. You can check the download against the SHA-256 listed in the release notes:
 
@@ -14,7 +14,7 @@ Get-FileHash .\HarnessAcademico-*-x64-setup.exe -Algorithm SHA256
 
 ## 2. Choose your data folder
 
-On the first launch the app asks where to keep your data. The default is `Documents\HarnessAcademico`.
+On the first launch the app asks where to keep your data. The default is `Documents\HarnessAcademico` (the folder keeps the previous name for now).
 
 - **Usar esta carpeta** creates `datos`, `conocimiento` and `almacen` inside it and writes the paths to `%APPDATA%\HarnessAcademico\rutas.json`.
 - **Elegir otra carpeta…** lets you pick another base folder first.
@@ -26,7 +26,7 @@ On the first launch the app asks where to keep your data. The default is `Docume
 | `conocimiento` | The knowledge base: a git repository in KBOL format. Each confirmed batch is a local commit; nothing is pushed anywhere. |
 | `almacen` | Imported PDFs and their processed text. |
 
-The first launch after installing can take 30 seconds or more while Windows Defender scans the new files. A *Preparando HarnessAcademico…* window appears after 4 seconds; the app waits up to 120 seconds. Closing that window cancels the launch. Later launches take about 3 seconds.
+The first launch after installing can take 30 seconds or more while Windows Defender scans the new files. A *Preparando Aude…* window appears after 4 seconds; the app waits up to 120 seconds. Closing that window cancels the launch. Later launches take about 3 seconds.
 
 ## 3. Configure a model
 
@@ -87,7 +87,7 @@ A knowledge base written with the Spanish KBOL (records with `clase`, `estado`, 
 
 ## Updates
 
-HarnessAcademico looks for a newer version when it starts and every 6 hours while it is open. It does this by asking the project's public GitHub Releases page which version is the latest published one; if yours is older, it downloads the new installer in the background and installs it when you close the app. A message offers *Reiniciar ahora* if you would rather update straight away. Your data and settings stay as they are.
+Aude looks for a newer version when it starts and every 6 hours while it is open. It does this by asking the project's public GitHub Releases page which version is the latest published one; if yours is older, it downloads the new installer in the background and installs it when you close the app. A message offers *Reiniciar ahora* if you would rather update straight away. Your data and settings stay as they are.
 
 The check sends nothing about you or your study: no identifier, no usage data, and the app has no telemetry. Only published releases count; drafts are invisible to the app.
 
@@ -110,8 +110,8 @@ The app writes `datos\harnessacademico.lock` while it is open and refuses to sta
 
 ## Uninstall
 
-Remove **HarnessAcademico** from *Settings → Apps → Installed apps*. The uninstaller removes the program only. Your data folder and `%APPDATA%\HarnessAcademico` (including saved credentials) stay; delete them by hand if you no longer want them.
+Remove **Aude** from *Settings → Apps → Installed apps*. The uninstaller removes the program only. Your data folder and `%APPDATA%\HarnessAcademico` (including saved credentials) stay; delete them by hand if you no longer want them.
 
 ## Something went wrong
 
-Attach the end of `%APPDATA%\HarnessAcademico\logs\main.log` to an [issue](https://github.com/dpalazon-dev/harness-academico/issues/new/choose), after removing anything private. Never attach `auth.json`, API keys or your study data.
+Attach the end of `%APPDATA%\HarnessAcademico\logs\main.log` to an [issue](https://github.com/dpalazon-dev/AUDE/issues/new/choose), after removing anything private. Never attach `auth.json`, API keys or your study data.

@@ -31,7 +31,7 @@ async function prepararPrimerUso({ archivo, documentos, dialog }) {
 	for (;;) {
 		const { response } = await dialog.showMessageBox({
 			type: "info",
-			title: "HarnessAcademico: primer uso",
+			title: "Aude: primer uso",
 			message: "¿Dónde guardo tus datos de estudio?",
 			detail: `Se crearán tres carpetas en:\n${base}\n\n• datos: conversaciones, unidades y ajustes\n• conocimiento: tu base de conocimiento\n• almacen: los PDF que incorpores\n\n` +
 				"La primera vez, la app descarga de GitHub, en segundo plano, KBOL (unos 15 MB), el formato de tu base de conocimiento. No envía datos tuyos.\n\n" +
@@ -42,7 +42,7 @@ async function prepararPrimerUso({ archivo, documentos, dialog }) {
 		if (response === 2) return { ok: false };
 		if (response === 1) {
 			const elegida = await dialog.showOpenDialog({
-				title: "Carpeta para los datos de HarnessAcademico",
+				title: "Carpeta para los datos de Aude",
 				defaultPath: documentos,
 				properties: ["openDirectory", "createDirectory"],
 			});

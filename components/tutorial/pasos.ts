@@ -52,7 +52,7 @@ type IdRecorrido = Extract<TutorialPasoId, `recorrido-${string}`>;
 const BASE: Record<Exclude<TutorialPasoId, IdRecorrido>, PasoTutorial> = {
 	bienvenida: {
 		id: "bienvenida", tipo: "tarjeta", esperaMs: 0, sinAncla: "tarjeta",
-		titulo: "Te damos la bienvenida a HarnessAcademico",
+		titulo: "Te damos la bienvenida a Aude",
 		texto: "Es un tutor de estudio con IA que te pregunta y critica lo que haces, en lugar de hacerlo por ti. En unos minutos lo vemos juntos, haciéndolo tú.",
 		boton: "Empezar",
 	},

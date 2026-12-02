@@ -1,6 +1,6 @@
 # Registro local de sesión
 
-HarnessAcademico puede guardar, en tu equipo, un registro de cada sesión de uso: cuánto tiempo estuvo abierta y activa, qué vistas usaste, los turnos del tutor (duración, modelo, tokens, coste), el trabajo en segundo plano, las operaciones de Estudio y todos los errores con su origen. Al cerrar queda un resumen legible. Nada sale del equipo; en la app instalada está apagado salvo que lo actives.
+Aude puede guardar, en tu equipo, un registro de cada sesión de uso: cuánto tiempo estuvo abierta y activa, qué vistas usaste, los turnos del tutor (duración, modelo, tokens, coste), el trabajo en segundo plano, las operaciones de Estudio y todos los errores con su origen. Al cerrar queda un resumen legible. Nada sale del equipo; en la app instalada está apagado salvo que lo actives.
 
 ## Cuándo está activo
 

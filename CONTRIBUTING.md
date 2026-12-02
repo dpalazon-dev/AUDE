@@ -1,12 +1,12 @@
-# Contributing to HarnessAcademico
+# Contributing to Aude
 
-Bug reports, focused fixes, documentation, translations, reviews and testing are welcome. HarnessAcademico is maintained by one person, David Palazón, with a deliberate teaching method: the tutor critiques what the learner produces instead of producing it. English and Spanish are both fine everywhere.
+Bug reports, focused fixes, documentation, translations, reviews and testing are welcome. Aude is maintained by one person, David Palazón, with a deliberate teaching method: the tutor critiques what the learner produces instead of producing it. English and Spanish are both fine everywhere.
 
 ## Where to start
 
-- **Issues** labelled [`good first issue`](https://github.com/dpalazon-dev/harness-academico/labels/good%20first%20issue) are small and self-contained.
-- **[Discussions](https://github.com/dpalazon-dev/harness-academico/discussions)** are for questions, ideas and design proposals.
-- **[Issues](https://github.com/dpalazon-dev/harness-academico/issues)** are for concrete bugs and agreed work.
+- **Issues** labelled [`good first issue`](https://github.com/dpalazon-dev/AUDE/labels/good%20first%20issue) are small and self-contained.
+- **[Discussions](https://github.com/dpalazon-dev/AUDE/discussions)** are for questions, ideas and design proposals.
+- **[Issues](https://github.com/dpalazon-dev/AUDE/issues)** are for concrete bugs and agreed work.
 
 Discuss changes to the study method, the tutor's behaviour, the data format or the core architecture **before** implementing them. A fix restores intended behaviour; changing what the intended behaviour is counts as a design proposal. If you are unsure which one you have, ask in Discussions first.
 
