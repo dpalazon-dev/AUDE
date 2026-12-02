@@ -5,6 +5,7 @@ import { processImage, type ProcessImageResult } from "../image-processing/index
 import { Type } from "typebox";
 import { resolveSourcePath } from "../tools/fs-shared.ts";
 import { enChat } from "../tools/concesiones-chat.ts";
+import { assertSameFile, identityOf, openCheckedFile, type FileIdentity } from "../tools/open-checked.ts";
 import { piEngineFor, type PiEngine, type ThinkingLevel } from "../models.ts";
 import { providerEventObserver, type ProviderEventObserver } from "../provider-events.ts";
 import { backgroundCaptureStream, createBackgroundCapture, type BackgroundCapture } from "../background-capture.ts";
@@ -172,12 +173,18 @@ export async function runPdfReaderAgent(
 	const maxIterations = opts.maxIterations;
 	let pdfPath = input.path;
 	let openError: string | null;
+	let identity: FileIdentity | undefined;
 	// Source denial is an ordinary upfront PDF failure, before parsing,
 	// rendering or any model request (including direct reader invocations).
 	try {
 		// El job corre despues, fuera de la llamada de la herramienta (y tras un reinicio): la conversacion del job
 		// se fija aqui para que la politica incluya las concesiones de ESE chat. Sin chat, solo la politica global.
 		pdfPath = opts.chatId ? enChat(opts.chatId, () => resolveSourcePath(input.path)) : resolveSourcePath(input.path);
+		// Se abre y verifica el fichero comprobado (H3): mismo fichero y mismo realpath tras abrir. Las operaciones
+		// del job reabren la ruta, asi que su identidad se vuelve a comprobar antes y despues de cada una.
+		const opened = await openCheckedFile(pdfPath);
+		await opened.handle.close();
+		identity = identityOf(opened.stat);
 		openError = await probeReadable(pdfPath);
 	} catch (err) {
 		openError = err instanceof Error ? err.message : String(err);
@@ -266,7 +273,10 @@ export async function runPdfReaderAgent(
 
 			for (const call of toolCalls) {
 				const args = (call.arguments ?? {}) as Record<string, unknown>;
+				const resultsBefore = toolResults.length;
+				const imagesBefore: { page: number; image: ProcessImageResult }[] | null = renderedImages;
 				try {
+					if (identity) await assertSameFile(pdfPath, identity);
 					if (call.name === "pdf_info") {
 						opts.onActivity?.("pdf_info: triaging");
 						const r = await pdfInfoText(pdfPath);
@@ -329,8 +339,12 @@ export async function runPdfReaderAgent(
 					} else {
 						toolResults.push(toolText(call.id, call.name, `ERROR: unknown tool "${call.name}"`));
 					}
+					// Si el fichero cambio durante la lectura, el resultado no vale: se sustituye por el error.
+					if (identity) await assertSameFile(pdfPath, identity);
 				} catch (err) {
 					const msg = err instanceof Error ? err.message : String(err);
+					toolResults.length = resultsBefore;
+					renderedImages = imagesBefore;
 					toolResults.push(toolText(call.id, call.name, `ERROR: ${msg}`));
 				}
 			}
