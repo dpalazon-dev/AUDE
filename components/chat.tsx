@@ -1955,6 +1955,23 @@ ${m.texto}` : m.texto);
 															/>
 														);
 													}
+													case "tool-explore_function":
+													case "tool-widget": {
+														// Los visuales en línea (ADR 0010: `Widget` y `ExploradorDeFuncion`). Hasta que llega el resultado, la tarjeta de siempre.
+														if (part.state !== "output-available") return <ToolPartRenderer key={pi} part={part} />;
+														const mensaje = surfaceOfDetails(part.output);
+														if (!mensaje) return <ToolPartRenderer key={pi} part={part} />;
+														return (
+															<AnfitrionDeSuperficies
+																key={pi}
+																mensaje={mensaje}
+																surfaceId={part.toolCallId as string}
+																activa={false}
+																onAction={() => Promise.resolve(false)}
+																fallback={<ToolPartRenderer part={part} />}
+															/>
+														);
+													}
 													case "tool-estudio_proponer_plan":
 													case "tool-estudio_cambiar_plan":
 													case "tool-estudio_proponer_capacidad":
