@@ -21,6 +21,15 @@ All notable changes to HarnessAcademico. The format follows [Keep a Changelog](h
 - Removing the plugin system: the startup migration deletes `plugins/`, `plugins-state.json` and the data of plugins in `core-plugin-data/*` except `estudio` (for example flashcard decks), per [ADR 0009](docs/adr/0009-sin-sistema-de-plugins-estudio-en-el-nucleo.md).
 - Tutor recommendations ship switched off by default; turn them on in Settings.
 - Tutor recommendations move to their own page in the sidebar; the tutor character, the spotlight, the notebook margin card and the chat side column are gone.
+- Background agents (visual maker, PDF reader, researcher, demo builder, extraction, compaction) no longer stop at an implicit turn limit; they run until they finish or are cancelled. From LearnHarness 0.7.0.
+
+### Fixed
+
+Brought forward from LearnHarness (0.7.0 and `main` after it), for the Claude Code provider:
+
+- A turn no longer fails with *ended the message without a stop reason* when the Claude CLI retries a stream that broke off mid-response; the app waits for the retried answer ([amosblomqvist/learnharness#423](https://github.com/amosblomqvist/learnharness/pull/423)).
+- A Claude process parked waiting for tool results is handed off correctly between background-agent requests and closed when the agent ends.
+- A late error from a Claude process that was already retired can no longer bring back its cancelled continuation.
 
 ## [0.1.1] - 2026-11-23
 
