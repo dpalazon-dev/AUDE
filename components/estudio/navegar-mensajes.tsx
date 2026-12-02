@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Ir al mensaje anterior o al siguiente de una conversación (petición de David del 23-nov-2026): con Alt+↑ y
+ * Ir al mensaje anterior o al siguiente de una conversación (petición del proyecto del 23-nov-2026): con Alt+↑ y
  * Alt+↓ (acciones `message-prev` y `message-next` del registro, reasignables) y con dos botones en el borde
- * derecho de la conversación. Las paradas son los mensajes de David y las respuestas del tutor, que el chat
+ * derecho de la conversación. Las paradas son los mensajes de quien estudia y las respuestas del tutor, que el chat
  * marca con `data-parada-mensaje`; tarjetas de contexto y separadores no cuentan. El inicio de la parada
  * queda arriba de la vista, con el mismo margen que los enlaces a un mensaje.
  *

@@ -1,5 +1,5 @@
 /** Registro local de sesión: carcasa (electron/registro.cjs) y servidor
- * (src/server/registro.ts). Carpetas temporales reales; nunca los datos de David. */
+ * (src/server/registro.ts). Carpetas temporales reales; nunca los datos de quien estudia. */
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -54,20 +54,20 @@ describe("interruptor", () => {
 
 describe("redacción", () => {
 	const r = R.crearRedactor({
-		rutas: { "~": "C:\\Users\\david", "<datos>": "C:\\Users\\david\\OneDrive\\Estudio\\datos" },
-		secretos: ["David Palazón"],
+		rutas: { "~": "C:\\Users\\ana", "<datos>": "C:\\Users\\ana\\Documentos\\Estudio\\datos" },
+		secretos: ["Ana Pérez"],
 	});
 	it("sustituye rutas personales en todas sus formas, la más larga primero", () => {
-		assert.equal(r.texto("abre C:\\Users\\david\\OneDrive\\Estudio\\datos\\chats\\x.json"), "abre <datos>\\chats\\x.json");
-		assert.equal(r.texto("at c:/users/david/proyecto/a.js:3"), "at ~/proyecto/a.js:3");
-		assert.equal(r.texto('{"p":"C:\\\\Users\\\\david\\\\x"}'), '{"p":"~\\\\x"}');
+		assert.equal(r.texto("abre C:\\Users\\ana\\Documentos\\Estudio\\datos\\chats\\x.json"), "abre <datos>\\chats\\x.json");
+		assert.equal(r.texto("at c:/users/ana/proyecto/a.js:3"), "at ~/proyecto/a.js:3");
+		assert.equal(r.texto('{"p":"C:\\\\Users\\\\ana\\\\x"}'), '{"p":"~\\\\x"}');
 	});
 	it("oculta claves, tokens y el nombre configurado", () => {
-		const t = r.texto("key sk-ant-api03-abcdefghijklmnop Bearer abc.def.ghi12345 api_key=supersecreto1 de David Palazón");
-		assert.doesNotMatch(t, /abcdefghijklmnop|abc\.def|supersecreto1|David Palazón/);
+		const t = r.texto("key sk-ant-api03-abcdefghijklmnop Bearer abc.def.ghi12345 api_key=supersecreto1 de Ana Pérez");
+		assert.doesNotMatch(t, /abcdefghijklmnop|abc\.def|supersecreto1|Ana Pérez/);
 	});
 	it("recorre objetos y recorta textos largos", () => {
-		const v = r.valor({ a: { b: "C:\\Users\\david\\z" }, largo: "x".repeat(5000) });
+		const v = r.valor({ a: { b: "C:\\Users\\ana\\z" }, largo: "x".repeat(5000) });
 		assert.equal(v.a.b, "~\\z");
 		assert.ok(v.largo.length < 2100);
 	});
@@ -78,14 +78,14 @@ describe("sesión en disco", () => {
 		const base = path.join(raiz, "s1");
 		let t = Date.parse("2026-11-23T09:00:00Z");
 		const ahora = () => new Date(t);
-		const reg = R.crearRegistro({ raiz: base, ahora, redactor: R.crearRedactor({ rutas: { "~": "C:\\Users\\david" } }) });
+		const reg = R.crearRegistro({ raiz: base, ahora, redactor: R.crearRedactor({ rutas: { "~": "C:\\Users\\ana" } }) });
 		reg.evento("carcasa", "sesion-iniciada", { formato: 1, version: "0.1.0", modo: "instalado" });
 		reg.evento("carcasa", "actividad", { estado: "activo" });
 		reg.evento("carcasa", "vista", { ruta: "/practicar" });
 		t += 60_000;
 		assert.equal(reg.desdeServidor(`${PREFIJO_CANAL}${JSON.stringify({ evento: "turno", nivel: "info", chatId: "c1", titulo: "Tema 3", ms: 4000, modelo: "anthropic:claude", coste: 0.01, fin: "stop" })}`), true);
 		assert.equal(reg.desdeServidor("ruido normal del servidor"), false);
-		reg.desdeServidor(`${PREFIJO_CANAL}${JSON.stringify({ evento: "error", nivel: "error", mensaje: "falló C:\\Users\\david\\a.ts\n    at f (C:\\Users\\david\\a.ts:1:1)" })}`);
+		reg.desdeServidor(`${PREFIJO_CANAL}${JSON.stringify({ evento: "error", nivel: "error", mensaje: "falló C:\\Users\\ana\\a.ts\n    at f (C:\\Users\\ana\\a.ts:1:1)" })}`);
 		t += 60_000;
 		reg.evento("carcasa", "actividad", { estado: "segundo-plano" });
 		t += 60_000;
@@ -95,7 +95,7 @@ describe("sesión en disco", () => {
 		const eventos = leer(reg.archivo);
 		assert.equal(eventos[0].evento, "sesion-iniciada");
 		assert.ok(eventos.every((e: { ts: string; nivel: string; origen: string }) => e.ts && e.nivel && e.origen));
-		assert.doesNotMatch(readFileSync(reg.archivo, "utf8"), /Users\\\\david|Users\\david/);
+		assert.doesNotMatch(readFileSync(reg.archivo, "utf8"), /Users\\\\ana|Users\\ana/);
 		assert.ok(existsSync(path.join(reg.carpeta, "resumen.json")));
 		assert.match(readFileSync(path.join(reg.carpeta, "resumen.md"), "utf8"), /Qué falló y dónde/);
 

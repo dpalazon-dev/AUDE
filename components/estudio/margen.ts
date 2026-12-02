@@ -1,15 +1,15 @@
 /**
- * El margen del cuaderno (ticket 12b), sin pantalla: dónde cuelga cada comentario en el texto de David y cómo se
+ * El margen del cuaderno (ticket 12b), sin pantalla: dónde cuelga cada comentario en el texto de quien estudia y cómo se
  * apilan los del margen. Un comentario se ancla a un fragmento de un párrafo con el selector de texto del núcleo
  * (`createTextSelector`, `findCitationText`): se reencuentra por su texto y el que lo rodea, así que sobrevive a lo que
- * David edite en otros sitios. Si la frase desaparece, el comentario queda «sin su frase».
+ * quien estudia edite en otros sitios. Si la frase desaparece, el comentario queda «sin su frase».
  */
 import { createTextSelector } from "@/src/core";
 import { rawRangeFor } from "@/components/selection-text";
 import type { AnclaComentario, BloqueCuaderno, Comentario, TipoComentario } from "./cuadernos";
 import { textoDeNota, type Nota } from "./pagina";
 
-/** Dónde queda un fragmento: el párrafo y los límites en el texto que David ve (símbolo incluido). */
+/** Dónde queda un fragmento: el párrafo y los límites en el texto que quien estudia ve (símbolo incluido). */
 export interface Sitio { blockId: string; start: number; end: number }
 
 /** El ancla de lo seleccionado en un párrafo (límites en su texto compuesto); null si no hay nada que anclar. */
@@ -86,7 +86,7 @@ export function apilar(items: readonly { deseo: number | null; alto: number }[],
 	});
 }
 
-/** Lo que se pide al tutor, con las palabras de David en el botón. */
+/** Lo que se pide al tutor, con las palabras de quien estudia en el botón. */
 export const PETICIONES: Record<TipoComentario, { boton: string; etiqueta: string }> = {
 	pregunta: { boton: "Pregúntame", etiqueta: "Pregunta" },
 	explicacion: { boton: "Explícamelo", etiqueta: "Explicación" },
@@ -94,25 +94,25 @@ export const PETICIONES: Record<TipoComentario, { boton: string; etiqueta: strin
 };
 
 /** Lo que pasa en el hilo de un comentario fuera de lo guardado: la respuesta que se espera o por qué no llegó. `pendiente` es
- * lo que David acaba de escribir y aún no está en el hilo guardado (se está enviando, o falló). */
+ * lo que quien estudia acaba de escribir y aún no está en el hilo guardado (se está enviando, o falló). */
 export interface EsperaHilo { estado: "pensando" | "error"; error?: string; pendiente?: string }
 
-/** El estado de los hilos del margen: cuál está abierto (uno a la vez), lo que David lleva escrito sin enviar en cada uno y
+/** El estado de los hilos del margen: cuál está abierto (uno a la vez), lo que quien estudia lleva escrito sin enviar en cada uno y
  * lo que se espera. Vive fuera del editor puro, como las peticiones, para que se vea igual al probarlo. */
 export interface EstadoHilos {
 	abierto: string | null; borradores: Readonly<Record<string, string>>; espera: Readonly<Record<string, EsperaHilo>>;
-	/** Comentarios cuyo tutor contestó mientras su hilo estaba cerrado: la marca lo dice hasta que David lo abre. */
+	/** Comentarios cuyo tutor contestó mientras su hilo estaba cerrado: la marca lo dice hasta que quien estudia lo abre. */
 	sinLeer?: Readonly<Record<string, true>>;
 }
 
 export const SIN_HILOS: EstadoHilos = { abierto: null, borradores: {}, espera: {} };
 
-/** Llegó una respuesta del tutor al hilo de un comentario: si David no lo tiene abierto, queda sin leer. */
+/** Llegó una respuesta del tutor al hilo de un comentario: si quien estudia no lo tiene abierto, queda sin leer. */
 export function conRespuestaNueva(h: EstadoHilos, comentarioId: string): EstadoHilos {
 	return h.abierto === comentarioId ? h : { ...h, sinLeer: { ...h.sinLeer, [comentarioId]: true } };
 }
 
-/** David abrió el hilo: ya no hay respuesta nueva. */
+/** Quien estudia abrió el hilo: ya no hay respuesta nueva. */
 export function sinRespuestaNueva(h: EstadoHilos, comentarioId: string): EstadoHilos {
 	if (!h.sinLeer?.[comentarioId]) return h;
 	const { [comentarioId]: _leida, ...resto } = h.sinLeer;

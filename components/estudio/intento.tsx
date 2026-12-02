@@ -138,7 +138,7 @@ export const textoGuardadoRespuesta = (g: EstadoGuardadoRespuesta) => g.tipo ===
 /** Lo que se pregunta al salir si la respuesta no se pudo guardar. */
 export const AVISO_SALIR_SIN_GUARDAR = "No se pudo guardar tu respuesta. Si sales ahora, perderás lo último que escribiste. ¿Salir de todos modos?";
 
-/** Salir de un intento: primero se guarda; si falla, solo se sale si David lo confirma. */
+/** Salir de un intento: primero se guarda; si falla, solo se sale si quien estudia lo confirma. */
 export async function salirGuardando(guardar: () => Promise<void>, confirmar: (texto: string) => boolean, ir: () => void): Promise<void> {
 	try {
 		await guardar();
@@ -179,7 +179,7 @@ export function useGuardarRespuesta(id: string, abierto: boolean) {
 		guardar,
 		/** Lo leído de Estudio: ya está guardado. */
 		cargar,
-		/** Lo que David escribe: se guarda solo al rato. El fallo queda en `guardado`. */
+		/** Lo que quien estudia escribe: se guarda solo al rato. El fallo queda en `guardado`. */
 		escribir: (texto: string) => {
 			actual.current = texto;
 			setGuardado(g => (g?.tipo === "error" ? g : { tipo: "sin-guardar" }));
@@ -236,7 +236,7 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 	guardado?: EstadoGuardadoRespuesta | null;
 	/** El destino de vuelta, si no es la unidad. */
 	volver?: string | null;
-	/** La respuesta tal como David la está escribiendo. */
+	/** La respuesta tal como quien estudia la está escribiendo. */
 	borrador: string;
 	/** El contraste del modelo falló: se valora igualmente. */
 	aviso: string | null;

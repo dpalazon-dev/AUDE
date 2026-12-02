@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * El propósito del cuaderno (ticket 12f), con las palabras de David, y la tinta de sus comentarios. Desde la revisión de la
+ * El propósito del cuaderno (ticket 12f), con las palabras de quien estudia, y la tinta de sus comentarios. Desde la revisión de la
  * cabecera (23-nov-2026) viven en la sección «Tutor» de Propiedades, no en la cabecera: las propuestas de un clic están
  * siempre a la vista y «Solo escucha» ya no se ofrece, porque repetía el interruptor del modo.
  */
@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { MAX_PROPOSITO, PROPUESTAS_PROPOSITO, SOLO_ESCUCHA, type Tinta } from "./cuadernos";
 import { TINTAS, colorDeTinta, tintaDe } from "./tintas";
 
-/** Lo que cambia David: una clave ausente se queda como está; `null` quita el propósito. */
+/** Lo que cambia quien estudia: una clave ausente se queda como está; `null` quita el propósito. */
 export interface CambioProposito { proposito?: string | null; tinta?: Tinta }
 
 export interface PropositoCuadernoProps {
@@ -35,7 +35,7 @@ export function PropositoCuaderno({ proposito, fijar }: Pick<PropositoCuadernoPr
 	const guardado = proposito ?? "";
 	const campo = useRef<HTMLInputElement>(null);
 
-	// Lo que llega del servidor se pone en el campo sin rehacerlo: el foco y lo que David siga escribiendo no se pierden.
+	// Lo que llega del servidor se pone en el campo sin rehacerlo: el foco y lo que quien estudia siga escribiendo no se pierden.
 	useEffect(() => { if (campo.current && campo.current !== document.activeElement) campo.current.value = guardado; }, [guardado]);
 
 	const confirmar = () => {

@@ -52,9 +52,9 @@ export interface Margen {
   /** Asks the tutor for a comment on a fragment and stores it in the notebook; the page itself is never touched. */
   comentar(input: unknown): Promise<Notebook>;
   descartar(input: unknown): Notebook;
-  /** David writes in the thread of a comment. Stores his message and reopens the comment; no call to the model. */
+  /** The learner writes in the thread of a comment. Stores his message and reopens the comment; no call to the model. */
   responder(input: unknown): Notebook;
-  /** The tutor answers David's last message in the thread, with the notebook and the whole thread as context. */
+  /** The tutor answers the learner's last message in the thread, with the notebook and the whole thread as context. */
   contestar(input: unknown): Promise<Notebook>;
   /** Removes a diagram the tutor drew; the comment, its thread and the page stay as they are. */
   quitarDibujo(input: unknown): Notebook;
@@ -170,7 +170,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
   const textoDe = (message: Awaited<ReturnType<typeof completar>>) =>
     message.content.filter(b => b.type === 'text').map(b => (b as { text: string }).text).join('').trim().slice(0, MAX_TEXT + MAX_PROPOSALS_RAW);
 
-  /** One call to the strong model, for what David asks. Throws if it is missing, fails or says nothing; `vacio` is what David reads in that case. */
+  /** One call to the strong model, for what the learner asks. Throws if it is missing, fails or says nothing; `vacio` is what the learner reads in that case. */
   async function preguntar(system: string, user: string, vacio: string): Promise<string> {
     const model = await strongModel(inference, 'que el tutor comente');
     const message = await completar(model, 'user', system, user);
@@ -190,7 +190,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
   }
   const LLENO = `Este cuaderno ya tiene ${MAX_COMMENTS} comentarios abiertos: descarta alguno.`;
 
-  /** The comment as it is in the notebook now, not as it was when a call started: David kept typing. */
+  /** The comment as it is in the notebook now, not as it was when a call started: The learner kept typing. */
   function live(nb: Notebook, commentId: string): Comment {
     const c = nb.comments?.find(x => x.id === commentId);
     if (!c) throw new StudyError('NOT_FOUND', 'El comentario no existe');
@@ -208,7 +208,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
 
   /** The thread as the model reads it, in order, with who wrote each message. */
   const transcript = (c: Comment) => c.thread.flatMap(m => [
-    `${m.role === 'david' ? nombreEstudiante() : 'Tutor'}: ${m.text}`,
+    `${m.role === 'estudiante' ? nombreEstudiante() : 'Tutor'}: ${m.text}`,
     ...(c.dibujos ?? []).filter(d => d.mensajeId === m.id).map(d => `[Diagram the tutor drew with that message, in Mermaid:\n${d.mermaid}]`),
   ]);
 
@@ -226,7 +226,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
     return { tope: libro.tope(), usadas: libro.usadasHoy(), modeloEconomico: barato !== null };
   }
 
-  /** The notebook as David wrote it, switched to «Cuando se lo pido» for a reason he can read in the header. */
+  /** The notebook as the learner wrote it, switched to «Cuando se lo pido» for a reason he can read in the header. */
   function apagar(current: Notebook, aviso: ModeNotice): Notebook {
     libro.olvidarFallos(current.id);
     return store.saveNotebook({ ...current, revision: current.revision + 1, modo: 'a-peticion', aviso, updatedAt: now() }, current.revision);
@@ -290,7 +290,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
       }
       const reply = entero.slice(0, MAX_TEXT) || (dibuja ? 'Este es el esquema.' : '');
       if (!reply) throw new StudyError('INVALID_INPUT', 'El tutor no devolvió ningún comentario');
-      // Written to the notebook as it is when the answer arrives, not as it was when asked: David kept typing.
+      // Written to the notebook as it is when the answer arrives, not as it was when asked: The learner kept typing.
       const current = get(nb.id);
       const at = now();
       const kept = conSitio(current);
@@ -314,7 +314,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
       if (!message) throw new StudyError('INVALID_INPUT', 'input.text must not be empty');
       if (comment.thread.length >= MAX_THREAD - 1) throw new StudyError('INVALID_INPUT', 'El hilo está lleno: vuelve a la nota y abre otro comentario.');
       // Replying to an attended comment reopens it: the conversation is alive again.
-      return put(current, { ...comment, state: 'abierto', thread: [...comment.thread, { id: newId(), role: 'david', text: message, at: now() }] });
+      return put(current, { ...comment, state: 'abierto', thread: [...comment.thread, { id: newId(), role: 'estudiante', text: message, at: now() }] });
     },
 
     async contestar(input) {
@@ -322,7 +322,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
       const nb = get(id(r.id, 'input.id'));
       const comment = live(nb, id(r.commentId, 'input.commentId'));
       const last = comment.thread.at(-1);
-      if (last?.role !== 'david') throw new StudyError('INVALID_INPUT', 'No hay nada que contestar: aún no has escrito en el hilo');
+      if (last?.role !== 'estudiante') throw new StudyError('INVALID_INPUT', 'No hay nada que contestar: aún no has escrito en el hilo');
       if (comment.thread.length >= MAX_THREAD) throw new StudyError('INVALID_INPUT', 'El hilo está lleno: vuelve a la nota y abre otro comentario.');
       const user = [
         ...base(nb, comment.anchor, personajes.buscar(comment.persona) ?? personajes.resolver(nb.persona)), '',
@@ -334,7 +334,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
       const { texto: sinTag, json } = separarPropuestas(crudo);
       const { texto: entero, mermaid, motivo } = separarDibujo(sinTag);
       if (!entero && !mermaid) throw new StudyError('INVALID_INPUT', motivo ? `El dibujo ${MOTIVO_DIBUJO[motivo]}: vuelve a pedirlo.` : 'El tutor no devolvió ninguna respuesta');
-      // Written to the notebook as it is when the answer arrives. If David discarded the comment or wrote again
+      // Written to the notebook as it is when the answer arrives. If the learner discarded the comment or wrote again
       // meanwhile, the answer is not written: it would answer a thread that is no longer this one.
       const current = get(nb.id);
       const ahora = live(current, comment.id);
@@ -388,7 +388,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
       if (!NOTEBOOK_MODES.includes(r.modo as NotebookMode)) throw new StudyError('INVALID_INPUT', 'input.modo must be proactivo or a-peticion');
       const current = get(id(r.id, 'input.id'));
       if (r.modo === 'proactivo') {
-        // Turning it on is the one moment it can fail for a reason David can fix: say which.
+        // Turning it on is the one moment it can fail for a reason the learner can fix: say which.
         if (!(await cheapModel(inference).catch(() => null))) throw new StudyError('INVALID_INPUT', 'Configura el modelo económico en Ajustes para que el tutor comente solo.');
         const tope = libro.tope(), usadas = libro.usadasHoy();
         if (usadas >= tope) throw new StudyError('INVALID_INPUT', `Hoy el tutor ya leyó ${usadas} veces por su cuenta, el tope diario (${tope}). Vuelve mañana o sube el tope.`);
@@ -422,7 +422,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
       const current = get(notebookId);
       let proposito = current.proposito;
       if (r.proposito !== undefined) {
-        // One line: David's own words, without line breaks, with the spaces collapsed.
+        // One line: The learner's own words, without line breaks, with the spaces collapsed.
         const line = r.proposito === null ? '' : text(r.proposito, MAX_PURPOSE * 4, 'input.proposito').replace(/\s+/g, ' ').trim();
         if (line.length > MAX_PURPOSE) throw new StudyError('INVALID_INPUT', `input.proposito exceeds ${MAX_PURPOSE} characters`);
         proposito = line || undefined;
@@ -516,7 +516,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
           reply = leerRespuesta(textoDe(message));
           apunte(reply ? 'comentado' : 'sin-comentario', message.usage);
         } catch (e) {
-          // One attempt, no retry: it waits for David's next pause. Three in a row and it stops.
+          // One attempt, no retry: it waits for the learner's next pause. Three in a row and it stops.
           apunte('fallo');
           const seguidos = libro.anotarFallo(nb.id);
           const current = get(nb.id);
@@ -526,7 +526,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
         }
         libro.olvidarFallos(nb.id);
 
-        // Written to the notebook as it is when the answer arrives; David kept typing, or turned the mode off.
+        // Written to the notebook as it is when the answer arrives; the learner kept typing, or turned the mode off.
         const current = get(nb.id);
         const topeAlcanzado = libro.usadasHoy() >= libro.tope();
         if (current.modo === 'a-peticion' || current.proposito === SOLO_ESCUCHA) return await omitir('modo', current);
@@ -535,7 +535,7 @@ export function createMargen(store: StudyStore, { inference, signal, now, newId,
         const at = now();
         const kept = conSitio(current);
         if (!kept) return await omitir('lleno', current);
-        // The anchor is measured on the paragraph as it is now: if David edited it while the model thought, the words it quotes
+        // The anchor is measured on the paragraph as it is now: if the learner edited it while the model thought, the words it quotes
         // are looked for there, and the whole paragraph anchors the comment when they are gone.
         const vigente = current.blocks.find((b): b is Extract<Block, { kind: 'nota' }> => b.id === blockId && b.kind === 'nota')!;
         const propuestas = propuestasDe(reply.propuestas, current, blockId, []);

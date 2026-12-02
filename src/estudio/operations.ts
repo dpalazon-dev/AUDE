@@ -17,16 +17,16 @@ export interface StudyOperations {
   plans(filter?: AreaFilter): StudyPlan[];
   /** The plan that is not archived and has a tema linked to the unit, or null. */
   planOfUnit(unitId: string): StudyPlan | null;
-  /** An empty active plan written by David. */
+  /** An empty active plan written by the learner. */
   createPlan(input: unknown, areaId?: string | null): StudyPlan;
-  /** A whole plan drafted by the tutor, `propuesto` until David accepts or discards it. */
+  /** A whole plan drafted by the tutor, `propuesto` until the learner accepts or discards it. */
   proposePlan(input: unknown, chatId: string, areaId?: string | null): StudyPlan;
   /** Goal, or archiving and unarchiving; a proposed plan is accepted or discarded instead. */
   editPlan(input: unknown): StudyPlan;
   acceptPlan(input: unknown): StudyPlan;
   /** A proposed plan goes to the bin; nothing else of it existed yet. */
   discardPlan(input: unknown): void;
-  /** David's own edits to the elements, applied at once. */
+  /** The learner's own edits to the elements, applied at once. */
   changePlan(input: unknown): StudyPlan;
   /** Turns a tema into an active unit with its title and links them; a tema with a unit returns it. */
   workOnTema(input: unknown): StudyUnit;
@@ -40,7 +40,7 @@ export interface StudyOperations {
   proposePlanChange(input: unknown): PlanProposal;
   applyProposal(input: unknown): StudyPlan;
   rejectProposal(input: unknown): PlanProposal;
-  /** Why a pending proposal can no longer be applied, in words for David; null when it still can. */
+  /** Why a pending proposal can no longer be applied, in words for the learner; null when it still can. */
   staleReason(proposal: PlanProposal): string | null;
   /** The tutor's capability and criterion for a unit; a new one replaces the previous. */
   suggestCapability(unitId: unknown, input: unknown, chatId: string): StudyUnit;

@@ -107,7 +107,7 @@ describe("plantilla", () => {
 });
 
 describe("vista", () => {
-	it("la pregunta: la pregunta, la respuesta que David edita, «Añadir a la página» como acción principal y Descartar como enlace", () => {
+	it("la pregunta: la pregunta, la respuesta que quien estudia edita, «Añadir a la página» como acción principal y Descartar como enlace", () => {
 		const html = renderToStaticMarkup(<OfertaDelMargenVista estado="pendiente" tipo="recuperacion" pregunta="¿Por qué uno?" respuesta="Porque es el primero." aceptar={() => {}} descartar={() => {}} />);
 		assert.match(html, /Propone una pregunta[\s\S]*¿Por qué uno\?[\s\S]*la editas tú:[\s\S]*Porque es el primero\.[\s\S]*>Añadir a la página<[\s\S]*>Descartar</);
 	});

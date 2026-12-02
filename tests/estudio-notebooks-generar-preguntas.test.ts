@@ -169,7 +169,7 @@ test('each generated question is practised as an attempt of the unit, and gradin
   assert.ok(ruta!.dueDate! > '2026-11-11', 'the review is due after the day of the attempt');
 });
 
-test('David reviews the generated questions like any of his own: he can edit and delete them in the notebook', async t => {
+test('The learner reviews the generated questions like any of his own: he can edit and delete them in the notebook', async t => {
   const f = fixture(t);
   const { cuaderno } = await f.generador.generar({ unitId: 'u1', documentId: 'd1' });
   const [primera] = cuaderno.blocks;
@@ -204,7 +204,7 @@ test('a mixed answer keeps the usable questions: bad items, extra keys and extra
   assert.deepEqual(ninguna.store.listNotebooks(), []);
 });
 
-test('a document longer than the cap is cut, the model reads only the cap and David is told', async t => {
+test('a document longer than the cap is cut, the model reads only the cap and the learner is told', async t => {
   const f = fixture(t, { doc: documentoDe(u => { if (u.key === 'section=1;page=1') u.text = 'x'.repeat(TEXTO_MAX + 5000); }) });
   const { truncado, limite } = await f.generador.generar({ unitId: 'u1', documentId: 'd1' });
   assert.deepEqual([truncado, limite], [true, TEXTO_MAX]);

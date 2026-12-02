@@ -5,7 +5,7 @@ superseded-in-part-by: 0009
 
 # Armazón propio de estudio; se deja de fusionar LearnHarness
 
-Estudio vivía como una página de plugin dentro del armazón de LearnHarness, y la API de plugins no permite tocar el inicio, agrupar la barra lateral, crear conversaciones ni escribir en el cuadro de mensaje. David quiere que la experiencia de estudio sea la aplicación, como en DeepTutor («Es que está todo dentro de Estudio pero no es como DeepTutor, que el UI/UX me resulta mucho mucho mejor»), y ante la pregunta de si dejar de seguir el original respondió «Sí, rediseñar» (12 de noviembre de 2026). Se rediseñan inicio, barra lateral, navegación y pantallas de estudio en el núcleo del fork; el motor de Estudio (regulador, base de conocimiento, documentos, cuadernos, conversaciones y herramientas del tutor) se conserva y puede seguir en el plugin.
+Estudio vivía como una página de plugin dentro del armazón de LearnHarness, y la API de plugins no permite tocar el inicio, agrupar la barra lateral, crear conversaciones ni escribir en el cuadro de mensaje. Quien estudia quiere que la experiencia de estudio sea la aplicación, como en DeepTutor («Es que está todo dentro de Estudio pero no es como DeepTutor, que el UI/UX me resulta mucho mucho mejor»), y ante la pregunta de si dejar de seguir el original respondió «Sí, rediseñar» (12 de noviembre de 2026). Se rediseñan inicio, barra lateral, navegación y pantallas de estudio en el núcleo del fork; el motor de Estudio (regulador, base de conocimiento, documentos, cuadernos, conversaciones y herramientas del tutor) se conserva y puede seguir en el plugin.
 
 ## Consecuencias
 

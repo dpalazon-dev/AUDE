@@ -1,6 +1,6 @@
 /**
  * Las tintas de los comentarios de un cuaderno (ticket 12f; el 12g las reutiliza para los personajes). Un conjunto pequeño de
- * nombres, cada uno ligado a un color que el tema ya define, nunca un color suelto: así la tinta sigue al tema que David
+ * nombres, cada uno ligado a un color que el tema ya define, nunca un color suelto: así la tinta sigue al tema que quien estudia
  * elija. Los colores de estado de un tema (éxito, aviso, error) y su acento están pensados para leerse sobre su página; aquí
  * se mezclan con el color del texto para que, en cualquier tema, claro u oscuro, el subrayado y el filo de la tarjeta se
  * distingan de la página al menos 3 a 1 (lo comprueba `tests/tintas-cuaderno-estudio.test.ts` con los 11 temas integrados).

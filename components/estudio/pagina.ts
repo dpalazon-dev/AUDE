@@ -1,5 +1,5 @@
 /**
- * La página del cuaderno (ticket 12a), sin pantalla: lo que el editor hace con los bloques mientras David escribe
+ * La página del cuaderno (ticket 12a), sin pantalla: lo que el editor hace con los bloques mientras quien estudia escribe
  * párrafos. Cada párrafo es un bloque `nota` cuyo símbolo se deduce de su inicio (el texto es Markdown desde la fase 2 del
  * editor); «Error» y «Pregunta de recuperación» se insertan con `/`, en el mismo menú que los bloques de formato. El formato
  * guardado no cambia (`blocks`).
@@ -12,7 +12,7 @@ import { ETIQUETA_SIMBOLO, SIMBOLOS, nuevoBloque, type BloqueCuaderno, type Esta
 export type Nota = Extract<BloqueCuaderno, { kind: "nota" }>;
 
 /** Los símbolos que son letras: «I think so» o «X es mayor que Y» perderían su primera palabra, así que teclearlos nunca
- * crea un símbolo. Se insertan desde el menú `/` (decisión de David, 27-nov-2026). */
+ * crea un símbolo. Se insertan desde el menú `/` (decisión de quien estudia, 27-nov-2026). */
 export const SIMBOLOS_DE_MENU: readonly Simbolo[] = ["I", "X"];
 
 /** Un símbolo, un espacio y el resto tal cual: «? ¿Por qué?». Sin sangría ni salto de línea en lugar del espacio. */
@@ -21,14 +21,14 @@ export function deducirNota(crudo: string): { symbol: Simbolo | null; text: stri
 	return symbol ? { symbol, text: crudo.slice(symbol.length + 1) } : { symbol: null, text: crudo };
 }
 
-/** El párrafo como David lo ve y lo teclea. */
+/** El párrafo como quien estudia lo ve y lo teclea. */
 export function componerNota(symbol: Simbolo | null, text: string): string {
 	return symbol ? `${symbol} ${text}` : text;
 }
 
 export const textoDeNota = (b: Nota): string => componerNota(b.symbol, b.text);
 
-/** La nota con lo que David acaba de teclear; conserva su cita y su localizador. Un símbolo de menú («I», «X») se conserva
+/** La nota con lo que quien estudia acaba de teclear; conserva su cita y su localizador. Un símbolo de menú («I», «X») se conserva
  * mientras el párrafo siga empezando por él y un espacio: teclear no lo crea, pero tampoco lo quita al seguir escribiendo. */
 export const conTexto = (b: Nota, crudo: string): Nota =>
 	b.symbol && SIMBOLOS_DE_MENU.includes(b.symbol) && crudo.startsWith(`${b.symbol} `)
@@ -45,7 +45,7 @@ export function estadoDeNota(b: Nota): EstadoNota | null {
 }
 
 /**
- * Lo que solo el servidor escribe de una nota: su estado, su resolución y su enlace. David nunca los edita desde la página (se
+ * Lo que solo el servidor escribe de una nota: su estado, su resolución y su enlace. Quien estudia nunca los edita desde la página (se
  * cambian con «Resolver», «Reabrir» y «Contrasta con…», que son operaciones del servidor), así que el servidor manda sobre ellos:
  * ningún guardado con bloques viejos puede quitarlos ni devolverlos a un valor anterior.
  */
@@ -59,7 +59,7 @@ export function conEstadoDelServidor(blocks: BloqueCuaderno[], servidor: readonl
 	});
 }
 
-/** Los bloques sin estado, resolución ni enlace: lo que David escribe, para saber si el servidor cambió algo más que eso. */
+/** Los bloques sin estado, resolución ni enlace: lo que quien estudia escribe, para saber si el servidor cambió algo más que eso. */
 export const sinEstadoDeNotas = (blocks: readonly BloqueCuaderno[]): BloqueCuaderno[] =>
 	blocks.map(b => { if (b.kind !== "nota") return b; const { estado: _e, resolucion: _r, contrasta: _c, ...resto } = b; return resto; });
 

@@ -14,7 +14,7 @@ Reply with one JSON object and nothing else:
 
 - tema: what the conversation was about, one line.
 - trabajado: what was explained, practised or discussed.
-- claro: what David showed he understands or can do in this conversation. Within one conversation this is practice, not durable learning: state it as observed, never as mastered.
+- claro: what the learner showed he understands or can do in this conversation. Within one conversation this is practice, not durable learning: state it as observed, never as mastered.
 - abierto: doubts, errors, questions or tasks that were left unresolved.
 - siguiente: the most useful next step, or "" if none was apparent.
 

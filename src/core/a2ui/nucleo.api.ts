@@ -41,7 +41,7 @@ export const PreguntaApi = {
 				otra: z.string().optional(),
 				texto: z.string().optional(),
 				explicacion: z.string().optional(),
-				/** El razonamiento de David sobre la pregunta y el que escribió mientras leía; se ven al desplegar. */
+				/** El razonamiento de quien estudia sobre la pregunta y el que escribió mientras leía; se ven al desplegar. */
 				razonamiento: z.string().optional(),
 				lectura: z.string().optional(),
 				/** Una pregunta que quedó sin responder (la conversación siguió): línea neutra, sin veredicto. */
@@ -64,8 +64,8 @@ export const ExplicacionApi = {
 		razonamiento: CommonSchemas.DynamicString.optional(),
 		legible: CommonSchemas.DynamicString.optional(),
 		responder: CommonSchemas.Action.optional(),
-		// Solo resuelta. No hay veredicto: la valoración es la siguiente respuesta del tutor; aquí van el texto de David,
-		// la respuesta que el tutor comprometió antes de preguntar y lo que David razonó mientras leía.
+		// Solo resuelta. No hay veredicto: la valoración es la siguiente respuesta del tutor; aquí van el texto de quien estudia,
+		// la respuesta que el tutor comprometió antes de preguntar y lo que quien estudia razonó mientras leía.
 		resultado: z
 			.object({
 				texto: z.string(),
@@ -88,7 +88,7 @@ export const ProblemaApi = {
 		intento: CommonSchemas.DynamicString.optional(),
 		legible: CommonSchemas.DynamicString.optional(),
 		intentar: CommonSchemas.Action.optional(),
-		// Solo resuelta: cómo terminó y los intentos de David. La solución del tutor no viaja aquí (queda en la traza de
+		// Solo resuelta: cómo terminó y los intentos de quien estudia. La solución del tutor no viaja aquí (queda en la traza de
 		// `conclude`); las imágenes de los intentos tampoco (solo cuántas).
 		resultado: z
 			.object({

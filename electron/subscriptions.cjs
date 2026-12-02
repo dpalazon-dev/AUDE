@@ -8,7 +8,7 @@ const { PROVIDERS, fileStore, validateCredential, safeHttps, failure } = require
 const LABELS = { "github-copilot": "GitHub Copilot", xai: "Grok" };
 const APIS = new Set(["openai-responses", "openai-completions", "anthropic-messages"]);
 const clone = (value) => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
-/** Lo que ve David por cada código de error. El código es lo que viaja por IPC y lo que clasifica el agente; el texto solo
+/** Lo que ve quien estudia por cada código de error. El código es lo que viaja por IPC y lo que clasifica el agente; el texto solo
  * se enseña (en Ajustes y en el chat). */
 const MESSAGES = {
 	storage: "No se pudo leer ni guardar con seguridad la conexión guardada. Vuelve a abrir la app o reconecta cuando hayas resuelto el problema del archivo de credenciales.",

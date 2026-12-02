@@ -2,7 +2,7 @@
  * Agenda del inicio (ticket 05 de la segunda ronda): la operación `agenda`, con
  * `desde` y `hasta` en días locales, devuelve por día lo pendiente (repasos
  * fijados, con los vencidos en hoy, y los pasos propuestos de hoy) y lo hecho
- * (intentos, hechos del ciclo y conversaciones con algún mensaje de David), del
+ * (intentos, hechos del ciclo y conversaciones con algún mensaje de quien estudia), del
  * espacio activo. Se llama por nombre con Estudio activado, como el armazón.
  */
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ import { addDays, localDate } from '../src/estudio/assessment/calendar.ts';
 import { openStudyStore, type StudyStore } from '../src/estudio/study/store.ts';
 import { answerHash } from '../src/estudio/practice/schema.ts';
 
-/** Una conversación del núcleo: sus mensajes, de David o del tutor, con su instante. */
+/** Una conversación del núcleo: sus mensajes, de quien estudia o del tutor, con su instante. */
 interface Chat { id: string; title: string; mensajes: { role: 'user' | 'assistant'; at: string }[] }
 
 async function fixture(t: TestContext) {
@@ -100,7 +100,7 @@ function conversacion(f: F, id: string, areaId: string, mensajes: Chat['mensajes
 
 const dia = (a: Agenda, d: string) => a.dias.find(x => x.dia === d);
 
-test('un día pasado trae lo hecho: intentos, hechos del ciclo y conversaciones con algún mensaje de David; otro espacio no cuenta', async t => {
+test('un día pasado trae lo hecho: intentos, hechos del ciclo y conversaciones con algún mensaje de quien estudia; otro espacio no cuenta', async t => {
   const f = await fixture(t);
   const otro = await espacio(f, 'Física');
   const [ajena] = await planCon(f, ['Cinemática']);
@@ -113,7 +113,7 @@ test('un día pasado trae lo hecho: intentos, hechos del ciclo y conversaciones 
   intento(f.store, cortes!.id, 'i-abandonado', mediodia(ayer), 'abandoned');
   hecho(f.store, cortes!.id, { tipo: 'volcado', fecha: mediodia(ayer) });
   hecho(f.store, flujo!.id, { tipo: 'cierre-bloque', fecha: mediodia(anteayer) });
-  conversacion(f, 'c-david', area, [{ role: 'user', at: mediodia(ayer) }, { role: 'assistant', at: mediodia(ayer) }], flujo!.id);
+  conversacion(f, 'c-ana', area, [{ role: 'user', at: mediodia(ayer) }, { role: 'assistant', at: mediodia(ayer) }], flujo!.id);
   // Anteayer solo escribió el tutor en esta conversación: no la cuenta ese día.
   conversacion(f, 'c-tutor', area, [{ role: 'user', at: mediodia(addDays(hoy, -5)) }, { role: 'assistant', at: mediodia(anteayer) }]);
   intento(f.store, ajena!.id, 'i-ajeno', mediodia(haceTres));
@@ -125,7 +125,7 @@ test('un día pasado trae lo hecho: intentos, hechos del ciclo y conversaciones 
   const deAyer = dia(agenda, ayer)!;
   assert.deepEqual(deAyer.pendientes, []);
   assert.deepEqual(deAyer.hecho.map(e => [e.tipo, e.titulo]).sort(), [
-    ['conversacion', 'Conversación c-david'], ['intento', 'Flujo'], ['volcado', 'Cortes'],
+    ['conversacion', 'Conversación c-ana'], ['intento', 'Flujo'], ['volcado', 'Cortes'],
   ], 'el intento abandonado no cuenta');
   assert.deepEqual(dia(agenda, anteayer)!.hecho.map(e => [e.tipo, e.titulo]), [['cierre-bloque', 'Flujo']]);
   assert.deepEqual(dia(agenda, haceTres)?.hecho ?? [], [], 'lo de hace tres días es de otro espacio');

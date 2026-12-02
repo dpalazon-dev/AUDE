@@ -37,7 +37,7 @@ export type ResultadoPregunta = {
 	correcta?: boolean;
 	noLoSe: boolean;
 	explicacion?: string;
-	/** El razonamiento de David (sobre la pregunta y mientras leía): se ve al desplegar. */
+	/** El razonamiento de quien estudia (sobre la pregunta y mientras leía): se ve al desplegar. */
 	razonamiento?: string;
 	lectura?: string;
 	/** Quedó sin responder: línea neutra, sin veredicto. */
@@ -72,7 +72,7 @@ export interface PreguntaVistaProps {
 	abrir: () => void;
 	/** Descarta la pregunta (el mismo efecto que el diálogo de abortar). */
 	descartar?: () => void;
-	/** Lo que David dejó escrito (razonamiento, «Otra…») y dónde guardar lo que escribe. */
+	/** Lo que quien estudia dejó escrito (razonamiento, «Otra…») y dónde guardar lo que escribe. */
 	borrador?: BorradorDeSuperficie;
 	guardarBorrador?: (cambio: Partial<BorradorDeSuperficie>) => void;
 	fijarSeleccion: (values: string[]) => void;
@@ -240,7 +240,7 @@ export const noEsEnter = (e: React.KeyboardEvent) => e.key !== "Enter" || e.shif
 export type Razon = {
 	razonando: boolean;
 	razonamiento: string;
-	/** El campo nace enfocado solo si David lo pidió con «Razonar»; al abrir la comprobación, el teclado es de la pregunta. */
+	/** El campo nace enfocado solo si quien estudia lo pidió con «Razonar»; al abrir la comprobación, el teclado es de la pregunta. */
 	enfocar: boolean;
 	pedir: () => void;
 	soltar: () => void;
@@ -619,13 +619,13 @@ export function DetalleDePregunta(v: PreguntaVistaProps & { resultado: Resultado
 	return (
 		<>
 			<DetalleDeResultado {...v} />
-			<RazonamientoDeDavid resultado={v.resultado} />
+			<RazonamientoDelEstudiante resultado={v.resultado} />
 		</>
 	);
 }
 
-/** El razonamiento que David escribió, tal cual (texto plano), primero el de la lectura (es anterior a la pregunta). */
-export function RazonamientoDeDavid({ resultado: r }: { resultado: Pick<ResultadoPregunta, "lectura" | "razonamiento"> }) {
+/** El razonamiento que quien estudia escribió, tal cual (texto plano), primero el de la lectura (es anterior a la pregunta). */
+export function RazonamientoDelEstudiante({ resultado: r }: { resultado: Pick<ResultadoPregunta, "lectura" | "razonamiento"> }) {
 	const bloques = [
 		...(r.lectura ? [{ clave: "lectura", titulo: "Razonamiento mientras lees", texto: r.lectura }] : []),
 		...(r.razonamiento ? [{ clave: "razonamiento", titulo: "Tu razonamiento", texto: r.razonamiento }] : []),

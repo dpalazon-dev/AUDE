@@ -16,8 +16,8 @@ export const TEXTO_MAX = 40000;
 export const PREGUNTAS_MAX = 20;
 
 export interface GeneradorPreguntas {
-  /** Questions of retrieval from a document the unit uses as a source, once David has reconstructed it (see `trabajoPorFuente`). They land as `recuperacion` blocks of a new notebook
-   * of the unit, where David reviews, edits or deletes them; each is practised like any question of his (`practicar-pregunta`).
+  /** Questions of retrieval from a document the unit uses as a source, once the learner has reconstructed it (see `trabajoPorFuente`). They land as `recuperacion` blocks of a new notebook
+   * of the unit, where the learner reviews, edits or deletes them; each is practised like any question of his (`practicar-pregunta`).
    * `truncado` says the document was longer than what the model read, and `limite` is how many characters it reads. */
   generar(input: unknown): Promise<{ cuaderno: Notebook; truncado: boolean; limite: number }>;
 }
@@ -78,7 +78,7 @@ export function preguntasRequest(unit: StudyUnit, titulo: string, notas: readonl
 type Pregunta = { pregunta: string; respuesta: string; registros: string[] };
 
 /** The questions of the model's list that are usable; anything else in the list or around it is skipped, so one bad item does
- * not cost David the call. Only `pregunta`, `respuesta` and `registros` are read from an item: extra keys are ignored, never copied; `registros` keeps only ids among `entregados`. */
+ * not cost the learner the call. Only `pregunta`, `respuesta` and `registros` are read from an item: extra keys are ignored, never copied; `registros` keeps only ids among `entregados`. */
 function leerPreguntas(value: unknown, entregados: ReadonlySet<string>): Pregunta[] {
   const lista = (value as { preguntas?: unknown } | null)?.preguntas;
   if (!Array.isArray(lista)) throw new StudyError('INVALID_INPUT', 'El modelo no devolvió preguntas válidas');
@@ -129,7 +129,7 @@ export function createGeneradorPreguntas(store: StudyStore, { inference, documen
         const anteriores = store.listNotebooks().filter(n => n.unitId === unitId)
           .flatMap(n => n.blocks.flatMap(b => (b.kind === 'recuperacion' && b.question.trim() ? [b.question.trim().slice(0, 300)] : []))).slice(-50);
 
-        // Las notas de fuente de David deciden qué se pregunta.
+        // Las notas de fuente de quien estudia deciden qué se pregunta.
         const notas = store.listNotebooks().filter(n => n.kind === 'fuente' && n.unitId === unitId && n.documentId === documentId)
           .flatMap(n => n.blocks.flatMap(b => {
             if (b.kind === 'nota') return b.text.trim() ? [composeNote(b.symbol, b.text.trim())] : [];

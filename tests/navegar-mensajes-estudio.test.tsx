@@ -1,5 +1,5 @@
 /**
- * Navegar entre mensajes de una conversación (petición de David del 23-nov-2026): la elección de la parada,
+ * Navegar entre mensajes de una conversación (petición del proyecto del 23-nov-2026): la elección de la parada,
  * el salto sobre un contenedor simulado, el registro de Alt+↑/↓ y el despachador, que lo emite también
  * escribiendo en un campo. Que el salto se vea bien con el seguimiento del final se comprueba en la app.
  */

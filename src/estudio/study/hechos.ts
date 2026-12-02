@@ -5,14 +5,14 @@ import { StudyError } from './types.ts';
  * evidencia de práctica es de donde salen el estado de los grupos y el paso propuesto. Un registro por unidad, con su
  * id; una unidad sin registro no tiene hechos (nada se migra). */
 
-/** «Lo que sabía antes»: qué sabe, cree, no sabe y se pregunta, escrito por David sin IA, en la página de la unidad
+/** «Lo que sabía antes»: qué sabe, cree, no sabe y se pregunta, escrito por quien estudia sin IA, en la página de la unidad
  * o como respuesta a la petición del sondeador. */
 export interface HechoVolcado { tipo: 'volcado'; fecha: string; texto: string; origen: 'pagina' | 'sondeo'; chatId: string | null }
 /** Se cerró el lector de una fuente de la unidad con capturas nuevas: queda pendiente reconstruirla. */
 export interface HechoFuenteTrabajada { tipo: 'fuente-trabajada'; fecha: string; documentoId: string; capturas: number }
 /** Reconstrucción sin mirar al terminar un bloque de trabajo, con contraste, reparación, Δ y dudas. */
 export interface HechoCierreBloque { tipo: 'cierre-bloque'; fecha: string; chatId: string | null; delta?: string; dudas?: string }
-/** La línea de cambio (Δ) y las dudas (?) de David, tal como las dijo: la reconstrucción, el contraste y la reparación se quedan en la conversación. */
+/** La línea de cambio (Δ) y las dudas (?) de quien estudia, tal como las dijo: la reconstrucción, el contraste y la reparación se quedan en la conversación. */
 export const CIERRE_LINEA_MAX = 500;
 export type HechoCiclo = HechoVolcado | HechoFuenteTrabajada | HechoCierreBloque;
 

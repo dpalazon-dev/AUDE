@@ -2,7 +2,7 @@ import { ROLES } from '../instructions.ts';
 import { nombreEstudiante } from '../identidad.ts';
 
 /* Prompts for the margin of a notebook (tickets 12b and 12c). English like every prompt of Estudio; the comment itself
- * is written in Spanish because David reads it. They extend the roles of the tutor: he produces, the tutor critiques.
+ * is written in Spanish because the learner reads it. They extend the roles of the tutor: he produces, the tutor critiques.
  * The rules about his page are shared by the comment and the thread, so they cannot drift apart. */
 
 const NEVER_REWRITE = `- Never rewrite, correct or complete his text. Never return text for him to paste into the page: no corrected sentence, no replacement paragraph, no summary to copy, no list of what he should write. The page is his; you comment beside it.`;

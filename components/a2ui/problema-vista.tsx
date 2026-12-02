@@ -2,7 +2,7 @@
 
 /**
  * La vista de `Problema` (ADR 0008, ticket 20): el problema de una sesión de práctica (`problem`). Pendiente, el
- * enunciado y un campo para el razonamiento de David (con «Dibujar», que adjunta un PNG al intento); `Enter` envía
+ * enunciado y un campo para el razonamiento de quien estudia (con «Dibujar», que adjunta un PNG al intento); `Enter` envía
  * (`Shift+Enter` es un salto de línea, `⌘/Ctrl+Enter` también envía), como el dock de siempre. Un problema recibe
  * varios intentos y cada uno abre un turno con el tutor: la superficie no se cierra al enviar (el campo se vacía y
  * sigue ahí) y no enseña nunca la solución; esa llega en la traza de `conclude`. «Descartar» (`Esc`) abandona el problema.
@@ -48,7 +48,7 @@ export interface ProblemaVistaProps {
 	envios: number;
 	/** Abandona el problema (el mismo efecto que el diálogo de abortar). */
 	descartar?: () => void;
-	/** Lo que David dejó escrito y dónde guardar lo que escribe. */
+	/** Lo que quien estudia dejó escrito y dónde guardar lo que escribe. */
 	borrador?: BorradorDeSuperficie;
 	guardarBorrador?: (cambio: Partial<BorradorDeSuperficie>) => void;
 	/** El lienzo «Dibujar»: su PNG viaja como imagen del intento. */
@@ -202,7 +202,7 @@ function ProblemaResuelto(v: ProblemaVistaProps & { resultado: ResultadoProblema
 	);
 }
 
-/** Lo que se ve al desplegar: el enunciado y los intentos de David (con cuántos dibujos llevó cada uno). */
+/** Lo que se ve al desplegar: el enunciado y los intentos de quien estudia (con cuántos dibujos llevó cada uno). */
 export function DetalleDeProblema(v: Pick<ProblemaVistaProps, "enunciado" | "Md"> & { resultado: ResultadoProblema }) {
 	const intentos = v.resultado.intentos;
 	const titulo = "text-xs font-medium uppercase tracking-wide text-muted-foreground";

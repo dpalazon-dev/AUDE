@@ -24,16 +24,16 @@ const TZ = 'Europe/Madrid';
 const at = (days: number, hour = 10) => new Date(Date.UTC(2026, 10, 1 + days, hour)).toISOString();
 const NOW = at(40);
 
-/** Sin unidades, documentos ni nacimientos: lo que ve la base antes de que David estudie nada. */
+/** Sin unidades, documentos ni nacimientos: lo que ve la base antes de que quien estudia estudie nada. */
 const store = { listUnits: () => [], listDocuments: () => [], listNacimientos: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
 const reloj = { now: () => NOW, timeZone: TZ };
 
 const entidad = (id: string, nombre: string): KbEntity => ({
-  id, type: 'entity', class: 'record', title: nombre, description: `${nombre}.`, scope: 'estudio', author: 'human:david',
+  id, type: 'entity', class: 'record', title: nombre, description: `${nombre}.`, scope: 'estudio', author: 'human:ana',
   events: [], sources: [], state: 'proposed', name: nombre, aliases: [], entity_class: 'dataset',
 });
 const hecho = (id: string, texto: string) => ({
-  id, type: 'fact', class: 'record', title: texto, description: texto, scope: 'estudio', author: 'human:david',
+  id, type: 'fact', class: 'record', title: texto, description: texto, scope: 'estudio', author: 'human:ana',
   events: [], sources: [], state: 'proposed', claim: texto,
 });
 const rec = (id: string, type: string): StoredRecord => ({ path: `kb/${id}.md`, header: { id, type, title: id, description: id }, body: '' });

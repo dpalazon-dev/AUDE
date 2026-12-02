@@ -36,7 +36,7 @@ export interface ModelJudgment {
   model: ModelRef;
 }
 
-/** David's own judgment after the contrast; later ones are corrections, never replacements. */
+/** The learner's own judgment after the contrast; later ones are corrections, never replacements. */
 export interface SelfGrade {
   fidelity: Fidelity;
   use: Use | null;

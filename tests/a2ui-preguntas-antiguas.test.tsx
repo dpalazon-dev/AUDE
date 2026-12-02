@@ -74,7 +74,7 @@ describe("las respondidas de una conversación real salen resueltas con Pregunta
 		assert.deepEqual(r.resultado.correctas, ["opcion-1"]);
 		assert.equal(r.resultado.correcta, false);
 		assert.match(r.resultado.explicacion, /predict step moves only the unmastered mass/);
-		assert.match(r.opciones[0].label, /^A, by \+0\.16 versus B/, "el orden es el que David vio, no uno recalculado");
+		assert.match(r.opciones[0].label, /^A, by \+0\.16 versus B/, "el orden es el que quien estudia vio, no uno recalculado");
 		const html = renderToStaticMarkup(<PreguntaVista {...vista(r)} />);
 		assert.match(html, /Comprobación/);
 		assert.match(html, /Incorrecta/);
@@ -142,7 +142,7 @@ describe("las respondidas de una conversación real salen resueltas con Pregunta
 describe("una antigua sin responder", () => {
 	it("se muestra pendiente y se responde por a2ui-action, con el mismo resultado que una nueva", () => {
 		const i = chat.messages.findIndex((m) => m.role === "toolResult" && (m as { toolName?: string }).toolName === "probe");
-		const sinResponder = chat.messages.slice(0, i); // la conversación tal como estaba antes de que David respondiera
+		const sinResponder = chat.messages.slice(0, i); // la conversación tal como estaba antes de que quien estudia respondiera
 		const pendiente = partesDe(sinResponder).filter((p) => p.type === "tool-probe").at(-1)!;
 		assert.equal(pendiente.state, "input-available");
 		const s = superficieDeParte(pendiente)!;

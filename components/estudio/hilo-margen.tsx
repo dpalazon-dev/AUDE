@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * El hilo de un comentario (ticket 12c): la conversación con el tutor junto a la frase de David. Se despliega dentro de la
- * tarjeta del margen; David escribe, el tutor contesta con el modelo fuerte y nada de lo que se dice entra en la página:
- * la conclusión la escribe David al volver a la nota.
+ * El hilo de un comentario (ticket 12c): la conversación con el tutor junto a la frase de quien estudia. Se despliega dentro de la
+ * tarjeta del margen; quien estudia escribe, el tutor contesta con el modelo fuerte y nada de lo que se dice entra en la página:
+ * la conclusión la escribe quien estudia al volver a la nota.
  *
  * Teclado: Intro envía, Mayús+Intro salta de línea, Ctrl o ⌘+Intro vuelve a la nota y Escape cierra el hilo sin darlo por
  * atendido. El campo recibe el foco al abrirse.
@@ -61,9 +61,9 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 		>
 			<ol aria-label="Hilo del comentario" className="mt-2 grid gap-3">
 				{c.thread.map(m => (
-					<li key={m.id} data-rol={m.role} className={cn(m.role === "david" && "rounded-md bg-muted/60 px-2.5 py-1.5")}>
+					<li key={m.id} data-rol={m.role} className={cn(m.role === "estudiante" && "rounded-md bg-muted/60 px-2.5 py-1.5")}>
 						<div className="flex items-center gap-1.5">
-							<p className="font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">{m.role === "david" ? "Tú" : firma ?? firmaDe(c)}</p>
+							<p className="font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">{m.role === "estudiante" ? "Tú" : firma ?? firmaDe(c)}</p>
 							{voz && m.role === "tutor" && <BotonEscuchar mensajeId={m.id} texto={m.text} firma={firma ?? firmaDe(c)} voz={voz} className="ml-auto" />}
 						</div>
 						<p className="mt-0.5 whitespace-pre-wrap">{m.text}</p>
@@ -73,7 +73,7 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 					</li>
 				))}
 				{espera?.pendiente && (
-					<li data-rol="david" data-pendiente="" className="rounded-md bg-muted/60 px-2.5 py-1.5 opacity-70">
+					<li data-rol="estudiante" data-pendiente="" className="rounded-md bg-muted/60 px-2.5 py-1.5 opacity-70">
 						<p className="font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">Tú</p>
 						<p className="mt-0.5 whitespace-pre-wrap">{espera.pendiente}</p>
 					</li>

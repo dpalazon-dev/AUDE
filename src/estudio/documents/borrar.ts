@@ -37,7 +37,7 @@ export function removeDocument(store: StudyStore, input: unknown, options: { lib
     store.saveNotebook({ ...nb, revision: nb.revision + 1, documentId: null, updatedAt: options.now() }, nb.revision);
   }
   store.trashDocument(documentId, doc.revision);
-  // Only a copy the app made on upload is moved; a PDF incorporated from David's own folders is never touched.
+  // Only a copy the app made on upload is moved; a PDF incorporated from the learner's own folders is never touched.
   const library = path.resolve(options.libraryDir);
   const file = path.resolve(doc.path);
   if (path.dirname(file) === library && fs.existsSync(file)) {

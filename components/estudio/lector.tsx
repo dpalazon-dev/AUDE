@@ -38,7 +38,7 @@ export interface DatosHecho { afirmacion: string; titulo: string; fecha: string;
 export interface AccionesLector {
 	cerrar(): void;
 	ir(pagina: number): void;
-	/** Abre una conversación con el tutor sobre el pasaje, con lo que David quiere de él y, si preguntó desde una nota, la referencia a ella. */
+	/** Abre una conversación con el tutor sobre el pasaje, con lo que quien estudia quiere de él y, si preguntó desde una nota, la referencia a ella. */
 	preguntar(pagina: number, cita: string, intencion: IntencionLector, nota?: { notebookId: string; blockId: string }): void;
 	verificar(pagina: number, cita: string): Promise<ComprobacionCita>;
 	/** Guarda la cita verificada como hecho de la base de conocimiento; cuenta como captura. */
@@ -290,7 +290,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 	);
 }
 
-/** La nota de un pasaje resaltado: su símbolo, lo que David escribió y, si la resolvió, cómo. */
+/** La nota de un pasaje resaltado: su símbolo, lo que quien estudia escribió y, si la resolvió, cómo. */
 function NotaDelPasaje({ nota }: { nota: PasajeAnotado }) {
 	return (
 		<div data-nota-pasaje data-estado={nota.estado ?? undefined} className="mt-3 grid gap-1.5 text-sm">

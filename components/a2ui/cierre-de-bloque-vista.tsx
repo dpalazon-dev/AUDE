@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * La vista de `CierreDeBloque` (ADR 0008, ticket 23): la constancia de que David cerró un bloque de trabajo, en una sola
+ * La vista de `CierreDeBloque` (ADR 0008, ticket 23): la constancia de que quien estudia cerró un bloque de trabajo, en una sola
  * línea con la unidad, su línea de cambio (Δ) y sus dudas (?). Sin Δ ni dudas, la unidad y el día. La unidad es un enlace
  * donde hay a dónde navegar. Solo tiene estado resuelto: no hay nada que decidir. Vista pura.
  */

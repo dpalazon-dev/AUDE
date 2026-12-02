@@ -92,7 +92,7 @@ test('an attempt within 24 hours of an exposure is practice: it earns no interva
   assert.ok(Date.parse(at(2)) - Date.parse(exposures[0]!) < DAY);
 });
 
-test('a model judgment two points away from David\'s flags verification and brings the review forward', () => {
+test('a model judgment two points away from the learner\'s flags verification and brings the review forward', () => {
   const r = regulate(reconstruct(), [graded(0, { judged: 1 })], [], at(0), TZ);
   assert.equal(r.needsVerification, true);
   assert.equal(r.dueDate, '2026-11-02');

@@ -73,7 +73,7 @@ export function BibliotecaEstudio({ documentos, subiendo, detalle, unidades, ocu
 	const selector = useRef<HTMLInputElement>(null);
 	const elegir = useRef<HTMLButtonElement>(null);
 	// Desde «Añadir material» del inicio: la zona a la vista y el botón listo. Abrir el selector de archivos sin un
-	// gesto de David no lo permite el navegador. Con una subida en curso o una operación pendiente el botón falta o
+	// gesto de quien estudia no lo permite el navegador. Con una subida en curso o una operación pendiente el botón falta o
 	// está desactivado: se espera a que esté listo, una sola vez.
 	const anclaPendiente = useRef(true);
 	useEffect(() => {

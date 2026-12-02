@@ -1,11 +1,11 @@
 /**
  * El editor conectado de Cuadernos montado sobre linkedom, con un servidor de mentira detrás de `fetch`: lo que pasa cuando
- * el guardado, el margen y David escriben a la vez (las carreras de revisión del 12b), y el teclado de la página (pegado,
+ * el guardado, el margen y quien estudia escriben a la vez (las carreras de revisión del 12b), y el teclado de la página (pegado,
  * salida de las tarjetas, menú `/`).
  *
  * Cada párrafo y cada campo es un editor de TipTap (ProseMirror) y linkedom no tiene teclado ni selección reales
  * (`helpers/prosemirror-dom.ts` pone lo mínimo para que monte). Aquí se escribe cambiando el contenido del editor (que es lo que
- * llega a `onUpdate` cuando David teclea), se mueve el cursor con su selección y las teclas se mandan al manejador de teclas del
+ * llega a `onUpdate` cuando quien estudia teclea), se mueve el cursor con su selección y las teclas se mandan al manejador de teclas del
  * editor, que es por donde entran en el navegador. Lo que de verdad depende del navegador (input rules al teclear, pintado, caret,
  * última línea con `endOfTextblock`) se comprobó a mano en el navegador.
  */
@@ -132,7 +132,7 @@ async function montar(s: Servidor, insertar?: "nota" | "pregunta", nota?: string
 		const ed = editorDe(el);
 		ed.view.dispatch(ed.state.tr.setSelection(TextSelection.near(ed.state.doc.resolve(posDeOffset(ed.state.doc, md, serializarMd)))));
 	};
-	/** David escribe (o pega) `valor` en un campo y deja el cursor al final. En un editor, el Markdown es el contenido. */
+	/** Quien estudia escribe (o pega) `valor` en un campo y deja el cursor al final. En un editor, el Markdown es el contenido. */
 	const escribir = async (el: HTMLElement, valor: string, pos = valor.length) => {
 		if (esEditor(el)) {
 			const ed = editorDe(el);
@@ -320,7 +320,7 @@ describe("carreras de revisión del editor (12b)", () => {
 	}
 	const respuesta = (srv: Servidor) => { srv.nb = { ...srv.nb, revision: srv.nb.revision + 1, comments: [COMENTARIO] } as Cuaderno; return srv.nb; };
 
-	it("la respuesta del tutor que llega con la página ya editada trae el comentario sin tocar lo que David escribió", async () => {
+	it("la respuesta del tutor que llega con la página ya editada trae el comentario sin tocar lo que quien estudia escribió", async () => {
 		const g = puerta();
 		const s = servidor(CON_NOTA, { "comentar-cuaderno": async (_i, srv) => { await g.espera; return respuesta(srv); } });
 		const p = await montar(s);
@@ -329,7 +329,7 @@ describe("carreras de revisión del editor (12b)", () => {
 		await p.escribir(p.parrafos()[0]!, "uno dos");
 		g.soltar();
 		await p.esperar(50);
-		assert.equal(p.vistos()[0], "uno dos", "la respuesta no deshace lo que David acaba de escribir");
+		assert.equal(p.vistos()[0], "uno dos", "la respuesta no deshace lo que quien estudia acaba de escribir");
 		assert.ok(p.doc.querySelector('[data-margen-id="c1"]'), "el comentario llega al margen");
 		assert.equal(p.doc.querySelector('[data-estado="pensando"]'), null);
 		await p.esperar(900);
@@ -734,7 +734,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 		assert.ok(p.doc.querySelector('[data-propuesta="hecho"]'), "las otras siguen ofrecidas");
 	});
 
-	it("lo que David escribió mientras se aceptaba no se pierde y se guarda con el bloque ya dentro", async () => {
+	it("lo que quien estudia escribió mientras se aceptaba no se pierde y se guarda con el bloque ya dentro", async () => {
 		const g = puerta();
 		const s = servidor(CON_PROPUESTAS, { "aceptar-propuesta": async (i, srv) => { await g.espera; return aceptaPregunta(i, srv); } });
 		const p = await conOfertas(s);
@@ -827,7 +827,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 });
 
 describe("propuestas en un comentario atendido (12d)", () => {
-	it("volver a la nota no esconde lo que el tutor ofreció y David aún no decidió", async () => {
+	it("volver a la nota no esconde lo que el tutor ofreció y quien estudia aún no decidió", async () => {
 		const atendido = { ...CON_PROPUESTAS, comments: [{ ...COMENTARIO, state: "atendido", propuestas: PROPUESTAS }] } as Cuaderno;
 		const p = await conOfertas(servidor(atendido));
 		const tarjeta = p.doc.querySelector('[data-margen-id="c1"]')!;
@@ -1019,8 +1019,8 @@ describe("escuchar al tutor (12j)", () => {
 		const nb = { ...CON_NOTA, revision: 2, comments: [COMENTARIO] } as Cuaderno;
 		almacenLocal.set("estudio.cuaderno.escuchar.nb1", "1");
 		const s = servidor(nb, {
-			"responder-comentario": (i, srv) => { srv.nb = { ...srv.nb, revision: srv.nb.revision + 1, comments: [{ ...COMENTARIO, thread: [...COMENTARIO.thread, { id: "m2", role: "david", text: i.text, at: T }] }] } as Cuaderno; return srv.nb; },
-			"contestar-comentario": (_i, srv) => { srv.nb = { ...srv.nb, revision: srv.nb.revision + 1, comments: [{ ...COMENTARIO, thread: [...COMENTARIO.thread, { id: "m2", role: "david", text: "porque sí", at: T }, { id: "m3", role: "tutor", text: "Entonces, ¿qué cambia?", at: T }] }] } as Cuaderno; return srv.nb; },
+			"responder-comentario": (i, srv) => { srv.nb = { ...srv.nb, revision: srv.nb.revision + 1, comments: [{ ...COMENTARIO, thread: [...COMENTARIO.thread, { id: "m2", role: "estudiante", text: i.text, at: T }] }] } as Cuaderno; return srv.nb; },
+			"contestar-comentario": (_i, srv) => { srv.nb = { ...srv.nb, revision: srv.nb.revision + 1, comments: [{ ...COMENTARIO, thread: [...COMENTARIO.thread, { id: "m2", role: "estudiante", text: "porque sí", at: T }, { id: "m3", role: "tutor", text: "Entonces, ¿qué cambia?", at: T }] }] } as Cuaderno; return srv.nb; },
 		});
 		const p = await montar(s);
 		await act(async () => { p.doc.querySelector('[data-margen-id="c1"] [data-abrir-hilo]')!.dispatchEvent(p.evento("click")); });
@@ -1190,7 +1190,7 @@ describe("estado de las notas ? y ⚠ (marcas propias 03)", () => {
 		assert.equal(p.estadoGuardado(), "guardado");
 	});
 
-	it("carrera: otro camino resuelve la nota a mitad de un guardado con bloques viejos y el reintento parte del servidor, con solo los textos de David encima", async () => {
+	it("carrera: otro camino resuelve la nota a mitad de un guardado con bloques viejos y el reintento parte del servidor, con solo los textos de quien estudia encima", async () => {
 		let n = 0;
 		const s = servidor(CON_DUDAS, { "guardar-cuaderno": (i, srv) => {
 			// El servidor resuelve la nota (subiendo la revisión) justo antes de que llegue el guardado de la copia vieja.
@@ -1203,7 +1203,7 @@ describe("estado de las notas ? y ⚠ (marcas propias 03)", () => {
 		assert.deepEqual(guardados(s).map(l => l.input.expectedRevision), [1, 2], "el primero chocó y el repetido lleva la revisión que subió la resolución");
 		assert.equal(aNota(s, "n1").estado, "resuelta", "el guardado con bloques viejos no borró el estado");
 		assert.equal(aNota(s, "n1").resolucion, "Ya resuelta");
-		assert.equal(aNota(s, "n1").text, "¿por qué? y más", "y el texto de David quedó encima");
+		assert.equal(aNota(s, "n1").text, "¿por qué? y más", "y el texto de quien estudia quedó encima");
 		assert.equal(p.doc.querySelector("[data-resolucion]")!.textContent, "Ya resuelta", "la página enseña lo que dice el servidor");
 		assert.equal(p.estadoGuardado(), "guardado");
 	});

@@ -5,7 +5,7 @@ import { useServerEvent, useServerResync } from "@/components/server-events";
 
 /**
  * Estado en vivo y metadatos de las conversaciones para la barra lateral
- * (harness conversacional, diseño 1A aprobado por David el 23-nov-2026).
+ * (harness conversacional, diseño 1A aprobado por el proyecto el 23-nov-2026).
  * Estudio da la lista agrupada por espacio y unidad; el núcleo sabe lo que
  * pasa ahora (turno en marcha, pregunta esperando) y guarda fijar, archivar y
  * de qué conversación salió una rama. La barra cruza las dos por id.

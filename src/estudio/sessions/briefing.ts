@@ -1,7 +1,7 @@
 import type { ConversationSummary } from './types.ts';
 
 export interface BriefingInput {
-  /** The space David is studying in; null when he works across all of them. */
+  /** The space the learner is studying in; null when he works across all of them. */
   area: { name: string; description: string } | null;
   /** Live plans of the space, the most recently updated first; `items` are already worded ("tema: X (done)"). */
   plans: { goal: string; proposed: boolean; items: string[] }[];

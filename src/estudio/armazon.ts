@@ -75,7 +75,7 @@ export interface LecturaUnidad {
   areaId: string | null;
   /** El plan con un tema enlazado a la unidad, o null si no está en ninguno. */
   plan: { id: string; objetivo: string } | null;
-  /** La capacidad y el criterio que sugirió el tutor, pendientes de que David los acepte o descarte. */
+  /** La capacidad y el criterio que sugirió el tutor, pendientes de que quien estudia los acepte o descarte. */
   sugerencia: { capacidad: string; criterio: string } | null;
   capacidad: string;
   criterio: string;
@@ -142,7 +142,7 @@ export interface ElementoLeido {
   hecho: boolean;
   /** Solo en un hito con fecha. */
   fecha: string | null;
-  /** La unidad de un tema que David decidió trabajar. */
+  /** La unidad de un tema que quien estudia decidió trabajar. */
   unidad: { id: string; titulo: string; estado: UnitStatus; ciclo: CicloUnidad } | null;
 }
 /** Un cambio del plan que propuso el tutor; `caducado`: por qué ya no se puede aplicar. */

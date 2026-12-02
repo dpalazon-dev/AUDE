@@ -163,13 +163,13 @@ test('un comentario en texto suelto (sin JSON) se aprovecha y ancla al párrafo 
 });
 
 test('si el fragmento que cita el modelo no está en el párrafo, se ancla al párrafo entero', async t => {
-  const f = fixture(t, { respuesta: JSON.stringify({ fragment: 'algo que David no escribió', comment: '¿Y los ciclos de peso cero?' }) });
+  const f = fixture(t, { respuesta: JSON.stringify({ fragment: 'algo que quien estudia no escribió', comment: '¿Y los ciclos de peso cero?' }) });
   const nb = f.crear();
   const c = (await f.margen.leer({ id: nb.id, blockId: 'b2' })).cuaderno.comments![0]!;
   assert.equal(c.anchor.text, P1);
 });
 
-test('con un párrafo que lleva símbolo, el ancla se mide sobre el texto que David ve', async t => {
+test('con un párrafo que lleva símbolo, el ancla se mide sobre el texto que quien estudia ve', async t => {
   const f = fixture(t, { respuesta: JSON.stringify({ fragment: 'vértices cerrados', comment: '¿Cerrados por qué criterio?' }) });
   const nb = f.crear();
   const c = (await f.margen.leer({ id: nb.id, blockId: 'b1' })).cuaderno.comments![0]!;
@@ -201,7 +201,7 @@ test('sin modelo barato no se comenta solo y no se cae al fuerte', async t => {
   await assert.rejects(f.margen.modo({ id: nb.id, modo: 'proactivo' }), /modelo económico/);
 });
 
-test('uno por párrafo: no vuelve a comentar un párrafo que ya comentó, ni aunque David descartara el comentario', async t => {
+test('uno por párrafo: no vuelve a comentar un párrafo que ya comentó, ni aunque quien estudia descartara el comentario', async t => {
   const f = fixture(t);
   const nb = f.crear();
   const primero = await f.margen.leer({ id: nb.id, blockId: 'b2' });
@@ -361,13 +361,13 @@ test('tres fallos seguidos: el cuaderno pasa a «Cuando se lo pido» con el avis
   assert.equal((await f.margen.leer({ id: b.id, blockId: 'b1' })).cuaderno.modo, undefined, 'tras volver, un fallo no es el tercero');
 });
 
-test('la respuesta llega a la página tal y como esté entonces: David siguió escribiendo y su texto se conserva', async t => {
+test('la respuesta llega a la página tal y como esté entonces: quien estudia siguió escribiendo y su texto se conserva', async t => {
   const f = fixture(t);
   const nb = f.crear();
   const soltar = f.retener();
   const lectura = f.margen.leer({ id: nb.id, blockId: 'b2' });
   await new Promise(r => setImmediate(r));
-  // Mientras el modelo piensa, David escribe otro párrafo y se guarda.
+  // Mientras el modelo piensa, quien estudia escribe otro párrafo y se guarda.
   f.cuadernos.save({ id: nb.id, expectedRevision: nb.revision, title: 'Dijkstra', kind: 'libre', unitId: null, documentId: null,
     blocks: [...BLOCKS, { id: 'b4', kind: 'nota', symbol: null, text: 'Un párrafo escrito mientras el tutor leía.', locator: '', quote: '' }] });
   soltar();
@@ -449,7 +449,7 @@ test('un cuaderno con modo y aviso se lee y se guarda igual; valores raros se re
   assert.equal(guardado.modo, 'a-peticion');
 });
 
-test('si David editó el párrafo mientras el tutor leía, el ancla se mide sobre el texto de ahora', async t => {
+test('si quien estudia editó el párrafo mientras el tutor leía, el ancla se mide sobre el texto de ahora', async t => {
   const f = fixture(t, { respuesta: JSON.stringify({ fragment: 'ciclos negativos', comment: '¿Y si el ciclo es de peso cero?' }) });
   const nb = f.crear();
   const soltar = f.retener();

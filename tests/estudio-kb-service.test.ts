@@ -28,7 +28,7 @@ const FACT = { documentId: 'd1', page: 1, quote: 'water treatment plants is hard
 
 test('discard waits for a confirmation already committing the same draft', async t => {
   const f = await setup(t);
-  const draft = await f.kb.captureFact(FACT, 'david');
+  const draft = await f.kb.captureFact(FACT, 'estudiante');
   const commits = f.log().length;
   const commit = f.repo.commit.bind(f.repo);
   let start!: () => void, resume!: () => void;
@@ -55,7 +55,7 @@ test('discard waits for a confirmation already committing the same draft', async
 
 test('confirmation queued behind discard leaves the fact out of Git', async t => {
   const f = await setup(t);
-  const draft = await f.kb.captureFact(FACT, 'david');
+  const draft = await f.kb.captureFact(FACT, 'estudiante');
   const commits = f.log().length;
   const discarding = f.kb.discard({ draftId: draft.id });
   const confirming = f.kb.confirm({ draftIds: [draft.id] });
@@ -91,13 +91,13 @@ test('capturing a fact verifies the quote and leaves one draft with the fact, th
 
 test('a quote that does not verify blocks the fact', async t => {
   const f = await setup(t);
-  await assert.rejects(f.kb.captureFact({ ...FACT, page: 2 }, 'david'), /no se verifica/);
+  await assert.rejects(f.kb.captureFact({ ...FACT, page: 2 }, 'estudiante'), /no se verifica/);
   assert.deepEqual(f.kb.drafts(), []);
 });
 
 test('an entity named again by an alias, case or accents is reused, not duplicated', async t => {
   const f = await setup(t);
-  const first = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Detección de anomalías', clase_entidad: 'tarea', alias: ['Anomaly detection'] }] }, 'david');
+  const first = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Detección de anomalías', clase_entidad: 'tarea', alias: ['Anomaly detection'] }] }, 'estudiante');
   const entityId = first.records.find(x => x.record.type === 'entity')!.record.id;
   const second = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'ANOMALY DETECTION', clase_entidad: 'tarea' }, { nombre: 'deteccion de anomalias', clase_entidad: 'tarea' }] }, 'tutor');
   assert.equal(second.records.length, 1);
@@ -106,9 +106,9 @@ test('an entity named again by an alias, case or accents is reused, not duplicat
 
 test('confirming writes every record of the drafts in one commit; discarding writes nothing', async t => {
   const f = await setup(t);
-  const a = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'SWaT', clase_entidad: 'dataset' }] }, 'david');
-  const b = await f.kb.addSynthesis({ titulo: 'Nota de lectura', texto: 'El problema es difícil por el desequilibrio.', dependencias: [a.records[0]!.record.id] }, 'david');
-  const c = await f.kb.addQuestion({ titulo: '¿Comparable?', texto: 'Otro paper da otra cifra.', subtipo: 'discrepancia', condicionCierre: 'Comparar protocolos.', afectaA: [a.records[0]!.record.id] }, 'david');
+  const a = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'SWaT', clase_entidad: 'dataset' }] }, 'estudiante');
+  const b = await f.kb.addSynthesis({ titulo: 'Nota de lectura', texto: 'El problema es difícil por el desequilibrio.', dependencias: [a.records[0]!.record.id] }, 'estudiante');
+  const c = await f.kb.addQuestion({ titulo: '¿Comparable?', texto: 'Otro paper da otra cifra.', subtipo: 'discrepancia', condicionCierre: 'Comparar protocolos.', afectaA: [a.records[0]!.record.id] }, 'estudiante');
   await f.kb.discard({ draftId: c.id });
   const sha = await f.kb.confirm({ draftIds: [a.id, b.id] });
   assert.match(sha, /^[0-9a-f]{40}$/);
@@ -121,24 +121,24 @@ test('confirming writes every record of the drafts in one commit; discarding wri
 
 test('una síntesis sin dependencias es válida', async t => {
   const f = await setup(t);
-  const draft = await f.kb.addSynthesis({ titulo: 'T', texto: 'X', dependencias: [] }, 'david');
+  const draft = await f.kb.addSynthesis({ titulo: 'T', texto: 'X', dependencias: [] }, 'estudiante');
   assert.equal(draft.records.length, 1);
   await f.kb.confirm({ draftIds: [draft.id] });
   assert.ok(f.repo.get(draft.records[0]!.record.id), 'la síntesis debe quedar escrita');
 });
 
-test('questions are owned by David\'s role and references must exist', async t => {
+test('questions are owned by the learner\'s role and references must exist', async t => {
   const f = await setup(t);
-  const q = await f.kb.addQuestion({ titulo: '¿Qué umbral?', texto: 'No dice el umbral.', subtipo: 'incognita', condicionCierre: 'Encontrarlo.' }, 'david');
+  const q = await f.kb.addQuestion({ titulo: '¿Qué umbral?', texto: 'No dice el umbral.', subtipo: 'incognita', condicionCierre: 'Encontrarlo.' }, 'estudiante');
   assert.equal((q.records[0]!.record as { owner: string }).owner, f.repo.owner().rol);
-  await assert.rejects(f.kb.addSynthesis({ titulo: 'x', texto: 'y', dependencias: ['FACT-nope'] }, 'david'), /no existe/);
-  await assert.rejects(f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Nuevo', clase_entidad: 'otra' }] }, 'david'), /clase_entidad/);
+  await assert.rejects(f.kb.addSynthesis({ titulo: 'x', texto: 'y', dependencias: ['FACT-nope'] }, 'estudiante'), /no existe/);
+  await assert.rejects(f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Nuevo', clase_entidad: 'otra' }] }, 'estudiante'), /clase_entidad/);
 });
 
 test('a year or a month becomes that period\'s first day with the matching precision, as KBOL requires', async t => {
   const f = await setup(t);
-  const year = await f.kb.captureFact({ ...FACT, fecha: '2025' }, 'david');
-  const month = await f.kb.captureFact({ ...FACT, fecha: '2025-03' }, 'david');
+  const year = await f.kb.captureFact({ ...FACT, fecha: '2025' }, 'estudiante');
+  const month = await f.kb.captureFact({ ...FACT, fecha: '2025-03' }, 'estudiante');
   const h = (d: typeof year) => d.records[0]!.record as { date: string; precision: string };
   assert.deepEqual([h(year).date, h(year).precision], ['2025-01-01', 'year']);
   assert.deepEqual([h(month).date, h(month).precision], ['2025-03-01', 'month']);
@@ -146,13 +146,13 @@ test('a year or a month becomes that period\'s first day with the matching preci
 
 test('the citation hash is the original PDF\'s, which is what kbol citations compares with the source', async t => {
   const f = await setup(t);
-  const draft = await f.kb.captureFact(FACT, 'david');
+  const draft = await f.kb.captureFact(FACT, 'estudiante');
   assert.equal((draft.records[0]!.record as { sources: { hash: string }[] }).sources[0]!.hash, ORIGINAL_SHA);
 });
 
 test('two confirmations of the same draft commit once and leave the records in place', async t => {
   const f = await setup(t);
-  const a = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'SWaT', clase_entidad: 'dataset' }] }, 'david');
+  const a = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'SWaT', clase_entidad: 'dataset' }] }, 'estudiante');
   const [first, second] = await Promise.allSettled([f.kb.confirm({ draftIds: [a.id] }), f.kb.confirm({ draftIds: [a.id] })]);
   assert.equal(first.status, 'fulfilled');
   assert.equal(second.status, 'rejected');
@@ -162,7 +162,7 @@ test('two confirmations of the same draft commit once and leave the records in p
 
 test('a draft that reuses records of another pending draft cannot be confirmed alone, nor the other discarded', async t => {
   const f = await setup(t);
-  const a = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'SWaT', clase_entidad: 'dataset' }] }, 'david');
+  const a = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'SWaT', clase_entidad: 'dataset' }] }, 'estudiante');
   const b = await f.kb.captureFact({ ...FACT, afirmacion: 'Otra afirmación.', entidades: [{ nombre: 'swat' }] }, 'tutor');
   assert.equal(b.records.length, 1, 'sources and entity come from the first draft');
   await assert.rejects(f.kb.confirm({ draftIds: [b.id] }), /confírmalos juntos/);
@@ -173,15 +173,15 @@ test('a draft that reuses records of another pending draft cannot be confirmed a
 
 test('a question rests only on sources and facts, and a known name with another class is refused', async t => {
   const f = await setup(t);
-  const a = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Transformer', clase_entidad: 'concepto' }] }, 'david');
+  const a = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Transformer', clase_entidad: 'concepto' }] }, 'estudiante');
   const entityId = a.records.find(x => x.record.type === 'entity')!.record.id;
-  await assert.rejects(f.kb.addQuestion({ titulo: 'x', texto: 'y', subtipo: 'incognita', condicionCierre: 'z', basadaEn: [entityId] }, 'david'), /solo admite fuente o hecho/);
-  await assert.rejects(f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'transformer', clase_entidad: 'familia_modelo' }] }, 'david'), /ya existe como concepto/);
+  await assert.rejects(f.kb.addQuestion({ titulo: 'x', texto: 'y', subtipo: 'incognita', condicionCierre: 'z', basadaEn: [entityId] }, 'estudiante'), /solo admite fuente o hecho/);
+  await assert.rejects(f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'transformer', clase_entidad: 'familia_modelo' }] }, 'estudiante'), /ya existe como concepto/);
 });
 
 test('confirmation checks the quote again: a paper incorporated with another structure blocks it', async t => {
   const f = await setup(t);
-  const a = await f.kb.captureFact(FACT, 'david');
+  const a = await f.kb.captureFact(FACT, 'estudiante');
   const doc = f.store.getDocument('d1')!;
   f.store.saveDocument({ ...doc, revision: doc.revision + 1, estructuraSha256: 'f'.repeat(64) }, doc.revision);
   await assert.rejects(f.kb.confirm({ draftIds: [a.id] }), /ya no se puede comprobar/);

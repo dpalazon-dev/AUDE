@@ -120,7 +120,7 @@ describe("ProgresoEstudio", () => {
 		assert.match(pintar({ inicio: { ...INICIO, paso: null, pasos: [], repasos: [] } }), /Nada pendiente hoy/);
 	});
 
-	it("planes: la marca de David por plan y el ciclo de las unidades, con su definición", () => {
+	it("planes: la marca de quien estudia por plan y el ciclo de las unidades, con su definición", () => {
 		const html = pintar({ planes: PLANES });
 		assert.match(html, /data-testid="planes-progreso"[\s\S]*href="\/plan\/p1"[\s\S]*Dominar grafos[\s\S]*2 de 4 hechos[\s\S]*1 de 2 temas con unidad/);
 		assert.match(html, /El ciclo de una unidad no marca su tema/);

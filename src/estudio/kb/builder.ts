@@ -67,7 +67,7 @@ export interface FactInput {
   fecha: string;
   precision: 'dia' | 'mes' | 'anio';
   entidades: string[];
-  origen: 'david' | 'tutor';
+  origen: 'estudiante' | 'tutor';
 }
 
 const PRECISION = { dia: 'day', mes: 'month', anio: 'year' } as const;

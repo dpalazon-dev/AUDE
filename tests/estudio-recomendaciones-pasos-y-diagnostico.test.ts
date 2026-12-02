@@ -82,7 +82,7 @@ async function conTarea(f: F) {
 let contador = 0;
 type Fallo = 'acceso' | 'precision' | 'estructural' | 'discriminacion' | 'aplicacion' | 'transferencia';
 
-/** Intentos calificados con su juicio del tutor (y una respuesta de David que el modelo no debe recibir), el más antiguo primero. */
+/** Intentos calificados con su juicio del tutor (y una respuesta de quien estudia que el modelo no debe recibir), el más antiguo primero. */
 async function sembrar(f: F, unidadId: string, fallos: Fallo[]): Promise<void> {
   const taskId = `tarea-${unidadId}`;
   if (!f.store.getTask(taskId)) {
@@ -93,7 +93,7 @@ async function sembrar(f: F, unidadId: string, fallos: Fallo[]): Promise<void> {
     const congelado = new Date(abierto.getTime() + 10 * 60_000).toISOString();
     f.store.saveAttempt({
       id: `intento-${++contador}`, revision: 1, unitId: unidadId, taskId, taskKind: 'libre', openedAt: abierto.toISOString(), confidence: 50, cueLevel: 0, cueLevelAtFreeze: 0,
-      answer: 'RESPUESTA-PRIVADA-DE-DAVID', answerHash: answerHash('RESPUESTA-PRIVADA-DE-DAVID'), frozenAt: congelado, status: 'graded', contextLabel: 'libre',
+      answer: 'RESPUESTA-PRIVADA-DEL-ESTUDIANTE', answerHash: answerHash('RESPUESTA-PRIVADA-DEL-ESTUDIANTE'), frozenAt: congelado, status: 'graded', contextLabel: 'libre',
       judgments: [{ fidelity: 1, failureType: fallo, rationale: 'Mezcla vector y escalar', judgedAt: congelado, model: { provider: 'p', id: 'm' } }],
       grades: [{ fidelity: 3, use: null, failureType: fallo, gradedAt: congelado, correction: false }],
     } as never, null);
@@ -247,7 +247,7 @@ test('el diagnóstico sustituye a la frase de plantilla; la evidencia sigue sien
   assert.match(user, /Entender los vectores/);
   assert.match(user, /Sé qué son/);
   assert.match(user, /Tutor's judgment: major errors, imprecise \(Mezcla vector y escalar\)/);
-  assert.doesNotMatch(user, /RESPUESTA-PRIVADA-DE-DAVID/, 'la respuesta de David no se envía');
+  assert.doesNotMatch(user, /RESPUESTA-PRIVADA-DEL-ESTUDIANTE/, 'la respuesta de quien estudia no se envía');
   assert.doesNotMatch(system, /"capability"/, 'sin problema de definición, la llamada no pide capacidad ni criterio');
   assert.deepEqual(f.libro().map(l => [l.tipo, l.objeto, l.resultado]), [['cambiar-enfoque', u.id, 'propuesta']]);
   // «Hablarlo» lo lleva en su contexto.

@@ -54,7 +54,7 @@ describe("limpiarParaVoz", () => {
 
 describe("elegirVoz", () => {
 	it("prefiere es-ES, luego cualquier español, y ninguna si no hay", () => {
-		const mx = voz("Sabina", "es-MX"), es = voz("Helena", "es-ES"), en = voz("David", "en-US");
+		const mx = voz("Sabina", "es-MX"), es = voz("Helena", "es-ES"), en = voz("Mark", "en-US");
 		assert.equal(elegirVoz([en, mx, es]), es);
 		assert.equal(elegirVoz([en, mx]), mx);
 		assert.equal(elegirVoz([en]), null);
@@ -110,7 +110,7 @@ describe("hablar y parar", () => {
 
 	it("dice el texto con la voz española elegida", async () => {
 		const es = voz("Helena", "es-ES");
-		const { dicho } = instalar([voz("David", "en-US"), es]);
+		const { dicho } = instalar([voz("Mark", "en-US"), es]);
 		hablar("Hola, ¿qué tal?", () => {});
 		await espera(5);
 		assert.equal(dicho.length, 1);
@@ -121,7 +121,7 @@ describe("hablar y parar", () => {
 	});
 
 	it("sin voz española usa la predeterminada y el estado lo dice", async () => {
-		const en = voz("David", "en-US");
+		const en = voz("Mark", "en-US");
 		const { dicho } = instalar([en]);
 		assert.equal(await estadoVoz(), "sin-espanol");
 		hablar("Hola", () => {});

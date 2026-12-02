@@ -10,11 +10,11 @@ import { AppearanceProvider } from "@/components/settings/appearance";
 import UpdateBanner from "@/components/update-banner";
 import { readThemeBoot } from "@/src/server";
 
-// HarnessAcademico (guía de diseño, decisión de David del 23-nov-2026):
+// HarnessAcademico (guía de diseño, decisión de quien estudia del 23-nov-2026):
 // interfaz y prosa = Atkinson Hyperlegible Next; JetBrains Mono solo para
 // código; Source Sans 3 queda como fuente elegible. Titles = CMU Serif (the
 // bundled lh-cmu @font-face in globals.css — no CDN).
-// HarnessAcademico (24-nov-2026): Inter pasa a ser la letra de la app (aspecto «limpio» elegido por David);
+// HarnessAcademico (24-nov-2026): Inter pasa a ser la letra de la app (aspecto «limpio» elegido por el proyecto);
 // Atkinson y Source Sans 3 quedan como fuentes elegibles en Ajustes.
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 // Optional face: no preload (Inter is the default), and Next has no fallback

@@ -4,8 +4,8 @@ export type ChatRecord = NonNullable<ReturnType<Aprendizaje['getSession']>>;
 type Message = ChatRecord['messages'][number];
 
 /** El volcado que pidió el sondeador (spec, historia 27): en una conversación abierta desde una unidad, la primera
- * respuesta libre de David a ask_user_question antes de concluir el sondeo. El contexto de esa conversación pide el
- * volcado como primera pregunta cuando la unidad no lo tiene; si David la salta o elige una opción, no hay volcado. */
+ * respuesta libre de quien estudia a ask_user_question antes de concluir el sondeo. El contexto de esa conversación pide el
+ * volcado como primera pregunta cuando la unidad no lo tiene; si quien estudia la salta o elige una opción, no hay volcado. */
 export function extractProbeDump(record: ChatRecord): { unitId: string; texto: string } | null {
   const first = record.messages[0] as { role?: string; customType?: string; details?: { tipo?: unknown; unidadId?: unknown } } | undefined;
   if (first?.role !== 'custom' || first.customType !== 'study-context' || first.details?.tipo !== 'unidad' || typeof first.details.unidadId !== 'string') return null;
