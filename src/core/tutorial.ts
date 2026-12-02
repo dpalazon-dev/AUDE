@@ -10,8 +10,17 @@
  * usuario que ya lo ha hecho todo no repite nada.
  */
 
-export const TUTORIAL_PASOS = ["bienvenida", "modelos", "pdf", "espacio", "plan", "cuaderno", "practica", "cierre"] as const;
+export const TUTORIAL_PASOS = [
+	"bienvenida", "modelos", "pdf", "espacio", "plan",
+	// «Conoce la app»: un paso informativo por sección, en el orden de la barra lateral.
+	"recorrido-espacios", "recorrido-buscar", "recorrido-por-decidir", "recorrido-inicio", "recorrido-planes", "recorrido-biblioteca",
+	"recorrido-cuadernos", "recorrido-conversaciones", "recorrido-conocimiento", "recorrido-progreso", "recorrido-recomendaciones", "recorrido-ajustes",
+	"cuaderno", "practica", "cierre",
+] as const;
 export type TutorialPasoId = (typeof TUTORIAL_PASOS)[number];
+
+/** Los pasos del bloque «Conoce la app»: informativos, avanzan con «Siguiente» y no miden nada. */
+export const esPasoDeRecorrido = (p: TutorialPasoId): boolean => p.startsWith("recorrido-");
 
 export const TUTORIAL_ESTADOS = ["pendiente", "en-curso", "terminado", "descartado"] as const;
 export type TutorialEstado = (typeof TUTORIAL_ESTADOS)[number];
@@ -24,6 +33,8 @@ export interface TutorialAjuste {
 	estado: TutorialEstado;
 	paso?: TutorialPasoId;
 	repeticion?: true;
+	/** Solo el bloque «Conoce la app» (lanzado con «Recorrer la app»): al terminar el bloque, termina el tutorial. */
+	recorrido?: true;
 }
 
 export const esPasoDelTutorial = (v: unknown): v is TutorialPasoId =>
@@ -39,6 +50,7 @@ export function sanitizeTutorial(raw: unknown): TutorialAjuste | undefined {
 	const out: TutorialAjuste = { estado: r.estado };
 	if (r.estado === "en-curso" && esPasoDelTutorial(r.paso)) out.paso = r.paso;
 	if (r.estado === "en-curso" && r.repeticion === true) out.repeticion = true;
+	if (r.estado === "en-curso" && r.recorrido === true) out.recorrido = true;
 	return out;
 }
 
@@ -80,6 +92,18 @@ export function cumplido(paso: TutorialPasoId, ahora: Instantanea, base: Instant
 /** El paso que sigue a `paso`, o null tras el último. */
 export function pasoSiguiente(paso: TutorialPasoId): TutorialPasoId | null {
 	return TUTORIAL_PASOS[TUTORIAL_PASOS.indexOf(paso) + 1] ?? null;
+}
+
+/** El paso anterior, solo dentro del bloque «Conoce la app»: en el primero (y fuera del bloque) no hay vuelta atrás. */
+export function pasoAnterior(paso: TutorialPasoId): TutorialPasoId | null {
+	if (!esPasoDeRecorrido(paso)) return null;
+	const previo = TUTORIAL_PASOS[TUTORIAL_PASOS.indexOf(paso) - 1];
+	return previo && esPasoDeRecorrido(previo) ? previo : null;
+}
+
+/** El primer paso que sigue al bloque «Conoce la app» (el que toca al saltarlo entero). */
+export function pasoTrasRecorrido(): TutorialPasoId | null {
+	return TUTORIAL_PASOS.find(p => !esPasoDeRecorrido(p) && TUTORIAL_PASOS.indexOf(p) > TUTORIAL_PASOS.findIndex(esPasoDeRecorrido)) ?? null;
 }
 
 /** El primer paso desde `desde` (incluido) que no está cumplido de antemano. */
