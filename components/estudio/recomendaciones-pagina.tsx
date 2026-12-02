@@ -31,7 +31,7 @@ export function RecomendacionesEstudio({ recomendaciones, navegar }: {
 			<div className={MARCO_LISTA}>
 				<CabeceraPagina titulo="Recomendaciones" descripcion="Lo que el tutor te sugiere ahora para tu plan y tu estudio." />
 				<div className="mt-6 space-y-6">
-					{recomendaciones?.length === 0 && <Vacio>Todo en orden. Si veo algo que merezca tu atención, te lo diré aquí.</Vacio>}
+					{recomendaciones?.length === 0 && <div data-tutorial="recomendaciones-vacio"><Vacio>Todo en orden. Si veo algo que merezca tu atención, te lo diré aquí.</Vacio></div>}
 					{BLOQUES.map(({ titulo, tipos }) => {
 						const delBloque = recomendaciones?.filter(r => (tipos as readonly string[]).includes(r.tipo)) ?? [];
 						return delBloque.length > 0 && (

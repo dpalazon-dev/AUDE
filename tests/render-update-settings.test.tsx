@@ -15,7 +15,7 @@ import { UpdateSettings, updateStatusText, UPDATE_DISABLED, MANUAL_UPDATE_HINT, 
 import UpdateBanner from "../components/update-banner.tsx";
 import { SettingsDialogBody, SettingsDialogProvider } from "../components/settings/settings-dialog.tsx";
 import nextConfig from "../next.config.ts";
-import { EVENTO_REPETIR_TUTORIAL } from "../components/tutorial/eventos.ts";
+import { EVENTO_RECORRER_APP, EVENTO_REPETIR_TUTORIAL } from "../components/tutorial/eventos.ts";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element,
@@ -268,6 +268,22 @@ describe("Settings integration", () => {
 			await click(q(host, "repetir-tutorial"));
 			assert.ok(cerrado === 1 && pedido === 1, `cerró ${cerrado} veces y pidió ${pedido}`);
 		} finally { window.removeEventListener(EVENTO_REPETIR_TUTORIAL, alPedir); }
+	});
+
+	it("«Recorrer la app» cierra Ajustes y pide solo el recorrido, sin repetir el tutorial", async () => {
+		bridge();
+		globalThis.fetch = async () => Response.json({ settings: { version: 1 } });
+		let cerrado = 0; let recorrido = 0; let repetido = 0;
+		const alRecorrer = () => { recorrido++; };
+		const alRepetir = () => { repetido++; };
+		window.addEventListener(EVENTO_RECORRER_APP, alRecorrer);
+		window.addEventListener(EVENTO_REPETIR_TUTORIAL, alRepetir);
+		try {
+			const host = await mount(<SettingsDialogBody initialSection="general" onClose={() => { cerrado++; }} />);
+			assert.ok(q(host, "row-recorrido")!.textContent!.includes("cada sección"), "la fila explica qué es");
+			await click(q(host, "recorrer-app"));
+			assert.ok(cerrado === 1 && recorrido === 1 && repetido === 0, `cerró ${cerrado}, recorrido ${recorrido}, repetido ${repetido}`);
+		} finally { window.removeEventListener(EVENTO_RECORRER_APP, alRecorrer); window.removeEventListener(EVENTO_REPETIR_TUTORIAL, alRepetir); }
 	});
 
 	it("the shell's navigation request opens General, but opening alone never checks", async () => {

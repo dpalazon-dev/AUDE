@@ -131,7 +131,7 @@ function Resumen({ planes, inicio }: { planes: Carga<LecturaPlanes>; inicio: Car
 	const c = typeof planes === "object" ? contarPlanes(planes) : null;
 	const espera = (x: Carga<unknown>) => (x === "cargando" ? "…" : "—");
 	return (
-		<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen">
+		<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen" data-tutorial="resumen-progreso">
 			<Cifra titulo="Temas trabajados" valor={c ? de(c.temas.trabajados, c.temas.total) : espera(planes)} definicion="Temas de tus planes activos que ya tienen unidad." ancla="planes" enlace="Ver planes" />
 			<Cifra titulo="Tareas hechas" valor={c ? de(c.tareas.hechas, c.tareas.total) : espera(planes)} definicion="Tareas de tus planes activos que has marcado como hechas." ancla="planes" enlace="Ver planes" />
 			<Cifra titulo="Hitos alcanzados" valor={c ? de(c.hitos.hechos, c.hitos.total) : espera(planes)} definicion="Hitos de tus planes activos que has marcado como hechos." ancla="planes" enlace="Ver planes" />

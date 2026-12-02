@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-	INSTANTANEA_VACIA, TUTORIAL_PASOS, cumplido, debeLanzarse, pasoDeArranque, pasoSiguiente, primerPasoPendiente, sanitizeTutorial,
+	INSTANTANEA_VACIA, TUTORIAL_PASOS, cumplido, debeLanzarse, esPasoDeRecorrido, pasoAnterior, pasoDeArranque, pasoSiguiente, pasoTrasRecorrido,
+	primerPasoPendiente, sanitizeTutorial,
 	type Instantanea,
 } from "../src/core/tutorial.ts";
 import { sanitizeUserSettings } from "../src/core/settings.ts";
@@ -20,7 +21,14 @@ const con = (c: Partial<Instantanea>): Instantanea => ({ ...INSTANTANEA_VACIA, .
 
 describe("pasos y condiciones de avance", () => {
 	it("el orden es el del recorrido y cada paso tiene su definición", () => {
-		assert.deepEqual([...TUTORIAL_PASOS], ["bienvenida", "modelos", "pdf", "espacio", "plan", "cuaderno", "practica", "cierre"]);
+		assert.deepEqual([...TUTORIAL_PASOS], [
+			"bienvenida", "modelos", "pdf", "espacio", "plan",
+			"recorrido-espacios", "recorrido-buscar", "recorrido-por-decidir", "recorrido-inicio", "recorrido-planes", "recorrido-biblioteca",
+			"recorrido-cuadernos", "recorrido-conversaciones",
+			"recorrido-conocimiento", "recorrido-conocimiento-origen", "recorrido-conocimiento-confirmar", "recorrido-conocimiento-grafo", "recorrido-conocimiento-nodo",
+			"recorrido-progreso", "recorrido-recomendaciones", "recorrido-ajustes",
+			"cuaderno", "practica", "cierre",
+		]);
 		for (const id of TUTORIAL_PASOS) assert.ok(PASOS[id].id === id, `definición de ${id}`);
 		assert.ok(pasoSiguiente("cierre") === null, "tras el cierre no hay más");
 		assert.ok(pasoSiguiente("bienvenida") === "modelos", "tras la bienvenida, los modelos");
@@ -48,7 +56,8 @@ describe("pasos y condiciones de avance", () => {
 
 	it("se saltan los pasos ya cumplidos, pero no los informativos ni el PDF", () => {
 		assert.ok(primerPasoPendiente("modelos", con({ modelos: true }), INSTANTANEA_VACIA) === "pdf", "tras los modelos, el PDF aunque no se pueda medir");
-		assert.ok(primerPasoPendiente("espacio", con({ modelos: true, espacios: 2, planes: 1 }), INSTANTANEA_VACIA) === "cuaderno", "espacio y plan hechos");
+		assert.ok(primerPasoPendiente("espacio", con({ modelos: true, espacios: 2, planes: 1 }), INSTANTANEA_VACIA) === "recorrido-espacios", "espacio y plan hechos: sigue el recorrido");
+		assert.ok(primerPasoPendiente("recorrido-ajustes", TODO, INSTANTANEA_VACIA) === "recorrido-ajustes", "el recorrido nunca se da por cumplido");
 		assert.ok(primerPasoPendiente("practica", TODO, INSTANTANEA_VACIA) === "cierre", "todo hecho llega al cierre");
 		assert.ok(primerPasoPendiente(null, TODO, INSTANTANEA_VACIA) === null, "no hay desde dónde");
 	});
@@ -74,6 +83,9 @@ describe("estado guardado", () => {
 		assert.deepEqual(sanitizeTutorial({ estado: "en-curso", paso: "plan", repeticion: true }), { estado: "en-curso", paso: "plan", repeticion: true }, "la repetición sobrevive");
 		assert.deepEqual(sanitizeTutorial({ estado: "en-curso", repeticion: "sí" }), { estado: "en-curso" }, "solo true cuenta");
 		assert.deepEqual(sanitizeTutorial({ estado: "terminado", repeticion: true }), { estado: "terminado" }, "al terminar no queda");
+		assert.deepEqual(sanitizeTutorial({ estado: "en-curso", paso: "recorrido-planes", recorrido: true }), { estado: "en-curso", paso: "recorrido-planes", recorrido: true }, "solo el recorrido sobrevive");
+		assert.deepEqual(sanitizeTutorial({ estado: "en-curso", recorrido: "sí" }), { estado: "en-curso" }, "solo true cuenta");
+		assert.deepEqual(sanitizeTutorial({ estado: "terminado", recorrido: true }), { estado: "terminado" }, "al terminar no queda");
 		for (const malo of [null, "hecho", 3, [], { estado: "otro" }, {}]) assert.ok(sanitizeTutorial(malo) === undefined, JSON.stringify(malo));
 	});
 
@@ -96,11 +108,18 @@ describe("estado guardado", () => {
 describe("textos y anclas", () => {
 	const frases = (t: string) => t.split(/(?<=[.!?…»])\s+(?=[A-ZÁÉÍÓÚ¿¡«])/).length;
 
-	it("los globos son breves: dos frases como máximo", () => {
+	it("los globos son breves: dos frases como máximo (tres en el recorrido)", () => {
 		for (const p of Object.values(PASOS)) {
+			const tope = p.tipo === "recorrido" ? 3 : 2;
 			for (const texto of [p.texto, p.textoCapa, p.textoSinAncla, ...(p.anclas ?? []).map(a => a.texto)]) {
-				if (texto) assert.ok(frases(texto) <= 2, `${p.id}: «${texto}» tiene ${frases(texto)} frases`);
+				if (texto) assert.ok(frases(texto) <= tope, `${p.id}: «${texto}» tiene ${frases(texto)} frases`);
 			}
+		}
+	});
+
+	it("el recorrido no usa jerga interna", () => {
+		for (const p of Object.values(PASOS).filter(x => x.tipo === "recorrido")) {
+			assert.ok(!/A2UI|KBOL|ciclo|hechos del|ADR|plugin/i.test(`${p.titulo} ${p.texto}`), `${p.id} tiene jerga`);
 		}
 	});
 
@@ -112,6 +131,41 @@ describe("textos y anclas", () => {
 		assert.ok(PASOS.pdf.anclas![0]!.selector === '[data-tutorial="preparar-pdf"]', "el ancla acordada para el PDF");
 		assert.ok(PASOS.pdf.sinAncla === "saltar" && PASOS.pdf.opcional === true, "el PDF es opcional y se salta sin ancla");
 		assert.ok(PASOS.plan.anclas!.some(a => a.selector === '[data-ficha="crear-plan"]'), "el plan se ancla a «Crear plan»");
+	});
+
+	it("el recorrido: una sección por paso, en el orden de la barra, cada una con su ruta y su ancla", () => {
+		const ids = TUTORIAL_PASOS.filter(esPasoDeRecorrido);
+		assert.ok(ids.length === 16, `16 pasos (hay ${ids.length})`);
+		const rutas = ids.map(id => PASOS[id].rutas?.[0] ?? "(la actual)");
+		assert.deepEqual(rutas, ["/", "/", "/", "/", "/planes", "/biblioteca", "/cuadernos", "/conversaciones", "/conocimiento", "/biblioteca", "/", "/conocimiento", "/conocimiento", "/progreso", "/recomendaciones", "(la actual)"]);
+		for (const id of ids) {
+			const p = PASOS[id];
+			assert.ok(p.tipo === "recorrido" && p.anclas!.length > 0 && p.necesitaBarra && p.sinAncla === "tarjeta" && !p.opcional, `${id}: informativo, con ancla y con salida centrada`);
+			assert.ok(!cumplido(id, TODO, INSTANTANEA_VACIA), `${id} no se cumple solo`);
+		}
+		assert.ok(PASOS["recorrido-biblioteca"].anclas![0]!.selector === '[data-tutorial="elegir-archivos"]', "Biblioteca resalta el botón de subir");
+		assert.ok(PASOS["recorrido-recomendaciones"].anclas!.some(a => a.selector.includes("recomendaciones-vacio")), "Recomendaciones tiene ancla para el estado vacío");
+		assert.ok(PASOS["recorrido-conocimiento"].anclas!.some(a => a.selector.includes("conocimiento-vacio")), "Conocimiento también");
+		assert.ok(enRuta("/biblioteca/x", PASOS["recorrido-biblioteca"].rutas) && !enRuta("/", PASOS["recorrido-planes"].rutas), "la ruta del paso");
+	});
+
+	it("el conocimiento tiene su sub-bloque: qué es, de dónde sale, dónde se confirma y cómo se lee el grafo", () => {
+		const ids = TUTORIAL_PASOS.filter(p => p.startsWith("recorrido-conocimiento"));
+		assert.ok(ids.length >= 3 && ids.length <= 5, `entre 3 y 5 pasos (hay ${ids.length})`);
+		const todo = (id: (typeof ids)[number]) => PASOS[id].texto;
+		assert.ok(/carpeta/.test(todo("recorrido-conocimiento")) && /historial/.test(todo("recorrido-conocimiento")), "es local y con historial");
+		assert.ok(PASOS["recorrido-conocimiento-origen"].anclas![0]!.selector.includes("elegir-archivos") && /página/.test(todo("recorrido-conocimiento-origen")), "sale de la Biblioteca y cita la página");
+		assert.ok(PASOS["recorrido-conocimiento-confirmar"].anclas![0]!.selector.includes("campana") && /Confirmar/.test(todo("recorrido-conocimiento-confirmar")), "se confirma en Por decidir");
+		assert.ok(PASOS["recorrido-conocimiento-nodo"].anclas![0]!.selector.includes("tarjeta-nodo") && /cita/.test(todo("recorrido-conocimiento-nodo")), "el detalle de un nodo lleva la cita");
+		for (const id of ids) assert.ok(PASOS[id].anclas!.some(a => a.selector.includes("conocimiento-vacio") || a.selector.includes("zona-subida") || a.selector.includes("campana")), `${id}: algo que ver con la app vacía`);
+		assert.ok(!/git|kbol/i.test(ids.map(todo).join(" ")), "sin jerga");
+	});
+
+	it("«Anterior» solo existe dentro del bloque y «Saltar el recorrido» cae en el paso de después", () => {
+		assert.ok(pasoAnterior("recorrido-espacios") === null, "el primero no vuelve a «plan»");
+		assert.ok(pasoAnterior("recorrido-buscar") === "recorrido-espacios" && pasoAnterior("cuaderno") === null);
+		assert.ok(pasoSiguiente("plan") === "recorrido-espacios" && pasoSiguiente("recorrido-ajustes") === "cuaderno", "el bloque va entre el plan y el cuaderno");
+		assert.ok(pasoTrasRecorrido() === "cuaderno", "saltarlo lleva al cuaderno");
 	});
 
 	it("las rutas: la práctica no tiene barra, y el cuaderno pide /cuadernos", () => {
