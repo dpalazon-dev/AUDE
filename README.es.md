@@ -6,10 +6,6 @@
 </p>
 
 <p align="center">
-  Una aplicación de escritorio para estudiar en la que el tutor de IA critica lo que produces, en lugar de producirlo por ti.
-</p>
-
-<p align="center">
   <a href="LICENSE"><img alt="Licencia: AGPL-3.0-only" src="https://img.shields.io/github/license/dpalazon-dev/AUDE"></a>
   <img alt="Plataforma: Windows x64" src="https://img.shields.io/badge/plataforma-Windows%20x64-blue">
   <a href="https://github.com/dpalazon-dev/AUDE/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/dpalazon-dev/AUDE/actions/workflows/ci.yml/badge.svg"></a>
@@ -23,9 +19,18 @@
   <a href="README.md">English</a>
 </p>
 
+<p align="center">
+  <strong>La IA que afina tu criterio en lugar de sustituirlo.</strong><br>
+  Aude es una aplicación de escritorio para estudiar con un tutor de IA que pregunta, contrasta y señala huecos mientras tú escribes, recuerdas y explicas. Nada de lo que propone entra en tus apuntes hasta que lo aceptas.
+</p>
+
+- **Piensas tú.** Los apuntes, las respuestas y las explicaciones son tuyos; el tutor trabaja desde el margen.
+- **Evidencia, no tarjetas.** Respondes sin la fuente, tu respuesta se congela y después la contrastas; los repasos salen de tus propios intentos.
+- **Tus modelos, tus datos.** Usa tu clave, tu suscripción o un modelo local; tu estudio vive en archivos sencillos, en las carpetas que elijas.
+
 ## Por qué Aude
 
-El nombre viene del latín *sapere aude*: atrévete a saber, atrévete a pensar por ti mismo. Aude se construye sobre esa idea. Tú escribes, recuerdas, explicas y decides. El tutor pregunta, contrasta y señala huecos, desde el margen. No escribe tus apuntes por ti, y nada de lo que propone entra en ellos hasta que lo aceptas.
+El nombre viene del latín *sapere aude*: atrévete a saber, atrévete a pensar por ti mismo. Aude se construye sobre esa idea. Tú escribes, recuerdas, explicas y decides. El tutor no escribe tus apuntes por ti: los cuestiona.
 
 El estudio se organiza alrededor de lo que quieres poder *hacer*. Cada materia es un plan de unidades, y cada unidad nombra una capacidad y el criterio observable que demuestra que la tienes. La práctica y los repasos espaciados salen de tu propia evidencia, no de tarjetas que no has escrito.
 
