@@ -1,8 +1,8 @@
 # Themes
 
 **Settings → Appearance → Theme** sets the app's UI palette.
-LearnHarness ships eleven presets: Default (the original dark palette), Catppuccin
-Latte, Frappé, Macchiato and Mocha, Rosé Pine and Rosé Pine Dawn, Gruvbox Dark, Ivory, Pastel, and NvChad Onedark.
+The app ships these presets: Default (the original dark palette), Catppuccin
+Latte, Frappé, Macchiato and Mocha, Rosé Pine and Rosé Pine Dawn, Gruvbox Dark, Ivory, Pastel, Limpio, Papel, NvChad Onedark and the two brand themes **Aude** (light) and **Aude noche** (dark).
 Each theme declares whether it is dark or light. The native window background
 follows the effective background, including your override; native control symbols
 choose a contrasting ink. Mermaid diagrams follow the theme's light/dark mode.
@@ -64,6 +64,31 @@ the key.
 | `error` | Errors, wrong answers, destructive actions |
 | `success` | Correct answers, connected states |
 | `warning` | Warnings and partial states |
+
+## Optional brand keys
+
+A theme file may also carry an optional `extras` object with brand tokens beyond
+the twelve colors. Every key is optional and a missing one is derived from the
+twelve colors, so existing themes and files keep working. Values are `#rgb` or
+`#rrggbb`; `lumbreResaltado` may also be `#rrggbbaa`. Each one is exposed as a CSS
+variable on `<html>`.
+
+| Key | CSS variable | Where it shows | Fallback |
+|---|---|---|---|
+| `realce` | `--lh-realce` | Hover, selected row, the learner's chat bubble | `surface` shifted like the hover surface |
+| `lineaControl` | `--lh-linea-control` | Outline of inputs, checkboxes, a switch that is off | `textMuted` |
+| `prusiaSuave` | `--lh-prusia-suave` | Background of a tutor note or proposal | `accent` at 12 % over `background` |
+| `lumbre` | `--lh-lumbre` | Base of the learner's highlight (never text) | `warning` |
+| `lumbreResaltado` | `--lh-lumbre-resaltado` | The highlight fill itself | `lumbre` at 35 % (light) / 25 % (dark) |
+| `sobreTinta` | `--lh-sobre-tinta` | Text on a `text`-colored fill | `background` |
+| `sobrePrusia` | `--lh-sobre-prusia` | Text on an `accent` fill | `background` |
+
+```json
+"extras": { "realce": "#f1eee8", "lumbreResaltado": "#e9a93a59" }
+```
+
+An invalid `extras` key refuses the file and the error names it. Export keeps
+`extras` when the theme has them.
 
 ## Where custom themes live
 

@@ -60,11 +60,33 @@ export type ColorOverrideKey = (typeof COLOR_OVERRIDE_KEYS)[number];
 /** `appearance.colors`: hex wins over the theme; null/absent = the theme's color. */
 export type AppearanceColorOverrides = Partial<Record<ColorOverrideKey, string | null>>;
 
-/** The file / JSON shape (import and export). */
+/** Optional brand tokens beyond the 12 keys (Aude brand, 2026-12). Every key
+ *  is optional: a theme that omits one gets a fallback derived from its
+ *  12 colors (see `resolveExtras`), so the existing themes need no data.
+ *  Values are #rgb/#rrggbb, except `lumbreResaltado` which may carry an
+ *  alpha (#rrggbbaa). */
+export const THEME_EXTRA_KEYS = [
+	"realce",
+	"lineaControl",
+	"prusiaSuave",
+	"lumbre",
+	"lumbreResaltado",
+	"sobreTinta",
+	"sobrePrusia",
+] as const;
+
+/** One of the optional brand tokens. */
+export type ThemeExtraKey = (typeof THEME_EXTRA_KEYS)[number];
+/** The optional brand tokens a theme file may carry. */
+export type ThemeExtras = Partial<Record<ThemeExtraKey, string>>;
+
+/** The file / JSON shape (import and export). `extras` is omitted by every
+ *  theme that does not set brand tokens. */
 export interface ThemeFile {
 	name: string;
 	mode: ThemeMode;
 	colors: ThemeColors;
+	extras?: ThemeExtras;
 }
 
 /** A theme in the catalog: a preset (`builtin`) or an imported file,
@@ -81,6 +103,11 @@ export const DEFAULT_THEME_ID = "default";
  *  importing it (settings.ts imports this module's types). */
 function isHex(value: unknown): value is string {
 	return typeof value === "string" && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value);
+}
+
+/** #rrggbbaa (the highlight token carries its own alpha). */
+function isHexAlpha(value: unknown): value is string {
+	return typeof value === "string" && /^#[0-9a-fA-F]{8}$/.test(value);
 }
 
 /** Validate an imported theme: `{ ok: false, error }` names the first bad
@@ -100,7 +127,24 @@ export function parseThemeFile(raw: unknown): { ok: true; theme: ThemeFile } | {
 		if (!isHex(c[key])) return { ok: false, error: `colors.${key} must be a #hex color` };
 		colors[key] = c[key];
 	}
-	return { ok: true, theme: { name: r.name.trim(), mode: r.mode, colors } };
+	const theme: ThemeFile = { name: r.name.trim(), mode: r.mode, colors };
+	if (r.extras !== undefined) {
+		if (!r.extras || typeof r.extras !== "object" || Array.isArray(r.extras)) {
+			return { ok: false, error: "extras must be an object" };
+		}
+		const e = r.extras as Record<string, unknown>;
+		const extras: ThemeExtras = {};
+		for (const key of THEME_EXTRA_KEYS) {
+			const v = e[key];
+			if (v === undefined) continue;
+			if (!(isHex(v) || (key === "lumbreResaltado" && isHexAlpha(v)))) {
+				return { ok: false, error: `extras.${key} must be a #hex color` };
+			}
+			extras[key] = v;
+		}
+		if (Object.keys(extras).length) theme.extras = extras;
+	}
+	return { ok: true, theme };
 }
 
 /** The sanitizer form: the theme, or null when anything is off. */
@@ -125,8 +169,8 @@ export function isThemeId(value: unknown): value is string {
 	return typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 64;
 }
 
-function builtin(name: string, mode: ThemeMode, c: ThemeColors): Theme {
-	return { id: themeIdFromName(name), name, mode, colors: c, builtin: true };
+function builtin(name: string, mode: ThemeMode, c: ThemeColors, extras?: ThemeExtras): Theme {
+	return { id: themeIdFromName(name), name, mode, colors: c, builtin: true, ...(extras ? { extras } : {}) };
 }
 
 /** The presets, in grid order. Default = the app's original dark palette
@@ -213,6 +257,26 @@ export const BUILTIN_THEMES: readonly Theme[] = [
 		accent: "#4a6a8c", bold: "#2c4a66", italic: "#5f5470", code: "#8a5536",
 		error: "#a8463b", success: "#426b46", warning: "#835d1a",
 	}),
+	// Aude (marca, dic-2026): los dos temas de la marca, con los valores del
+	// sistema de diseño (docs/sistema-de-diseno.md). papel, hoja, linea, tinta,
+	// grafito, prusia, error, exito y aviso van en las 12 claves; el resto, en
+	// `extras`.
+	builtin("Aude", "light", {
+		background: "#FAF8F5", surface: "#FFFFFF", border: "#E4E2DC", text: "#12161D", textMuted: "#5F6168",
+		accent: "#24557F", bold: "#12161D", italic: "#12161D", code: "#12161D",
+		error: "#B42318", success: "#2B6E46", warning: "#8A5300",
+	}, {
+		realce: "#F1EEE8", lineaControl: "#8A8C93", prusiaSuave: "#EAF0F6", lumbre: "#E9A93A",
+		lumbreResaltado: "#E9A93A59", sobreTinta: "#FAF8F5", sobrePrusia: "#FFFFFF",
+	}),
+	builtin("Aude noche", "dark", {
+		background: "#121418", surface: "#1B1E24", border: "#2C3038", text: "#FAF8F5", textMuted: "#9A9CA3",
+		accent: "#86B1DB", bold: "#FAF8F5", italic: "#FAF8F5", code: "#FAF8F5",
+		error: "#F2877C", success: "#7CC79A", warning: "#E8B25A",
+	}, {
+		realce: "#252930", lineaControl: "#6B707A", prusiaSuave: "#1D2835", lumbre: "#F2BE5C",
+		lumbreResaltado: "#F2BE5C40", sobreTinta: "#12161D", sobrePrusia: "#12161D",
+	}),
 	builtin("NvChad Onedark", "dark", {
 		background: "#1e222a", surface: "#282c34", border: "#42464e", text: "#abb2bf", textMuted: "#565c64",
 		accent: "#61afef", bold: "#c882e7", italic: "#a3b8ef", code: "#e7c787",
@@ -268,11 +332,43 @@ export function shiftHex(hex: string, add: number): string {
  *  darker on light (#1c1c1c → #2a2a2a, the original hand-picked hover). */
 const HOVER_STEP = 14;
 
+/** Mix `a` over `b` at weight `t` (0-1), always #rrggbb out. */
+function mixHex(a: string, b: string, t: number): string {
+	const ch = (hex: string) => hex.length === 4
+		? hex.slice(1).split("").map((c) => parseInt(c + c, 16))
+		: [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+	const x = ch(a);
+	const y = ch(b);
+	return `#${x.map((c, i) => Math.round(c * t + y[i]! * (1 - t)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Highlight alpha when a theme gives only `lumbre`: 35 % on light, 25 % on dark. */
+const HIGHLIGHT_ALPHA: Record<ThemeMode, string> = { light: "59", dark: "40" };
+
+/** The brand tokens with every gap filled from the 12 colors: realce = the
+ *  hover surface, lineaControl = textMuted, prusiaSuave = accent at 12 %
+ *  over the page, lumbre = warning, lumbreResaltado = lumbre with the mode's
+ *  alpha, sobreTinta/sobrePrusia = the page background. Explicit values win. */
+export function resolveExtras(c: ThemeColors, mode: ThemeMode, extras?: ThemeExtras): Record<ThemeExtraKey, string> {
+	const lumbre = extras?.lumbre ?? c.warning;
+	const six = lumbre.length === 4 ? `#${lumbre.slice(1).split("").map((x) => x + x).join("")}` : lumbre;
+	return {
+		realce: extras?.realce ?? shiftHex(c.surface, mode === "dark" ? HOVER_STEP : -HOVER_STEP),
+		lineaControl: extras?.lineaControl ?? c.textMuted,
+		prusiaSuave: extras?.prusiaSuave ?? mixHex(c.accent, c.background, 0.12),
+		lumbre,
+		lumbreResaltado: extras?.lumbreResaltado ?? `${six}${HIGHLIGHT_ALPHA[mode]}`,
+		sobreTinta: extras?.sobreTinta ?? c.background,
+		sobrePrusia: extras?.sobrePrusia ?? c.background,
+	};
+}
+
 /** THE adapter: 12 theme colors → the CSS variables set on <html>.
  *  `--accent` stays the shadcn HOVER surface (derived from `surface`, so
  *  hovers never turn the highlight color); the theme's accent is
  *  `--lh-accent` (ring, toggles, the selected theme card). */
-export function themeVars(c: ThemeColors, mode: ThemeMode): Record<string, string> {
+export function themeVars(c: ThemeColors, mode: ThemeMode, extras?: ThemeExtras): Record<string, string> {
+	const x = resolveExtras(c, mode, extras);
 	return {
 		"--background": c.background,
 		"--foreground": c.text,
@@ -300,11 +396,24 @@ export function themeVars(c: ThemeColors, mode: ThemeMode): Record<string, strin
 		"--lh-error": c.error,
 		"--lh-success": c.success,
 		"--lh-warning": c.warning,
+		// Brand tokens (Aude): fallbacks derived from the 12 colors.
+		"--lh-realce": x.realce,
+		"--lh-linea-control": x.lineaControl,
+		"--lh-prusia-suave": x.prusiaSuave,
+		"--lh-lumbre": x.lumbre,
+		"--lh-lumbre-resaltado": x.lumbreResaltado,
+		"--lh-sobre-tinta": x.sobreTinta,
+		"--lh-sobre-prusia": x.sobrePrusia,
 	};
 }
 
 /** Export: the active theme with every override applied — importing the
  *  file back reproduces exactly what is on screen. */
 export function exportThemeFile(theme: ThemeFile, appearance: AppearanceSettings | undefined): ThemeFile {
-	return { name: theme.name, mode: theme.mode, colors: effectiveColors(theme, appearance) };
+	return {
+		name: theme.name,
+		mode: theme.mode,
+		colors: effectiveColors(theme, appearance),
+		...(theme.extras ? { extras: theme.extras } : {}),
+	};
 }
