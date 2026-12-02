@@ -55,3 +55,23 @@ export function rewriteCdnToLocal(html: string): string {
 export function cspMeta(appOrigin: string): string {
 	return `<meta http-equiv="Content-Security-Policy" content="${sandboxCsp(appOrigin)}">`;
 }
+
+const LEADING_DOCTYPE = /^﻿?\s*<!doctype[^>]*>/i;
+
+/**
+ * Documento de una demo listo para ejecutarse sin red: URLs antiguas de CDN reescritas y, delante de todo, un
+ * `<head>` propio cuyo primer elemento es la CSP (y, si se pide, un `<base>`).
+ *
+ * No se busca el `<head>` del modelo (un comentario o un texto podria engañar a la busqueda): se antepone
+ * `<!doctype html><html><head>…</head>` y se descarta el doctype del modelo. El analizador de HTML trata despues el
+ * resto como "después de head": los `<meta>`, `<style>`, `<script>`, `<link>`, `<title>` y `<base>` del modelo se
+ * añaden al mismo head detras de los nuestros, y un segundo `<head>` o `<html>` solo aporta atributos. Funciona igual
+ * con un documento sin head, con un fragmento o con un `<head>` con atributos.
+ *
+ * Si el modelo trae su propia CSP, las dos se aplican a la vez y el resultado es la interseccion: la suya solo puede
+ * apretar la nuestra. Y su `<base>`, que iria despues del nuestro, no se tiene en cuenta (vale el primero con href).
+ */
+export function hardenDemoHtml(html: string, appOrigin: string, options: { baseHref?: string } = {}): string {
+	const base = options.baseHref ? `<base href="${options.baseHref}">` : "";
+	return `<!doctype html><html><head>${cspMeta(appOrigin)}${base}</head>${rewriteCdnToLocal(html.replace(LEADING_DOCTYPE, ""))}`;
+}

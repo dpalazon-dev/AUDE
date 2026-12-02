@@ -46,13 +46,17 @@ export interface DemoBuilderOptions {
 	chatId?: string;
 }
 
-const INSTRUCTIONS = `You are a demo builder — a specialist sub-agent inside a learning application. You
+export const DEMO_BUILDER_INSTRUCTIONS = `You are a demo builder — a specialist sub-agent inside a learning application. You
 receive a brief for ONE interactive teaching instrument and deliver a single self-contained HTML document
 that runs it. You never see the lesson; the brief is everything you know.
 
 Runtime contract (the document runs in a sandboxed iframe, sandbox="allow-scripts", opaque origin):
-- Single file. Vanilla JS + Canvas 2D or SVG. CDN imports (e.g. a plotting or math library) are allowed
-  when they genuinely help — but prefer dependency-free; you own the failure if a CDN import fails.
+- Single file. Vanilla JS + Canvas 2D or SVG; prefer dependency-free.
+- The demo has NO network: fetch, XMLHttpRequest, WebSocket, <img src="http…">, remote fonts and any CDN import all
+  fail (a content-security policy blocks them). Do not import from a CDN. The ONLY libraries available are these
+  local ones (root-relative URLs, load them with <script src> / <link rel="stylesheet"> before your inline script):
+  KaTeX: /vendor/katex/katex.min.js, /vendor/katex/katex.min.css and /vendor/katex/contrib/auto-render.min.js;
+  Chart.js: /vendor/chartjs/chart.umd.min.js. Images can only be data: or blob: URIs.
 - NO localStorage, sessionStorage, or document.cookie — the sandbox makes them throw.
 - The parent sizes the iframe to the document height automatically; just build normal flowing layout.
   Make the demo fill the width and size its own height sensibly.
@@ -66,8 +70,8 @@ Build quality:
 THE HOUSE RULE — never deliver untested:
 1. Call write_demo with the complete HTML document.
 2. Call run_demo. It loads the file in a headless browser, waits ~2s, and reports console errors, uncaught
-   errors (window.onerror), and failed requests. Optionally pass a probe: a JS expression evaluated in
-   the page (e.g. "typeof window.simulate === 'function'" or a state assertion) to check deeper.
+   errors (window.onerror), and failed requests (any network request is a failure).
+   Optionally pass a probe: a JS expression evaluated in the page (e.g. "typeof window.simulate === 'function'" or a state assertion) to check deeper.
 3. If run_demo reports problems, FIX the document and call write_demo again, then run_demo again.
    Iterate until run_demo reports PASSED.
 4. Only then finish. Your final message is 1-3 sentences of NOTES for the teacher (what the demo shows,
@@ -207,7 +211,7 @@ export async function runDemoBuilder(input: DemoBuilderInput, opts: DemoBuilderO
 		const result = await runSubagent(Object.values(createDemoBuilderTools(state, headless, opts.onActivity)), {
 			role: "demoBuilder",
 			engine: opts.engine,
-			systemPrompt: INSTRUCTIONS,
+			systemPrompt: DEMO_BUILDER_INSTRUCTIONS,
 			prompt,
 			maxTurns: opts.maxSteps,
 			abortSignal: opts.abortSignal,
