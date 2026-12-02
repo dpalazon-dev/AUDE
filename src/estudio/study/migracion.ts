@@ -24,7 +24,7 @@ function leer(dir: string): { id: string; raw: Raw }[] {
   for (const name of fs.readdirSync(dir).sort()) {
     if (!RECORD_FILE.test(name)) continue;
     try {
-      const raw = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')) as unknown;
+      const raw = JSON.parse(fs.readFileSync(path.join(/*turbopackIgnore: true*/ dir, name), 'utf8')) as unknown;
       if (raw && typeof raw === 'object' && !Array.isArray(raw)) out.push({ id: name.slice(0, -5), raw: raw as Raw });
     } catch { /* un fichero ilegible se deja como está: el almacén ya lo salta */ }
   }
@@ -32,10 +32,10 @@ function leer(dir: string): { id: string; raw: Raw }[] {
 }
 
 function escribir(dir: string, id: string, record: unknown): void {
-  const temporary = path.join(dir, `.${id}-${randomUUID()}.tmp`);
+  const temporary = path.join(/*turbopackIgnore: true*/ dir, `.${id}-${randomUUID()}.tmp`);
   try {
     fs.writeFileSync(temporary, JSON.stringify(record, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-    fs.renameSync(temporary, path.join(dir, `${id}.json`));
+    fs.renameSync(temporary, path.join(/*turbopackIgnore: true*/ dir, `${id}.json`));
   } catch (error) {
     fs.rmSync(temporary, { force: true });
     throw error;
@@ -46,9 +46,9 @@ const esPlanViejo = (raw: Raw) => Array.isArray(raw.unitIds) && raw.elementos ==
 const esCambioViejo = (raw: Raw) => Array.isArray(raw.ops) && raw.ops.some(op => !!op && typeof op === 'object' && 'unitId' in op);
 
 export function migrarPlanes(root: string, now: string): ResultadoMigracion {
-  const dirPlanes = path.join(root, 'plans');
-  const dirCambios = path.join(root, 'proposals');
-  const dirUnidades = path.join(root, 'units');
+  const dirPlanes = path.join(/*turbopackIgnore: true*/ root, 'plans');
+  const dirCambios = path.join(/*turbopackIgnore: true*/ root, 'proposals');
+  const dirUnidades = path.join(/*turbopackIgnore: true*/ root, 'units');
   const planes = leer(dirPlanes);
   const viejos = planes.filter(p => esPlanViejo(p.raw));
   const cambiosViejos = leer(dirCambios).filter(c => esCambioViejo(c.raw));

@@ -9,7 +9,7 @@ const SHA256 = /^[0-9a-f]{64}$/;
 export function readArtifact(almacen: string, sha256: string): Buffer {
   if (!SHA256.test(sha256)) throw new Error(`Huella no válida: ${sha256}`);
   let bytes: Buffer;
-  try { bytes = fs.readFileSync(path.join(almacen, 'sha256', sha256)); }
+  try { bytes = fs.readFileSync(path.join(/*turbopackIgnore: true*/ almacen, 'sha256', sha256)); }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new Error(`El artefacto ${sha256.slice(0, 12)}… no está en el almacén`);
     throw error;

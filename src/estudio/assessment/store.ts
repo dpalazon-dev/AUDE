@@ -23,7 +23,7 @@ export async function openAssessmentStore(input: string): Promise<AssessmentFile
   const root = absoluteRoot(input);
   const rootIdentity = await safeDirectory(root, true);
   async function rejectIncompleteRestore(): Promise<void> {
-    try { await fs.lstat(path.join(root, '.assessment-restore-incomplete')); }
+    try { await fs.lstat(path.join(/*turbopackIgnore: true*/ root, '.assessment-restore-incomplete')); }
     catch (error) { if (isMissing(error)) return; throw error; }
     fail('INVALID_TRANSITION', 'Assessment restore is incomplete; explicit offline inspection is required');
   }
@@ -33,13 +33,13 @@ export async function openAssessmentStore(input: string): Promise<AssessmentFile
   try {
     await rejectIncompleteRestore();
     directories = {
-      checks: await safeDirectory(path.join(root, 'checks'), true),
-      attempts: await safeDirectory(path.join(root, 'attempts'), true),
+      checks: await safeDirectory(path.join(/*turbopackIgnore: true*/ root, 'checks'), true),
+      attempts: await safeDirectory(path.join(/*turbopackIgnore: true*/ root, 'attempts'), true),
     };
     // A previous writer may have observed rename success but failed directory sync.
     // Confirm both existing directories before any receipt replay can acknowledge it.
     for (const collection of ['checks', 'attempts'] as const) {
-      const directory = path.join(root, collection);
+      const directory = path.join(/*turbopackIgnore: true*/ root, collection);
       await lease.assertOwned();
       await assertDirectoryIdentity(directory, directories[collection]);
       await syncDirectory(directory);
@@ -66,7 +66,7 @@ export async function openAssessmentStore(input: string): Promise<AssessmentFile
 
   function directory(collection: AssessmentCollection): string {
     if (collection !== 'checks' && collection !== 'attempts') fail('INVALID_INPUT', 'Unknown assessment collection');
-    return path.join(root, collection);
+    return path.join(/*turbopackIgnore: true*/ root, collection);
   }
 
   async function guard(collection: AssessmentCollection): Promise<void> {
@@ -77,7 +77,7 @@ export async function openAssessmentStore(input: string): Promise<AssessmentFile
   async function load<T extends VersionedRecord>(collection: AssessmentCollection, id: string): Promise<Envelope<T> | null> {
     assertId(id, 'INVALID_INPUT', true);
     await guard(collection);
-    return readEnvelope<T>(path.join(directory(collection), `${id}.json`), id);
+    return readEnvelope<T>(path.join(/*turbopackIgnore: true*/ directory(collection), `${id}.json`), id);
   }
 
   return {
@@ -130,7 +130,7 @@ export async function openAssessmentStore(input: string): Promise<AssessmentFile
         // Read validates this same complete envelope, including its extra depth.
         assertJson(envelope, 'INVALID_INPUT');
         const serialized = JSON.stringify(envelope);
-        await writeAtomic(path.join(directory(collection), `${id}.json`), serialized, () => guard(collection));
+        await writeAtomic(path.join(/*turbopackIgnore: true*/ directory(collection), `${id}.json`), serialized, () => guard(collection));
         return (JSON.parse(serialized) as Envelope<T>).record;
       });
     },
