@@ -167,12 +167,17 @@ publish:
   releaseType: release
 win:
   icon: build/icon.ico
-  # Local dictation (ticket 12i): parakeet-cli + ggml libraries + the
-  # Parakeet model, fetched and SHA-256-verified by scripts/stt-fetch.mjs
-  # (desktop-dist-win runs it). The server finds them via LH_STT_DIR.
+  # Local dictation (ticket 12i): parakeet-cli + ggml libraries (about 18 MB
+  # compressed), fetched and SHA-256-verified by scripts/stt-fetch.mjs
+  # (desktop-dist-win runs it with --engine). The server finds them via
+  # LH_STT_DIR. The Parakeet model (about 670 MB) is deliberately NOT packaged,
+  # whatever vendor/stt/models holds: the app downloads it on request into
+  # %LOCALAPPDATA%\HarnessAcademico\dictado (src/server/stt-modelo.ts).
   extraResources:
     - from: vendor/stt
       to: stt
+      filter:
+        - bin/**
     - from: licenses/stt
       to: licenses/stt
     # uv + MinGit (scripts/tools-fetch.mjs), so nobody installs them by hand; the
