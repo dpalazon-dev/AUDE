@@ -12,7 +12,7 @@ Discuss changes to the study method, the tutor's behaviour, the data format or t
 
 ## Setting up
 
-Requires Node 26, npm and Git. Windows is the tested platform. In PowerShell:
+Requires Node 24, npm and Git. Windows is the tested platform. In PowerShell:
 
 ```powershell
 npm ci
