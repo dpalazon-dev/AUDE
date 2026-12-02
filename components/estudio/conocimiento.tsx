@@ -323,9 +323,9 @@ export function ConocimientoEstudio({ lectura, error, entrada: entradaInicial = 
 			</div>
 			{error && <p className="px-6 pb-3 text-sm text-destructive" role="alert">{error}</p>}
 			{lectura === null && !error && <p className="px-6 text-sm text-muted-foreground" role="status">Cargando…</p>}
-			{vacio && <div className="px-6"><Vacio>Aún no hay conocimiento en tu base. Cuando captures hechos, síntesis, preguntas o entidades, aparecerán aquí.</Vacio></div>}
+			{vacio && <div className="px-6" data-tutorial="conocimiento-vacio"><Vacio>Aún no hay conocimiento en tu base. Cuando captures hechos, síntesis, preguntas o entidades, aparecerán aquí.</Vacio></div>}
 			{hayLienzo && (
-				<div className="relative min-h-0 flex-1 border-t border-border">
+				<div className="relative min-h-0 flex-1 border-t border-border" data-tutorial="grafo">
 					<canvas ref={lienzo} className="absolute inset-0 size-full" aria-label="Grafo de conocimiento" />
 					<Leyenda />
 					{sinCoincidencias && (

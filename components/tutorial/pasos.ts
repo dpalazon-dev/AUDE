@@ -21,8 +21,11 @@ export interface PasoTutorial {
 	id: TutorialPasoId;
 	titulo: string;
 	texto: string;
-	/** `tarjeta`: centrada, sin ancla. `accion`: resalta un elemento y espera que el usuario lo use. */
-	tipo: "tarjeta" | "accion";
+	/**
+	 * `tarjeta`: centrada, sin ancla. `accion`: resalta un elemento y espera que el usuario lo use. `recorrido`: lleva a una
+	 * sección, resalta lo importante y avanza con «Siguiente» (sin ancla a tiempo, se enseña centrado).
+	 */
+	tipo: "tarjeta" | "accion" | "recorrido";
 	anclas?: Ancla[];
 	/** Rutas (prefijos) en las que tiene sentido el paso; la primera es a la que se lleva al usuario al llegar. Sin ella, vale cualquiera. */
 	rutas?: string[];
@@ -45,7 +48,8 @@ export interface PasoTutorial {
 	boton?: string;
 }
 
-export const PASOS: Record<TutorialPasoId, PasoTutorial> = {
+type IdRecorrido = Extract<TutorialPasoId, `recorrido-${string}`>;
+const BASE: Record<Exclude<TutorialPasoId, IdRecorrido>, PasoTutorial> = {
 	bienvenida: {
 		id: "bienvenida", tipo: "tarjeta", esperaMs: 0, sinAncla: "tarjeta",
 		titulo: "Te damos la bienvenida a HarnessAcademico",
@@ -109,6 +113,54 @@ export const PASOS: Record<TutorialPasoId, PasoTutorial> = {
 		texto: "Sigue desde Inicio: el tutor te propondrá el siguiente paso. Puedes repetir este recorrido en Ajustes → General → «Repetir el tutorial».",
 		boton: "Terminar",
 	},
+};
+
+/** Un paso del bloque «Conoce la app»: tres frases como máximo, sirven con o sin datos y no dependen de ver el resalte. */
+function seccion(id: TutorialPasoId, titulo: string, texto: string, anclas: Ancla[], rutas?: string[]): PasoTutorial {
+	return { id, tipo: "recorrido", titulo, texto, anclas, rutas, necesitaBarra: true, esperaMs: 5000, sinAncla: "tarjeta" };
+}
+
+const RECORRIDO: PasoTutorial[] = [
+	seccion("recorrido-espacios", "Tus espacios",
+		"Un paseo rápido por la app, empezando por los espacios: cada materia es uno, y sus planes, material y cuadernos son suyos. Este menú cambia de espacio o, con «Todos los espacios», los junta. Puedes saltar el recorrido cuando quieras.",
+		[{ selector: '[data-testid="menu-espacio"]', lado: "right" }], ["/"]),
+	seccion("recorrido-buscar", "Buscar y hacer",
+		"Busca en tus documentos, notas, conversaciones y conocimiento, o lanza una acción (preguntar al tutor, crear un cuaderno…) sin usar el ratón. Se abre con este campo o con Ctrl+K.",
+		[{ selector: '[data-testid="abrir-paleta"]', lado: "right" }], ["/"]),
+	seccion("recorrido-por-decidir", "Por decidir",
+		"La campana reúne lo que el tutor te propone y espera tu visto bueno: planes, cambios en el plan y borradores de conocimiento. Nada cambia sin que lo confirmes. Si hay algo pendiente, verás un número.",
+		[{ selector: '[data-testid="campana"]', lado: "right" }], ["/"]),
+	seccion("recorrido-inicio", "Inicio",
+		"Inicio responde a «¿qué hago ahora?»: «Continuar aprendiendo» te lleva al paso que propone el tutor, y debajo tienes acciones rápidas, tu plan en curso y tu actividad reciente. A la derecha, el seguimiento de tu semana, tus hitos y tus repasos. Sin plan todavía, esa tarjeta te ofrece crear uno.",
+		[{ selector: "[data-continuar]", lado: "bottom" }], ["/"]),
+	seccion("recorrido-planes", "Planes",
+		"Un plan es lo que quieres conseguir en el espacio, con sus temas, tareas e hitos y una barra de avance. Aquí aparecerán tus planes, y las propuestas del tutor como «Propuesto» hasta que las confirmes. Ábrelos para ver el detalle, o crea uno con «Nuevo plan».",
+		[{ selector: '[data-tutorial="lista-planes"]', lado: "bottom" }], ["/planes"]),
+	seccion("recorrido-biblioteca", "Biblioteca",
+		"Aquí guardas los PDF del espacio: libros, apuntes, artículos o manuales. Al subirlos, la app extrae su texto por páginas para que puedas leerlos, buscar en ellos y citarlos. Arrastra un PDF o pulsa «Elegir archivos».",
+		[{ selector: '[data-tutorial="elegir-archivos"]', lado: "bottom" }, { selector: '[data-tutorial="zona-subida"]', lado: "bottom" }], ["/biblioteca"]),
+	seccion("recorrido-cuadernos", "Cuadernos",
+		"Un cuaderno son tus notas, en tus palabras; se crean con «Nuevo cuaderno». Selecciona una frase y pide al tutor que te pregunte: responde al margen, sin tocar tu texto. Las preguntas de recuperación que escribas se practican después.",
+		[{ selector: '[data-tutorial="nueva-nota"]', lado: "bottom" }], ["/cuadernos"]),
+	seccion("recorrido-conversaciones", "Conversaciones",
+		"Aquí quedan las conversaciones que has tenido con el tutor en este espacio, ordenadas por plan y unidad. Puedes buscarlas, filtrarlas, renombrarlas, fijarlas o archivarlas. Para empezar una, usa «Preguntar al tutor» en Inicio.",
+		[{ selector: '[data-tutorial="conversaciones-lista"]', lado: "bottom" }], ["/conversaciones"]),
+	seccion("recorrido-conocimiento", "Conocimiento",
+		"Es el mapa de lo que hay en tu base de conocimiento: hechos, síntesis, preguntas y entidades, agrupados por áreas. El relleno de cada nodo dice cuánta evidencia lo respalda (capturado, producido o consolidado); acércate para leerlos. Aún vacío, aquí aparecerá lo que captures.",
+		[{ selector: '[data-tutorial="grafo"]', lado: "left" }, { selector: '[data-tutorial="conocimiento-vacio"]', lado: "bottom" }], ["/conocimiento"]),
+	seccion("recorrido-progreso", "Progreso",
+		"Progreso separa tres cosas: lo que has marcado en tus planes, la evidencia de tu práctica y tu actividad. Terminar una tarea no demuestra que sepas hacerla, y cada cifra te lleva a su detalle. Con la app vacía verás ceros: se llenan según estudias.",
+		[{ selector: '[data-tutorial="resumen-progreso"]', lado: "bottom" }], ["/progreso"]),
+	seccion("recorrido-recomendaciones", "Recomendaciones",
+		"Aquí el tutor te sugiere por dónde seguir: un plan en riesgo, un tema abandonado o un hito por preparar. Cada sugerencia es una tarjeta con sus acciones, y la barra lateral avisa de las nuevas. Vienen apagadas: se activan en Ajustes → Agente, y mientras no haya ninguna verás «Todo en orden».",
+		[{ selector: "[data-recomendacion]", lado: "bottom" }, { selector: '[data-tutorial="recomendaciones-vacio"]', lado: "bottom" }], ["/recomendaciones"]),
+	seccion("recorrido-ajustes", "Ajustes",
+		"Ajustes reúne tus modelos y claves, la apariencia, los atajos de teclado y las actualizaciones. Ahí también activas las recomendaciones del tutor. Para repetir el tutorial o este recorrido, ve a General.",
+		[{ selector: '[data-testid="settings-entry"]', lado: "right" }]),
+];
+export const PASOS: Record<TutorialPasoId, PasoTutorial> = {
+	...BASE,
+	...(Object.fromEntries(RECORRIDO.map(p => [p.id, p])) as Record<IdRecorrido, PasoTutorial>),
 };
 
 /** Rutas donde no se enseña nada: las pantallas de práctica ocupan la ventana. */
