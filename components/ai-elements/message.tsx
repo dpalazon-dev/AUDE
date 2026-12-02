@@ -361,7 +361,18 @@ export const streamdownPlugins = {
 // partial tag and deletes the remaining source before math can tokenize.
 // Preserve that text (unfinished prose HTML may show literally); Streamdown's
 // separate sanitization/hardening and all other Markdown repairs stay enabled.
-export const streamdownRemend = { htmlTags: false };
+//
+// linkMode "text-only": the default "protocol" completes `[texto` as
+// `[texto](streamdown:incomplete-link)` and relies on Streamdown's own link
+// component to hide that URL. But remend appends the closer at the END of the
+// text, and the text can end in a block that is not inline prose (a table row
+// followed by a newline, an open $$ block, a heading line, a bracket inside
+// math). There the internal URL was shown literally ("](streamdown:
+// incomplete-link)"), also on settled text, since MessageResponse stays in
+// streaming mode. "text-only" drops the dangling `[` and keeps the text, so the
+// placeholder never reaches any renderer (every Streamdown in the app takes
+// this object).
+export const streamdownRemend = { htmlTags: false, linkMode: "text-only" } as const;
 
 // Model output must not load remote images: a rendered
 // ![x](https://host/?d=...) sends data out with no click. Streamdown's
