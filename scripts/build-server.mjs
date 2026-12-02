@@ -91,4 +91,10 @@ for (const asset of [
 	}
 }
 
+// 4) Third-party notices and SBOM (.next/third-party, packaged as resources/licenses/third-party by
+//    electron-builder.yml). Generated here so that every build path has them before packaging; it fails
+//    on an unknown licence (scripts/third-party.mjs). The Python SBOMs need network: no --offline-ok here.
+const { generate } = await import("./third-party.mjs");
+await generate();
+
 console.log("[build-server] server payload ready:", STANDALONE);
