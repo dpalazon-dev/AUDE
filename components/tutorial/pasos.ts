@@ -70,6 +70,13 @@ const BASE: Record<Exclude<TutorialPasoId, IdRecorrido>, PasoTutorial> = {
 		titulo: "Prepara la lectura de PDF",
 		texto: "Para leer bien tus PDF, la app necesita instalar una herramienta aparte. Pulsa el botón ahora o déjalo para más tarde.",
 	},
+	dictado: {
+		id: "dictado", tipo: "accion", esperaMs: 2800, sinAncla: "saltar", opcional: true, avanzaConClic: true,
+		abrirAjustes: ["general"],
+		anclas: [{ selector: '[data-tutorial="preparar-dictado"]', lado: "left" }],
+		titulo: "Prepara el dictado por voz",
+		texto: "Para dictar con el micrófono, la app descarga una vez el modelo de voz (≈670 MB); el audio nunca sale de tu equipo. Pulsa el botón ahora o déjalo para más tarde.",
+	},
 	espacio: {
 		id: "espacio", tipo: "accion", esperaMs: 6000, sinAncla: "recuperar", necesitaBarra: true,
 		anclas: [

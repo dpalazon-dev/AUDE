@@ -127,7 +127,10 @@ export function Tutorial() {
 	/** Pasa al paso siguiente, saltando los que ya están cumplidos (solo en el primer uso). */
 	const avanzar = useCallback(() => {
 		if (!paso) return;
-		if (paso === "pdf") ajustes.close();
+		// Ajustes sigue abierto si el paso que viene también lo necesita (PDF y dictado comparten la sección General).
+		const sig = pasoSiguiente(paso);
+		const siguienteUsaAjustes = !!sig && !!PASOS[sig].abrirAjustes && !cumplido(sig, instantaneaRef.current ?? INSTANTANEA_VACIA, INSTANTANEA_VACIA);
+		if (PASOS[paso].abrirAjustes && !siguienteUsaAjustes) ajustes.close();
 		irDesde(pasoSiguiente(paso));
 	}, [paso, ajustes, irDesde]);
 	/** «Anterior» dentro del recorrido. */

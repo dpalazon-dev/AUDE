@@ -16,13 +16,13 @@ import { colocar } from "../components/tutorial/colocar.ts";
 import { cuadernosConTutor } from "../components/tutorial/use-instantanea.ts";
 import { guardarTutorial, leerTutorial } from "../components/tutorial/persistencia.ts";
 
-const TODO: Instantanea = { modelos: true, espacios: 1, planes: 1, cuadernosConTutor: 1, intentos: 1, lecturaPdf: false };
+const TODO: Instantanea = { modelos: true, espacios: 1, planes: 1, cuadernosConTutor: 1, intentos: 1, lecturaPdf: false, dictado: false };
 const con = (c: Partial<Instantanea>): Instantanea => ({ ...INSTANTANEA_VACIA, ...c });
 
 describe("pasos y condiciones de avance", () => {
 	it("el orden es el del recorrido y cada paso tiene su definición", () => {
 		assert.deepEqual([...TUTORIAL_PASOS], [
-			"bienvenida", "modelos", "pdf", "espacio", "plan",
+			"bienvenida", "modelos", "pdf", "dictado", "espacio", "plan",
 			"recorrido-espacios", "recorrido-buscar", "recorrido-por-decidir", "recorrido-inicio", "recorrido-planes", "recorrido-biblioteca",
 			"recorrido-cuadernos", "recorrido-conversaciones",
 			"recorrido-conocimiento", "recorrido-conocimiento-origen", "recorrido-conocimiento-confirmar", "recorrido-conocimiento-grafo", "recorrido-conocimiento-nodo",
@@ -41,10 +41,14 @@ describe("pasos y condiciones de avance", () => {
 		assert.ok(cumplido("plan", con({ planes: 1 }), INSTANTANEA_VACIA), "un plan");
 		assert.ok(cumplido("cuaderno", con({ cuadernosConTutor: 1 }), INSTANTANEA_VACIA), "un cuaderno con comentario");
 		assert.ok(cumplido("practica", con({ intentos: 1 }), INSTANTANEA_VACIA), "un intento");
-		for (const p of ["bienvenida", "pdf", "cierre"] as const) assert.ok(!cumplido(p, TODO, INSTANTANEA_VACIA), `${p} no se cumple solo`);
+		for (const p of ["bienvenida", "pdf", "dictado", "cierre"] as const) assert.ok(!cumplido(p, TODO, INSTANTANEA_VACIA), `${p} no se cumple solo`);
 		assert.ok(cumplido("pdf", con({ lecturaPdf: true }), INSTANTANEA_VACIA), "con Docling listo o preparándose no hay botón que pulsar");
 		assert.ok(cumplido("pdf", con({ lecturaPdf: true }), con({ lecturaPdf: true })), "ni al repetir el tutorial con la base ya lista");
-		assert.ok(primerPasoPendiente("modelos", con({ modelos: true, lecturaPdf: true }), INSTANTANEA_VACIA) === "espacio", "el PDF se salta solo si ya está listo");
+		assert.ok(cumplido("dictado", con({ dictado: true }), INSTANTANEA_VACIA), "con el modelo de voz listo o descargándose no hay botón que pulsar");
+		assert.ok(cumplido("dictado", con({ dictado: true }), con({ dictado: true })), "ni al repetir el tutorial con la base ya lista");
+		assert.ok(!cumplido("dictado", con({ lecturaPdf: true }), INSTANTANEA_VACIA), "el dictado no depende del PDF");
+		assert.ok(primerPasoPendiente("modelos", con({ modelos: true, lecturaPdf: true }), INSTANTANEA_VACIA) === "dictado", "el PDF se salta solo si ya está listo; el dictado no");
+		assert.ok(primerPasoPendiente("modelos", con({ modelos: true, lecturaPdf: true, dictado: true }), INSTANTANEA_VACIA) === "espacio", "ambos opcionales se saltan si ya están listos");
 	});
 
 	it("al repetir solo cuenta lo que cambia respecto a la base", () => {
@@ -56,6 +60,7 @@ describe("pasos y condiciones de avance", () => {
 
 	it("se saltan los pasos ya cumplidos, pero no los informativos ni el PDF", () => {
 		assert.ok(primerPasoPendiente("modelos", con({ modelos: true }), INSTANTANEA_VACIA) === "pdf", "tras los modelos, el PDF aunque no se pueda medir");
+		assert.ok(primerPasoPendiente("pdf", con({ modelos: true, lecturaPdf: true }), INSTANTANEA_VACIA) === "dictado", "tras el PDF, el dictado");
 		assert.ok(primerPasoPendiente("espacio", con({ modelos: true, espacios: 2, planes: 1 }), INSTANTANEA_VACIA) === "recorrido-espacios", "espacio y plan hechos: sigue el recorrido");
 		assert.ok(primerPasoPendiente("recorrido-ajustes", TODO, INSTANTANEA_VACIA) === "recorrido-ajustes", "el recorrido nunca se da por cumplido");
 		assert.ok(primerPasoPendiente("practica", TODO, INSTANTANEA_VACIA) === "cierre", "todo hecho llega al cierre");
@@ -130,6 +135,9 @@ describe("textos y anclas", () => {
 		}
 		assert.ok(PASOS.pdf.anclas![0]!.selector === '[data-tutorial="preparar-pdf"]', "el ancla acordada para el PDF");
 		assert.ok(PASOS.pdf.sinAncla === "saltar" && PASOS.pdf.opcional === true, "el PDF es opcional y se salta sin ancla");
+		assert.ok(PASOS.dictado.anclas![0]!.selector === '[data-tutorial="preparar-dictado"]', "el ancla acordada para el dictado");
+		assert.ok(PASOS.dictado.sinAncla === "saltar" && PASOS.dictado.opcional === true && PASOS.dictado.avanzaConClic === true, "el dictado es opcional, se salta sin ancla y avanza con el clic");
+		assert.deepEqual(PASOS.dictado.abrirAjustes, PASOS.pdf.abrirAjustes, "comparte la sección de Ajustes con el PDF");
 		assert.ok(PASOS.plan.anclas!.some(a => a.selector === '[data-ficha="crear-plan"]'), "el plan se ancla a «Crear plan»");
 	});
 
