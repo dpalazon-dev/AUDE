@@ -8,18 +8,18 @@
  * ventana real está abierta. No importa Electron: lo recibe, para poder
  * probarlo sin pantalla. */
 
-const html = (fondo, texto) => `<!doctype html><meta charset="utf-8"><title>HarnessAcademico</title>
+const html = (fondo, texto) => `<!doctype html><meta charset="utf-8"><title>Aude</title>
 <style>html,body{margin:0;height:100%;background:${fondo};color:${texto};font:14px system-ui,sans-serif}
 body{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:0 28px;-webkit-app-region:drag}
 h1{margin:0;font-size:17px;font-weight:600}p{margin:0;opacity:.7;line-height:1.4}</style>
-<h1>Preparando HarnessAcademico…</h1>
+<h1>Preparando Aude…</h1>
 <p>Si es el primer arranque tras instalar, Windows comprueba los archivos nuevos y puede tardar más de lo normal. No hace falta hacer nada.</p>`;
 
 /**
  * @param {{BrowserWindow: any, appearance?: {mode?: string, background?: string}, title?: string, retrasoMs?: number, setTimeout?: typeof setTimeout, clearTimeout?: typeof clearTimeout}} options
  * @returns {{cerrar(): void, readonly cancelada: boolean}}
  */
-function esperarConAviso({ BrowserWindow, appearance = {}, title = "HarnessAcademico", retrasoMs = 4000, setTimeout: after = setTimeout, clearTimeout: cancel = clearTimeout }) {
+function esperarConAviso({ BrowserWindow, appearance = {}, title = "Aude", retrasoMs = 4000, setTimeout: after = setTimeout, clearTimeout: cancel = clearTimeout }) {
 	let ventana = null;
 	let cerrada = false;
 	let cancelada = false;

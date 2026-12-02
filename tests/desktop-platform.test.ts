@@ -294,7 +294,7 @@ describe("desktop packaging policy", () => {
 		assert.equal(pkg.author.name, "Amos Blomqvist");
 		assert.equal(pkg.author.email, "255718537+amosblomqvist@users.noreply.github.com");
 		// Fork HarnessAcademico: the homepage is the fork's public repository.
-		assert.equal(pkg.homepage, "https://github.com/dpalazon-dev/harness-academico");
+		assert.equal(pkg.homepage, "https://github.com/dpalazon-dev/AUDE");
 		assert.equal(pkg.desktopName, "learnharness.desktop");
 	});
 });

@@ -1,6 +1,6 @@
 # Getting started
 
-> HarnessAcademico note: this guide comes from LearnHarness and describes the shared model, file and dictation features. Install HarnessAcademico and choose your data folder as described in [First run on Windows](first-run.md); its interface is in Spanish (**Settings** is *Ajustes*). For running from source, see [Development](development.md).
+> Aude note: this guide comes from LearnHarness and describes the shared model, file and dictation features. Install Aude and choose your data folder as described in [First run on Windows](first-run.md); its interface is in Spanish (**Settings** is *Ajustes*). For running from source, see [Development](development.md).
 
 ## Connect models
 
@@ -27,7 +27,7 @@ Sessions are saved locally, including earlier messages when context is compacted
 
 ## Dictation
 
-Dictation runs on your computer. It needs no API key, account or online service, and the audio never leaves the machine. The speech engine (whisper.cpp) ships inside the HarnessAcademico installer. The speech model (NVIDIA Parakeet TDT 0.6B v3, about 670 MB) does not: the app downloads it once, only when you ask. Parakeet is multilingual and recognises the language by itself.
+Dictation runs on your computer. It needs no API key, account or online service, and the audio never leaves the machine. The speech engine (whisper.cpp) ships inside the Aude installer. The speech model (NVIDIA Parakeet TDT 0.6B v3, about 670 MB) does not: the app downloads it once, only when you ask. Parakeet is multilingual and recognises the language by itself.
 
 **First use: prepare dictation.** Press the microphone (or Ctrl+D) with no model yet and, instead of recording, the app offers **Preparar el dictado (≈670 MB)**. The same button is in *Ajustes → General* (row *Dictado por voz*) and in the tutorial, as an optional step. The download shows progress, can be cancelled and resumed, and is checked against a fixed SHA-256 before use. It is stored in `%LOCALAPPDATA%\HarnessAcademico\dictado\parakeet-tdt-0.6b-v3-q8_0`, outside your data folders, and fetched from a pinned revision of [ggml-org/parakeet-GGUF](https://huggingface.co/ggml-org/parakeet-GGUF) on Hugging Face. That is the only thing downloaded: your audio never leaves the machine. You can delete that folder at any time; the app then offers the download again.
 
@@ -73,4 +73,4 @@ API-key files sit beside `data`, not inside it. They are plaintext with restrict
 
 Click the context/cost row beneath the composer for Session stats. Dollar figures estimate known API costs; subscription, CLI, and custom-endpoint usage are not treated as free. See [context, caching, and costs](compaction-accounting.md) for the details.
 
-HarnessAcademico checks for a newer published release when it starts and every 6 hours, downloads it in the background and installs it when you close the app (see [Updates](first-run.md#updates); you can turn it off in Settings → General). Installing a release over the current one also works. Report problems through [GitHub Issues](https://github.com/dpalazon-dev/harness-academico/issues), with reproduction steps and the app/OS version rather than private learning records or keys.
+Aude checks for a newer published release when it starts and every 6 hours, downloads it in the background and installs it when you close the app (see [Updates](first-run.md#updates); you can turn it off in Settings → General). Installing a release over the current one also works. Report problems through [GitHub Issues](https://github.com/dpalazon-dev/AUDE/issues), with reproduction steps and the app/OS version rather than private learning records or keys.

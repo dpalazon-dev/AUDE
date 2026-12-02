@@ -308,7 +308,7 @@ function createChatGPT({ store, openExternal, fetch: request = globalThis.fetch,
 				// Reject duplicate parameters and unsolicited callbacks without consuming a valid pending attempt.
 				if (["state", "code", "client_id", "error"].some((key) => params.getAll(key).length > 1) || params.get("state") !== expectedState) { res.writeHead(400, { "content-type": "text/plain; charset=utf-8" }).end("No se pudo verificar el inicio de sesión."); return; }
 				consumed = true;
-				res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end("Vuelve a HarnessAcademico para ver el resultado del inicio de sesión. Ya puedes cerrar esta pestaña.");
+				res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end("Vuelve a Aude para ver el resultado del inicio de sesión. Ya puedes cerrar esta pestaña.");
 				cleanup();
 				try {
 					if (params.has("error")) throw fail(params.get("error") === "access_denied" ? "cancelled" : "identity");
@@ -350,7 +350,7 @@ function createChatGPT({ store, openExternal, fetch: request = globalThis.fetch,
 			const url = new URL(AUTHORIZE);
 			url.search = new URLSearchParams({
 				client_id: selected?.clientId ?? "dynamic_agent_client",
-				...(selected ? {} : { agent_name_hint: "HarnessAcademico" }),
+				...(selected ? {} : { agent_name_hint: "Aude" }),
 				ext_agent_host_id: state.hostId,
 				...(selected?.tokens?.idToken ? { id_token_hint: selected.tokens.idToken } : {}),
 				...(selected?.email ? { login_hint: selected.email } : {}),

@@ -359,7 +359,7 @@ const celda = (t) => String(t ?? "—").replace(/\|/g, "\\|").replace(/\n/g, " "
 function resumenMarkdown(r) {
 	const l = [];
 	const fecha = r.inicio ? new Date(r.inicio).toLocaleString("es-ES") : "?";
-	l.push(`# Sesión de HarnessAcademico — ${fecha}`, "");
+	l.push(`# Sesión de Aude — ${fecha}`, "");
 	l.push(`- Versión ${r.version ?? "?"} (${r.modo ?? "?"}) · ${r.cierreLimpio ? "cierre limpio" : "**cierre no limpio** (la app se cerró de golpe o se colgó)"}`);
 	l.push(`- Duración: ${duracion(r.duracionMs)} · ventana abierta ${duracion(r.tiempo.abiertaMs)} · en primer plano ${duracion(r.tiempo.primerPlanoMs)} · **uso activo ${duracion(r.tiempo.activoMs)}**`);
 	l.push(`- Turnos del tutor: ${r.turnos.total} (${r.turnos.conError} con error, ${r.turnos.interrumpidos} interrumpidos) · mediana ${duracion(r.turnos.msMediana)} · p95 ${duracion(r.turnos.msP95)}`);
