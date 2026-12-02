@@ -56,5 +56,6 @@ test('an upload that is not a PDF, or arrives out of order, is refused and leave
   assert.throws(() => u.service.chunk({ uploadId, index: 0, data: Buffer.alloc(11).toString('base64') }), /no cuadra/);
   assert.deepEqual(fs.readdirSync(path.join(u.root, 'subidas')), []);
   assert.deepEqual(u.incorporated, []);
-  assert.equal(safeName('C:\\x\\..\\con:fuso?.PDF'), 'con_fuso_.pdf');
+  // `path.basename` es el del anfitrión: en Windows quita la ruta; en POSIX la barra invertida no separa y se sanea como un carácter más.
+  assert.equal(safeName('C:\\x\\..\\con:fuso?.PDF'), process.platform === 'win32' ? 'con_fuso_.pdf' : 'C__x_.._con_fuso_.pdf');
 });

@@ -20,6 +20,7 @@ process.env.LH_DATA_DIR = TMP_DATA;
 
 const { readThemeBoot, writeSettingsRecord, themeStore } = await import("../src/server/index.ts");
 const { AnsweredCard } = await import("../components/answered-card.tsx");
+const { FACTORY_THEME } = await import("../src/core/themes.ts");
 
 after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
 
@@ -59,12 +60,14 @@ describe("first paint follows the theme", () => {
 		assert.match(out, /--lh-warning:#123456/);
 	});
 
-	// HarnessAcademico: el tema de fábrica es Limpio (claro).
-	it("no record = the Limpio light theme", () => {
+	// HarnessAcademico: el tema de fábrica es Aude (claro).
+	it("no record = the Aude light theme", () => {
 		fs.rmSync(path.join(TMP_DATA, "settings.json"), { force: true });
 		const out = html();
 		assert.match(out, /<html class="light/);
-		assert.match(out, /--background:#ffffff/);
+		assert.equal(FACTORY_THEME.id, "aude");
+		assert.equal(FACTORY_THEME.mode, "light");
+		assert.ok(out.includes(`--background:${FACTORY_THEME.colors.background}`), "the factory theme's background on <html>");
 	});
 });
 
