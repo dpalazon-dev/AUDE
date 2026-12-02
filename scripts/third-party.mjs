@@ -1,0 +1,620 @@
+// Avisos de terceros y SBOM del instalador. Se ejecuta al final de build-server.mjs y deja en
+// .next/third-party (que electron-builder copia a resources/licenses/third-party):
+//
+//   THIRD-PARTY-NOTICES.md     avisos, obligaciones especiales y textos de licencia
+//   sbom-npm.cdx.json          `npm sbom` de producción (superconjunto de lo distribuido)
+//   sbom-kbol.cdx.json         componentes Python de KBOL que la app instala en tiempo de ejecución
+//   sbom-kbol-di.cdx.json      ídem para tools/di
+//   sbom-components.cdx.json   lo que no es npm ni PyPI: Electron, uv, MinGit, motor de dictado, modelo
+//
+// Política: todo paquete npm de producción debe tener una licencia SPDX de la lista permitida y al
+// menos un texto de licencia; si no, el script falla salvo excepción verificada en
+// scripts/third-party-exceptions.json. No hay dependencias nuevas: usa `npm sbom`, `uv export` y
+// los módulos de node.
+//
+// Uso: node scripts/third-party.mjs [--offline-ok]
+//   --offline-ok  si no hay red para bajar KBOL, marca los SBOM de Python como no generados en vez de
+//                 fallar. Solo para desarrollo local: la compilación de publicación NO lo usa.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, join, relative } from "node:path";
+import { UV, GIT, ARCHIVOS } from "./tools-fetch.mjs";
+import { ENGINE, MODEL } from "./stt-fetch.mjs";
+
+const root = join(import.meta.dirname, "..");
+const require = createRequire(import.meta.url);
+
+/** Licencias SPDX compatibles con AGPL-3.0-only y con la distribución del instalador. */
+export const ALLOWED = [
+	"MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "0BSD", "Unlicense", "CC0-1.0", "BlueOak-1.0.0",
+	"Python-2.0", "MPL-2.0", "LGPL-3.0-or-later", "CC-BY-4.0", "WTFPL", "OFL-1.1",
+];
+const allowedSet = new Set(ALLOWED.map((id) => id.toLowerCase()));
+
+/** Licencias que obligan a algo más que conservar el aviso. */
+const SPECIAL = [
+	["LGPL", /^lgpl-/i],
+	["MPL-2.0", /^mpl-2\.0$/i],
+	["CC-BY-4.0", /^cc-by-/i],
+	["OFL-1.1", /^ofl-/i],
+	["GPL", /^a?gpl-/i],
+];
+const specialOf = (id) => SPECIAL.find(([, re]) => re.test(id))?.[0] ?? null;
+
+// ---------------------------------------------------------------------------------------------
+// Expresiones SPDX
+// ---------------------------------------------------------------------------------------------
+
+/** Analiza una expresión SPDX (AND, OR, paréntesis, WITH). Lanza si está mal formada.
+ *  @returns {{op: "id", id: string} | {op: "AND" | "OR", args: any[]}} */
+export function parseSpdx(expression) {
+	const tokens = String(expression).match(/\(|\)|[^\s()]+/g) ?? [];
+	let i = 0;
+	const fail = () => { throw new Error(`Expresión de licencia no válida: «${expression}»`); };
+	const atom = () => {
+		const token = tokens[i++];
+		if (token === undefined) fail();
+		if (token === "(") {
+			const inner = or();
+			if (tokens[i++] !== ")") fail();
+			return inner;
+		}
+		if (token === ")" || /^(and|or|with)$/i.test(token)) fail();
+		if (/^with$/i.test(tokens[i] ?? "")) { i++; if (tokens[i++] === undefined) fail(); }
+		return { op: "id", id: token };
+	};
+	const chain = (name, next) => () => {
+		const args = [next()];
+		while (new RegExp(`^${name}$`, "i").test(tokens[i] ?? "")) { i++; args.push(next()); }
+		return args.length === 1 ? args[0] : { op: name, args };
+	};
+	const and = chain("AND", atom);
+	const or = chain("OR", and);
+	const tree = or();
+	if (i !== tokens.length) fail();
+	return tree;
+}
+
+/** ¿Cumple la expresión la lista permitida? OR: basta una alternativa; AND: todas. */
+export function isAllowed(expression) {
+	const check = (node) => node.op === "id" ? allowedSet.has(node.id.toLowerCase()) : node.op === "OR" ? node.args.some(check) : node.args.every(check);
+	try { return check(parseSpdx(expression)); } catch { return false; }
+}
+
+/** Licencias con obligaciones especiales que la expresión impone de verdad: en un OR se elige la
+ *  alternativa con menos (una permisiva elimina la obligación). Devuelve ids SPDX. */
+export function specialLicenses(expression) {
+	const need = (node) => {
+		if (node.op === "id") return specialOf(node.id) ? [node.id] : [];
+		const sets = node.args.map(need);
+		return node.op === "OR" ? sets.reduce((a, b) => (b.length < a.length ? b : a)) : [...new Set(sets.flat())];
+	};
+	try { return need(parseSpdx(expression)); } catch { return []; }
+}
+export { specialOf };
+
+/** Expresión de un componente CycloneDX; varias entradas se exigen todas (criterio conservador). */
+export function licenseOfComponent(component) {
+	const parts = (component.licenses ?? []).map((l) => l.expression ?? l.license?.id ?? l.license?.name).filter(Boolean);
+	if (parts.length === 0) return null;
+	return parts.length === 1 ? parts[0] : parts.map((p) => `(${p})`).join(" AND ");
+}
+
+// ---------------------------------------------------------------------------------------------
+// Textos de licencia
+// ---------------------------------------------------------------------------------------------
+
+const normalizeText = (text) => text.replace(/\r\n?/g, "\n").trim();
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+
+/** Ficheros de licencia o aviso en la raíz de un paquete. */
+export function licenseFileNames(names) {
+	return names.filter((n) => /^(licen[cs]e|licen[cs]es|copying|notice|unlicen[cs]e)([.\-_].*)?$/i.test(n) && !/\.(js|mjs|cjs|ts|json|map)$/i.test(n)).sort();
+}
+
+/** Deduplica textos idénticos (mismo hash tras normalizar saltos de línea). Los identificadores
+ *  L001, L002… se asignan por orden de primera aparición.
+ *  @param {{owner: string, file: string, text: string}[]} entries
+ *  @returns {{unique: {id: string, sha256: string, text: string, usedBy: string[]}[], idOf: string[]}} */
+export function dedupeTexts(entries) {
+	const byHash = new Map();
+	const idOf = entries.map((entry) => {
+		const text = normalizeText(entry.text);
+		// Dos textos que solo difieren en espacios o saltos de línea son el mismo texto.
+		const hash = sha256(text.replace(/\s+/g, " "));
+		let item = byHash.get(hash);
+		if (!item) {
+			item = { id: `L${String(byHash.size + 1).padStart(3, "0")}`, sha256: hash, text, usedBy: [] };
+			byHash.set(hash, item);
+		}
+		if (!item.usedBy.includes(entry.owner)) item.usedBy.push(entry.owner);
+		return item.id;
+	});
+	return { unique: [...byHash.values()], idOf };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Inventario
+// ---------------------------------------------------------------------------------------------
+
+const keyOf = (pkg) => `${pkg.name}@${pkg.version}`;
+
+/** Paquetes npm (de primer nivel de cada node_modules, con scopes) bajo `dir`, a cualquier
+ *  profundidad. Es un recorrido real del árbol, no la lista de dependencias declaradas.
+ *  @returns {{packages: {name: string, version: string, dir: string}[], skipped: string[]}} */
+export function installedPackages(dir) {
+	const packages = [];
+	const skipped = [];
+	const readPackage = (packageDir) => {
+		try {
+			const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
+			if (typeof manifest.name !== "string" || typeof manifest.version !== "string") throw new Error("sin nombre o versión");
+			packages.push({ name: manifest.name, version: manifest.version, dir: packageDir });
+		} catch { skipped.push(packageDir); }
+	};
+	const walk = (current) => {
+		let entries;
+		try { entries = readdirSync(current, { withFileTypes: true }); } catch { return; }
+		for (const entry of entries) {
+			if (!entry.isDirectory()) continue;
+			const child = join(current, entry.name);
+			if (entry.name === "node_modules") {
+				for (const item of readdirSync(child, { withFileTypes: true })) {
+					if (!item.isDirectory() || item.name.startsWith(".")) continue;
+					const itemDir = join(child, item.name);
+					if (item.name.startsWith("@")) {
+						for (const scoped of readdirSync(itemDir, { withFileTypes: true })) if (scoped.isDirectory()) readPackage(join(itemDir, scoped.name));
+					} else readPackage(itemDir);
+				}
+			}
+			walk(child);
+		}
+	};
+	walk(dir);
+	return { packages, skipped };
+}
+
+/** Qué paquetes de `packages` (name, version) no aparecen en los avisos generados. Cada paquete
+ *  tiene un encabezado `### nombre@versión` en THIRD-PARTY-NOTICES.md. */
+export function missingFromNotices(packages, notices) {
+	const listed = new Set([...notices.matchAll(/^### (\S+@\S+)$/gm)].map((m) => m[1]));
+	return [...new Set(packages.map(keyOf))].filter((key) => !listed.has(key)).sort();
+}
+
+const npmCli = () => {
+	if (process.env.npm_execpath?.endsWith(".js")) return process.env.npm_execpath;
+	const next = join(dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
+	return existsSync(next) ? next : join(dirname(process.execPath), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js");
+};
+const npm = (...args) => execFileSync(process.execPath, [npmCli(), ...args], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+
+/** Normaliza una URL de repositorio a https. */
+const httpsUrl = (url) => {
+	if (!url) return null;
+	const clean = String(url).replace(/^git\+/, "").replace(/\.git$/, "");
+	const github = /^(?:github:|git@github\.com:)?([\w.-]+\/[\w.-]+)$/.exec(clean);
+	if (github) return `https://github.com/${github[1]}`;
+	return clean.replace(/^git:\/\//, "https://").replace(/^ssh:\/\/git@/, "https://");
+};
+
+/** El SBOM npm de producción más, por paquete, dónde está en node_modules y su licencia. */
+function npmInventory() {
+	const bom = JSON.parse(npm("sbom", "--sbom-format", "cyclonedx", "--omit", "dev"));
+	const dirs = new Map();
+	for (const line of npm("ls", "--omit=dev", "--all", "--parseable").split(/\r?\n/).filter(Boolean)) {
+		if (line === root) continue;
+		try {
+			const manifest = JSON.parse(readFileSync(join(line, "package.json"), "utf8"));
+			const key = `${manifest.name}@${manifest.version}`;
+			if (!dirs.has(key)) dirs.set(key, line);
+		} catch { /* ruta que npm lista pero no está instalada (opcional de otra plataforma) */ }
+	}
+	const rootPackage = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+	// El nombre del componente raíz sale del directorio de trabajo: lo fijamos al del paquete.
+	bom.metadata.component.name = rootPackage.name;
+	bom.metadata.component["bom-ref"] = `${rootPackage.name}@${rootPackage.version}`;
+	const packages = bom.components.map((component) => {
+		const name = component.group ? `${component.group}/${component.name}` : component.name;
+		const key = `${name}@${component.version}`;
+		const dir = dirs.get(key) ?? null;
+		const manifest = dir ? JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) : {};
+		const repository = httpsUrl(component.externalReferences?.find((r) => r.type === "vcs")?.url ?? (typeof manifest.repository === "string" ? manifest.repository : manifest.repository?.url));
+		const tarball = component.externalReferences?.find((r) => r.type === "distribution")?.url ?? null;
+		return { name, version: component.version, dir, license: licenseOfComponent(component) ?? (typeof manifest.license === "string" ? manifest.license : null), repository, tarball };
+	});
+	return { bom, packages: packages.sort((a, b) => keyOf(a).localeCompare(keyOf(b))) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Política y excepciones
+// ---------------------------------------------------------------------------------------------
+
+/** Carga las excepciones y los textos de licencia verificados que aportan (scripts/third-party-texts). */
+export function loadExceptions() {
+	const data = JSON.parse(readFileSync(join(import.meta.dirname, "third-party-exceptions.json"), "utf8"));
+	const exceptions = {};
+	for (const [key, item] of Object.entries(data)) {
+		if (key.startsWith("_")) continue;
+		if (typeof item.license !== "string" || !item.verified?.source || !item.verified?.on) {
+			throw new Error(`Excepción ${key}: faltan license, verified.source o verified.on`);
+		}
+		const texts = (item.texts ?? []).map((t) => {
+			const text = readFileSync(join(import.meta.dirname, t.path), "utf8");
+			if (sha256(normalizeText(text)) !== t.sha256) throw new Error(`Excepción ${key}: ${t.path} no coincide con el sha256 verificado`);
+			return { name: `(verified text: ${basename(t.path)})`, text };
+		});
+		if (texts.length === 0 && !item.noText && item.packageLicenseSha256 === undefined) {
+			throw new Error(`Excepción ${key}: sin texts, sin packageLicenseSha256 y sin noText que explique la ausencia`);
+		}
+		exceptions[key] = { ...item, texts };
+	}
+	return exceptions;
+}
+
+/** Aplica la política a cada paquete: licencia efectiva, textos y errores. Pura sobre sus entradas
+ *  salvo la lectura de los ficheros de licencia de `pkg.dir`. */
+export function applyPolicy(packages, exceptions) {
+	const errors = [];
+	const resolved = packages.map((pkg) => {
+		const key = keyOf(pkg);
+		const exception = exceptions[key] ?? null;
+		const files = [];
+		if (pkg.dir) {
+			for (const name of licenseFileNames(readdirSync(pkg.dir))) {
+				const file = join(pkg.dir, name);
+				if (!statSync(file).isFile() || statSync(file).size > 512 * 1024) continue;
+				files.push({ name, text: readFileSync(file, "utf8") });
+			}
+		}
+		if (exception?.packageLicenseSha256 && !files.some((f) => sha256(normalizeText(f.text)) === exception.packageLicenseSha256)) {
+			errors.push(`${key}: ningún fichero de licencia del paquete coincide con el sha256 verificado de la excepción`);
+		}
+		files.push(...(exception?.texts ?? []));
+		const license = exception ? exception.license : pkg.license;
+		if (!pkg.dir) errors.push(`${key}: está en el SBOM pero no instalado en node_modules`);
+		else if (!license) errors.push(`${key}: sin licencia declarada y sin excepción verificada`);
+		else if (!exception && !isAllowed(license)) errors.push(`${key}: licencia «${license}» fuera de la lista permitida y sin excepción verificada`);
+		if (pkg.dir && files.length === 0 && !exception?.noText) errors.push(`${key}: sin ningún fichero de licencia ni texto en excepciones`);
+		return { ...pkg, license, files, exception };
+	});
+	// La LGPL exige acompañar su texto: debe haber uno entre los de los paquetes.
+	const lgpl = resolved.filter((p) => p.license && specialLicenses(p.license).some((id) => specialOf(id) === "LGPL"));
+	const hasLgplText = resolved.some((p) => p.files.some((f) => /GNU LESSER GENERAL PUBLIC LICENSE/i.test(f.text)));
+	if (lgpl.length > 0 && !hasLgplText) errors.push(`licencia LGPL (${lgpl.map(keyOf).join(", ")}) sin el texto de la LGPL entre los textos de licencia`);
+	return { resolved, errors };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Componentes que no son npm
+// ---------------------------------------------------------------------------------------------
+
+const sha = (hex) => [{ alg: "SHA-256", content: hex }];
+
+/** CycloneDX de lo que no es npm ni PyPI. `distribution` dice si viaja en el instalador. */
+export function componentsBom(rootPackage) {
+	const electronVersion = JSON.parse(readFileSync(join(root, "node_modules", "electron", "package.json"), "utf8")).version;
+	const engineVersion = /-(b\d+)-/.exec(ENGINE.name)?.[1] ?? "unknown";
+	const property = (value) => [{ name: "harnessacademico:distribution", value }];
+	const components = [
+		{
+			type: "framework", name: "Electron", version: electronVersion, purl: `pkg:generic/electron@${electronVersion}`,
+			licenses: [{ license: { id: "MIT" } }], properties: property("bundled-in-installer"),
+			externalReferences: [{ type: "vcs", url: "https://github.com/electron/electron" }],
+			description: "Runtime (Chromium and Node.js included). Licences: LICENSE.electron.txt and LICENSES.chromium.html at the installation root.",
+		},
+		{
+			type: "application", name: "uv", version: UV.version, purl: `pkg:generic/uv@${UV.version}`, hashes: sha(UV.sha256),
+			licenses: [{ expression: "MIT OR Apache-2.0" }], properties: property("bundled-in-installer"),
+			externalReferences: [{ type: "distribution", url: UV.url }, { type: "vcs", url: "https://github.com/astral-sh/uv" }],
+		},
+		{
+			type: "application", name: "MinGit", version: GIT.version, purl: `pkg:generic/mingit@${GIT.version}`, hashes: sha(GIT.sha256),
+			licenses: [{ license: { name: "GPL-2.0 (Git) and the licences of the MSYS2 packages it carries; see tools/git" } }], properties: property("bundled-in-installer"),
+			externalReferences: [{ type: "distribution", url: GIT.url }, { type: "vcs", url: "https://github.com/git-for-windows/git" }],
+		},
+		{
+			type: "application", name: "whisper.cpp (parakeet-cli and ggml libraries)", version: engineVersion, purl: `pkg:generic/whisper.cpp@${engineVersion}`, hashes: sha(ENGINE.sha256),
+			licenses: [{ license: { id: "MIT" } }], properties: property("bundled-in-installer"),
+			externalReferences: [{ type: "distribution", url: ENGINE.url }, { type: "vcs", url: "https://github.com/ggml-org/whisper.cpp" }],
+		},
+		{
+			type: "library", name: "Microsoft Visual C++ Redistributable (app-local)", version: "unspecified", purl: "pkg:generic/msvc-redistributable",
+			licenses: [{ license: { name: "Visual Studio redistributable code terms" } }], properties: property("bundled-in-installer"),
+		},
+		{
+			type: "machine-learning-model", name: "Parakeet TDT 0.6B v3 (GGUF q8_0)", version: MODEL.name, purl: "pkg:generic/parakeet-tdt-0.6b-v3-gguf", hashes: sha(MODEL.sha256),
+			licenses: [{ license: { id: "CC-BY-4.0" } }], properties: property("installed-by-app-on-demand"),
+			externalReferences: [{ type: "distribution", url: MODEL.url }, { type: "vcs", url: "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3" }],
+			description: "Not in the installer: downloaded on request. Original by NVIDIA (CC-BY-4.0); GGUF conversion by ggml-org (MIT).",
+		},
+	].map((c) => ({ "bom-ref": `${c.name}@${c.version}`, ...c }));
+	return {
+		bomFormat: "CycloneDX", specVersion: "1.5", version: 1,
+		metadata: { component: { type: "application", name: rootPackage.name, version: rootPackage.version, "bom-ref": `${rootPackage.name}@${rootPackage.version}` } },
+		components,
+	};
+}
+
+// ---------------------------------------------------------------------------------------------
+// Componentes Python (KBOL, que la app instala en tiempo de ejecución)
+// ---------------------------------------------------------------------------------------------
+
+async function kbolArchive(kbol) {
+	const cache = join(root, "vendor", "tools-cache");
+	mkdirSync(cache, { recursive: true });
+	const file = join(cache, basename(kbol.url));
+	if (existsSync(file) && sha256Buffer(readFileSync(file)) === kbol.sha256) return file;
+	console.log(`[third-party] Descargando ${basename(kbol.url)}…`);
+	const res = await fetch(kbol.url, { redirect: "follow" });
+	if (!res.ok) throw new Error(`No se pudo descargar ${kbol.url} (${res.status})`);
+	const bytes = Buffer.from(await res.arrayBuffer());
+	const actual = sha256Buffer(bytes);
+	if (actual !== kbol.sha256) throw new Error(`SHA-256 de ${basename(kbol.url)} no coincide: ${actual}`);
+	writeFileSync(file, bytes);
+	return file;
+}
+const sha256Buffer = (buffer) => createHash("sha256").update(buffer).digest("hex");
+
+function resolveUv() {
+	const bundled = join(root, "vendor", "tools", ARCHIVOS.uv);
+	if (existsSync(bundled)) return bundled;
+	console.warn("[third-party] AVISO: no hay vendor/tools/uv (ejecuta scripts/tools-fetch.mjs); uso el uv del PATH, que puede ser de otra versión.");
+	return "uv";
+}
+
+/** SBOM CycloneDX de la raíz de KBOL y de tools/di. Devuelve {kbol, di} (objetos) o lanza. */
+async function kbolBoms(kbol) {
+	const zip = await kbolArchive(kbol);
+	const work = mkdtempSync(join(tmpdir(), "third-party-kbol-"));
+	try {
+		const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
+		execFileSync(tar, ["-xf", zip, "-C", work], { stdio: "inherit" });
+		const base = join(work, kbol.raiz);
+		const uv = resolveUv();
+		const exportBom = (dir) => JSON.parse(execFileSync(uv, ["export", "--format", "cyclonedx1.5", "--frozen", "--no-dev"], {
+			cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: { ...process.env, UV_NO_PROGRESS: "1" }, stdio: ["ignore", "pipe", "pipe"],
+		}));
+		return { kbol: exportBom(base), di: exportBom(join(base, "tools", "di")) };
+	} finally {
+		rmSync(work, { recursive: true, force: true });
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// THIRD-PARTY-NOTICES.md
+// ---------------------------------------------------------------------------------------------
+
+const anchor = (id) => `<a id="${id}"></a>`;
+
+function pythonTable(bom) {
+	if (!bom) return "_Not generated (`--offline-ok`). This build must not be released._\n";
+	const rows = (bom.components ?? []).map((c) => [c.name, c.version ?? "", licenseOfComponent(c) ?? "not stated in uv.lock"]).sort((a, b) => a[0].localeCompare(b[0]));
+	return `| Package | Version | Licence |\n| --- | --- | --- |\n${rows.map((r) => `| ${r.join(" | ")} |`).join("\n")}\n`;
+}
+
+/** Documento de avisos a partir de los paquetes ya resueltos.
+ *  @param {{rootPackage: any, kbol: any, packages: any[], pythonBoms: {kbol: any, di: any} | null, distributed: Set<string> | null}} input */
+export function renderNotices({ rootPackage, kbol, packages, pythonBoms, distributed }) {
+	const { unique, idOf } = dedupeTexts(packages.flatMap((pkg) => pkg.files.map((f) => ({ owner: keyOf(pkg), file: f.name, text: f.text }))));
+	let cursor = 0;
+	const textIds = packages.map((pkg) => pkg.files.map((f) => ({ file: f.name, id: idOf[cursor++] })));
+
+	const counts = new Map();
+	for (const pkg of packages) counts.set(pkg.license, (counts.get(pkg.license) ?? 0) + 1);
+	const summary = [...counts].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).map(([license, n]) => `| ${license} | ${n} |`).join("\n");
+
+	const specials = new Map();
+	packages.forEach((pkg, index) => {
+		for (const id of specialLicenses(pkg.license)) {
+			const family = specialOf(id);
+			if (!specials.has(family)) specials.set(family, []);
+			specials.get(family).push({ pkg, id, ids: textIds[index] });
+		}
+	});
+	const where = (pkg) => {
+		if (!distributed) return "server payload: not checked (the standalone server had not been built)";
+		return distributed.has(keyOf(pkg)) ? "present in the server payload" : "not in the server payload";
+	};
+	const list = (family, extra) => (specials.get(family) ?? []).map(({ pkg, id }) => `- \`${keyOf(pkg)}\` (${id}). Source: ${pkg.repository ?? "see its npm page"}${pkg.tarball ? `; npm tarball: ${pkg.tarball}` : ""}. ${where(pkg)}.${extra?.(pkg) ?? ""}`).join("\n") || "- None in this build.";
+
+	const obligations = `## Special obligations
+
+Preserving the notices below is not the only thing some licences require. These are the ones this build
+triggers, listed apart so that they are not lost among the notices.
+
+### LGPL (GNU Lesser General Public License, version 3 or later)
+
+Obligation: ship the licence text (it is in the licence texts of the packages below, which include the LGPL-3.0 and
+the GPL-3.0 it refers to) and offer the corresponding source of the library, which must stay replaceable by the user
+(the library is a separate dynamic module, not merged into the application). For libvips, the \`@img/sharp-*\` and
+\`@img/sharp-libvips-*\` packages carry binaries built from <https://github.com/libvips/libvips>; the recipe that builds them is at
+<https://github.com/lovell/sharp-libvips>. Anyone who cannot obtain that source there can request it in the issues of
+<https://github.com/dpalazon-dev/harness-academico/issues>.
+
+${list("LGPL")}
+
+### MPL-2.0 (Mozilla Public License)
+
+Obligation: the source of the MPL-covered files must stay available to the recipient, and the licence text and notices
+must be kept. The packages below are distributed unmodified; the source of every file is the one in the package itself
+and in the repository or tarball listed.
+
+${list("MPL-2.0")}
+
+### CC-BY-4.0 (Creative Commons Attribution)
+
+Obligation: credit the creator, give the licence link (<https://creativecommons.org/licenses/by/4.0/>) and indicate
+whether changes were made. These packages are distributed unmodified.
+
+${list("CC-BY-4.0")}
+
+### OFL-1.1 (SIL Open Font License)
+
+Obligation: keep the copyright notice and the licence with the font, and do not sell the font on its own.
+
+${list("OFL-1.1")}
+
+### GPL and AGPL dependencies
+
+${(specials.get("GPL")?.length ?? 0) > 0 ? list("GPL") : "- No npm package in this build requires a GPL or AGPL licence."}
+
+### GPL: MinGit (Git for Windows)
+
+MinGit (\`resources/tools/git\`) is GPL-2.0 and carries MSYS2 packages under their own licences (GPL, LGPL, MIT, BSD and
+others). Texts, the pointer to its source and the offer to supply it are in \`resources/licenses/tools/NOTICE.md\` (\`licenses/tools\` in
+the repository) and, per package, in \`resources/tools/git/*/share/licenses\`.
+
+### Electron and Chromium
+
+Electron is MIT; Chromium and its dependencies (some under LGPL and MPL) are covered by \`LICENSES.chromium.html\`, which
+sits at the installation root next to \`LICENSE.electron.txt\`.
+
+### Speech model (not in the installer)
+
+Parakeet TDT 0.6B v3 is CC-BY-4.0 (NVIDIA); the app downloads the GGUF conversion by ggml-org (MIT) on request and
+does not host it. Attribution and notice of the modification: \`resources/licenses/stt/NOTICE.md\`.
+`;
+
+	const npmSection = packages.map((pkg, index) => {
+		const refs = textIds[index].map(({ file, id }) => `[${id}](#${id}) (${file})`).join(", ");
+		const license = pkg.exception ? `${pkg.license} (exception, verified: ${pkg.exception.verified.source})` : pkg.license;
+		return `### ${keyOf(pkg)}\nLicence: ${license}${pkg.repository ? ` · Repository: ${pkg.repository}` : ""}\nTexts: ${refs}\n`;
+	}).join("\n");
+
+	const texts = unique.map((t) => `${anchor(t.id)}\n### ${t.id}\nUsed by: ${t.usedBy.join(", ")}\n\n\`\`\`text\n${t.text}\n\`\`\`\n`).join("\n");
+
+	return `# Third-party notices: ${rootPackage.name} ${rootPackage.version}
+
+This file is generated at build time by \`scripts/third-party.mjs\`; it is not edited by hand. It sits in the installer
+at \`resources/licenses/third-party\` next to the SBOMs it summarises.
+
+## What this covers and what it does not
+
+- **Covers:** every npm package in the production dependency set of the application (\`npm sbom --omit dev\`). That
+  set is a superset of what is distributed: the standalone server, the third-party code bundled into the client chunks
+  of \`.next/static\` and the dependency tree of \`app.asar\` (electron-updater and jose). The installer build checks that
+  every package actually present in the server payload and in \`app.asar\` has an entry here
+  (\`scripts/verify-third-party.mjs\`).
+- **Covers separately:** components that are not npm packages (section "Components that are not npm packages"), and the
+  Python components that the application installs at run time (KBOL), which are not distributed in the installer.
+- **Does not cover:** the licences of what the application downloads on request or the user adds; the notices of the
+  application's own code (see \`NOTICE.md\` and \`LICENSE\`: AGPL-3.0-only); the Chromium licences, which are in
+  \`LICENSES.chromium.html\`.
+- **Does not exhaust the obligations.** A notice is not the only thing a licence can ask for: those that go beyond it
+  are in "Special obligations".
+
+SBOM (CycloneDX): \`sbom-npm.cdx.json\`, \`sbom-components.cdx.json\`, \`sbom-kbol.cdx.json\` and \`sbom-kbol-di.cdx.json\`.
+
+## Licences found (npm production packages: ${packages.length})
+
+| SPDX licence | Packages |
+| --- | --- |
+${summary}
+
+${obligations}
+## npm packages
+
+Each entry lists the SPDX licence the package declares, its repository and the licence files it ships. The texts are
+in the appendix, once per distinct text.
+
+${npmSection}
+## Components that are not npm packages
+
+| Component | Version | Distribution | Licence and notices |
+| --- | --- | --- | --- |
+| Electron (with Chromium and Node.js) | ${JSON.parse(readFileSync(join(root, "node_modules", "electron", "package.json"), "utf8")).version} | installer | \`LICENSE.electron.txt\` and \`LICENSES.chromium.html\` at the installation root |
+| uv | ${UV.version} | installer | MIT or Apache-2.0; \`resources/licenses/tools\` |
+| MinGit | ${GIT.version} | installer | GPL-2.0 and others; \`resources/licenses/tools\` (see "Special obligations") |
+| whisper.cpp (parakeet-cli, ggml) | ${/-(b\d+)-/.exec(ENGINE.name)?.[1] ?? ""} | installer | MIT; \`resources/licenses/stt\` |
+| Microsoft Visual C++ runtime | n/a | installer | redistributable code; \`resources/licenses/stt/NOTICE.md\` |
+| Parakeet TDT 0.6B v3 (GGUF) | q8_0 | downloaded by the app on request | CC-BY-4.0; \`resources/licenses/stt/NOTICE.md\` |
+
+## Python components installed by the application
+
+The application prepares KBOL (${kbol.version}, pinned by SHA-256) at run time with uv, from its \`uv.lock\`.
+They are not distributed in the installer. Licences appear only when uv exports them; otherwise they are in each
+package's own metadata after installation.
+
+### KBOL
+
+${pythonTable(pythonBoms?.kbol)}
+### KBOL tools/di (document ingestion, on request)
+
+${pythonTable(pythonBoms?.di)}
+## Appendix: licence texts
+
+${texts}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Salida
+// ---------------------------------------------------------------------------------------------
+
+/** Falla si algún texto generado contiene rutas del equipo que compila. */
+export function localPathsIn(text) {
+	const needles = [root, homedir(), tmpdir()].flatMap((p) => [p, p.replaceAll("\\", "/"), p.replaceAll("\\", "\\\\")]).filter((p) => p.length > 8);
+	const hits = needles.filter((p) => text.includes(p));
+	if (/[A-Za-z]:[\\/]+Users[\\/]/.test(text)) hits.push("C:\\Users\\…");
+	return hits;
+}
+
+export async function generate({ offlineOk = false } = {}) {
+	const out = join(root, ".next", "third-party");
+	const rootPackage = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+	const { KBOL } = require("../electron/kbol-gestionado.cjs");
+
+	const { bom, packages } = npmInventory();
+	const { resolved, errors } = applyPolicy(packages, loadExceptions());
+	if (errors.length > 0) {
+		console.error(`[third-party] ${errors.length} problema(s) de licencias:\n${errors.map((e) => `  - ${e}`).join("\n")}`);
+		console.error("[third-party] Resuélvelo o añade una excepción verificada en scripts/third-party-exceptions.json.");
+		process.exit(1);
+	}
+
+	let pythonBoms = null;
+	try {
+		pythonBoms = await kbolBoms(KBOL);
+	} catch (error) {
+		if (!offlineOk) {
+			console.error(`[third-party] No se pudieron generar los SBOM de KBOL: ${error.message}`);
+			console.error("[third-party] Hace falta red (GitHub) y uv. Solo en desarrollo local: --offline-ok (nunca en una compilación de publicación).");
+			process.exit(1);
+		}
+		console.warn(`[third-party] AVISO: SBOM de KBOL no generados (${error.message}). Compilación NO apta para publicar.`);
+	}
+
+	const standalone = join(root, ".next", "standalone");
+	const distributed = existsSync(join(standalone, "server.js")) ? new Set(installedPackages(standalone).packages.map(keyOf)) : null;
+	const notices = renderNotices({ rootPackage, kbol: KBOL, packages: resolved, pythonBoms, distributed });
+	const files = {
+		"THIRD-PARTY-NOTICES.md": notices,
+		"sbom-npm.cdx.json": `${JSON.stringify(bom, null, 2)}\n`,
+		"sbom-components.cdx.json": `${JSON.stringify(componentsBom(rootPackage), null, 2)}\n`,
+	};
+	if (pythonBoms) {
+		files["sbom-kbol.cdx.json"] = `${JSON.stringify(pythonBoms.kbol, null, 2)}\n`;
+		files["sbom-kbol-di.cdx.json"] = `${JSON.stringify(pythonBoms.di, null, 2)}\n`;
+	}
+	for (const [name, text] of Object.entries(files)) {
+		const leaks = localPathsIn(text);
+		if (leaks.length > 0) {
+			console.error(`[third-party] REFUSING: ${name} contiene rutas del equipo (${leaks.join(", ")}).`);
+			process.exit(1);
+		}
+	}
+	rmSync(out, { recursive: true, force: true });
+	mkdirSync(out, { recursive: true });
+	for (const [name, text] of Object.entries(files)) writeFileSync(join(out, name), text);
+
+	const uniqueTexts = (notices.match(/^### L\d{3}$/gm) ?? []).length;
+	console.log(`[third-party] ${resolved.length} paquetes npm de producción, ${uniqueTexts} textos únicos; ${pythonBoms ? "SBOM de KBOL generados" : "SBOM de KBOL NO generados"}`);
+	for (const name of Object.keys(files)) console.log(`[third-party]   ${relative(root, join(out, name)).replaceAll("\\", "/")} (${statSync(join(out, name)).size} bytes)`);
+	return { out, packages: resolved };
+}
+
+if (import.meta.main ?? process.argv[1]?.endsWith("third-party.mjs")) {
+	await generate({ offlineOk: process.argv.includes("--offline-ok") });
+}
