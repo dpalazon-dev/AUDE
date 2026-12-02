@@ -1,8 +1,12 @@
 # Changelog
 
-All notable changes to HarnessAcademico. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
+All notable changes to Aude (formerly HarnessAcademico). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
 
 ## Unreleased
+
+### Changed
+
+- The app is now called Aude: installer `Aude-<version>-x64-setup.exe`, program and shortcuts "Aude", settings in `%APPDATA%\Aude`, default study folder `Documents\Aude`. It upgrades an install made under the previous name in place; on the first launch it moves its settings folder (and the downloaded dictation model) to the new name, never deletes anything, and does not move the study folders you chose.
 
 ## [0.2.0] - 2026-12-02
 

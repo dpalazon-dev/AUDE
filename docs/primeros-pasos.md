@@ -12,7 +12,7 @@ Del instalador a tu primera práctica, en cinco pasos. Las animaciones están he
 
 Descarga el instalador de [Releases](https://github.com/dpalazon-dev/AUDE/releases) y ejecútalo. No está firmado: si SmartScreen avisa, elige **Más información → Ejecutar de todas formas**.
 
-Al abrir la app por primera vez, te pregunta dónde guardar tus datos. Por defecto es `Documentos\HarnessAcademico` (la carpeta conserva el nombre anterior por ahora), donde crea tres carpetas: `datos`, `conocimiento` y `almacen`. Todo queda en tu equipo. El primer arranque puede tardar mientras Windows comprueba los archivos nuevos.
+Al abrir la app por primera vez, te pregunta dónde guardar tus datos. Por defecto es `Documentos\Aude`, donde crea tres carpetas: `datos`, `conocimiento` y `almacen`. Todo queda en tu equipo. El primer arranque puede tardar mientras Windows comprueba los archivos nuevos.
 
 ## 2. Conecta un modelo
 

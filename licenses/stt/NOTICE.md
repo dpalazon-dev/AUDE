@@ -1,6 +1,6 @@
 # Local dictation: third-party components
 
-HarnessAcademico ships, in `resources/stt`, a speech recognition engine that works offline. The speech model is not part of the installer: the app downloads it from Hugging Face only when the person using it asks for it.
+Aude ships, in `resources/stt`, a speech recognition engine that works offline. The speech model is not part of the installer: the app downloads it from Hugging Face only when the person using it asks for it.
 
 ## whisper.cpp (`bin/`)
 
@@ -14,8 +14,8 @@ Built by this repository's `.github/workflows/stt-binaries.yml` workflow, with t
 
 ## Parakeet TDT 0.6B v3 (`ggml-parakeet-tdt-0.6b-v3-q8_0.bin`), downloaded on request
 
-- It is not distributed with the installer: the app downloads it unmodified from a pinned revision of [ggml-org/parakeet-GGUF](https://huggingface.co/ggml-org/parakeet-GGUF), checks its SHA-256 (`4d64e9e96c2792186d072fde0034df0ad670cf680a2f53069052ead827fd600e`) and stores it in `%LOCALAPPDATA%\HarnessAcademico\dictado`.
+- It is not distributed with the installer: the app downloads it unmodified from a pinned revision of [ggml-org/parakeet-GGUF](https://huggingface.co/ggml-org/parakeet-GGUF), checks its SHA-256 (`4d64e9e96c2792186d072fde0034df0ad670cf680a2f53069052ead827fd600e`) and stores it in `%LOCALAPPDATA%\Aude\dictado`.
 - Original model: [nvidia/parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), by NVIDIA, licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
 - Modification: conversion to the GGUF format and 8-bit quantization (`q8_0`) by ggml-org, published in [ggml-org/parakeet-GGUF](https://huggingface.co/ggml-org/parakeet-GGUF) under the MIT License.
 
-HarnessAcademico neither hosts nor modifies the file: it downloads it as is from that repository, and the MIT License of the conversion and the CC BY 4.0 license of the original model apply to it, with the attribution and modification notice given above.
+Aude neither hosts nor modifies the file: it downloads it as is from that repository, and the MIT License of the conversion and the CC BY 4.0 license of the original model apply to it, with the attribution and modification notice given above.

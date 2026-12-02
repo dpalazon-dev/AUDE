@@ -63,7 +63,7 @@ function fixture({ packaged = true, settings = null as string | null, updaterFai
 	}
 	const app = Object.assign(new EventEmitter(), {
 		isPackaged: packaged,
-		name: "HarnessAcademico",
+		name: "Aude",
 		setName() {},
 		getPath: () => userData,
 		setPath: (_: string, value: string) => { userData = value; },
@@ -288,9 +288,9 @@ describe("IPC de confianza y menú", () => {
 describe("empaquetado con feed de actualizaciones", () => {
 	it("electron-builder.yml declara la identidad del fork y el feed de GitHub Releases del repo público", () => {
 		const text = readFileSync(new URL("../electron-builder.yml", import.meta.url), "utf8");
-		assert.match(text, /^productName: HarnessAcademico\s*$/m);
+		assert.match(text, /^productName: Aude\s*$/m);
 		assert.match(text, /^appId: com\.harnessacademico\.app\s*$/m);
-		assert.match(text, /^publish:\s*\r?\n\s+provider: github\s*\r?\n\s+owner: dpalazon-dev\s*\r?\n\s+repo: harness-academico\s*\r?\n\s+releaseType: release\s*$/m);
+		assert.match(text, /^publish:\s*\r?\n\s+provider: github\s*\r?\n\s+owner: dpalazon-dev\s*\r?\n\s+repo: AUDE\s*\r?\n\s+releaseType: release\s*$/m);
 		assert.doesNotMatch(text, /amosblomqvist/);
 	});
 
@@ -299,8 +299,19 @@ describe("empaquetado con feed de actualizaciones", () => {
 		assert.match(script, /"--publish", "never"/);
 	});
 
-	it("el shell se llama HarnessAcademico", () => {
-		assert.match(mainSource, /const PRODUCT_NAME = "HarnessAcademico";/);
+	it("el shell se llama Aude", () => {
+		assert.match(mainSource, /const PRODUCT_NAME = "Aude";/);
 		assert.match(mainSource, /app\.setName\(PRODUCT_NAME\)/);
+	});
+
+	it("la migración del nombre anterior va tras setName y antes del cerrojo de instancia y de cualquier lectura de userData", () => {
+		const nombre = mainSource.indexOf("app.setName(PRODUCT_NAME)");
+		const migracion = mainSource.indexOf("migrarNombre(");
+		const cerrojo = mainSource.indexOf("app.requestSingleInstanceLock()");
+		const primeraLecturaDeUserData = mainSource.indexOf('app.getPath("userData")');
+		assert.ok(nombre >= 0 && migracion > nombre, "migrar después de fijar el nombre");
+		assert.ok(cerrojo > migracion, "migrar antes del cerrojo de instancia");
+		assert.ok(primeraLecturaDeUserData > migracion, "migrar antes de leer userData");
+		assert.match(mainSource, /path\.join\(app\.getPath\("userData"\), "rutas\.json"\)/, "rutas.json se lee de userData, ya migrada");
 	});
 });

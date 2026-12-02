@@ -1,8 +1,8 @@
 "use strict";
-/** Primer uso del compilado en un equipo sin `rutas.json` (fork HarnessAcademico).
+/** Primer uso del compilado en un equipo sin `rutas.json` .
  *
  * Antes, sin el archivo la app mostraba un error y se cerraba: solo servía en
- * el equipo de quien estudia. Ahora propone una carpeta base (Documentos\HarnessAcademico),
+ * el equipo de quien estudia. Ahora propone una carpeta base (Documentos\Aude),
  * deja elegir otra, y solo al aceptar crea `datos`, `conocimiento` y `almacen`
  * y escribe `rutas.json`. Nada se crea sin confirmación (spec, decisión 3).
  * `uv`, git y KBOL no se piden ni se apuntan aquí: el instalador lleva `uv` y una git
@@ -27,7 +27,7 @@ function necesitaPrimerUso({ archivo, env }) {
  * @returns {Promise<{ok: true, base: string, rutas: Record<string, string>} | {ok: false}>}
  */
 async function prepararPrimerUso({ archivo, documentos, dialog }) {
-	let base = path.join(documentos, "HarnessAcademico");
+	let base = path.join(documentos, "Aude");
 	for (;;) {
 		const { response } = await dialog.showMessageBox({
 			type: "info",

@@ -9,12 +9,18 @@
 #   - signed + notarized since 2026-10-08 (Developer ID Application cert in
 #     the login keychain; notary credentials in the LH_NOTARY keychain
 #     profile; the profile + team env vars are baked into desktop:dist).
-# Fork HarnessAcademico (2026-11): own identity (appId, productName, user
-# folder %APPDATA%\HarnessAcademico) and its own update feed (GitHub Releases
-# of the public repo, see `publish` below). Only the Windows NSIS target is
-# built here; the mac/linux sections are upstream's, untouched.
+# Fork (2026-11): own identity (appId, productName, user folder
+# %APPDATA%\Aude) and its own update feed (GitHub Releases of the public repo,
+# see `publish` below). Only the Windows NSIS target is built here; the
+# mac/linux sections are upstream's, untouched.
+#
+# appId stays com.harnessacademico.app on purpose: the NSIS GUID (uninstall
+# registry key) and the AppUserModelID derive from it, so an Aude installer
+# upgrades an install made under the previous name instead of living beside it.
+# The per-user install folder (%LOCALAPPDATA%\Programs\harnessacademico) derives
+# from package.json "name" in one-click per-user mode: keep both as they are.
 appId: com.harnessacademico.app
-productName: HarnessAcademico
+productName: Aude
 directories:
   output: dist
 # Icons (owner ruling, 2026-10-13) — per-platform sources in build/:
@@ -163,7 +169,7 @@ afterPack: scripts/after-pack.cjs
 publish:
   provider: github
   owner: dpalazon-dev
-  repo: harness-academico
+  repo: AUDE
   releaseType: release
 win:
   icon: build/icon.ico
@@ -172,7 +178,7 @@ win:
   # (desktop-dist-win runs it with --engine). The server finds them via
   # LH_STT_DIR. The Parakeet model (about 670 MB) is deliberately NOT packaged,
   # whatever vendor/stt/models holds: the app downloads it on request into
-  # %LOCALAPPDATA%\HarnessAcademico\dictado (src/server/stt-modelo.ts).
+  # %LOCALAPPDATA%\Aude\dictado (src/server/stt-modelo.ts).
   extraResources:
     - from: vendor/stt
       to: stt

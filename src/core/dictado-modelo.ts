@@ -2,7 +2,7 @@
 
 /** Un modelo descargable: de dónde, con qué huella y cuánto pesa. */
 export interface ModeloDictado {
-	/** Nombre de la carpeta donde vive, bajo `%LOCALAPPDATA%\HarnessAcademico\dictado`. Un modelo distinto, otra carpeta. */
+	/** Nombre de la carpeta donde vive, bajo `%LOCALAPPDATA%\Aude\dictado`. Un modelo distinto, otra carpeta. */
 	version: string;
 	file: string;
 	url: string;
