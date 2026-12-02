@@ -259,7 +259,7 @@ describe("el gancho de Escuchar", () => {
 		await p.pintar(CON(VIEJO, comentario("c2", ["Uno"]), comentario("c3", ["Dos"])));
 		assert.equal(p.doc.querySelectorAll('[role="status"]').length, 1, "el aviso no se repite");
 		assert.equal(dicho.length, 2);
-		assert.equal((dicho[1]!.voice as { name: string }).name, "The learner");
+		assert.equal((dicho[1]!.voice as { name: string }).name, "Mark");
 	});
 
 	it("si el motor falla, lo dice y no se rompe nada", async () => {
