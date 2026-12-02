@@ -71,6 +71,7 @@ describe("ContenidoPaleta", () => {
 		assert.match(html, /Nueva unidad/);
 		assert.match(html, /Nuevo cuaderno</, "ticket 09");
 		assert.match(html, /Repetir el tutorial</, "el tutorial se repite desde la paleta");
+		assert.match(html, /Recorrer la app</, "y el recorrido por las secciones, solo");
 		assert.equal((html.match(/>Documento \d</g) ?? []).length, 5, "sin consulta, solo las primeras fuentes");
 		assert.match(html, /italic[^"]*">Planaridad/, "la unidad propuesta se distingue");
 	});
