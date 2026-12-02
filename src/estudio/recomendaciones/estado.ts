@@ -42,7 +42,7 @@ export interface IntentoEnEstado {
   abiertoEn: string;
   /** Cuándo se congeló: ordena los intentos y fecha el momento en que la evidencia cambió. */
   congeladoEn: string;
-  /** Lo que David declaró antes de contrastar, 0–100. */
+  /** Lo que quien estudia declaró antes de contrastar, 0–100. */
   confianza: number;
   /** Fidelidad de la última calificación vigente (0–3). */
   fidelidad: number;
@@ -64,7 +64,7 @@ export interface UnidadEnEstado {
   ultimaActividad: string | null;
   capacidad: string;
   criterio: string;
-  /** Tiene una sugerencia de capacidad y criterio esperando a David que no es la Propuesta de una recomendación vigente (esa ya está en su recomendación). */
+  /** Tiene una sugerencia de capacidad y criterio esperando a quien estudia que no es la Propuesta de una recomendación vigente (esa ya está en su recomendación). */
   sugerenciaPendiente: boolean;
 }
 
@@ -81,7 +81,7 @@ export interface ResumenDeEstado {
   diasEstudiados: () => number;
   /** Todas las que hizo el tutor, con su destino. */
   recomendaciones: RecomendacionTutor[];
-  /** Los cambios del tutor que esperan a David en «Por decidir»: los pendientes que no son la Propuesta de una recomendación vigente. */
+  /** Los cambios del tutor que esperan a quien estudia en «Por decidir»: los pendientes que no son la Propuesta de una recomendación vigente. */
   cambiosPendientes: { id: string; planId: string }[];
 }
 

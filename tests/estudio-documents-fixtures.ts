@@ -13,12 +13,12 @@ export function estructura(): EstructuraV1 {
     profile: 'structure-v1', original_sha256: ORIGINAL_SHA,
     pages: [{ p: 1 }, { p: 2 }],
     units: [
-      { key: 'section=1;page=1', pages: [1], text: '1 Introduction\nAnomaly detection in water treatment plants is hard.', title: '1 Introduction', number: '1', path: ['1 Introduction'], part_type: 'introduction', references: ['3'] },
-      { key: 'section=1;table=1', pages: [1], text: 'SWaT F1 0.89', caption: 'Table 1: Results on SWaT', path: ['1 Introduction'], part_type: 'introduction' },
+      { key: 'section=1;page=1', pages: [1], text: '1 Introduction\nTraffic forecasting in road networks is hard.', title: '1 Introduction', number: '1', path: ['1 Introduction'], part_type: 'introduction', references: ['3'] },
+      { key: 'section=1;table=1', pages: [1], text: 'AlphaSet F1 0.89', caption: 'Table 1: Results on AlphaSet', path: ['1 Introduction'], part_type: 'introduction' },
       { key: 'section=2;page=2', pages: [2], text: '2 Method\nWe use a graph neural net-\nwork with “attention” over sensors.', title: '2 Method', number: '2', path: ['2 Method'], part_type: 'method', references: [] },
       { key: 'section=2;figure=1', pages: [2], text: 'Figure 1: Architecture', caption: 'Figure 1: Architecture', path: ['2 Method'], part_type: 'method' },
     ],
-    references: [{ key: '3', text: 'Goh et al. A dataset to support research in ICS security.', pages: [2], section: 'section=2;page=2' }],
+    references: [{ key: '3', text: 'Rivera et al. A dataset to support research in traffic forecasting.', pages: [2], section: 'section=2;page=2' }],
     warnings: [],
   };
 }

@@ -1,5 +1,5 @@
 /**
- * Measures retrieval against David's bench before considering embeddings.
+ * Measures retrieval against the learner's bench before considering embeddings.
  *
  *   npx tsx scripts/evaluar-recuperacion.ts --datos <datos de Estudio> [--kb <Learning>] [--almacen <dir>] [--k 5]
  *

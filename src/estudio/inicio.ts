@@ -58,7 +58,7 @@ export interface LecturaInicio {
   abierto: { chatId: string; titulo: string; fecha: string; abierto: string[]; siguiente: string } | null;
 }
 
-/** Lo que espera la decisión de David, del espacio activo: los planes que propuso el tutor, sus cambios a planes
+/** Lo que espera la decisión de quien estudia, del espacio activo: los planes que propuso el tutor, sus cambios a planes
  * activos y sus sugerencias de capacidad y criterio; y los borradores de conocimiento, que son de la base, común a
  * todos los espacios. */
 export interface PorDecidir {

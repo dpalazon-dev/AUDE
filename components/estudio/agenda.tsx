@@ -126,7 +126,7 @@ export function AgendaInicio({ datos, error, reintentar, ahora = new Date(), ocu
 	inicial?: Partial<EstadoAgenda>;
 	/** Lo que hay que leer: lo visible en el calendario y la selección. */
 	onRangos(r: { visible: Rango; seleccion: Rango }): void;
-	/** Panel del inicio (decisión de David del 24-nov-2026): el mes siempre abierto en su tarjeta, sin «Ver el mes», y
+	/** Panel del inicio (decisión de quien estudia del 24-nov-2026): el mes siempre abierto en su tarjeta, sin «Ver el mes», y
 	 * la lista del día en una tarjeta aparte, «Actividad reciente». */
 	panel?: boolean;
 }) {

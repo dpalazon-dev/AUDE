@@ -1,5 +1,5 @@
 /**
- * Los favoritos de la barra lateral: planes, documentos y cuadernos que David marca para tenerlos a mano. Son una
+ * Los favoritos de la barra lateral: planes, documentos y cuadernos que quien estudia marca para tenerlos a mano. Son una
  * preferencia de este navegador (`estudio:favoritos`), como las secciones plegadas (`secciones.ts`); no son datos
  * de Estudio. Cada favorito guarda su título para pintarse sin esperar a las lecturas.
  */

@@ -116,7 +116,7 @@ that is waiting for an answer listens:
 
 ## Explicacion in the transcript (A2UI `explain`, `recall`)
 
-The tools that ask David to write in his own words are painted in the transcript too (there is no question dock
+The tools that ask the learner to write in his own words are painted in the transcript too (there is no question dock
 any more; while one waits, the dock shows a single status line). Only the question that is waiting listens:
 
 - A text field, focused on arrival (it never takes the focus from another field). **Enter** sends

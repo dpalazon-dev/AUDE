@@ -19,27 +19,27 @@ import { ORIGINAL_SHA, tempAlmacen } from './estudio-documents-fixtures.ts';
 import { fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
 import { NOW, tempStore, unit } from './estudio-study-fixtures.ts';
 
-const CITA = 'water treatment plants is hard';
+const CITA = 'road networks is hard';
 const BLOCKS = [
-  { id: 'b1', kind: 'nota', symbol: null, text: 'Detectar anomalías en el agua es difícil.', locator: 'p. 1', quote: CITA },
+  { id: 'b1', kind: 'nota', symbol: null, text: 'Predecir el tráfico es difícil.', locator: 'p. 1', quote: CITA },
   { id: 'b2', kind: 'nota', symbol: null, text: 'Un embedding es un vector denso.', locator: '', quote: '' },
   { id: 'b3', kind: 'nota', symbol: null, text: 'Tercer párrafo.', locator: '', quote: '' },
 ];
 const ANCLA = (blockId: string, text: string, start: number) => ({ blockId, text, start, end: start + text.length, prefix: '', suffix: '' });
 const SIN_HITS: SearchResult = { hits: [], relacionados: [], cobertura: { registros: 0, secciones: 0, conversaciones: 0, notas: 0, documentosNoListos: 0, coincidencias: 0, truncado: false }, vacio: 'sin_coincidencias' };
 const etiqueta = (o: unknown) => `<propuestas>${JSON.stringify(o)}</propuestas>`;
-const PREGUNTA = { pregunta: '¿Por qué es difícil detectar anomalías en agua?', respuesta: 'Porque los fallos son raros y los datos, ruidosos.' };
-const HECHO = { afirmacion: 'Detectar anomalías en plantas de tratamiento de agua es difícil.' };
+const PREGUNTA = { pregunta: '¿Por qué es difícil predecir el tráfico?', respuesta: 'Porque los fallos son raros y los datos, ruidosos.' };
+const HECHO = { afirmacion: 'Predecir el tráfico en redes viales es difícil.' };
 
 async function fixture(t: TestContext, respuesta = `¿Difícil respecto a qué?\n${etiqueta({ recuperacion: PREGUNTA, hecho: HECHO, conexion: { tipo: 'unidad', id: 'u2', motivo: 'Comparten el gradiente.' } })}`) {
   fakeKbol(t);
   const { almacen, estructuraSha } = tempAlmacen(t);
   const store = tempStore(t);
   store.saveDocument({
-    id: 'd1', revision: 1, title: 'GDN paper', path: 'C:/p.pdf', status: 'listo', error: null, startedAt: NOW, finishedAt: NOW,
+    id: 'd1', revision: 1, title: 'ModeloA paper', path: 'C:/p.pdf', status: 'listo', error: null, startedAt: NOW, finishedAt: NOW,
     original: { sha256: ORIGINAL_SHA, bytes: 22 }, doclingSha256: null, estructuraSha256: estructuraSha, paginas: 2, contraste: { recuerdo: 0.99, respaldo: 0.99, paginasSinTexto: [] }, revisar: [], areaId: null,
   } as never, null);
-  store.saveUnit(unit({ id: 'u1', title: 'Anomalías' }), null);
+  store.saveUnit(unit({ id: 'u1', title: 'Vectores' }), null);
   store.saveUnit(unit({ id: 'u2', title: 'Gradiente' }), null);
   store.saveUnit(unit({ id: 'u3', title: 'Archivada', status: 'archivada' }), null);
   const documents = createDocumentService(store, { config: { ...documentConfig({} as NodeJS.ProcessEnv), almacen }, now: () => NOW, newId: () => 'x', signal: new AbortController().signal, onChange: () => {} });
@@ -61,7 +61,7 @@ async function fixture(t: TestContext, respuesta = `¿Difícil respecto a qué?\
   const cuadernos = createNotebookService(store, { now: () => NOW, newId: ids });
   const margen = createMargen(store, { inference, signal: new AbortController().signal, now: () => NOW, newId: ids, buscar: () => SIN_HITS, libro: createLibro(dir, { now: () => NOW, timeZone: 'Europe/Madrid' }), personajes: createPersonajes(dir) });
   const aceptacion = createAceptacion(store, { kb, now: () => NOW, newId: ids });
-  const crear = (titulo = 'Anomalías en agua') => {
+  const crear = (titulo = 'Tráfico en la ciudad') => {
     const nb = cuadernos.create({ title: titulo, kind: 'libre', unitId: 'u1', documentId: 'd1' });
     return cuadernos.save({ id: nb.id, expectedRevision: 1, title: titulo, kind: 'libre', unitId: 'u1', documentId: 'd1', blocks: BLOCKS });
   };
@@ -203,7 +203,7 @@ for (const primera of ['aceptar', 'descartar'] as const) {
   });
 }
 
-test('accepting a question inserts David\'s own retrieval block right after the paragraph, with the proposed question and answer', async t => {
+test('accepting a question inserts the learner\'s own retrieval block right after the paragraph, with the proposed question and answer', async t => {
   const f = await fixture(t);
   const nb = await conPropuestas(f);
   const out = await aceptar(f, nb, 'recuperacion');
@@ -290,7 +290,7 @@ test('accepting a fact makes a KBOL draft with origin tutor and its quote, and n
   const [d] = borradores;
   assert.deepEqual([d!.id, d!.origin, d!.status, d!.kind], [propuesta.borradorId, 'tutor', 'pendiente', 'hecho']);
   const hecho = d!.records.find(x => x.record.type === 'fact')!;
-  assert.match(JSON.stringify(hecho.record), /water treatment plants is hard/);
+  assert.match(JSON.stringify(hecho.record), /road networks is hard/);
   assert.deepEqual(out.blocks, nb.blocks, 'the page is untouched');
 });
 

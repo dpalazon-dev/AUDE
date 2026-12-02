@@ -9,7 +9,7 @@ import { colorDeTinta } from "./tintas";
 export interface Personaje {
 	id: string;
 	nombre: string;
-	/** En uno de serie, qué busca; en uno de David, sus palabras. */
+	/** En uno de serie, qué busca; en uno de quien estudia, sus palabras. */
 	descripcion: string;
 	tinta: Tinta;
 	predefinido: boolean;

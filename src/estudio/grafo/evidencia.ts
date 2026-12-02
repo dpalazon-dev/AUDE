@@ -12,7 +12,7 @@ export interface Prueba {
   tipo: 'intento' | 'reconstruccion' | 'volcado';
   attemptId?: string;
   unidadId: string;
-  /** La nota propia de David; null donde no hay valoración. */
+  /** La nota propia de quien estudia; null donde no hay valoración. */
   nota: number | null;
   /** La nota del modelo, cuando juzgó. */
   notaModelo: number | null;

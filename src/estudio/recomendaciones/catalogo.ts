@@ -55,12 +55,12 @@ export const NIVEL_DE_PISTA_ALTO = 4;
 /** «Confianza muy por encima del juicio»: la confianza (0–100) menos el juicio (la fidelidad valorada, 0–3, llevada a 0–100) llega a esta diferencia. */
 export const DIFERENCIA_DE_CONFIANZA = 50;
 
-/** Los tipos de fallo que apuntan a cómo está definida la unidad, no a cómo la practica David: no distinguir unas ideas de otras o no dar con la
+/** Los tipos de fallo que apuntan a cómo está definida la unidad, no a cómo la practica quien estudia: no distinguir unas ideas de otras o no dar con la
  * forma de lo que se pide son síntomas de una capacidad o un criterio difusos. Cuando los tres últimos intentos fallan en uno de ellos, la
  * recomendación trae una Propuesta de capacidad y criterio. Cifra inicial, ajustable. */
 export const FALLOS_DE_DEFINICION: readonly FailureType[] = ['discriminacion', 'estructural'];
 
-/** El juicio de David sobre su intento en la misma escala que la confianza: 0 → 0 … 3 → 100. */
+/** El juicio de quien estudia sobre su intento en la misma escala que la confianza: 0 → 0 … 3 → 100. */
 const juicioDe = (i: IntentoEnEstado): number => (i.fidelidad * 100) / 3;
 
 const FALLO_EN_PALABRAS: Record<FailureType, string> = {
@@ -68,7 +68,7 @@ const FALLO_EN_PALABRAS: Record<FailureType, string> = {
   discriminacion: 'distinguir unas ideas de otras', aplicacion: 'aplicarlo a un caso', transferencia: 'llevarlo a un contexto nuevo',
 };
 
-/** Las palabras con que David valora un intento al contrastar (fidelidad 0–3). */
+/** Las palabras con que quien estudia valora un intento al contrastar (fidelidad 0–3). */
 const FIDELIDAD_EN_PALABRAS = ['No lo tenía', 'Errores importantes', 'Incompleto', 'Completo'];
 
 type Patron = (recientes: IntentoEnEstado[], unidad: UnidadEnEstado, fechas: string) => string | null;
@@ -96,7 +96,7 @@ function cambiarEnfoque(estado: ResumenDeEstado): Candidata[] {
     if (unidad.intentos.length < INTENTOS_DEL_PATRON) return [];
     const recientes = unidad.intentos.slice(-INTENTOS_DEL_PATRON);
     const fechas = recientes.map(i => i.abiertoEn.slice(0, 10)).join(', ');
-    // Sin apilar: si la unidad ya tiene una sugerencia de capacidad y criterio esperando a David, esa decisión ya está en «Por decidir».
+    // Sin apilar: si la unidad ya tiene una sugerencia de capacidad y criterio esperando a quien estudia, esa decisión ya está en «Por decidir».
     if (unidad.sugerenciaPendiente) return [];
     const visto = PATRONES.map(patron => patron(recientes, unidad, fechas)).find(motivo => motivo !== null);
     const fallo = recientes[0]!.fallo;
@@ -116,7 +116,7 @@ const DEBILES_NOMBRADOS = 2;
 
 /** Lo débil, con lo que el dominio ya expone: un tema sin trabajar es el que aún no tiene unidad; una unidad sin práctica con éxito es la
  * activa del tema sin ningún intento calificado con acceso pleno (sin pistas de nivel 1 o más) y fidelidad 3, el mismo éxito que cuenta el regulador.
- * Un tema hecho, una tarea u otro hito no entran, ni el tema cuya unidad está archivada (David ya la dejó). */
+ * Un tema hecho, una tarea u otro hito no entran, ni el tema cuya unidad está archivada (Quien estudia ya la dejó). */
 type Debil = { elemento: ElementoDelPlan; motivo: 'sin-trabajar' | 'sin-exito' };
 
 function debilesDe(elemento: ElementoDelPlan, estado: ResumenDeEstado): Debil | null {
@@ -156,7 +156,7 @@ function prepararHito(estado: ResumenDeEstado): Candidata[] {
   let repetidos: Set<string> | undefined;
   const repetidosDe = () => repetidos ??= (pasos => new Set([...(pasos[0] ? [pasos[0].unitId] : []), ...pasos.filter(p => p.tipo === 'repasar').map(p => p.unitId)]))(estado.pasos());
   return estado.planes.flatMap(plan => {
-    // Sin apilar: si el plan ya tiene un cambio del tutor esperando a David, esa decisión ya está en «Por decidir».
+    // Sin apilar: si el plan ya tiene un cambio del tutor esperando a quien estudia, esa decisión ya está en «Por decidir».
     if (estado.cambiosPendientes.some(c => c.planId === plan.id)) return [];
     const preparable = hitoPreparable(plan, estado, repetidosDe);
     if (!preparable) return [];
@@ -217,7 +217,7 @@ function priorizarArea(estado: ResumenDeEstado): Candidata[] {
   // Sin apilar sobre una unidad: un tema que ya tiene su tarjeta (una vigente o la candidata de «Tema abandonado») no es el rezagado.
   const conTarjeta = new Set([...estado.recomendaciones.filter(r => r.estado === 'vigente' && r.ancla.tipo === 'unidad').map(r => r.ancla.id), ...temaAbandonado(estado).map(c => c.ancla.id)]);
   return estado.planes.flatMap(plan => {
-    // Sin apilar: si el plan ya tiene un cambio del tutor esperando a David, esa decisión ya está en «Por decidir».
+    // Sin apilar: si el plan ya tiene un cambio del tutor esperando a quien estudia, esa decisión ya está en «Por decidir».
     if (estado.cambiosPendientes.some(c => c.planId === plan.id)) return [];
     const temas = plan.elementos.flatMap(elemento => {
       const unidad = elemento.tipo === 'tema' && !elemento.hecho ? estado.unidades.find(u => u.id === elemento.unitId) : undefined;
@@ -258,7 +258,7 @@ export const ELEMENTOS_POR_DIA_DE_ESTUDIO = 1;
 
 function planEnRiesgo(estado: ResumenDeEstado): Candidata[] {
   return estado.planes.flatMap(plan => {
-    // Sin apilar: si el plan ya tiene un cambio del tutor esperando a David, esa decisión ya está en «Por decidir».
+    // Sin apilar: si el plan ya tiene un cambio del tutor esperando a quien estudia, esa decisión ya está en «Por decidir».
     if (estado.cambiosPendientes.some(c => c.planId === plan.id)) return [];
     // El primer hito sin hacer por fecha que aún no es hoy.
     const hitos = plan.elementos.flatMap((hito, indice) => {

@@ -708,7 +708,7 @@ function installMenu() {
 	Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-/** Starts the local session log, or leaves it off. Paths that identify David
+/** Starts the local session log, or leaves it off. Paths that identify the learner
  *  (home, userData, the rutas.json folders, the app folder) are replaced by
  *  labels in every event; the configured study name is masked. */
 function iniciarRegistro(dataDir) {

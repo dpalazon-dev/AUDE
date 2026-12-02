@@ -101,7 +101,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   let invalidateGrafo = () => {};
   const changed = () => { invalidateKb(); invalidateGrafo(); invalidateSearch(); recomendaciones.pedir(); if (!disposed && !deps.signal.aborted) deps.avisar(CHANGED_TOPIC); };
   const docConfig = documentConfig();
-  // La lectura de PDF (Docling) se prepara solo cuando David lo pide; el estado llega a los clientes por `estudio-changed`.
+  // La lectura de PDF (Docling) se prepara solo cuando quien estudia lo pide; el estado llega a los clientes por `estudio-changed`.
   const docling = createDoclingService(docConfig, { avisar: deps.avisar, signal: deps.signal });
   const documents = createDocumentService(study, { config: docConfig, now, newId: randomUUID, signal: deps.signal, onChange: changed, area: filter });
   const sourceExcerpt = (unit: StudyUnit): string | null => {
@@ -110,7 +110,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
       .filter((x): x is string => !!x);
     return parts.length > 0 ? parts.join('\n\n').slice(0, EXCERPT_MAX) : null;
   };
-  // The knowledge base is opened lazily: nothing is created on disk until David uses it.
+  // The knowledge base is opened lazily: nothing is created on disk until the learner uses it.
   const kbRepo = openKbRepo(kbConfig(), now);
   const kb = createKbService(study, kbRepo, documents, now);
   const practice = createPracticeService(study, { inference: deps.inference, now, newId: randomUUID, timeZone: TIME_ZONE, signal: deps.signal, sourceExcerpt, registrosDeUnidad: unit => registrosDeUnidad(unit) });
@@ -233,7 +233,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'descartar-plan': write(input => { ops.discardPlan(input); return null; }),
     'cambiar-plan': write(ops.changePlan),
     'trabajar-tema': write(ops.workOnTema),
-    // Las recomendaciones del tutor: las vigentes del espacio activo y lo que David hace con ellas. «Hablarlo» es `contexto-conversacion` con tipo «recomendacion».
+    // Las recomendaciones del tutor: las vigentes del espacio activo y lo que quien estudia hace con ellas. «Hablarlo» es `contexto-conversacion` con tipo «recomendacion».
     // Con el título de lo que habla y el objeto al que se ancla: la línea de la barra lateral los muestra.
     'recomendaciones': () => { assertActive(); return recomendaciones.vigentes().map(r => ({ ...r, ...describirRecomendacion(study, r) })); },
     'descartar-recomendacion': write(recomendaciones.descartar),
@@ -259,12 +259,12 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'borrar-documento': write(input => removeDocument(study, input, { libraryDir, now })),
     'cuadernos': () => { assertActive(); const f = filter(); return notebooks.list().filter(n => inArea(n, f)); },
     'crear-cuaderno': write(notebooks.create),
-    // Saving is frequent while David writes: it refreshes search, but does not make every open view re-read the state.
+    // Saving is frequent while the learner writes: it refreshes search, but does not make every open view re-read the state.
     'guardar-cuaderno': input => { assertActive(); const nb = notebooks.save(input); invalidateSearch(); recomendaciones.pedir(); return nb; },
     // Margin (ticket 12b): the tutor comments on a fragment on request; the comment lives in the notebook, never in the page.
     'comentar-cuaderno': writeAsync(margen.comentar),
     'descartar-comentario': write(margen.descartar),
-    // Threads (ticket 12c): David writes, the tutor answers in a second call so a failed answer can be asked again.
+    // Threads (ticket 12c): The learner writes, the tutor answers in a second call so a failed answer can be asked again.
     'responder-comentario': write(margen.responder),
     'contestar-comentario': writeAsync(margen.contestar),
     'atender-comentario': write(margen.atender),
@@ -328,9 +328,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     }),
     'kb-registrar-documento': writeAsync(kb.registerDocument),
     // Optional `contexto`: where the record is born (a unit, a notebook...), kept apart from the record's own fields.
-    'kb-capturar-hecho': writeAsync(input => { const { entrada, contexto } = separarContexto(input); return kb.captureFact(entrada, 'david', contexto); }),
-    'kb-pregunta': writeAsync(input => { const { entrada, contexto } = separarContexto(input); return kb.addQuestion(entrada, 'david', contexto); }),
-    'kb-sintesis': writeAsync(input => { const { entrada, contexto } = separarContexto(input); return kb.addSynthesis(entrada, 'david', contexto); }),
+    'kb-capturar-hecho': writeAsync(input => { const { entrada, contexto } = separarContexto(input); return kb.captureFact(entrada, 'estudiante', contexto); }),
+    'kb-pregunta': writeAsync(input => { const { entrada, contexto } = separarContexto(input); return kb.addQuestion(entrada, 'estudiante', contexto); }),
+    'kb-sintesis': writeAsync(input => { const { entrada, contexto } = separarContexto(input); return kb.addSynthesis(entrada, 'estudiante', contexto); }),
     'kb-entidades': () => { assertActive(); return kb.entities(); },
     'kb-grafo': () => { assertActive(); return grafo.lectura(); },
     'kb-nodo': input => { assertActive(); return grafo.nodo(id(fields(input, ['id'], 'input').id, 'input.id')); },

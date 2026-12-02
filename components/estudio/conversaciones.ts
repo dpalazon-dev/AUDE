@@ -61,7 +61,7 @@ export function fechaSesion(iso: string, ahora: Date = new Date()): string {
 }
 
 /** Los textos de la fila de una sesión: si es de una unidad y su título es el de la unidad (lo normal), la línea
- * principal es la fecha; si David la renombró, o no es de una unidad, el título y debajo la fecha. */
+ * principal es la fecha; si quien estudia la renombró, o no es de una unidad, el título y debajo la fecha. */
 export function textosDeSesion(c: ConversacionLista, ahora: Date = new Date()): { principal: string; fecha: string; fechaEsPrincipal: boolean } {
 	const fecha = fechaSesion(fechaDeSesion(c), ahora);
 	const igual = c.unidad !== null && c.title.trim().toLocaleLowerCase("es") === c.unidad.titulo.trim().toLocaleLowerCase("es");

@@ -91,7 +91,7 @@ describe("textosDeSesion", () => {
 		assert.equal(textosDeSesion(conv("a", "2026-11-11T10:00:00", "unidad", u, P1, { title: "  caminos MÍNIMOS " }), AHORA).fechaEsPrincipal, true);
 	});
 
-	it("si David la renombró, el título y debajo la fecha; las libres, igual", () => {
+	it("si quien estudia la renombró, el título y debajo la fecha; las libres, igual", () => {
 		const renombrada = textosDeSesion(conv("a", "2026-11-11T10:00:00", "unidad", u, P1, { title: "Dijkstra paso a paso" }), AHORA);
 		assert.deepEqual(renombrada, { principal: "Dijkstra paso a paso", fecha: "Ayer, 10:00", fechaEsPrincipal: false });
 		assert.equal(textosDeSesion(conv("l", "2026-11-12T10:00:00", "libre"), AHORA).principal, "Conversación l");

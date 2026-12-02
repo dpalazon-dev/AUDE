@@ -18,9 +18,9 @@ export interface RegisteredSources { original: string; derivada: string }
 export interface KbService {
   registerDocument(input: unknown): Promise<RegisteredSources>;
   /** `contexto` es dónde nace el registro (ver `Nacimiento`); sin él, o vacío, no se guarda ningún nacimiento. */
-  captureFact(input: unknown, origin: 'david' | 'tutor', contexto?: ContextoNacimiento): Promise<KbDraft>;
-  addQuestion(input: unknown, origin: 'david' | 'tutor', contexto?: ContextoNacimiento): Promise<KbDraft>;
-  addSynthesis(input: unknown, origin: 'david' | 'tutor', contexto?: ContextoNacimiento): Promise<KbDraft>;
+  captureFact(input: unknown, origin: 'estudiante' | 'tutor', contexto?: ContextoNacimiento): Promise<KbDraft>;
+  addQuestion(input: unknown, origin: 'estudiante' | 'tutor', contexto?: ContextoNacimiento): Promise<KbDraft>;
+  addSynthesis(input: unknown, origin: 'estudiante' | 'tutor', contexto?: ContextoNacimiento): Promise<KbDraft>;
   drafts(): KbDraft[];
   confirm(input: unknown): Promise<string>;
   discard(input: unknown): Promise<KbDraft>;
@@ -191,7 +191,7 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
     entities: knownEntities,
     drafts: () => pendingDrafts().sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
 
-    /** David registering a paper explicitly writes its sources at once; the tutor's captures only draft them. */
+    /** The learner registering a paper explicitly writes its sources at once; the tutor's captures only draft them. */
     async registerDocument(input) {
       const r = fields(input, ['documentId', 'origen', 'acceso'], 'input');
       const doc = store.getDocument(id(r.documentId, 'input.documentId'));

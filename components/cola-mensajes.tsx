@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
 
 /**
- * La cola de mensajes (diseño 3A, aprobado por David el 23-nov-2026): lo que
+ * La cola de mensajes (diseño 3A, aprobado por el proyecto el 23-nov-2026): lo que
  * se escribe mientras el tutor responde NO entra en el turno en curso; espera
  * aquí, se puede editar o quitar, y se envía junto, como un solo mensaje,
  * cuando el turno termina.

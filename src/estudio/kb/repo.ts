@@ -163,7 +163,7 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
       }
       const paths = [...previous.keys(), ...alsoAdd];
       await gitEnBase(['add', '--', ...paths]);
-      // Only this batch: whatever else David has staged in the repository stays out of the commit.
+      // Only this batch: whatever else the learner has staged in the repository stays out of the commit.
       await gitEnBase(['commit', '-q', '-m', message, '--', ...paths]);
       return await gitEnBase(['rev-parse', 'HEAD']);
     } catch (error) {

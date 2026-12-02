@@ -2,13 +2,13 @@
 
 Reglas de interfaz de HarnessAcademico. Valen para todo el código nuevo y para el que se toque. El código heredado de LearnHarness se adapta cuando se modifica por otro motivo, salvo lo que esta guía cambia en los tokens (afecta a toda la app desde el primer día).
 
-Decisiones de David del 23-nov-2026, elegidas sobre maquetas con variantes (`maquetas/` en la carpeta del proyecto): estilo «papel tranquilo», tipografía Atkinson Hyperlegible Next con ecuaciones en KaTeX, ningún borde a la izquierda, texto mínimo de 12 px subiendo el token, foco con halo suave, interruptor con pista, control segmentado para elegir entre pocas opciones, primario neutro, y estados de error y vacío explicativos.
+Decisiones de quien estudia del 23-nov-2026, elegidas sobre maquetas con variantes (`maquetas/` en la carpeta del proyecto): estilo «papel tranquilo», tipografía Atkinson Hyperlegible Next con ecuaciones en KaTeX, ningún borde a la izquierda, texto mínimo de 12 px subiendo el token, foco con halo suave, interruptor con pista, control segmentado para elegir entre pocas opciones, primario neutro, y estados de error y vacío explicativos.
 
 ## Referente
 
-**Actualización del 24-nov-2026 (decisión de David):** aspecto «limpio». Tema de fábrica «Limpio» (fondo casi blanco, tarjetas blancas con sombra suave, bordes muy claros, acento violeta) y letra **Inter** en toda la app, con iconos de trazo 1,75. Papel y Atkinson siguen elegibles en Ajustes. Donde lo de abajo diga Papel o Atkinson como valor por defecto, manda esta actualización.
+**Actualización del 24-nov-2026 (decisión de quien estudia):** aspecto «limpio». Tema de fábrica «Limpio» (fondo casi blanco, tarjetas blancas con sombra suave, bordes muy claros, acento violeta) y letra **Inter** en toda la app, con iconos de trazo 1,75. Papel y Atkinson siguen elegibles en Ajustes. Donde lo de abajo diga Papel o Atkinson como valor por defecto, manda esta actualización.
 
-**Papel tranquilo**, del tipo de Notion: claro y cálido por defecto (tema «Papel»), sin líneas entre zonas (la barra lateral, la cabecera y el contenido se separan por un fondo apenas distinto), mucho aire y una columna de lectura estrecha con letra grande. Superficies planas, un color de texto fuerte y uno apagado, sin sombras salvo en lo que flota (menús, diálogos), movimiento corto y solo cuando explica un cambio. La página es del contenido (la prosa del tutor, las notas de David); los controles se retiran a la periferia y aparecen cuando hacen falta, como las acciones de un mensaje al pasar el ratón.
+**Papel tranquilo**, del tipo de Notion: claro y cálido por defecto (tema «Papel»), sin líneas entre zonas (la barra lateral, la cabecera y el contenido se separan por un fondo apenas distinto), mucho aire y una columna de lectura estrecha con letra grande. Superficies planas, un color de texto fuerte y uno apagado, sin sombras salvo en lo que flota (menús, diálogos), movimiento corto y solo cuando explica un cambio. La página es del contenido (la prosa del tutor, las notas de quien estudia); los controles se retiran a la periferia y aparecen cuando hacen falta, como las acciones de un mensaje al pasar el ratón.
 
 **Ningún borde a la izquierda.** Ni en citas, ni en mensajes, ni en comentarios del margen, ni para marcar la fila activa. Lo que antes se marcaba con una raya lateral se marca con un fondo suave (`bg-card` o `bg-muted`) y esquinas redondeadas. Las únicas líneas verticales permitidas son estructurales: separadores de columnas de una tabla y el borde de un panel lateral (`Sheet`, el hilo al margen).
 
@@ -111,7 +111,7 @@ Las lecturas que se anuncian a lectores de pantalla usan `role="status"`; los er
 
 ## Chat (estilo assistant-ui)
 
-Decisión de David (variante B, 24-nov-2026), sobre el chat de [assistant-ui](https://www.assistant-ui.com/):
+Decisión de quien estudia (variante B, 24-nov-2026), sobre el chat de [assistant-ui](https://www.assistant-ui.com/):
 - Columna centrada de **47 rem** con la prosa a **17 px** (algo más ancha que assistant-ui, para fórmulas y tablas); la caja de texto, del mismo ancho y fija abajo.
 - **Tus mensajes**, en burbuja a la derecha (`rounded-3xl bg-card px-5 py-2.5`, hasta el 80 % del ancho), sin etiqueta visible. **Las respuestas del tutor**, sin burbuja, con sus acciones debajo al pasar el ratón.
 - **Caja de texto**: muy redondeada (`rounded-3xl`), sombra suave y botón de enviar circular con flecha hacia arriba; mientras el tutor responde, el mismo botón detiene.
@@ -119,11 +119,11 @@ Decisión de David (variante B, 24-nov-2026), sobre el chat de [assistant-ui](ht
 
 ## Inicio
 
-Variante B (panel de hoy, elegida por David el 24-nov-2026): título «Hoy en <espacio>» con el objetivo del plan; la caja de texto como en el chat; debajo, **dos columnas**. A la izquierda, «Siguiente paso» (la acción, su motivo a la vista, un solo botón principal y «Otra cosa», que despliega los demás pasos propuestos) y «Para hoy» (repasos, retomar y el resto de acciones, cada una con su motivo). A la derecha, «Esta semana» (ritmo y agenda) y «Por decidir», si hay algo, con «Revisar».
+Variante B (panel de hoy, elegida por el proyecto el 24-nov-2026): título «Hoy en <espacio>» con el objetivo del plan; la caja de texto como en el chat; debajo, **dos columnas**. A la izquierda, «Siguiente paso» (la acción, su motivo a la vista, un solo botón principal y «Otra cosa», que despliega los demás pasos propuestos) y «Para hoy» (repasos, retomar y el resto de acciones, cada una con su motivo). A la derecha, «Esta semana» (ritmo y agenda) y «Por decidir», si hay algo, con «Revisar».
 
 ## Recomendaciones
 
-Las recomendaciones del tutor tienen su propia página (`/recomendaciones`), en la barra lateral tras Progreso. Es una lista de tarjetas con el marco de las páginas de lista (`MARCO_LISTA`): cabecera «Recomendaciones» con una línea que dice para qué sirve, y una tarjeta por recomendación vigente del espacio activo (la superficie `RecomendacionDelTutor`: lo que el tutor vio, lo que recomienda y una acción principal). Sin ninguna, el estado vacío «El tutor no tiene recomendaciones ahora.». No hay personaje, penumbra, diálogo ni tarjeta en el margen del cuaderno o en la conversación: el tutor no interrumpe. El único aviso es un número en el enlace de la barra, con el estilo de la insignia de la campana (`9+` por encima de nueve), que cuenta las que David aún no ha visto; abrir la página las da por vistas.
+Las recomendaciones del tutor tienen su propia página (`/recomendaciones`), en la barra lateral tras Progreso. Es una lista de tarjetas con el marco de las páginas de lista (`MARCO_LISTA`): cabecera «Recomendaciones» con una línea que dice para qué sirve, y una tarjeta por recomendación vigente del espacio activo (la superficie `RecomendacionDelTutor`: lo que el tutor vio, lo que recomienda y una acción principal). Sin ninguna, el estado vacío «El tutor no tiene recomendaciones ahora.». No hay personaje, penumbra, diálogo ni tarjeta en el margen del cuaderno o en la conversación: el tutor no interrumpe. El único aviso es un número en el enlace de la barra, con el estilo de la insignia de la campana (`9+` por encima de nueve), que cuenta las que quien estudia aún no ha visto; abrir la página las da por vistas.
 
 ## Textos
 

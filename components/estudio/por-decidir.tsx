@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * «Por decidir» (ticket 02 de la segunda ronda; spec, historia 17): lo que espera la decisión de David, fuera del
+ * «Por decidir» (ticket 02 de la segunda ronda; spec, historia 17): lo que espera la decisión de quien estudia, fuera del
  * inicio. La barra lateral lo cuenta y abre este panel desde cualquier pantalla del armazón; sus tarjetas son las que
  * pintaba la bandeja del inicio, con las mismas operaciones de Estudio, que ejecuta `BarraLateral`.
  *

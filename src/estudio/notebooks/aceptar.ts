@@ -4,7 +4,7 @@ import type { StudyStore } from '../study/store.ts';
 import { StudyError } from '../study/types.ts';
 import { MAX_BLOCKS, type Comment, type Notebook, type Propuesta } from './types.ts';
 
-/* David's two answers to a proposal of the margin (ticket 12d). Nothing the tutor offers happens before one of them, and each
+/* The learner's two answers to a proposal of the margin (ticket 12d). Nothing the tutor offers happens before one of them, and each
  * happens once: a second click, two at once, or a comment that moved meanwhile never duplicates a block or a draft. */
 
 export interface Aceptacion {

@@ -27,7 +27,7 @@ import { A2uiActionError, NUCLEO_CATALOG_ID, type A2uiActionMessage, type A2uiCr
 export type HerramientaDePregunta = "quiz" | "probe" | "ask_user_question";
 
 /** El modo de `Pregunta` de cada herramienta: `quiz` comprueba con revelado; `probe` sondea sin revelar nada;
- *  `ask_user_question` pregunta a David, sin respuesta correcta ni veredicto. */
+ *  `ask_user_question` pregunta a quien estudia, sin respuesta correcta ni veredicto. */
 export function modoDe(herramienta: HerramientaDePregunta): "comprobar" | "sondear" | "preguntar" {
 	return herramienta === "probe" ? "sondear" : herramienta === "ask_user_question" ? "preguntar" : "comprobar";
 }
@@ -156,7 +156,7 @@ export function preguntaPendiente(herramienta: HerramientaDePregunta, toolCallId
 	};
 }
 
-/** Lo que David razonó, de una respuesta registrada: sobre la pregunta (`thinking`, antes `note`) y mientras leía. */
+/** Lo que quien estudia razonó, de una respuesta registrada: sobre la pregunta (`thinking`, antes `note`) y mientras leía. */
 export function razonamientosDe(answer: QuestionAnswerData) {
 	const razonamiento = (answer.thinking ?? answer.note)?.trim();
 	const lectura = answer.readingThinking?.trim();
@@ -180,7 +180,7 @@ export function preguntaSinRespuesta(herramienta: HerramientaDePregunta, toolCal
 }
 
 /** Superficie RESUELTA: mismo `surfaceId`, con el resultado calificado por el servidor en línea. En sondeo lleva solo
- *  lo que David eligió: ni veredicto, ni respuestas correctas, ni explicación (el tutor sí recibe el veredicto, por el
+ *  lo que quien estudia eligió: ni veredicto, ni respuestas correctas, ni explicación (el tutor sí recibe el veredicto, por el
  *  `content` del resultado y el registro de la respuesta). En ask, lo elegido y el texto libre, sin veredicto. */
 export function preguntaResuelta(herramienta: HerramientaDePregunta, toolCallId: string, rawInput: unknown, answer: QuestionAnswerData): A2uiCreateSurface | undefined {
 	const qd = questionDataDe(herramienta, toolCallId, rawInput);

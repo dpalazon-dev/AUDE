@@ -89,7 +89,7 @@ describe("las explain/recall guardadas de una conversación real salen resueltas
 			assert.equal(r.component, "Explicacion");
 			assert.equal(r.estado, "resuelta");
 			assert.equal(r.etiqueta, p.type === "tool-recall" ? "Recuerdo" : "Explicación");
-			assert.equal(r.resultado.texto, guardada.text, "el texto de David, tal cual");
+			assert.equal(r.resultado.texto, guardada.text, "el texto de quien estudia, tal cual");
 			if (p.type === "tool-recall") assert.equal(r.resultado.comprometida, undefined, "recall no revela la solución");
 			else assert.equal(r.resultado.comprometida, guardada.committed, "la comprometida del registro");
 			assert.equal(r.resultado.lectura, guardada.readingThinking);
@@ -426,7 +426,7 @@ describe("recall no revela la solución por ningún camino", () => {
 		assert.match(renderToStaticMarkup(<AnsweredCard answer={explain.output as QuestionAnswerData} input={explain.input} />), /La respuesta: /);
 	});
 
-	it("el hilo lateral no recibe la comprometida de un recall (David no la vio) y sí la de un explain", () => {
+	it("el hilo lateral no recibe la comprometida de un recall (Quien estudia no la vio) y sí la de un explain", () => {
 		const doc = sideChatLessonDocument(chat.messages);
 		assert.equal(doc.includes((guardada.committed as string).slice(0, 80)), false);
 		const explain = respondidas("explain")[0]!.output as QuestionAnswerData;
@@ -443,7 +443,7 @@ describe("recall no revela la solución por ningún camino", () => {
 	});
 });
 
-describe("lo que David lleva escrito (hilo lateral)", () => {
+describe("lo que quien estudia lleva escrito (hilo lateral)", () => {
 	it("trabajoEnCurso: el texto, si no el razonamiento, si no «Otra…»", () => {
 		assert.equal(trabajoEnCurso(undefined), "");
 		assert.equal(trabajoEnCurso({ texto: " hola ", razonamiento: "r", otra: "o" }), "hola");

@@ -8,7 +8,7 @@ function nombre(elementos: readonly ElementoPlan[], elementoId: string): string 
   return e ? `${TIPO[e.tipo]} «${e.titulo}»` : 'un elemento que ya no está en el plan';
 }
 
-/** A change in words for David, against the plan it would apply to. */
+/** A change in words for the learner, against the plan it would apply to. */
 export function describirOp(op: PlanOp, elementos: readonly ElementoPlan[]): string {
   if (op.op === 'add') return `Añadir ${TIPO[op.tipo]} «${op.titulo}»${op.fecha ? ` (${op.fecha})` : ''}${op.index === undefined ? '' : ` en la posición ${op.index + 1}`}`;
   if (op.op === 'remove') return `Quitar ${nombre(elementos, op.elementoId)}`;
@@ -58,9 +58,9 @@ export function applyOps(elementos: readonly ElementoPlan[], ops: readonly Cambi
   return next;
 }
 
-/** Why a pending proposal no longer fits its plan, in words for David; null when it can still be applied.
+/** Why a pending proposal no longer fits its plan, in words for the learner; null when it can still be applied.
  * What changed since it was written are the proposals applied to the same plan afterwards (and the one the plan
- * records as applied, in case marking it failed) and David's own edits, which raise the revision. It is stale when its
+ * records as applied, in case marking it failed) and the learner's own edits, which raise the revision. It is stale when its
  * changes no longer fit the current list, when the plan is no longer active, when it touches an element that a later
  * proposal touched, or when it places by position and the list has changed since: the number no longer points where
  * the tutor meant. */
@@ -108,7 +108,7 @@ export function applyProposal(store: StudyStore, proposalId: string, now: string
   return saved;
 }
 
-/** Discarding a proposal that no longer fits records it as stale, not as rejected by David. */
+/** Discarding a proposal that no longer fits records it as stale, not as rejected by quien estudia. */
 export function rejectProposal(store: StudyStore, proposalId: string, now: string): PlanProposal {
   const proposal = pending(store, proposalId);
   const plan = store.getPlan(proposal.planId);

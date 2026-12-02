@@ -8,7 +8,7 @@
  *
  * Nada sale del equipo. No se registra el texto de los mensajes, ni claves ni
  * cabeceras; las rutas personales se sustituyen por `~`, `<datos>`, etc. Sí se
- * registran ids de chat y títulos de sesión (decisión de David, 2026-11-23).
+ * registran ids de chat y títulos de sesión (decisión de quien estudia, 2026-11-23).
  *
  * Límites: 30 sesiones (las más antiguas se borran al arrancar) y 20 MB por
  * eventos.jsonl (después solo se escriben errores). Se desactiva con

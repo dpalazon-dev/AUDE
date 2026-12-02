@@ -21,7 +21,7 @@ export function limpiarMermaid(fuente: string): string | null {
 }
 
 export interface DibujoLeido {
-  /** The answer without the diagram, as David reads it. */
+  /** The answer without the diagram, as the learner reads it. */
   texto: string;
   mermaid: string | null;
   /** Why a diagram that was there was not kept: cut short, or over the limit. */

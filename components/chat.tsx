@@ -131,7 +131,7 @@ import { currentUserThinkingOpen, setAllUserThinkingOpen } from "@/components/th
  */
 // HarnessAcademico (estilo «papel tranquilo»): columna de lectura del ancho de la caja de texto.
 const COLUMN = "mx-auto w-full max-w-[47rem] px-6";
-// HarnessAcademico (chat estilo assistant-ui, variante B de David): columna y caja de 47 rem.
+// HarnessAcademico (chat estilo assistant-ui, variante B): columna y caja de 47 rem.
 const DOCK = "mx-auto w-full max-w-[47rem] px-4";
 // The DOCK container's fixed width (46rem) and the plan marginalia's
 // geometry (owner, plan-placement round): the bare diagram sits in the
@@ -591,7 +591,7 @@ export function Chat({
 		}
 		return ids;
 	}, [messages]);
-	const ultimoMensajeDeDavid = messages.findLastIndex(m => m.role === "user" && !isSubagentSteer(m) && m.parts.some(p => p.type === "text"));
+	const ultimoMensajeDelEstudiante = messages.findLastIndex(m => m.role === "user" && !isSubagentSteer(m) && m.parts.some(p => p.type === "text"));
 
 	const localStream = status === "submitted" || status === "streaming";
 	const busy = localStream || turnInFlight || reconciliation !== "ready";
@@ -693,7 +693,7 @@ export function Chat({
 	}, []);
 
 	// El intento de un problema (una acción `intentar` de `Problema`, ONE lane, owner 2026-10-05): se entrega por `a2ui-action` contra el
-	// problema ACTIVO, con el dibujo («Dibujar») como imagen del intento y la ocurrencia exacta del problema que David ve. Si el
+	// problema ACTIVO, con el dibujo («Dibujar») como imagen del intento y la ocurrencia exacta del problema que quien estudia ve. Si el
 	// dibujo es el mismo cuando el servidor acepta, se descarta. Empieza un turno; el problema sigue activo hasta que el tutor concluye.
 	const enviarIntento = (action: A2uiActionMessage, alAceptar?: () => void): Promise<boolean> => {
 		const occurrence = activeProblemOccurrenceOf(nativeMessages);
@@ -908,7 +908,7 @@ export function Chat({
 	// One durable companion per explanation/check, in teaching AND practice.
 	// Main requests append new raw exchanges from every thread; closing only hides the UI.
 	const workingRef = useRef("");
-	// Lo que David lleva escrito en la pregunta pendiente (`Explicacion`, `Pregunta`): se guarda por llamada en el almacén
+	// Lo que quien estudia lleva escrito en la pregunta pendiente (`Explicacion`, `Pregunta`): se guarda por llamada en el almacén
 	// de borradores de la sesión (sobrevive a navegar y volver) y alimenta al hilo lateral (`workingRef`).
 	const pendingKeyDeBorrador = pending?.key ?? (activeProblem ? claveDeBorradorDeProblema(activeProblem.toolCallId) : null);
 	const guardarBorrador = useCallback((cambio: Partial<BorradorDeSuperficie>) => {
@@ -1690,7 +1690,7 @@ ${m.texto}` : m.texto);
 									// and centered like the teacher's artifacts (contracts.ts "THE ASYNC
 									// PROTOCOL" §4). Key fallback: legacy transcripts (pre id-hygiene)
 									// can still hold empty ids — the index keeps keys unique for them.
-									<SteerDeTrabajo key={m.id || `m-${mi}`} message={m} ultimoTurno={mi > ultimoMensajeDeDavid} />
+									<SteerDeTrabajo key={m.id || `m-${mi}`} message={m} ultimoTurno={mi > ultimoMensajeDelEstudiante} />
 								) : m.role === "user" && m.parts.some((p) => p.type === "data-probe-handoff") ? (
 								// The probe→teach handoff wake (custom-message scheme): the
 								// PLANNING DIVIDER IS the seam (owner ruling 2026-09-26 — it

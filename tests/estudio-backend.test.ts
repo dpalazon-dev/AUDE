@@ -69,7 +69,7 @@ test('operations validate input and reject unknown fields', async t => {
   assert.throws(() => f.call('confirmar-unidad', { id: 'nope', expectedRevision: 1 }), /no existe/);
 });
 
-test('the tutor drafts a whole plan in one call and proposes changes; only David accepting or applying changes the plan', async t => {
+test('the tutor drafts a whole plan in one call and proposes changes; only the learner accepting or applying changes the plan', async t => {
   const f = await fixture(t);
   assert.deepEqual(f.tools().map(tool => tool.name).filter(n => n !== 'estudio_buscar' && n !== 'estudio_proponer_hecho'),
     ['estudio_estado', 'estudio_proponer_plan', 'estudio_cambiar_plan', 'estudio_proponer_capacidad', 'estudio_cerrar_bloque']);
@@ -93,7 +93,7 @@ test('the tutor drafts a whole plan in one call and proposes changes; only David
   assert.match(text.text, /hito: Parcial \(2027-01-15\)/);
 });
 
-test('the tutor suggests capability and criterion for the unit of its conversation; David accepts it', async t => {
+test('the tutor suggests capability and criterion for the unit of its conversation; the learner accepts it', async t => {
   const f = await fixture(t);
   const unit = f.call('crear-unidad', { title: 'Cadena' }) as { id: string };
   const sinUnidad = await f.tools().find(x => x.name === 'estudio_proponer_capacidad')!.execute('t1', { capability: 'Aplicarla', criterion: 'Sin pistas' }) as { isError?: boolean };
@@ -176,9 +176,9 @@ test('the briefing is composed on a conversation\'s first turn and stays the sam
   const briefing = f.briefing;
   const first = briefing({ chatId: 'chat-9', agent: 'teacher' });
   assert.match(first, /No study plan yet/);
-  f.call('crear-plan', { goal: 'Entender GDN' });
+  f.call('crear-plan', { goal: 'Entender ModeloA' });
   assert.equal(briefing({ chatId: 'chat-9', agent: 'prober' }), first);
-  assert.match(briefing({ chatId: 'chat-10', agent: 'teacher' }), /goal: Entender GDN/);
+  assert.match(briefing({ chatId: 'chat-10', agent: 'teacher' }), /goal: Entender ModeloA/);
 });
 
 test('the route reports the stage of a new unit, and the focus operations are gone', async t => {
@@ -257,7 +257,7 @@ test('the margin handlers comment on a fragment, notify the views and discard fo
   assert.equal(leido.comments[0]!.state, 'descartado');
 });
 
-test('the thread handlers store David\'s reply, ask the tutor, attend and notify the views', async t => {
+test('the thread handlers store the learner\'s reply, ask the tutor, attend and notify the views', async t => {
   const f = await fixture(t);
   const nb = f.call('crear-cuaderno', { title: 'Hilo', kind: 'libre' }) as { id: string };
   const texto = 'Un embedding es un vector denso aprendido.';
@@ -268,9 +268,9 @@ test('the thread handlers store David\'s reply, ask the tutor, attend and notify
   const ids = { id: nb.id, commentId: con.comments[0]!.id };
   const antes = f.emitted.length;
   const dicho = f.call('responder-comentario', { ...ids, text: 'Denso frente a disperso.' }) as { comments: { thread: { role: string }[] }[] };
-  assert.deepEqual(dicho.comments[0]!.thread.map(m => m.role), ['tutor', 'david']);
+  assert.deepEqual(dicho.comments[0]!.thread.map(m => m.role), ['tutor', 'estudiante']);
   const contestado = await f.call('contestar-comentario', ids) as { comments: { thread: { role: string }[] }[]; blocks: { text: string }[] };
-  assert.deepEqual(contestado.comments[0]!.thread.map(m => m.role), ['tutor', 'david', 'tutor']);
+  assert.deepEqual(contestado.comments[0]!.thread.map(m => m.role), ['tutor', 'estudiante', 'tutor']);
   assert.equal(contestado.blocks[0]!.text, texto);
   const atendido = f.call('atender-comentario', ids) as { comments: { state: string }[] };
   assert.equal(atendido.comments[0]!.state, 'atendido');
@@ -297,7 +297,7 @@ test('the proactive handlers switch the mode, report the spending and never call
   await assert.rejects(Promise.resolve().then(() => f.call('tope-proactivo', { tope: 'mucho' })), /tope/);
 });
 
-test('los mensajes que pueden llegar a David salen en español, no en inglés', async t => {
+test('los mensajes que pueden llegar a quien estudia salen en español, no en inglés', async t => {
   const f = await fixture(t);
   const plan = await f.call('crear-plan', { goal: 'Cálculo' }) as { id: string };
   // Cambios del plan desde su página: el mensaje llega a la vista.

@@ -1,6 +1,6 @@
 /**
  * Plantilla de `BorradorDeConocimiento` del catálogo `estudio` (ADR 0008, ticket 23): un hecho, una pregunta o una síntesis
- * para la base de conocimiento que espera la confirmación de David. Pura y determinista; proyección del borrador (spec,
+ * para la base de conocimiento que espera la confirmación de quien estudia. Pura y determinista; proyección del borrador (spec,
  * decisión de cierre 5): el resultado de la herramienta lleva solo el id del borrador. `surfaceId` =
  * `BorradorDeConocimiento:<id del borrador>`.
  *
@@ -16,8 +16,8 @@ export interface DatosDeBorradorDeConocimiento {
 	id: string;
 	tipo: "hecho" | "pregunta" | "sintesis";
 	estado: "pendiente" | "confirmado" | "descartado";
-	/** Quién lo redactó: de un borrador del tutor se avisa, porque el texto y la cita no son de David. */
-	origen?: "david" | "tutor";
+	/** Quién lo redactó: de un borrador del tutor se avisa, porque el texto y la cita no son de quien estudia. */
+	origen?: "estudiante" | "tutor";
 	/** El resumen del borrador: lo que se confirma o descarta. */
 	resumen: string;
 	/** Solo si dice algo más que el resumen (una pregunta o una síntesis, con su texto). */

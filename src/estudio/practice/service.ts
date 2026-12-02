@@ -35,7 +35,7 @@ export interface PracticeService {
   /** One attempt as the attempt screen shows it, to resume or review it; reveals nothing the attempt has not reached. */
   attempt(input: unknown): PublicAttempt;
   start(input: unknown): Promise<PublicAttempt>;
-  /** A retrieval question David wrote, practised like any task: same attempt, same evidence. `registros` are the records it puts to the test. */
+  /** A retrieval question the learner wrote, practised like any task: same attempt, same evidence. `registros` are the records it puts to the test. */
   startOwn(input: unknown): Promise<PublicAttempt>;
   cue(input: unknown): PublicAttempt;
   openSource(input: unknown): Promise<FrozenResult>;
@@ -97,7 +97,7 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
   }
 
   /** Freezes, records the contrast as an exposure and asks for the model's judgment. Never throws after freezing:
-   * the attempt is already final, so a failed judgment becomes a warning and David grades on his own. */
+   * the attempt is already final, so a failed judgment becomes a warning and the learner grades on his own. */
   async function freezeAndJudge(attempt: PracticeAttempt): Promise<FrozenResult> {
     const at = now();
     const frozen = store.saveAttempt(freeze(attempt, at), attempt.revision);

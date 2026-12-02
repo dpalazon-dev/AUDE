@@ -12,9 +12,9 @@ import { NOW, LATER } from './estudio-study-fixtures.ts';
  * traída del lector (cita y localizador, sin texto), notas con símbolo, un error y preguntas de recuperación. */
 const ANTIGUOS = [
   {
-    id: 'fuente', revision: 4, title: 'Taxonomía de anomalías', kind: 'fuente', unitId: null, documentId: null, createdAt: NOW, updatedAt: NOW, areaId: null,
+    id: 'fuente', revision: 4, title: 'Taxonomía de errores', kind: 'fuente', unitId: null, documentId: null, createdAt: NOW, updatedAt: NOW, areaId: null,
     blocks: [
-      { id: 'q1', kind: 'nota', symbol: null, text: '', locator: 'p. 1', quote: 'Las anomalías pueden proceder de instrumentación.' },
+      { id: 'q1', kind: 'nota', symbol: null, text: '', locator: 'p. 1', quote: 'Los errores pueden proceder de instrumentación.' },
       { id: 'q2', kind: 'nota', symbol: '≠', text: 'Fallo de sensor ≠ ataque', locator: 'p. 2', quote: 'Sus manifestaciones pueden ser similares.' },
     ],
   },

@@ -7,7 +7,7 @@ import * as path from 'node:path';
  * aquí se comprueba antes de lanzar nada, con un mensaje que dice qué pasa y qué hacer. */
 export const GUIA_KBOL = 'La app descarga y prepara KBOL sola al abrirse con conexión a internet. Si has fijado "kbol" o "uv" en rutas.json (o ESTUDIO_KBOL_DIR y ESTUDIO_UV), comprueba que apunten a un KBOL 0.13 o posterior y a un uv que existan.';
 
-/** Último recurso cuando nada fija KBOL (el servidor sin la carcasa: `npm run dev` directo, scripts): el checkout del propio autor. */
+/** Último recurso cuando nada fija KBOL (el servidor sin la carcasa: `npm run dev` directo, scripts): una copia en la carpeta personal (`~/KBOL`). */
 export const KBOL_ULTIMO_RECURSO = (home: string) => path.join(home, 'KBOL');
 
 /** Lo que la carcasa escribe en `estado.json` junto a su copia gestionada de KBOL. */

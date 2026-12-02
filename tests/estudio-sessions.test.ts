@@ -12,7 +12,7 @@ import { nombreEstudiante } from '../src/estudio/identidad.ts';
 
 const NOW = '2026-11-11T12:00:00.000Z';
 const LONG = 'Hablamos de la red de desviación de grafos y de cómo aprende la estructura entre sensores. '.repeat(6);
-const SUMMARY = { tema: 'GDN y su grafo aprendido', trabajado: ['Atención entre sensores'], claro: ['Explica el top-k'], abierto: ['Por qué el umbral es fijo'], siguiente: 'Comparar con USAD' };
+const SUMMARY = { tema: 'ModeloA y su grafo aprendido', trabajado: ['Atención entre sensores'], claro: ['Explica el top-k'], abierto: ['Por qué el umbral es fijo'], siguiente: 'Comparar con ModeloB' };
 
 function chat(id: string, updatedAt: string, extra: unknown[] = [], text = LONG): ChatRecord {
   return {
@@ -51,7 +51,7 @@ function setup(t: TestContext, options: { chats?: ChatRecord[]; cheap?: boolean;
   return { store, chats, sessions, requests, changes: () => changes };
 }
 
-test('the transcript keeps what David and the tutor said, without thinking, tools or failed turns; a long one keeps its end', () => {
+test('the transcript keeps what the learner and the tutor said, without thinking, tools or failed turns; a long one keeps its end', () => {
   const text = transcriptText(chat('c1', NOW, [], 'Hola'));
   assert.equal(text, `${nombreEstudiante()}: Hola\n\nTutor: Respuesta del tutor.`);
   const clipped = clip('a'.repeat(50) + 'FINAL', 30);
@@ -67,8 +67,8 @@ test('a conversation links the units born in it and what the study tools touched
   const f = setup(t, { chats: [chat('c1', '2026-11-11T10:00:00.000Z', traffic)] });
   f.store.saveUnit(unit({ id: 'u-born', title: 'Nacida aquí', origin: { kind: 'tutor', chatId: 'c1' } }), null);
   f.store.saveUnit(unit({ id: 'u-other', title: 'Otra' }), null);
-  f.store.saveDocument({ id: 'doc-1', revision: 1, title: 'GDN paper', path: 'C:/p.pdf', status: 'listo', error: null, startedAt: NOW, finishedAt: NOW, original: { sha256: 'a'.repeat(64), bytes: 1 }, doclingSha256: null, estructuraSha256: 'b'.repeat(64), paginas: 1, contraste: null, revisar: [], areaId: null }, null);
-  f.store.saveDraft({ id: 'draft-1', revision: 1, kind: 'hecho', summary: 's', origin: 'tutor', status: 'pendiente', createdAt: NOW, commit: null, records: [{ record: { id: 'HE-1', type: 'hecho', title: 'GDN en SWaT' } as never, body: '' }] }, null);
+  f.store.saveDocument({ id: 'doc-1', revision: 1, title: 'ModeloA paper', path: 'C:/p.pdf', status: 'listo', error: null, startedAt: NOW, finishedAt: NOW, original: { sha256: 'a'.repeat(64), bytes: 1 }, doclingSha256: null, estructuraSha256: 'b'.repeat(64), paginas: 1, contraste: null, revisar: [], areaId: null }, null);
+  f.store.saveDraft({ id: 'draft-1', revision: 1, kind: 'hecho', summary: 's', origin: 'tutor', status: 'pendiente', createdAt: NOW, commit: null, records: [{ record: { id: 'HE-1', type: 'hecho', title: 'ModeloA en AlphaSet' } as never, body: '' }] }, null);
   const [view] = f.sessions.list();
   assert.deepEqual(view!.links.map(l => [l.kind, l.id]).sort(), [['documento', 'doc-1'], ['hecho', 'HE-1'], ['unidad', 'u-born']]);
 });
@@ -121,7 +121,7 @@ test('the briefing carries what earlier conversations left open, never the curre
   const f = setup(t, { chats: [chat('before', '2026-11-10T10:00:00.000Z'), first] });
   await f.sessions.summarizeNow('before');
   const briefing = f.sessions.briefingFor({ chatId: 'now', agent: 'teacher' });
-  assert.match(briefing, /«Charla before»: GDN y su grafo aprendido/);
+  assert.match(briefing, /«Charla before»: ModeloA y su grafo aprendido/);
   assert.match(briefing, /Left open: Por qué el umbral es fijo/);
   assert.doesNotMatch(briefing, /Charla now/);
   f.store.saveUnit(unit({ id: 'u-new', title: 'Unidad posterior', status: 'activa' }), null);
@@ -140,7 +140,7 @@ test('the briefing stays within its size whatever the state', () => {
 });
 
 test('past conversations are searchable by what was said and by their summary', async t => {
-  const f = setup(t, { chats: [chat('c1', '2026-11-10T10:00:00.000Z'), chat('c2', '2026-11-10T11:00:00.000Z', [], 'Hablamos de USAD y autoencoders adversariales en WADI. '.repeat(10))] });
+  const f = setup(t, { chats: [chat('c1', '2026-11-10T10:00:00.000Z'), chat('c2', '2026-11-10T11:00:00.000Z', [], 'Hablamos de ModeloB y autoencoders adversariales en BetaSet. '.repeat(10))] });
   await f.sessions.summarizeNow('c1');
   const index = buildIndex(f.sessions.searchDocs());
   assert.equal(search(index, 'autoencoders adversariales').hits[0]!.id, 'conversacion:c2');

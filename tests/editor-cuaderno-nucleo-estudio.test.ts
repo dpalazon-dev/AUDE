@@ -248,7 +248,7 @@ describe("el menú «/»: formato primero, después los bloques de la página", 
 		for (const c of extras) { assert.ok(c.descripcion.length > 0); assert.equal(typeof c.icono, "object"); }
 	});
 
-	it("se encuentran por su nombre o por lo que David ya escribía antes, sin tildes ni mayúsculas", () => {
+	it("se encuentran por su nombre o por lo que quien estudia ya escribía antes, sin tildes ni mayúsculas", () => {
 		assert.deepEqual(ids("err"), ["insertar-error"]);
 		assert.deepEqual(ids("ERR"), ["insertar-error"]);
 		assert.deepEqual(ids("preg"), ["insertar-recuperacion"]);

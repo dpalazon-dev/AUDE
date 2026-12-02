@@ -45,7 +45,7 @@ async function fixture(t: TestContext) {
   const briefing = (c: { chatId: string; agent: 'teacher' }) => estudio.instruccionesPara(c).join('\n\n');
   /** Lo que hace el núcleo al borrar: la conversación desaparece y avisa de que la lista cambió. */
   const borrar = (chatId: string) => { chats.delete(chatId); estudio.alCambiarChats(); };
-  /** Una conversación que el núcleo crea sin contexto de estudio, con su primer mensaje de David. */
+  /** Una conversación que el núcleo crea sin contexto de estudio, con su primer mensaje de quien estudia. */
   const chatsSinContexto = (chatId: string) => { chats.set(chatId, { id: chatId, title: chatId, updatedAt: new Date().toISOString(), messages: 1 }); };
   return { call, store, abrir, briefing, borrar, chatsSinContexto, emitted, deps, dataDirectory };
 }

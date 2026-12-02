@@ -1,5 +1,5 @@
 /**
- * El margen del cuaderno (ticket 12b) sin pantalla: anclaje de un comentario a un fragmento, qué pasa cuando David
+ * El margen del cuaderno (ticket 12b) sin pantalla: anclaje de un comentario a un fragmento, qué pasa cuando quien estudia
  * edita, orden del margen, trozos resaltados y apilado.
  */
 import assert from "node:assert/strict";
@@ -122,7 +122,7 @@ describe("respuestas del tutor sin leer (limitación del 12c)", () => {
 		const { SIN_HILOS, conRespuestaNueva, sinRespuestaNueva } = await import("../components/estudio/margen.ts");
 		const cerrado = conRespuestaNueva(SIN_HILOS, "c1");
 		assert.deepEqual(cerrado.sinLeer, { c1: true });
-		assert.equal(conRespuestaNueva({ ...SIN_HILOS, abierto: "c1" }, "c1").sinLeer, undefined, "David la está leyendo");
+		assert.equal(conRespuestaNueva({ ...SIN_HILOS, abierto: "c1" }, "c1").sinLeer, undefined, "Quien estudia la está leyendo");
 		assert.deepEqual(conRespuestaNueva({ ...SIN_HILOS, abierto: "c2" }, "c1").sinLeer, { c1: true }, "otro hilo abierto no la lee");
 		assert.equal(Object.keys(sinRespuestaNueva(cerrado, "c1").sinLeer ?? {}).length, 0);
 		assert.equal(sinRespuestaNueva(SIN_HILOS, "c1"), SIN_HILOS, "sin nada que limpiar no cambia");

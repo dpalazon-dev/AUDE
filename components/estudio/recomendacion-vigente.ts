@@ -2,7 +2,7 @@
 
 /**
  * Las Recomendaciones del tutor vigentes del espacio activo, como las lee el cliente (operación `recomendaciones` de Estudio):
- * las pinta su página y la barra lateral cuenta las que David aún no ha visto.
+ * las pinta su página y la barra lateral cuenta las que quien estudia aún no ha visto.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerEvent, useServerResync } from "@/components/server-events";
@@ -13,7 +13,7 @@ export interface RecomendacionVigente {
 	tipo: string;
 	ancla: { tipo: "plan" | "unidad"; id: string };
 	elementoId: string | null;
-	/** Cuándo David abrió la página con ella (la primera vez); null si aún no la ha visto. */
+	/** Cuándo quien estudia abrió la página con ella (la primera vez); null si aún no la ha visto. */
 	mostradaEn: string | null;
 	/** De qué habla: la tarea (o, si ya no está, el plan), o la unidad. */
 	titulo: string;

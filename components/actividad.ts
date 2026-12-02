@@ -1,6 +1,6 @@
 /**
  * Actividad del tutor (harness conversacional, diseño 2A con el tick de 2C,
- * elegido por David el 23-nov-2026): cada herramienta es una línea con su
+ * elegido por el proyecto el 23-nov-2026): cada herramienta es una línea con su
  * estado y su nombre en español; mientras corre, el gerundio del paso.
  */
 

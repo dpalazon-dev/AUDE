@@ -31,7 +31,7 @@ const pagina = (cambios: Partial<PlanLeido> = {}, extra: Partial<React.Component
 	renderToStaticMarkup(<PaginaPlanEstudio plan={{ ...PLAN, ...cambios }} ocupado={false} error={null} acciones={acciones} {...extra} />);
 
 describe("PaginaPlanEstudio", () => {
-	it("pinta el objetivo editable, el progreso como marca de David y los elementos en orden, con su tipo", () => {
+	it("pinta el objetivo editable, el progreso como marca de quien estudia y los elementos en orden, con su tipo", () => {
 		const html = pagina();
 		assert.match(html, /aria-label="Objetivo del plan"[^>]*>Aprender Machine Learning<\/textarea>/);
 		assert.match(html, /role="progressbar" aria-label="Elementos del plan marcados como hechos"[^>]*aria-valuemax="4" aria-valuenow="1"/);
@@ -111,7 +111,7 @@ describe("PaginaPlanEstudio", () => {
 	});
 
 	it("llevarlo a otro espacio y archivarlo van en su menú, no al pie", () => {
-		const html = pagina({}, { espacios: [{ id: "a2", name: "Doctorado" }] });
+		const html = pagina({}, { espacios: [{ id: "a2", name: "Idiomas" }] });
 		assert.match(html, /aria-label="Más acciones del plan"/);
 		assert.doesNotMatch(html, /Archivar el plan/);
 	});
@@ -172,9 +172,9 @@ describe("PaginaPlanEstudio", () => {
 	});
 
 	it("Configuración ofrece objetivo, espacio, favoritos y archivar el plan; uno propuesto solo el objetivo", () => {
-		const html = pagina({}, { pestana: "configuracion", espacios: [{ id: "a2", name: "Doctorado" }], acciones: { ...acciones, alternarFavorito: nada } });
+		const html = pagina({}, { pestana: "configuracion", espacios: [{ id: "a2", name: "Idiomas" }], acciones: { ...acciones, alternarFavorito: nada } });
 		assert.match(html, /id="config-objetivo"[^>]*value="Aprender Machine Learning"/);
-		assert.match(html, /<option value="a2">Doctorado<\/option>/);
+		assert.match(html, /<option value="a2">Idiomas<\/option>/);
 		assert.match(html, /data-testid="config-favorito"[^>]*>Añadir a favoritos/);
 		assert.match(html, /data-testid="config-archivar"[^>]*>Archivar el plan…/);
 		const propuesto = pagina({ estado: "propuesto" }, { pestana: "configuracion" });

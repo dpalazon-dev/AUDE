@@ -1,6 +1,6 @@
 # Estudio
 
-Aplicación de escritorio para aprender cualquier tema con un tutor de IA que critica lo que David produce, en lugar de producirlo por él. Su vocabulario sale de los handoffs de metodología: aprender es un cambio duradero en lo que alguien puede hacer, y estudiar es diseñar y regular experiencias que lo producen, lo revelan, lo corrigen y lo mantienen.
+Aplicación de escritorio para aprender cualquier tema con un tutor de IA que critica lo que quien estudia produce, en lugar de producirlo por él. Su vocabulario sale de los handoffs de metodología: aprender es un cambio duradero en lo que alguien puede hacer, y estudiar es diseñar y regular experiencias que lo producen, lo revelan, lo corrigen y lo mantienen.
 
 ## Organización del estudio
 
@@ -9,14 +9,14 @@ Contexto de estudio de una materia, con sus planes, sus unidades, sus documentos
 _Avoid_: área, materia, workspace, proyecto
 
 **Plan**:
-Un objetivo con una lista plana y ordenada de elementos (temas, tareas e hitos). Un espacio puede tener varios. El que propone el tutor queda «propuesto» hasta que David lo acepta o lo descarta entero (ADR 0007).
+Un objetivo con una lista plana y ordenada de elementos (temas, tareas e hitos). Un espacio puede tener varios. El que propone el tutor queda «propuesto» hasta que quien estudia lo acepta o lo descarta entero (ADR 0007).
 _Avoid_: ruta (como objeto), currículo
 
 **Elemento del plan**:
-Una línea de un plan: un tema, una tarea o un hito. David lo marca como hecho; el ciclo de una unidad no lo marca solo.
+Una línea de un plan: un tema, una tarea o un hito. Quien estudia lo marca como hecho; el ciclo de una unidad no lo marca solo.
 
 **Tema**:
-Algo que aprender dentro de un plan. Se convierte en unidad cuando David pulsa «Trabajar»; desde entonces abre esa unidad.
+Algo que aprender dentro de un plan. Se convierte en unidad cuando quien estudia pulsa «Trabajar»; desde entonces abre esa unidad.
 _Avoid_: unidad (antes de trabajarlo), concepto (como objeto)
 
 **Tarea**:
@@ -26,11 +26,11 @@ Algo que hacer dentro de un plan, como leer un capítulo o resolver un ejercicio
 Un punto de control de un plan, como un examen o una entrega, con fecha opcional y solo informativa: las fechas de repaso salen del regulador.
 
 **Unidad**:
-Una capacidad concreta que David quiere poder ejercer, con el criterio que demuestra que la tiene. Es la unidad de trabajo: sobre ella se estudia, se practica y se registra la evidencia.
+Una capacidad concreta que quien estudia quiere poder ejercer, con el criterio que demuestra que la tiene. Es la unidad de trabajo: sobre ella se estudia, se practica y se registra la evidencia.
 _Avoid_: tema, tarjeta, concepto (como objeto)
 
 **Capacidad**:
-Lo que David quiere poder hacer al terminar una unidad.
+Lo que quien estudia quiere poder hacer al terminar una unidad.
 _Avoid_: objetivo de aprendizaje
 
 **Criterio**:
@@ -41,10 +41,10 @@ Un documento de la biblioteca que una unidad usa para exponerse; se lee por pág
 _Avoid_: paper (como término general)
 
 **Nota de fuente**:
-Lo que David captura de una fuente concreta, en sus palabras y con su localizador.
+Lo que quien estudia captura de una fuente concreta, en sus palabras y con su localizador.
 
 **Pregunta de recuperación**:
-Una pregunta con su respuesta que David escribe, o que acepta del generador tras revisarla, y que se practica como un intento. El generador solo trabaja sobre fuentes que David ya ha reconstruido.
+Una pregunta con su respuesta que quien estudia escribe, o que acepta del generador tras revisarla, y que se practica como un intento. El generador solo trabaja sobre fuentes que quien estudia ya ha reconstruido.
 _Avoid_: tarjeta, flashcard
 
 ## Actividad
@@ -57,11 +57,11 @@ _Avoid_: pipeline, flujo, fases (como secuencia obligatoria)
 Las cuatro formas de mostrar el ciclo de una unidad, sin orden obligatorio: orientar (capacidad y volcado inicial), exponer y capturar (fuentes y notas), reconstruir y contrastar (cierre de bloque y primeros intentos), mantener y usar (repasos, aplicación y uso).
 
 **Volcado inicial**:
-Lo que David escribe, sin ayuda, sobre lo que sabe, cree, no sabe y se pregunta de una unidad antes de exponerse a la fuente.
+Lo que quien estudia escribe, sin ayuda, sobre lo que sabe, cree, no sabe y se pregunta de una unidad antes de exponerse a la fuente.
 _Avoid_: diagnóstico inicial, test previo
 
 **Cierre de bloque**:
-Reconstrucción sin mirar al terminar un bloque de trabajo, contraste del tutor, reparación de David y una línea suya de cambio (Δ) y dudas (?). No cuenta como evidencia para el repaso.
+Reconstrucción sin mirar al terminar un bloque de trabajo, contraste del tutor, reparación de quien estudia y una línea suya de cambio (Δ) y dudas (?). No cuenta como evidencia para el repaso.
 
 **Intento**:
 Una práctica de una unidad: confianza declarada, respuesta sin fuente, contraste y valoración. Es la evidencia de la que salen la etapa y los repasos.
@@ -71,11 +71,11 @@ _Avoid_: ejercicio, test, flashcard
 Un intento que el regulador programa tras un intervalo.
 
 **Sesión de estudio**:
-Un bloque de trabajo de David sobre una o varias unidades, con un antes, un durante y un después. Es lenguaje para hablar del trabajo, no un registro.
+Un bloque de trabajo de quien estudia sobre una o varias unidades, con un antes, un durante y un después. Es lenguaje para hablar del trabajo, no un registro.
 _Avoid_: «sesión» a secas
 
 **Conversación**:
-Un chat de David con el tutor.
+Un chat de quien estudia con el tutor.
 _Avoid_: sesión, chat (en la interfaz)
 
 **Paso propuesto**:
@@ -83,30 +83,30 @@ La siguiente acción que la aplicación sugiere para una unidad o para el día, 
 _Avoid_: tarea obligatoria, siguiente fase
 
 **Recomendación del tutor**:
-Un aviso breve que el tutor da por su cuenta, fuera de una conversación, sobre cómo estudiar o planificar algo, con su motivo. Nunca repite el paso propuesto: este dice qué toca y la recomendación, cómo hacerlo mejor. Puede traer una Propuesta, que no se aplica hasta que David la confirma.
+Un aviso breve que el tutor da por su cuenta, fuera de una conversación, sobre cómo estudiar o planificar algo, con su motivo. Nunca repite el paso propuesto: este dice qué toca y la recomendación, cómo hacerlo mejor. Puede traer una Propuesta, que no se aplica hasta que quien estudia la confirma.
 _Avoid_: notificación, sugerencia, paso propuesto, consejo
 
 **Propuesta**:
-Un plan entero, un cambio de un plan activo o la capacidad y el criterio de una unidad que sugiere el tutor, y que no se aplica hasta que David lo confirma.
+Un plan entero, un cambio de un plan activo o la capacidad y el criterio de una unidad que sugiere el tutor, y que no se aplica hasta que quien estudia lo confirma.
 
 **Superficie**:
-La interfaz estructurada que el tutor le muestra a David (una pregunta, una explicación que escribe, un problema, un trabajo en marcha, una imagen o una propuesta), pintada con los componentes de los catálogos `nucleo` y `estudio` según el contrato A2UI. La construye el servidor con una plantilla de la herramienta tipada, no el modelo; en el chat su identificador es la llamada que la origina y fuera del chat es la proyección de un registro de estudio. Lo que solo informa (una herramienta que lee, el final de un sondeo, un cierre de problema) es una traza, no una superficie.
+La interfaz estructurada que el tutor le muestra a quien estudia (una pregunta, una explicación que escribe, un problema, un trabajo en marcha, una imagen o una propuesta), pintada con los componentes de los catálogos `nucleo` y `estudio` según el contrato A2UI. La construye el servidor con una plantilla de la herramienta tipada, no el modelo; en el chat su identificador es la llamada que la origina y fuera del chat es la proyección de un registro de estudio. Lo que solo informa (una herramienta que lee, el final de un sondeo, un cierre de problema) es una traza, no una superficie.
 _Avoid_: tarjeta, dock, widget
 
 **Oferta del margen** (en el código, `Propuesta` de un comentario de Cuadernos):
-Lo que el tutor ofrece junto a un comentario del margen: una pregunta de recuperación, un hecho para la base o una conexión con una unidad o un cuaderno. No es una Propuesta del plan: no cambia nada hasta que David la acepta con un clic (la pregunta entra como bloque suyo tras el párrafo; el hecho, como borrador con origen tutor en «Por decidir»), y la conexión se abre sin aceptarla.
+Lo que el tutor ofrece junto a un comentario del margen: una pregunta de recuperación, un hecho para la base o una conexión con una unidad o un cuaderno. No es una Propuesta del plan: no cambia nada hasta que quien estudia la acepta con un clic (la pregunta entra como bloque suyo tras el párrafo; el hecho, como borrador con origen tutor en «Por decidir»), y la conexión se abre sin aceptarla.
 _Avoid_: propuesta (a secas, se reserva para el plan y las unidades), sugerencia
 
 **Dibujo del tutor**:
-Un diagrama Mermaid que el tutor dibuja solo si David se lo pide («Dibújalo» sobre una selección o la petición en un hilo). Es del tutor, no de la página de David: se guarda con el comentario y se pinta, como superficie `DibujoDelTutor` proyectada de ese registro, bajo su párrafo y en el hilo; David puede quitarlo. El modo proactivo nunca dibuja.
+Un diagrama Mermaid que el tutor dibuja solo si quien estudia se lo pide («Dibújalo» sobre una selección o la petición en un hilo). Es del tutor, no de la página de quien estudia: se guarda con el comentario y se pinta, como superficie `DibujoDelTutor` proyectada de ese registro, bajo su párrafo y en el hilo; quien estudia puede quitarlo. El modo proactivo nunca dibuja.
 _Avoid_: esquema (a secas), gráfico
 
 **Cambio caducado**:
 Un cambio del plan pendiente que ya no se puede aplicar porque otro cambio aplicado después tocó sus elementos o su posición, porque ya no encaja en el plan o porque el plan ya no está activo. Solo cabe descartarlo; en los datos queda como `obsoleta`.
-_Avoid_: propuesta rechazada (eso lo decide David)
+_Avoid_: propuesta rechazada (eso lo decide quien estudia)
 
 **Borrador de conocimiento**:
-Un hecho para la base de conocimiento, formulado por David con su cita, pendiente de confirmar.
+Un hecho para la base de conocimiento, formulado por quien estudia con su cita, pendiente de confirmar.
 
 **Hecho del ciclo**:
 Constancia de que algo del ciclo ocurrió en una unidad, como el volcado inicial, una fuente trabajada pendiente de reconstruir o un cierre de bloque. Junto con la evidencia de práctica, es de donde sale el paso propuesto.

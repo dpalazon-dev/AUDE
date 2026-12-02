@@ -57,7 +57,7 @@ describe("salirGuardando", () => {
 		assert.deepEqual(pasos, ["guardar", "salir"]);
 	});
 
-	it("si no puede guardar, pregunta y solo sale si David confirma", async () => {
+	it("si no puede guardar, pregunta y solo sale si quien estudia confirma", async () => {
 		const falla = async () => { throw new Error("caído"); };
 		const preguntas: string[] = [];
 		let salio = false;

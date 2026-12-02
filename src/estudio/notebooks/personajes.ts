@@ -5,7 +5,7 @@ import { StudyError } from '../study/types.ts';
 import { INKS, type Ink } from './types.ts';
 import { nombreEstudiante } from '../identidad.ts';
 
-/* Los personajes del tutor (ticket 12g): cada uno es un criterio distinto sobre la misma frase. Cuatro vienen hechos; David
+/* Los personajes del tutor (ticket 12g): cada uno es un criterio distinto sobre la misma frase. Cuatro vienen hechos; quien estudia
  * crea los suyos con un nombre y una descripción en sus palabras. Se guardan en un archivo de Estudio, no en el cuaderno, y
  * valen para todos. Lo que un personaje escribe en un cuaderno lleva su id y su nombre (la firma), así que borrar el
  * personaje no borra sus comentarios. */
@@ -13,7 +13,7 @@ import { nombreEstudiante } from '../identidad.ts';
 export interface Persona {
   id: string;
   nombre: string;
-  /** Lo que ve David: en un predefinido, qué busca; en uno suyo, sus propias palabras. */
+  /** Lo que ve quien estudia: en un predefinido, qué busca; en uno suyo, sus propias palabras. */
   descripcion: string;
   tinta: Ink;
   predefinido: boolean;
@@ -23,7 +23,7 @@ export interface Persona {
 export const PERSONA_POR_DEFECTO = 'profesor';
 /** Los personajes propios que caben, y las longitudes de su nombre y su descripción. */
 export const MAX_PERSONAJES = 12, MAX_NOMBRE = 40, MAX_DESCRIPCION = 400;
-/** La tinta de un personaje propio al que David no eligió ninguna: la neutra, que se lee en cualquier tema. */
+/** La tinta de un personaje propio al que quien estudia no eligió ninguna: la neutra, que se lee en cualquier tema. */
 export const TINTA_NEUTRA: Ink = 'texto';
 
 /** Lo que cada predefinido pide al modelo. Va en inglés como todo prompt de Estudio. Cada uno está escrito para valer también
@@ -46,7 +46,7 @@ export interface ListaPersonajes { predefinidos: Persona[]; propios: Persona[]; 
 
 export interface Personajes {
   lista(): ListaPersonajes;
-  /** El personaje con ese id, o null si no existe (un id que no se conoce o uno que David borró). */
+  /** El personaje con ese id, o null si no existe (un id que no se conoce o uno que quien estudia borró). */
   buscar(personaId: string | null | undefined): Persona | null;
   /** El personaje con ese id; si no existe, el Profesor. Para elegir quién escribe, nunca para firmar lo ya escrito. */
   resolver(personaId: string | null | undefined): Persona;
@@ -60,7 +60,7 @@ const invalido = (m: string): never => { throw new StudyError('INVALID_INPUT', m
 const RESERVADOS = ['tutor', 'personaje borrado'];
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-/** Lo que el modelo lee del personaje: el nombre y lo que busca. La descripción de uno propio son palabras de David: va como dato
+/** Lo que el modelo lee del personaje: el nombre y lo que busca. La descripción de uno propio son palabras de quien estudia: va como dato
  * entre comillas, sin comillas propias, y las reglas del tutor ganan (lo dicen los prompts). */
 export function lineasDePersona(p: Persona): string[] {
   if (p.predefinido) return [`The voice you speak as in this comment: «${p.nombre}». ${INSTRUCCION[p.id] ?? ''}`.trim()];

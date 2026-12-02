@@ -1,5 +1,5 @@
 /** Rutas de trabajo del compilado (`rutas.json`). Carpetas temporales reales:
- * nunca se tocan los datos de David. */
+ * nunca se tocan los datos de quien estudia. */
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";

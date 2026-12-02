@@ -8,7 +8,7 @@
  *
  * Una comprobación de fase teach llega plegada tras «Comprobar lo entendido», con «Razonar» (`R`) para pensar mientras
  * se lee; lo escrito ahí viaja como el razonamiento de la lectura. «Descartar» (`Esc`) descarta la pregunta. Resuelta,
- * se pliega a una línea que se despliega con el texto de David, la respuesta del tutor y su razonamiento.
+ * se pliega a una línea que se despliega con el texto de quien estudia, la respuesta del tutor y su razonamiento.
  *
  * Es una vista pura: recibe el contenido ya resuelto y la función `enviar`; la implementación del catálogo
  * (`catalogo-nucleo.ts`) la conecta con el modelo de datos de la superficie.
@@ -24,10 +24,10 @@ import { composingQuestionKey } from "@/components/question-keys";
 import { finishDictation, isDictationActive, joinDictation, useDictationTarget } from "@/components/dictation";
 import { cn } from "@/lib/utils";
 import { MAX_TEXTO_PREGUNTA, type BorradorDeSuperficie } from "@/src/core";
-import { AvisoDeLongitud, CampoDeRazonamiento, EnLinea, escDeCampo, FOCO, PreguntaPlegada, RazonamientoDeDavid, useTeclado, type Razon, type TeclaDePregunta } from "./pregunta-vista";
+import { AvisoDeLongitud, CampoDeRazonamiento, EnLinea, escDeCampo, FOCO, PreguntaPlegada, RazonamientoDelEstudiante, useTeclado, type Razon, type TeclaDePregunta } from "./pregunta-vista";
 
 export type ResultadoExplicacion = {
-	/** Lo que escribió David. */
+	/** Lo que escribió quien estudia. */
 	texto: string;
 	/** La respuesta que el tutor comprometió antes de preguntar. */
 	comprometida?: string;
@@ -55,7 +55,7 @@ export interface ExplicacionVistaProps {
 	bloqueo?: string;
 	/** Descarta la pregunta (el mismo efecto que el diálogo de abortar). */
 	descartar?: () => void;
-	/** Lo que David dejó escrito (texto, razonamiento) y dónde guardar lo que escribe. */
+	/** Lo que quien estudia dejó escrito (texto, razonamiento) y dónde guardar lo que escribe. */
 	borrador?: BorradorDeSuperficie;
 	guardarBorrador?: (cambio: Partial<BorradorDeSuperficie>) => void;
 	/** Dispara `responder` con el texto y el razonamiento de la lectura. */
@@ -253,7 +253,7 @@ function ExplicacionResuelta(v: ExplicacionVistaProps & { resultado: ResultadoEx
 	);
 }
 
-/** Lo que se ve al desplegar: el enunciado, lo que escribió David, la respuesta del tutor y su razonamiento. */
+/** Lo que se ve al desplegar: el enunciado, lo que escribió quien estudia, la respuesta del tutor y su razonamiento. */
 export function DetalleDeExplicacion(v: ExplicacionVistaProps & { resultado: ResultadoExplicacion }) {
 	const r = v.resultado;
 	const titulo = "text-xs font-medium uppercase tracking-wide text-muted-foreground";
@@ -276,7 +276,7 @@ export function DetalleDeExplicacion(v: ExplicacionVistaProps & { resultado: Res
 					</div>
 				)}
 			</div>
-			<RazonamientoDeDavid resultado={r} />
+			<RazonamientoDelEstudiante resultado={r} />
 		</>
 	);
 }

@@ -36,8 +36,6 @@ npm run registros
 
 Imprime el resumen de la última sesión (instalada o de desarrollo). Opciones: `--ultimas N` (tabla de N sesiones y errores que se repiten), `--dev`, `--instalado`, `--carpeta <ruta>`, `--json`, `--donde`.
 
-Desde cualquier carpeta, la skill de usuario `revisar-registros` (`~/.claude/skills/revisar-registros/`, fuera de git) lee esos datos, sitúa cada error en el código y redacta un informe de uso, fallos y siguiente acción.
-
 No hay visor externo: para un usuario y sesiones de un día, Grafana+Loki o SigNoz piden Docker y varios servicios, y Seq no es open source. Si algún día hace falta consultar muchas sesiones a mano, DuckDB lee los JSONL directamente.
 
 ## Qué se registra y qué no

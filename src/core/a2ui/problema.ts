@@ -26,11 +26,11 @@ import { MAX_TEXTO_PREGUNTA } from "./pregunta.ts";
 /** El nombre de la acción de `Problema` que entrega un intento y abre turno con el tutor. */
 export const PROBLEMA_INTENTAR = "intentar";
 
-/** La clave del almacén de borradores de la sesión para lo que David lleva escrito en el problema activo (la de una pregunta pendiente es
+/** La clave del almacén de borradores de la sesión para lo que quien estudia lleva escrito en el problema activo (la de una pregunta pendiente es
  *  su propia clave): por llamada `problem`, para que sobreviva a navegar y volver. */
 export const claveDeBorradorDeProblema = (problemCallId: string) => `problema:${problemCallId}`;
 
-/** Un intento de David: su razonamiento y cuántas imágenes (dibujos) adjuntó. Las imágenes no viajan en la superficie. */
+/** Un intento de quien estudia: su razonamiento y cuántas imágenes (dibujos) adjuntó. Las imágenes no viajan en la superficie. */
 export interface IntentoDeProblema {
 	texto: string;
 	imagenes?: number;

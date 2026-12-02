@@ -157,7 +157,7 @@ describe("el propósito, montado", () => {
 		assert.deepEqual(PROPUESTAS_A_LA_VISTA, PROPUESTAS_PROPOSITO.filter(p => p !== SOLO_ESCUCHA));
 	});
 
-	it("elegir una propuesta rellena la línea y la guarda; David puede seguir editándola", async () => {
+	it("elegir una propuesta rellena la línea y la guarda; quien estudia puede seguir editándola", async () => {
 		const f = await pintar();
 		await f.clic(f.dom.document.querySelectorAll("[data-propuesta]")[1]!);
 		assert.deepEqual(f.cambios, [{ proposito: "Busca mis errores" }]);

@@ -2,7 +2,7 @@
 
 /**
  * El estado de una nota `?` o `⚠` (ticket 03 de «marcas propias»), bajo su texto. Una nota abierta no escribe su estado: solo
- * ofrece, al pasar el ratón o con el foco en la nota, «Resolver» (una línea donde David escribe cómo se resolvió) y, si es de
+ * ofrece, al pasar el ratón o con el foco en la nota, «Resolver» (una línea donde quien estudia escribe cómo se resolvió) y, si es de
  * pasaje, «Contrasta con…» (un desplegable flotante con los otros pasajes de las notas de fuente del espacio, por su cita). Una
  * nota resuelta enseña siempre su resolución, en un párrafo aparte con una línea de éxito a la izquierda, y ofrece «Reabrir» con
  * la misma regla de los controles. Nada de esto toca el texto de la nota: la resolución y el enlace son campos aparte del bloque
@@ -16,7 +16,7 @@ import { rutaCuaderno, type EnlaceNota, type Pasaje } from "./cuadernos";
 import { rutaLector } from "./documentos";
 import { estadoDeNota, type Nota } from "./pagina";
 
-/** Lo que David puede hacer con el estado de una nota; el editor conectado llama al servidor. `true`: se hizo; `false`: falló y el indicador de guardado dice por qué. */
+/** Lo que quien estudia puede hacer con el estado de una nota; el editor conectado llama al servidor. `true`: se hizo; `false`: falló y el indicador de guardado dice por qué. */
 export interface AccionesEstadoNota {
 	resolver(bloqueId: string, resolucion: string): Promise<boolean>;
 	reabrir(bloqueId: string): Promise<boolean>;
@@ -43,7 +43,7 @@ export function rutaDePasaje(p: Pasaje): string {
 }
 
 /**
- * La línea donde David escribe cómo se resolvió una nota: la misma en el cuaderno y en la conversación que nació de la nota. Nace
+ * La línea donde quien estudia escribe cómo se resolvió una nota: la misma en el cuaderno y en la conversación que nació de la nota. Nace
  * vacía (nadie le sugiere la resolución); «Guardar» y Intro entregan la línea recortada a `guardar`, que decide si se cierra.
  */
 export function LineaDeResolucion({ ocupado, guardar, cancelar }: {
