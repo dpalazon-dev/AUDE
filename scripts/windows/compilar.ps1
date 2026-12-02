@@ -16,7 +16,7 @@ $build = if ($Compilado) { [IO.Path]::GetFullPath($Compilado) } else { Join-Path
 $timer = [Diagnostics.Stopwatch]::StartNew()
 $step = 'Preparar el worktree'
 $locked = $false
-$mutex = [Threading.Mutex]::new($false, 'Local\HarnessAcademico-Compilar')
+$mutex = [Threading.Mutex]::new($false, 'Local\Aude-Compilar')
 
 function Invoke-Git {
     & git -c core.fsmonitor=false @args
@@ -37,8 +37,8 @@ function Invoke-Npm {
 # Un fallo del precalentamiento avisa pero no invalida la instalación.
 function Invoke-Precalentamiento {
     param([string]$Directorio)
-    $exe = Join-Path $Directorio 'HarnessAcademico.exe'
-    $rutasReales = Join-Path $env:APPDATA 'HarnessAcademico\rutas.json'
+    $exe = Join-Path $Directorio 'Aude.exe'
+    $rutasReales = Join-Path $env:APPDATA 'Aude\rutas.json'
     $uv = $null
     if (Test-Path -LiteralPath $rutasReales) {
         try { $uv = (Get-Content -LiteralPath $rutasReales -Raw | ConvertFrom-Json).uv } catch { }
@@ -48,7 +48,7 @@ function Invoke-Precalentamiento {
         Write-Warning 'Sin precalentar: no encuentro uv.exe.'
         return
     }
-    $temp = Join-Path ([IO.Path]::GetTempPath()) ('harnessacademico-precalentar-' + [guid]::NewGuid().ToString('N'))
+    $temp = Join-Path ([IO.Path]::GetTempPath()) ('aude-precalentar-' + [guid]::NewGuid().ToString('N'))
     $names = 'LH_DATA_DIR', 'ESTUDIO_KB_DIR', 'KBOL_ALMACEN', 'ESTUDIO_UV'
     $previous = @{}
     foreach ($n in $names) { $previous[$n] = [Environment]::GetEnvironmentVariable($n, 'Process') }
@@ -86,7 +86,7 @@ function Invoke-Precalentamiento {
     } finally {
         foreach ($n in $names) { [Environment]::SetEnvironmentVariable($n, $previous[$n], 'Process') }
         # Solo lo lanzado aquí: la copia instalada no estaba abierta (se cerró antes de instalar).
-        $mine = @(Get-Process -Name HarnessAcademico -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Directorio, [StringComparison]::OrdinalIgnoreCase) })
+        $mine = @(Get-Process -Name Aude -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Directorio, [StringComparison]::OrdinalIgnoreCase) })
         if ($mine.Count -gt 0) {
             Write-Warning "Quedaban $($mine.Count) procesos del arranque de prueba; los cierro."
             $mine | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -135,7 +135,7 @@ try {
 
         $step = 'Compilar y comprobar el instalador'
         Invoke-Npm run desktop:dist:win
-        $installer = Join-Path $build "dist\HarnessAcademico-$($manifest.version)-x64-setup.exe"
+        $installer = Join-Path $build "dist\Aude-$($manifest.version)-x64-setup.exe"
         if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Falta $installer." }
     } finally {
         Pop-Location
@@ -146,18 +146,21 @@ try {
         return
     }
 
-    $step = 'Cerrar HarnessAcademico antes de instalar'
-    $running = @(Get-Process -Name HarnessAcademico -ErrorAction SilentlyContinue)
+    # También el nombre anterior (HarnessAcademico): una copia instalada antes del cambio de nombre
+    # sigue abierta bajo él y el instalador no la vería.
+    $step = 'Cerrar Aude antes de instalar'
+    $nombres = 'Aude', 'HarnessAcademico'
+    $running = @(Get-Process -Name $nombres -ErrorAction SilentlyContinue)
     foreach ($app in $running | Where-Object MainWindowHandle -ne 0) {
         [void]$app.CloseMainWindow()
     }
     $deadline = [Diagnostics.Stopwatch]::StartNew()
-    while (Get-Process -Name HarnessAcademico -ErrorAction SilentlyContinue) {
-        if ($deadline.Elapsed.TotalSeconds -ge 15) { throw 'Cierra HarnessAcademico y vuelve a ejecutar la compilación.' }
+    while (Get-Process -Name $nombres -ErrorAction SilentlyContinue) {
+        if ($deadline.Elapsed.TotalSeconds -ge 15) { throw 'Cierra Aude y vuelve a ejecutar la compilación.' }
         Start-Sleep -Milliseconds 250
     }
 
-    $step = 'Instalar HarnessAcademico'
+    $step = 'Instalar Aude'
     $setup = Start-Process -FilePath $installer -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
     if ($setup.ExitCode -ne 0) { throw "El instalador terminó con código $($setup.ExitCode)." }
     Write-Host "Instalado $sha en $($timer.Elapsed)."

@@ -1,6 +1,6 @@
 # uv and MinGit: third-party components
 
-HarnessAcademico ships, in `resources/tools`, two programs so that whoever installs the app does not have to install anything by hand. They are downloaded when the installer is built, by `scripts/tools-fetch.mjs`, pinned by SHA-256, and distributed unmodified.
+Aude ships, in `resources/tools`, two programs so that whoever installs the app does not have to install anything by hand. They are downloaded when the installer is built, by `scripts/tools-fetch.mjs`, pinned by SHA-256, and distributed unmodified.
 
 ## uv (`tools/uv/uv.exe`)
 

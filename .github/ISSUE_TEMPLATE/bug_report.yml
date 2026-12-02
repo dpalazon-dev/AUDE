@@ -19,7 +19,7 @@ body:
     id: version
     attributes:
       label: Aude version or build
-      description: The installer filename (for example `HarnessAcademico-X.Y.Z-x64-setup.exe`) or the source commit. If you cannot find it, write "unknown".
+      description: The installer filename (for example `Aude-X.Y.Z-x64-setup.exe`) or the source commit. If you cannot find it, write "unknown".
     validations:
       required: true
   - type: input
@@ -47,7 +47,7 @@ body:
     id: log_excerpt
     attributes:
       label: Log excerpt (optional)
-      description: The last lines of `%APPDATA%\HarnessAcademico\logs\main.log` around the problem. Remove paths, names and anything private first.
+      description: The last lines of `%APPDATA%\Aude\logs\main.log` around the problem. Remove paths, names and anything private first.
       render: text
     validations:
       required: false

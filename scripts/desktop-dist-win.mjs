@@ -101,9 +101,9 @@ run("Empaquetar NSIS", node, [npm, "exec", "--offline", "--", "electron-builder"
 
 const resources = join(root, "dist", "win-unpacked", "resources");
 const payload = join(resources, "server", "standalone");
-const runtime = join(root, "dist", "win-unpacked", "HarnessAcademico.exe");
+const runtime = join(root, "dist", "win-unpacked", "Aude.exe");
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
-const installer = join(root, "dist", `HarnessAcademico-${version}-x64-setup.exe`);
+const installer = join(root, "dist", `Aude-${version}-x64-setup.exe`);
 for (const file of [installer, runtime, join(resources, "app.asar"), join(payload, "server.js")]) {
 	if (!lstatSync(file, { throwIfNoEntry: false })?.size) throw new Error(`Falta el archivo del paquete: ${file}`);
 }

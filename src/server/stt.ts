@@ -8,7 +8,7 @@
  *   bin/parakeet-cli(.exe) + its ggml/parakeet libraries
  *   models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin   (development only)
  * The engine ships in the installer; the model (about 670 MB) does not: the
- * app downloads it on request into %LOCALAPPDATA%\HarnessAcademico\dictado\<model>
+ * app downloads it on request into %LOCALAPPDATA%\Aude\dictado\<model>
  * (src/server/stt-modelo.ts). In development a model under vendor/stt wins.
  *
  * GPU: the binaries are built with GGML_BACKEND_DL, so ggml loads the

@@ -1,10 +1,10 @@
 "use strict";
-/** KBOL gestionado por la app (fork HarnessAcademico).
+/** KBOL gestionado por la app.
  *
  * Quien instala la app no clona nada: si `rutas.json` no fija `kbol` ni hay
  * `ESTUDIO_KBOL_DIR`, la app usa su propia copia de una versión de KBOL fijada
  * aquí (KBOL público, dpalazon-dev/KBOL), en
- * `%LOCALAPPDATA%\HarnessAcademico\kbol\<versión>`: fuera de los datos del usuario,
+ * `%LOCALAPPDATA%\Aude\kbol\<versión>`: fuera de los datos del usuario,
  * porque es código descargable y reconstruible (con su entorno de Python, unas
  * decenas de MB).
  *
@@ -19,6 +19,7 @@ const childProcess = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { carpetaLocal } = require("./migracion-nombre.cjs");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 
@@ -37,10 +38,11 @@ const KBOL = {
 const MARCA = ".harnessacademico-listo";
 const ESTADO = "estado.json";
 
-/** `%LOCALAPPDATA%\HarnessAcademico\kbol` (en otros sistemas, `~/.local/share/HarnessAcademico/kbol`). */
+/** `%LOCALAPPDATA%\Aude\kbol` (en otros sistemas, `~/.local/share/Aude/kbol`). Si solo hay una copia lista bajo el nombre
+ *  anterior (`HarnessAcademico`), se sigue usando esa: el entorno de Python de una copia no sobrevive a moverla de sitio. */
 function carpetaBase({ env, home }) {
 	const datos = process.platform === "win32" ? (env.LOCALAPPDATA || path.join(home, "AppData", "Local")) : path.join(home, ".local", "share");
-	return path.join(datos, "HarnessAcademico", "kbol");
+	return carpetaLocal({ datosLocales: datos, sub: "kbol", hay: (base) => estaListo(carpetaDe(base)) });
 }
 const carpetaDe = (base) => path.join(base, KBOL.version);
 const archivoEstado = (base) => path.join(base, ESTADO);

@@ -3,7 +3,7 @@
  * patrón que la lectura de PDF (`src/estudio/docling.ts`): un servicio que es dueño del estado (`listo | falta | preparando |
  * error`), avisa de cada cambio por `estudio-changed` y no bloquea la app.
  *
- * Vive fuera de los datos del usuario, en `%LOCALAPPDATA%\HarnessAcademico\dictado\<versión-del-modelo>\`: es un fichero
+ * Vive fuera de los datos del usuario, en `%LOCALAPPDATA%\Aude\dictado\<versión-del-modelo>\`: es un fichero
  * descargable y reconstruible. La descarga va a `<modelo>.part`, es reanudable (cabecera Range) y solo se promueve a su
  * nombre definitivo cuando el tamaño y el SHA-256 coinciden con los fijados en `src/core/dictado-modelo.ts`; si no
  * coinciden, se descarta. Cancelar o perder la conexión deja el parcial para retomarlo. El audio nunca sale del equipo:
@@ -21,10 +21,13 @@ import { emit } from "../core/events.ts";
 /** Margen libre que se pide además de lo que falta por descargar. */
 const MARGEN_DE_DISCO = 64 * 1024 * 1024;
 
-/** `%LOCALAPPDATA%\HarnessAcademico\dictado\<versión>` (en otros sistemas, `~/.local/share/HarnessAcademico/dictado/<versión>`). */
+/** `%LOCALAPPDATA%\Aude\dictado\<versión>` (en otros sistemas, `~/.local/share/Aude/dictado/<versión>`). Si el arranque no pudo mover
+ *  la carpeta del nombre anterior (`HarnessAcademico`) y solo existe esa, se sigue usando: son ≈670 MB y no se copian. */
 export function carpetaDictado(env: Record<string, string | undefined> = process.env, home: string = os.homedir()): string {
 	const datos = process.platform === "win32" ? (env.LOCALAPPDATA || path.join(home, "AppData", "Local")) : path.join(home, ".local", "share");
-	return path.join(datos, "HarnessAcademico", "dictado", DICTADO_MODELO.version);
+	const nueva = path.join(datos, "Aude", "dictado");
+	const anterior = path.join(datos, "HarnessAcademico", "dictado");
+	return path.join(!fs.existsSync(nueva) && fs.existsSync(anterior) ? anterior : nueva, DICTADO_MODELO.version);
 }
 
 const rutaModelo = (carpeta: string, modelo: ModeloDictado) => path.join(carpeta, modelo.file);

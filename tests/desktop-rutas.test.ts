@@ -80,7 +80,7 @@ async function arrancar(rutasJson: unknown, env: Record<string, string> = {}, oc
 	};
 	const context = {
 		require: (id: string) => id in modules ? modules[id] : mainRequire(id),
-		process: Object.assign(new EventEmitter(), { platform: "win32", argv: [], env, execPath: "C:\\fixture\\HarnessAcademico.exe", resourcesPath: "C:\\fixture\\resources" }),
+		process: Object.assign(new EventEmitter(), { platform: "win32", argv: [], env, execPath: "C:\\fixture\\Aude.exe", resourcesPath: "C:\\fixture\\resources" }),
 		__dirname: path.dirname(mainFile), URL, AbortController, setInterval() {}, setTimeout() {},
 		console: { log() {} },
 	};
@@ -135,14 +135,14 @@ describe("primer uso: sin rutas.json en este equipo", () => {
 	it("pregunta antes de crear nada; «Salir» no crea carpetas ni archivo y sale sin error", async () => {
 		const f = await arrancar(null);
 		assert.equal(f.preguntas.length, 1);
-		assert.match(f.preguntas[0]!, /HarnessAcademico/);
+		assert.match(f.preguntas[0]!, /Aude/);
 		assert.equal(existsSync(path.join(f.userData, "rutas.json")), false);
-		assert.equal(existsSync(path.join(f.userData, "HarnessAcademico")), false);
+		assert.equal(existsSync(path.join(f.userData, "Aude")), false);
 		assert.deepEqual(f.spawns, []); assert.deepEqual(f.dialogs, []); assert.deepEqual(f.exits, [0]);
 	});
 	it("«Usar esta carpeta» crea las tres carpetas y rutas.json, y arranca con ellas", async () => {
 		const f = await arrancar(null, {}, undefined, [0]);
-		const base = path.join(f.userData, "HarnessAcademico"); // en la prueba, Documentos es userData
+		const base = path.join(f.userData, "Aude"); // en la prueba, Documentos es userData
 		const escrito = JSON.parse(readFileSync(path.join(f.userData, "rutas.json"), "utf8"));
 		assert.equal(escrito.datos, path.join(base, "datos"));
 		assert.equal(escrito.conocimiento, path.join(base, "conocimiento"));

@@ -86,11 +86,25 @@ test("la URL del modelo fija una revisión de Hugging Face, no `main`, y la huel
 	assert.match(DICTADO_MODELO.sha256, /^[0-9a-f]{64}$/);
 });
 
-test("el modelo vive en %LOCALAPPDATA%\\HarnessAcademico\\dictado\\<versión>, fuera de los datos del usuario", () => {
+test("el modelo vive en %LOCALAPPDATA%\\Aude\\dictado\\<versión>, fuera de los datos del usuario", () => {
 	const esperado = process.platform === "win32"
-		? path.join("C:\\Datos\\Local", "HarnessAcademico", "dictado", DICTADO_MODELO.version)
-		: path.join("/home/ana", ".local", "share", "HarnessAcademico", "dictado", DICTADO_MODELO.version);
+		? path.join("C:\\Datos\\Local", "Aude", "dictado", DICTADO_MODELO.version)
+		: path.join("/home/ana", ".local", "share", "Aude", "dictado", DICTADO_MODELO.version);
 	assert.equal(carpetaDictado({ LOCALAPPDATA: "C:\\Datos\\Local" }, "/home/ana"), esperado);
+});
+
+test("si solo existe la carpeta del nombre anterior se sigue usando; con la nueva, manda la nueva", (t) => {
+	const local = fs.mkdtempSync(path.join(os.tmpdir(), "aude-dictado-"));
+	t.after(() => fs.rmSync(local, { recursive: true, force: true }));
+	const env = process.platform === "win32" ? { LOCALAPPDATA: local } : {};
+	const home = local;
+	const raiz = (nombre: string) => process.platform === "win32" ? path.join(local, nombre) : path.join(local, ".local", "share", nombre);
+	const resolver = () => carpetaDictado(env, home);
+	assert.equal(resolver(), path.join(raiz("Aude"), "dictado", DICTADO_MODELO.version), "sin nada, la nueva");
+	fs.mkdirSync(path.join(raiz("HarnessAcademico"), "dictado"), { recursive: true });
+	assert.equal(resolver(), path.join(raiz("HarnessAcademico"), "dictado", DICTADO_MODELO.version), "solo la antigua");
+	fs.mkdirSync(path.join(raiz("Aude"), "dictado"), { recursive: true });
+	assert.equal(resolver(), path.join(raiz("Aude"), "dictado", DICTADO_MODELO.version), "con la nueva, la nueva");
 });
 
 test("sin descargar está «falta»; preparar descarga, comprueba el SHA-256 y termina en «listo» sin dejar parcial", async (t) => {

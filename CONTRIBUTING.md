@@ -58,7 +58,7 @@ AI-assisted and hand-written contributions follow the same standards; you are re
 
 ## Bug reports
 
-Include the app version, Windows version, what you did, what you expected and what happened. A log excerpt from `%APPDATA%\HarnessAcademico\logs\main.log` helps. Never publish credentials, `auth.json`, private study records or course materials you cannot share; use synthetic examples instead.
+Include the app version, Windows version, what you did, what you expected and what happened. A log excerpt from `%APPDATA%\Aude\logs\main.log` helps. Never publish credentials, `auth.json`, private study records or course materials you cannot share; use synthetic examples instead.
 
 ## Review
 

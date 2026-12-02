@@ -62,7 +62,7 @@ Aude releases only the unsigned Windows x64 NSIS installer. Installed apps updat
 
 ### Draft verification
 
-The last step of the packaging job is read-only. It fails unless the release is still a draft, holds exactly `HarnessAcademico-<version>-x64-setup.exe`, its `.blockmap`, its `.sha256` and `latest.yml` (which must name that installer and version), and the checksum matches the downloaded installer. Only the upload and this step receive the token. The tests in [`tests/release-workflow.test.ts`](../tests/release-workflow.test.ts) fail if the workflow loses any gate, the checksum upload or this verification.
+The last step of the packaging job is read-only. It fails unless the release is still a draft, holds exactly `Aude-<version>-x64-setup.exe`, its `.blockmap`, its `.sha256` and `latest.yml` (which must name that installer and version), and the checksum matches the downloaded installer. Only the upload and this step receive the token. The tests in [`tests/release-workflow.test.ts`](../tests/release-workflow.test.ts) fail if the workflow loses any gate, the checksum upload or this verification.
 
 ## Release runbook
 
@@ -89,7 +89,7 @@ One or two sentences on what this release is about.
 
 ## Install
 
-Download `HarnessAcademico-X.Y.Z-x64-setup.exe`. It is unsigned: SmartScreen warns, choose *More info → Run anyway*. Install over the previous version; your data stays where it is.
+Download `Aude-X.Y.Z-x64-setup.exe`. It is unsigned: SmartScreen warns, choose *More info → Run anyway*. Install over the previous version; your data stays where it is. If the previous version was installed under the old name (HarnessAcademico), the installer upgrades it in place, and on first launch the app moves its settings folder to the new name; the study data folders you chose are not moved.
 
 SHA-256: `<from the .sha256 asset>`
 ```

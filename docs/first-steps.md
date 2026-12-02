@@ -12,7 +12,7 @@ From the installer to your first practice attempt, in five steps. The animations
 
 Download the installer from [Releases](https://github.com/dpalazon-dev/AUDE/releases) and run it. It is not signed: if SmartScreen warns you, choose **More info → Run anyway**.
 
-On first launch the app asks where to keep your data. The default is `Documents\HarnessAcademico` (the folder keeps the previous name for now), where it creates three folders: `datos`, `conocimiento` and `almacen`. Everything stays on your computer. The first launch can be slow while Windows scans the new files.
+On first launch the app asks where to keep your data. The default is `Documents\Aude`, where it creates three folders: `datos`, `conocimiento` and `almacen`. Everything stays on your computer. The first launch can be slow while Windows scans the new files.
 
 ## 2. Connect a model
 
