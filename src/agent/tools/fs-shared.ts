@@ -214,6 +214,19 @@ export function resolveSourcePath(p?: string, policy?: ResolvedFileAccessPolicy)
 	return guardSourcePath(checkedSourcePath(resolved, sourcePathCheck(home), uncAllowedFor(home, policy)), policy);
 }
 
+/**
+ * Valida y resuelve una ruta que el usuario eligio con un gesto nativo y que se va a CONCEDER (adjuntar a un
+ * chat o anadir como carpeta). Mismo orden que las herramientas: rechazo lexico de UNC, dispositivos y nombres
+ * reservados ANTES de tocar el disco, realpath, rechazo de un destino de red y lista de denegacion (sobre la
+ * ruta y sobre el realpath). Devuelve el realpath, que es lo que se guarda. No aplica la politica de carpetas:
+ * conceder es justo lo que la amplia.
+ */
+export function realpathConcedible(raw: string): string {
+	const home = os.homedir();
+	const text = lexicalSourcePath(raw, () => []);
+	return checkedSourcePath(path.resolve(home, text), sourcePathCheck(home), uncAllowedFor(home));
+}
+
 /** Explicit paths retain their HOME meaning. Only an omitted directory in
  * restricted mode selects the union of available roots, never home. */
 export function sourceSearchRoots(p?: string, policy: ResolvedFileAccessPolicy = resolvePolicy()): { roots: string[]; notices: string[]; multiRoot: boolean } {
