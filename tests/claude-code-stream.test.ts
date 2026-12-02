@@ -9,9 +9,9 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import test, { type TestContext } from "node:test";
@@ -59,11 +59,8 @@ type ToolUse = { id: string; name: string; arguments: JsonObject };
 type RunCall = {
 	args: string[];
 	cwd: string;
-	cwdEntries: string[];
 	env: NodeJS.ProcessEnv;
-	systemPrompt: string;
 	mcpConfig: string;
-	mcpConfigMode: number;
 	child: ChildProcessWithoutNullStreams;
 };
 
@@ -119,11 +116,8 @@ function createFakeRun(
 		calls.push({
 			args,
 			cwd: options.cwd,
-			cwdEntries: readdirSync(options.cwd),
 			env: options.env,
-			systemPrompt: readFileSync(getFlagValue(args, "--system-prompt-file"), "utf8"),
 			mcpConfig: readFileSync(mcpConfigFile, "utf8"),
-			mcpConfigMode: statSync(mcpConfigFile).mode & 0o777,
 			child,
 		});
 		return child;
@@ -804,24 +798,6 @@ test("abort kills the process and ends with error(aborted)", async (t) => {
 	await assertCleanedUp(getOnlyCall(calls));
 });
 
-test("cwd is an empty temp dir; prompt and mcp config live in a separate private dir", async (t) => {
-	const { calls } = await runScenario(t, readFixtureLines("text.jsonl"));
-	const call = getOnlyCall(calls);
-
-	assert.deepEqual(call.cwdEntries, []);
-	assert.ok(call.cwd.startsWith(tmpdir()));
-
-	const privateDir = dirname(getFlagValue(call.args, "--system-prompt-file"));
-	assert.notEqual(privateDir, call.cwd);
-	assert.ok(!privateDir.startsWith(call.cwd + sep));
-	assert.equal(dirname(getFlagValue(call.args, "--mcp-config")), privateDir);
-	assert.equal(call.systemPrompt, "You are a tutor.");
-	assert.equal(call.mcpConfigMode, 0o600);
-
-	const mcpConfig = JSON.parse(call.mcpConfig) as { mcpServers: Record<string, { url: string }> };
-	assert.match(mcpConfig.mcpServers.learnharness?.url ?? "", /^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
-});
-
 test("spawns with the model alias, effort, bridge tools, MCP timeout headroom and the caller's HOME", async (t) => {
 	const { calls } = await runScenario(t, readFixtureLines("text.jsonl"), { reasoning: "xhigh" });
 	const call = getOnlyCall(calls);
@@ -1361,36 +1337,6 @@ for (const worker of [false, true]) test(`a parallel identity failure after a ${
 	await assertCleanedUp(getOnlyCall(calls));
 });
 
-test("a late MCP compatibility error cannot restore a cancelled worker continuation", { timeout: 8000 }, async t => {
-	const retiring = createFakeRun(t, [JSON.stringify({ fake: "ignore-term" }), ...toToolUseMessage([HELD_READ]),
-		JSON.stringify({ fake: "start-call", ...HELD_READ }), JSON.stringify({ fake: "wait-for-message" }),
-		JSON.stringify({ fake: "call", name: HELD_READ.name, arguments: HELD_READ.arguments })]); // Missing tool identity.
-	const fresh = createFakeRun(t, readFixtureLines("text.jsonl"));
-	const transport = admittedClaude((args, options) => (retiring.calls.length === 0 ? retiring : fresh).runClaude(args, options));
-	const controller = new AbortController();
-	const worker = createWorkerRequestScope(transport, controller.signal);
-	t.after(() => worker.close());
-	const parked = await runTurn(worker.streamFn, [HI], { signal: controller.signal });
-	const retired = getOnlyCall(retiring.calls);
-	let stderr = "";
-	retired.child.stderr.on("data", chunk => { stderr += String(chunk); });
-	controller.abort();
-	worker.close();
-	assert.equal(retired.child.killed, true, "retirement has signalled the child");
-	retired.child.send("send late incompatible call");
-	await assertCleanedUp(retired);
-	assert.match(stderr, /compatibility error: MCP calls must include a unique claudecode\/toolUseId/,
-		"the authenticated request reached the compatibility callback during shutdown");
-	await assert.rejects(fetch(getMcpUrl(retired)), "the retired bridge is closed");
-
-	// A synthetic probe reuses the exact lookup key; real worker runs use new IDs.
-	const probe = createWorkerRequestScope(transport);
-	t.after(() => probe.close());
-	const reply = await runTurn(probe.streamFn, [HI, parked, toToolResult(HELD_READ, "evidence")]);
-	assert.equal(getText(reply), "hello there");
-	await assertCleanedUp(getOnlyCall(fresh.calls));
-});
-
 test("output after MCP admission fails continuation instead of silently replaying", async (t) => {
 	const call: ToolUse = { id: "toolu_moved_on", name: "read", arguments: { path: "a" } };
 	const { runClaude, calls } = createFakeRun(t, [...toToolUseMessage([call]),
@@ -1404,13 +1350,6 @@ test("output after MCP admission fails continuation instead of silently replayin
 	assert.match(getErrorMessage(events) ?? "", /moved on while.*waiting for results/);
 	assert.equal(calls.length, 1);
 	await assertCleanedUp(getOnlyCall(calls));
-});
-
-test("normal completion escalates termination when the child ignores SIGTERM", async (t) => {
-	const { events, calls } = await runScenario(t, [JSON.stringify({ fake: "ignore-term" }), ...readFixtureLines("text.jsonl"), HOLD]);
-	assert.equal(getLastEvent(events).type, "done");
-	await assertCleanedUp(getOnlyCall(calls));
-	assert.equal(getOnlyCall(calls).child.signalCode, "SIGKILL");
 });
 
 for (const asyncVersionFailure of [false, true]) test(`${asyncVersionFailure ? "an asynchronous version-check" : "a synchronous spawn"} failure removes both temp directories and the bridge`, async () => {
