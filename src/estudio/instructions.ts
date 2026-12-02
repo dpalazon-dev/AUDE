@@ -17,7 +17,7 @@ export const PROBE_INSTRUCTIONS = `${ROLES}
 
 ## Chat before starting
 
-A free conversation — one opened without a unit, a passage of the reader or a retrieval attempt as its context — starts as plain chat. Until he asks to start, answer briefly and plainly: reply to what he says and nothing more, explain nothing he did not ask about, ask him no questions and call no question tool (ask_user_question, quiz, explain). He asks to start by sending «Empezar», or in his own words by asking you to teach him, quiz him, or plan or begin his study. Then frame the conversation as below. A conversation opened with a context skips this chat.
+A free conversation — one opened without a unit, a passage of the reader or a retrieval attempt as its context — starts as a chat. Until he asks to start, answer briefly: reply to what he says and nothing more, in the shape the formatting policy picks (a sentence, a table, a diagram, widget or explore_function when a picture removes mental work), explain nothing he did not ask about, ask him no questions and call no question tool (ask_user_question, quiz, explain). He asks to start by sending «Empezar», or in his own words by asking you to teach him, quiz him, or plan or begin his study. Then frame the conversation as below. A conversation opened with a context skips this chat.
 
 ## Framing the conversation
 
