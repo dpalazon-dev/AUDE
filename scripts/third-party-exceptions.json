@@ -1,0 +1,363 @@
+{
+	"_comment": "Excepciones a la politica de licencias de scripts/third-party.mjs. Clave: nombre@version exactos (una version nueva exige verificar de nuevo). Cada entrada necesita license (SPDX verificada), verified.on y verified.source (URL del fichero de licencia en el repositorio, a la version exacta); licenseSha256 fija el texto verificado, y licenseText aporta el texto si el paquete no trae fichero.",
+	"khroma@2.1.0": {
+		"license": "MIT",
+		"packageLicenseSha256": "5135f3f7607134fae453693e070d5afb8704957fa2f4388dd4abdc14b99aebfb",
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/fabiospampinato/khroma/v2.1.0/license",
+			"note": "Ni su package.json ni el lockfile declaran licencia. El fichero license del paquete y el del repositorio en la etiqueta v2.1.0 son el mismo texto MIT (Copyright 2019-present Fabio Spampinato, Andrew Maney)."
+		}
+	},
+	"@aws-sdk/credential-provider-http@3.972.86": {
+		"license": "Apache-2.0",
+		"texts": [
+			{
+				"path": "third-party-texts/aws-sdk-js-v3.LICENSE.txt",
+				"sha256": "edea91454b811f127fbdea3d86f378f6719bd372ed440abf82b232f6fca06c3d"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/0a307ab26e92d582e737c1c35949bfae4710df94/LICENSE",
+			"note": "El paquete no trae fichero de licencia; declara Apache-2.0 en su package.json y el repositorio la tiene en la raíz."
+		}
+	},
+	"@aws-sdk/credential-provider-login@3.972.92": {
+		"license": "Apache-2.0",
+		"texts": [
+			{
+				"path": "third-party-texts/aws-sdk-js-v3.LICENSE.txt",
+				"sha256": "edea91454b811f127fbdea3d86f378f6719bd372ed440abf82b232f6fca06c3d"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/0a307ab26e92d582e737c1c35949bfae4710df94/LICENSE",
+			"note": "El paquete no trae fichero de licencia; declara Apache-2.0 en su package.json y el repositorio la tiene en la raíz."
+		}
+	},
+	"@aws-sdk/nested-clients@3.998.3": {
+		"license": "Apache-2.0",
+		"texts": [
+			{
+				"path": "third-party-texts/aws-sdk-js-v3.LICENSE.txt",
+				"sha256": "edea91454b811f127fbdea3d86f378f6719bd372ed440abf82b232f6fca06c3d"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/0a307ab26e92d582e737c1c35949bfae4710df94/LICENSE",
+			"note": "El paquete no trae fichero de licencia; declara Apache-2.0 en su package.json y el repositorio la tiene en la raíz."
+		}
+	},
+	"@earendil-works/pi-agent-core@1.5.2": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/pi.LICENSE.txt",
+				"sha256": "4780a6e9d4b2213784027092b8f305d49059728495fab1ddb93f3c6fb8b283c7"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/earendil-works/pi/500542e9ee2be8d9f3b1a2c1405252209628c6ef/LICENSE",
+			"note": "Monorepo: una sola licencia en la raíz; los paquetes declaran MIT en package.json."
+		}
+	},
+	"@earendil-works/pi-ai@1.5.2": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/pi.LICENSE.txt",
+				"sha256": "4780a6e9d4b2213784027092b8f305d49059728495fab1ddb93f3c6fb8b283c7"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/earendil-works/pi/500542e9ee2be8d9f3b1a2c1405252209628c6ef/LICENSE",
+			"note": "Monorepo: una sola licencia en la raíz; los paquetes declaran MIT en package.json."
+		}
+	},
+	"@earendil-works/pi-schema@1.5.2": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/pi.LICENSE.txt",
+				"sha256": "4780a6e9d4b2213784027092b8f305d49059728495fab1ddb93f3c6fb8b283c7"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/earendil-works/pi/500542e9ee2be8d9f3b1a2c1405252209628c6ef/LICENSE",
+			"note": "Monorepo: una sola licencia en la raíz; los paquetes declaran MIT en package.json."
+		}
+	},
+	"@earendil-works/pi-telemetry@1.5.2": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/pi.LICENSE.txt",
+				"sha256": "4780a6e9d4b2213784027092b8f305d49059728495fab1ddb93f3c6fb8b283c7"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/earendil-works/pi/500542e9ee2be8d9f3b1a2c1405252209628c6ef/LICENSE",
+			"note": "Monorepo: una sola licencia en la raíz; los paquetes declaran MIT en package.json."
+		}
+	},
+	"@img/sharp-wasm32@0.35.5": {
+		"license": "Apache-2.0 AND LGPL-3.0-or-later AND MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/LGPL-3.0-or-later.txt",
+				"sha256": "6a6609aa2ab575dfd896d395b3bebc4c06937b10fcfdc818c9de25bb7def157b"
+			},
+			{
+				"path": "third-party-texts/GPL-3.0-or-later.txt",
+				"sha256": "e56ffee41741b12ec9e6f4da56d3f46c88bda6ca3016b5b0c0c8f6f7439142c9"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0/text/LGPL-3.0-or-later.txt",
+			"note": "El paquete trae solo el Apache-2.0 de sharp y no el texto de la LGPL de libvips y las bibliotecas que enlaza (lista y licencias en su README; versions.json). Se adjuntan los textos oficiales de la LGPL-3.0 y de la GPL-3.0 que esta incorpora (SPDX license-list-data v3.27.0; GPL: https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0/text/GPL-3.0-or-later.txt). Fuente de libvips: https://github.com/libvips/libvips; receta de la compilación: https://github.com/lovell/sharp-libvips."
+		}
+	},
+	"@img/sharp-win32-x64@0.35.5": {
+		"license": "Apache-2.0 AND LGPL-3.0-or-later",
+		"texts": [
+			{
+				"path": "third-party-texts/LGPL-3.0-or-later.txt",
+				"sha256": "6a6609aa2ab575dfd896d395b3bebc4c06937b10fcfdc818c9de25bb7def157b"
+			},
+			{
+				"path": "third-party-texts/GPL-3.0-or-later.txt",
+				"sha256": "e56ffee41741b12ec9e6f4da56d3f46c88bda6ca3016b5b0c0c8f6f7439142c9"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0/text/LGPL-3.0-or-later.txt",
+			"note": "El paquete trae solo el Apache-2.0 de sharp y no el texto de la LGPL de libvips y las bibliotecas que enlaza (lista y licencias en su README; versions.json). Se adjuntan los textos oficiales de la LGPL-3.0 y de la GPL-3.0 que esta incorpora (SPDX license-list-data v3.27.0; GPL: https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0/text/GPL-3.0-or-later.txt). Fuente de libvips: https://github.com/libvips/libvips; receta de la compilación: https://github.com/lovell/sharp-libvips."
+		}
+	},
+	"@lit-labs/ssr-dom-shim@1.6.0": {
+		"license": "BSD-3-Clause",
+		"texts": [
+			{
+				"path": "third-party-texts/lit.LICENSE.txt",
+				"sha256": "c94b94b40b85a5083dea825ae844b1cedb40dd425685362c135e143265dd6cd4"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/lit/lit/b17fb14470c69a68205c10b69451883da07f4dde/LICENSE",
+			"note": "Monorepo: licencia en la raíz."
+		}
+	},
+	"@napi-rs/canvas-win32-x64-msvc@1.2.1": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/napi-rs-canvas.LICENSE.txt",
+				"sha256": "abab5831a5e3b4c07e985237d2028dc19b6a91b9f53a94b46c8c2651c883173b"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/Brooooooklyn/canvas/68cfe062d037aac0d1597e9cc6ea30dc00ccb389/LICENSE",
+			"note": "Binario nativo de @napi-rs/canvas; mismo repositorio y licencia que el paquete principal. El binario enlaza además Skia y otras bibliotecas: el sbom.cdx.json de dentro del propio paquete las lista."
+		}
+	},
+	"@next/env@16.4.6": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/next.js.license.txt",
+				"sha256": "25afff58f46401f460b24a90cfa0ecb316f9fc0151e60feb2c488f37df2be986"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/vercel/next.js/dbc0bef022b75d2ed5e5060e7d512acb6fcc3806/license.md",
+			"note": "Paquetes del monorepo de Next.js; licencia en la raíz."
+		}
+	},
+	"@next/swc-win32-x64-msvc@16.4.6": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/next.js.license.txt",
+				"sha256": "25afff58f46401f460b24a90cfa0ecb316f9fc0151e60feb2c488f37df2be986"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/vercel/next.js/dbc0bef022b75d2ed5e5060e7d512acb6fcc3806/license.md",
+			"note": "Paquetes del monorepo de Next.js; licencia en la raíz."
+		}
+	},
+	"@puppeteer/browsers@3.3.0": {
+		"license": "Apache-2.0",
+		"texts": [
+			{
+				"path": "third-party-texts/puppeteer.LICENSE.txt",
+				"sha256": "214d8fc815b57b9cf299775952cdfaeed5fc49b74bef59d0384a7c916d637dc8"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/puppeteer/puppeteer/24af590a98138923ff1ff3084f58abd12de1d0fb/LICENSE",
+			"note": "Monorepo: licencia en la raíz."
+		}
+	},
+	"@resvg/resvg-js-win32-x64-msvc@2.6.2": {
+		"license": "MPL-2.0",
+		"texts": [
+			{
+				"path": "third-party-texts/resvg-js.LICENSE.txt",
+				"sha256": "4b89d4518bd135ab4ee154a7bce722246b57a98c3d7efc1a09409898160c2bd1"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/yisibl/resvg-js/9de8ddd9dd62293006d849dd846a3b91ba992f23/LICENSE",
+			"note": "Binario nativo de @resvg/resvg-js; mismo repositorio y licencia. Fuente: https://github.com/yisibl/resvg-js (y resvg, https://github.com/linebender/resvg)."
+		}
+	},
+	"client-only@0.0.1": {
+		"license": "MIT",
+		"noText": "Ni el paquete ni ningún repositorio enlazado traen texto de licencia: solo la declaración MIT en el registro de npm y en su package.json.",
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://registry.npmjs.org/client-only/0.0.1"
+		}
+	},
+	"data-uri-to-buffer@4.0.1": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/data-uri-to-buffer.README-license.txt",
+				"sha256": "29308c08926e2139ce2c6dc389fc7d6ac801927df4941c19fa92de4a8b18da12"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://github.com/TooTallNate/node-data-uri-to-buffer/blob/4826df1a041d6d641fc46604edc50f5b2c7dc13d/README.md",
+			"note": "Ni el paquete ni el repositorio tienen fichero de licencia; el texto MIT con su copyright es la sección License del README del paquete (4.0.1), copiada tal cual."
+		}
+	},
+	"fastdom@1.0.12": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/fastdom.README-license.txt",
+				"sha256": "258e8ff35f4866cf3a53c8855667af5ee7840a816aa000fcc0d388520e2787d7"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://github.com/wilsonpage/fastdom/blob/20e3e201c9bf4d875ad5fa8e9d99c6c61c2142d5/README.md",
+			"note": "Sin fichero de licencia en paquete ni repositorio; texto MIT en la sección License del README del paquete (1.0.12), copiada tal cual."
+		}
+	},
+	"proxy-agent-negotiate@1.1.0": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/proxy-agents.LICENSE.txt",
+				"sha256": "8d8c55319c7729d57be811c747452636688d54f19701ee0752b6b15ad3771d9a"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/TooTallNate/proxy-agents/890a2080267b35f5accfa3ee0edd165f158a3c4d/packages/proxy-agent/LICENSE",
+			"note": "El paquete negotiate declara MIT en su package.json pero ni lo trae ni lo tiene en su carpeta del monorepo; se usa el LICENSE (MIT, Nathan Rajlich) del paquete hermano proxy-agent del mismo repositorio."
+		}
+	},
+	"puppeteer-core@25.19.0": {
+		"license": "Apache-2.0",
+		"texts": [
+			{
+				"path": "third-party-texts/puppeteer.LICENSE.txt",
+				"sha256": "214d8fc815b57b9cf299775952cdfaeed5fc49b74bef59d0384a7c916d637dc8"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/puppeteer/puppeteer/24af590a98138923ff1ff3084f58abd12de1d0fb/LICENSE",
+			"note": "Monorepo: licencia en la raíz."
+		}
+	},
+	"react-remove-scroll-bar@2.3.8": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/react-remove-scroll-bar.LICENSE.txt",
+				"sha256": "ceedc02ca6ecc228bec601367e8d3905331c33cd74f7131d4d45ad2562d23bb4"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/theKashey/react-remove-scroll-bar/8ca9ba5ea52de03308fe8ced94f7b159a44d28ff/LICENSE"
+		}
+	},
+	"rehype-katex@7.0.1": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/remark-math.license.txt",
+				"sha256": "67ca4d6ceaf0f3e627dfcdf307f3e9c6301c9846cd477e32359bd51dc055fddf"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/remarkjs/remark-math/76c14978ff6805011b8c56727c54104a511b9055/license",
+			"note": "Monorepo remark-math: licencia en la raíz; los dos paquetes declaran MIT."
+		}
+	},
+	"remark-math@6.0.0": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/remark-math.license.txt",
+				"sha256": "67ca4d6ceaf0f3e627dfcdf307f3e9c6301c9846cd477e32359bd51dc055fddf"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/remarkjs/remark-math/76c14978ff6805011b8c56727c54104a511b9055/license",
+			"note": "Monorepo remark-math: licencia en la raíz; los dos paquetes declaran MIT."
+		}
+	},
+	"standardwebhooks@1.3.0": {
+		"license": "MIT AND Apache-2.0",
+		"texts": [
+			{
+				"path": "third-party-texts/standard-webhooks.LICENSE.txt",
+				"sha256": "283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://raw.githubusercontent.com/standard-webhooks/standard-webhooks/3b5bba8accdfa67bf8f57d2237eac734386c8092/LICENSE",
+			"note": "Criterio conservador: el package.json declara MIT pero el LICENSE de la raíz del repositorio es Apache-2.0 y no existe texto MIT; se adjunta el Apache-2.0 y se tratan ambas como aplicables."
+		}
+	},
+	"strictdom@1.0.1": {
+		"license": "MIT",
+		"texts": [
+			{
+				"path": "third-party-texts/strictdom.README-license.txt",
+				"sha256": "aed01a81e6d8da3063614b33f4a3e2f7bc07bd6b8d641f032260ae0d3718d274"
+			}
+		],
+		"verified": {
+			"on": "2026-12-02",
+			"source": "https://github.com/wilsonpage/strictdom/blob/3b4a4138ccc94e3c09505c7873907e3a5cc2544e/README.md",
+			"note": "Sin fichero de licencia en paquete ni repositorio; texto MIT en la sección License del README del paquete (1.0.1), copiada tal cual."
+		}
+	}
+}
