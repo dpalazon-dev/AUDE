@@ -24,6 +24,9 @@ import { lsTool } from "./tools/ls.ts";
 import { findTool } from "./tools/find.ts";
 import { grepTool } from "./tools/grep.ts";
 import { createShowImageTool } from "./tools/show-image.ts";
+import { createWidgetTool } from "./tools/widget.ts";
+import { createExploreFunctionTool } from "./tools/explore-function.ts";
+
 import { healToolRecord } from "./tools/heal.ts";
 import type { GraphStore } from "../core/ports.ts";
 
@@ -327,6 +330,9 @@ export function createProberTools(
 				ls: lsTool,
 				find: findTool,
 				grep: grepTool,
+				// Los visuales en línea (ADR 0010): también al sondear, porque la conversación libre empieza aquí.
+				widget: createWidgetTool(),
+				explore_function: createExploreFunctionTool(),
 				// Job dispatch in the probe phase (owner ruling, 2026-09-20):
 				// research + pdf are ALWAYS available in every phase — the
 				// prober can verify facts or read learner PDFs while assessing.
@@ -461,6 +467,9 @@ export function createTeacherTools(
 			// The learner-image display twin of read (issue #363): teacher
 			// only, always on — it shows the learner their own file.
 			show_image: createShowImageTool(ctx),
+			// Los visuales en línea (ADR 0010): el SVG o HTML aislado y el explorador declarativo.
+			widget: createWidgetTool(),
+			explore_function: createExploreFunctionTool(),
 			...planTools(ctx),
 			...jobTools({ chatId: ctx.chatId, jobStore: ctx.jobStore, spawn: ctx.spawn, searchAvailable: ctx.searchAvailable }),
 		},

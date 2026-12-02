@@ -10,7 +10,7 @@ import { createElement, useContext } from "react";
 import { MarkdownComponentContext, createComponentImplementation } from "@a2ui/react";
 import { Catalog } from "@a2ui/web_core";
 import { NUCLEO_CATALOG_ID } from "@/src/core";
-import { ExplicacionApi, ImagenApi, PreguntaApi, ProblemaApi, TrabajoApi } from "@/src/core/a2ui/nucleo.api";
+import { ExplicacionApi, ImagenApi, PreguntaApi, ProblemaApi, TrabajoApi, WidgetApi, ExploradorDeFuncionApi } from "@/src/core/a2ui/nucleo.api";
 import { SuperficieContext } from "./contexto";
 import { Markdown } from "./markdown";
 import { ExplicacionVista } from "./explicacion-vista";
@@ -18,6 +18,9 @@ import { PreguntaVista } from "./pregunta-vista";
 import { ProblemaVista } from "./problema-vista";
 import { TrabajoVista } from "./trabajo-vista";
 import { ImagenVista } from "./imagen-vista";
+import { WidgetVista } from "./widget-vista";
+import { ExploradorVista } from "./explorador-vista";
+import type { EspecificacionDeExplorador } from "@/src/core";
 
 /** Lo que `Pregunta` necesita del binder: sus propiedades ya resueltas, los setters del modelo de datos y la acción. */
 export interface PropsDePregunta {
@@ -178,5 +181,15 @@ const Imagen = createComponentImplementation(ImagenApi, ({ props }) =>
 	createElement(ImagenVista, { snapshotId: props.snapshotId, ruta: props.ruta, leyenda: props.leyenda }),
 );
 
+/** El visual en línea del tutor, en un iframe aislado (ADR 0010). */
+const Widget = createComponentImplementation(WidgetApi, ({ props }) => createElement(WidgetVista, { titulo: props.titulo, codigo: props.codigo }));
+
+/** Explorador declarativo de una función (ADR 0010: datos y modelo de datos, sin código). */
+const ExploradorDeFuncion = createComponentImplementation(ExploradorDeFuncionApi, ({ props }) => {
+	const Md = useContext(MarkdownComponentContext) ?? Markdown;
+	const p = props as unknown as { especificacion: EspecificacionDeExplorador; valores?: Record<string, number>; setValores?: (v: Record<string, number>) => void };
+	return createElement(ExploradorVista, { especificacion: p.especificacion, valores: p.valores, setValores: p.setValores, Md });
+});
+
 /** El catálogo `nucleo`. Sin catálogo básico, sin primitivas y sin composición libre. */
-export const nucleo = new Catalog(NUCLEO_CATALOG_ID, "1.0", [Pregunta, Explicacion, Problema, Trabajo, Imagen]);
+export const nucleo = new Catalog(NUCLEO_CATALOG_ID, "1.0", [Pregunta, Explicacion, Problema, Trabajo, Imagen, Widget, ExploradorDeFuncion]);
