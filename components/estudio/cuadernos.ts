@@ -37,9 +37,9 @@ export interface AnclaComentario { blockId: string; text: string; start: number;
 /** «pregunta» pregunta y señala lo que falta; «explicacion» explica el fragmento; «dibujo» lo dibuja (ticket 12h). */
 export type TipoComentario = "pregunta" | "explicacion" | "dibujo";
 export type EstadoComentario = "abierto" | "atendido" | "descartado";
-export interface MensajeHilo { id: string; role: "tutor" | "david"; text: string; at: string }
+export interface MensajeHilo { id: string; role: "tutor" | "estudiante"; text: string; at: string }
 /**
- * `Propuesta` (ticket 12d): lo que el tutor ofrece junto a un comentario. Nada pasa a la página ni a la base hasta que David
+ * `Propuesta` (ticket 12d): lo que el tutor ofrece junto a un comentario. Nada pasa a la página ni a la base hasta que quien estudia
  * lo acepta: una pregunta de recuperación entra como bloque suyo tras el párrafo; un hecho, como borrador KBOL en «Por decidir»;
  * una conexión no se acepta, se abre.
  */
@@ -49,21 +49,21 @@ export type Propuesta =
 	| { id: string; tipo: "hecho"; estado: EstadoPropuesta; afirmacion: string; documentId: string; pagina: number; cita: string; borradorId?: string }
 	| { id: string; tipo: "conexion"; estado: EstadoPropuesta; destino: { tipo: "unidad" | "cuaderno"; id: string }; titulo: string; motivo: string };
 /** `Dibujo` (ticket 12h): un diagrama Mermaid que el tutor dibujó a petición. Cuelga del mensaje del tutor que lo trae; es suyo, no
- * de la página de David, y se puede quitar. El código es un dato: lo pinta el renderizador de la aplicación, en modo estricto. */
+ * de la página de quien estudia, y se puede quitar. El código es un dato: lo pinta el renderizador de la aplicación, en modo estricto. */
 export interface Dibujo { id: string; mermaid: string; mensajeId: string }
-/** `Comment`: lo que el tutor escribe en el margen. Vive en el cuaderno, aparte de `blocks`: nunca en la página de David. */
+/** `Comment`: lo que el tutor escribe en el margen. Vive en el cuaderno, aparte de `blocks`: nunca en la página de quien estudia. */
 export interface Comentario {
 	id: string;
 	anchor: AnclaComentario;
 	/** El id del personaje que lo escribió (ticket 12g); "tutor" en un comentario de antes de los personajes. */
 	persona: string;
-	/** El nombre del personaje cuando lo escribió: se conserva aunque David lo renombre o lo borre. */
+	/** El nombre del personaje cuando lo escribió: se conserva aunque quien estudia lo renombre o lo borre. */
 	firma?: string;
 	kind: TipoComentario;
 	state: EstadoComentario;
 	createdAt: string;
 	thread: MensajeHilo[];
-	/** "proactivo": lo escribió el tutor por su cuenta, sin que David lo pidiera (ticket 12e). */
+	/** "proactivo": lo escribió el tutor por su cuenta, sin que quien estudia lo pidiera (ticket 12e). */
 	origen?: "proactivo";
 	/** Lo que el tutor ofrece con el comentario (ticket 12d); ausente si no ofreció nada. */
 	propuestas?: Propuesta[];
@@ -71,18 +71,18 @@ export interface Comentario {
 	dibujos?: Dibujo[];
 }
 
-/** "proactivo": el tutor lee mientras David escribe y comenta cuando para (por defecto); "a-peticion": solo cuando se lo pide. */
+/** "proactivo": el tutor lee mientras quien estudia escribe y comenta cuando para (por defecto); "a-peticion": solo cuando se lo pide. */
 export type ModoCuaderno = "proactivo" | "a-peticion";
-/** Por qué el cuaderno está en "a-peticion" sin que David lo eligiera: el tope diario, tres fallos seguidos, o que al salir de «Solo escucha» no había modelo económico. */
+/** Por qué el cuaderno está en "a-peticion" sin que quien estudia lo eligiera: el tope diario, tres fallos seguidos, o que al salir de «Solo escucha» no había modelo económico. */
 export type AvisoModo = "tope" | "fallos" | "sin-modelo";
 
 /** La tinta de los comentarios de un cuaderno: un nombre que se resuelve con colores del tema (`tintas.ts`). */
 export type Tinta = "acento" | "verde" | "ambar" | "rojo" | "texto";
-/** El propósito es una línea de David, de hasta este tope. */
+/** El propósito es una línea de quien estudia, de hasta este tope. */
 export const MAX_PROPOSITO = 200;
 /** El propósito que dice «no comentes por tu cuenta»: un texto fijo, igual en el botón y en lo guardado. */
 export const SOLO_ESCUCHA = "Solo escucha";
-/** Las propuestas de un clic; elegir una rellena la línea, que David edita libremente. */
+/** Las propuestas de un clic; elegir una rellena la línea, que quien estudia edita libremente. */
 export const PROPUESTAS_PROPOSITO = ["Pregúntame antes del examen", "Busca mis errores", "Conéctalo con lo que ya sé", SOLO_ESCUCHA] as const;
 
 /** Un pasaje de una nota de fuente al que se puede enlazar una nota: su cita, de qué fuente es y dónde está. */
@@ -114,11 +114,11 @@ export interface Cuaderno {
 	comments?: Comentario[];
 	/** El modo del tutor en este cuaderno; ausente, "proactivo". */
 	modo?: ModoCuaderno;
-	/** Por qué dejó de comentar solo; lo borra David al volver a activarlo. */
+	/** Por qué dejó de comentar solo; lo borra quien estudia al volver a activarlo. */
 	aviso?: AvisoModo;
-	/** El modo que David tenía al elegir «Solo escucha», para devolverlo al salir; solo se guarda "a-peticion". */
+	/** El modo que quien estudia tenía al elegir «Solo escucha», para devolverlo al salir; solo se guarda "a-peticion". */
 	modoAntes?: "a-peticion";
-	/** Para qué es el cuaderno, con las palabras de David (ticket 12f); ausente si no hay. */
+	/** Para qué es el cuaderno, con las palabras de quien estudia (ticket 12f); ausente si no hay. */
 	proposito?: string;
 	/** La tinta de los comentarios; ausente, la del acento del tema. */
 	tinta?: Tinta;

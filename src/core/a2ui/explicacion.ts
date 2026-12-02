@@ -83,7 +83,7 @@ export function explicacionPendiente(herramienta: HerramientaDeExplicacion, tool
 }
 
 /** Superficie de una explicación que quedó sin responder: resuelta y neutra. No enseña la respuesta comprometida, que
- *  David nunca llegó a ver. */
+ *  quien estudia nunca llegó a ver. */
 export function explicacionSinRespuesta(herramienta: HerramientaDeExplicacion, toolCallId: string, rawInput: unknown): A2uiCreateSurface | undefined {
 	const qd = explainQuestionData(toolCallId, rawInput);
 	if (!qd) return undefined;
@@ -98,7 +98,7 @@ export function explicacionSinRespuesta(herramienta: HerramientaDeExplicacion, t
 	};
 }
 
-/** Lo que lleva la resuelta: el texto de David, la respuesta comprometida del tutor y su razonamiento mientras leía. */
+/** Lo que lleva la resuelta: el texto de quien estudia, la respuesta comprometida del tutor y su razonamiento mientras leía. */
 export function resultadoDeExplicacion(herramienta: HerramientaDeExplicacion, answer: QuestionAnswerData, comprometida: string | undefined) {
 	return {
 		texto: answer.text ?? "",

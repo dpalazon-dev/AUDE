@@ -1,7 +1,7 @@
 import type { Phase3 } from "@/src/core";
 
 /* Cómo se presenta el tutor en una conversación (23-nov-2026): la etiqueta del agente que atiende cada respuesta y la
- * charla con la que empieza una conversación libre, hasta que David pulsa «Empezar» o lo pide con palabras. */
+ * charla con la que empieza una conversación libre, hasta que quien estudia pulsa «Empezar» o lo pide con palabras. */
 
 export type NombreAgente = "Sondeador" | "Tutor" | "Práctica";
 

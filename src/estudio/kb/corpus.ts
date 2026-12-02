@@ -49,7 +49,7 @@ export function createKbSearch(sources: { records: () => StoredRecord[]; documen
     }
     // Conversations are searchable like records; reading them must not cost the rest of the index.
     try { docs.push(...(sources.conversations?.() ?? [])); } catch { /* the base and papers stay searchable */ }
-    try { docs.push(...(sources.notebooks?.() ?? [])); } catch { /* David's notes are lost from search, not the rest */ }
+    try { docs.push(...(sources.notebooks?.() ?? [])); } catch { /* the learner's notes are lost from search, not the rest */ }
     return buildIndex(docs, notReady);
   }
   return {

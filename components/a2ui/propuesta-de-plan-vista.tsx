@@ -22,7 +22,7 @@ export interface PropuestaDePlanVistaProps {
 	elementos: readonly ElementoDeVista[];
 	/** Una decisión salió hacia Estudio y no ha vuelto. */
 	ocupado?: boolean;
-	/** Por qué falló la última decisión, en palabras para David. */
+	/** Por qué falló la última decisión, en palabras para quien estudia. */
 	error?: string;
 	/** Navega al plan para retocarlo antes de decidir; ausente donde ya se está en el plan. */
 	abrir?: () => unknown;

@@ -72,7 +72,7 @@ export const KEYBOARD_ACTIONS: readonly KeyActionDef[] = [
 	// used, felt laggy. Session navigation lives IN the search now — ↑/↓
 	// walk the filtered list, Enter opens (first match when nothing
 	// walked) — see sidebar.tsx's search input.)
-	// Navegar entre mensajes de la conversación (petición de David, 23-nov-2026). Reutiliza Alt+↑/↓, libres
+	// Navegar entre mensajes de la conversación (petición del proyecto, 23-nov-2026). Reutiliza Alt+↑/↓, libres
 	// desde que se retiró el ciclo de sesiones; Alt hace que también funcionen escribiendo.
 	{ id: "message-prev", label: "Mensaje anterior", scope: "chat", binding: "alt+arrowup" },
 	{ id: "message-next", label: "Mensaje siguiente", scope: "chat", binding: "alt+arrowdown" },

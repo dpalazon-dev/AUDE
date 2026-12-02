@@ -200,8 +200,8 @@ describe("rutaLector", () => {
 
 describe("entidadesDe", () => {
 	it("cada línea es una entidad con su clase; un nombre suelto va sin ella, para reutilizarlo o hacerlo concepto", () => {
-		assert.deepEqual(entidadesDe("dataset: SWaT\nMétodo: GDN\nmétrica:F1\natención\n\n"), [
-			{ nombre: "SWaT", clase_entidad: "dataset" }, { nombre: "GDN", clase_entidad: "metodo" }, { nombre: "F1", clase_entidad: "metrica" }, { nombre: "atención" },
+		assert.deepEqual(entidadesDe("dataset: AlphaSet\nMétodo: ModeloA\nmétrica:F1\natención\n\n"), [
+			{ nombre: "AlphaSet", clase_entidad: "dataset" }, { nombre: "ModeloA", clase_entidad: "metodo" }, { nombre: "F1", clase_entidad: "metrica" }, { nombre: "atención" },
 		]);
 	});
 });

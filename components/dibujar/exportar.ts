@@ -2,7 +2,7 @@ import type { ImageContent } from "@earendil-works/pi-ai";
 import { planDeExportacion } from "./geometria";
 import { pintarTinta, type Trazo } from "./trazos";
 
-/** La tinta sigue al tema: negra en claro, blanca en oscuro (decisión de David, 2026-11-28). */
+/** La tinta sigue al tema: negra en claro, blanca en oscuro (decisión de quien estudia, 2026-11-28). */
 export function tintaDelTema(): string {
 	const claro = typeof document !== "undefined" && document.documentElement.classList.contains("light");
 	return claro ? "#000000" : "#ffffff";

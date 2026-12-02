@@ -2,7 +2,7 @@
 
 /**
  * La columna de seguimiento del Inicio: tarjetas apiladas junto al contenido (no un panel a toda altura) con lo que
- * David ha hecho esta semana (frecuencia, no progreso), las marcas de su plan en curso (marcas, no dominio), los
+ * Quien estudia ha hecho esta semana (frecuencia, no progreso), las marcas de su plan en curso (marcas, no dominio), los
  * próximos hitos, los próximos repasos y lo que espera decisión. El análisis detallado está en /progreso.
  */
 import type { ReactNode } from "react";

@@ -179,7 +179,7 @@ test('el inicio lee el espacio activo: paso principal de la primera unidad del p
   }, null);
   const arboles = f.store.getUnit(sinVolcado!.id)!;
   f.store.saveUnit({ ...arboles, revision: arboles.revision + 1, sugerencia: { capability: 'Recorrer un árbol', criterion: 'Sin mirar', chatId: 'c-x', createdAt: hace(1), estado: 'pendiente' } }, arboles.revision);
-  f.store.saveDraft({ id: 'draft-1', revision: 1, kind: 'hecho', summary: 'GDN obtiene F1 0,81 en SWaT.', origin: 'tutor', status: 'pendiente', createdAt: hace(1), commit: null, records: [{ record: { id: 'HE-1', type: 'hecho', title: 'GDN en SWaT' } as never, body: '' }] }, null);
+  f.store.saveDraft({ id: 'draft-1', revision: 1, kind: 'hecho', summary: 'ModeloA obtiene F1 0,81 en AlphaSet.', origin: 'tutor', status: 'pendiente', createdAt: hace(1), commit: null, records: [{ record: { id: 'HE-1', type: 'hecho', title: 'ModeloA en AlphaSet' } as never, body: '' }] }, null);
 
   // Lo que quedó abierto: la conversación más reciente del espacio con algo abierto en su resumen.
   const conversacion = (id: string, title: string, updatedAt: string, abierto: string[], areaId: string) => {
@@ -208,7 +208,7 @@ test('el inicio lee el espacio activo: paso principal de la primera unidad del p
   assert.deepEqual(decidir.planes, [{ id: 'propuesto-1', revision: 1, objetivo: 'Planaridad', elementos: 1 }]);
   assert.deepEqual(decidir.cambios, [{ id: 'cambio-1', planId: grafos.id, objetivo: 'Dominar grafos', descripcion: ['Quitar el tema «Recorridos»'], motivo: 'Ya lo dominas.', caducado: null }]);
   assert.deepEqual(decidir.sugerencias.map(x => [x.titulo, x.capacidad, x.criterio]), [['Árboles', 'Recorrer un árbol', 'Sin mirar']]);
-  assert.deepEqual(decidir.borradores, [{ id: 'draft-1', tipo: 'hecho', resumen: 'GDN obtiene F1 0,81 en SWaT.', origen: 'tutor', registros: 1 }]);
+  assert.deepEqual(decidir.borradores, [{ id: 'draft-1', tipo: 'hecho', resumen: 'ModeloA obtiene F1 0,81 en AlphaSet.', origen: 'tutor', registros: 1 }]);
   assert.ok(!JSON.stringify(decidir).includes(ajena!.id), 'nada del otro espacio');
 });
 

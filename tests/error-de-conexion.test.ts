@@ -1,6 +1,6 @@
 /**
  * El código del error y su texto van separados: Electron manda un código estable y un texto en español, y el chat clasifica
- * por el código. Si se clasificara por el texto, «segundo plano» no casaría con /background/ y David vería el mensaje genérico.
+ * por el código. Si se clasificara por el texto, «segundo plano» no casaría con /background/ y quien estudia vería el mensaje genérico.
  */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";

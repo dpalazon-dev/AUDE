@@ -47,7 +47,7 @@ function crear(t: TestContext): Entorno {
 	fs.writeFileSync(uv, UV_FALSO, { mode: 0o755 });
 	const entorno = (extra: Variables = {}) => ({
 		...process.env, ESTUDIO_UV: uv, ESTUDIO_KBOL_DIR: path.join(raiz, 'kbol'), KBOL_ALMACEN: path.join(raiz, 'almacen'), KBOL_FALSO: falso,
-		GIT_AUTHOR_NAME: 'David', GIT_AUTHOR_EMAIL: 'david@example.com', GIT_COMMITTER_NAME: 'David', GIT_COMMITTER_EMAIL: 'david@example.com', ...extra,
+		GIT_AUTHOR_NAME: 'Ana', GIT_AUTHOR_EMAIL: 'ana@example.com', GIT_COMMITTER_NAME: 'Ana', GIT_COMMITTER_EMAIL: 'ana@example.com', ...extra,
 	}) as NodeJS.ProcessEnv;
 	const git = (args: string[], extra?: Variables) => spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8', env: entorno(extra) });
 	assert.equal(git(['init', '-q']).status, 0);

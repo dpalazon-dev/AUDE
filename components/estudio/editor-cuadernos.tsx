@@ -2,7 +2,7 @@
 
 /**
  * Cuadernos (ticket 09, historia 9; página limpia en el 12a de la segunda ronda; Markdown en vivo en la fase 2 del editor): los
- * cuadernos del espacio activo y el editor de uno. El cuaderno es una página: el título y el texto de David, por párrafos. Cada
+ * cuadernos del espacio activo y el editor de uno. El cuaderno es una página: el título y el texto de quien estudia, por párrafos. Cada
  * párrafo (y cada campo de un error o una pregunta) es un `EditorMarkdown`: el Markdown se ve pintado al escribirlo y `/` abre un
  * solo menú con los bloques de formato y, tras ellos, «Error» y «Pregunta de recuperación» (que se practica en la pantalla de
  * intento). Un símbolo de la notación al principio de un párrafo se reconoce y se colorea, con su significado al pasar el ratón. La
@@ -157,7 +157,7 @@ export interface AccionesEditor {
 	abrirHilo?(comentarioId: string): void;
 	cerrarHilo?(comentarioId: string): void;
 	borradorHilo?(comentarioId: string, texto: string): void;
-	/** David escribe en el hilo y el tutor contesta. */
+	/** Quien estudia escribe en el hilo y el tutor contesta. */
 	responder?(comentarioId: string, texto: string): void;
 	reintentarHilo?(comentarioId: string): void;
 	/** Marca el comentario como atendido; false si no se pudo y el hilo debe seguir abierto. */
@@ -172,7 +172,7 @@ export interface AccionesEditor {
 	fijarTope?(tope: number): void;
 	/** El propósito y la tinta del cuaderno (ticket 12f). Sin esta acción la cabecera no ofrece el campo. */
 	fijarProposito?(cambio: CambioProposito): void;
-	/** Los personajes (ticket 12g): el que comenta solo en el cuaderno, y crear, editar y borrar los de David. */
+	/** Los personajes (ticket 12g): el que comenta solo en el cuaderno, y crear, editar y borrar los de quien estudia. */
 	elegirPersona?(id: string): void;
 	guardarPersonaje?(cambio: CambioPersonaje): Promise<void>;
 	borrarPersonaje?(id: string): Promise<void>;
@@ -353,7 +353,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	});
 
 	// `?nota=`: al abrir, la página se desplaza hasta ese bloque. Mientras los campos de texto se montan la página cambia de
-	// altura y su posición se pierde, así que se repite cada 100 ms hasta que David la toque o pasen dos segundos.
+	// altura y su posición se pierde, así que se repite cada 100 ms hasta que quien estudia la toque o pasen dos segundos.
 	useEffect(() => {
 		const el = raiz.current;
 		if (!nota || !el) return;
@@ -375,7 +375,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	const aplicar = (r: Cambio) => { foco.current = r.foco; cambiar({ blocks: r.blocks }); };
 	const bloque = (i: number, b: BloqueCuaderno) => cambiar({ blocks: vivo.current.c.blocks.map((x, j) => (j === i ? b : x)) });
 
-	/** David escribió en un párrafo. Un pegado de varios párrafos (sin listas ni títulos) se reparte en un bloque por párrafo. */
+	/** Quien estudia escribió en un párrafo. Un pegado de varios párrafos (sin listas ni títulos) se reparte en un bloque por párrafo. */
 	const escribirNota = (id: string, md: string, ed: Editor) => {
 		const { c: cu, vista: v } = vivo.current;
 		const i = v.findIndex(x => x.id === id), b = v[i];
@@ -387,7 +387,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 		} else if (i < cu.blocks.length) bloque(i, conTexto(b, md));
 		else if (md) cambiar({ blocks: [...cu.blocks, conTexto(b, md)] });
 	};
-	/** David escribió en un campo de un bloque de error o de pregunta. */
+	/** Quien estudia escribió en un campo de un bloque de error o de pregunta. */
 	const escribirCampo = (id: string, campo: string, md: string) => {
 		const { c: cu } = vivo.current;
 		const i = cu.blocks.findIndex(x => x.id === id), b = cu.blocks[i];
@@ -495,7 +495,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 	} : undefined;
 	// Lo que el tutor ofrece en el margen son superficies `OfertaDelMargen` (ticket 24): se leen del registro y deciden solas.
 	const accionesPropuestas: AccionesPropuestas = { cuadernoId: c.id, abrir: acciones.navegar };
-	/* Los dibujos del tutor (ticket 12h) cuelgan de su párrafo, en la columna del texto, y no son texto de David: cada uno es de un
+	/* Los dibujos del tutor (ticket 12h) cuelgan de su párrafo, en la columna del texto, y no son texto de quien estudia: cada uno es de un
 	 * comentario que no esté descartado y se pinta con la tinta del personaje que lo dibujó, o la del cuaderno. */
 	const accionesDibujos: AccionesDibujos = { cuadernoId: c.id, clave: c.tinta ?? "" };
 	const dibujosDe = (bloqueId: string) => puestos.flatMap(p => (p.sitio?.blockId === bloqueId && p.item.comentario?.dibujos
@@ -697,7 +697,7 @@ function Parrafo({ nota: b, primera, escribir, tecla, marcas, resaltado, pedir, 
 	const editor = useRef<Editor | null>(null);
 	const registro = useRegistro(registrar, claveDeCampo(b.id, "texto"));
 	const ref = useCallback((e: Editor | null) => { editor.current = e; registro(e); }, [registro]);
-	// Lo que David tiene seleccionado en este párrafo (en el documento y en el Markdown), para ofrecerle la barra junto a la selección.
+	// Lo que quien estudia tiene seleccionado en este párrafo (en el documento y en el Markdown), para ofrecerle la barra junto a la selección.
 	const [seleccion, setSeleccion] = useState<{ inicio: number; fin: number; from: number; to: number } | null>(null);
 	const [barra, setBarra] = useState<{ top: number; left: number } | null>(null);
 	useLayoutEffect(() => {
@@ -803,7 +803,7 @@ async function leerVinculables(cuadernos: Cuaderno[]): Promise<{ unidades: Vincu
 
 /** Lo que el servidor guarda de la página: todo menos los comentarios y la revisión. */
 const huellaDePagina = (c: Cuaderno) => JSON.stringify([c.title, c.unitId, c.documentId, c.blocks]);
-/** Lo mismo sin el estado, la resolución y el enlace de las notas: lo que David escribe. */
+/** Lo mismo sin el estado, la resolución y el enlace de las notas: lo que quien estudia escribe. */
 const huellaDeLoEscrito = (c: Cuaderno) => huellaDePagina({ ...c, blocks: sinEstadoDeNotas(c.blocks) });
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -868,7 +868,7 @@ const RETARDO_GUARDADO = 700;
 export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: { id: string; nuevo?: boolean; insertar?: InsertarAlAbrir; truncado?: number; nota?: string }) {
 	const router = useRouter();
 	const [cuaderno, setCuaderno] = useState<Cuaderno | null>(null);
-	/** Escuchar al tutor (ticket 12j): cada comentario o respuesta nueva se lee si David lo encendió; escribir y Escape la cortan. */
+	/** Escuchar al tutor (ticket 12j): cada comentario o respuesta nueva se lee si quien estudia lo encendió; escribir y Escape la cortan. */
 	const voz = useEscuchar(cuaderno);
 	const [vinculables, setVinculables] = useState<{ unidades: Vinculable[]; documentos: Vinculable[] }>({ unidades: [], documentos: [] });
 	const [guardado, setGuardado] = useState<EstadoGuardado>({ tipo: "guardado" });
@@ -895,7 +895,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 	const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const cola = useRef<Promise<void>>(Promise.resolve());
 	/** Lo que el servidor tiene de la página, tal como lo vimos por última vez: para saber si un conflicto fue solo del margen o del
-	 * estado de las notas, y de dónde sale el estado, la resolución y el enlace de cada nota (los escribe el servidor, no David). */
+	 * estado de las notas, y de dónde sale el estado, la resolución y el enlace de cada nota (los escribe el servidor, no quien estudia). */
 	const base = useRef<Cuaderno | null>(null);
 	const [pasajes, setPasajes] = useState<Pasaje[] | null>(null);
 	/** Lo que el tutor ya vio de cada párrafo, cuándo se tocó la página por última vez y cuándo acabó la última lectura. */
@@ -917,7 +917,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 			revision.current = c.revision;
 			base.current = c;
 			setPasajes(pasajesDe(lista));
-			// Lo que ya estaba al abrir cuenta como visto: el tutor solo lee lo que David escriba o cambie desde ahora.
+			// Lo que ya estaba al abrir cuenta como visto: el tutor solo lee lo que quien estudia escriba o cambie desde ahora.
 			leidos.current = estadoInicialLectura(parrafosParaLeer(c.blocks));
 			setCuaderno(c);
 		}, (e: unknown) => { if (vivo) setFalta(mensaje(e)); });
@@ -925,7 +925,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 	}, [id]);
 
 	/** Los comentarios los escribe el servidor: lo que devuelve (al comentar, descartar o guardar) trae la revisión nueva y
-	 * sus comentarios, y nunca toca lo que David tiene en la página. Una respuesta más vieja que la que ya se conoce se ignora. */
+	 * sus comentarios, y nunca toca lo que quien estudia tiene en la página. Una respuesta más vieja que la que ya se conoce se ignora. */
 	const adoptar = useCallback((nuevo: Cuaderno) => {
 		if (nuevo.revision < revision.current) return;
 		revision.current = nuevo.revision;
@@ -934,7 +934,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 		setCuaderno(c => (c ? { ...c, ...servidor } : c));
 	}, []);
 
-	/** El servidor es quien escribe el estado, la resolución y el enlace de una nota: se ponen en la página que David tiene delante, sin
+	/** El servidor es quien escribe el estado, la resolución y el enlace de una nota: se ponen en la página que quien estudia tiene delante, sin
 	 * tocar su texto, y quedan en `base`. Así ningún guardado con bloques viejos los quita (el guardado envía lo que hay en `actual`). */
 	const adoptarEstadoDeNotas = useCallback((servidor: Cuaderno) => {
 		base.current = servidor;
@@ -944,7 +944,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 	}, [adoptar]);
 
 	/** Comentar, o resolver una nota, desde otra operación sube la revisión mientras un guardado va en camino: si lo único que cambió en
-	 * el servidor es el margen o el estado de las notas, se adopta su revisión y el guardado se repite sobre lo que David tiene escrito,
+	 * el servidor es el margen o el estado de las notas, se adopta su revisión y el guardado se repite sobre lo que quien estudia tiene escrito,
 	 * con el estado del servidor. Si cambió otra cosa de la página, no se repite y el conflicto se enseña. */
 	const alinear = useCallback(async (): Promise<boolean> => {
 		const lista = await llamarEstudio<Cuaderno[]>("cuadernos");
@@ -1018,7 +1018,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 		setOcupado(false);
 	};
 
-	/** Pide al tutor un comentario: guarda la página, para que lo que lee sea lo que David ve, y espera su respuesta. */
+	/** Pide al tutor un comentario: guarda la página, para que lo que lee sea lo que quien estudia ve, y espera su respuesta. */
 	const comentar = (ancla: AnclaComentario, tipo: TipoComentario, persona?: string) => {
 		// La tarjeta que espera ya lleva la firma y la tinta de a quien se preguntó.
 		const quien = personajes && actual.current ? (persona ? todos(personajes).find(p => p.id === persona) : personajeDeCuaderno(actual.current, personajes)) : undefined;
@@ -1057,9 +1057,9 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 	};
 
 	/* Propuestas del tutor (ticket 12d, ticket 24). La oferta es una superficie `OfertaDelMargen` que decide por su cuenta contra
-	 * Estudio, sin turno; aquí solo se cuida la página de David. Aceptar una pregunta es lo único que escribe en ella, y solo porque
+	 * Estudio, sin turno; aquí solo se cuida la página de quien estudia. Aceptar una pregunta es lo único que escribe en ella, y solo porque
 	 * él pulsó: antes se guarda lo suyo; el servidor inserta el bloque tras su párrafo y, con la respuesta, se mete el mismo bloque en la
-	 * página que David tiene delante, sin tocar lo que haya escrito entre medias (que se guarda después, ya con el bloque). */
+	 * página que quien estudia tiene delante, sin tocar lo que haya escrito entre medias (que se guarda después, ya con el bloque). */
 	const metiendoBloque = (out: Cuaderno, bloqueId: string) => {
 		const i = out.blocks.findIndex(b => b.id === bloqueId);
 		const nuevo = out.blocks[i];
@@ -1117,7 +1117,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 		}
 	};
 
-	/* Hilos (ticket 12c). Escribir y contestar son dos llamadas: lo de David queda guardado aunque el tutor falle, y
+	/* Hilos (ticket 12c). Escribir y contestar son dos llamadas: lo de quien estudia queda guardado aunque el tutor falle, y
 	 * «Reintentar» solo repite la respuesta. La respuesta llega al cuaderno tal y como esté entonces: editar la página
 	 * mientras el tutor piensa no la pierde. */
 	const esperar = (comentarioId: string, espera: EstadoHilos["espera"][string] | null) =>
@@ -1136,7 +1136,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 		try {
 			await guardar();
 			adoptar(await llamarEstudio<Cuaderno>("contestar-comentario", { id, commentId: comentarioId }));
-			// Si David ya volvió a la nota, la respuesta llegó dentro de una marca cerrada: se avisa con un punto hasta que la abra.
+			// Si quien estudia ya volvió a la nota, la respuesta llegó dentro de una marca cerrada: se avisa con un punto hasta que la abra.
 			setHilos(h => conRespuestaNueva(h, comentarioId));
 			esperar(comentarioId, null);
 		} catch (e) {
@@ -1181,9 +1181,9 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 		leyendoRef.current = true;
 		setLeyendo(true);
 		try {
-			// El Estudio lee el cuaderno guardado: lo que el tutor lee es lo que David ve.
+			// El Estudio lee el cuaderno guardado: lo que el tutor lee es lo que quien estudia ve.
 			await guardar();
-			// Si David volvió a escribir mientras se guardaba, no es momento: la regla esperará a la siguiente pausa.
+			// Si quien estudia volvió a escribir mientras se guardaba, no es momento: la regla esperará a la siguiente pausa.
 			if (Date.now() - (ultimaEdicion.current ?? 0) < CONFIG_PROACTIVA.pausaMs) return;
 			const enviado = parrafosParaLeer(actual.current?.blocks ?? []).find(p => p.id === blockId)?.texto;
 			if (enviado === undefined) return;

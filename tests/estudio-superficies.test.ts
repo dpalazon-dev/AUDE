@@ -151,7 +151,7 @@ test('un cambio caducado lo dice y solo lleva descartar; aplicarlo lo retira com
   assert.equal(retirado.estado, 'caducado');
   assert.equal(retirado.descartar, undefined);
 
-  // Descartar uno caducado, sin haberlo aplicado: también queda caducado, no «descartado por David».
+  // Descartar uno caducado, sin haberlo aplicado: también queda caducado, no «descartado por quien estudia».
   const c = await f.proponerCambio(planId, [{ op: 'add', tipo: 'tarea', titulo: 'Primero', index: 0 }], 'Al principio');
   const d = await f.proponerCambio(planId, [{ op: 'add', tipo: 'tarea', titulo: 'Después' }], 'Al final');
   await f.call('aplicar-propuesta', { id: d.proposalId });

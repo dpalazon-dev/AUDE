@@ -1,5 +1,5 @@
 /**
- * Plantilla de `CierreDeBloque` del catálogo `estudio` (ADR 0008, ticket 23): la constancia de que David cerró un bloque de
+ * Plantilla de `CierreDeBloque` del catálogo `estudio` (ADR 0008, ticket 23): la constancia de que quien estudia cerró un bloque de
  * trabajo en una unidad, con su línea de cambio (Δ) y sus dudas (?). La reconstrucción, el contraste y la reparación se quedan
  * en la conversación. Pura y determinista; proyección del hecho `cierre-bloque` de la unidad (spec, decisión de cierre 5).
  * `surfaceId` = `CierreDeBloque:<id de la unidad>:<posición del hecho>`.

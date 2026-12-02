@@ -276,7 +276,7 @@ describe("el margen del cuaderno (ticket 12b)", () => {
 		assert.match(html, /aria-label="Descartar comentario"/);
 	});
 
-	it("el texto de David no cambia por un comentario: el párrafo sigue siendo el suyo, completo", () => {
+	it("el texto de quien estudia no cambia por un comentario: el párrafo sigue siendo el suyo, completo", () => {
 		const sin = editor({ cuaderno: PAGINA });
 		const con = conComentarios([comentario("c1", anclaDe("n1", NOTA, "vector denso")), comentario("c2", anclaDe("n2", "? ¿Por qué no basta el one-hot?", "one-hot"), { kind: "explicacion" })]);
 		const campos = (html: string) => [...html.matchAll(/data-editor-markdown="ssr"[^>]*>(.*?)<\/div>/g)].map(m => m[1]!.replace(/<[^>]+>/g, ""));
@@ -336,7 +336,7 @@ describe("los hilos del margen (ticket 12c)", () => {
 	const ancla = { blockId: "n1", text: "vector denso", start: 19, end: 31, prefix: "Un embedding es un ", suffix: " aprendido." };
 	const hilo = [
 		{ id: "m1", role: "tutor" as const, text: "¿Denso respecto a qué?", at: T },
-		{ id: "m2", role: "david" as const, text: "Respecto a one-hot.", at: T },
+		{ id: "m2", role: "estudiante" as const, text: "Respecto a one-hot.", at: T },
 		{ id: "m3", role: "tutor" as const, text: "¿Y qué ganas con ello?", at: T },
 	];
 	const con = (extra: Partial<NonNullable<Cuaderno["comments"]>[number]> = {}): Cuaderno => ({
@@ -360,19 +360,19 @@ describe("los hilos del margen (ticket 12c)", () => {
 		const html = vista(con(), { ...ABIERTO, borradores: { c1: "Mi borrador" } });
 		assert.match(html, /data-hilo-abierto/);
 		assert.match(html, /<ol[^>]*aria-label="Hilo del comentario"/);
-		assert.match(html, /data-rol="tutor"[\s\S]*?Tutor[\s\S]*?¿Denso respecto a qué\?[\s\S]*?data-rol="david"[\s\S]*?Tú[\s\S]*?Respecto a one-hot\.[\s\S]*?data-rol="tutor"[\s\S]*?¿Y qué ganas con ello\?/);
+		assert.match(html, /data-rol="tutor"[\s\S]*?Tutor[\s\S]*?¿Denso respecto a qué\?[\s\S]*?data-rol="estudiante"[\s\S]*?Tú[\s\S]*?Respecto a one-hot\.[\s\S]*?data-rol="tutor"[\s\S]*?¿Y qué ganas con ello\?/);
 		assert.match(html, /<textarea[^>]*name="respuesta-hilo"[^>]*aria-label="Tu respuesta al tutor"[^>]*placeholder="Responde al tutor…"[^>]*>Mi borrador<\/textarea>/);
 		assert.match(html, /data-hilo-volver[^>]*>[\s\S]*?Volver a la nota<\/button>/);
 		assert.doesNotMatch(html, /data-abrir-hilo/, "abierto, ya no hace falta el botón que lo abre");
 	});
 
-	it("el hilo abierto no cambia el texto de David: el párrafo es el mismo con y sin hilo", () => {
+	it("el hilo abierto no cambia el texto de quien estudia: el párrafo es el mismo con y sin hilo", () => {
 		const parrafo = (html: string) => html.match(/data-editor-markdown="ssr"[^>]*>(.*?)<\/div>/)![1]!.replace(/<[^>]+>/g, "");
 		assert.equal(parrafo(vista(con(), ABIERTO)), parrafo(vista(PAGINA)));
 		assert.equal(parrafo(vista(con(), ABIERTO)), `${NOTA}`);
 	});
 
-	it("mientras el tutor piensa se ve lo que David acaba de decir y «Pensando…»; si falla, el motivo y «Reintentar»", () => {
+	it("mientras el tutor piensa se ve lo que quien estudia acaba de decir y «Pensando…»; si falla, el motivo y «Reintentar»", () => {
 		const pensando = vista(con({ thread: [hilo[0]!] }), { ...ABIERTO, espera: { c1: { estado: "pensando", pendiente: "Respecto a one-hot." } } });
 		assert.match(pensando, /data-pendiente[\s\S]*?Respecto a one-hot\.[\s\S]*?role="status"[^>]*>Pensando…/);
 		const error = vista(con({ thread: [hilo[0]!, hilo[1]!] }), { ...ABIERTO, espera: { c1: { estado: "error", error: "El modelo falló: caído" } } });

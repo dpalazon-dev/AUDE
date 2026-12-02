@@ -141,7 +141,7 @@ test('lo escrito en «Otra» de una pregunta con opciones también es respuesta 
   assert.equal((await leer(f, unit)).volcado?.texto, 'Sé poco: solo BFS.');
 });
 
-test('el sondeo no deja volcado si David salta la pregunta, si ya había uno, tras concluir el sondeo o fuera de una conversación de unidad', async t => {
+test('el sondeo no deja volcado si quien estudia salta la pregunta, si ya había uno, tras concluir el sondeo o fuera de una conversación de unidad', async t => {
   const f = await fixture(t);
   const unit = await unidad(f);
   // Saltada: la respuesta libre de una pregunta posterior no es su volcado.

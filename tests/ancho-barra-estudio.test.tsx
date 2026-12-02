@@ -1,5 +1,5 @@
 /**
- * El ancho de la barra lateral (petición de David del 23-nov-2026): límites de 200 a 480 px, recuerdo en este
+ * El ancho de la barra lateral (petición del proyecto del 23-nov-2026): límites de 200 a 480 px, recuerdo en este
  * navegador y el asa del borde montada sobre linkedom (arrastrar, soltar, clic, doble clic y flechas). Que la
  * barra siga al puntero sin saltos depende del navegador: se comprueba en la app.
  */

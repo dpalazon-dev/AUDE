@@ -2,7 +2,7 @@
 /** Primer uso del compilado en un equipo sin `rutas.json` (fork HarnessAcademico).
  *
  * Antes, sin el archivo la app mostraba un error y se cerraba: solo servía en
- * el equipo de David. Ahora propone una carpeta base (Documentos\HarnessAcademico),
+ * el equipo de quien estudia. Ahora propone una carpeta base (Documentos\HarnessAcademico),
  * deja elegir otra, y solo al aceptar crea `datos`, `conocimiento` y `almacen`
  * y escribe `rutas.json`. Nada se crea sin confirmación (spec, decisión 3).
  * `uv`, git y KBOL no se piden ni se apuntan aquí: el instalador lleva `uv` y una git

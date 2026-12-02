@@ -1,5 +1,5 @@
 /**
- * Harness conversacional (diseño aprobado por David el 23-nov-2026): fijar,
+ * Harness conversacional (diseño aprobado por el proyecto el 23-nov-2026): fijar,
  * archivar y bifurcar por las rutas del núcleo, bajo un LH_DATA_DIR aislado y
  * con la composición real de Estudio (mismo montaje que tests/study-context.test.ts).
  */

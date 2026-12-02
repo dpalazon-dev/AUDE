@@ -20,7 +20,7 @@ const espera = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const comentario = (id: string, textos: string[], extra: Partial<Comentario> = {}): Comentario => ({
 	id, persona: "tutor", kind: "pregunta", state: "abierto", createdAt: T,
 	anchor: { blockId: "n1", text: "x", start: 0, end: 1, prefix: "", suffix: "" },
-	thread: textos.map((text, i) => ({ id: `${id}-m${i}`, role: i % 2 === 0 ? "tutor" as const : "david" as const, text, at: T })),
+	thread: textos.map((text, i) => ({ id: `${id}-m${i}`, role: i % 2 === 0 ? "tutor" as const : "estudiante" as const, text, at: T })),
 	...extra,
 });
 
@@ -175,14 +175,14 @@ describe("el gancho de Escuchar", () => {
 		assert.equal(vozActual!.leyendo, "c2-m0");
 	});
 
-	it("una respuesta nueva del tutor en un hilo se lee; la del propio David no", async () => {
+	it("una respuesta nueva del tutor en un hilo se lee; la del propio quien estudia no", async () => {
 		const hilo = comentario("c1", ["Pregunta", "Mi respuesta"]);
 		const p = await montar(CON(hilo));
 		await p.clic(p.interruptor());
 		await p.pintar(CON({ ...hilo, thread: [...hilo.thread, { id: "c1-m2", role: "tutor", text: "Entonces ¿qué cambia?", at: T }] }));
 		assert.equal(dicho.length, 1);
 		assert.equal(dicho[0]!.text, "Entonces ¿qué cambia?");
-		await p.pintar(CON({ ...hilo, thread: [...hilo.thread, { id: "c1-m2", role: "tutor", text: "Entonces ¿qué cambia?", at: T }, { id: "c1-m3", role: "david", text: "Nada", at: T }] }));
+		await p.pintar(CON({ ...hilo, thread: [...hilo.thread, { id: "c1-m2", role: "tutor", text: "Entonces ¿qué cambia?", at: T }, { id: "c1-m3", role: "estudiante", text: "Nada", at: T }] }));
 		assert.equal(dicho.length, 1);
 	});
 
@@ -249,7 +249,7 @@ describe("el gancho de Escuchar", () => {
 	});
 
 	it("sin voz en español avisa una sola vez, y sigue leyendo con la predeterminada", async () => {
-		instalarVoz([voz("David", "en-US")]);
+		instalarVoz([voz("Mark", "en-US")]);
 		const p = await montar(CON(VIEJO));
 		await p.clic(p.interruptor());
 		await p.esperar(10);
@@ -259,7 +259,7 @@ describe("el gancho de Escuchar", () => {
 		await p.pintar(CON(VIEJO, comentario("c2", ["Uno"]), comentario("c3", ["Dos"])));
 		assert.equal(p.doc.querySelectorAll('[role="status"]').length, 1, "el aviso no se repite");
 		assert.equal(dicho.length, 2);
-		assert.equal((dicho[1]!.voice as { name: string }).name, "David");
+		assert.equal((dicho[1]!.voice as { name: string }).name, "Mark");
 	});
 
 	it("si el motor falla, lo dice y no se rompe nada", async () => {

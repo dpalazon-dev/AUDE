@@ -141,7 +141,7 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
 
   /** Lo que impide ahora que una nueva se haga vigente: null si nada; si no, los milisegundos tras los que reintentar, o 0
    * si solo lo libera un evento que ya llega (terminar el intento o el turno, o el cambio de día). Un cierre por cambio de
-   * espacio o por apagar el interruptor no cuenta para la separación: no es David dejando de atender, y el tope por día sí lo cuenta. */
+   * espacio o por apagar el interruptor no cuenta para la separación: no es quien estudia dejando de atender, y el tope por día sí lo cuenta. */
   function bloqueo(ahora: string, todas: RecomendacionTutor[]): number | null {
     if (store.listAttempts().some(a => a.status === 'open' || a.status === 'frozen')) return 0;
     if (fuentes.sesiones().some(s => s.busy)) return 0;
@@ -260,7 +260,7 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
     return unidad?.sugerencia && llevaLaMarca(unidad.sugerencia, r.id) ? { unidad, sugerencia: unidad.sugerencia } : null;
   }
 
-  /** La sugerencia de la recomendación deja de esperar a David (descartada) sin tocar la capacidad ni el criterio de la unidad. */
+  /** La sugerencia de la recomendación deja de esperar a quien estudia (descartada) sin tocar la capacidad ni el criterio de la unidad. */
   function cerrarSugerencia(r: RecomendacionTutor, instante: string): void {
     const suya = sugerenciaDe(r);
     if (!suya || suya.sugerencia.estado !== 'pendiente') return;
@@ -274,7 +274,7 @@ export function createRecomendaciones(store: StudyStore, deps: DepsRecomendacion
   }
 
   /** Una decisión sobre la Propuesta vale para la recomendación vigente que la trae: aplicarla la acepta, descartarla la descarta y, si
-   * caduca (otro cambio tocó sus elementos), la recomendación caduca con ella. Se mira donde sea que David la decidiera. */
+   * caduca (otro cambio tocó sus elementos), la recomendación caduca con ella. Se mira donde sea que quien estudia la decidiera. */
   function sincronizar(): boolean {
     let cambio = false;
     for (const r of store.listRecomendaciones().filter(x => x.estado === 'vigente' && x.propuestaId !== null)) {

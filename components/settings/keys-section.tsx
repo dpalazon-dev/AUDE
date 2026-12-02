@@ -87,7 +87,7 @@ const TOOL_IDS = AUTH_KEYS.map((k) => k.id) as readonly string[];
 export const CUSTOM_PROVIDER_INFO: ProviderKeyInfo = {
 	id: CUSTOM_PROVIDER.id,
 	envVar: CUSTOM_PROVIDER.envVar,
-	// El nombre que ve David; `CUSTOM_PROVIDER.label` sigue siendo el del registro en Pi.
+	// El nombre que ve quien estudia; `CUSTOM_PROVIDER.label` sigue siendo el del registro en Pi.
 	label: "Servidor propio (compatible con OpenAI)",
 };
 

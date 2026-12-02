@@ -2,19 +2,19 @@
 
 /**
  * La página de un plan (spec `.scratch/planes`, rediseño `.scratch/rediseno-ux`): un objetivo con su itinerario de
- * temas, tareas e hitos en el orden real del plan, en una sola lista. David lo edita directamente (añadir, renombrar,
+ * temas, tareas e hitos en el orden real del plan, en una sola lista. Quien estudia lo edita directamente (añadir, renombrar,
  * marcar, mover arrastrando o con Alt+↑/↓, quitar con confirmación, fecha de un hito); un plan que propuso el tutor se
  * acepta o se descarta entero, y los cambios que el tutor propone a uno aceptado se aplican o se descartan aquí; las dos
  * propuestas son el componente de A2UI `PropuestaDePlan` / `CambioDelPlan`, el mismo que en el chat.
  * «Trabajar» convierte un tema en unidad, con su título; un tema con unidad la abre al pulsar su fila.
  *
  * Cinco pestañas (rediseño 27-nov-2026): Itinerario (la lista editable), Calendario (los hitos con fecha por mes),
- * Progreso (las marcas de David y el ciclo de cada tema con unidad), Recursos (fuentes y cuadernos de las unidades del
+ * Progreso (las marcas de quien estudia y el ciclo de cada tema con unidad), Recursos (fuentes y cuadernos de las unidades del
  * plan, que se leen al abrir la pestaña) y Configuración (objetivo, espacio, favoritos y archivar).
  *
- * «Continuar» (decisión de David, 27-nov-2026) lleva al primer elemento sin marcar en el orden del plan: abre la unidad
+ * «Continuar» (decisión de quien estudia, 27-nov-2026) lleva al primer elemento sin marcar en el orden del plan: abre la unidad
  * de un tema que la tiene, trabaja el tema que aún no la tiene y, en una tarea o un hito, lo señala en el itinerario.
- * El progreso es la marca de David; el ciclo de una unidad no la pone (ADR 0007).
+ * El progreso es la marca de quien estudia; el ciclo de una unidad no la pone (ADR 0007).
  *
  * `PaginaPlanEstudio` es pura; `PaginaPlan` la conecta con Estudio.
  */
@@ -135,7 +135,7 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 	ocupado: boolean;
 	error: string | null;
 	acciones: AccionesPlan;
-	/** La pestaña a la vista; sin ella, la página la lleva sola. `alCambiarPestana` avisa de lo que elige David. */
+	/** La pestaña a la vista; sin ella, la página la lleva sola. `alCambiarPestana` avisa de lo que elige quien estudia. */
 	pestana?: PestanaPlan;
 	alCambiarPestana?: (p: PestanaPlan) => void;
 	ahora?: Date;
@@ -759,7 +759,7 @@ export function Calendario({ plan: p, ahora }: { plan: PlanLeido; ahora: Date })
 
 const PUNTO_FASE = { hecho: "bg-foreground border-foreground", pendiente: "bg-background border-foreground border-2", vacio: "bg-background border-foreground/30" } as const;
 
-/** Progreso del plan: las marcas de David y, de cada tema con unidad, el estado de sus cuatro fases. */
+/** Progreso del plan: las marcas de quien estudia y, de cada tema con unidad, el estado de sus cuatro fases. */
 export function ProgresoDelPlan({ plan: p, acciones }: { plan: PlanLeido; acciones: AccionesPlan }) {
 	// `contarPlanes` solo cuenta planes activos; aquí se cuenta este, sea cual sea su estado.
 	const c = contarPlanes({ planes: [{ ...p, estado: "activo" }], sinPlan: [] } satisfies LecturaPlanes);

@@ -15,7 +15,7 @@ const JWKS = `${ISSUER}/.well-known/jwks.json`;
 const SCOPES = ["openid", "profile", "email", "offline_access", "resource.invoke", "chatgpt.tokens.use.direct"];
 const random = () => crypto.randomBytes(32).toString("base64url");
 const fail = (code) => Object.assign(new Error(code), { code });
-/** Lo que ve David por cada código de error. El código es lo que viaja y lo que se compara (estado, IPC y clasificación de
+/** Lo que ve quien estudia por cada código de error. El código es lo que viaja y lo que se compara (estado, IPC y clasificación de
  * errores en el agente); el texto solo se enseña. `revocation` es un aviso, no un fallo: la cuenta sí se desconectó aquí. */
 const TEXTOS_ERROR = {
 	cancelled: "Se canceló el inicio de sesión en ChatGPT.",

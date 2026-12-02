@@ -259,7 +259,7 @@ describe("BarraLateralEstudio: árbol de planes", () => {
 		assert.deepEqual(temasDelArbol(PLANES.planes[0]!, "/").visibles.map(t => t.unidad?.id ?? null), ["u1", "u2", "u3", null]);
 	});
 
-	it("lo que David desplegó o plegó a mano manda sobre el valor por defecto", () => {
+	it("lo que quien estudia desplegó o plegó a mano manda sobre el valor por defecto", () => {
 		const html = barra({ desplegados: { p1: false, p2: true } });
 		assert.match(plan(html, "p1"), /aria-expanded="false"/);
 		assert.match(plan(html, "p2"), /aria-expanded="true"/);

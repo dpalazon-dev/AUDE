@@ -3,7 +3,7 @@
 /**
  * La vista de `DibujoDelTutor` (ADR 0008, ticket 25; antes, ticket 12h de Cuadernos): un diagrama Mermaid pintado en tinta, bajo el
  * párrafo del que cuelga o dentro de su hilo. La implementación del catálogo le pasa el código, la firma y la función de quitarlo.
- * Lo escribe el modelo y se pinta en el navegador de David, así que pasa por el renderizador único de la aplicación
+ * Lo escribe el modelo y se pinta en el navegador de quien estudia, así que pasa por el renderizador único de la aplicación
  * (`components/mermaid-render.ts`, nivel de seguridad «strict»: sin HTML ni scripts en las etiquetas ni enlaces que se
  * ejecuten) y, antes, se le quita cualquier directiva `%%{ }%%`, que podría cambiar cómo se dibuja.
  *

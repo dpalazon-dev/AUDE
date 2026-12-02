@@ -1,6 +1,6 @@
 import { anchoDeTrazo, trazosVisibles, type Trazo } from "./trazos";
 
-/** Escala fija de exportación: el 50 % del tamaño en pantalla (decisión de David, 2026-11-28). */
+/** Escala fija de exportación: el 50 % del tamaño en pantalla (decisión de quien estudia, 2026-11-28). */
 export const ESCALA_EXPORTACION = 50;
 const MARGEN = 24;
 const LADO_MAX = 2000;

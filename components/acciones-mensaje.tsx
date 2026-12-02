@@ -9,7 +9,7 @@ import { Hint } from "@/components/ui/hint";
 
 /**
  * Acciones de un mensaje al pasar el ratón (harness conversacional, diseño
- * 3A elegido por David el 23-nov-2026, como Claude Code): solo iconos, con su
+ * 3A elegido por el proyecto el 23-nov-2026, como Claude Code): solo iconos, con su
  * nombre al pasar. Copiar y Fijar en todos los mensajes; «Bifurcar desde
  * aquí» en las respuestas del tutor (crea una conversación nueva con el
  * historial hasta esa respuesta y la abre).

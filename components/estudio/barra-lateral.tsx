@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * La barra lateral del armazón de estudio (ADR 0001, ticket 01), con el diseño de la referencia de David:
+ * La barra lateral del armazón de estudio (ADR 0001, ticket 01), con el diseño de la referencia de quien estudia:
  *
  * - Cabecera: el espacio activo (inicial en un cuadrado, nombre y chevrón) como menú de espacios, y la campana de
  *   «Por decidir» (ticket 02 de la segunda ronda), que abre su panel y avisa si hay decisiones pendientes.
@@ -72,13 +72,13 @@ export interface DatosBarraLateral {
 	atajoPaleta?: string;
 	/** Las secciones plegadas; las demás, desplegadas. */
 	plegadas?: readonly IdSeccion[];
-	/** Cuántas decisiones esperan a David en el espacio activo; sin ninguna, o mientras se leen, la campana no avisa. */
+	/** Cuántas decisiones esperan a quien estudia en el espacio activo; sin ninguna, o mientras se leen, la campana no avisa. */
 	porDecidir?: number;
 	/** Cuántas recomendaciones vigentes del tutor aún no se han visto; sin ninguna, el enlace no avisa. */
 	recomendacionesNuevas?: number;
 	/** Los favoritos marcados, en el orden en que se marcaron. */
 	favoritos?: readonly Favorito[];
-	/** Los planes del árbol que David desplegó o plegó a mano; el resto, por defecto (el primero, desplegado). */
+	/** Los planes del árbol que quien estudia desplegó o plegó a mano; el resto, por defecto (el primero, desplegado). */
 	desplegados?: Readonly<Record<string, boolean>>;
 	/** Los procesos en segundo plano; por defecto, los del núcleo. */
 	actividad?: ActivityFeed;
@@ -541,7 +541,7 @@ export function ProveedorBarraLateral({ open, onToggle, children }: { open: bool
 		const primero = requestAnimationFrame(() => { segundo = requestAnimationFrame(() => setAnimar(true)); });
 		return () => { cancelAnimationFrame(primero); cancelAnimationFrame(segundo); };
 	}, []);
-	// El ancho que David fija arrastrando el borde (asa-barra.tsx); arrastrando, sin transiciones.
+	// El ancho que quien estudia fija arrastrando el borde (asa-barra.tsx); arrastrando, sin transiciones.
 	const ancho = useEstadoAncho();
 	return (
 		<ProveedorAncho value={ancho}>

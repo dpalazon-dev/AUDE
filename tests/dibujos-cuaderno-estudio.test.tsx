@@ -63,7 +63,7 @@ describe("la superficie del dibujo bajo el párrafo", () => {
 		assert.equal(/<li[^>]*data-block-id="n2"[\s\S]*?<\/li>/.exec(html)![0].includes(ESQUELETO), false, "no cuelga de otro párrafo");
 	});
 
-	it("no es texto de David: el párrafo y los bloques guardados siguen como estaban", () => {
+	it("no es texto de quien estudia: el párrafo y los bloques guardados siguen como estaban", () => {
 		const html = editor();
 		assert.equal(html.includes("flowchart"), false, "el código no se pinta como texto de la página");
 		assert.equal(CUADERNO.blocks.length, 2);
@@ -95,7 +95,7 @@ describe("la superficie del dibujo en el hilo", () => {
 	it("con el hilo abierto, el dibujo cuelga del mensaje del tutor que lo trajo, además de bajo el párrafo", () => {
 		const c = comentario({
 			thread: [
-				{ id: "m1", role: "tutor", text: "Una pregunta.", at: T }, { id: "m2", role: "david", text: "Dibújalo.", at: T }, { id: "m3", role: "tutor", text: "Aquí va.", at: T },
+				{ id: "m1", role: "tutor", text: "Una pregunta.", at: T }, { id: "m2", role: "estudiante", text: "Dibújalo.", at: T }, { id: "m3", role: "tutor", text: "Aquí va.", at: T },
 			],
 			dibujos: [{ id: "d9", mermaid: GRAFO, mensajeId: "m3" }], kind: "pregunta",
 		});

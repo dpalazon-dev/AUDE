@@ -1,7 +1,7 @@
 /**
  * Revisión del ticket 18, con la conversación real `golden-data`: una antigua sin resultado a la que la conversación
  * ya no volvió sale «sin respuesta» (con el criterio del servidor); qué se pinta en el hilo para cada parte; el
- * razonamiento de David al desplegar la resuelta; y las guardas del adaptador.
+ * razonamiento de quien estudia al desplegar la resuelta; y las guardas del adaptador.
  */
 
 import React from "react";
@@ -38,7 +38,7 @@ function vista(r: Record<string, any>) {
 	};
 }
 
-/** La conversación real hasta justo antes de que David respondiera a esa llamada, y un mensaje suyo después: siguió sin responderla. */
+/** La conversación real hasta justo antes de que quien estudia respondiera a esa llamada, y un mensaje suyo después: siguió sin responderla. */
 function sinResponderYSeguida(tool: string, ordinal = 0) {
 	const resultados = chat.messages.flatMap((m, i) => (m.role === "toolResult" && (m as { toolName?: string }).toolName === tool && !(m as { isError?: boolean }).isError ? [i] : []));
 	const i = resultados[ordinal]!;
@@ -105,7 +105,7 @@ describe("qué se pinta en el hilo para cada parte de pregunta (el cableado de c
 	});
 });
 
-describe("el razonamiento de David en la resuelta, al desplegar", () => {
+describe("el razonamiento de quien estudia en la resuelta, al desplegar", () => {
 	const input = { question: "¿?", options: [{ label: "a" }, { label: "b" }], correctAnswer: "a" };
 	const guardada = { kind: "quiz", questionText: "¿?", options: [{ index: 1, label: "a" }, { index: 2, label: "b" }], dontKnow: false, answers: [{ label: "a", value: "a", index: 1 }], correct: true, answeredAt: "x" };
 

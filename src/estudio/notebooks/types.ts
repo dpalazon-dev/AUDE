@@ -15,7 +15,7 @@ export const SYMBOL_LABEL: Record<NoteSymbol, string> = {
  * space is kept as written, so `composeNote(deduceNote(raw))` gives back exactly `raw`. The symbol must open the
  * paragraph: no indentation, no newline in place of the space, nothing stuck to it. */
 /** Symbols that are plain letters: «I think so» or «X es mayor que Y» would lose their first word, so typing them never
- * makes a symbol. They are inserted from the `/` menu instead (David, 27-nov-2026). */
+ * makes a symbol. They are inserted from the `/` menu instead (The learner, 27-nov-2026). */
 export const MENU_ONLY_SYMBOLS: readonly NoteSymbol[] = ['I', 'X'];
 
 export function deduceNote(raw: string): { symbol: NoteSymbol | null; text: string } {
@@ -23,7 +23,7 @@ export function deduceNote(raw: string): { symbol: NoteSymbol | null; text: stri
   return symbol ? { symbol, text: raw.slice(symbol.length + 1) } : { symbol: null, text: raw };
 }
 
-/** The paragraph as David sees and types it: the symbol, one space and the text. */
+/** The paragraph as the learner sees and types it: the symbol, one space and the text. */
 export function composeNote(symbol: NoteSymbol | null, text: string): string {
   return symbol ? `${symbol} ${text}` : text;
 }
@@ -47,7 +47,7 @@ export type Block =
   | { id: string; kind: 'nota'; symbol: NoteSymbol | null; text: string; locator: string; quote: string; estado?: NoteState; resolucion?: string; contrasta?: NoteLink }
   /** Incorrect representation → its cause → the correction (handoff 2, section 14). */
   | { id: string; kind: 'error'; wrong: string; cause: string; fix: string }
-  /** A retrieval question David writes with his own expected answer; it is practised like any task. */
+  /** A retrieval question the learner writes with his own expected answer; it is practised like any task. */
   | { id: string; kind: 'recuperacion'; question: string; answer: string; registros?: string[] };
 
 /** Where a margin comment hangs: a fragment of one paragraph, found again by its text and the text around it (the same
@@ -60,14 +60,14 @@ export const COMMENT_KINDS: readonly CommentKind[] = ['pregunta', 'explicacion',
 export type CommentState = 'abierto' | 'atendido' | 'descartado';
 export const COMMENT_STATES: readonly CommentState[] = ['abierto', 'atendido', 'descartado'];
 
-export interface ThreadMessage { id: string; role: 'tutor' | 'david'; text: string; at: string }
+export interface ThreadMessage { id: string; role: 'tutor' | 'estudiante'; text: string; at: string }
 
-/** What a comment can offer besides its text (ticket 12d). Nothing here touches the page or the knowledge base until David
+/** What a comment can offer besides its text (ticket 12d). Nothing here touches the page or the knowledge base until the learner
  * accepts it: «pendiente» is an offer, «aceptada» is done (and carries what it made), «descartada» leaves no trace elsewhere. */
 export type EstadoPropuesta = 'pendiente' | 'aceptada' | 'descartada';
 export const ESTADOS_PROPUESTA: readonly EstadoPropuesta[] = ['pendiente', 'aceptada', 'descartada'];
 export type Propuesta =
-  /** A retrieval question and the answer the tutor expects, as a draft: accepted, it becomes David's own block after the paragraph. */
+  /** A retrieval question and the answer the tutor expects, as a draft: accepted, it becomes the learner's own block after the paragraph. */
   | { id: string; tipo: 'recuperacion'; estado: EstadoPropuesta; pregunta: string; respuesta: string; bloqueId?: string }
   /** A claim of his source, with the quote and page of the paragraph it hangs from (taken from the page, never from the model):
    * accepted, it is a KBOL draft with origin tutor, waiting in «Por decidir». */
@@ -79,25 +79,25 @@ export const MAX_PROPUESTAS = 6;
 export const LIMITE_PROPUESTA = { pregunta: 400, respuesta: 1200, afirmacion: 600, motivo: 200, titulo: 300 };
 
 /** A diagram the tutor drew on request (ticket 12h): Mermaid source, hanging from the tutor message that carries it. It belongs to
- * the comment, never to `blocks` or to David's text, and he can remove it. The source is data: it is drawn in the browser by the
+ * the comment, never to `blocks` or to the learner's text, and he can remove it. The source is data: it is drawn in the browser by the
  * app's own renderer, with its strict security level. */
 export interface Dibujo { id: string; mermaid: string; mensajeId: string }
 /** Characters of one diagram, drawings in a comment, and drawings in a notebook (the ones of discarded comments do not count). */
 export const MAX_DIBUJO = 3000, MAX_DIBUJOS_COMENTARIO = 4, MAX_DIBUJOS_CUADERNO = 20;
 
-/** A comment in the margin. Lives in the notebook, apart from `blocks`: the tutor never writes in David's page. */
+/** A comment in the margin. Lives in the notebook, apart from `blocks`: the tutor never writes in the learner's page. */
 export interface Comment {
   id: string;
   anchor: CommentAnchor;
   /** Who wrote it: the id of a character (ticket 12g); 'tutor' in a comment from before the characters. */
   persona: string;
-  /** The name of the character when it wrote the comment. It stays when David renames or deletes the character. */
+  /** The name of the character when it wrote the comment. It stays when the learner renames or deletes the character. */
   firma?: string;
   kind: CommentKind;
   state: CommentState;
   createdAt: string;
   thread: ThreadMessage[];
-  /** 'proactivo': the tutor wrote it on its own while David wrote, not because he asked (ticket 12e). */
+  /** 'proactivo': the tutor wrote it on its own while the learner wrote, not because he asked (ticket 12e). */
   origen?: 'proactivo';
   /** What the tutor offers with this comment (ticket 12d); absent when it offered nothing. */
   propuestas?: Propuesta[];
@@ -105,10 +105,10 @@ export interface Comment {
   dibujos?: Dibujo[];
 }
 
-/** 'proactivo': the tutor reads while David writes and comments when he stops (the default); 'a-peticion': only when asked. */
+/** 'proactivo': the tutor reads while the learner writes and comments when he stops (the default); 'a-peticion': only when asked. */
 export type NotebookMode = 'proactivo' | 'a-peticion';
 export const NOTEBOOK_MODES: readonly NotebookMode[] = ['proactivo', 'a-peticion'];
-/** Why the notebook is in 'a-peticion' without David having chosen it: the daily limit of proactive reads, three failures in a
+/** Why the notebook is in 'a-peticion' without the learner having chosen it: the daily limit of proactive reads, three failures in a
  * row, or no cheap model (or no room under the limit) when he left «Solo escucha» and the tutor could not go back to reading. */
 export type ModeNotice = 'tope' | 'fallos' | 'sin-modelo';
 export const MODE_NOTICES: readonly ModeNotice[] = ['tope', 'fallos', 'sin-modelo'];
@@ -118,7 +118,7 @@ export const MODE_NOTICES: readonly ModeNotice[] = ['tope', 'fallos', 'sin-model
 export type Ink = 'acento' | 'verde' | 'ambar' | 'rojo' | 'texto';
 export const INKS: readonly Ink[] = ['acento', 'verde', 'ambar', 'rojo', 'texto'];
 export const DEFAULT_INK: Ink = 'acento';
-/** One line of David's own words about what the notebook is for. */
+/** One line of the learner's own words about what the notebook is for. */
 export const MAX_PURPOSE = 200;
 /** The purpose that means «do not comment on your own» (ticket 12f). A fixed text, so the chip and the stored line are the same. */
 export const SOLO_ESCUCHA = 'Solo escucha';
@@ -138,11 +138,11 @@ export interface Notebook {
   comments?: Comment[];
   /** Absent means 'proactivo'. */
   modo?: NotebookMode;
-  /** Set when the notebook left 'proactivo' by itself; David turning it on again clears it. */
+  /** Set when the notebook left 'proactivo' by itself; the learner turning it on again clears it. */
   aviso?: ModeNotice;
-  /** The mode David had when he chose «Solo escucha», restored when he leaves it. Only 'a-peticion' is stored: absent means 'proactivo'. */
+  /** The mode the learner had when he chose «Solo escucha», restored when he leaves it. Only 'a-peticion' is stored: absent means 'proactivo'. */
   modoAntes?: 'a-peticion';
-  /** What David wants from the tutor in this notebook, in his words, one line (ticket 12f). Absent when there is none. */
+  /** What the learner wants from the tutor in this notebook, in his words, one line (ticket 12f). Absent when there is none. */
   proposito?: string;
   /** The ink of the comments; absent means the theme accent. */
   tinta?: Ink;
@@ -151,7 +151,7 @@ export interface Notebook {
 }
 
 export const MAX_COMMENTS = 200;
-/** Blocks in a page, and the characters David can put in a title, a paragraph or a field: the limits he can actually reach. */
+/** Blocks in a page, and the characters the learner can put in a title, a paragraph or a field: the limits he can actually reach. */
 export const MAX_BLOCKS = 500, MAX_TITLE = 300;
 /** Messages in the thread of one comment, and characters in one message. */
 export const MAX_THREAD = 100, MAX_TEXT = 8000;
@@ -254,7 +254,7 @@ export function parseComment(value: unknown, path: string): Comment {
     ...(dibujos && dibujos.length > 0 ? { dibujos } : {}),
     thread: r.thread.map((m, i) => {
       const t = fields(m, ['id', 'role', 'text', 'at'], `${path}.thread[${i}]`);
-      if (t.role !== 'tutor' && t.role !== 'david') invalid(`${path}.thread[${i}].role must be tutor or david`);
+      if (t.role !== 'tutor' && t.role !== 'estudiante') invalid(`${path}.thread[${i}].role must be tutor or estudiante`);
       return { id: id(t.id, `${path}.thread[${i}].id`), role: t.role, text: text(t.text, LIMIT.text, `${path}.thread[${i}].text`, { required: true }), at: text(t.at, 40, `${path}.thread[${i}].at`) };
     }),
   };
@@ -293,7 +293,7 @@ export function parseNotebook(value: unknown): Notebook {
 
 const KIND_TITLE: Record<NotebookKind, string> = { fuente: 'Nota de fuente', conocimiento: 'Nota de conocimiento', sintesis: 'Síntesis', libre: 'Cuaderno' };
 
-/** Plain Markdown in David's notation, for his own files or another tool. */
+/** Plain Markdown in the learner's notation, for his own files or another tool. */
 export interface LinkedPassage { notebook: string; locator: string; quote: string }
 export function notebookMarkdown(nb: Notebook, context: { unit?: string; document?: string; passage?: (link: NoteLink) => LinkedPassage | null } = {}): string {
   const out = [`# ${nb.title}`, '', `*${KIND_TITLE[nb.kind]}*${context.unit ? ` · unidad: ${context.unit}` : ''}${context.document ? ` · fuente: ${context.document}` : ''}`, ''];
@@ -333,7 +333,7 @@ export function ankiExport(notebooks: readonly Notebook[]): { text: string; coun
   return { text: ['#separator:tab', '#html:true', '#guid column:1', '#tags column:4', ...rows].join('\n') + '\n', count: rows.length };
 }
 
-/** One search document per notebook, so the tutor finds David's own notes with estudio_buscar. */
+/** One search document per notebook, so the tutor finds the learner's own notes with estudio_buscar. */
 export function notebookSearchText(nb: Notebook): string {
   return notebookMarkdown(nb);
 }

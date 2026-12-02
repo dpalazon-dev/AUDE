@@ -4,7 +4,7 @@ import { DOCUMENT_PREFIX } from '../practice/prompts.ts';
 import { StudyError, type StudyPlan, type StudyUnit } from '../study/types.ts';
 import type { NodoGrafo } from './modelo.ts';
 
-/** Dónde nació un registro de conocimiento: la conversación, el cuaderno, el documento o la unidad desde los que David
+/** Dónde nació un registro de conocimiento: la conversación, el cuaderno, el documento o la unidad desde los que quien estudia
  * (o el tutor) lo capturó. Se escribe una vez al crear el borrador y no cambia; los registros anteriores no lo tienen y
  * solo cuentan con la inferencia por cita. No es un campo KBOL: vive en el almacén de Estudio. */
 export interface ContextoNacimiento { chatId?: string; cuadernoId?: string; documentoId?: string; unidadId?: string }

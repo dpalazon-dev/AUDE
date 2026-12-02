@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * El margen del cuaderno (ticket 12b): lo que el tutor escribe junto a una frase de David, a petición. Tres piezas:
+ * El margen del cuaderno (ticket 12b): lo que el tutor escribe junto a una frase de quien estudia, a petición. Tres piezas:
  * la barra que aparece con un texto seleccionado («Pregúntame», «Explícamelo»), la tarjeta de un comentario y la
  * columna que las coloca a la altura de su frase. Los comentarios nunca entran en la página: viven aparte, en tinta.
  *
@@ -155,7 +155,7 @@ export interface AccionesHilo {
 const recorte = (s: string, max: number) => (s.length > max ? `${s.slice(0, max).trimEnd()}…` : s);
 
 /**
- * Una tarjeta del margen: quién, qué pidió David, lo que escribió el tutor y cómo quitarla. Con hilos, también cómo
+ * Una tarjeta del margen: quién, qué se pidió, lo que escribió el tutor y cómo quitarla. Con hilos, también cómo
  * abrirlo: la tarjeta cerrada muestra el primer mensaje y «Responder»; abierta, la conversación entera y el campo para
  * escribir. Un comentario atendido es solo una marca pequeña que reabre el hilo con su historia.
  */
@@ -202,7 +202,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 					<span aria-hidden="true">{mensajes}</span>
 					{nueva && <span aria-hidden="true" data-sin-leer className="size-1.5 rounded-full" style={{ backgroundColor: TINTA_MARGEN }} />}
 				</button>
-				{/* Lo que el tutor ofreció y David aún no decidió no se esconde con el hilo. */}
+				{/* Lo que el tutor ofreció y quien estudia aún no decidió no se esconde con el hilo. */}
 				{propuestas && c.propuestas?.some(x => x.estado === "pendiente") && <OfertasDelMargen comentario={c} acciones={propuestas} soloPendientes />}
 			</article>
 		);

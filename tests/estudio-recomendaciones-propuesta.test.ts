@@ -186,7 +186,7 @@ test('si la Propuesta caduca porque el plan cambió y ya no encaja, la recomenda
   await f.vigente();
   const r = (await f.asentar())!;
   assert.ok(r.propuestaId);
-  // David borra ese elemento por su cuenta: el cambio ya no encaja.
+  // Quien estudia borra ese elemento por su cuenta: el cambio ya no encaja.
   await f.call('cambiar-plan', { id: p.id, expectedRevision: f.store.getPlan(p.id)!.revision, ops: [{ op: 'remove', elementoId: p.ids['Vectores'] }] });
   assert.equal(await f.vigente(), null);
   const cerrada = f.registro().find(x => x.id === r.id)!;
@@ -379,7 +379,7 @@ test('la misma clave (plan, hito, revisión) no vuelve a llamar en el día: si l
 test('si el plan cambia después de redactar la Propuesta, esta pasa a obsoleta en lugar de aplicarse y la recomendación caduca', async t => {
   const f = await fixture(t);
   const { p, r } = await conPropuesta(f);
-  // David edita el plan sin tocar nada de lo que cita: los lugares posicionales ya no apuntan a donde el modelo quiso.
+  // Quien estudia edita el plan sin tocar nada de lo que cita: los lugares posicionales ya no apuntan a donde el modelo quiso.
   await f.call('cambiar-plan', { id: p.id, expectedRevision: f.store.getPlan(p.id)!.revision, ops: [{ op: 'add', tipo: 'tarea', titulo: 'Otra cosa', index: 0 }] });
   await assert.rejects(f.call('aplicar-propuesta', { id: r.propuestaId }));
   assert.equal(f.cambios().find(c => c.id === r.propuestaId)!.status, 'obsoleta');

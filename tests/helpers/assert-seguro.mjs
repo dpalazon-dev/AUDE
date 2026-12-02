@@ -6,7 +6,7 @@
 import assert from "node:assert";
 import strict from "node:assert/strict";
 
-const GUARDA = Symbol.for("atlaxia.assert-seguro");
+const GUARDA = Symbol.for("harnessacademico.assert-seguro");
 const PROFUNDIDAD = 4;
 
 const esObjeto = (v) => typeof v === "object" && v !== null;

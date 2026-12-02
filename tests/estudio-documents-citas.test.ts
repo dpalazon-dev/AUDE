@@ -14,13 +14,13 @@ test('words split in the representation match without spaces, as in KBOL', () =>
 });
 
 test('a quote on its page resolves; across a hyphenated line break and typographic quotes too', () => {
-  assert.deepEqual(verifyQuote(estructura(), 1, 'anomaly  detection in WATER treatment'), { estado: 'resuelta', coincidencia: 'exacta', motivo: 'resuelta' });
+  assert.deepEqual(verifyQuote(estructura(), 1, 'traffic  forecasting in ROAD networks'), { estado: 'resuelta', coincidencia: 'exacta', motivo: 'resuelta' });
   assert.equal(verifyQuote(estructura(), 2, 'a graph neural network with "attention"').estado, 'resuelta');
-  assert.equal(verifyQuote(estructura(), 1, 'SWaT F1 0.89').estado, 'resuelta');
+  assert.equal(verifyQuote(estructura(), 1, 'AlphaSet F1 0.89').estado, 'resuelta');
 });
 
 test('a quote on the neighbouring page, a missing page or an absent quote is broken; an empty quote is not checkable', () => {
-  assert.equal(verifyQuote(estructura(), 2, 'Anomaly detection in water').estado, 'rota');
+  assert.equal(verifyQuote(estructura(), 2, 'Traffic forecasting in road').estado, 'rota');
   assert.match(verifyQuote(estructura(), 9, 'x').motivo, /página 9 no existe/);
   assert.equal(verifyQuote(estructura(), 1, 'transformers outperform').estado, 'rota');
   assert.equal(verifyQuote(estructura(), 1, '  ').estado, 'no_comprobable');

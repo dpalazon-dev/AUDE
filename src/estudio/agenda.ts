@@ -9,14 +9,14 @@ import type { Today, UnitOverview } from './practice/service.ts';
 import type { PasoDeUnidad } from './armazon.ts';
 
 /** La agenda del inicio (ticket 05 de la segunda ronda): por día, lo hecho y lo pendiente del espacio activo. Un día
- * estudiado es uno con al menos un intento, un hecho del ciclo o un mensaje de David en una conversación del espacio
+ * estudiado es uno con al menos un intento, un hecho del ciclo o un mensaje de quien estudia en una conversación del espacio
  * (spec, «Día estudiado»); las ediciones de cuaderno no cuentan: solo se guarda la fecha de la última. */
 
 /** Lo hecho un día. */
 export type HechoAgenda =
   | { tipo: 'intento'; unitId: string; titulo: string; tarea: TaskKind; intentoId: string }
   | { tipo: 'volcado' | 'fuente-trabajada'; unitId: string; titulo: string }
-  /** `delta`: la línea de cambio que David dio al cerrar, si la dio. */
+  /** `delta`: la línea de cambio que quien estudia dio al cerrar, si la dio. */
   | { tipo: 'cierre-bloque'; unitId: string; titulo: string; delta?: string }
   | { tipo: 'conversacion'; chatId: string; titulo: string; unitId: string | null };
 
@@ -63,11 +63,11 @@ function rango(input: unknown): { desde: string; hasta: string } {
   return { desde, hasta };
 }
 
-/** Los instantes de los mensajes de David en una conversación, leídos una vez por versión (`updatedAt`): la agenda se
+/** Los instantes de los mensajes de quien estudia en una conversación, leídos una vez por versión (`updatedAt`): la agenda se
  * relee con cada aviso de Estudio y no debe abrir cada vez todas las transcripciones. */
-type MensajesDeDavid = (sesion: { id: string; updatedAt: string }) => string[];
+type MensajesDelEstudiante = (sesion: { id: string; updatedAt: string }) => string[];
 
-function mensajesDeDavid(sesion: FuentesAgenda['sesion']): MensajesDeDavid {
+function mensajesDelEstudiante(sesion: FuentesAgenda['sesion']): MensajesDelEstudiante {
   const cache = new Map<string, { updatedAt: string; instantes: string[] }>();
   return ({ id, updatedAt }) => {
     const hit = cache.get(id);
@@ -88,7 +88,7 @@ export type LeerHecho = (desde: string, hasta: string, filter: AreaFilter) => Ma
 
 /** `LeerHecho` con su caché de mensajes para toda la activación. */
 export function createHecho(f: Pick<FuentesAgenda, 'store' | 'sesiones' | 'sesion' | 'now' | 'timeZone'>): LeerHecho {
-  const mensajes = mensajesDeDavid(f.sesion);
+  const mensajes = mensajesDelEstudiante(f.sesion);
   return (desde, hasta, filter) => {
     const hoy = localDate(f.now(), f.timeZone);
     const diaDe = (instante: string) => localDate(instante, f.timeZone);

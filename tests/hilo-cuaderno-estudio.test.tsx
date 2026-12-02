@@ -121,7 +121,7 @@ async function pintar(cuaderno: Cuaderno, hilos: EstadoHilos = SIN_HILOS, atende
 
 const ABIERTO: EstadoHilos = { abierto: "c1", borradores: {}, espera: {} };
 
-it("abrir un hilo lleva el foco a su campo; la tarjeta cerrada ofrece «Responder» y la página sigue siendo la de David", async () => {
+it("abrir un hilo lleva el foco a su campo; la tarjeta cerrada ofrece «Responder» y la página sigue siendo la de quien estudia", async () => {
 	const cerrado = await pintar(CUADERNO);
 	assert.match(cerrado.q("[data-margen-id=c1]")!.textContent!, /¿Denso respecto a qué\?/);
 	assert.equal(cerrado.q("[data-abrir-hilo]")!.textContent!.trim(), "Responder");
@@ -129,7 +129,7 @@ it("abrir un hilo lleva el foco a su campo; la tarjeta cerrada ofrece «Responde
 	assert.deepEqual(cerrado.registro.llamadas, ["abrir c1"]);
 	const abierto = await pintar(CUADERNO, ABIERTO);
 	assert.ok(abierto.registro.focos.includes("respuesta-hilo"), `el foco fue a ${abierto.registro.focos.join(", ")}`);
-	assert.equal(editorDe(cajaDe(abierto.dom.document, "n1")).getMarkdown(), NOTA, "el texto de David no cambia");
+	assert.equal(editorDe(cajaDe(abierto.dom.document, "n1")).getMarkdown(), NOTA, "el texto de quien estudia no cambia");
 });
 
 it("Intro envía lo escrito; Mayús+Intro, no; vacío o esperando, tampoco", async () => {
@@ -177,7 +177,7 @@ it("si no se pudo marcar como atendido el hilo sigue abierto y el cursor donde e
 });
 
 it("un comentario atendido es una marca que reabre el hilo con su historia", async () => {
-	const f = await pintar(atendido({ ...CUADERNO, comments: [{ ...CUADERNO.comments![0]!, thread: [...CUADERNO.comments![0]!.thread, { id: "m2", role: "david", text: "Frente a one-hot.", at: T }] }] }));
+	const f = await pintar(atendido({ ...CUADERNO, comments: [{ ...CUADERNO.comments![0]!, thread: [...CUADERNO.comments![0]!.thread, { id: "m2", role: "estudiante", text: "Frente a one-hot.", at: T }] }] }));
 	const marca = f.q("[data-margen-id=c1] [data-abrir-hilo]")!;
 	assert.match(marca.getAttribute("aria-label")!, /^Reabrir el hilo atendido: «vector denso»/);
 	assert.doesNotMatch(f.q("[data-margen-id=c1]")!.textContent!, /Denso respecto/, "solo la marca, sin el texto");

@@ -1,7 +1,7 @@
 /**
  * Adaptador de lectura de las explicaciones antiguas (ADR 0008, ticket 19): el resultado de una respuesta de `explain` o
  * `recall` guardada antes de A2UI (sin `details.a2ui`) se lee como la superficie resuelta de `Explicacion`. Nunca se
- * reescribe la transcripción: el texto de David y su razonamiento son los registrados, y la respuesta comprometida
+ * reescribe la transcripción: el texto de quien estudia y su razonamiento son los registrados, y la respuesta comprometida
  * es la del registro o, si falta, la de la llamada (como en la tarjeta de siempre).
  */
 

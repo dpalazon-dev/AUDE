@@ -71,7 +71,7 @@ function IconoActividad({ origen }: { origen: OrigenConversacion }) {
 
 const metaVacia = () => SIN_META;
 
-/** Diseño 1A: giro mientras el tutor trabaja, punto ámbar si te espera; terminada, el icono de su origen (decisión de David). */
+/** Diseño 1A: giro mientras el tutor trabaja, punto ámbar si te espera; terminada, el icono de su origen (decisión de quien estudia). */
 function IconoEstado({ estado, origen }: { estado: MetaConversacion["estado"]; origen: OrigenConversacion }) {
 	if (estado === "trabajando") return <Loader2Icon aria-hidden className="animate-spin" data-estado="trabajando" />;
 	if (estado === "te-espera") return <span aria-hidden data-estado="te-espera" className="flex size-4 shrink-0 items-center justify-center"><span className="size-2 rounded-full bg-warning" /></span>;
@@ -92,7 +92,7 @@ const claseIcono = "relative flex size-7 shrink-0 items-center justify-center ro
 /** Filtros que recortan la lista. */
 const filtrosActivos = (f: FiltrosConversaciones) => f.actividad !== FILTROS_INICIALES.actividad || f.fecha !== FILTROS_INICIALES.fecha;
 
-/** Variante A (elegida por David el 24-nov-2026): lupa y filtro junto al título, en lugar de un buscador fijo y tres
+/** Variante A (elegida por el proyecto el 24-nov-2026): lupa y filtro junto al título, en lugar de un buscador fijo y tres
  * selectores nativos. El filtro abre un menú con actividad y fecha; un punto avisa de que hay filtros puestos. */
 export function AccionesConversaciones({ buscando, onBuscar, filtros, onCambiar }: {
 	buscando: boolean;

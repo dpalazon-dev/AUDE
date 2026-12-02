@@ -116,7 +116,7 @@ test('si el problema es la definición, la recomendación espera a la capacidad 
   const unidad = f.unidad(u.id);
   assert.deepEqual([unidad.sugerencia!.estado, unidad.sugerencia!.chatId], ['pendiente', marcaDeRecomendacion(r.id)]);
   assert.deepEqual([unidad.sugerencia!.capability, unidad.sugerencia!.criterion], ['Distinguir un vector de un escalar en un enunciado.', 'Ante cinco enunciados, clasifica cada magnitud sin error y justifica cada una en una frase.']);
-  assert.deepEqual([unidad.capability, unidad.criterion], ['Entender los vectores', 'Sé qué son'], 'nada cambia hasta que David acepta');
+  assert.deepEqual([unidad.capability, unidad.criterion], ['Entender los vectores', 'Sé qué son'], 'nada cambia hasta que quien estudia acepta');
   // Una sola llamada, con el modelo económico y propósito de fondo, con la definición y los intentos de la unidad.
   assert.equal(f.peticiones.length, 1);
   assert.deepEqual([f.peticiones[0]!.purpose, f.peticiones[0]!.model], ['background', { provider: 'test', id: 'barato' }]);
@@ -332,7 +332,7 @@ test('si la unidad ya tiene una sugerencia pendiente, «Cambiar de enfoque» no 
   assert.equal(await f.vigente(), null);
   assert.equal(f.peticiones.length, 0);
   assert.deepEqual(f.registro(), []);
-  // Tampoco si el patrón no es de definición: esa decisión ya espera a David.
+  // Tampoco si el patrón no es de definición: esa decisión ya espera a quien estudia.
   const otra = await f.call<Unidad>('crear-unidad', { title: 'Matrices' });
   const o = f.store.getUnit(otra.id)!;
   f.store.saveUnit({ ...o, revision: o.revision + 1, sugerencia: { capability: 'Otra', criterion: 'Otra', chatId: 'chat-del-tutor', createdAt: new Date().toISOString(), estado: 'pendiente' } }, o.revision);

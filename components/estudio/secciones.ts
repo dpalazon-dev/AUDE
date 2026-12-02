@@ -21,7 +21,7 @@ export function recordarPlegadas(plegadas: readonly IdSeccion[]): void {
 
 const CLAVE_PLANES = "estudio:barra:planes";
 
-/** Qué planes del árbol de la barra están desplegados o plegados por decisión de David; el que no está, por defecto
+/** Qué planes del árbol de la barra están desplegados o plegados por decisión de quien estudia; el que no está, por defecto
  * (el primero, desplegado). */
 export function planesDesplegados(): Record<string, boolean> {
 	try {
