@@ -32,7 +32,7 @@ If the problem is also in [LearnHarness](https://github.com/amosblomqvist/learnh
 
 ## Supported versions
 
-Only the latest release receives security fixes. The app does not update itself: install the new release over the old one.
+Only the latest release receives security fixes. The app checks for new releases and updates itself (see [First run](docs/first-run.md)); you can also install the latest release over the old one.
 
 ## Scope
 
