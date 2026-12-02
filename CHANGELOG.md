@@ -8,6 +8,14 @@ All notable changes to Aude (formerly HarnessAcademico). The format follows [Kee
 
 - The app is now called Aude: installer `Aude-<version>-x64-setup.exe`, program and shortcuts "Aude", settings in `%APPDATA%\Aude`, default study folder `Documents\Aude`. It upgrades an install made under the previous name in place; on the first launch it moves its settings folder (and the downloaded dictation model) to the new name, never deletes anything, and does not move the study folders you chose.
 
+### Security
+
+- File access is denied by default: with no saved preferences the agent reads nothing, instead of the whole disk. A `restricted: false` saved earlier is kept, and Settings shows a persistent warning for it. The learner attaches files and folders to ONE conversation with a native file picker (they add to the folders in Settings only for that chat), and can revoke each one.
+- Widening what the agent can read (a folder in Settings, a file or folder attached to a chat, turning the restriction off) needs a signed token from a native gesture, minted by the main process (`electron/concesiones.cjs`): an HTTP request carrying the desktop header no longer suffices, because any renderer `fetch` carries it. Narrowing (revoking, removing a folder, restricting) needs no token. The browser-only mode keeps its documented trust model.
+- Single-file reads (`read`, learner images, the PDF reader) open the checked file's descriptor and compare it with the checked path before and after opening, so swapping a path component for a link between the check and the read is denied.
+- The denylist adds `.pi`, `.config/gh`, `.gitconfig`, the Windows credential stores and the PowerShell history, and key-material names anywhere (`*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.kdbx`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`), also inside granted folders.
+- `/vendor/` answers CORS only to `GET`/`HEAD` of literal paths.
+
 ## [0.2.0] - 2026-12-02
 
 ### Added
