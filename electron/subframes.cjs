@@ -7,12 +7,6 @@
 const LOCAL_SCHEMES = new Set(["data:", "blob:", "about:"]);
 const VENDOR_PREFIX = "/vendor/";
 
-// TEMPORAL: se retira con los recursos locales (hasta que /vendor/ sirva KaTeX y Chart.js).
-const TEMPORARY_CDN_PREFIXES = [
-	"https://cdnjs.cloudflare.com/ajax/libs/KaTeX/",
-	"https://cdnjs.cloudflare.com/ajax/libs/Chart.js/",
-];
-
 /** Un subframe solo puede quedarse en su documento incrustado. */
 function subframeNavigationAllowed(url) {
 	return url === "about:srcdoc" || url === "about:blank";
@@ -37,8 +31,6 @@ function subframeRequestAllowed(url, appOrigin) {
 		return false;
 	}
 	if (LOCAL_SCHEMES.has(parsed.protocol)) return true;
-	if (parsed.protocol === "https:" && !parsed.username && !parsed.password
-		&& TEMPORARY_CDN_PREFIXES.some((prefix) => url.startsWith(prefix))) return true;
 	if (parsed.origin !== appOrigin || parsed.username || parsed.password) return false;
 	if (!parsed.pathname.startsWith(VENDOR_PREFIX)) return false;
 	// Una barra codificada podría saltarse el prefijo en el servidor.
