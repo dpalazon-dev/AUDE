@@ -50,6 +50,7 @@ import { Button } from "@/components/ui/button";
 import { pedirRecorrerApp, pedirRepetirTutorial } from "@/components/tutorial/eventos";
 import { UpdateSettings } from "./update-settings.tsx";
 import { LecturaPdfFila } from "@/components/estudio/lectura-pdf";
+import { DictadoModeloFila } from "@/components/dictado-modelo";
 import { AgentSection } from "./agent-section.tsx";
 import type { ModelsSettings } from "@/src/core";
 import { MENU_CLOSE_EVENT, MENU_OPEN_EVENT } from "@/components/menu-shell";
@@ -436,6 +437,7 @@ export function SettingsDialogBody({
 										}
 									/>
 									<LecturaPdfFila />
+									<DictadoModeloFila />
 									<SettingsRow label="Tutorial" hint="Un recorrido guiado por la app, haciendo cada paso tú." testid="row-tutorial">
 										<Button
 											type="button" size="xs" variant="outline" className="cursor-pointer" data-testid="repetir-tutorial"

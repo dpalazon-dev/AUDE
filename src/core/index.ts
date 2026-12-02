@@ -127,3 +127,5 @@ export * from "./bifurcar.ts";
 export * from "./answer-images.ts";
 // HarnessAcademico: estado de la lectura de PDF (Docling), compartido entre servidor y renderer.
 export * from "./docling-estado.ts";
+// HarnessAcademico: estado del modelo de dictado (Parakeet), que se descarga a petición.
+export * from "./dictado-modelo.ts";

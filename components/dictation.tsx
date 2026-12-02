@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2Icon, MicIcon } from "lucide-react";
 import { Hint } from "@/components/ui/hint";
 import { setDictationActive } from "@/components/dictation-state";
+import { leerEstadoDictado, ofrecerPrepararDictado } from "@/components/dictado-modelo-cliente";
+import { FALTA_DICTADO } from "@/src/core";
 export { isDictationActive } from "@/components/dictation-state";
 
 /**
@@ -141,6 +143,12 @@ export function joinPcmFrames(frames: readonly ArrayBuffer[]): Uint8Array {
 		at += f.byteLength;
 	}
 	return out;
+}
+
+/** Is the voice model downloaded? Unknown (server not answering) counts as yes: the transcription request reports the real cause. */
+async function modeloPreparado(): Promise<boolean> {
+	const estado = await leerEstadoDictado();
+	return !estado || estado.estado === "listo";
 }
 
 /** Send one recording to the local engine; resolves to its text. */
@@ -404,6 +412,17 @@ export function useDictation({ append, destination = "primary", disabled = false
 		audioRef.current = []; // fresh run, fresh audio
 		const gen = ++genRef.current;
 
+		// The voice model is downloaded on request: without it there is nothing to
+		// record for. Offer to prepare it instead of failing after the recording.
+		if (!(await modeloPreparado())) {
+			if (gen !== genRef.current) return;
+			setError(FALTA_DICTADO);
+			cleanup();
+			ofrecerPrepararDictado();
+			return;
+		}
+		if (gen !== genRef.current) return;
+
 		// 127.0.0.1 is a secure context, so getUserMedia works without TLS;
 		// macOS TCC prompts on first use.
 		try {
@@ -489,8 +508,10 @@ export function useDictation({ append, destination = "primary", disabled = false
 			(e: unknown) => {
 				if (gen !== genRef.current) return;
 				requestRef.current = null;
-				setError(e instanceof Error ? e.message : "Falló el dictado");
+				const message = e instanceof Error ? e.message : "Falló el dictado";
+				setError(message);
 				cleanup();
+				if (message === FALTA_DICTADO) ofrecerPrepararDictado();
 			},
 		);
 	}, [cleanup, setPhase]);
