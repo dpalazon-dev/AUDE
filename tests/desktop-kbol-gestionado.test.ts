@@ -77,7 +77,7 @@ describe("dónde vive la copia", () => {
 	});
 	it("la versión y la URL fijadas son las de la etiqueta v0.13.0", () => {
 		assert.equal(kbol.KBOL.version, "0.13.0");
-		assert.equal(kbol.KBOL.url, "https://github.com/dpalazon-dev/KBOL/archive/refs/tags/v0.13.0.zip");
+		assert.equal(kbol.KBOL.url, "https://github.com/dpalazon-dev/harness-academico/releases/download/kbol-v0.13.0/KBOL-0.13.0.zip");
 		assert.match(hashFijado, /^[0-9a-f]{64}$/);
 	});
 });

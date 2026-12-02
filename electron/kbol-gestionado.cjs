@@ -23,10 +23,12 @@ const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 
 /** KBOL 0.13.0: la primera versión pública con comandos y registros en inglés. El zip es el que GitHub
- *  genera para la etiqueta; su SHA-256 lo calculó este repositorio al descargarlo. */
+ *  generó para la etiqueta v0.13.0 de dpalazon-dev/KBOL, guardado como fichero fijo de la pre-release
+ *  `kbol-v0.13.0` de este repositorio: el zip que GitHub genera al vuelo no garantiza ser idéntico byte a
+ *  byte con el tiempo, y entonces el SHA-256 fallaría. */
 const KBOL = {
 	version: "0.13.0",
-	url: "https://github.com/dpalazon-dev/KBOL/archive/refs/tags/v0.13.0.zip",
+	url: "https://github.com/dpalazon-dev/harness-academico/releases/download/kbol-v0.13.0/KBOL-0.13.0.zip",
 	sha256: "7b61dfec71c3ffcc00cd9cc5689331c9aca470a98cccddc3dbfde14bcb87365c",
 	/** La carpeta raíz del zip. */
 	raiz: "KBOL-0.13.0",
