@@ -191,7 +191,11 @@ function configuredFolders(policy?: ResolvedFileAccessPolicy): () => readonly st
 }
 
 /** A real network location is acceptable only inside a folder the learner added in Settings whose
- *  own canonical path is a network path, or inside a home directory that itself lives on a share. */
+ *  own canonical path is a network path, or inside the user's home directory when that itself lives
+ *  on a share (roaming or redirected profiles). The home exception is deliberate: the profile is the
+ *  OS user's own location, not something the agent can choose, and without it every file tool would
+ *  fail for those users. A link inside home that leads to ANOTHER share still resolves outside home
+ *  and is denied. */
 function uncAllowedFor(home: string, policy?: ResolvedFileAccessPolicy): (real: string) => boolean {
 	return (real) => (isUncPath(home) && isWithin(real, home)) ||
 		(policy ?? resolvePolicy()).folders.some((folder) => isUncPath(folder) && isWithin(real, folder));
