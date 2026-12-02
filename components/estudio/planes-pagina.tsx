@@ -55,7 +55,7 @@ export function PlanesEstudio({ planes, favoritos = [], error, acciones }: {
 			)}
 			{error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
 
-			<section className="mt-8" aria-label="Planes del espacio">
+			<section className="mt-8" aria-label="Planes del espacio" data-tutorial="lista-planes">
 				{planes === null ? (
 					<p className="text-sm text-muted-foreground" role="status">Cargando…</p>
 				) : planes.planes.length === 0 ? (

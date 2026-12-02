@@ -344,7 +344,7 @@ export function ConversacionesEstudio({
 				)}
 			/>
 			{error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
-			<div className="mt-6">
+			<div className="mt-6" data-tutorial="conversaciones-lista">
 				{conversaciones === null ? (
 					<p className="text-sm text-muted-foreground" role="status">Cargando…</p>
 				) : conversaciones.length === 0 ? (

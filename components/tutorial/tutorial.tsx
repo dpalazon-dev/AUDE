@@ -16,21 +16,24 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import {
-	INSTANTANEA_VACIA, TUTORIAL_PASOS, cumplido, debeLanzarse, pasoDeArranque, pasoSiguiente, primerPasoPendiente,
-	type Instantanea, type TutorialAjuste, type TutorialPasoId,
+	INSTANTANEA_VACIA, TUTORIAL_PASOS, cumplido, debeLanzarse, esPasoDeRecorrido, pasoAnterior, pasoDeArranque, pasoSiguiente, pasoTrasRecorrido,
+	primerPasoPendiente, type Instantanea, type TutorialAjuste, type TutorialPasoId,
 } from "@/src/core";
 import { useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
+import { useSidebar } from "@/components/sidebar";
 import { buscarAncla } from "./ancla";
-import { EVENTO_REPETIR_TUTORIAL } from "./eventos";
+import { EVENTO_RECORRER_APP, EVENTO_REPETIR_TUTORIAL } from "./eventos";
 import { PASOS, rutaValida, sinTutorial } from "./pasos";
-import { Foco, Globo, Pildora, Recuperar, TarjetaCentral } from "./piezas";
+import { Foco, Globo, Pildora, Recuperar, TarjetaCentral, type DatosRecorrido } from "./piezas";
 import { guardarTutorial, leerTutorial } from "./persistencia";
 import { useAncla } from "./use-ancla";
 import { useInstantanea } from "./use-instantanea";
 
-/** Los pasos que cuentan en «Paso n de 6»: todos menos la bienvenida y el cierre. */
-const PASOS_NUMERADOS: readonly TutorialPasoId[] = TUTORIAL_PASOS.filter(p => p !== "bienvenida" && p !== "cierre");
+/** Los pasos que cuentan en «Paso n de 6»: los de hacer. Ni la bienvenida, ni el cierre, ni el recorrido (que lleva su propia cuenta). */
+const PASOS_NUMERADOS: readonly TutorialPasoId[] = TUTORIAL_PASOS.filter(p => p !== "bienvenida" && p !== "cierre" && !esPasoDeRecorrido(p));
+/** Los pasos de «Conoce la app», para su cuenta «n de 12». */
+const PASOS_RECORRIDO: readonly TutorialPasoId[] = TUTORIAL_PASOS.filter(esPasoDeRecorrido);
 /** Cuánto se enseña «¡Hecho!» antes de pasar al siguiente. */
 const PAUSA_HECHO_MS = 900;
 /** Cuánto tiempo fuera de la pantalla del paso antes de pausar el tutorial (la navegación propia de la app tarda un instante). */
@@ -78,8 +81,12 @@ export function Tutorial() {
 		: debeLanzarse(ajuste) && mostrarPendiente ? "bienvenida" : null;
 	/** El usuario pidió repetirlo: no se saltan los pasos ya hechos. Va en el estado guardado, así sobrevive a una recarga. */
 	const repitiendo = ajuste !== "leyendo" && ajuste?.estado === "en-curso" && ajuste.repeticion === true;
+	/** Lanzado con «Recorrer la app»: solo el bloque de secciones. */
+	const soloRecorrido = ajuste !== "leyendo" && ajuste?.estado === "en-curso" && ajuste.recorrido === true;
 	const def = paso ? PASOS[paso] : null;
 	const vigilando = def?.tipo === "accion";
+	const enRecorrido = !!paso && esPasoDeRecorrido(paso);
+	const barra = useSidebar();
 	const instantanea = useInstantanea(pathname, vigilando, intentosAbiertos);
 	const instantaneaRef = useRef(instantanea);
 	instantaneaRef.current = instantanea;
@@ -100,24 +107,36 @@ export function Tutorial() {
 	}, []);
 	const terminar = useCallback(() => { ajustes.close(); guardar({ estado: "terminado" }); setMostrarPendiente(false); }, [ajustes, guardar]);
 	const descartar = useCallback(() => { ajustes.close(); guardar({ estado: "descartado" }); setMostrarPendiente(false); setConfirmando(false); }, [ajustes, guardar]);
-	const ir = useCallback((siguiente: TutorialPasoId, repeticion: boolean) => {
+	const ir = useCallback((siguiente: TutorialPasoId, repeticion: boolean, solo = false) => {
 		setMostrarPendiente(false);
 		setFase("normal");
-		guardar({ estado: "en-curso", paso: siguiente, ...(repeticion ? { repeticion: true as const } : {}) });
+		guardar({ estado: "en-curso", paso: siguiente, ...(repeticion ? { repeticion: true as const } : {}), ...(solo ? { recorrido: true as const } : {}) });
 	}, [guardar]);
+
+	/** Va al paso `sig` (o al primero pendiente desde él), saltando los ya cumplidos (solo en el primer uso). Sin paso, termina. */
+	const irDesde = useCallback((sig: TutorialPasoId | null) => {
+		// Con «Recorrer la app», al acabar el bloque acaba todo.
+		if (!sig || (soloRecorrido && !esPasoDeRecorrido(sig))) { terminar(); return; }
+		const ahora = instantaneaRef.current ?? INSTANTANEA_VACIA;
+		const nuevaBase = repitiendo ? ahora : INSTANTANEA_VACIA;
+		setBase(nuevaBase);
+		const siguiente = primerPasoPendiente(sig, ahora, nuevaBase);
+		if (siguiente) ir(siguiente, repitiendo, soloRecorrido); else terminar();
+	}, [soloRecorrido, repitiendo, terminar, ir, setBase]);
 
 	/** Pasa al paso siguiente, saltando los que ya están cumplidos (solo en el primer uso). */
 	const avanzar = useCallback(() => {
 		if (!paso) return;
 		if (paso === "pdf") ajustes.close();
-		const sig = pasoSiguiente(paso);
-		if (!sig) { terminar(); return; }
-		const ahora = instantaneaRef.current ?? INSTANTANEA_VACIA;
-		const nuevaBase = repitiendo ? ahora : INSTANTANEA_VACIA;
-		setBase(nuevaBase);
-		const siguiente = primerPasoPendiente(sig, ahora, nuevaBase);
-		if (siguiente) ir(siguiente, repitiendo); else terminar();
-	}, [paso, ajustes, repitiendo, terminar, ir, setBase]);
+		irDesde(pasoSiguiente(paso));
+	}, [paso, ajustes, irDesde]);
+	/** «Anterior» dentro del recorrido. */
+	const retroceder = useCallback(() => {
+		const previo = paso ? pasoAnterior(paso) : null;
+		if (previo) ir(previo, repitiendo, soloRecorrido);
+	}, [paso, repitiendo, soloRecorrido, ir]);
+	/** «Saltar el recorrido»: todo el bloque de una vez. */
+	const saltarRecorrido = useCallback(() => irDesde(pasoTrasRecorrido()), [irDesde]);
 
 	// Primer uso: solo con el estado pendiente, y cuando ya se sabe lo que hay hecho.
 	const decidido = useRef(false);
@@ -155,6 +174,27 @@ export function Tutorial() {
 		const quitar = window.lh?.onRepetirTutorial?.(repetir);
 		return () => { window.removeEventListener(EVENTO_REPETIR_TUTORIAL, repetir); quitar?.(); };
 	}, [repetir]);
+	/** «Recorrer la app»: solo el bloque de secciones, desde su primer paso. */
+	const recorrer = useCallback(() => {
+		decidido.current = true;
+		reanudado.current = true;
+		setMostrarPendiente(false);
+		setConfirmando(false);
+		ir(PASOS_RECORRIDO[0]!, false, true);
+	}, [ir]);
+	useEffect(() => {
+		window.addEventListener(EVENTO_RECORRER_APP, recorrer);
+		const quitar = window.lh?.onRecorrerApp?.(recorrer);
+		return () => { window.removeEventListener(EVENTO_RECORRER_APP, recorrer); quitar?.(); };
+	}, [recorrer]);
+
+	// ── La barra lateral a la vista durante el recorrido ───────────────────────────────────────────
+	// Plegada a iconos (o en ventana estrecha), sus entradas no se leen: se abre y, al salir del bloque, se deja como estaba.
+	const abiertaPorMi = useRef(false);
+	useEffect(() => {
+		if (enRecorrido && !barra.open && !abiertaPorMi.current) { abiertaPorMi.current = true; barra.toggle(); }
+		else if (!enRecorrido && abiertaPorMi.current) { abiertaPorMi.current = false; if (barra.open) barra.toggle(); }
+	}, [enRecorrido, barra]);
 
 	// ── Un intento abierto cuenta para el paso de práctica ───────────────────────────────────
 	const rutaIntento = useRef<string | null>(null);
@@ -176,7 +216,8 @@ export function Tutorial() {
 		if (!llegado) router.push(def.rutas?.[0] ?? "/");
 	}, [def, enRuta, llegado, router]);
 	useEffect(() => {
-		if (!def || !llegado || enRuta) { setPausado(false); return; }
+		// El recorrido no se pausa: el globo sigue ahí y «Siguiente» (o «Volver a esta sección») ponen cada cosa en su sitio.
+		if (!def || !llegado || enRuta || def.tipo === "recorrido") { setPausado(false); return; }
 		const id = setTimeout(() => setPausado(true), ESPERA_PAUSA_MS);
 		return () => clearTimeout(id);
 	}, [def, llegado, enRuta]);
@@ -230,7 +271,7 @@ export function Tutorial() {
 	// ── El ancla ───────────────────────────────────────────────────────────────────────────────────
 	// Al repetir, el ancla ausente es lo normal (ya hay modelos, ya hay plan): se espera poco antes de saltar.
 	const defMedido = useMemo(() => (def && repitiendo && def.sinAncla === "recuperar" ? { ...def, esperaMs: Math.min(def.esperaMs, 2500) } : def), [def, repitiendo]);
-	const ancla = useAncla(defMedido, def?.tipo === "accion" && !pausado && fase === "normal", enRuta, reintento);
+	const ancla = useAncla(defMedido, (def?.tipo === "accion" || def?.tipo === "recorrido") && !pausado && fase === "normal", enRuta, reintento);
 	// Al repetir el tutorial, lo que ya existe puede no ofrecer su ancla (sin «Configura tus modelos» si ya hay modelos): se salta.
 	const sinAncla = repitiendo && def?.sinAncla === "recuperar" ? "saltar" : def?.sinAncla;
 	useEffect(() => {
@@ -253,7 +294,18 @@ export function Tutorial() {
 	if (!montado || !paso || !def || sinTutorial(pathname)) return null;
 
 	const numero = PASOS_NUMERADOS.indexOf(paso) + 1;
-	const contador = numero > 0 ? `Paso ${numero} de ${PASOS_NUMERADOS.length}` : null;
+	const numeroRecorrido = PASOS_RECORRIDO.indexOf(paso) + 1;
+	const contador = numeroRecorrido > 0 ? `Conoce la app · ${numeroRecorrido} de ${PASOS_RECORRIDO.length}`
+		: numero > 0 ? `Paso ${numero} de ${PASOS_NUMERADOS.length}` : null;
+	// «Anterior» y «Siguiente» (o «Terminar», si el bloque es lo último); «Saltar el recorrido» se lleva todo el bloque.
+	const sigDelPaso = pasoSiguiente(paso);
+	const recorrido: DatosRecorrido | undefined = def.tipo === "recorrido" ? {
+		anterior: pasoAnterior(paso) ? retroceder : undefined,
+		siguiente: avanzar,
+		etiquetaSiguiente: soloRecorrido && (!sigDelPaso || !esPasoDeRecorrido(sigDelPaso)) ? "Terminar" : "Siguiente",
+		saltar: saltarRecorrido,
+		irAqui: !enRuta ? () => { setLlegado(false); } : undefined,
+	} : undefined;
 	const comun = { contador, confirmando, descartar, seguir: () => setConfirmando(false), pedirSalir: () => setConfirmando(true) };
 
 	let contenido: React.ReactNode = null;
@@ -266,11 +318,19 @@ export function Tutorial() {
 		contenido = ancla.encontrada && ancla.libre
 			? <Foco rect={ancla.encontrada.rect} dim={!ancla.capa}><Globo {...comun} ancla={ancla.encontrada.rect} lado={ancla.encontrada.ancla.lado} titulo="¡Hecho!" texto="Vamos con el siguiente paso." hecho /></Foco>
 			: <Globo {...comun} ancla={null} titulo="¡Hecho!" texto="Vamos con el siguiente paso." hecho />;
+	} else if (def.tipo === "recorrido" && !enRuta && llegado) {
+		// Quien estudia se fue a otra pantalla: el globo queda en la esquina, sin resalte, con la vuelta a mano.
+		anuncio = `${def.titulo}. ${def.texto}`;
+		contenido = <Globo {...comun} ancla={null} titulo={def.titulo} texto={def.texto} recorrido={recorrido} />;
 	} else if (def.tipo === "tarjeta") {
 		contenido = <TarjetaCentral {...comun} def={def} alPrincipal={avanzar}
 			alSecundario={paso === "bienvenida" ? descartar : undefined} etiquetaSecundario="Ahora no" />;
 	} else if (ancla.fase === "perdido") {
-		if (sinAncla === "tarjeta") {
+		if (def.tipo === "recorrido") {
+			// Sin ancla a tiempo (ventana estrecha, página que no carga): el paso se enseña centrado, sin resalte.
+			anuncio = `${def.titulo}. ${def.texto}`;
+			contenido = <TarjetaCentral {...comun} def={def} alPrincipal={avanzar} recorrido={recorrido} />;
+		} else if (sinAncla === "tarjeta") {
 			anuncio = `${def.titulo}. ${def.textoSinAncla ?? def.texto}`;
 			contenido = <TarjetaCentral {...comun} def={def} texto={def.textoSinAncla} alPrincipal={avanzar} />;
 		} else if (sinAncla === "recuperar") {
@@ -291,7 +351,7 @@ export function Tutorial() {
 			<>
 				{libre && <Foco rect={encontrada.rect} dim={!dialogo} />}
 				<Globo {...comun} def={def} titulo={def.titulo} texto={texto} ancla={sinSitio ? null : objetivo} lado={alCapa ? "right" : encontrada.ancla.lado}
-					opcional={def.opcional} alOmitir={avanzar} />
+					opcional={def.opcional} alOmitir={avanzar} recorrido={recorrido} />
 			</>
 		);
 	}

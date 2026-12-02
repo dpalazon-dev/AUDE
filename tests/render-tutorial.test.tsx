@@ -16,6 +16,7 @@ import { PASOS } from "../components/tutorial/pasos.ts";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: Object.assign(dom.window, { innerWidth: 1000, innerHeight: 700 }), document: dom.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement });
+(globalThis as Record<string, unknown>).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 const roots: { root: Root; host: HTMLElement }[] = [];
 afterEach(async () => { for (const { root, host } of roots.splice(0)) { await act(async () => { root.unmount(); }); host.remove(); } });
 
@@ -72,6 +73,45 @@ describe("globo", () => {
 		const html = renderToStaticMarkup(<Globo {...comun} ancla={null} titulo="t" texto="x" />);
 		assert.ok(/left:664px;top:534px/.test(html), "esquina inferior derecha");
 		assert.ok(!/rotate-45/.test(html), "sin flecha");
+	});
+});
+
+describe("recorrido «Conoce la app»", () => {
+	const pasos = () => {
+		const llamadas: string[] = [];
+		const r = (n: string) => () => { llamadas.push(n); };
+		return { llamadas, recorrido: { anterior: r("anterior"), siguiente: r("siguiente"), etiquetaSiguiente: "Siguiente", saltar: r("saltar") } };
+	};
+	const contador = "Conoce la app · 3 de 16";
+
+	it("el globo lleva la cuenta del bloque, «Siguiente», «Anterior» y «Saltar el recorrido»", async () => {
+		const { llamadas, recorrido } = pasos();
+		const host = await montar(<Globo {...comun} contador={contador} ancla={rect} titulo="Por decidir" texto="La campana." recorrido={recorrido} />);
+		assert.ok(host.textContent!.includes(contador) && host.textContent!.includes("Por decidir"), "cuenta y título");
+		for (const etiqueta of ["Anterior", "Siguiente", "Saltar el recorrido", "Salir"]) await act(async () => { boton(host, etiqueta)!.click(); });
+		assert.deepEqual(llamadas, ["anterior", "siguiente", "saltar"], "cada botón hace lo suyo (Salir pide confirmar, que no es de aquí)");
+		assert.ok(!/Saltar este paso|Más tarde/.test(host.textContent!), "no mezcla los botones de los pasos de hacer");
+	});
+	it("el primer paso no ofrece «Anterior» y el último puede decir «Terminar»", () => {
+		const { recorrido } = pasos();
+		const html = renderToStaticMarkup(<Globo {...comun} ancla={rect} titulo="t" texto="x" recorrido={{ ...recorrido, anterior: undefined, etiquetaSiguiente: "Terminar" }} />);
+		assert.ok(!/Anterior/.test(html) && />Terminar</.test(html));
+	});
+	it("fuera de su pantalla ofrece volver a ella", async () => {
+		const { recorrido } = pasos();
+		let vuelto = 0;
+		const host = await montar(<Globo {...comun} ancla={null} titulo="Planes" texto="x" recorrido={{ ...recorrido, irAqui: () => { vuelto++; } }} />);
+		await act(async () => { boton(host, "Volver a esta sección")!.click(); });
+		assert.ok(vuelto === 1 && host.textContent!.includes("Estás en otra pantalla"), "vuelve");
+	});
+	it("sin ancla se enseña centrado, como cuadro, con los mismos botones", async () => {
+		const { llamadas, recorrido } = pasos();
+		const host = await montar(<TarjetaCentral {...comun} contador={contador} def={PASOS["recorrido-progreso"]} alPrincipal={nada} recorrido={recorrido} />);
+		assert.ok(host.querySelector('[role="dialog"]')!.getAttribute("aria-modal") === "true", "centrado y modal");
+		assert.ok(host.textContent!.includes(PASOS["recorrido-progreso"].texto) && host.textContent!.includes(contador), "texto y cuenta");
+		assert.ok(!!boton(host, "Siguiente") && !boton(host, "Anterior") === false, "«Siguiente» y «Anterior»");
+		await act(async () => { boton(host, "Saltar el recorrido")!.click(); });
+		assert.deepEqual(llamadas, ["saltar"]);
 	});
 });
 
