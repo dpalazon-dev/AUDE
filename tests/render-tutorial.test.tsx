@@ -82,7 +82,7 @@ describe("recorrido «Conoce la app»", () => {
 		const r = (n: string) => () => { llamadas.push(n); };
 		return { llamadas, recorrido: { anterior: r("anterior"), siguiente: r("siguiente"), etiquetaSiguiente: "Siguiente", saltar: r("saltar") } };
 	};
-	const contador = "Conoce la app · 3 de 12";
+	const contador = "Conoce la app · 3 de 16";
 
 	it("el globo lleva la cuenta del bloque, «Siguiente», «Anterior» y «Saltar el recorrido»", async () => {
 		const { llamadas, recorrido } = pasos();

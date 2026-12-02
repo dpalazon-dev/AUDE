@@ -24,7 +24,9 @@ describe("pasos y condiciones de avance", () => {
 		assert.deepEqual([...TUTORIAL_PASOS], [
 			"bienvenida", "modelos", "pdf", "espacio", "plan",
 			"recorrido-espacios", "recorrido-buscar", "recorrido-por-decidir", "recorrido-inicio", "recorrido-planes", "recorrido-biblioteca",
-			"recorrido-cuadernos", "recorrido-conversaciones", "recorrido-conocimiento", "recorrido-progreso", "recorrido-recomendaciones", "recorrido-ajustes",
+			"recorrido-cuadernos", "recorrido-conversaciones",
+			"recorrido-conocimiento", "recorrido-conocimiento-origen", "recorrido-conocimiento-confirmar", "recorrido-conocimiento-grafo", "recorrido-conocimiento-nodo",
+			"recorrido-progreso", "recorrido-recomendaciones", "recorrido-ajustes",
 			"cuaderno", "practica", "cierre",
 		]);
 		for (const id of TUTORIAL_PASOS) assert.ok(PASOS[id].id === id, `definición de ${id}`);
@@ -133,9 +135,9 @@ describe("textos y anclas", () => {
 
 	it("el recorrido: una sección por paso, en el orden de la barra, cada una con su ruta y su ancla", () => {
 		const ids = TUTORIAL_PASOS.filter(esPasoDeRecorrido);
-		assert.ok(ids.length === 12, `12 pasos (hay ${ids.length})`);
+		assert.ok(ids.length === 16, `16 pasos (hay ${ids.length})`);
 		const rutas = ids.map(id => PASOS[id].rutas?.[0] ?? "(la actual)");
-		assert.deepEqual(rutas, ["/", "/", "/", "/", "/planes", "/biblioteca", "/cuadernos", "/conversaciones", "/conocimiento", "/progreso", "/recomendaciones", "(la actual)"]);
+		assert.deepEqual(rutas, ["/", "/", "/", "/", "/planes", "/biblioteca", "/cuadernos", "/conversaciones", "/conocimiento", "/biblioteca", "/", "/conocimiento", "/conocimiento", "/progreso", "/recomendaciones", "(la actual)"]);
 		for (const id of ids) {
 			const p = PASOS[id];
 			assert.ok(p.tipo === "recorrido" && p.anclas!.length > 0 && p.necesitaBarra && p.sinAncla === "tarjeta" && !p.opcional, `${id}: informativo, con ancla y con salida centrada`);
@@ -145,6 +147,18 @@ describe("textos y anclas", () => {
 		assert.ok(PASOS["recorrido-recomendaciones"].anclas!.some(a => a.selector.includes("recomendaciones-vacio")), "Recomendaciones tiene ancla para el estado vacío");
 		assert.ok(PASOS["recorrido-conocimiento"].anclas!.some(a => a.selector.includes("conocimiento-vacio")), "Conocimiento también");
 		assert.ok(enRuta("/biblioteca/x", PASOS["recorrido-biblioteca"].rutas) && !enRuta("/", PASOS["recorrido-planes"].rutas), "la ruta del paso");
+	});
+
+	it("el conocimiento tiene su sub-bloque: qué es, de dónde sale, dónde se confirma y cómo se lee el grafo", () => {
+		const ids = TUTORIAL_PASOS.filter(p => p.startsWith("recorrido-conocimiento"));
+		assert.ok(ids.length >= 3 && ids.length <= 5, `entre 3 y 5 pasos (hay ${ids.length})`);
+		const todo = (id: (typeof ids)[number]) => PASOS[id].texto;
+		assert.ok(/carpeta/.test(todo("recorrido-conocimiento")) && /historial/.test(todo("recorrido-conocimiento")), "es local y con historial");
+		assert.ok(PASOS["recorrido-conocimiento-origen"].anclas![0]!.selector.includes("elegir-archivos") && /página/.test(todo("recorrido-conocimiento-origen")), "sale de la Biblioteca y cita la página");
+		assert.ok(PASOS["recorrido-conocimiento-confirmar"].anclas![0]!.selector.includes("campana") && /Confirmar/.test(todo("recorrido-conocimiento-confirmar")), "se confirma en Por decidir");
+		assert.ok(PASOS["recorrido-conocimiento-nodo"].anclas![0]!.selector.includes("tarjeta-nodo") && /cita/.test(todo("recorrido-conocimiento-nodo")), "el detalle de un nodo lleva la cita");
+		for (const id of ids) assert.ok(PASOS[id].anclas!.some(a => a.selector.includes("conocimiento-vacio") || a.selector.includes("zona-subida") || a.selector.includes("campana")), `${id}: algo que ver con la app vacía`);
+		assert.ok(!/git|kbol/i.test(ids.map(todo).join(" ")), "sin jerga");
 	});
 
 	it("«Anterior» solo existe dentro del bloque y «Saltar el recorrido» cae en el paso de después", () => {
