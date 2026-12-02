@@ -1,12 +1,12 @@
 # Registro local de sesión
 
-HarnessAcademico puede guardar, en tu equipo, un registro de cada sesión de uso: cuánto tiempo estuvo abierta y activa, qué vistas usaste, los turnos del tutor (duración, modelo, tokens, coste), el trabajo en segundo plano, las operaciones de Estudio y todos los errores con su origen. Al cerrar queda un resumen legible. Nada sale del equipo; en la app instalada está apagado salvo que lo actives.
+Aude puede guardar, en tu equipo, un registro de cada sesión de uso: cuánto tiempo estuvo abierta y activa, qué vistas usaste, los turnos del tutor (duración, modelo, tokens, coste), el trabajo en segundo plano, las operaciones de Estudio y todos los errores con su origen. Al cerrar queda un resumen legible. Nada sale del equipo; en la app instalada está apagado salvo que lo actives.
 
 ## Cuándo está activo
 
 | App | Por defecto | Para cambiarlo |
 |---|---|---|
-| Instalada | **Apagado** | `HA_REGISTRO=1` o `{ "registro": true }` en `%APPDATA%\HarnessAcademico\rutas.json` |
+| Instalada | **Apagado** | `HA_REGISTRO=1` o `{ "registro": true }` en `%APPDATA%\Aude\rutas.json` |
 | Desarrollo (`Arrancar.ps1`, `--lh-managed-dev`) | Encendido | `HA_REGISTRO=0` o `{ "registro": false }` en `rutas.json` |
 
 La variable de entorno manda sobre `rutas.json`. Con el registro apagado no se crea la carpeta `logs\sesiones` ni se escribe nada en ella; `main.log` (el registro de texto de la carcasa) sigue como siempre. El interruptor se lee al arrancar.
@@ -15,8 +15,8 @@ La variable de entorno manda sobre `rutas.json`. Con el registro apagado no se c
 
 | App | Carpeta |
 |---|---|
-| Instalada | `%APPDATA%\HarnessAcademico\logs\sesiones\` |
-| Desarrollo (`Arrancar.ps1`, `--lh-managed-dev`) | `%APPDATA%\HarnessAcademico-dev\logs\sesiones\` |
+| Instalada | `%APPDATA%\Aude\logs\sesiones\` |
+| Desarrollo (`Arrancar.ps1`, `--lh-managed-dev`) | `%APPDATA%\Aude-dev\logs\sesiones\` |
 
 Una subcarpeta por arranque, `AAAA-MM-DD_HHMMSS\`, con:
 

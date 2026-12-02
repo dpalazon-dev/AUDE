@@ -15,7 +15,7 @@ import { Hint } from "@/components/ui/hint";
  * historial hasta esa respuesta y la abre).
  */
 
-const FOCO = "focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const FOCO = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export function AccionesMensaje({
 	chatId,

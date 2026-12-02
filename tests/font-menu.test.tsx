@@ -148,14 +148,14 @@ describe("the emphasis-ink factory ruling (globals.css)", () => {
 		assert.ok(css.includes(`--lh-ink-italic: ${text};`), "italic ink = text");
 	});
 
-	// HarnessAcademico: el tema de fábrica es Papel, cuyas tintas de énfasis tienen color propio.
+	// El tema de fábrica es Aude.
 	it("the bold and italic override rows' empty-state hints name the factory theme's inks", () => {
 		const html = renderToStaticMarkup(
 			<AppearanceSection appearance={undefined} onSectionChange={() => true} />,
 		);
 		for (const key of ["bold", "italic"] as const) {
-			const hint = html.match(new RegExp(`data-testid="row-color-${key}"[\\s\\S]*?Vacío = (#[0-9a-f]{6})`))?.[1];
-			assert.equal(hint, FACTORY_THEME.colors[key], `${key} row`);
+			const hint = html.match(new RegExp(`data-testid="row-color-${key}"[\\s\\S]*?Vacío = (#[0-9a-f]{6})`, "i"))?.[1];
+			assert.equal(hint?.toLowerCase(), FACTORY_THEME.colors[key].toLowerCase(), `${key} row`);
 		}
 		assert.ok(!html.includes("#ee928c"));
 		assert.ok(!html.includes("#6fa9d6"));

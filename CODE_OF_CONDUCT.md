@@ -36,7 +36,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement **privately**, through this repository's [private reporting form](https://github.com/dpalazon-dev/harness-academico/security/advisories/new). The form is GitHub's private vulnerability reporting; for a conduct report, start the title with `Conduct:` and describe what happened. Only the maintainers can read it.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement **privately**, through this repository's [private reporting form](https://github.com/dpalazon-dev/AUDE/security/advisories/new). The form is GitHub's private vulnerability reporting; for a conduct report, start the title with `Conduct:` and describe what happened. Only the maintainers can read it.
 
 All complaints will be reviewed and investigated promptly and fairly.
 

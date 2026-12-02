@@ -45,20 +45,38 @@ const path = require("node:path");
 // renderer owns the number; this is the IPC widen target).
 const SIDEBAR_AUTOCLOSE = 928;
 
-// Fork HarnessAcademico (2026-11): own identity, so the packaged app and the
-// dev shell use %APPDATA%\HarnessAcademico and \HarnessAcademico-dev and never
-// share a profile (or an updater feed) with the original LearnHarness.
-const PRODUCT_NAME = "HarnessAcademico";
+// Own identity (Aude): the packaged app and the dev shell use
+// %APPDATA%\Aude and \Aude-dev and never share a profile (or an updater feed) with the
+// original LearnHarness.
+const PRODUCT_NAME = "Aude";
+const DISPLAY_NAME = PRODUCT_NAME;
 
 // APP NAME → userData (owner, 2026-10-10): the Application Support dir is
 // exactly the product name in dev AND packaged. Packaged Electron would
-// otherwise derive it from package.json "name" (lowercase "learnharness"),
+// otherwise derive it from package.json "name" (lowercase "harnessacademico"),
 // and productName metadata alone doesn't reach app.name.
-// Must run before the LH_DEV_URL suffix below — dev becomes
-// "HarnessAcademico-dev".
+// Must run before the LH_DEV_URL suffix below — dev becomes "Aude-dev".
 app.setName(PRODUCT_NAME);
 const managedDev = !app.isPackaged && process.argv.includes("--lh-managed-dev");
 const development = managedDev || Boolean(process.env.LH_DEV_URL);
+// One-time move of the settings folder from the product's previous name
+// (migracion-nombre.cjs). Runs before anything reads userData; the browser
+// helper owns no user data and must not touch it. Logged once from main().
+let migracionNombre = null;
+// A launch with its own --user-data-dir (the installer's warm-up run) must not move the real folder.
+if (!process.argv.includes("--browser-service") && !process.argv.some((a) => a.startsWith("--user-data-dir"))) {
+	try {
+		migracionNombre = require("./migracion-nombre.cjs").migrarNombre({
+			appData: app.getPath("appData"),
+			datosLocales: process.platform === "win32"
+				? (process.env.LOCALAPPDATA || path.join(app.getPath("home"), "AppData", "Local"))
+				: path.join(app.getPath("home"), ".local", "share"),
+			sufijo: development ? "-dev" : "",
+		});
+	} catch (err) {
+		migracionNombre = { error: String(err?.message ?? err) };
+	}
+}
 let managedDevChild;
 const AUTH_FILE = () => path.join(app.getPath("userData"), "auth.json");
 // Packaged server paths (LH_DATA_DIR, ESTUDIO_KB_DIR, KBOL_ALMACEN, ESTUDIO_UV),
@@ -349,7 +367,7 @@ function createWindow(url) {
 	const win = new BrowserWindow({
 		width: 1440,
 		height: 900,
-		title: PRODUCT_NAME,
+		title: DISPLAY_NAME,
 		// Merged chrome (owner, 2026-09-17): the system title bar is gone;
 		// the app's own 60px header bands ARE the title bar. The traffic
 		// lights float over the sidebar's LH wordmark band, vertically
@@ -658,7 +676,7 @@ function applyZoom(win, factor) {
 function installMenu() {
 	const template = [
 		{
-			label: app.name,
+			label: DISPLAY_NAME,
 			submenu: [
 				{ role: "about" },
 				// Solo con actualizador (build empaquetada). El resultado se muestra en
@@ -762,6 +780,10 @@ function iniciarRegistro(dataDir) {
 }
 
 async function main() {
+	if (migracionNombre) {
+		const linea = migracionNombre.error ? `name migration failed: ${migracionNombre.error}` : require("./migracion-nombre.cjs").resumen(migracionNombre);
+		if (linea) log(linea);
+	}
 	app.on("window-all-closed", () => {
 		chatgpt?.pause();
 		subscriptions?.pause();
@@ -791,7 +813,7 @@ async function main() {
 				});
 			} catch (err) {
 				log(`first run failed: ${err?.message ?? err}`);
-				dialog.showErrorBox("HarnessAcademico no puede arrancar", `No se pudieron crear las carpetas de datos.\n\n${err?.message ?? err}`);
+				dialog.showErrorBox("Aude no puede arrancar", `No se pudieron crear las carpetas de datos.\n\n${err?.message ?? err}`);
 				app.exit(1);
 				return;
 			}
@@ -805,7 +827,7 @@ async function main() {
 		const rutas = resolverRutas({ archivo: archivoRutas, env: process.env });
 		if (!rutas.ok) {
 			log(`rutas.json: ${rutas.mensaje.replace(/\n+/g, " | ")}`);
-			dialog.showErrorBox("HarnessAcademico no puede arrancar", rutas.mensaje);
+			dialog.showErrorBox("Aude no puede arrancar", rutas.mensaje);
 			app.exit(1);
 			return;
 		}
@@ -839,14 +861,14 @@ async function main() {
 		cerrojo = tomarCerrojo(dataDir, development ? "desarrollo" : "compilado");
 	} catch (err) {
 		log(`lock failed: ${err?.message ?? err}`);
-		dialog.showErrorBox("HarnessAcademico no puede arrancar", `No se pudo crear el cerrojo en ${dataDir}.\n\n${err?.message ?? err}`);
+		dialog.showErrorBox("Aude no puede arrancar", `No se pudo crear el cerrojo en ${dataDir}.\n\n${err?.message ?? err}`);
 		app.exit(1);
 		return;
 	}
 	if (!cerrojo.ok) {
 		log(`already open in ${cerrojo.modo} mode (pid ${cerrojo.pid}) — exiting`);
-		if (!cerrojo.pid) dialog.showErrorBox("Cerrojo de datos incompleto", `Cierra ambas versiones de HarnessAcademico. Si el problema continúa, revisa el archivo harnessacademico.lock de ${dataDir} antes de retirarlo manualmente.`);
-		else dialog.showErrorBox("HarnessAcademico ya está abierto", `HarnessAcademico ya está abierto en modo ${cerrojo.modo ?? "desconocido"} (PID ${cerrojo.pid}).\n\nCiérralo antes de abrir otro: comparten la carpeta de datos.`);
+		if (!cerrojo.pid) dialog.showErrorBox("Cerrojo de datos incompleto", `Cierra ambas versiones de Aude. Si el problema continúa, revisa el archivo harnessacademico.lock de ${dataDir} antes de retirarlo manualmente.`);
+		else dialog.showErrorBox("Aude ya está abierto", `Aude ya está abierto en modo ${cerrojo.modo ?? "desconocido"} (PID ${cerrojo.pid}).\n\nCiérralo antes de abrir otro: comparten la carpeta de datos.`);
 		app.exit(1);
 		return;
 	}
@@ -895,7 +917,7 @@ async function main() {
 			});
 		} catch (error) {
 			log(`Next dev startup failed: ${error.message}`);
-			dialog.showErrorBox("HarnessAcademico no puede arrancar", error.message);
+			dialog.showErrorBox("Aude no puede arrancar", error.message);
 			app.exit(1);
 			return;
 		}
@@ -928,7 +950,7 @@ async function main() {
 		});
 		await subscriptions.ready;
 		// Cold first launch after installing can take half a minute: say so.
-		espera = require("./primer-arranque.cjs").esperarConAviso({ BrowserWindow, appearance, title: PRODUCT_NAME });
+		espera = require("./primer-arranque.cjs").esperarConAviso({ BrowserWindow, appearance, title: DISPLAY_NAME });
 		log(`starting server: ${serverEntry()}`);
 		log(`data dir: ${DATA_DIR()}${fs.existsSync(AUTH_FILE()) ? " · auth.json: present" : " · auth.json: ABSENT (no BYOK keys yet)"}`);
 		try {
@@ -940,7 +962,7 @@ async function main() {
 			espera?.cerrar();
 			if (espera?.cancelada) { log("startup cancelled: wait window closed by the user"); app.exit(0); return; }
 			log(`server startup failed: ${error.message}`);
-			dialog.showErrorBox("HarnessAcademico no puede arrancar", error.message);
+			dialog.showErrorBox("Aude no puede arrancar", error.message);
 			app.exit(1);
 			return;
 		}

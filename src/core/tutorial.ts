@@ -11,7 +11,7 @@
  */
 
 export const TUTORIAL_PASOS = [
-	"bienvenida", "modelos", "pdf", "espacio", "plan",
+	"bienvenida", "modelos", "pdf", "dictado", "espacio", "plan",
 	// «Conoce la app»: un paso informativo por sección, en el orden de la barra lateral.
 	"recorrido-espacios", "recorrido-buscar", "recorrido-por-decidir", "recorrido-inicio", "recorrido-planes", "recorrido-biblioteca",
 	"recorrido-cuadernos", "recorrido-conversaciones",
@@ -68,21 +68,24 @@ export interface Instantanea {
 	intentos: number;
 	/** La lectura de PDF (Docling) está lista o preparándose: el botón de Ajustes ya no se puede pulsar. */
 	lecturaPdf: boolean;
+	/** El modelo de dictado está listo o descargándose: el botón de Ajustes ya no se puede pulsar. */
+	dictado: boolean;
 }
 
-export const INSTANTANEA_VACIA: Instantanea = { modelos: false, espacios: 0, planes: 0, cuadernosConTutor: 0, intentos: 0, lecturaPdf: false };
+export const INSTANTANEA_VACIA: Instantanea = { modelos: false, espacios: 0, planes: 0, cuadernosConTutor: 0, intentos: 0, lecturaPdf: false, dictado: false };
 
 /**
  * ¿Está cumplido el paso? Compara lo que hay ahora con la base: en el primer
  * uso la base está vacía (lo que ya existe cuenta como hecho); al repetir el
  * tutorial es lo que había al llegar al paso (solo cuenta lo que cambia).
- * Los pasos que no miden nada (bienvenida, cierre) nunca se cumplen solos. El del PDF avanza con el clic en el botón
- * y solo se cumple de antemano si la lectura ya está lista o preparándose (entonces el botón está deshabilitado);
+ * Los pasos que no miden nada (bienvenida, cierre) nunca se cumplen solos. Los del PDF y el dictado avanzan con el clic en el botón
+ * y solo se cumplen de antemano si ya están listos o preparándose (entonces el botón está deshabilitado);
  * ahí no se compara con la base: aunque ya estuviera lista al repetir el tutorial, no hay nada que pulsar.
  */
 export function cumplido(paso: TutorialPasoId, ahora: Instantanea, base: Instantanea): boolean {
 	switch (paso) {
 		case "pdf": return ahora.lecturaPdf;
+		case "dictado": return ahora.dictado;
 		case "modelos": return ahora.modelos && !base.modelos;
 		case "espacio": return ahora.espacios > base.espacios;
 		case "plan": return ahora.planes > base.planes;

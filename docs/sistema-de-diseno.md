@@ -1,16 +1,27 @@
 # Sistema de diseño
 
-Reglas de interfaz de HarnessAcademico. Valen para todo el código nuevo y para el que se toque. El código heredado de LearnHarness se adapta cuando se modifica por otro motivo, salvo lo que esta guía cambia en los tokens (afecta a toda la app desde el primer día).
+Reglas de interfaz de la app. Valen para todo el código nuevo y para el que se toque. El código heredado de LearnHarness se adapta cuando se modifica por otro motivo, salvo lo que esta guía cambia en los tokens (afecta a toda la app desde el primer día).
 
-Decisiones de quien estudia del 23-nov-2026, elegidas sobre maquetas con variantes (`maquetas/` en la carpeta del proyecto): estilo «papel tranquilo», tipografía Atkinson Hyperlegible Next con ecuaciones en KaTeX, ningún borde a la izquierda, texto mínimo de 12 px subiendo el token, foco con halo suave, interruptor con pista, control segmentado para elegir entre pocas opciones, primario neutro, y estados de error y vacío explicativos.
+La marca es **Aude** («El criterio es tuyo.»). Esta guía recoge del sistema de diseño de la marca lo que afecta al código de la app y lo traduce a sus piezas (shadcn, Tailwind, `src/core/themes.ts`). Si algo no coincide con el sistema de diseño de Aude, manda el sistema de diseño.
+
+## La regla de las dos voces
+
+Todo el sistema sirve a una regla: **lo que es de la persona y lo que viene del tutor se distinguen siempre, por el sitio que ocupan, por un rótulo y por el color.** No se separan por tipografía: toda la app va en Inter.
+
+- **La persona escribe a tinta.** Sus textos (cuadernos, respuestas de práctica, reconstrucciones) van en `text` (`tinta`), en el cuerpo de la página o en su burbuja del chat. El botón primario es de `tinta` con texto `--lh-sobre-tinta`: decidir es suyo.
+- **El tutor habla desde fuera de lo tuyo.** En el cuaderno solo escribe en el margen, en una nota con el rótulo «Tutor». En la conversación, su respuesta va sin burbuja, a todo el ancho, bajo el rótulo «Tutor».
+- **El azul (`prusia`, el `accent` de los temas Aude) solo en lo breve**: notas al margen, propuestas que esperan respuesta (sobre `--lh-prusia-suave`), el rótulo «Tutor» y sus botones. La prosa larga del tutor va en `tinta`, porque un párrafo azul cansa y se lee como un enlace. `prusia` es también la selección, los enlaces y el foco: lo que la herramienta te ofrece, no lo que tú decides.
+- **Lo que la persona marca, a la luz.** Su resaltado es `--lh-lumbre-resaltado` detrás de texto en `tinta`. `lumbre` nunca es texto, borde ni icono.
+- Nada del tutor entra en las notas de la persona sin que lo acepte; mientras tanto sigue en el margen, en `prusia`. Al aceptarlo pasa al cuerpo y a `tinta`: ya es suyo.
+- Nunca pongas un texto de la persona en `prusia` ni una nota del tutor dentro del cuerpo de la persona.
 
 ## Referente
 
-**Actualización del 24-nov-2026 (decisión de quien estudia):** aspecto «limpio». Tema de fábrica «Limpio» (fondo casi blanco, tarjetas blancas con sombra suave, bordes muy claros, acento violeta) y letra **Inter** en toda la app, con iconos de trazo 1,75. Papel y Atkinson siguen elegibles en Ajustes. Donde lo de abajo diga Papel o Atkinson como valor por defecto, manda esta actualización.
+Estilo **«papel tranquilo»**, del tipo de Notion: claro y cálido, sin líneas entre zonas (la barra lateral, la cabecera y el contenido se separan por un fondo apenas distinto), mucho aire y una columna de lectura estrecha con letra grande. Superficies planas, un color de texto fuerte y uno apagado, sin sombras salvo en lo que flota (menús, diálogos), movimiento corto y solo cuando explica un cambio. La página es del contenido (la prosa del tutor, las notas de quien estudia); los controles se retiran a la periferia y aparecen cuando hacen falta, como las acciones de un mensaje al pasar el ratón.
 
-**Papel tranquilo**, del tipo de Notion: claro y cálido por defecto (tema «Papel»), sin líneas entre zonas (la barra lateral, la cabecera y el contenido se separan por un fondo apenas distinto), mucho aire y una columna de lectura estrecha con letra grande. Superficies planas, un color de texto fuerte y uno apagado, sin sombras salvo en lo que flota (menús, diálogos), movimiento corto y solo cuando explica un cambio. La página es del contenido (la prosa del tutor, las notas de quien estudia); los controles se retiran a la periferia y aparecen cuando hacen falta, como las acciones de un mensaje al pasar el ratón.
+Ese estilo lo encarnan los temas de marca **«Aude»** (claro) y **«Aude noche»** (oscuro), de `src/core/themes.ts`. El tema de fábrica es «Aude» (claro); quien ya eligió otro tema lo conserva, y los demás temas siguen elegibles en Ajustes, «Aude noche» incluido (la app no sigue el modo claro/oscuro del sistema, así que no hay emparejamiento automático). No confundas el tema «Papel» de la app (un preset antiguo, beis) con `papel`, el token de fondo de página de Aude.
 
-**Ningún borde a la izquierda.** Ni en citas, ni en mensajes, ni en comentarios del margen, ni para marcar la fila activa. Lo que antes se marcaba con una raya lateral se marca con un fondo suave (`bg-card` o `bg-muted`) y esquinas redondeadas. Las únicas líneas verticales permitidas son estructurales: separadores de columnas de una tabla y el borde de un panel lateral (`Sheet`, el hilo al margen).
+**Ningún borde a la izquierda.** Ni en citas, ni en mensajes, ni en comentarios del margen, ni para marcar la fila activa. Lo que antes se marcaba con una raya lateral se marca con un fondo suave (`bg-card` o `bg-muted`) y esquinas redondeadas. Las únicas líneas verticales permitidas son estructurales: el margen del cuaderno y el borde de un panel lateral (`Sheet`, el hilo al margen).
 
 En la práctica:
 - Antes de añadir un control a una cabecera, pregúntate si cabe en un menú «⋯» o en un popover. La cabecera de Cuadernos con ocho controles es el contraejemplo.
@@ -24,7 +35,7 @@ En la práctica:
 | shadcn/ui, estilo «new-york», sobre Radix | `components/ui/`, `components.json` | Todos los controles. Las piezas nuevas se traen con su código (no hay paquete) desde el paraguas `radix-ui` 1.6.7, que ya está en `package.json` |
 | Tailwind 4 | `app/globals.css` (`@theme inline`) | Utilidades. Solo con los tokens de esta guía |
 | Tokens | `app/globals.css` | Color, tipografía, radios y espaciado. Cada tema los rellena |
-| 12 temas | `src/core/themes.ts`, `docs/themes.md` | Paletas. Ningún componente escribe un color literal |
+| 14 temas | `src/core/themes.ts`, `docs/themes.md` | Paletas, con «Aude» y «Aude noche» de marca. Ningún componente escribe un color literal |
 | lucide-react | — | Iconos. Tamaño por defecto `size-4`; `size-3` en controles `xs` |
 | motion | — | Animaciones de entrada y de cambio de tamaño |
 | streamdown | `components/ai-elements/message.tsx` | Markdown de las respuestas del tutor |
@@ -48,7 +59,7 @@ No se migra a otra librería de componentes. Lo que falte se añade a `component
 | Explicar un control | `Hint` (tooltip) | Existe | Solo información extra. Lo imprescindible se ve sin pasar el ratón |
 | Confirmar algo que no se puede deshacer | `AlertDialog` | **A crear** (Radix AlertDialog) | Prohibido `window.confirm`. Botón con el verbo («Mover a la papelera»), no «Aceptar» |
 | Ventana con un formulario o una tarea | `Dialog` / `Sheet` | Existen | `Sheet` para paneles laterales (Propiedades) |
-| Texto de una línea / de varias | `Input` / `Textarea` | Existen | Hace falta añadir `size="sm"` y la variante `ghost` (sin borde, para títulos y campos en línea). Ningún archivo define su propia constante `campo` |
+| Texto de una línea / de varias | `Input` / `Textarea` | Existen | Hace falta añadir `size="sm"` y la variante `ghost` (sin borde, para títulos y campos en línea). El contorno de un campo va en `--lh-linea-control`. Ningún archivo define su propia constante `campo` |
 | Etiqueta de estado o recuento, no interactiva | `Badge` | **A crear** (cva) | Absorbe `StatusBadge`. El color de un estado viene de los tokens `--lh-error/success/warning` o de `--lh-accent` |
 | Ficha de acción (sugerencias del inicio) | `Button variant="outline" size="sm"` con `rounded-full` | Existe | Es un botón, no una etiqueta: la forma redonda se reserva a acciones sugeridas |
 | Sección plegable | `Collapsible` | Existe | Con chevron que gira y `aria-controls` |
@@ -60,7 +71,7 @@ Regla de los cinco minutos: si vas a escribir un control que no está en esta ta
 
 ## Jerarquía de botones
 
-- **Un solo primario por pantalla**: la acción que la pantalla recomienda. `variant="default"`: fondo del color del texto (`--primary`), sin acento del tema.
+- **Un solo primario por pantalla**: la acción que la pantalla recomienda. `variant="default"`: fondo del color del texto (`--primary`, la `tinta`) y texto `--primary-foreground` (en Aude, `--lh-sobre-tinta`), sin acento del tema.
 - **Secundario**: `outline`. Para la segunda acción importante.
 - **Terciario**: `ghost`. Para acciones frecuentes y de poco peso (barras de herramientas, «Más»).
 - **En línea**: `link`. Dentro de una frase o de un aviso («Reintentar», «Abrir Ajustes»).
@@ -71,27 +82,59 @@ Regla de los cinco minutos: si vas a escribir un control que no está en esta ta
 
 ## Tipografía
 
-- **Escala**: la de `@theme inline` en `globals.css`. Nada de `text-[11px]`, `text-[13px]` ni `text-[0.8125rem]`. Los títulos de página usan `text-3xl` (32 px), no `text-4xl`, que está fuera de la escala.
-- **Mínimo 12 px.** `--text-xs` pasa de 11 a 12 px (decisión 1A). Quedan prohibidos 9, 10 y 11 px en cualquier sitio, incluidos los rótulos en mayúsculas.
-- **Dos colores de texto**: `foreground` y `muted-foreground`. **Sin opacidad añadida** sobre `muted-foreground` (`/40`, `/50`, `/70`, `/80`): si algo tiene que pesar menos, se quita o se pliega. Excepción única: el `placeholder` de un campo usa `muted-foreground` sin más.
-- **Familias**: **Atkinson Hyperlegible Next** en toda la app, interfaz (`font-ui`) y prosa (`font-sans`, `lh-input`). Hecha por el Braille Institute para baja visión: no confunde I/l/1 ni O/0; licencia OFL, empaquetada con `next/font` (funciona sin conexión). JetBrains Mono (`font-mono`) solo para código. **Títulos** (`font-title`) también en Atkinson, en negrita (700), sin serifa: sustituye a CMU Serif, la letra de LaTeX heredada de LearnHarness, que sigue elegible en Ajustes › Apariencia › Letra de títulos. Los encabezados de las respuestas, en 700 en vez de 900. Source Sans 3 sigue elegible en Ajustes › Apariencia. Base: un estudio con 16 fuentes ([Wallace et al., 2022](https://jeffhuang.com/papers/Readability_TOCHI22.pdf)) vio que cada persona lee hasta un 35 % más rápido con «su» fuente; por eso la fuente de lectura se puede cambiar.
-- **Prosa**: 17 px con interlineado 1,7, en una columna de 47 rem (≈ 75 caracteres por línea), alineada a la izquierda ([WCAG 1.4.8](https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation)).
+- **Familias**: **Inter en toda la app**: interfaz (`font-ui`), textos de quien estudia y respuestas del tutor (`font-sans`, `lh-input`, `font-title`). Una sola familia; la jerarquía la dan el tamaño y el peso (400 y 600). JetBrains Mono (`font-mono`) solo para código. Las dos se empaquetan con `next/font` (funcionan sin conexión), licencia OFL.
+- **Libre Baskerville solo en piezas de marca** (`display-marca`): portadas, README, web, tarjetas sociales y la pantalla de bienvenida. Nunca dentro de la interfaz de trabajo ni cargada en la app. El logotipo va en trazados y no depende de ninguna fuente.
+- **Letra elegible**: la fuente de lectura se puede cambiar en Ajustes › Apariencia (Atkinson Hyperlegible Next, Source Sans 3 y las instaladas, y Computer Modern para los títulos). Es una preferencia de quien estudia, no el diseño de la app: por defecto todo es Inter. Base: un estudio con 16 fuentes ([Wallace et al., 2022](https://jeffhuang.com/papers/Readability_TOCHI22.pdf)) vio que cada persona lee hasta un 35 % más rápido con «su» fuente.
+- **Escala** (la de `@theme inline` en `globals.css`; nada de `text-[11px]`, `text-[13px]` ni `text-[0.8125rem]`):
+
+| Estilo | Tamaño | Peso | Uso |
+|---|---|---|---|
+| `titulo-pagina` | 32 px | 600 | Título de página. Utilidad `titulo-pagina` (32 px, interlineado 1,25) en `globals.css`; `text-3xl` (30 px) queda para otros usos, como las cifras grandes |
+| `titulo-bloque` | 24 px | 600 | `text-2xl` |
+| `titulo-seccion` | 20 px | 600 | `text-xl` |
+| `prosa` | 17 px, interlineado 1,7 | 400 | Todo texto largo, sea de la persona o del tutor |
+| `tutor-nota` | 15 px | 400 | Lo que el tutor dice al margen |
+| `cuerpo-ui` / `cuerpo-ui-fuerte` | 14 px | 400 / 600 | Interfaz |
+| `etiqueta` | 13 px | 400 | Ayudas y estados |
+| `rotulo` | 12 px, 0,06 em | 600 | Rótulos («Tutor»), en mayúsculas solo si es un rótulo |
+| `codigo` | 13 px, interlineado 1,6 | 400 | JetBrains Mono |
+
+- **Mínimo 12 px** (`--text-xs`, `rotulo`). Quedan prohibidos 9, 10 y 11 px en cualquier sitio, incluidos los rótulos en mayúsculas.
+- **Dos colores de texto**: `foreground` (`tinta`) y `muted-foreground` (`grafito`). **Sin opacidad añadida** sobre `muted-foreground` (`/40`, `/50`, `/70`, `/80`): si algo tiene que pesar menos, se quita o se pliega. Excepción única: el `placeholder` de un campo usa `muted-foreground` sin más.
+- **Prosa** en una columna de 47 rem (`columna-lectura`, ≈ 75 caracteres por línea), alineada a la izquierda ([WCAG 1.4.8](https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation)). `--lh-prose-size` es 17 px y `--lh-prose-leading` 1,7 (el ajuste «Tamaño de la letra de lectura» de Ajustes lo sustituye; por defecto, 17).
 - **Ecuaciones**: siempre renderizadas con KaTeX (`$…$` en línea y `$$…$$` en bloque, plugin de matemáticas de streamdown). Nunca se enseña LaTeX en crudo ni una fórmula como código. KaTeX conserva su letra matemática con cualquier fuente de lectura.
-- **Rótulos de sección** (el «eyebrow» en mayúsculas): `text-xs uppercase tracking-wide text-muted-foreground`, nada más. Se usa poco; un título de sección en `text-sm font-medium` suele bastar.
-- Mayúscula solo al principio de frase y en nombres propios («Crear plan», no «Crear Plan»).
+- **Rótulos de sección** (el «eyebrow»): `rotulo`, en `muted-foreground` o, si es del tutor, en `prusia`. Se usa poco; un título de sección suele bastar.
+- Mayúscula solo al principio de frase y en nombres propios («Crear plan», no «Crear Plan»). Sin «·» como separador ni dos puntos en las etiquetas.
 
-## Espaciado, radios y superficies
+## Espaciado, radios, superficies y color
 
-- **Espaciado**: múltiplos de 4 px de Tailwind. Ritmo habitual: `gap-1`/`gap-2` dentro de un control, `gap-3`/`gap-4` entre controles, `gap-6`/`gap-8` entre secciones, `py-10` en la cabecera de una página.
-- **Radios**: `rounded-sm` (4 px) en marcas pequeñas y casillas, `rounded-md` (8 px) en botones, campos y filas, `rounded-lg` (12 px) en tarjetas y popovers, `rounded-xl` (16 px) en diálogos. `rounded-full` solo en interruptores, avatares y fichas de acción.
-- **Superficies**: `background` (página), `card` (tarjetas y paneles), `popover` (lo que flota), `accent` (hover y selección). Bordes de 1 px en `border`. Sin sombra salvo en `popover` y `dialog` (`shadow-md`).
-- **Color**: siempre por token. Prohibidos los hexadecimales en componentes (los de `agenda.tsx` pasan a tokens `--lh-*`). El acento del tema (`--lh-accent`) se usa para el foco, el interruptor encendido y la selección; no para botones primarios.
+- **Espaciado**: múltiplos de 4 px de Tailwind (`space-1` a `space-16` del sistema de diseño). Ritmo habitual: `gap-1`/`gap-2` dentro de un control, `gap-3`/`gap-4` entre controles, `gap-6`/`gap-8` entre secciones, `py-10` en la cabecera de una página.
+- **Radios**: `rounded-sm` (4 px) en marcas pequeñas, casillas y resaltados, `rounded-md` (8 px) en botones, campos, filas y notas, `rounded-lg` (12 px) en tarjetas y popovers, `rounded-xl` (16 px) en diálogos. `rounded-full` solo en interruptores, avatares y fichas de acción sugerida.
+- **Superficies**: `background` (`papel`, la página), `card` (`hoja`, tarjetas, campos y paneles), `popover` (lo que flota), y `--lh-realce` para hover, fila seleccionada y fondo de los mensajes de quien estudia en el chat. Se separan zonas por fondo, no por líneas. Bordes de 1 px en `border` (`linea`). Sin sombra salvo en lo que flota (`popover`, `dialog`, la caja de texto del chat: `sombra-flotante`).
+- **Color**: siempre por token; ningún componente escribe un hexadecimal (los de `agenda.tsx` pasan a tokens `--lh-*`). Proporción en una pantalla: papel y hoja casi todo, tinta para el texto, prusia solo donde habla el tutor, lumbre una pizca.
+- Estados con `error`, `success` y `warning` (`--lh-error/success/warning`), siempre con una palabra o un icono además del color.
+
+### Tokens de marca fuera de las 12 claves
+
+Los temas Aude traen siete tokens que el esquema de 12 colores no tiene. Viven en el campo opcional `extras` del tema; si un tema no los da, `resolveExtras` los deriva de sus 12 colores. Se exponen como variables CSS en `<html>`, junto a las demás.
+
+| Token | Variable CSS | Para qué | Si el tema no lo da |
+|---|---|---|---|
+| `realce` | `--lh-realce` | Hover, selección, mensajes de quien estudia. Nunca para bordes | `surface` desplazada 14 por canal (la misma del hover de shadcn) |
+| `linea-control` | `--lh-linea-control` | Contorno de campos, casillas e interruptor apagado (3:1 como mínimo) | `textMuted` |
+| `prusia-suave` | `--lh-prusia-suave` | Fondo de una nota o propuesta del tutor que espera respuesta | `accent` al 12 % sobre `background` |
+| `lumbre` | `--lh-lumbre` | Solo base del resaltado. Nunca texto ni borde | `warning` |
+| `lumbre-resaltado` | `--lh-lumbre-resaltado` | Fondo de lo que resalta la persona (35 % claro, 25 % oscuro) | `lumbre` con ese alfa |
+| `sobre-tinta` | `--lh-sobre-tinta` | Texto e iconos sobre un relleno de `tinta` | `background` |
+| `sobre-prusia` | `--lh-sobre-prusia` | Texto sobre un relleno de `prusia` | `background` |
+
+Los componentes los usan por variable (`bg-[var(--lh-realce)]`) o con su propia utilidad cuando se añada. Los componentes existentes no se han tocado: adoptarlos es parte de la migración por pantallas.
 
 ## Foco visible
 
-- Todo control interactivo muestra el foco de teclado con **el halo suave de shadcn**: `focus-visible:ring-[3px] focus-visible:ring-ring/50` (lo que ya traen `Button` e `Input`). Se aplica una sola vez en la base de cada pieza de `components/ui/` (Button, Input, Textarea, Switch, Select, ToggleGroup…), no en cada uso.
-- La regla global de `globals.css` que quita el contorno (`*:focus-visible { outline: none }`) se sustituye: el contorno sigue sin verse con el ratón (`:focus-visible` ya lo distingue) y vuelve con el teclado.
-- **Filas de lista** (barra lateral, paleta, menús): fondo `accent` con el foco, sin barra lateral ni contorno.
+- Todo control interactivo muestra el foco de teclado con un **anillo sólido de 2 px en `prusia` (el `--ring` de los temas Aude) con 2 px de separación**, solo con `:focus-visible`: no se ve con el ratón y vuelve con el teclado. Se aplica una sola vez en la base de cada pieza de `components/ui/` (Button, Input, Textarea, Switch, Select, ToggleGroup…), no en cada uso. Nunca se quita el contorno sin poner otro.
+- `Button`, `Input`, `Textarea`, `Calendar`, la utilidad `anillo-foco` y las constantes de foco de los controles a mano ya usan `ring-2 ring-ring ring-offset-2 ring-offset-background` con `:focus-visible` (antes, el halo de shadcn `ring-[3px] ring-ring/50`). Los estilos de `aria-invalid` se mantienen.
+- **Filas de lista** (barra lateral, paleta, menús): fondo `--lh-realce` con el foco, sin barra lateral ni contorno.
 - El foco nunca se pierde: al cerrar un popover, un diálogo o un menú, vuelve al control que lo abrió (Radix lo hace si se usa la pieza).
 - Todo lo que se hace con el ratón se puede hacer con el teclado, y los atajos se ven en `Hint` o en Ajustes › Teclado, no solo en `title`.
 
@@ -109,17 +152,28 @@ Cada lectura asíncrona distingue **cuatro estados**: cargando, error, vacío y 
 
 Las lecturas que se anuncian a lectores de pantalla usan `role="status"`; los errores, `role="alert"`. Los márgenes los pone la pieza, no cada pantalla.
 
+## Movimiento
+
+Corto y solo cuando explica un cambio: 120 ms con `cubic-bezier(0.2, 0.8, 0.2, 1)` para estados, 200 ms para menús y popovers, 320 ms para diálogos y paneles. Con `prefers-reduced-motion`, sin animaciones salvo el foco. El logo solo se anima en la intro (las 13 ondas se dibujan una a una); nunca gira ni late, y no es un indicador de carga.
+
+## Marca e icono
+
+- El logo es solo tinta (`#12161D`) o papel (`#FAF8F5`): el azul es la voz del tutor dentro de la app, no parte de la marca. No se gira, no se deforma, no se le da color ni degradados.
+- Se escribe «aude.» (minúscula y punto) en el logotipo y «Aude» en el texto corrido.
+- Icono de la app: el símbolo claro sobre un cuadrado de `#12161D` con esquinas al 22 % del lado y el símbolo al 70 %. Fuente: `build/icon-flat.svg`; `scripts/make-icons.mjs` genera `build/icon.ico` y `build/icon.png`. A 32 y 16 px el sistema de diseño pide una versión de 8 ondas.
+- Los archivos de marca (logos, intro animada, favicon) viven en `docs/assets/`.
+
 ## Chat (estilo assistant-ui)
 
-Decisión de quien estudia (variante B, 24-nov-2026), sobre el chat de [assistant-ui](https://www.assistant-ui.com/):
+Variante B, sobre el chat de [assistant-ui](https://www.assistant-ui.com/), con las dos voces de arriba:
 - Columna centrada de **47 rem** con la prosa a **17 px** (algo más ancha que assistant-ui, para fórmulas y tablas); la caja de texto, del mismo ancho y fija abajo.
-- **Tus mensajes**, en burbuja a la derecha (`rounded-3xl bg-card px-5 py-2.5`, hasta el 80 % del ancho), sin etiqueta visible. **Las respuestas del tutor**, sin burbuja, con sus acciones debajo al pasar el ratón.
-- **Caja de texto**: muy redondeada (`rounded-3xl`), sombra suave y botón de enviar circular con flecha hacia arriba; mientras el tutor responde, el mismo botón detiene.
+- **Tus mensajes**, en burbuja a la derecha sobre `--lh-realce` (`rounded-3xl px-5 py-2.5`, hasta el 80 % del ancho), en `tinta` y sin etiqueta visible. **Las respuestas del tutor**, sin burbuja, a todo el ancho y bajo el rótulo «Tutor», con sus acciones debajo al pasar el ratón.
+- **Caja de texto**: muy redondeada (`rounded-3xl`), con `sombra-flotante` y botón de enviar con flecha hacia arriba; mientras el tutor responde, el mismo botón detiene.
 - Herramientas como líneas con su estado; razonamiento plegado; ecuaciones con KaTeX.
 
 ## Inicio
 
-Variante B (panel de hoy, elegida por el proyecto el 24-nov-2026): título «Hoy en <espacio>» con el objetivo del plan; la caja de texto como en el chat; debajo, **dos columnas**. A la izquierda, «Siguiente paso» (la acción, su motivo a la vista, un solo botón principal y «Otra cosa», que despliega los demás pasos propuestos) y «Para hoy» (repasos, retomar y el resto de acciones, cada una con su motivo). A la derecha, «Esta semana» (ritmo y agenda) y «Por decidir», si hay algo, con «Revisar».
+Panel de hoy: título «Hoy en <espacio>» con el objetivo del plan; la caja de texto como en el chat; debajo, **dos columnas**. A la izquierda, «Siguiente paso» (la acción, su motivo a la vista, un solo botón principal y «Otra cosa», que despliega los demás pasos propuestos) y «Para hoy» (repasos, retomar y el resto de acciones, cada una con su motivo). A la derecha, «Esta semana» (ritmo y agenda) y «Por decidir», si hay algo, con «Revisar».
 
 ## Recomendaciones
 
@@ -129,7 +183,8 @@ Las recomendaciones del tutor tienen su propia página (`/recomendaciones`), en 
 
 - Español de España, tuteo, frases cortas y activas. Vocabulario de `GLOSSARY.md` (espacio, plan, unidad, fuente, tutor…).
 - **Sin jerga interna**: nada de identificadores («reconstruir»), nombres de diseño («regulador», «Brier»), términos técnicos del proveedor («endpoint», «tok», «slot») ni inglés. Si una idea técnica es necesaria, se explica con palabras llanas y el detalle se pliega.
-- **«tutor»** para el agente en toda la interfaz; nunca «modelo» ni «asistente» cuando se habla de quien enseña.
+- **«tutor»** para el agente en toda la interfaz; nunca «asistente», «modelo» ni «IA» dentro de la app. Sus propuestas dicen que esperan: «El tutor propone tres cambios. Ninguno entra hasta que lo aceptes.»
+- **Pregunta antes de responder y describe, no halagues**: «Tu explicación cubre dos de las tres ideas. Falta la que las une.», sin «¡genial!», sin urgencias y sin emoji.
 - Los errores dicen qué pasó y qué hacer, sin culpar: «No se pudo leer el plan. Vuelve a intentarlo».
 - Los botones dicen qué harán («Mover a la papelera»); las confirmaciones nombran la consecuencia («ya no podrás cambiarla»).
 - Atajos con la notación de la plataforma (`formatBinding`): «Ctrl+K» en Windows.

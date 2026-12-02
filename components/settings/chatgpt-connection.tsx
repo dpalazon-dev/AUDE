@@ -8,8 +8,8 @@ import { Toggle } from "./controls";
 import { useChatGPTBridge } from "./subscription-client";
 import type { CloseOutcome } from "@/components/interaction-layers";
 
-export const CHATGPT_NOTICE = "HarnessAcademico guarda los datos y las credenciales de tu cuenta de ChatGPT en un archivo local sin cifrar en este equipo. Cuando se usa esta conexión, el contexto relevante de la conversación, el material de estudio y los resultados de las herramientas se envían directamente a OpenAI. Se aplican los límites de tu plan de ChatGPT; los créditos adicionales se autorizan y se gestionan en ChatGPT, no en HarnessAcademico.";
-export function chatGPTNotice(web = false): string { return web ? `${CHATGPT_NOTICE.replace("en este equipo", "en el equipo donde se ejecuta HarnessAcademico")} Inicia sesión en ChatGPT con un navegador de ese mismo equipo.` : CHATGPT_NOTICE; }
+export const CHATGPT_NOTICE = "Aude guarda los datos y las credenciales de tu cuenta de ChatGPT en un archivo local sin cifrar en este equipo. Cuando se usa esta conexión, el contexto relevante de la conversación, el material de estudio y los resultados de las herramientas se envían directamente a OpenAI. Se aplican los límites de tu plan de ChatGPT; los créditos adicionales se autorizan y se gestionan en ChatGPT, no en Aude.";
+export function chatGPTNotice(web = false): string { return web ? `${CHATGPT_NOTICE.replace("en este equipo", "en el equipo donde se ejecuta Aude")} Inicia sesión en ChatGPT con un navegador de ese mismo equipo.` : CHATGPT_NOTICE; }
 export const CHATGPT_BACKGROUND_HINT = "El trabajo en segundo plano cuenta para el uso de tu plan de ChatGPT.";
 const BACKGROUND_LABEL = "Permitir el uso en segundo plano en todas las cuentas de ChatGPT";
 /** El código con que `electron/chatgpt.cjs` marca el aviso de revocación sin confirmar; su texto llega en `error`. */
@@ -270,7 +270,7 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 			</> : dialog.kind === "manage" && dialog.confirm ? <div data-testid="chatgpt-disconnect-confirmation">
 				<p className="mt-3 text-sm font-semibold text-error">{CHATGPT_DISCONNECT_COPY.title}</p>
 				<p className="mt-3 text-xs text-foreground">{managed?.email || "Cuenta de ChatGPT"}</p>
-				<p className="mt-3 text-xs text-muted-foreground">{web ? CHATGPT_DISCONNECT_COPY.body.replace("de este equipo", "del equipo donde se ejecuta HarnessAcademico") : CHATGPT_DISCONNECT_COPY.body}</p>
+				<p className="mt-3 text-xs text-muted-foreground">{web ? CHATGPT_DISCONNECT_COPY.body.replace("de este equipo", "del equipo donde se ejecuta Aude") : CHATGPT_DISCONNECT_COPY.body}</p>
 				{context.error && <p role="alert" className="mt-3 text-xs text-error">{context.error}</p>}
 				<div className="mt-4 flex items-center justify-end gap-2">
 					<Button variant="ghost" size="sm" disabled={busy} onClick={close}>Cancelar</Button>

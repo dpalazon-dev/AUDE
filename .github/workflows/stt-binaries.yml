@@ -88,14 +88,12 @@ jobs:
       - name: Smoke test (CPU) on one second of silence
         run: |
           $model = Join-Path $env:RUNNER_TEMP 'model.bin'
-          Invoke-WebRequest -Uri 'https://huggingface.co/ggml-org/parakeet-GGUF/resolve/main/ggml-parakeet-tdt-0.6b-v3-q8_0.bin' -OutFile $model
+          Invoke-WebRequest -Uri 'https://huggingface.co/ggml-org/parakeet-GGUF/resolve/1a5397ea24a11208f2169d7bd133f4bfe52ae057/ggml-parakeet-tdt-0.6b-v3-q8_0.bin' -OutFile $model
           $hash = (Get-FileHash $model -Algorithm SHA256).Hash.ToLower()
           if ($hash -ne '4d64e9e96c2792186d072fde0034df0ad670cf680a2f53069052ead827fd600e') { throw "model hash $hash" }
           New-Item -ItemType Directory -Force -Path smoke/stt | Out-Null
           Copy-Item stt-bin -Destination smoke/stt/bin -Recurse
-          New-Item -ItemType Directory -Force -Path smoke/stt/models | Out-Null
-          Move-Item $model smoke/stt/models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin
-          node scripts/smoke-stt.mjs smoke/stt
+          node scripts/smoke-stt.mjs smoke/stt $model
           if ($LASTEXITCODE) { throw 'smoke failed' }
 
       - name: Zip and checksum

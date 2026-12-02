@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve HarnessAcademico. Describe what you observed; you do not need to know the cause. English or Spanish are both fine.
+        Thanks for helping improve Aude. Describe what you observed; you do not need to know the cause. English or Spanish are both fine.
 
         **This report is public.** Remove API keys, tokens, passwords and private information before posting. Never attach `auth.json`, credential files or your data folders. Share only the study content you are comfortable making public.
   - type: textarea
@@ -18,8 +18,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: HarnessAcademico version or build
-      description: The installer filename (for example `HarnessAcademico-X.Y.Z-x64-setup.exe`) or the source commit. If you cannot find it, write "unknown".
+      label: Aude version or build
+      description: The installer filename (for example `Aude-X.Y.Z-x64-setup.exe`) or the source commit. If you cannot find it, write "unknown".
     validations:
       required: true
   - type: input
@@ -47,7 +47,7 @@ body:
     id: log_excerpt
     attributes:
       label: Log excerpt (optional)
-      description: The last lines of `%APPDATA%\HarnessAcademico\logs\main.log` around the problem. Remove paths, names and anything private first.
+      description: The last lines of `%APPDATA%\Aude\logs\main.log` around the problem. Remove paths, names and anything private first.
       render: text
     validations:
       required: false

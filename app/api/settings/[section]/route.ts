@@ -100,7 +100,7 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 			if (theme !== record.appearance?.theme) {
 				return Response.json({ error: `unknown theme "${theme}"` }, { status: 400 });
 			}
-			appearance.theme = FACTORY_THEME_ID; // HarnessAcademico: el tema de fábrica es Papel
+			appearance.theme = FACTORY_THEME_ID; // el tema de fábrica es Aude
 		}
 	}
 	if (section === "agent") {

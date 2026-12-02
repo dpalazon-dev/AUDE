@@ -69,7 +69,7 @@ export function resolveAppearance(delta: AppearanceSettings | undefined) {
  *  one fills in otherwise. Exported for the font menu and tests. */
 export const BUNDLED_READING_FONTS: Readonly<Record<string, string>> = {
 	"JetBrains Mono": "var(--font-jetbrains)",
-	// HarnessAcademico: la letra por defecto es Inter; Atkinson y Source Sans 3 siguen elegibles.
+	// Aude: la letra por defecto es Inter; Atkinson y Source Sans 3 siguen elegibles.
 	"Source Sans 3": "var(--font-sans3)",
 	"Atkinson Hyperlegible Next": "var(--font-atkinson)",
 };
@@ -79,7 +79,7 @@ export const BUNDLED_READING_FONTS: Readonly<Record<string, string>> = {
  *  default row itself (the "lh-cmu" face in globals.css). */
 export const BUNDLED_TITLE_FONTS: Readonly<Record<string, string>> = {
 	...BUNDLED_READING_FONTS,
-	// HarnessAcademico: el título por defecto es Atkinson; Computer Modern queda elegible.
+	// Aude: el título por defecto es Inter; Computer Modern queda elegible.
 	"Computer Modern": '"lh-cmu"',
 };
 
@@ -91,7 +91,7 @@ export function appearanceVars(
 	a: ReturnType<typeof resolveAppearance>,
 	theme: Theme,
 ): Record<string, string> {
-	const vars: Record<string, string> = themeVars(effectiveColors(theme, a), theme.mode);
+	const vars: Record<string, string> = themeVars(effectiveColors(theme, a), theme.mode, theme.extras);
 	if (a.fontFamily !== null) {
 		const bundled = BUNDLED_READING_FONTS[a.fontFamily];
 		vars["--font-prose"] = `"${a.fontFamily}", ${bundled ? `${bundled}, ` : ""}var(--font-inter), ui-sans-serif, system-ui, sans-serif`;
@@ -203,7 +203,7 @@ export function AppearanceProvider({
 	// A refreshed server layout can rewrite <html>'s class/style while the
 	// mounted provider retains a newer local save. Reapply that live state
 	// when the server-rendered palette changes, even within the same mode.
-	const serverKey = JSON.stringify(themeVars(effectiveColors(initialTheme, initialAppearance), initialTheme.mode));
+	const serverKey = JSON.stringify(themeVars(effectiveColors(initialTheme, initialAppearance), initialTheme.mode, initialTheme.extras));
 	const key = useMemo(() => JSON.stringify([vars, serverKey]), [vars, serverKey]);
 	// REMOVAL is half the job (owner repro, fix wave): a later write that
 	// OMITS a var (empty font = factory, serif toggle back on) must clear

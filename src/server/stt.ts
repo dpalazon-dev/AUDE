@@ -6,7 +6,10 @@
  * Layout of the engine folder (LH_STT_DIR; packaged: resources/stt, set by
  * electron/main.cjs; dev: <repo>/vendor/stt, filled by scripts/stt-fetch.mjs):
  *   bin/parakeet-cli(.exe) + its ggml/parakeet libraries
- *   models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin
+ *   models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin   (development only)
+ * The engine ships in the installer; the model (about 670 MB) does not: the
+ * app downloads it on request into %LOCALAPPDATA%\Aude\dictado\<model>
+ * (src/server/stt-modelo.ts). In development a model under vendor/stt wins.
  *
  * GPU: the binaries are built with GGML_BACKEND_DL, so ggml loads the
  * Vulkan backend by itself when a driver and device exist and falls back to
@@ -17,14 +20,16 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { DICTADO_MODELO, FALTA_DICTADO } from "../core/dictado-modelo.ts";
+import { modeloGestionado } from "./stt-modelo.ts";
 
-export const STT_MODEL_FILE = "ggml-parakeet-tdt-0.6b-v3-q8_0.bin";
+export const STT_MODEL_FILE = DICTADO_MODELO.file;
 export const STT_SAMPLE_RATE = 16_000;
 /** Ten minutes of 16-bit mono audio: a runaway recording, not a dictation. */
 export const STT_MAX_PCM_BYTES = STT_SAMPLE_RATE * 2 * 600;
 const STT_TIMEOUT_MS = 120_000;
 
-export const STT_MISSING_MESSAGE = "El dictado local no está instalado: faltan el motor o el modelo de voz";
+export const STT_MISSING_MESSAGE = "El motor de dictado no está instalado";
 
 export type SttEngine = { cli: string; model: string };
 
@@ -33,20 +38,31 @@ export function sttDir(env: Record<string, string | undefined> = process.env): s
 	return path.resolve(env.LH_STT_DIR || path.join(process.cwd(), "vendor", "stt"));
 }
 
+/** parakeet-cli, or null when the engine is not installed. */
+export function findSttCli(dir: string = sttDir()): string | null {
+	const cli = path.join(path.resolve(dir), "bin", process.platform === "win32" ? "parakeet-cli.exe" : "parakeet-cli");
+	return existsSync(cli) ? cli : null;
+}
+
+/** The model: the one under the engine folder (development), else the downloaded one; null when neither exists. */
+export function findSttModel(dir: string = sttDir()): string | null {
+	const local = path.join(path.resolve(dir), "models", STT_MODEL_FILE);
+	return existsSync(local) ? local : modeloGestionado();
+}
+
 /** The engine's files, or null when any is missing. */
 export function findSttEngine(dir: string = sttDir()): SttEngine | null {
-	dir = path.resolve(dir);
-	const cli = path.join(dir, "bin", process.platform === "win32" ? "parakeet-cli.exe" : "parakeet-cli");
-	const model = path.join(dir, "models", STT_MODEL_FILE);
-	return existsSync(cli) && existsSync(model) ? { cli, model } : null;
+	const cli = findSttCli(dir);
+	const model = findSttModel(dir);
+	return cli && model ? { cli, model } : null;
 }
 
 /** Transcribes 16 kHz mono 16-bit little-endian PCM into text. */
 export type Transcriber = (pcm: Buffer, signal?: AbortSignal) => Promise<string>;
 
 export class SttUnavailableError extends Error {
-	constructor() {
-		super(STT_MISSING_MESSAGE);
+	constructor(message: string = STT_MISSING_MESSAGE) {
+		super(message);
 		this.name = "SttUnavailableError";
 	}
 }
@@ -117,11 +133,14 @@ export function parakeetTranscriber(engine: SttEngine): Transcriber {
 	};
 }
 
-/** The default transcriber, resolved per call so a fetch after launch is seen. */
+/** The default transcriber, resolved per call so a model downloaded after launch is seen. */
 export const localTranscriber: Transcriber = (pcm, signal) => {
-	const engine = findSttEngine();
-	if (!engine) return Promise.reject(new SttUnavailableError());
-	return parakeetTranscriber(engine)(pcm, signal);
+	const cli = findSttCli();
+	if (!cli) return Promise.reject(new SttUnavailableError());
+	// The model is downloaded on request: without it the client offers to prepare it.
+	const model = findSttModel();
+	if (!model) return Promise.reject(new SttUnavailableError(FALTA_DICTADO));
+	return parakeetTranscriber({ cli, model })(pcm, signal);
 };
 
 /** POST /api/stt/transcribe: raw PCM body → { text }. 503 when the engine is

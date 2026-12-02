@@ -67,7 +67,7 @@ export function CabeceraPagina({ titulo, descripcion, acciones, className }: {
 	return (
 		<div className={cn("flex flex-wrap items-end justify-between gap-4", className)}>
 			<div className="min-w-0">
-				<h1 className="font-title text-3xl font-semibold tracking-tight">{titulo}</h1>
+				<h1 className="font-title titulo-pagina font-semibold tracking-tight">{titulo}</h1>
 				{descripcion && <p className="mt-1 max-w-2xl text-base text-muted-foreground">{descripcion}</p>}
 			</div>
 			{acciones && <div className="flex shrink-0 items-center gap-2">{acciones}</div>}

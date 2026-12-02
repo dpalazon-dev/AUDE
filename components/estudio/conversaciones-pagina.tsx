@@ -352,7 +352,7 @@ export function ConversacionesEstudio({
 				) : <>
 					{(buscando || busqueda !== "") && (
 						<div className="pb-3">
-							<div className="flex h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 focus-within:ring-[3px] focus-within:ring-ring/50">
+							<div className="flex h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
 								<SearchIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
 								<input
 									type="search"

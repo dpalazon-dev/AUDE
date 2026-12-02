@@ -14,6 +14,7 @@ const require = createRequire(import.meta.url);
 type Estado = { estado: string; fase?: string; mensaje?: string; version: string };
 const kbol = require("../electron/kbol-gestionado.cjs") as {
 	KBOL: { version: string; url: string; sha256: string; raiz: string };
+	MARCA: string;
 	carpetaBase(o: { env: Record<string, string | undefined>; home: string }): string;
 	carpetaDe(base: string): string;
 	archivoEstado(base: string): string;
@@ -68,12 +69,27 @@ afterEach(() => {
 const preparar = () => kbol.prepararKbol({ base, uv: "uv", log: (l) => log.push(l) });
 
 describe("dónde vive la copia", () => {
-	it("en Windows, %LOCALAPPDATA%\\HarnessAcademico\\kbol\\<versión>, fuera de los datos del usuario", () => {
+	it("en Windows, %LOCALAPPDATA%\\Aude\\kbol\\<versión>, fuera de los datos del usuario", () => {
 		if (process.platform !== "win32") return;
 		const dir = kbol.carpetaBase({ env: { LOCALAPPDATA: "C:\\Users\\Lucía\\AppData\\Local" }, home: "C:\\Users\\Lucía" });
-		assert.equal(dir, path.join("C:\\Users\\Lucía\\AppData\\Local", "HarnessAcademico", "kbol"));
+		assert.equal(dir, path.join("C:\\Users\\Lucía\\AppData\\Local", "Aude", "kbol"));
 		assert.equal(kbol.carpetaDe(dir), path.join(dir, kbol.KBOL.version));
 		assert.equal(kbol.archivoEstado(dir), path.join(dir, "estado.json"));
+	});
+	it("si solo hay una copia lista bajo el nombre anterior se sigue usando esa; con una nueva lista, manda la nueva", () => {
+		if (process.platform !== "win32") return;
+		const datos = path.join(raiz, "local");
+		const resolver = () => kbol.carpetaBase({ env: { LOCALAPPDATA: datos }, home: raiz });
+		const listo = (nombre: string) => {
+			const dir = kbol.carpetaDe(path.join(datos, nombre, "kbol"));
+			mkdirSync(dir, { recursive: true });
+			writeFileSync(path.join(dir, kbol.MARCA), "");
+		};
+		assert.equal(resolver(), path.join(datos, "Aude", "kbol"), "sin nada, la nueva");
+		listo("HarnessAcademico");
+		assert.equal(resolver(), path.join(datos, "HarnessAcademico", "kbol"), "solo la antigua, lista");
+		listo("Aude");
+		assert.equal(resolver(), path.join(datos, "Aude", "kbol"), "con la nueva lista, la nueva");
 	});
 	it("la versión y la URL fijadas son las de la etiqueta v0.13.0", () => {
 		assert.equal(kbol.KBOL.version, "0.13.0");

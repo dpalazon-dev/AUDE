@@ -49,9 +49,9 @@ npx electron-builder --win --x64 --publish never    # Windows
 npx electron-builder --linux --x64 --publish never # Linux
 ```
 
-## CI and release modes (HarnessAcademico)
+## CI and release modes (Aude)
 
-HarnessAcademico releases only the unsigned Windows x64 NSIS installer. Installed apps update from the repo's published GitHub Releases (`publish` in `electron-builder.yml` bakes `app-update.yml` into the package and writes `latest.yml` and the installer's `.blockmap` to `dist`). The macOS and Linux notes above come from LearnHarness and are untested in this fork.
+Aude releases only the unsigned Windows x64 NSIS installer. Installed apps update from the repo's published GitHub Releases (`publish` in `electron-builder.yml` bakes `app-update.yml` into the package and writes `latest.yml` and the installer's `.blockmap` to `dist`). The macOS and Linux notes above come from LearnHarness and are untested in this fork.
 
 [CI](../.github/workflows/ci.yml) runs typecheck/tests/lint on Ubuntu, plus standalone/native checks on macOS, Windows, and Linux.
 
@@ -62,7 +62,7 @@ HarnessAcademico releases only the unsigned Windows x64 NSIS installer. Installe
 
 ### Draft verification
 
-The last step of the packaging job is read-only. It fails unless the release is still a draft, holds exactly `HarnessAcademico-<version>-x64-setup.exe`, its `.blockmap`, its `.sha256` and `latest.yml` (which must name that installer and version), and the checksum matches the downloaded installer. Only the upload and this step receive the token. The tests in [`tests/release-workflow.test.ts`](../tests/release-workflow.test.ts) fail if the workflow loses any gate, the checksum upload or this verification.
+The last step of the packaging job is read-only. It fails unless the release is still a draft, holds exactly `Aude-<version>-x64-setup.exe`, its `.blockmap`, its `.sha256` and `latest.yml` (which must name that installer and version), and the checksum matches the downloaded installer. Only the upload and this step receive the token. The tests in [`tests/release-workflow.test.ts`](../tests/release-workflow.test.ts) fail if the workflow loses any gate, the checksum upload or this verification.
 
 ## Release runbook
 
@@ -79,7 +79,7 @@ Installed apps check on start and every 6 hours, download the new installer in t
 Every release uses the same shape, in English, so readers can compare versions:
 
 ```markdown
-**Released:** YYYY-MM-DD · **Tag:** [`vX.Y.Z`](https://github.com/dpalazon-dev/harness-academico/releases/tag/vX.Y.Z) · **Compare:** [`vA.B.C...vX.Y.Z`](https://github.com/dpalazon-dev/harness-academico/compare/vA.B.C...vX.Y.Z) · **Changelog:** [X.Y.Z](https://github.com/dpalazon-dev/harness-academico/blob/vX.Y.Z/CHANGELOG.md)
+**Released:** YYYY-MM-DD · **Tag:** [`vX.Y.Z`](https://github.com/dpalazon-dev/AUDE/releases/tag/vX.Y.Z) · **Compare:** [`vA.B.C...vX.Y.Z`](https://github.com/dpalazon-dev/AUDE/compare/vA.B.C...vX.Y.Z) · **Changelog:** [X.Y.Z](https://github.com/dpalazon-dev/AUDE/blob/vX.Y.Z/CHANGELOG.md)
 
 One or two sentences on what this release is about.
 
@@ -89,7 +89,7 @@ One or two sentences on what this release is about.
 
 ## Install
 
-Download `HarnessAcademico-X.Y.Z-x64-setup.exe`. It is unsigned: SmartScreen warns, choose *More info → Run anyway*. Install over the previous version; your data stays where it is.
+Download `Aude-X.Y.Z-x64-setup.exe`. It is unsigned: SmartScreen warns, choose *More info → Run anyway*. Install over the previous version; your data stays where it is. If the previous version was installed under the old name (HarnessAcademico), the installer upgrades it in place, and on first launch the app moves its settings folder to the new name; the study data folders you chose are not moved.
 
 SHA-256: `<from the .sha256 asset>`
 ```

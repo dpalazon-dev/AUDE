@@ -49,7 +49,11 @@ async function fixture() {
 		appends: [] as string[],
 		requests: [] as Request[],
 		claimed: undefined as ((text: string) => void) | undefined,
+		/** The voice model, which is downloaded on request, and how many times the app offered to prepare it. */
+		model: "listo" as "listo" | "falta",
+		offers: 0,
 	};
+	dom.window.addEventListener("lh:oferta-dictado", () => { state.offers++; });
 	Worklet.all = [];
 	const previous = new Map<string, PropertyDescriptor | undefined>();
 	for (const [key, value] of Object.entries({
@@ -62,6 +66,7 @@ async function fixture() {
 		AudioContext: AudioGraph, AudioWorkletNode: Worklet,
 		IS_REACT_ACT_ENVIRONMENT: true,
 		fetch: (url: string, init?: RequestInit) => {
+			if (url === "/api/stt/model") return Promise.resolve(Response.json({ estado: state.model, fase: null, descargado: 0, total: 1, porcentaje: null, mensaje: null }));
 			assert.equal(url, "/api/stt/transcribe");
 			assert.equal(init?.method, "POST");
 			const response = deferred<Response>();
@@ -122,11 +127,37 @@ test("stop sends the whole recording once and appends the engine's text", async 
 	assert.equal(f.state.active, false);
 });
 
+test("without the voice model nothing is captured: the app offers to prepare it", async () => {
+	const f = await fixture(); await f.mount();
+	f.state.model = "falta";
+	await act(async () => { f.dictation.toggle(); });
+	assert.equal(f.state.captures, 0, "the microphone is never opened");
+	assert.equal(f.dictation.phase, "idle");
+	assert.equal(f.dictation.error, "Falta preparar el dictado.");
+	assert.equal(f.state.offers, 1);
+	// Once the model is there, the very next click records.
+	f.state.model = "listo";
+	await act(async () => { f.dictation.toggle(); });
+	assert.equal(f.dictation.error, null);
+	assert.equal(f.dictation.phase, "recording");
+	assert.equal(f.state.offers, 1);
+});
+
+test("a model that disappears after the check is offered again from the server's 503", async () => {
+	const f = await fixture(); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	await act(async () => { Worklet.all[0]!.frame(); f.dictation.stop(); });
+	await f.reply("Falta preparar el dictado.", 503);
+	assert.equal(f.dictation.error, "Falta preparar el dictado.");
+	assert.equal(f.state.offers, 1);
+	assert.deepEqual(f.state.appends, []);
+});
+
 test("a missing engine shows the server's explanation and appends nothing", async () => {
 	const f = await fixture(); await f.mount();
 	await act(async () => { f.dictation.toggle(); });
 	await act(async () => { Worklet.all[0]!.frame(); f.dictation.stop(); });
-	await f.reply("El dictado local no está instalado: faltan el motor o el modelo de voz", 503);
+	await f.reply("El motor de dictado no está instalado", 503);
 	assert.equal(f.dictation.phase, "idle");
 	assert.match(f.dictation.error!, /no está instalado/);
 	assert.deepEqual(f.state.appends, []);
