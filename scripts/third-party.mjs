@@ -2,7 +2,7 @@
 // .next/third-party (que electron-builder copia a resources/licenses/third-party):
 //
 //   THIRD-PARTY-NOTICES.md     avisos, obligaciones especiales y textos de licencia
-//   sbom-npm.cdx.json          `npm sbom` de producción (superconjunto de lo distribuido)
+//   sbom-npm.cdx.json          `npm sbom` filtrado a producción (superconjunto de lo distribuido)
 //   sbom-kbol.cdx.json         componentes Python de KBOL que la app instala en tiempo de ejecución
 //   sbom-kbol-di.cdx.json      ídem para tools/di
 //   sbom-components.cdx.json   lo que no es npm ni PyPI: Electron, uv, MinGit, motor de dictado, modelo
@@ -200,11 +200,10 @@ const httpsUrl = (url) => {
 	return clean.replace(/^git:\/\//, "https://").replace(/^ssh:\/\/git@/, "https://");
 };
 
-/** El SBOM npm de producción más, por paquete, dónde está en node_modules y su licencia. */
-function npmInventory() {
-	const bom = JSON.parse(npm("sbom", "--sbom-format", "cyclonedx", "--omit", "dev"));
+/** Rutas de node_modules que lista `npm ls --all --parseable` (con `--omit=dev` si se pide), por nombre@versión. */
+function npmDirs(omitDev) {
 	const dirs = new Map();
-	for (const line of npm("ls", "--omit=dev", "--all", "--parseable").split(/\r?\n/).filter(Boolean)) {
+	for (const line of npm("ls", ...(omitDev ? ["--omit=dev"] : []), "--all", "--parseable").split(/\r?\n/).filter(Boolean)) {
 		if (line === root) continue;
 		try {
 			const manifest = JSON.parse(readFileSync(join(line, "package.json"), "utf8"));
@@ -212,20 +211,64 @@ function npmInventory() {
 			if (!dirs.has(key)) dirs.set(key, line);
 		} catch { /* ruta que npm lista pero no está instalada (opcional de otra plataforma) */ }
 	}
+	return dirs;
+}
+
+/** El inventario npm: el SBOM de producción más, por paquete, dónde está en node_modules y su licencia.
+ *
+ *  `npm sbom --omit dev` NO sirve tal cual: omite paquetes de producción (en este árbol, ms, debug,
+ *  yargs-parser, agent-base…: unos 70 que el servidor lleva) aunque `npm ls --omit=dev` los resuelve. Se
+ *  toma por tanto el SBOM completo de npm y se filtra a los paquetes que `npm ls --omit=dev --all` instala.
+ *
+ *  Además, si el servidor standalone ya está compilado, se añade todo paquete que lleve y no sea de
+ *  producción: el trazado de Next arrastra algunos de desarrollo (cadena de electron-builder). Si se
+ *  distribuyen, necesitan su aviso aunque no deberían estar. */
+function npmInventory() {
+	const full = JSON.parse(npm("sbom", "--sbom-format", "cyclonedx"));
+	const prod = npmDirs(true);
+	const everything = npmDirs(false);
+	const standalone = join(root, ".next", "standalone");
+	const swept = new Set();
+	if (existsSync(join(standalone, "server.js"))) {
+		for (const pkg of installedPackages(standalone).packages) {
+			const key = keyOf(pkg);
+			if (prod.has(key)) continue;
+			if (!everything.has(key)) throw new Error(`El servidor lleva ${key}, que no está instalado en node_modules`);
+			prod.set(key, everything.get(key));
+			swept.add(key);
+		}
+	}
+	const dirs = prod;
+	const nameOf = (component) => (component.group ? `${component.group}/${component.name}` : component.name);
+	const bomKeys = new Set(full.components.map((c) => `${nameOf(c)}@${c.version}`));
+	const absent = [...dirs.keys()].filter((key) => !bomKeys.has(key));
+	if (absent.length > 0) throw new Error(`Paquetes que npm sbom no lista: ${absent.join(", ")}`);
+	const components = full.components.filter((c) => dirs.has(`${nameOf(c)}@${c.version}`)).map((c) => {
+		if (!swept.has(`${nameOf(c)}@${c.version}`)) return c;
+		return { ...c, properties: [...(c.properties ?? []), { name: "harnessacademico:note", value: "development dependency carried into the server payload by Next's file tracing" }] };
+	});
+	const refs = new Set(components.map((c) => c["bom-ref"]));
 	const rootPackage = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 	// El nombre del componente raíz sale del directorio de trabajo: lo fijamos al del paquete.
-	bom.metadata.component.name = rootPackage.name;
-	bom.metadata.component["bom-ref"] = `${rootPackage.name}@${rootPackage.version}`;
-	const packages = bom.components.map((component) => {
-		const name = component.group ? `${component.group}/${component.name}` : component.name;
-		const key = `${name}@${component.version}`;
-		const dir = dirs.get(key) ?? null;
-		const manifest = dir ? JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) : {};
+	const rootRef = `${rootPackage.name}@${rootPackage.version}`;
+	const renamed = (ref) => (ref === full.metadata.component["bom-ref"] ? rootRef : ref);
+	const bom = {
+		...full,
+		metadata: { ...full.metadata, component: { ...full.metadata.component, name: rootPackage.name, "bom-ref": rootRef } },
+		components,
+		dependencies: (full.dependencies ?? [])
+			.map((d) => ({ ...d, ref: renamed(d.ref), dependsOn: (d.dependsOn ?? []).filter((r) => refs.has(r)) }))
+			.filter((d) => d.ref === rootRef || refs.has(d.ref)),
+	};
+	const packages = components.map((component) => {
+		const name = nameOf(component);
+		const dir = dirs.get(`${name}@${component.version}`);
+		const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
 		const repository = httpsUrl(component.externalReferences?.find((r) => r.type === "vcs")?.url ?? (typeof manifest.repository === "string" ? manifest.repository : manifest.repository?.url));
 		const tarball = component.externalReferences?.find((r) => r.type === "distribution")?.url ?? null;
 		return { name, version: component.version, dir, license: licenseOfComponent(component) ?? (typeof manifest.license === "string" ? manifest.license : null), repository, tarball };
 	});
-	return { bom, packages: packages.sort((a, b) => keyOf(a).localeCompare(keyOf(b))) };
+	return { bom, packages: packages.sort((x, y) => keyOf(x).localeCompare(keyOf(y))) };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -481,7 +524,8 @@ does not host it. Attribution and notice of the modification: \`resources/licens
 	const npmSection = packages.map((pkg, index) => {
 		const refs = textIds[index].map(({ file, id }) => `[${id}](#${id}) (${file})`).join(", ");
 		const license = pkg.exception ? `${pkg.license} (exception, verified: ${pkg.exception.verified.source})` : pkg.license;
-		return `### ${keyOf(pkg)}\nLicence: ${license}${pkg.repository ? ` · Repository: ${pkg.repository}` : ""}\nTexts: ${refs}\n`;
+		const texts = refs || `none shipped: ${pkg.exception?.noText ?? "no licence text"}`;
+		return `### ${keyOf(pkg)}\nLicence: ${license}${pkg.repository ? ` · Repository: ${pkg.repository}` : ""}\nTexts: ${texts}\n`;
 	}).join("\n");
 
 	const texts = unique.map((t) => `${anchor(t.id)}\n### ${t.id}\nUsed by: ${t.usedBy.join(", ")}\n\n\`\`\`text\n${t.text}\n\`\`\`\n`).join("\n");
@@ -493,11 +537,13 @@ at \`resources/licenses/third-party\` next to the SBOMs it summarises.
 
 ## What this covers and what it does not
 
-- **Covers:** every npm package in the production dependency set of the application (\`npm sbom --omit dev\`). That
+- **Covers:** every npm package in the production dependency set of the application (\`npm sbom\`, filtered to what \`npm ls --omit=dev\` installs). That
   set is a superset of what is distributed: the standalone server, the third-party code bundled into the client chunks
   of \`.next/static\` and the dependency tree of \`app.asar\` (electron-updater and jose). The installer build checks that
   every package actually present in the server payload and in \`app.asar\` has an entry here
-  (\`scripts/verify-third-party.mjs\`).
+  (\`scripts/verify-third-party.mjs\`). It also lists the few development packages that Next's file tracing carried
+  into the server payload (marked in \`sbom-npm.cdx.json\`), because what is distributed needs its notice whether or
+  not it should be there.
 - **Covers separately:** components that are not npm packages (section "Components that are not npm packages"), and the
   Python components that the application installs at run time (KBOL), which are not distributed in the installer.
 - **Does not cover:** the licences of what the application downloads on request or the user adds; the notices of the
