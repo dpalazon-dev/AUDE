@@ -32,11 +32,12 @@ async function prepararPrimerUso({ archivo, documentos, dialog }) {
 		const { response } = await dialog.showMessageBox({
 			type: "info",
 			title: "Aude: primer uso",
-			message: "¿Dónde guardo tus datos de estudio?",
-			detail: `Se crearán tres carpetas en:\n${base}\n\n• datos: conversaciones, unidades y ajustes\n• conocimiento: tu base de conocimiento\n• almacen: los PDF que incorpores\n\n` +
-				"La primera vez, la app descarga de GitHub, en segundo plano, KBOL (unos 15 MB), el formato de tu base de conocimiento. No envía datos tuyos.\n\n" +
-				`Podrás cambiar cada carpeta después en:\n${archivo}`,
-			buttons: ["Usar esta carpeta", "Elegir otra carpeta…", "Salir"],
+			message: "Elige dónde guardar tu estudio",
+			detail: `Aude guardará todo lo tuyo en esta carpeta de tu equipo:\n${base}\n\n` +
+				"Dentro crea tres carpetas: datos (planes, cuadernos y conversaciones), conocimiento (lo que confirmas como sabido) y almacen (los PDF que añades).\n\n" +
+				"Al empezar, Aude descarga en segundo plano el motor de tu base de conocimiento (KBOL, unos 15 MB). La descarga no envía nada tuyo.\n\n" +
+				`Si más adelante quieres moverla, la ruta se guarda en:\n${archivo}`,
+			buttons: ["Usar esta carpeta", "Elegir otra…", "Salir"],
 			defaultId: 0, cancelId: 2, noLink: true,
 		});
 		if (response === 2) return { ok: false };

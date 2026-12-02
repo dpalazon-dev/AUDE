@@ -50,7 +50,7 @@ describe("preparar el primer uso", () => {
 		for (const n of ["datos", "conocimiento", "almacen"]) assert.ok(existsSync(path.join(base, n)));
 		assert.deepEqual(JSON.parse(readFileSync(archivo, "utf8")), { datos: path.join(base, "datos"), conocimiento: path.join(base, "conocimiento"), almacen: path.join(base, "almacen") });
 		assert.doesNotMatch(d.mensajes[0]!, /No encuentro uv/);
-		assert.match(d.mensajes[0]!, /descarga de GitHub.*KBOL/);
+		assert.match(d.mensajes[0]!, /descarga.*KBOL/);
 	});
 	it("«Elegir otra carpeta» vuelve a confirmar con la nueva", async () => {
 		const documentos = mkdtempSync(path.join(raiz, "docs-"));

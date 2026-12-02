@@ -17,7 +17,7 @@ Get-FileHash .\Aude-*-x64-setup.exe -Algorithm SHA256
 On the first launch the app asks where to keep your data. The default is `Documents\Aude`.
 
 - **Usar esta carpeta** creates `datos`, `conocimiento` and `almacen` inside it and writes the paths to `%APPDATA%\Aude\rutas.json`.
-- **Elegir otra carpeta…** lets you pick another base folder first.
+- **Elegir otra…** lets you pick another base folder first.
 - **Salir** closes the app and creates nothing.
 
 | Folder | Contents |
