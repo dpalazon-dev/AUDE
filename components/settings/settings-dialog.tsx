@@ -47,7 +47,7 @@ import {
 import { useAppearance } from "./appearance.tsx";
 import { SettingsRow, SettingsSection } from "./controls.tsx";
 import { Button } from "@/components/ui/button";
-import { pedirRepetirTutorial } from "@/components/tutorial/eventos";
+import { pedirRecorrerApp, pedirRepetirTutorial } from "@/components/tutorial/eventos";
 import { UpdateSettings } from "./update-settings.tsx";
 import { LecturaPdfFila } from "@/components/estudio/lectura-pdf";
 import { AgentSection } from "./agent-section.tsx";
@@ -442,6 +442,14 @@ export function SettingsDialogBody({
 											onClick={() => { onClose(); pedirRepetirTutorial(); }}
 										>
 											Repetir el tutorial
+										</Button>
+									</SettingsRow>
+									<SettingsRow label="Recorrido por la app" hint="Un paseo por cada sección, solo para ver qué hay en ella y para qué sirve." testid="row-recorrido">
+										<Button
+											type="button" size="xs" variant="outline" className="cursor-pointer" data-testid="recorrer-app"
+											onClick={() => { onClose(); pedirRecorrerApp(); }}
+										>
+											Recorrer la app
 										</Button>
 									</SettingsRow>
 								</SettingsSection>
