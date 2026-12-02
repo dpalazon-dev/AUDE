@@ -1,71 +1,150 @@
-# HarnessAcademico
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/aude-intro-oscuro.svg">
+    <img alt="Aude" src="docs/assets/aude-intro-claro.svg" width="420">
+  </picture>
+</p>
 
-**A desktop study app where the AI tutor critiques what you produce instead of producing it for you.**
+<p align="center">
+  A desktop study app where the AI tutor critiques what you produce instead of producing it for you.
+</p>
 
-[Español](README.es.md) · [Download](https://github.com/dpalazon-dev/harness-academico/releases/latest) · [First steps](docs/first-steps.md) · [First run](docs/first-run.md) · [Contributing](CONTRIBUTING.md) · [Discussions](https://github.com/dpalazon-dev/harness-academico/discussions)
+<p align="center">
+  <a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/github/license/dpalazon-dev/AUDE"></a>
+  <img alt="Platform: Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-blue">
+  <a href="https://github.com/dpalazon-dev/AUDE/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/dpalazon-dev/AUDE/actions/workflows/ci.yml/badge.svg"></a>
+</p>
 
-![A notebook in HarnessAcademico: you select your own sentence, the tutor answers in the margin with a question, and its retrieval question enters the page only when you accept it](docs/assets/primeros-pasos/4-cuaderno.gif)
+<p align="center">
+  <a href="https://github.com/dpalazon-dev/AUDE/releases">Download</a> |
+  <a href="docs/first-steps.md">First steps</a> |
+  <a href="docs/README.md">Documentation</a> |
+  <a href="CONTRIBUTING.md">Contributing</a> |
+  <a href="README.es.md">Español</a>
+</p>
 
-New here? [First steps](docs/first-steps.md) walks through the first use in five animated steps, from the installer to your first practice attempt ([full video](docs/assets/primeros-pasos/primeros-pasos.mp4), 86 s).
+## Why Aude
 
-HarnessAcademico organises study around what you want to be able to *do*. Each subject becomes a plan of units; each unit names a capability and the observable criterion that shows you have it. You write first (what you already know, your notes from a source, your reconstruction without looking) and the tutor contrasts, questions and points out gaps. Practice attempts and spaced reviews come from that evidence, not from flashcards you did not write.
+The name comes from the Latin *sapere aude*: dare to know, dare to think for yourself. Aude is built on that idea. You write, recall, explain and decide. The tutor asks, contrasts and points out gaps, from the margin. It does not write your notes for you, and nothing it proposes enters them until you accept it.
 
-It is a modified version of [LearnHarness](https://github.com/amosblomqvist/learnharness) 0.6.0 by Amos Blomqvist, under the same AGPL-3.0-only licence. The interface is in **Spanish**. Credits and licences are in [NOTICE.md](NOTICE.md).
+Study is organised around what you want to be able to *do*. Each subject becomes a plan of units, and each unit names a capability and the observable criterion that shows you have it. Practice attempts and spaced reviews come from your own evidence, not from flashcards you did not write.
 
-## What it does
+![A notebook in Aude: you select your own sentence, the tutor answers in the margin with a question, and its retrieval question enters the page only when you accept it](docs/assets/primeros-pasos/4-cuaderno.gif)
 
-- **Guided tutorial and app tour.** On first launch, a tutorial highlights the real interface and moves on only when you actually do each thing: connect a model, optionally prepare PDF reading and voice dictation, create a space and a plan, ask the tutor in a notebook and practise. Afterwards, a tour (*Conoce la app*, "Get to know the app") visits each section of the sidebar and explains it in a few sentences. Both can be repeated or skipped; see [First steps](docs/first-steps.md).
+## Features
+
+**Study method**
+
 - **Spaces, plans and units.** One space per subject, with its plan, units, documents, notebooks and conversations. The tutor can propose plan changes or new units; nothing changes until you confirm.
 - **A learning cycle, not a pipeline.** Initial dump before reading, capture from sources, reconstruction without the source, contrast and repair, then use and spaced retrieval. The app suggests the next step with a one-line reason and never blocks the others.
-- **Practice that counts as evidence.** An attempt is declared confidence, an answer written without the source, a contrast and a self-assessment. The answer is frozen before you see the reference. Review intervals follow from those attempts.
+- **Practice that counts as evidence.** An attempt is a declared confidence, an answer written without the source, a contrast and a self-assessment. The answer is frozen before you see the reference. Review intervals follow from those attempts.
+
+**Working material**
+
+- **Notebooks.** You write in your own words. The tutor annotates in the margin, can draw a Mermaid diagram when you ask, and offers retrieval questions or facts that only enter your notebook when you accept them. A proactive mode decides whether it comments on its own.
 - **Library.** Attach PDFs and read them page by page, with notes that keep their locator.
-- **Notebooks.** Write in your own words; the tutor annotates in the margin, can draw a Mermaid diagram when you ask, and offers retrieval questions or facts that only enter your notebook when you accept them. A proactive mode decides whether it comments on its own. Comments can be read aloud with local Windows voices only, and you can dictate by voice: dictation runs on your machine with a local speech model, so no audio leaves it. The model (about 670 MB) is not in the installer: the app downloads it once, only when you ask.
-- **Knowledge base.** Confirmed facts, each with its citation, are stored as plain files in a git repository in KBOL format. Optional: everything else works without it. The installer brings `uv` and a portable git; the app downloads the public [KBOL](https://github.com/dpalazon-dev/KBOL) (about 15 MB) by itself in the background, and the PDF reader (Docling, about 1.3 GB) only on demand, when you press a button. It sends no data about you. See [First run](docs/first-run.md).
-- **Your models, your data.** Bring an API key, a supported subscription sign-in, the Claude Code CLI or an OpenAI-compatible endpoint (including a local server). The app is an agent: a subscription spends your plan's agent usage (Codex for ChatGPT, Claude Code for Claude), not the chat product's. Your data lives in folders you choose, as plain JSON and Markdown.
+- **Knowledge base (optional).** Confirmed facts, each with its citation, are stored as plain files in a git repository in KBOL format. Everything else works without it.
+- **Voice.** Dictation runs on your machine with a local speech model, so no audio leaves it. Comments can be read aloud with local Windows voices only.
 
-## Install (Windows x64)
+**Your models, your data**
 
-1. Download `HarnessAcademico-<version>-x64-setup.exe` from [Releases](https://github.com/dpalazon-dev/harness-academico/releases/latest) and run it. The installer is **unsigned**, so Windows SmartScreen will warn about an unknown publisher: choose *More info → Run anyway*.
-2. On first launch the app asks where to keep your data (default `Documents\HarnessAcademico`) and creates three folders there. Choosing *Salir* (Quit) creates nothing.
-3. Configure a model in *Ajustes* (Settings) and create your first space. The guided tutorial walks you through it.
+- Bring an API key, a supported subscription sign-in, the Claude Code CLI or an OpenAI-compatible endpoint, including a local server. See [custom and local models](docs/custom-providers.md).
+- The app is an agent: a subscription spends your plan's agent usage (Codex for ChatGPT, Claude Code for Claude), not the chat product's.
+- Your data lives in folders you choose, as plain JSON and Markdown.
 
-The first launch after installing can take 30 seconds or more while Windows Defender scans the new files; a *Preparando HarnessAcademico…* ("Preparing HarnessAcademico…") window shows meanwhile. Later launches take about 3 seconds.
+**Getting started**
 
-Details, optional settings and how to remove the app: [docs/first-run.md](docs/first-run.md).
+- A guided tutorial highlights the real interface and moves on only when you do each thing. Afterwards, a tour (*Conoce la app*, "Get to know the app") explains each section of the sidebar. Both can be repeated or skipped.
+
+The interface is in Spanish.
+
+## Install
+
+Aude ships as a Windows x64 installer.
+
+1. Download the `-x64-setup.exe` installer from [Releases](https://github.com/dpalazon-dev/AUDE/releases) and run it. The installer is **unsigned**, so Windows SmartScreen will warn about an unknown publisher: choose *More info*, then *Run anyway*.
+2. On first launch the app asks where to keep your data (by default, a folder in Documents) and creates three folders there. Choosing *Salir* (Quit) creates nothing.
+3. Configure a model in *Ajustes* (Settings) and create your first space.
+
+The first launch after installing can take 30 seconds or more while Windows Defender scans the new files. A preparation window shows meanwhile. Later launches take about 3 seconds.
+
+The installer brings `uv` and a portable git. The app downloads the public [KBOL](https://github.com/dpalazon-dev/KBOL) (about 15 MB) in the background, the PDF reader (Docling, about 1.3 GB) only when you press a button, and the dictation model (about 670 MB) only when you ask. It sends no data about you.
+
+Details, optional settings and how to remove the app: [First run](docs/first-run.md).
 
 macOS and Linux targets are inherited from LearnHarness but have not been built or tested in this fork. Running from source may work there; reports are welcome.
 
-## Privacy
+### First steps
+
+[First steps](docs/first-steps.md) walks through the first use in five animated steps, from the installer to your first practice attempt ([full video](docs/assets/primeros-pasos/primeros-pasos.mp4), 86 s). Day-to-day usage is in [Getting started](docs/getting-started.md). Shortcuts and appearance are in [Keyboard shortcuts](docs/keyboard.md) and [Themes](docs/themes.md).
+
+## Build from source
+
+You need Node 26, npm and Git. In PowerShell:
+
+```powershell
+git clone https://github.com/dpalazon-dev/AUDE.git
+cd aude
+npm ci
+
+npm run dev                                               # terminal 1: dev server on http://localhost:3000
+$env:LH_DEV_URL="http://localhost:3000"; npx electron .   # terminal 2: desktop window
+```
+
+Checks:
+
+```powershell
+npm run typecheck   # tsc --noEmit
+npm run lint        # ESLint, including import restrictions
+npm test            # test suite, see the note below
+npm run build       # Next.js production build
+```
+
+Run the tests with `npm test`, not by calling `tsx` directly. The script `scripts/run-tests.mjs` caps memory and concurrency and preloads a guard that stops a failing assertion between DOM nodes from freezing the machine.
+
+To build the Windows installer, run `npm run desktop:dist:win`. It writes to `dist/` and needs a clean git tree. See [Desktop builds and releases](docs/desktop-release.md).
+
+Without `LH_DATA_DIR`, development data goes to `data/` in the checkout. More in [Development](docs/development.md).
+
+## Architecture in brief
+
+Aude is a Next.js application inside an Electron desktop shell. The server owns the agent runs and writes everything to the filesystem; the browser layer projects those records into notebooks, practice and the knowledge graph.
+
+```mermaid
+flowchart LR
+    UI["Interface (app, components)"] --> SERVER["Server (src/server)"]
+    SERVER --> AGENT["Agent and tools (src/agent)"]
+    AGENT --> MODEL["Your model provider"]
+    SERVER --> STORE["Filesystem store (src/store)"]
+    STORE --> DATA[("Your data folders")]
+    SHELL["Electron shell (electron/)"] --> UI
+```
+
+Most of the study features live in [src/estudio](src/estudio). Read [Architecture](docs/architecture.md) for runtime flows, storage and integration boundaries, and [The theory of learning and teaching](docs/teaching-methodology.md) for the method behind it. Domain vocabulary (in Spanish) is in [GLOSSARY.md](GLOSSARY.md). Differences from LearnHarness are listed in [docs/sistema-comun/divergencias.md](docs/sistema-comun/divergencias.md).
+
+## Privacy and data
 
 - Your study data stays in the folders you chose. The app does not copy or sync them.
 - Model requests send the context the task needs to the provider you configured. Local storage does not mean offline processing.
-- API keys and sign-in tokens are stored in `%APPDATA%\HarnessAcademico`, outside your data folders.
-- There is no telemetry. The only thing the app does on its own is check the public GitHub Releases page for a newer version (every 6 hours; it can be turned off in Settings) and download it; the new version installs when you close the app. Details in [First run](docs/first-run.md).
+- API keys and sign-in tokens are stored in the app's folder under `%APPDATA%`, outside your data folders.
+- There is no telemetry. The only thing the app does on its own is check the public GitHub Releases page for a newer version (every 6 hours; it can be turned off in Settings) and download it. The new version installs when you close the app.
 
-## Run from source
+## Contributing
 
-Requires Node 26, npm and Git. In PowerShell:
+Bug reports, focused fixes, documentation, translations and testing are welcome, in English or Spanish. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Discuss changes to the study method, the tutor's behaviour or the data format before implementing them.
 
-```powershell
-npm ci
-npm run dev                                          # terminal 1: dev server on http://localhost:3000
-$env:LH_DEV_URL="http://localhost:3000"; npx electron .   # terminal 2: desktop window
-npm test
-npm run desktop:dist:win                             # Windows installer in dist/ (needs a clean git tree)
-```
+- Bugs and agreed work: [Issues](https://github.com/dpalazon-dev/AUDE/issues), with templates for bug reports and feature requests.
+- Questions and ideas: [Discussions](https://github.com/dpalazon-dev/AUDE/discussions).
+- Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-Without `LH_DATA_DIR`, development data goes to `data/` in the checkout.
+### Security
 
-See [development](docs/development.md) and [architecture](docs/architecture.md). Most of the study features live in [src/estudio](src/estudio). Domain vocabulary (in Spanish) is in [GLOSSARY.md](GLOSSARY.md); differences from LearnHarness are listed in [docs/sistema-comun/divergencias.md](docs/sistema-comun/divergencias.md).
+Report security problems privately, as described in [SECURITY.md](SECURITY.md). Do not open a public issue for them.
 
-## Support
+## License and acknowledgements
 
-- Bugs: [Issues](https://github.com/dpalazon-dev/harness-academico/issues).
-- Questions and ideas: [Discussions](https://github.com/dpalazon-dev/harness-academico/discussions).
-- Security problems: report privately as described in [SECURITY.md](SECURITY.md).
+Aude is licensed under the [AGPL-3.0-only](LICENSE). It is a modified version of [LearnHarness](https://github.com/amosblomqvist/learnharness) 0.6.0 by Amos Blomqvist, under the same licence. The modified work notice and all third-party credits are in [NOTICE.md](NOTICE.md).
 
-Issues and discussions are welcome in English or Spanish.
+Ideas and code from other projects are credited there: [StudyHarness](https://github.com/Ihjas-tk/study-harness) (MIT), [DeepTutor](https://github.com/HKUDS/DeepTutor) (Apache-2.0), [riddled.ai](https://riddled.ai) and [Pi](https://github.com/earendil-works/pi) (MIT). The installer bundles [uv](https://github.com/astral-sh/uv), MinGit and a local dictation engine ([whisper.cpp](https://github.com/ggml-org/whisper.cpp)), each under its own licence.
 
-## Licence
-
-[AGPL-3.0-only](LICENSE). Modified work notice and third-party credits: [NOTICE.md](NOTICE.md).
+Fonts: Inter and JetBrains Mono in the interface, and Libre Baskerville in brand pieces, all under the SIL Open Font License.
