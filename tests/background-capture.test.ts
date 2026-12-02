@@ -8,6 +8,9 @@ import { after, test, type TestContext } from "node:test";
 import { Type } from "typebox";
 import type { PiEngine } from "../src/agent/models.ts";
 import type { AssistantMessage, Model } from "@earendil-works/pi-ai";
+import { setFileAccessPolicy } from "../src/agent/tools/file-access.ts";
+// Estos tests ejercitan las herramientas sobre rutas sinteticas: abren la politica de forma explicita (por defecto se deniega).
+setFileAccessPolicy(() => ({ restricted: false, folders: [] }));
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-background-capture-"));
 const originalEnv = process.env;

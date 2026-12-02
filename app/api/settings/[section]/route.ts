@@ -40,6 +40,7 @@ import {
 	effectiveSettings,
 	estudio,
 	fileAccessConfigurationError,
+	fileAccessUnrestricted,
 	promptOverrides,
 	readSettingsRecord,
 	refreshWorkerRequestAdmission,
@@ -160,5 +161,5 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 		catch (error) { console.error("[settings] Estudio no pudo reevaluar las recomendaciones del tutor:", error); }
 	}
 	const fileAccessError = fileAccessConfigurationError();
-	return Response.json({ settings: stored, ...(fileAccessError ? { fileAccessError } : {}) });
+	return Response.json({ settings: stored, ...(fileAccessError ? { fileAccessError } : {}), ...(fileAccessUnrestricted() ? { fileAccessUnrestricted: true } : {}) });
 }

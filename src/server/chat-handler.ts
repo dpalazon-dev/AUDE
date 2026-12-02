@@ -28,8 +28,8 @@ import {
 	unregisterLiveAgent,
 } from "./jobs.ts";
 import { runPiTurn } from "./pi/ui-stream.ts";
-import { setFileAccessPolicy } from "../agent/tools/file-access.ts";
-import { fileAccessPolicy } from "./file-access.ts";
+import { setConversationGrants, setFileAccessPolicy } from "../agent/tools/file-access.ts";
+import { conversationFileGrants, fileAccessPolicy } from "./file-access.ts";
 import { collectToolCallIds } from "./pi/call-ids.ts";
 import { providerEventNote } from "../agent/provider-events.ts";
 import { effectiveSettings, stores } from "./stores.ts";
@@ -177,6 +177,9 @@ setJobRespawn((jobId) => void jobRunner.runJob(jobId));
 // built in this composition root, so the seam is installed here — the
 // tools read it fresh per call (allowed folders + the app's private paths).
 setFileAccessPolicy(fileAccessPolicy);
+// Y las concesiones de cada conversacion (lo que el alumno adjunto con un gesto nativo), que se suman a las carpetas
+// de Ajustes solo en las llamadas de ese chat (contexto fijado al construir cada registro).
+setConversationGrants(conversationFileGrants);
 
 /** The route-facing entry: parse {chatId, input} and run one turn. */
 export async function handleChatRequest(
