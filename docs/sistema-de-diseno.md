@@ -51,7 +51,7 @@ No se migra a otra librería de componentes. Lo que falte se añade a `component
 | Acción solo con icono | `Button size="icon-sm"` (o `icon-xs`) + `Hint` | Existen | El `Hint` lleva el nombre y el atajo. `aria-label` obligatorio |
 | Encender o apagar algo con efecto inmediato | `Switch` + texto visible | **A crear** (Radix Switch) | Sustituye a `Toggle` de `components/settings/controls.tsx` y a las píldoras con punto de Cuadernos (`modo-proactivo.tsx`, `escuchar-cuaderno.tsx`). La etiqueta va al lado, nunca solo en `title` |
 | Elegir una opción entre 2 y 4, visibles a la vez | `ToggleGroup type="single"` con forma segmentada | **A crear** (Radix ToggleGroup) | Rangos de la agenda, valoración del intento. Navegación con flechas de Radix |
-| Elegir una opción entre muchas | `Select` | **A crear** (Radix Select) | Sustituye a los 11 `<select>` nativos y a `ThinSelect`. Con buscador si pasan de ~12 opciones: `Command` dentro de `Popover` |
+| Elegir una opción entre muchas | `Select` | Existe (`components/ui/select.tsx`, Radix Select) | Sustituye a los 11 `<select>` nativos y a `ThinSelect`. Con buscador si pasan de ~12 opciones: `Command` dentro de `Popover` |
 | Elegir un color o una apariencia | `RadioGroup` con muestras | **A crear** (Radix RadioGroup) | Tintas, personajes. Cada muestra con nombre visible o `aria-label` |
 | Lista de acciones sobre un objeto | `DropdownMenu` | Existe | Menú «⋯», clic derecho de las filas |
 | Contenido o ajustes flotantes, con controles dentro | `Popover` | **A crear** (Radix Popover) | La barra del margen de Cuadernos, la futura entrada «Tutor: …». Escape cierra y el foco vuelve al disparador |

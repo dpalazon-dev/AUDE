@@ -170,39 +170,6 @@ export function Toggle({
 	);
 }
 
-/** A thin select — native element, options as given. */
-export function ThinSelect({
-	value,
-	onChange,
-	children,
-	ariaLabel,
-	testid,
-	disabled,
-}: {
-	value: string;
-	onChange: (next: string) => void;
-	children: React.ReactNode;
-	ariaLabel: string;
-	testid?: string;
-	disabled?: boolean;
-}) {
-	return (
-		<select
-			value={value}
-			aria-label={ariaLabel}
-			data-testid={testid}
-			disabled={disabled}
-			onChange={(e) => onChange(e.target.value)}
-			className={cn(
-				"h-7 rounded-sm border border-border bg-background px-1.5 font-ui text-xs text-foreground outline-none",
-				disabled && "cursor-not-allowed",
-			)}
-		>
-			{children}
-		</select>
-	);
-}
-
 /** Shared graph/settings range control; the label and value stay paired. */
 export function SettingsSlider({ label, min, max, step, value, display, onChange, disabled, showLabel = true }: {
 	label: string;

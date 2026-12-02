@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ChatGPTStatus } from "@/src/core";
 import { ConnectionDialog, ConnectionFooter, ConnectionRow } from "./connection-controls";
 import { Button } from "@/components/ui/button";
+import { SELECT_VACIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Toggle } from "./controls";
 import { useChatGPTBridge } from "./subscription-client";
 import type { CloseOutcome } from "@/components/interaction-layers";
@@ -279,10 +280,13 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 			</div> : <>
 				{dialog.kind === "connect" ? <>
 					{status.accounts.length > 0 && <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-						<select aria-label="Cuenta de ChatGPT guardada" value={registration} onChange={(event) => setRegistration(event.target.value)} disabled={busy || status.pending} className="min-w-0 rounded-sm border border-border bg-background px-2 py-1.5 text-foreground">
-							<option value="">Añadir otra cuenta o espacio de trabajo</option>
-							{status.accounts.map((a) => <option key={a.id} value={a.id}>{a.email || "Cuenta de ChatGPT"}</option>)}
-						</select>
+						<Select value={registration || SELECT_VACIO} onValueChange={(value) => setRegistration(value === SELECT_VACIO ? "" : value)} disabled={busy || status.pending}>
+							<SelectTrigger size="sm" aria-label="Cuenta de ChatGPT guardada" className="w-auto min-w-0 text-foreground"><SelectValue /></SelectTrigger>
+							<SelectContent>
+								<SelectItem value={SELECT_VACIO}>Añadir otra cuenta o espacio de trabajo</SelectItem>
+								{status.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.email || "Cuenta de ChatGPT"}</SelectItem>)}
+							</SelectContent>
+						</Select>
 						{registration && <Button variant="ghost" size="xs" disabled={busy} onClick={() => context.manage(registration)}>Gestionar…</Button>}
 					</div>}
 					<p className="mt-3 text-xs leading-relaxed text-muted-foreground" data-testid="chatgpt-privacy-notice">{chatGPTNotice(web)}</p>
@@ -303,9 +307,12 @@ export function ChatGPTUIProvider({ children }: { children: React.ReactNode }) {
 				{context.error && <p role="alert" className="mt-3 text-xs text-error">{context.error}</p>}
 				{dialog.kind === "manage" && managed && <div className="mt-4 flex flex-wrap items-center justify-between gap-3" data-testid="chatgpt-account-strip">
 					<div data-testid="chatgpt-managed-identity" className="flex min-w-0 items-center gap-2 text-xs text-foreground">
-						{status.accounts.length > 1 && managedPresent && !busy ? <select aria-label="Gestionar la cuenta de ChatGPT" value={managed.id} onChange={(event) => context.manage(event.target.value)} className="min-w-0 rounded-sm border border-border bg-background px-2 py-1.5">
-							{status.accounts.map((a) => <option key={a.id} value={a.id}>{a.email || "Cuenta de ChatGPT"}</option>)}
-						</select> : <span className="break-all">{managed.email || "Cuenta de ChatGPT"}</span>}
+						{status.accounts.length > 1 && managedPresent && !busy ? <Select value={managed.id} onValueChange={(value) => context.manage(value)}>
+							<SelectTrigger size="sm" aria-label="Gestionar la cuenta de ChatGPT" className="w-auto min-w-0"><SelectValue /></SelectTrigger>
+							<SelectContent>
+								{status.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.email || "Cuenta de ChatGPT"}</SelectItem>)}
+							</SelectContent>
+						</Select> : <span className="break-all">{managed.email || "Cuenta de ChatGPT"}</span>}
 					</div>
 					<Button variant="ghost" size="sm" data-testid="chatgpt-add-accounts" className="cursor-pointer text-muted-foreground disabled:cursor-not-allowed" onClick={() => openConnect()} disabled={busy || status.pending || !status.available}>Añadir cuentas</Button>
 				</div>}
@@ -341,9 +348,12 @@ export function ChatGPTConnection({ labelClassName }: { setup?: boolean; labelCl
 	const accounts = ui.status.accounts.filter((a) => a.connected);
 	return <div className="flex flex-col gap-2" data-testid="chatgpt-connection">
 		<ConnectionRow label="ChatGPT" labelClassName={labelClassName} actionTestid={active ? undefined : "chatgpt-login"} action={active ? "Gestionar…" : "Conectar"} disabled={!ui.status.available || ui.busy || ui.status.pending} onAction={() => active ? ui.manage(active.id) : ui.connect()}>
-			{active && <select aria-label="Cuenta de ChatGPT" value={active.id} disabled={ui.busy || ui.status.pending} onChange={(event) => ui.select(event.target.value)} className="min-w-0 rounded-sm border border-border bg-background px-2 py-1 text-xs text-foreground">
-				{accounts.map((a) => <option key={a.id} value={a.id}>{a.email || "Cuenta de ChatGPT"}</option>)}
-			</select>}
+			{active && <Select value={active.id} disabled={ui.busy || ui.status.pending} onValueChange={(value) => ui.select(value)}>
+				<SelectTrigger size="xs" aria-label="Cuenta de ChatGPT" className="w-auto min-w-0"><SelectValue /></SelectTrigger>
+				<SelectContent>
+					{accounts.map((a) => <SelectItem key={a.id} value={a.id} className="text-xs">{a.email || "Cuenta de ChatGPT"}</SelectItem>)}
+				</SelectContent>
+			</Select>}
 		</ConnectionRow>
 		{ui.inlineError && <p role="alert" className="text-xs text-error">{ui.inlineError}</p>}
 		{ui.warning && <div role="alert" data-testid="chatgpt-revocation-warning" className="rounded-sm border border-border px-3 py-2 text-xs text-muted-foreground">{ui.warning}<button type="button" className="anillo-foco ml-2 cursor-pointer underline underline-offset-2" onClick={ui.dismissWarning}>Cerrar</button></div>}

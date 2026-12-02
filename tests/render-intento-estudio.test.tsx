@@ -103,7 +103,8 @@ describe("PantallaIntentoEstudio", () => {
 		assert.match(html, /Referencia[\s\S]*Porque fija distancias definitivas/);
 		assert.match(html, /Contraejemplo/);
 		assert.match(html, /Contraste del modelo[\s\S]*Incompleto · fallo de precisión\.[\s\S]*Le falta el porqué\./);
-		assert.match(html, /<option value="precision" selected="">Precisión<\/option>/);
+		// La opción elegida («Precisión») y la lista se comprueban montado, en select-estudio.test.tsx.
+		assert.match(html, /<button(?=[^>]*role="combobox")(?=[^>]*aria-label="Tipo de fallo")/);
 		for (const f of ["No lo tenía", "Errores importantes", "Incompleto", "Completo"]) assert.match(html, new RegExp(`>${f}</button>`), f);
 		assert.doesNotMatch(html, /¿Lo aplicaste\?/);
 		assert.doesNotMatch(html, /<textarea/);

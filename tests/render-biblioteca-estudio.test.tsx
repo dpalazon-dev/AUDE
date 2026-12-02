@@ -105,7 +105,8 @@ describe("BibliotecaEstudio", () => {
 		assert.equal(html.match(/24 Caminos mínimos/g)?.length, 1);
 		assert.match(html, /1 tablas · 0 figuras · 1 referencias bibliográficas/);
 		assert.match(html, /Vincular a una unidad/);
-		assert.match(html, /<option value="u1"[^>]*>Caminos mínimos<\/option>/);
+		// El desplegable de Radix solo pinta su lista abierta: las opciones se comprueban montado, en select-estudio.test.tsx.
+		assert.match(html, /<button(?=[^>]*role="combobox")(?=[^>]*aria-label="Unidad")/);
 		assert.match(html, /Registrar en la base de conocimiento/);
 		assert.match(html, /Revisar: tabla 2 partida/);
 	});
