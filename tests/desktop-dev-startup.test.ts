@@ -138,6 +138,9 @@ describe("packaged server readiness", () => {
 function boot() {
 	let ready!: () => void, fail!: (error: Error) => void;
 	const readiness = new Promise<void>((resolve, reject) => { ready = resolve; fail = reject; });
+	type Details = { url: string; resourceType: string; frame?: { parent: object | null } | null; initiatorOrigin?: string };
+	let beforeRequest: ((details: Details, callback: (response: { cancel?: boolean }) => void) => void) | undefined;
+	const contents: EventEmitter[] = [];
 	const windows: string[] = [], exits: number[] = [], logs: string[] = [], probes: { url: string; signal: AbortSignal }[] = [];
 	const app = Object.assign(new EventEmitter(), {
 		setName() {}, getPath: () => "/fixture/LearnHarness", setPath() {}, requestSingleInstanceLock: () => false,
@@ -145,12 +148,16 @@ function boot() {
 	});
 	class FakeWindow extends EventEmitter {
 		webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {}, send() {}, getZoomFactor: () => 1 });
+		constructor() { super(); contents.push(this.webContents); }
 		loadURL(url: string) { windows.push(url); }
 	}
 	const electron = {
 		app, BrowserWindow: FakeWindow, nativeTheme: { themeSource: "system" }, ipcMain: Object.assign(new EventEmitter(), { handle() {} }),
 		Menu: { buildFromTemplate() {}, setApplicationMenu() {} },
-		session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {} } },
+		session: { defaultSession: {
+			setPermissionRequestHandler() {}, setPermissionCheckHandler() {},
+			webRequest: { onBeforeRequest(_filter: unknown, listener: typeof beforeRequest) { beforeRequest = listener; } },
+		} },
 	};
 	const context = {
 		require: (id: string) => id === "electron" ? electron : id === "node:fs" ? { mkdirSync() {}, appendFileSync() {} }
@@ -160,12 +167,13 @@ function boot() {
 				probes.push({ url, signal }); signal.addEventListener("abort", () => fail(signal.reason), { once: true }); return readiness;
 			} } : mainRequire(id),
 		process: Object.assign(new EventEmitter(), { platform: "darwin", argv: [], env: { LH_DEV_URL: "http://localhost:3000" } }),
-		__dirname: dirname(mainFile), AbortController,
+		__dirname: dirname(mainFile), AbortController, URL,
 		console: { log: (line: string) => logs.push(line) },
 	};
 	runInNewContext(mainSource, context, { filename: mainFile });
 	const done = runInNewContext("main()", context) as Promise<void>;
-	return { app, windows, exits, logs, probes, ready, fail, done };
+	const request = (details: Details) => { let cancelled = false; beforeRequest!(details, (response) => { cancelled = response.cancel === true; }); return cancelled; };
+	return { app, windows, exits, logs, probes, ready, fail, done, contents, request };
 }
 
 describe("real Electron main dev startup wiring", () => {
@@ -193,5 +201,40 @@ describe("real Electron main dev startup wiring", () => {
 		const f = boot(); await delay(0); assert.equal(f.probes.length, 1);
 		f.ready(); f.app.emit("before-quit"); await f.done;
 		assert.deepEqual(f.windows, []); assert.deepEqual(f.exits, []);
+	});
+});
+
+describe("subframe guards wired by the real Electron main", () => {
+	const navigation = (url: string, isMainFrame: boolean) => { let prevented = false; return { url, isMainFrame, preventDefault: () => { prevented = true; }, get prevented() { return prevented; } }; };
+	async function started() { const f = boot(); await delay(0); f.ready(); await f.done; return f; }
+	it("cancels a subframe navigation to an external site and logs only scheme and host", async () => {
+		const f = await started(), event = navigation("https://evil.example/secret?token=1", false);
+		f.contents[0]!.emit("will-frame-navigate", event);
+		assert.ok(event.prevented, "external subframe navigation must be cancelled");
+		assert.ok(f.logs.some(line => line.includes("https://evil.example") && !line.includes("secret") && !line.includes("token")), "log lacks scheme+host or leaks path/query");
+	});
+	it("lets a subframe stay on about:srcdoc and leaves the main frame to will-navigate", async () => {
+		const f = await started(), srcdoc = navigation("about:srcdoc", false), main = navigation("https://evil.example/", true);
+		f.contents[0]!.emit("will-frame-navigate", srcdoc); f.contents[0]!.emit("will-frame-navigate", main);
+		assert.ok(!srcdoc.prevented, "about:srcdoc must be allowed");
+		assert.ok(!main.prevented, "main-frame navigation is not this handler's business");
+	});
+	it("prevents a main-frame redirect to another origin, allows the app origin and ignores subframes", async () => {
+		const f = await started();
+		const away = navigation("https://evil.example/", true), same = navigation("http://localhost:3000/chat", true), sub = navigation("https://evil.example/", false);
+		for (const event of [away, same, sub]) f.contents[0]!.emit("will-redirect", event);
+		assert.ok(away.prevented, "cross-origin main-frame redirect must be prevented");
+		assert.ok(!same.prevented, "same-origin redirect must pass");
+		assert.ok(!sub.prevented, "subframe redirects are covered by onBeforeRequest");
+	});
+	it("filters only subframe requests: arbitrary hosts cancelled, vendor, data and main frame pass", async () => {
+		const f = await started(), top = { parent: null }, child = { parent: top };
+		assert.ok(f.request({ url: "https://evil.example/x", resourceType: "xhr", frame: child }), "subframe fetch must be cancelled");
+		assert.ok(f.request({ url: "https://evil.example/", resourceType: "subFrame", frame: top }), "subFrame resource must be cancelled");
+		assert.ok(f.request({ url: "https://evil.example/", resourceType: "xhr", frame: null, initiatorOrigin: "null" }), "opaque initiator counts as subframe");
+		assert.ok(!f.request({ url: "https://evil.example/x", resourceType: "xhr", frame: top }), "main-frame requests are not filtered here");
+		assert.ok(!f.request({ url: "http://localhost:3000/vendor/katex.js", resourceType: "script", frame: child }), "vendor must pass");
+		assert.ok(!f.request({ url: "data:text/plain,hola", resourceType: "image", frame: child }), "data: must pass");
+		assert.ok(f.logs.some(line => line.includes("subframe request blocked (https://evil.example)")), "blocked request not logged");
 	});
 });
