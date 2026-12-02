@@ -207,11 +207,16 @@ async function browserProbe(puppeteer) {
 		await new Promise(resolve => cdn.listen(0, "127.0.0.1", resolve));
 		try {
 			const url = `http://127.0.0.1:${cdn.address().port}/owned.js`;
-			const good = () => runDemoOnPage(page, `<script src="${url}"></script><button id="owned">owned</button>`, {
-				settleMs: 20, probe: '({ origin: location.origin, dependency: window.ownedDependency, button: !!document.querySelector("#owned"), previous: typeof window.previous })',
+			// Local libraries come from public/vendor through the fixed base origin; real http (this loopback server
+			// included) must be refused: demos have no network (H1/H7).
+			const good = () => runDemoOnPage(page, '<script src="/vendor/katex/katex.min.js"></script><button id="owned">owned</button>', {
+				settleMs: 20, probe: '({ origin: location.origin, dependency: typeof window.katex, button: !!document.querySelector("#owned"), previous: typeof window.previous })',
 			});
 			assert.deepEqual(await good(), { consoleErrors: [], pageErrors: [], failedRequests: [], ok: true,
-				probeResult: { origin: "null", dependency: 42, button: true, previous: "undefined" } });
+				probeResult: { origin: "null", dependency: "object", button: true, previous: "undefined" } });
+			const networked = await runDemoOnPage(page, `<script src="${url}"></script>`, { settleMs: 20, probe: "typeof window.ownedDependency" });
+			assert.equal(networked.ok, false, "a real http request must fail");
+			assert.equal(networked.probeResult, "undefined", "the loopback script must not have run");
 			const broken = await runDemoOnPage(page, '<script>window.previous = 1; console.error("owned console failure"); throw new Error("owned page failure")</script>', { settleMs: 20, probe: '(() => { throw new Error("owned probe failure") })()' });
 			assert.equal(broken.ok, false);
 			assert.ok(broken.consoleErrors.some(value => value.includes("owned console failure")));
@@ -226,7 +231,7 @@ async function browserProbe(puppeteer) {
 			assert.equal((await good()).ok, true, "clean reuse after load/page/probe failure");
 			assert.deepEqual(["request", "console", "pageerror", "requestfailed"].map(event => page.listenerCount(event)), listeners, "no production listeners survive retirement");
 		} finally { await new Promise(resolve => cdn.close(resolve)); }
-		console.log("[smoke-demo-runtime] actual production loader/demo: opaque origin, active file refusal, inline/CDN/probe/error behavior, guarded reset and failure/reuse passed (no Chrome fallback)");
+		console.log("[smoke-demo-runtime] actual production loader/demo: opaque origin, active file refusal, inline/local-library/no-network/probe/error behavior, guarded reset and failure/reuse passed (no Chrome fallback)");
 	} catch (err) {
 		failed = true;
 		throw new Error(`browser-service probe failed at local CDP/browser interaction\n--- browser-service output ---\n${output}\n${errors}`, { cause: err });

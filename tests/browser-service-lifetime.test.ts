@@ -20,7 +20,11 @@ function helperFixture(connected = true, channel = true) {
 	const appReady = new Promise<void>((resolve) => { allowAppReady = resolve; });
 	let allowReadiness!: () => void;
 	const readiness = new Promise<void>((resolve) => { allowReadiness = resolve; });
-	const state = { quits: 0, exits: [] as number[], windows: 0, readinessCalls: 0, stdinReads: 0, signal: undefined as AbortSignal | undefined };
+	const state = {
+		quits: 0, exits: [] as number[], windows: 0, readinessCalls: 0, stdinReads: 0, signal: undefined as AbortSignal | undefined,
+		profiles: 0, profileBeforeReady: false, appHandlers: {} as Record<string, (...args: unknown[]) => void>,
+	};
+	let appIsReady = false;
 	const logs: string[] = [];
 	const errors: string[] = [];
 	// Match Electron 44's Windows override, not a native pipe.
@@ -32,7 +36,8 @@ function helperFixture(connected = true, channel = true) {
 	});
 	Object.defineProperty(process, "stdin", { get() { state.stdinReads++; return stdin; } });
 	const app = {
-		setName() {}, commandLine: { appendSwitch() {} }, whenReady: () => appReady,
+		setName() {}, commandLine: { appendSwitch() {} }, whenReady: () => appReady.then(() => { appIsReady = true; }),
+		on(event: string, handler: (...args: unknown[]) => void) { state.appHandlers[event] = handler; },
 		quit() { state.quits++; }, exit(code: number) { state.exits.push(code); },
 	};
 	class FakeWindow {
@@ -58,6 +63,8 @@ function helperFixture(connected = true, channel = true) {
 		require: (id: string) => id === "electron" ? { app, BrowserWindow: FakeWindow }
 			: id === "node:net" ? net
 			: id === "./browser-service-readiness.cjs" ? { waitForBrowserService }
+			// The real module makes a temp folder; here only the order of the call matters (its own test covers the folder).
+			: id === "./browser-service-profile.cjs" ? { useTemporaryProfile: () => { state.profiles++; state.profileBeforeReady = !appIsReady; } }
 			: requireMain(id),
 		process, __dirname: dirname(mainFile), AbortController,
 		console: { log: (line: string) => logs.push(line), error: (...parts: unknown[]) => errors.push(parts.join(" ")) },
@@ -69,6 +76,17 @@ function helperFixture(connected = true, channel = true) {
 }
 
 describe("browser-service IPC-owned lifetime", () => {
+	it("takes a temporary profile before app ready and denies windows opened by demos", async () => {
+		const helper = helperFixture();
+		assert.equal(helper.state.profiles, 1);
+		assert.equal(helper.state.profileBeforeReady, true);
+		const handlers: Array<() => { action: string }> = [];
+		helper.state.appHandlers["web-contents-created"]?.({}, { setWindowOpenHandler: (fn: () => { action: string }) => handlers.push(fn) });
+		assert.equal(handlers.length, 1);
+		assert.equal(handlers[0]!().action, "deny");
+		helper.disconnect();
+	});
+
 	it("ignores synthetic Windows stdin EOF while IPC remains connected", async () => {
 		const helper = helperFixture();
 		helper.stdin.resume();
