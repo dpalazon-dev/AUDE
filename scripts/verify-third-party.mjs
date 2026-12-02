@@ -56,7 +56,7 @@ function asarPackages(asar) {
 		const normalized = entry.replaceAll("\\", "/").replace(/^\//, "");
 		const match = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/@][^/]*)\/package\.json$/.exec(normalized);
 		if (!match) continue;
-		const manifest = JSON.parse(extractFile(asar, normalized).toString("utf8"));
+		const manifest = JSON.parse(extractFile(asar, entry.slice(1)).toString("utf8"));
 		found.push({ name: manifest.name, version: manifest.version, where: `app.asar:${normalized}` });
 	}
 	return found;
