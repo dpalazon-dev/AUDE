@@ -23,7 +23,7 @@ export interface KbConfig {
 
 export function kbConfig(env: NodeJS.ProcessEnv = process.env, home = env.USERPROFILE ?? env.HOME ?? '.'): KbConfig {
   return {
-    kbDir: env.ESTUDIO_KB_DIR ?? path.join(home, 'Learning'),
+    kbDir: env.ESTUDIO_KB_DIR ?? path.join(/*turbopackIgnore: true*/ home, 'Learning'),
     kbolDir: env.ESTUDIO_KBOL_DIR ?? KBOL_ULTIMO_RECURSO(home),
     uv: env.ESTUDIO_UV ?? 'uv',
     git: env.ESTUDIO_GIT ?? 'git',
@@ -88,8 +88,8 @@ const MARCA_GANCHO = '# Gancho pre-commit del repositorio de conocimiento';
 /** Installs the knowledge base's pre-commit hook (scripts/conocimiento/pre-commit, shipped in the package) in its repository.
  * A hook the user wrote is never touched; one of this app's older versions is brought up to date. Line endings are LF: the hook is a shell script. */
 export function instalarGancho(kbDir: string, fuente: string): 'instalado' | 'actualizado' | 'igual' | 'ajeno' {
-  const hooks = path.join(kbDir, '.git', 'hooks');
-  const destino = path.join(hooks, 'pre-commit');
+  const hooks = path.join(/*turbopackIgnore: true*/ kbDir, '.git', 'hooks');
+  const destino = path.join(/*turbopackIgnore: true*/ hooks, 'pre-commit');
   const texto = fs.readFileSync(fuente, 'utf8').replace(/\r\n/g, '\n');
   const actual = fs.existsSync(destino) ? fs.readFileSync(destino, 'utf8').replace(/\r\n/g, '\n') : null;
   if (actual === texto) return 'igual';
@@ -100,18 +100,18 @@ export function instalarGancho(kbDir: string, fuente: string): 'instalado' | 'ac
 }
 
 export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
-  const kbRoot = path.join(config.kbDir, 'kb');
+  const kbRoot = path.join(/*turbopackIgnore: true*/ config.kbDir, 'kb');
   const gitEnBase = (args: string[]) => git(config.git ?? 'git', config.kbDir, args);
 
   function readAll(): StoredRecord[] {
     if (!fs.existsSync(kbRoot)) return [];
     const out: StoredRecord[] = [];
     for (const folder of new Set(Object.values(FOLDER))) {
-      const dir = path.join(kbRoot, folder);
+      const dir = path.join(/*turbopackIgnore: true*/ kbRoot, folder);
       if (!fs.existsSync(dir)) continue;
       for (const name of fs.readdirSync(dir).filter(n => n.endsWith('.md')).sort()) {
         try {
-          const { header, body } = parseRecord(fs.readFileSync(path.join(dir, name), 'utf8'));
+          const { header, body } = parseRecord(fs.readFileSync(path.join(/*turbopackIgnore: true*/ dir, name), 'utf8'));
           out.push({ path: `kb/${folder}/${name}`, header, body });
         } catch { /* an unreadable file is skipped here; kbol validate reports it */ }
       }
@@ -129,11 +129,11 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
 
   async function validate(files: readonly KbFile[]): Promise<string[]> {
     if (files.length > 0) comprobarKbol('Guardar en la base de conocimiento', config);
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-kbval-'));
+    const dir = fs.mkdtempSync(path.join(/*turbopackIgnore: true*/ os.tmpdir(), 'estudio-kbval-'));
     try {
       const errors: string[] = [];
       for (const [i, file] of files.entries()) {
-        const target = path.join(dir, `${i}-${path.basename(file.path)}`);
+        const target = path.join(/*turbopackIgnore: true*/ dir, `${i}-${path.basename(file.path)}`);
         fs.writeFileSync(target, file.text, 'utf8');
         const r = await run(config.uv, ['run', '--no-sync', 'kbol', 'validate', '--mode', 'proposal', target], config.kbolDir, { ...process.env, PYTHONIOENCODING: 'utf-8' });
         let result: { state?: string; errors?: unknown[]; code?: string; reason?: string } | undefined;
@@ -156,7 +156,7 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
     const previous = new Map<string, string | null>();
     try {
       for (const file of files) {
-        const target = path.join(config.kbDir, file.path);
+        const target = path.join(/*turbopackIgnore: true*/ config.kbDir, file.path);
         previous.set(file.path, fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null);
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, file.text, 'utf8');
@@ -169,8 +169,8 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
     } catch (error) {
       await gitEnBase(['reset', '-q', '--', ...previous.keys()]).catch(() => {});
       for (const [p, text] of previous) {
-        if (text === null) fs.rmSync(path.join(config.kbDir, p), { force: true });
-        else fs.writeFileSync(path.join(config.kbDir, p), text, 'utf8');
+        if (text === null) fs.rmSync(path.join(/*turbopackIgnore: true*/ config.kbDir, p), { force: true });
+        else fs.writeFileSync(path.join(/*turbopackIgnore: true*/ config.kbDir, p), text, 'utf8');
       }
       throw error;
     }
@@ -186,11 +186,11 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
 
     async ensureInitialized() {
       fs.mkdirSync(config.kbDir, { recursive: true });
-      if (!fs.existsSync(path.join(config.kbDir, '.git'))) await gitEnBase(['init', '-q', '-b', 'main']);
+      if (!fs.existsSync(path.join(/*turbopackIgnore: true*/ config.kbDir, '.git'))) await gitEnBase(['init', '-q', '-b', 'main']);
       // Before the first commit, so that it too goes through KBOL's guarantees.
-      if (config.gancho && fs.existsSync(path.join(config.kbDir, '.git', 'config'))) instalarGancho(config.kbDir, config.gancho);
+      if (config.gancho && fs.existsSync(path.join(/*turbopackIgnore: true*/ config.kbDir, '.git', 'config'))) instalarGancho(config.kbDir, config.gancho);
       if (readAll().some(r => r.header.type === 'person')) return;
-      for (const folder of new Set(Object.values(FOLDER))) fs.mkdirSync(path.join(kbRoot, folder), { recursive: true });
+      for (const folder of new Set(Object.values(FOLDER))) fs.mkdirSync(path.join(/*turbopackIgnore: true*/ kbRoot, folder), { recursive: true });
       const rolId = newKbId('role'), personaId = newKbId('person');
       const common = { class: 'record' as const, scope: AMBITO, author: AUTHOR, events: [] as [], sources: [] };
       const rol: KbRole = { ...common, id: rolId, type: 'role', title: 'Responsable del estudio', description: 'Rol de referencia para las preguntas de la base de estudio; sin gobernanza.', state: 'proposed', scopes: [AMBITO], capabilities: ['ratify'], approval_rule: 'one' };

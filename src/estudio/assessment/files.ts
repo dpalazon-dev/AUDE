@@ -63,7 +63,7 @@ export function absoluteRoot(input: string): string {
       input.startsWith('\\\\') || input.split(/[\\/]/).some(part => part === '..' || part === '.')) {
     fail('INVALID_INPUT', 'Store root must be an absolute local path without traversal');
   }
-  const root = path.resolve(input);
+  const root = path.resolve(/*turbopackIgnore: true*/ input);
   if (root === path.parse(root).root) fail('INVALID_INPUT', 'Filesystem root cannot be the assessment store');
   return root;
 }
@@ -78,7 +78,7 @@ export async function safeDirectory(directory: string, create = false): Promise<
   let result = await fs.lstat(current);
   if (result.isSymbolicLink() || !result.isDirectory()) fail('INVALID_INPUT', 'Unsafe filesystem root');
   for (const part of parts) {
-    current = path.join(current, part);
+    current = path.join(/*turbopackIgnore: true*/ current, part);
     try {
       result = await fs.lstat(current);
     } catch (error) {
@@ -245,7 +245,7 @@ export async function writeAtomic(file: string, text: string, guard: () => Promi
   if (Buffer.byteLength(text, 'utf8') > MAX_FILE_BYTES) fail('LIMIT_EXCEEDED', 'Assessment file exceeds byte limit');
   await guard();
   await regularFileStat(file);
-  const temporary = path.join(path.dirname(file), `.${path.basename(file)}.${randomUUID()}.tmp`);
+  const temporary = path.join(/*turbopackIgnore: true*/ path.dirname(file), `.${path.basename(file)}.${randomUUID()}.tmp`);
   let handle: Awaited<ReturnType<typeof fs.open>> | undefined;
   let identity: Stats | undefined;
   let renamed = false;

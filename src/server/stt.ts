@@ -95,8 +95,8 @@ function threadCount(): number {
 /** The real transcriber: WAV in a private temp folder, parakeet-cli, stdout. */
 export function parakeetTranscriber(engine: SttEngine): Transcriber {
 	return async (pcm, signal) => {
-		const dir = await mkdtemp(path.join(os.tmpdir(), "lh-stt-"));
-		const wav = path.join(dir, "dictado.wav");
+		const dir = await mkdtemp(path.join(/*turbopackIgnore: true*/ os.tmpdir(), "lh-stt-"));
+		const wav = path.join(/*turbopackIgnore: true*/ dir, "dictado.wav");
 		try {
 			await writeFile(wav, pcmToWav(pcm));
 			return await new Promise<string>((resolve, reject) => {

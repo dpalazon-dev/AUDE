@@ -10,9 +10,9 @@ import * as path from "node:path";
  * intacta. Devuelve la carpeta de la que Estudio debe leer.
  */
 export function migrarDatosDeEstudio(dataRoot: string): string {
-	const nueva = path.join(dataRoot, "estudio");
-	const dirViejoPlugins = path.join(dataRoot, "core-plugin-data");
-	const vieja = path.join(dirViejoPlugins, "estudio");
+	const nueva = path.join(/*turbopackIgnore: true*/ dataRoot, "estudio");
+	const dirViejoPlugins = path.join(/*turbopackIgnore: true*/ dataRoot, "core-plugin-data");
+	const vieja = path.join(/*turbopackIgnore: true*/ dirViejoPlugins, "estudio");
 	let usar = nueva;
 	if (fs.existsSync(vieja) && !fs.existsSync(nueva)) {
 		try { fs.renameSync(vieja, nueva); }
@@ -30,17 +30,17 @@ export function migrarDatosDeEstudio(dataRoot: string): string {
 
 /** Borra los restos del sistema de plugins y devuelve `usar` tal cual. */
 function limpiar(dataRoot: string, usar: string): string {
-	const dirViejoPlugins = path.join(dataRoot, "core-plugin-data");
+	const dirViejoPlugins = path.join(/*turbopackIgnore: true*/ dataRoot, "core-plugin-data");
 	const quitar = (target: string) => {
 		try { fs.rmSync(target, { recursive: true, force: true }); }
 		catch (error) { console.error(`[estudio] No se pudo borrar el resto de plugins ${target}:`, error); }
 	};
-	quitar(path.join(dataRoot, "plugins"));
-	quitar(path.join(dataRoot, "plugins-state.json"));
+	quitar(path.join(/*turbopackIgnore: true*/ dataRoot, "plugins"));
+	quitar(path.join(/*turbopackIgnore: true*/ dataRoot, "plugins-state.json"));
 	try {
 		for (const nombre of fs.readdirSync(dirViejoPlugins)) {
 			// `estudio` solo sigue aquí si no se pudo mover o si ya existía la nueva: no se toca.
-			if (nombre !== "estudio") quitar(path.join(dirViejoPlugins, nombre));
+			if (nombre !== "estudio") quitar(path.join(/*turbopackIgnore: true*/ dirViejoPlugins, nombre));
 		}
 		if (fs.readdirSync(dirViejoPlugins).length === 0) fs.rmdirSync(dirViejoPlugins);
 	} catch (error) {

@@ -87,7 +87,7 @@ export interface Estudio {
 export function crearEstudio(deps: EstudioDeps): Estudio {
   if (deps.signal.aborted) throw new Error('Estudio se desactivó mientras arrancaba.');
   const now = () => new Date().toISOString();
-  const study = openStudyStore(path.join(deps.dataDirectory, 'study'));
+  const study = openStudyStore(path.join(/*turbopackIgnore: true*/ deps.dataDirectory, 'study'));
   // Planes de antes de los elementos ligeros: se convierten una vez, antes de que nada los lea.
   migrarPlanes(study.root, now());
   const ops = createOperations(study, now);
@@ -119,9 +119,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const kbRecords = () => { try { return kbCache.list(); } catch { return []; } };
   const grafo = createGrafoService({ registros: kbRecords, store: study, now, timeZone: TIME_ZONE });
   invalidateGrafo = () => grafo.invalidate();
-  const libraryDir = path.join(deps.dataDirectory, 'biblioteca');
+  const libraryDir = path.join(/*turbopackIgnore: true*/ deps.dataDirectory, 'biblioteca');
   const uploads = createUploadService({
-    partsDir: path.join(deps.dataDirectory, 'subidas'), libraryDir, newId: randomUUID,
+    partsDir: path.join(/*turbopackIgnore: true*/ deps.dataDirectory, 'subidas'), libraryDir, newId: randomUUID,
     incorporate: (file, title) => documents.incorporate({ path: file, title }),
   });
   const sessions = createSessionService({ store: study, learning: deps.learning, inference: deps.inference, today: f => practice.today(f), area: () => areas.active(), kbRecords, now, signal: deps.signal, onChange: () => changed() });
