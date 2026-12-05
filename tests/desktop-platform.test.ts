@@ -6,6 +6,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import { describe, it } from "node:test";
+import { UV } from "../scripts/tools-fetch.mjs";
 
 const require = createRequire(import.meta.url);
 const mainFile = fileURLToPath(new URL("../electron/main.cjs", import.meta.url));
@@ -313,9 +314,10 @@ describe("workflow action versions", () => {
 	const majors: Record<string, string> = {
 		"actions/checkout": "7", "actions/setup-node": "7", "actions/cache": "5",
 		"actions/github-script": "9", "actions/upload-artifact": "7", "actions/download-artifact": "8",
+		"astral-sh/setup-uv": "10",
 	};
 	const allowed: Record<string, string[]> = {
-		"ci.yml": ["actions/checkout", "actions/setup-node"],
+		"ci.yml": ["actions/checkout", "actions/setup-node", "astral-sh/setup-uv"],
 		"release.yml": ["actions/checkout", "actions/setup-node", "actions/cache", "actions/github-script", "actions/upload-artifact"],
 		"stt-binaries.yml": ["actions/checkout", "actions/upload-artifact", "actions/download-artifact"],
 	};
@@ -343,6 +345,10 @@ describe("workflow action versions", () => {
 					if (action === "actions/setup-node") {
 						assert.equal(step.with?.["node-version"], nodeMajor);
 						assert.equal(step.with?.cache, "npm");
+					}
+					if (action === "astral-sh/setup-uv") {
+						// The same uv the installer bundles (scripts/tools-fetch.mjs), so the SBOMs match the release.
+						assert.equal(step.with?.version, UV.version);
 					}
 					if (action === "actions/upload-artifact") {
 						assert.equal(step.with?.archive ?? true, true, "multi-file installers remain zipped artifacts");
