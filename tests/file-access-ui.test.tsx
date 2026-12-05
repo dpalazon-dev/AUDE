@@ -10,6 +10,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { AgentSection } from "../components/settings/agent-section.tsx";
 import type { AgentSettings } from "../src/core/settings.ts";
+import { installModalDom } from "./modal-dom.ts";
+import { installSelectDom } from "./helpers/select-dom.ts";
 
 let cleanup: (() => Promise<void>) | undefined;
 afterEach(async () => { await cleanup?.(); cleanup = undefined; });
@@ -27,7 +29,8 @@ interface Options {
 
 async function fixture(options: Options = {}) {
 	const { bridge = true, concesionesDisponibles = true, agent, fileAccessUnrestricted, folder = { path: "/curso", token: "ficha-carpeta" }, confirm = { token: "ficha-amplio" } } = options;
-	const { window: win, document: doc } = parseHTML("<html><body><div id='root'></div></body></html>");
+	const dom = parseHTML("<html><body><div id='root'></div></body></html>");
+	const { window: win, document: doc } = dom;
 	Object.assign(doc, { oninput: null }); // linkedom: sin esto React cae al camino de IE y no ve el evento input
 	const calls: Call[] = [];
 	const bridgeCalls: string[] = [];
@@ -56,6 +59,9 @@ async function fixture(options: Options = {}) {
 		previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
 		Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: next });
 	}
+	// El Select de Radix y los interruptores piden al navegador lo que linkedom no trae.
+	const restoreModalDom = installModalDom(dom);
+	const restoreSelectDom = installSelectDom(dom);
 	Object.defineProperty(win, "lh", {
 		configurable: true,
 		value: bridge ? {
@@ -73,6 +79,8 @@ async function fixture(options: Options = {}) {
 	});
 	cleanup = async () => {
 		await act(async () => { root.unmount(); });
+		restoreSelectDom();
+		restoreModalDom();
 		for (const [name, descriptor] of previous) {
 			if (descriptor) Object.defineProperty(globalThis, name, descriptor);
 			else delete (globalThis as Record<string, unknown>)[name];
