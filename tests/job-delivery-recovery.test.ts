@@ -9,6 +9,7 @@ import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { toLlmMessages, type LhMessage } from "../src/core/native-messages.ts";
 import { buildSubagentSteer, type JobKind, type SteerMessage } from "../src/core/contracts.ts";
 import { setFileAccessPolicy } from "../src/agent/tools/file-access.ts";
+import { setEstadoDeDivulgacion } from "../src/agent/tools/divulgacion.ts";
 // Estos tests ejercitan las herramientas sobre rutas sinteticas: abren la politica de forma explicita (por defecto se deniega).
 setFileAccessPolicy(() => ({ restricted: false, folders: [] }));
 
@@ -83,12 +84,21 @@ for (const [kind, input] of Object.entries({
 })) test(`${kind}: dispatch saves input before spawn and does not overwrite it on repeated dispatch`, async () => {
 	const owner = chat();
 	let spawns = 0;
-	const tools = jobTools({ chatId: owner.id, jobStore: stores.jobStore, spawn: (job) => {
-		spawns++;
-		assert.deepEqual(stores.jobStore.getJob(job.id)!.input, input);
-	} });
-	await tools[kind]!.execute!("fixture-dispatch", input);
-	await tools[kind]!.execute!("fixture-dispatch", input);
+	// Sin proveedor instalado research falla cerrado (H1): la prueba parte de una conversacion sin datos privados y lo restaura al terminar.
+	const clave = Symbol.for("learnharness.divulgacion.proveedor");
+	const previo = (globalThis as Record<symbol, unknown>)[clave];
+	setEstadoDeDivulgacion({ leer: () => ({ datosPrivados: false, investigacionConcedida: false }), marcar: () => {} });
+	try {
+		const tools = jobTools({ chatId: owner.id, jobStore: stores.jobStore, spawn: (job) => {
+			spawns++;
+			assert.deepEqual(stores.jobStore.getJob(job.id)!.input, input);
+		} });
+		await tools[kind]!.execute!("fixture-dispatch", input);
+		await tools[kind]!.execute!("fixture-dispatch", input);
+	} finally {
+		if (previo === undefined) delete (globalThis as Record<symbol, unknown>)[clave];
+		else (globalThis as Record<symbol, unknown>)[clave] = previo;
+	}
 	assert.equal(spawns, 1);
 	assert.equal(stores.jobStore.listJobs(owner.id)[0]!.kind, kind as JobKind);
 });
