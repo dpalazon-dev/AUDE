@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { applyPolicy, dedupeTexts, installedPackages, isAllowed, licenseFileNames, licenseOfComponent, missingFromNotices, parseSpdx, specialLicenses } from "../scripts/third-party.mjs";
+import { applyPolicy, dedupeTexts, embeddedComponents, installedPackages, isAllowed, licenseFileNames, licenseOfComponent, missingFromNotices, nativeLicenseReport, parseSpdx, specialLicenses } from "../scripts/third-party.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "third-party-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -154,5 +154,30 @@ describe("aplicación de la política a paquetes", () => {
 		assert.match(applyPolicy([pkg(lib, "lib", "1.0.0", "Apache-2.0 AND LGPL-3.0-or-later")], {}).errors[0] ?? "", /LGPL/);
 		const withText = fakePackage(base, "withtext", "1.0.0", { COPYING: "GNU LESSER GENERAL PUBLIC LICENSE Version 3" });
 		assert.deepEqual(applyPolicy([pkg(lib, "lib", "1.0.0", "Apache-2.0 AND LGPL-3.0-or-later"), pkg(withText, "withtext", "1.0.0", "LGPL-3.0-or-later")], {}).errors, []);
+	});
+});
+
+describe("componentes embebidos en binarios nativos", () => {
+	const sbom = {
+		components: [
+			{ type: "file", name: "skia.node" },
+			{ type: "library", name: "serde", version: "1.0.0", licenses: [{ expression: "MIT OR Apache-2.0" }] },
+			{ type: "library", name: "canvas", version: "0.1.0", properties: [{ name: "cdx:rust:source", value: "local" }] },
+			{ type: "library", name: "freetype", version: "abc", licenses: [{ expression: "FTL" }] },
+			{ type: "library", name: "clap", version: "4.0.0" },
+		],
+	};
+
+	it("omite el propio fichero y el código local, y lee la licencia de cada componente", () => {
+		const found = embeddedComponents(sbom);
+		assert.deepEqual(found.map((c: { name: string; license: string | null }) => [c.name, c.license]), [["serde", "MIT OR Apache-2.0"], ["freetype", "FTL"], ["clap", null]]);
+		assert.deepEqual(embeddedComponents(undefined), []);
+	});
+
+	it("informa de las licencias fuera de la lista y de las que no declaran ninguna, sin forzar nada", () => {
+		const pkg = { name: "@x/native", version: "1.0.0", dir: "unused", license: "MIT", repository: null, tarball: null };
+		const { outside, missing } = nativeLicenseReport({ withSbom: [{ pkg, components: embeddedComponents(sbom) }], withoutSbom: [] });
+		assert.deepEqual([...outside.keys()], ["FTL"]);
+		assert.deepEqual(missing.get("@x/native@1.0.0"), ["clap 4.0.0"]);
 	});
 });

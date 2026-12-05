@@ -336,8 +336,51 @@ export function applyPolicy(packages, exceptions) {
 
 const sha = (hex) => [{ alg: "SHA-256", content: hex }];
 
+/** Componentes que un binario nativo declara en el SBOM CycloneDX que publica junto a él (`sbom.cdx.json`):
+ *  Skia y sus dependencias en C++, o las crates de Rust. Se omiten el propio fichero y lo que es código del
+ *  propio paquete (`cdx:rust:source=local`). */
+export function embeddedComponents(bom) {
+	return (bom?.components ?? [])
+		.filter((c) => c.type !== "file" && !(c.properties ?? []).some((p) => p.name === "cdx:rust:source" && p.value === "local"))
+		.map((c) => ({ component: c, name: c.name, version: c.version ?? "", license: licenseOfComponent(c) }));
+}
+
+/** Los paquetes con binario nativo: con SBOM propio (`withSbom`) y sin él (`withoutSbom`: el aviso lo dice). */
+function nativeInventory(packages) {
+	const withSbom = [];
+	const withoutSbom = [];
+	for (const pkg of packages) {
+		const sbomFile = join(pkg.dir, "sbom.cdx.json");
+		if (existsSync(sbomFile)) {
+			withSbom.push({ pkg, components: embeddedComponents(JSON.parse(readFileSync(sbomFile, "utf8"))) });
+		} else if (readdirSync(pkg.dir).some((name) => name.endsWith(".node"))) {
+			withoutSbom.push(pkg);
+		}
+	}
+	return { withSbom, withoutSbom };
+}
+
+/** Licencias de lo que llevan dentro los binarios nativos. Se informan, no se imponen: la política de `ALLOWED`
+ *  rige para los paquetes npm. Las que quedan fuera se listan aparte para que alguien las revise. */
+export function nativeLicenseReport(native) {
+	const outside = new Map();
+	const missing = new Map();
+	for (const { pkg, components } of native.withSbom) {
+		const key = `${pkg.name}@${pkg.version}`;
+		for (const c of components) {
+			if (c.license === null) {
+				missing.set(key, [...(missing.get(key) ?? []), `${c.name} ${c.version}`]);
+			} else if (!isAllowed(c.license)) {
+				if (!outside.has(c.license)) outside.set(c.license, []);
+				outside.get(c.license).push(`${c.name} ${c.version} (${key})`);
+			}
+		}
+	}
+	return { outside, missing };
+}
+
 /** CycloneDX de lo que no es npm ni PyPI. `distribution` dice si viaja en el instalador. */
-export function componentsBom(rootPackage) {
+export function componentsBom(rootPackage, native) {
 	const electronVersion = JSON.parse(readFileSync(join(root, "node_modules", "electron", "package.json"), "utf8")).version;
 	const engineVersion = /-(b\d+)-/.exec(ENGINE.name)?.[1] ?? "unknown";
 	const property = (value) => [{ name: "harnessacademico:distribution", value }];
@@ -374,6 +417,16 @@ export function componentsBom(rootPackage) {
 			description: "Not in the installer: downloaded on request. Original by NVIDIA (CC-BY-4.0); GGUF conversion by ggml-org (MIT).",
 		},
 	].map((c) => ({ "bom-ref": `${c.name}@${c.version}`, ...c }));
+	// What the native binaries carry inside, as subcomponents of the npm package that ships them.
+	for (const { pkg, components: inner } of native.withSbom) {
+		components.push({
+			type: "library", name: pkg.name, version: pkg.version, "bom-ref": `${pkg.name}@${pkg.version}`,
+			purl: `pkg:npm/${pkg.name.replace("@", "%40")}@${pkg.version}`,
+			licenses: [{ expression: pkg.license }], properties: property("bundled-in-installer"),
+			description: "Native binary: the components below are the ones its own SBOM (sbom.cdx.json) declares.",
+			components: inner.map((i) => i.component),
+		});
+	}
 	return {
 		bomFormat: "CycloneDX", specVersion: "1.5", version: 1,
 		metadata: { component: { type: "application", name: rootPackage.name, version: rootPackage.version, "bom-ref": `${rootPackage.name}@${rootPackage.version}` } },
@@ -438,9 +491,38 @@ function pythonTable(bom) {
 	return `| Package | Version | Licence |\n| --- | --- | --- |\n${rows.map((r) => `| ${r.join(" | ")} |`).join("\n")}\n`;
 }
 
+function renderNative(native, where) {
+	const { outside, missing } = nativeLicenseReport(native);
+	const blocks = native.withSbom.map(({ pkg, components }) => {
+		const rows = components.map((c) => [c.name, c.version, c.license ?? "not stated in its SBOM"]).sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+		return `#### ${pkg.name}@${pkg.version}
+
+${where(pkg)}. The list is the one the package's own SBOM (\`sbom.cdx.json\`) declares: ${components.length} components (the libraries
+linked into the binary and the crates it is built from). It is also in \`sbom-components.cdx.json\`.
+
+| Component | Version | Licence |
+| --- | --- | --- |
+${rows.map((r) => `| ${r.join(" | ")} |`).join("\n")}
+`;
+	}).join("\n");
+	const outsideList = [...outside].sort((a, b) => a[0].localeCompare(b[0])).map(([license, who]) => `- \`${license}\`: ${who.join(", ")}`).join("\n");
+	const missingList = [...missing].map(([key, who]) => `- \`${key}\`: ${who.join(", ")}`).join("\n");
+	const limits = native.withoutSbom.length === 0 ? "" : `
+**Limitation.** These packages ship a native binary and publish neither an SBOM nor a list of the libraries linked into it, so what they embed is not itemised here: ${native.withoutSbom.map((p) => `\`${keyOf(p)}\` (${p.license ?? "licence not stated"})`).join(", ")}. Their own licence is in the npm section above.
+`;
+	return `### Libraries embedded in native binaries
+
+Some npm packages ship a compiled binary that links other libraries statically. The npm inventory above lists the
+package, not what is inside the binary. When the package publishes an SBOM, its components are listed here. These
+licences are reported, not enforced: the allow-list applies to the npm packages.
+
+${blocks}
+${outsideList ? `**Licences outside the allow-list** (reported for review, not forced):\n\n${outsideList}\n` : "No embedded component has a licence outside the allow-list.\n"}${missingList ? `\n**Components whose SBOM states no licence** (mostly build-time crates such as \`clap\` or \`cxx-build\`):\n\n${missingList}\n` : ""}${limits}`;
+}
+
 /** Documento de avisos a partir de los paquetes ya resueltos.
- *  @param {{rootPackage: any, kbol: any, packages: any[], pythonBoms: {kbol: any, di: any} | null, distributed: Set<string> | null}} input */
-export function renderNotices({ rootPackage, kbol, packages, pythonBoms, distributed }) {
+ *  @param {{rootPackage: any, kbol: any, packages: any[], pythonBoms: {kbol: any, di: any} | null, distributed: Set<string> | null, native: {withSbom: any[], withoutSbom: any[]}}} input */
+export function renderNotices({ rootPackage, kbol, packages, pythonBoms, distributed, native }) {
 	const { unique, idOf } = dedupeTexts(packages.flatMap((pkg) => pkg.files.map((f) => ({ owner: keyOf(pkg), file: f.name, text: f.text }))));
 	let cursor = 0;
 	const textIds = packages.map((pkg) => pkg.files.map((f) => ({ file: f.name, id: idOf[cursor++] })));
@@ -528,6 +610,8 @@ does not host it. Attribution and notice of the modification: \`resources/licens
 		return `### ${keyOf(pkg)}\nLicence: ${license}${pkg.repository ? ` · Repository: ${pkg.repository}` : ""}\nTexts: ${texts}\n`;
 	}).join("\n");
 
+	const nativeSection = renderNative(native, where);
+
 	const texts = unique.map((t) => `${anchor(t.id)}\n### ${t.id}\nUsed by: ${t.usedBy.join(", ")}\n\n\`\`\`text\n${t.text}\n\`\`\`\n`).join("\n");
 
 	return `# Third-party notices: ${rootPackage.name} ${rootPackage.version}
@@ -578,6 +662,7 @@ ${npmSection}
 | Microsoft Visual C++ runtime | n/a | installer | redistributable code; \`resources/licenses/stt/NOTICE.md\` |
 | Parakeet TDT 0.6B v3 (GGUF) | q8_0 | downloaded by the app on request | CC-BY-4.0; \`resources/licenses/stt/NOTICE.md\` |
 
+${nativeSection}
 ## Python components installed by the application
 
 The application prepares KBOL (${kbol.version}, pinned by SHA-256) at run time with uv, from its \`uv.lock\`.
@@ -634,11 +719,12 @@ export async function generate({ offlineOk = false } = {}) {
 
 	const standalone = join(root, ".next", "standalone");
 	const distributed = existsSync(join(standalone, "server.js")) ? new Set(installedPackages(standalone).packages.map(keyOf)) : null;
-	const notices = renderNotices({ rootPackage, kbol: KBOL, packages: resolved, pythonBoms, distributed });
+	const native = nativeInventory(resolved);
+	const notices = renderNotices({ rootPackage, kbol: KBOL, packages: resolved, pythonBoms, distributed, native });
 	const files = {
 		"THIRD-PARTY-NOTICES.md": notices,
 		"sbom-npm.cdx.json": `${JSON.stringify(bom, null, 2)}\n`,
-		"sbom-components.cdx.json": `${JSON.stringify(componentsBom(rootPackage), null, 2)}\n`,
+		"sbom-components.cdx.json": `${JSON.stringify(componentsBom(rootPackage, native), null, 2)}\n`,
 	};
 	if (pythonBoms) {
 		files["sbom-kbol.cdx.json"] = `${JSON.stringify(pythonBoms.kbol, null, 2)}\n`;
@@ -657,6 +743,8 @@ export async function generate({ offlineOk = false } = {}) {
 
 	const uniqueTexts = (notices.match(/^### L\d{3}$/gm) ?? []).length;
 	console.log(`[third-party] ${resolved.length} paquetes npm de producción, ${uniqueTexts} textos únicos; ${pythonBoms ? "SBOM de KBOL generados" : "SBOM de KBOL NO generados"}`);
+	const { outside } = nativeLicenseReport(native);
+	if (outside.size > 0) console.warn(`[third-party] AVISO: licencias fuera de la lista permitida en binarios nativos (se informan, no se imponen): ${[...outside.keys()].join(", ")}`);
 	for (const name of Object.keys(files)) console.log(`[third-party]   ${relative(root, join(out, name)).replaceAll("\\", "/")} (${statSync(join(out, name)).size} bytes)`);
 	return { out, packages: resolved };
 }
