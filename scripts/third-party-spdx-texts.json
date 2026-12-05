@@ -1,0 +1,40 @@
+{
+	"_comment": "Textos oficiales de la lista de licencias de SPDX para las licencias de los componentes embebidos en binarios nativos (los SBOM internos de los paquetes, p. ej. Skia en @napi-rs/canvas), que no traen fichero de licencia propio. Etiqueta fija de https://github.com/spdx/license-list-data (carpeta text/), nunca main. Cada texto va sellado por sha256 (sobre el texto con saltos de línea normalizados y sin espacios en los extremos). Solo se vuelcan al apéndice los usados por algún componente.",
+	"tag": "v3.29.0",
+	"verified": {
+		"on": "2026-12-05",
+		"note": "Descargados de la URL de cada entrada con la etiqueta fija. El de FTL coincide, salvo espacios y saltos de línea, con docs/FTL.TXT de freetype2 de Chromium en el commit que vendoriza Skia (264b5fbf5b912b39f98d038bf75d39be0a73f21b)."
+	},
+	"texts": {
+		"Zlib": {
+			"path": "third-party-texts/spdx.Zlib.txt",
+			"sha256": "93bbf912f82f210f3f67f515f79f383103e90ffad00c5b518fcc49698b73f0d1",
+			"source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.29.0/text/Zlib.txt"
+		},
+		"FTL": {
+			"path": "third-party-texts/spdx.FTL.txt",
+			"sha256": "dca490890ca707092cb62b84439b5cf9f11eac9ff076e81b358532120de3bb1a",
+			"source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.29.0/text/FTL.txt"
+		},
+		"ICU": {
+			"path": "third-party-texts/spdx.ICU.txt",
+			"sha256": "e0e89d8f981f57eb602c6ead215d973cfb0d361197e079308d05e0cb79c0d162",
+			"source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.29.0/text/ICU.txt"
+		},
+		"libpng-2.0": {
+			"path": "third-party-texts/spdx.libpng-2.0.txt",
+			"sha256": "1780bc4bcc9a81e1c2b1b615713b506932cbdcc57f6f21290a442c5ad43ac670",
+			"source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.29.0/text/libpng-2.0.txt"
+		},
+		"Unicode-3.0": {
+			"path": "third-party-texts/spdx.Unicode-3.0.txt",
+			"sha256": "361d7912957842f2ce61c774b14afba41ae91df84882982e6f7e749e01c07c91",
+			"source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.29.0/text/Unicode-3.0.txt"
+		},
+		"IJG": {
+			"path": "third-party-texts/spdx.IJG.txt",
+			"sha256": "626facc5e3dadf28197d3ca10f0d8b3bbdf6b1eaf0dfbd5576449f12d0fc6df0",
+			"source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.29.0/text/IJG.txt"
+		}
+	}
+}

@@ -9,7 +9,10 @@
 //
 // Política: todo paquete npm de producción debe tener una licencia SPDX de la lista permitida y al
 // menos un texto de licencia; si no, el script falla salvo excepción verificada en
-// scripts/third-party-exceptions.json. No hay dependencias nuevas: usa `npm sbom`, `uv export` y
+// scripts/third-party-exceptions.json. Lo mismo rige para los componentes que un binario nativo declara
+// en su propio SBOM (Skia y las crates de Rust de @napi-rs/canvas): su licencia debe estar en la lista o
+// tener excepción, y los textos de las licencias que no traen fichero propio salen de
+// scripts/third-party-spdx-texts.json. No hay dependencias nuevas: usa `npm sbom`, `uv export` y
 // los módulos de node.
 //
 // Uso: node scripts/third-party.mjs [--offline-ok]
@@ -31,7 +34,11 @@ const require = createRequire(import.meta.url);
 export const ALLOWED = [
 	"MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "0BSD", "Unlicense", "CC0-1.0", "BlueOak-1.0.0",
 	"Python-2.0", "MPL-2.0", "LGPL-3.0-or-later", "CC-BY-4.0", "WTFPL", "OFL-1.1",
+	// Permisivas; las usan los componentes embebidos en binarios nativos (Skia: FreeType, ICU, libjpeg-turbo, libpng, zlib).
+	"Zlib", "FTL", "ICU", "libpng-2.0", "Unicode-3.0", "IJG",
 ];
+/** Licencias permitidas cuyo texto no trae el SBOM de un binario nativo: se vuelca el de SPDX (third-party-spdx-texts.json). */
+export const SPDX_TEXT_LICENSES = ["Zlib", "FTL", "ICU", "libpng-2.0", "Unicode-3.0", "IJG"];
 const allowedSet = new Set(ALLOWED.map((id) => id.toLowerCase()));
 
 /** Licencias que obligan a algo más que conservar el aviso. */
@@ -41,6 +48,9 @@ const SPECIAL = [
 	["CC-BY-4.0", /^cc-by-/i],
 	["OFL-1.1", /^ofl-/i],
 	["GPL", /^a?gpl-/i],
+	["FTL", /^ftl$/i],
+	["IJG", /^ijg$/i],
+	["Unicode", /^(icu|unicode-3\.0)$/i],
 ];
 const specialOf = (id) => SPECIAL.find(([, re]) => re.test(id))?.[0] ?? null;
 
@@ -95,6 +105,12 @@ export function specialLicenses(expression) {
 	try { return need(parseSpdx(expression)); } catch { return []; }
 }
 export { specialOf };
+
+/** Identificadores de licencia de una expresión SPDX (sin operadores). Vacío si está mal formada. */
+export function licenseIds(expression) {
+	const walk = (node) => node.op === "id" ? [node.id] : node.args.flatMap(walk);
+	try { return [...new Set(walk(parseSpdx(expression)))]; } catch { return []; }
+}
 
 /** Expresión de un componente CycloneDX; varias entradas se exigen todas (criterio conservador). */
 export function licenseOfComponent(component) {
@@ -275,7 +291,8 @@ function npmInventory() {
 // Política y excepciones
 // ---------------------------------------------------------------------------------------------
 
-/** Carga las excepciones y los textos de licencia verificados que aportan (scripts/third-party-texts). */
+/** Carga las excepciones y los textos de licencia verificados que aportan (scripts/third-party-texts).
+ *  @returns {Record<string, any>} */
 export function loadExceptions() {
 	const data = JSON.parse(readFileSync(join(import.meta.dirname, "third-party-exceptions.json"), "utf8"));
 	const exceptions = {};
@@ -289,12 +306,30 @@ export function loadExceptions() {
 			if (sha256(normalizeText(text)) !== t.sha256) throw new Error(`Excepción ${key}: ${t.path} no coincide con el sha256 verificado`);
 			return { name: `(verified text: ${basename(t.path)})`, text };
 		});
-		if (texts.length === 0 && !item.noText && item.packageLicenseSha256 === undefined) {
-			throw new Error(`Excepción ${key}: sin texts, sin packageLicenseSha256 y sin noText que explique la ausencia`);
+		if (texts.length === 0 && !item.noText && !item.buildOnly && item.packageLicenseSha256 === undefined) {
+			throw new Error(`Excepción ${key}: sin texts, sin packageLicenseSha256 y sin noText ni buildOnly que expliquen la ausencia`);
 		}
 		exceptions[key] = { ...item, texts };
 	}
 	return exceptions;
+}
+
+/** Textos SPDX sellados de las licencias de los componentes embebidos. Falla si falta alguno de
+ *  `SPDX_TEXT_LICENSES` o si un fichero no coincide con su sha256.
+ *  @returns {{tag: string, texts: Map<string, {id: string, text: string, source: string}>}} */
+export function loadSpdxTexts() {
+	const data = JSON.parse(readFileSync(join(import.meta.dirname, "third-party-spdx-texts.json"), "utf8"));
+	if (!/^v\d+\.\d+/.test(data.tag ?? "")) throw new Error("third-party-spdx-texts.json: falta la etiqueta fija de license-list-data");
+	const texts = new Map();
+	for (const id of SPDX_TEXT_LICENSES) {
+		const item = data.texts?.[id];
+		if (!item) throw new Error(`third-party-spdx-texts.json: falta el texto de ${id}`);
+		if (!item.source?.includes(`/license-list-data/${data.tag}/`)) throw new Error(`third-party-spdx-texts.json: ${id} no apunta a la etiqueta ${data.tag}`);
+		const text = readFileSync(join(import.meta.dirname, item.path), "utf8");
+		if (sha256(normalizeText(text)) !== item.sha256) throw new Error(`third-party-spdx-texts.json: ${item.path} no coincide con el sha256 sellado`);
+		texts.set(id.toLowerCase(), { id, text, source: item.source });
+	}
+	return { tag: data.tag, texts };
 }
 
 /** Aplica la política a cada paquete: licencia efectiva, textos y errores. Pura sobre sus entradas
@@ -360,23 +395,34 @@ function nativeInventory(packages) {
 	return { withSbom, withoutSbom };
 }
 
-/** Licencias de lo que llevan dentro los binarios nativos. Se informan, no se imponen: la política de `ALLOWED`
- *  rige para los paquetes npm. Las que quedan fuera se listan aparte para que alguien las revise. */
-export function nativeLicenseReport(native) {
-	const outside = new Map();
-	const missing = new Map();
-	for (const { pkg, components } of native.withSbom) {
-		const key = `${pkg.name}@${pkg.version}`;
-		for (const c of components) {
-			if (c.license === null) {
-				missing.set(key, [...(missing.get(key) ?? []), `${c.name} ${c.version}`]);
-			} else if (!isAllowed(c.license)) {
-				if (!outside.has(c.license)) outside.set(c.license, []);
-				outside.get(c.license).push(`${c.name} ${c.version} (${key})`);
-			}
-		}
-	}
-	return { outside, missing };
+/** Aplica la política a lo que llevan dentro los binarios nativos: la licencia efectiva (la de la excepción
+ *  verificada si la hay, si no la del SBOM del paquete) debe estar en la lista permitida. Sin licencia, o fuera
+ *  de la lista y sin excepción, es un error. Las crates de compilación (`buildOnly` en su excepción) no se
+ *  enlazan en el binario: se conservan, marcadas, para documentarlas, pero no cuentan como distribuidas.
+ *  @returns {{withSbom: {pkg: any, components: any[]}[], withoutSbom: any[], errors: string[]}} */
+export function applyNativePolicy(native, exceptions) {
+	const errors = [];
+	const withSbom = native.withSbom.map(({ pkg, components }) => ({
+		pkg,
+		components: components.map((c) => {
+			const key = `${c.name}@${c.version}`;
+			const exception = exceptions[key] ?? null;
+			const license = exception ? exception.license : c.license;
+			const where = `${key} (${keyOf(pkg)})`;
+			if (!license) errors.push(`${where}: sin licencia declarada en el SBOM del paquete y sin excepción verificada`);
+			else if (!exception && !isAllowed(license)) errors.push(`${where}: licencia «${license}» fuera de la lista permitida y sin excepción verificada`);
+			return { ...c, license, declared: c.license, exception, buildOnly: exception?.buildOnly ?? null };
+		}),
+	}));
+	return { withSbom, withoutSbom: native.withoutSbom, errors };
+}
+
+/** El componente tal como lo declara el SBOM del paquete, con la licencia verificada si hay excepción. */
+function embeddedBomComponent(c) {
+	if (!c.exception) return c.component;
+	const properties = [...(c.component.properties ?? []), { name: "harnessacademico:license-verified", value: c.exception.verified.source }];
+	if (c.buildOnly) properties.push({ name: "harnessacademico:distribution", value: "build-time-only, not linked into the binary" });
+	return { ...c.component, licenses: [{ expression: c.license }], properties };
 }
 
 /** CycloneDX de lo que no es npm ni PyPI. `distribution` dice si viaja en el instalador. */
@@ -424,7 +470,7 @@ export function componentsBom(rootPackage, native) {
 			purl: `pkg:npm/${pkg.name.replace("@", "%40")}@${pkg.version}`,
 			licenses: [{ expression: pkg.license }], properties: property("bundled-in-installer"),
 			description: "Native binary: the components below are the ones its own SBOM (sbom.cdx.json) declares.",
-			components: inner.map((i) => i.component),
+			components: inner.map(embeddedBomComponent),
 		});
 	}
 	return {
@@ -491,39 +537,132 @@ function pythonTable(bom) {
 	return `| Package | Version | Licence |\n| --- | --- | --- |\n${rows.map((r) => `| ${r.join(" | ")} |`).join("\n")}\n`;
 }
 
-function renderNative(native, where) {
-	const { outside, missing } = nativeLicenseReport(native);
+/** La FreeType que Skia vendoriza en el binario (SBOM de @napi-rs/canvas): el crédito que pide la FTL lleva el año
+ *  de la versión usada. Si cambia el commit, hay que volver a mirarlo (docs/FTL.TXT y los años de la cabecera de
+ *  include/freetype/freetype.h en ese commit de https://chromium.googlesource.com/chromium/src/third_party/freetype2). */
+export const FREETYPE = { commit: "264b5fbf5b912b39f98d038bf75d39be0a73f21b", version: "2.14.2 plus later commits (2.14.3 development)", year: "2026" };
+/** La frase que la FTL sugiere para el crédito, con el año de la versión usada. */
+export const FREETYPE_CREDIT = `Portions of this software are copyright © ${FREETYPE.year} The FreeType Project (www.freetype.org). All rights reserved.`;
+/** Frase que exige la licencia IJG cuando solo se distribuye código ejecutable. */
+export const IJG_STATEMENT = "This software is based in part on the work of the Independent JPEG Group.";
+
+const shortVersion = (version) => (/^[0-9a-f]{40}$/.test(version) ? version.slice(0, 12) : version);
+
+function renderNative(native, where, textIdOf) {
+	const textsOf = (license) => licenseIds(license).map((id) => textIdOf.get(id.toLowerCase())).filter(Boolean).map((id) => `[${id}](#${id})`).join(", ") || "-";
 	const blocks = native.withSbom.map(({ pkg, components }) => {
-		const rows = components.map((c) => [c.name, c.version, c.license ?? "not stated in its SBOM"]).sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+		const linked = components.filter((c) => !c.buildOnly);
+		const buildOnly = components.filter((c) => c.buildOnly);
+		const corrected = linked.filter((c) => c.exception && c.declared !== c.license);
+		const rows = linked.map((c) => [c.name, c.version, c.license, textsOf(c.license)]).sort((x, y) => x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]));
+		const correctedList = corrected.map((c) => `- \`${c.name} ${c.version}\`: its SBOM states «${c.declared}», which is not a valid SPDX expression; verified as «${c.license}» (${c.exception.verified.source}).`).join("\n");
+		const buildOnlyList = buildOnly.map((c) => `- \`${c.name} ${c.version}\` (${c.license}; verified: ${c.exception.verified.source})`).join("\n");
 		return `#### ${pkg.name}@${pkg.version}
 
 ${where(pkg)}. The list is the one the package's own SBOM (\`sbom.cdx.json\`) declares: ${components.length} components (the libraries
-linked into the binary and the crates it is built from). It is also in \`sbom-components.cdx.json\`.
+linked into the binary and the crates it is built from), ${linked.length} of them linked or built into the binary. It is also in \`sbom-components.cdx.json\`.
 
-| Component | Version | Licence |
-| --- | --- | --- |
+| Component | Version | Licence | Text |
+| --- | --- | --- | --- |
 ${rows.map((r) => `| ${r.join(" | ")} |`).join("\n")}
-`;
+${correctedList ? `\n**Licences corrected by a verified exception** (\`scripts/third-party-exceptions.json\`):\n\n${correctedList}\n` : ""}${buildOnlyList ? `\n**Excluded: build-time crates, not linked into the binary.** The package's SBOM lists them without a licence. They are pulled in only by \`cxxbridge-cmd\`, a command-line tool that \`cxx\` declares as a build dependency under \`cfg(any())\` (never active) and that Cargo does not compile into the module, so they are not distributed and the licence check does not apply to them. Their licence, shown for the record, was read in the \`Cargo.toml\` of the published crate:\n\n${buildOnlyList}\n` : ""}`;
 	}).join("\n");
-	const outsideList = [...outside].sort((a, b) => a[0].localeCompare(b[0])).map(([license, who]) => `- \`${license}\`: ${who.join(", ")}`).join("\n");
-	const missingList = [...missing].map(([key, who]) => `- \`${key}\`: ${who.join(", ")}`).join("\n");
 	const limits = native.withoutSbom.length === 0 ? "" : `
 **Limitation.** These packages ship a native binary and publish neither an SBOM nor a list of the libraries linked into it, so what they embed is not itemised here: ${native.withoutSbom.map((p) => `\`${keyOf(p)}\` (${p.license ?? "licence not stated"})`).join(", ")}. Their own licence is in the npm section above.
 `;
 	return `### Libraries embedded in native binaries
 
 Some npm packages ship a compiled binary that links other libraries statically. The npm inventory above lists the
-package, not what is inside the binary. When the package publishes an SBOM, its components are listed here. These
-licences are reported, not enforced: the allow-list applies to the npm packages.
+package, not what is inside the binary. When the package publishes an SBOM, its components are listed here, and the
+licence policy applies to them as to the npm packages: each licence must be on the allow-list or have a verified
+exception, and the build fails otherwise. The \`Text\` column links the full text, taken from the SPDX licence list
+(the SBOMs ship none), for the licences that have one in the appendix; for the other licences of the embedded
+components (MIT, Apache-2.0, BSD and similar) this document lists the licence, not a text per component.
 
-${blocks}
-${outsideList ? `**Licences outside the allow-list** (reported for review, not forced):\n\n${outsideList}\n` : "No embedded component has a licence outside the allow-list.\n"}${missingList ? `\n**Components whose SBOM states no licence** (mostly build-time crates such as \`clap\` or \`cxx-build\`):\n\n${missingList}\n` : ""}${limits}`;
+${blocks}${limits}`;
+}
+
+/** Secciones de «Special obligations» de las licencias de componentes embebidos que piden algo más que conservar el
+ *  aviso: FTL (crédito), IJG (mención) y ICU/Unicode (aviso en la documentación). Solo salen las que hay.
+ *  @param {{pkg: any, c: any}[]} embedded componentes enlazados (no los `buildOnly`) */
+function embeddedSpecialSections(embedded, textIdOf) {
+	const byFamily = (family) => embedded.filter(({ c }) => specialLicenses(c.license).some((id) => specialOf(id) === family));
+	const labels = (items) => {
+		const packages = [...new Set(items.map(({ pkg }) => keyOf(pkg)))];
+		return `${items.map(({ c }) => `\`${c.name} ${shortVersion(c.version)}\``).join(", ")} (in ${packages.map((p) => `\`${p}\``).join(", ")})`;
+	};
+	const textLink = (id) => (textIdOf.has(id) ? `[${textIdOf.get(id)}](#${textIdOf.get(id)})` : "see the appendix");
+	const sections = [];
+
+	const ftl = byFamily("FTL");
+	if (ftl.length > 0) {
+		for (const { c } of ftl) {
+			if (c.version !== FREETYPE.commit) throw new Error(`FreeType ${c.version} no es el commit verificado (${FREETYPE.commit}): comprueba el año de su versión y actualiza FREETYPE en scripts/third-party.mjs`);
+		}
+		sections.push(`### FreeType (FTL)
+
+FreeType is linked into the native binary: ${labels(ftl)}. Obligation (FreeType Project LICENSE, "Credits"): acknowledge
+somewhere in the documentation that the FreeType code is used. The licence suggests this credit, with the year of the
+FreeType version actually used; the copy Skia vendors is Chromium's \`freetype2\` at commit \`${FREETYPE.commit}\`
+(FreeType ${FREETYPE.version}, copyright 1996-${FREETYPE.year} in its headers):
+
+> ${FREETYPE_CREDIT}
+
+The licence text is ${textLink("ftl")}; apart from whitespace it is the \`docs/FTL.TXT\` of that commit.
+`);
+	}
+
+	const ijg = byFamily("IJG");
+	if (ijg.length > 0) {
+		sections.push(`### IJG (Independent JPEG Group)
+
+The IJG licence is one of those of ${labels(ijg)}. Obligation: when only executable code is distributed, the
+accompanying documentation must state that the software is based in part on the work of the Independent JPEG Group, and
+the names of the IJG authors may not be used in advertising or publicity (the software may be referred to only as "the
+Independent JPEG Group's software"). Statement:
+
+> ${IJG_STATEMENT}
+
+The licence text is ${textLink("ijg")}.
+`);
+	}
+
+	const unicode = byFamily("Unicode");
+	if (unicode.length > 0) {
+		const icu = unicode.find(({ c }) => /^icu$/i.test(c.name));
+		const repository = icu?.c.component.properties?.find((p) => p.name === "cdx:skia:repositoryUrl")?.value;
+		sections.push(`### ICU and Unicode (ICU and Unicode-3.0 licences)
+
+Used by ${labels(unicode)}. Obligation: the copyright and permission notice must appear in the accompanying documentation
+(ICU: "supporting documentation"; Unicode-3.0: "associated Documentation"), and the name of the copyright holder may not
+be used in advertising or to promote the product. This document is that documentation: the texts are ${textLink("icu")} (ICU)
+and ${textLink("unicode-3.0")} (Unicode-3.0).${icu && repository ? ` The ICU copy that Skia vendors is Chromium's; its own \`LICENSE\` also reproduces the notices of other third-party data and tools it includes, at ${repository.replace(/\.git$/, "")}/+/${icu.c.version}/LICENSE.` : ""}
+`);
+	}
+	return sections.length === 0 ? "" : `${sections.join("\n")}\n`;
 }
 
 /** Documento de avisos a partir de los paquetes ya resueltos.
- *  @param {{rootPackage: any, kbol: any, packages: any[], pythonBoms: {kbol: any, di: any} | null, distributed: Set<string> | null, native: {withSbom: any[], withoutSbom: any[]}}} input */
-export function renderNotices({ rootPackage, kbol, packages, pythonBoms, distributed, native }) {
-	const { unique, idOf } = dedupeTexts(packages.flatMap((pkg) => pkg.files.map((f) => ({ owner: keyOf(pkg), file: f.name, text: f.text }))));
+ *  @param {{rootPackage: any, kbol: any, packages: any[], pythonBoms: {kbol: any, di: any} | null, distributed: Set<string> | null, native: {withSbom: any[], withoutSbom: any[]}, spdxTexts?: {tag: string, texts: Map<string, {id: string, text: string, source: string}>}}} input */
+export function renderNotices({ rootPackage, kbol, packages, pythonBoms, distributed, native, spdxTexts = { tag: "", texts: new Map() } }) {
+	// Textos SPDX de las licencias de los componentes embebidos que se enlazan (no las crates de compilación).
+	const embedded = native.withSbom.flatMap(({ pkg, components }) => components.filter((c) => !c.buildOnly).map((c) => ({ pkg, c })));
+	const spdxUsers = new Map();
+	for (const { pkg, c } of embedded) {
+		for (const id of licenseIds(c.license)) {
+			if (!spdxTexts.texts.has(id.toLowerCase())) continue;
+			if (!spdxUsers.has(id.toLowerCase())) spdxUsers.set(id.toLowerCase(), new Set());
+			spdxUsers.get(id.toLowerCase()).add(`${c.name} (embedded in ${keyOf(pkg)})`);
+		}
+	}
+	const spdxEntries = [...spdxUsers].sort((x, y) => x[0].localeCompare(y[0])).map(([id, users]) => ({ id, owner: [...users].join(", "), file: spdxTexts.texts.get(id).id, text: spdxTexts.texts.get(id).text }));
+	const { unique, idOf } = dedupeTexts([
+		...packages.flatMap((pkg) => pkg.files.map((f) => ({ owner: keyOf(pkg), file: f.name, text: f.text }))),
+		...spdxEntries,
+	]);
+	const npmFiles = packages.reduce((n, pkg) => n + pkg.files.length, 0);
+	const textIdOf = new Map(spdxEntries.map((entry, index) => [entry.id, idOf[npmFiles + index]]));
+	const spdxSourceOf = new Map(spdxEntries.map((entry) => [textIdOf.get(entry.id), spdxTexts.texts.get(entry.id).source]));
 	let cursor = 0;
 	const textIds = packages.map((pkg) => pkg.files.map((f) => ({ file: f.name, id: idOf[cursor++] })));
 
@@ -545,6 +684,7 @@ export function renderNotices({ rootPackage, kbol, packages, pythonBoms, distrib
 	};
 	const list = (family, extra) => (specials.get(family) ?? []).map(({ pkg, id }) => `- \`${keyOf(pkg)}\` (${id}). Source: ${pkg.repository ?? "see its npm page"}${pkg.tarball ? `; npm tarball: ${pkg.tarball}` : ""}. ${where(pkg)}.${extra?.(pkg) ?? ""}`).join("\n") || "- None in this build.";
 
+	const embeddedObligations = embeddedSpecialSections(embedded, textIdOf);
 	const obligations = `## Special obligations
 
 Preserving the notices below is not the only thing some licences require. These are the ones this build
@@ -582,7 +722,7 @@ Obligation: keep the copyright notice and the licence with the font, and do not 
 
 ${list("OFL-1.1")}
 
-### GPL and AGPL dependencies
+${embeddedObligations}### GPL and AGPL dependencies
 
 ${(specials.get("GPL")?.length ?? 0) > 0 ? list("GPL") : "- No npm package in this build requires a GPL or AGPL licence."}
 
@@ -610,9 +750,9 @@ does not host it. Attribution and notice of the modification: \`resources/licens
 		return `### ${keyOf(pkg)}\nLicence: ${license}${pkg.repository ? ` · Repository: ${pkg.repository}` : ""}\nTexts: ${texts}\n`;
 	}).join("\n");
 
-	const nativeSection = renderNative(native, where);
+	const nativeSection = renderNative(native, where, textIdOf);
 
-	const texts = unique.map((t) => `${anchor(t.id)}\n### ${t.id}\nUsed by: ${t.usedBy.join(", ")}\n\n\`\`\`text\n${t.text}\n\`\`\`\n`).join("\n");
+	const texts = unique.map((t) => `${anchor(t.id)}\n### ${t.id}\nUsed by: ${t.usedBy.join(", ")}${spdxSourceOf.has(t.id) ? `\nSource: ${spdxSourceOf.get(t.id)} (SPDX licence list, tag \`${spdxTexts.tag}\`)` : ""}\n\n\`\`\`text\n${t.text}\n\`\`\`\n`).join("\n");
 
 	return `# Third-party notices: ${rootPackage.name} ${rootPackage.version}
 
@@ -698,12 +838,16 @@ export async function generate({ offlineOk = false } = {}) {
 	const { KBOL } = require("../electron/kbol-gestionado.cjs");
 
 	const { bom, packages } = npmInventory();
-	const { resolved, errors } = applyPolicy(packages, loadExceptions());
-	if (errors.length > 0) {
-		console.error(`[third-party] ${errors.length} problema(s) de licencias:\n${errors.map((e) => `  - ${e}`).join("\n")}`);
+	const exceptions = loadExceptions();
+	const { resolved, errors } = applyPolicy(packages, exceptions);
+	const failPolicy = (list) => {
+		console.error(`[third-party] ${list.length} problema(s) de licencias:\n${list.map((e) => `  - ${e}`).join("\n")}`);
 		console.error("[third-party] Resuélvelo o añade una excepción verificada en scripts/third-party-exceptions.json.");
 		process.exit(1);
-	}
+	};
+	if (errors.length > 0) failPolicy(errors);
+	const native = applyNativePolicy(nativeInventory(resolved), exceptions);
+	if (native.errors.length > 0) failPolicy(native.errors);
 
 	let pythonBoms = null;
 	try {
@@ -719,8 +863,7 @@ export async function generate({ offlineOk = false } = {}) {
 
 	const standalone = join(root, ".next", "standalone");
 	const distributed = existsSync(join(standalone, "server.js")) ? new Set(installedPackages(standalone).packages.map(keyOf)) : null;
-	const native = nativeInventory(resolved);
-	const notices = renderNotices({ rootPackage, kbol: KBOL, packages: resolved, pythonBoms, distributed, native });
+	const notices = renderNotices({ rootPackage, kbol: KBOL, packages: resolved, pythonBoms, distributed, native, spdxTexts: loadSpdxTexts() });
 	const files = {
 		"THIRD-PARTY-NOTICES.md": notices,
 		"sbom-npm.cdx.json": `${JSON.stringify(bom, null, 2)}\n`,
@@ -743,8 +886,6 @@ export async function generate({ offlineOk = false } = {}) {
 
 	const uniqueTexts = (notices.match(/^### L\d{3}$/gm) ?? []).length;
 	console.log(`[third-party] ${resolved.length} paquetes npm de producción, ${uniqueTexts} textos únicos; ${pythonBoms ? "SBOM de KBOL generados" : "SBOM de KBOL NO generados"}`);
-	const { outside } = nativeLicenseReport(native);
-	if (outside.size > 0) console.warn(`[third-party] AVISO: licencias fuera de la lista permitida en binarios nativos (se informan, no se imponen): ${[...outside.keys()].join(", ")}`);
 	for (const name of Object.keys(files)) console.log(`[third-party]   ${relative(root, join(out, name)).replaceAll("\\", "/")} (${statSync(join(out, name)).size} bytes)`);
 	return { out, packages: resolved };
 }

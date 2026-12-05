@@ -1,5 +1,5 @@
 {
-	"_comment": "Excepciones a la politica de licencias de scripts/third-party.mjs. Clave: nombre@version exactos (una version nueva exige verificar de nuevo). Cada entrada necesita license (SPDX verificada), verified.on y verified.source (URL del fichero de licencia en el repositorio, a la version exacta); licenseSha256 fija el texto verificado, y licenseText aporta el texto si el paquete no trae fichero.",
+	"_comment": "Excepciones a la politica de licencias de scripts/third-party.mjs. Clave: nombre@version exactos (una version nueva exige verificar de nuevo). Cada entrada necesita license (SPDX verificada), verified.on y verified.source (URL del fichero de licencia en el repositorio, a la version exacta); licenseSha256 fija el texto verificado, y licenseText aporta el texto si el paquete no trae fichero. Entradas de crates de Rust (clave nombre@version): corrigen o completan la licencia que declara el sbom.cdx.json interno de un binario nativo; buildOnly explica por qué una crate sin licencia en el SBOM no se enlaza en el binario.",
 	"@aws-sdk/credential-provider-http@3.972.86": {
 		"license": "Apache-2.0",
 		"texts": [
@@ -218,12 +218,57 @@
 			"note": "Binario nativo de @resvg/resvg-js; mismo repositorio y licencia. Fuente: https://github.com/yisibl/resvg-js (y resvg, https://github.com/linebender/resvg)."
 		}
 	},
+	"anstyle@1.0.14": {
+		"license": "MIT OR Apache-2.0",
+		"buildOnly": "Solo de compilación, no se enlaza en el binario: dependencia de clap_builder, que solo usa clap, que solo usa cxxbridge-cmd. cxxbridge-cmd es dependencia de compilación de cxx bajo cfg(any()) (nunca activa), por eso Cargo.lock y el SBOM del paquete la listan, pero cargo no la compila para el módulo. Comprobado: ningún símbolo ni ruta de estas crates aparece en el .node.",
+		"verified": {
+			"on": "2026-12-05",
+			"source": "https://static.crates.io/crates/anstyle/anstyle-1.0.14.crate",
+			"note": "Licencia verificada en el Cargo.toml del .crate: «MIT OR Apache-2.0» (LICENSE-MIT y LICENSE-APACHE en el .crate). El SBOM del paquete no declara licencia; el Cargo.toml del .crate (su SHA-256 coincide con el del SBOM) la declara."
+		}
+	},
+	"clap_builder@4.6.7": {
+		"license": "MIT OR Apache-2.0",
+		"buildOnly": "Solo de compilación, no se enlaza en el binario: dependencia de clap, que solo usa cxxbridge-cmd. cxxbridge-cmd es dependencia de compilación de cxx bajo cfg(any()) (nunca activa), por eso Cargo.lock y el SBOM del paquete la listan, pero cargo no la compila para el módulo. Comprobado: ningún símbolo ni ruta de estas crates aparece en el .node.",
+		"verified": {
+			"on": "2026-12-05",
+			"source": "https://static.crates.io/crates/clap_builder/clap_builder-4.6.7.crate",
+			"note": "Licencia verificada en el Cargo.toml del .crate: «MIT OR Apache-2.0». El SBOM del paquete no declara licencia; el Cargo.toml del .crate (su SHA-256 coincide con el del SBOM) la declara."
+		}
+	},
+	"clap_lex@1.1.1": {
+		"license": "MIT OR Apache-2.0",
+		"buildOnly": "Solo de compilación, no se enlaza en el binario: dependencia de clap_builder, que solo usa clap, que solo usa cxxbridge-cmd. cxxbridge-cmd es dependencia de compilación de cxx bajo cfg(any()) (nunca activa), por eso Cargo.lock y el SBOM del paquete la listan, pero cargo no la compila para el módulo. Comprobado: ningún símbolo ni ruta de estas crates aparece en el .node.",
+		"verified": {
+			"on": "2026-12-05",
+			"source": "https://static.crates.io/crates/clap_lex/clap_lex-1.1.1.crate",
+			"note": "Licencia verificada en el Cargo.toml del .crate: «MIT OR Apache-2.0». El SBOM del paquete no declara licencia; el Cargo.toml del .crate (su SHA-256 coincide con el del SBOM) la declara."
+		}
+	},
+	"clap@4.6.7": {
+		"license": "MIT OR Apache-2.0",
+		"buildOnly": "Solo de compilación, no se enlaza en el binario: dependencia de cxxbridge-cmd. cxxbridge-cmd es dependencia de compilación de cxx bajo cfg(any()) (nunca activa), por eso Cargo.lock y el SBOM del paquete la listan, pero cargo no la compila para el módulo. Comprobado: ningún símbolo ni ruta de estas crates aparece en el .node.",
+		"verified": {
+			"on": "2026-12-05",
+			"source": "https://static.crates.io/crates/clap/clap-4.6.7.crate",
+			"note": "Licencia verificada en el Cargo.toml del .crate: «MIT OR Apache-2.0». El SBOM del paquete no declara licencia; el Cargo.toml del .crate (su SHA-256 coincide con el del SBOM) la declara."
+		}
+	},
 	"client-only@0.0.1": {
 		"license": "MIT",
 		"noText": "Ni el paquete ni ningún repositorio enlazado traen texto de licencia: solo la declaración MIT en el registro de npm y en su package.json.",
 		"verified": {
 			"on": "2026-12-02",
 			"source": "https://registry.npmjs.org/client-only/0.0.1"
+		}
+	},
+	"cxxbridge-cmd@1.0.205": {
+		"license": "MIT OR Apache-2.0",
+		"buildOnly": "Solo de compilación, no se enlaza en el binario: herramienta de línea de órdenes de cxx, solo en Cargo.lock. cxxbridge-cmd es dependencia de compilación de cxx bajo cfg(any()) (nunca activa), por eso Cargo.lock y el SBOM del paquete la listan, pero cargo no la compila para el módulo. Comprobado: ningún símbolo ni ruta de estas crates aparece en el .node.",
+		"verified": {
+			"on": "2026-12-05",
+			"source": "https://static.crates.io/crates/cxxbridge-cmd/cxxbridge-cmd-1.0.205.crate",
+			"note": "Licencia verificada en el Cargo.toml del .crate: «MIT OR Apache-2.0». El SBOM del paquete no declara licencia; el Cargo.toml del .crate (su SHA-256 coincide con el del SBOM) la declara."
 		}
 	},
 	"data-uri-to-buffer@4.0.1": {
@@ -252,6 +297,15 @@
 			"on": "2026-12-02",
 			"source": "https://github.com/wilsonpage/fastdom/blob/20e3e201c9bf4d875ad5fa8e9d99c6c61c2142d5/README.md",
 			"note": "Sin fichero de licencia en paquete ni repositorio; texto MIT en la sección License del README del paquete (1.0.12), copiada tal cual."
+		}
+	},
+	"fnv@1.0.7": {
+		"license": "Apache-2.0 OR MIT",
+		"noText": "Crate embebida: su texto es el de la licencia SPDX indicada (MIT y Apache-2.0 constan en el apéndice).",
+		"verified": {
+			"on": "2026-12-05",
+			"source": "https://raw.githubusercontent.com/servo/rust-fnv/4b4784ebfd3332dc61f0640764d6f1140e03a9ab/Cargo.toml",
+			"note": "El SBOM del paquete trae la cadena mal formada «Apache-2.0 / MIT», copiada del Cargo.toml del crate, que dice literalmente «Apache-2.0 / MIT» (en el .crate, cuyo SHA-256 coincide con el del SBOM, y en el repositorio servo/rust-fnv en la etiqueta v1.0.7, commit 4b4784ebfd3332dc61f0640764d6f1140e03a9ab: https://raw.githubusercontent.com/servo/rust-fnv/4b4784ebfd3332dc61f0640764d6f1140e03a9ab/Cargo.toml). La «/» es la sintaxis antigua de Cargo para «o»: el crate ofrece Apache-2.0 o MIT a elección (LICENSE-APACHE y LICENSE-MIT en el repositorio). Expresión SPDX correcta: «Apache-2.0 OR MIT»."
 		}
 	},
 	"khroma@2.1.0": {
@@ -366,6 +420,15 @@
 			"on": "2026-12-02",
 			"source": "https://github.com/wilsonpage/strictdom/blob/3b4a4138ccc94e3c09505c7873907e3a5cc2544e/README.md",
 			"note": "Sin fichero de licencia en paquete ni repositorio; texto MIT en la sección License del README del paquete (1.0.1), copiada tal cual."
+		}
+	},
+	"strsim@0.11.1": {
+		"license": "MIT",
+		"buildOnly": "Solo de compilación, no se enlaza en el binario: dependencia de clap_builder, que solo usa clap, que solo usa cxxbridge-cmd. cxxbridge-cmd es dependencia de compilación de cxx bajo cfg(any()) (nunca activa), por eso Cargo.lock y el SBOM del paquete la listan, pero cargo no la compila para el módulo. Comprobado: ningún símbolo ni ruta de estas crates aparece en el .node.",
+		"verified": {
+			"on": "2026-12-05",
+			"source": "https://static.crates.io/crates/strsim/strsim-0.11.1.crate",
+			"note": "Licencia verificada en el Cargo.toml del .crate: «MIT» (fichero LICENSE en el .crate). El SBOM del paquete no declara licencia; el Cargo.toml del .crate (su SHA-256 coincide con el del SBOM) la declara."
 		}
 	}
 }

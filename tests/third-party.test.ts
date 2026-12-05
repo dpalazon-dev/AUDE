@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { applyPolicy, dedupeTexts, embeddedComponents, installedPackages, isAllowed, licenseFileNames, licenseOfComponent, missingFromNotices, nativeLicenseReport, parseSpdx, specialLicenses } from "../scripts/third-party.mjs";
+import { applyNativePolicy, applyPolicy, dedupeTexts, embeddedComponents, FREETYPE_CREDIT, IJG_STATEMENT, installedPackages, isAllowed, licenseFileNames, licenseIds, licenseOfComponent, loadExceptions, loadSpdxTexts, missingFromNotices, parseSpdx, renderNotices, specialLicenses } from "../scripts/third-party.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "third-party-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -31,6 +31,21 @@ describe("política SPDX", () => {
 		assert.equal(isAllowed("Apache-2.0 AND LGPL-3.0-or-later AND MIT"), true);
 		assert.equal(isAllowed("MIT AND GPL-3.0-only"), false);
 		assert.equal(isAllowed("MIT AND (GPL-3.0-only OR ISC)"), true);
+	});
+
+	it("acepta las licencias permisivas de los componentes embebidos, también en expresiones compuestas", () => {
+		for (const id of ["Zlib", "FTL", "ICU", "libpng-2.0", "Unicode-3.0", "IJG"]) assert.equal(isAllowed(id), true, id);
+		assert.equal(isAllowed("BSD-3-Clause AND IJG AND Zlib"), true);
+		assert.equal(isAllowed("(MIT OR Apache-2.0) AND Unicode-3.0"), true);
+		assert.equal(isAllowed("Zlib OR Apache-2.0 OR MIT"), true);
+		assert.equal(isAllowed("BSD-3-Clause AND Totally-Free-1.0"), false);
+		assert.deepEqual(licenseIds("(MIT OR Apache-2.0) AND Unicode-3.0"), ["MIT", "Apache-2.0", "Unicode-3.0"]);
+	});
+
+	it("la «/» antigua de Cargo no es una expresión SPDX y no se acepta", () => {
+		assert.equal(isAllowed("Apache-2.0 / MIT"), false);
+		assert.equal(isAllowed("Apache-2.0 OR MIT"), true);
+		assert.deepEqual(licenseIds("Apache-2.0 / MIT"), []);
 	});
 
 	it("una expresión mal formada no se acepta", () => {
@@ -60,6 +75,15 @@ describe("obligaciones especiales", () => {
 		assert.deepEqual(specialLicenses("(MPL-2.0 OR Apache-2.0)"), []);
 		assert.deepEqual(specialLicenses("MPL-2.0 OR LGPL-3.0-or-later"), ["MPL-2.0"]);
 		assert.deepEqual(specialLicenses("MIT"), []);
+	});
+
+	it("detecta FTL, IJG y ICU o Unicode, y no la zlib ni la libpng", () => {
+		assert.deepEqual(specialLicenses("FTL"), ["FTL"]);
+		assert.deepEqual(specialLicenses("BSD-3-Clause AND IJG AND Zlib"), ["IJG"]);
+		assert.deepEqual(specialLicenses("(MIT OR Apache-2.0) AND Unicode-3.0"), ["Unicode-3.0"]);
+		assert.deepEqual(specialLicenses("ICU"), ["ICU"]);
+		assert.deepEqual(specialLicenses("Zlib OR Apache-2.0 OR MIT"), []);
+		assert.deepEqual(specialLicenses("libpng-2.0"), []);
 	});
 });
 
@@ -174,10 +198,117 @@ describe("componentes embebidos en binarios nativos", () => {
 		assert.deepEqual(embeddedComponents(undefined), []);
 	});
 
-	it("informa de las licencias fuera de la lista y de las que no declaran ninguna, sin forzar nada", () => {
-		const pkg = { name: "@x/native", version: "1.0.0", dir: "unused", license: "MIT", repository: null, tarball: null };
-		const { outside, missing } = nativeLicenseReport({ withSbom: [{ pkg, components: embeddedComponents(sbom) }], withoutSbom: [] });
-		assert.deepEqual([...outside.keys()], ["FTL"]);
-		assert.deepEqual(missing.get("@x/native@1.0.0"), ["clap 4.0.0"]);
+	const pkg = { name: "@x/native", version: "1.0.0", dir: "unused", license: "MIT", repository: null, tarball: null };
+	const native = (components: ReturnType<typeof embeddedComponents>) => ({ withSbom: [{ pkg, components }], withoutSbom: [] });
+	const verified = { on: "2026-01-01", source: "https://example.invalid/Cargo.toml" };
+
+	it("falla con una licencia fuera de la lista o ausente, y con una cadena mal formada", () => {
+		const { errors } = applyNativePolicy(native(embeddedComponents({
+			components: [
+				{ type: "library", name: "invented", version: "1.0.0", licenses: [{ expression: "Totally-Free-1.0" }] },
+				{ type: "library", name: "bare", version: "2.0.0" },
+				{ type: "library", name: "fnv", version: "1.0.7", licenses: [{ expression: "Apache-2.0 / MIT" }] },
+				{ type: "library", name: "ok", version: "1.0.0", licenses: [{ expression: "Zlib" }] },
+			],
+		})), {});
+		assert.equal(errors.length, 3);
+		assert.match(errors[0] ?? "", /invented@1\.0\.0 \(@x\/native@1\.0\.0\).*Totally-Free-1\.0/);
+		assert.match(errors[1] ?? "", /bare@2\.0\.0.*sin licencia/);
+		assert.match(errors[2] ?? "", /fnv@1\.0\.7.*Apache-2\.0 \/ MIT/);
+	});
+
+	it("una excepción verificada corrige la licencia, solo para la versión exacta", () => {
+		const bom = { components: [{ type: "library", name: "fnv", version: "1.0.7", licenses: [{ expression: "Apache-2.0 / MIT" }] }] };
+		const exceptions = { "fnv@1.0.7": { license: "Apache-2.0 OR MIT", noText: "texto SPDX", verified, texts: [] } };
+		const ok = applyNativePolicy(native(embeddedComponents(bom)), exceptions);
+		assert.deepEqual(ok.errors, []);
+		assert.equal(ok.withSbom[0]?.components[0]?.license, "Apache-2.0 OR MIT");
+		assert.equal(ok.withSbom[0]?.components[0]?.declared, "Apache-2.0 / MIT");
+		assert.equal(applyNativePolicy(native(embeddedComponents({ components: [{ ...bom.components[0], version: "1.0.8" }] })), exceptions).errors.length, 1);
+	});
+
+	it("una crate de compilación sin licencia en el SBOM no falla si su excepción lo explica, y queda marcada", () => {
+		const bom = { components: [{ type: "library", name: "clap", version: "4.6.7" }] };
+		const exceptions = { "clap@4.6.7": { license: "MIT OR Apache-2.0", buildOnly: "solo de compilación", verified, texts: [] } };
+		const { errors, withSbom } = applyNativePolicy(native(embeddedComponents(bom)), exceptions);
+		assert.deepEqual(errors, []);
+		assert.equal(withSbom[0]?.components[0]?.buildOnly, "solo de compilación");
+		assert.equal(applyNativePolicy(native(embeddedComponents(bom)), {}).errors.length, 1);
+	});
+});
+
+describe("excepciones y textos SPDX del repositorio", () => {
+	it("las excepciones del repositorio cargan, y fnv lleva la expresión correcta con su fuente", () => {
+		const exceptions = loadExceptions();
+		assert.equal(exceptions["fnv@1.0.7"]?.license, "Apache-2.0 OR MIT");
+		assert.equal(isAllowed(exceptions["fnv@1.0.7"]?.license ?? ""), true);
+		assert.match(exceptions["fnv@1.0.7"]?.verified.source ?? "", /servo\/rust-fnv\/[0-9a-f]{40}\/Cargo\.toml$/);
+	});
+
+	it("las seis crates sin licencia en el SBOM constan como de compilación, con licencia permitida y verificada", () => {
+		const exceptions = loadExceptions();
+		for (const key of ["anstyle@1.0.14", "clap@4.6.7", "clap_builder@4.6.7", "clap_lex@1.1.1", "cxxbridge-cmd@1.0.205", "strsim@0.11.1"]) {
+			assert.ok(exceptions[key]?.buildOnly, key);
+			assert.equal(isAllowed(exceptions[key]?.license ?? ""), true, key);
+			assert.match(exceptions[key]?.verified.source ?? "", /^https:\/\/static\.crates\.io\/crates\//, key);
+		}
+	});
+
+	it("los textos SPDX están sellados, con etiqueta fija y no desde main", () => {
+		const { tag, texts } = loadSpdxTexts();
+		assert.match(tag, /^v\d+\.\d+/);
+		assert.deepEqual([...texts.values()].map((t: { id: string }) => t.id).sort(), ["FTL", "IJG", "ICU", "Unicode-3.0", "Zlib", "libpng-2.0"].sort());
+		for (const t of texts.values() as Iterable<{ id: string; text: string; source: string }>) {
+			assert.ok(t.source.includes(`/license-list-data/${tag}/text/`), t.id);
+			assert.ok(t.text.length > 500, t.id);
+		}
+		assert.match(texts.get("ftl")?.text ?? "", /The FreeType Project LICENSE/);
+	});
+});
+
+describe("aviso generado de los componentes embebidos", () => {
+	const input = {
+		rootPackage: { name: "x", version: "1.0.0" },
+		kbol: { version: "0" },
+		packages: [],
+		pythonBoms: null,
+		distributed: null,
+	};
+	const pkg = { name: "@x/native", version: "1.0.0", dir: "unused", license: "MIT", repository: null, tarball: null };
+	const bom = {
+		components: [
+			{ type: "library", name: "freetype", version: "264b5fbf5b912b39f98d038bf75d39be0a73f21b", licenses: [{ license: { id: "FTL" } }] },
+			{ type: "library", name: "libjpeg-turbo", version: "abc", licenses: [{ expression: "BSD-3-Clause AND IJG AND Zlib" }] },
+			{ type: "library", name: "clap", version: "4.6.7" },
+		],
+	};
+	const exceptions = { "clap@4.6.7": { license: "MIT OR Apache-2.0", buildOnly: "x", verified: { on: "2026-01-01", source: "https://example.invalid/clap.crate" }, texts: [] } };
+	const render = (components = bom) => {
+		const policy = applyNativePolicy({ withSbom: [{ pkg, components: embeddedComponents(components) }], withoutSbom: [] }, exceptions);
+		assert.deepEqual(policy.errors, []);
+		return renderNotices({ ...input, native: policy, spdxTexts: loadSpdxTexts() });
+	};
+
+	it("incluye el crédito de FreeType, la mención del IJG y los textos SPDX en el apéndice, enlazados desde la tabla", () => {
+		const notices = render();
+		assert.ok(notices.includes(FREETYPE_CREDIT));
+		assert.ok(notices.includes(IJG_STATEMENT));
+		const ftl = /\| freetype \| \S+ \| FTL \| \[(L\d+)\]/.exec(notices)?.[1];
+		assert.ok(ftl, "la tabla enlaza el texto de FTL");
+		assert.match(notices, new RegExp(`<a id="${ftl}"></a>\\n### ${ftl}\\nUsed by: freetype[^\\n]*\\nSource: https://raw\\.githubusercontent\\.com/spdx/license-list-data/v[\\d.]+/text/FTL\\.txt`));
+		assert.match(notices, /The FreeType Project LICENSE/);
+		assert.match(notices, /\| libjpeg-turbo \| abc \| BSD-3-Clause AND IJG AND Zlib \| \[L\d+\]\(#L\d+\), \[L\d+\]\(#L\d+\) \|/);
+	});
+
+	it("documenta como excluidas las crates de compilación y no las pone en la tabla", () => {
+		const notices = render();
+		assert.match(notices, /Excluded: build-time crates, not linked into the binary/);
+		assert.match(notices, /- `clap 4\.6\.7` \(MIT OR Apache-2\.0; verified: https:\/\/example\.invalid\/clap\.crate\)/);
+		assert.doesNotMatch(notices, /\| clap \|/);
+	});
+
+	it("el crédito de FreeType rehúsa un commit de FreeType no verificado", () => {
+		const other = { components: [{ type: "library", name: "freetype", version: "0".repeat(40), licenses: [{ license: { id: "FTL" } }] }] };
+		assert.throws(() => render(other), /FreeType/);
 	});
 });
