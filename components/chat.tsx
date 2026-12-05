@@ -10,7 +10,8 @@ import { useDibujo } from "./dibujar/use-dibujo";
 import { contenidoConDibujo } from "./dibujar/contenido";
 import type { Trazo } from "./dibujar/trazos";
 import { activeProblemOccurrenceOf, claveDeBorradorDeProblema, esHerramientaDeTrabajo, imagenResueltaAntigua, superficieDeSteer, registroDeHerramienta, surfaceOfDetails, trabajoPendiente, problemaPendiente, resolucionesDeProblemas, textoDeIntento, toClientQuestion, trabajoEnCurso, vistaDeProblema, type A2uiActionMessage, type BorradorDeSuperficie, type QuestionData } from "@/src/core";
-import { newMessageId } from "@/src/core";
+import { INVESTIGACION_BLOQUEADA_PREFIJO, newMessageId } from "@/src/core";
+import { EstadoDeDivulgacion } from "@/components/aviso-divulgacion";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
 import { Hint } from "@/components/ui/hint";
@@ -1837,6 +1838,11 @@ ${m.texto}` : m.texto);
 												// instead of silence (question tools used to render null,
 												// so a flailing quiz loop read as a stall). Aborts are
 												// terminal — nothing retries — so they stay silent.
+												// Excepcion (H1): research que se niega porque la conversacion tiene datos privados no es un
+												// reintento a ciegas, es una decision del alumno: se le ofrece «Permitir…» en el sitio de la llamada.
+												if (part.type === "tool-research" && part.state === "output-error" && part.errorText?.startsWith(INVESTIGACION_BLOQUEADA_PREFIJO)) {
+													return <div key={`divulgacion-${pi}`} className="my-1"><EstadoDeDivulgacion chatId={chatId} /></div>;
+												}
 												if (
 													part.state === "output-error" &&
 													part.type.startsWith("tool-") &&

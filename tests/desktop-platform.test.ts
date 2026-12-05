@@ -221,7 +221,7 @@ describe("desktop window chrome", () => {
 		runInNewContext(readFileSync(new URL("../electron/preload.cjs", import.meta.url), "utf8"), context);
 		assert.equal(bridge.platform, "win32");
 		assert.deepEqual(Object.keys(bridge).sort(), [
-			"chatgpt", "checkForUpdates", "chooseAttachmentFolder", "concederArchivos", "confirmarAccesoAmplio", "elegirCarpetaPermitida", "expandWindow", "getUpdateState", "getZoom", "installUpdate", "onOpenSettings", "onRecorrerApp", "onRepetirTutorial", "onUpdateStatus", "onZoom", "platform", "setAppearance", "subscriptions",
+			"chatgpt", "checkForUpdates", "chooseAttachmentFolder", "concederArchivos", "confirmarAccesoAmplio", "elegirCarpetaPermitida", "expandWindow", "getUpdateState", "getZoom", "installUpdate", "onOpenSettings", "onRecorrerApp", "onRepetirTutorial", "onUpdateStatus", "onZoom", "permitirInvestigar", "platform", "setAppearance", "subscriptions",
 		]);
 		const appearance = { mode: "light", background: "#eeeeee" };
 		(bridge.setAppearance as (a: unknown) => void)(appearance);

@@ -58,11 +58,22 @@ export interface ChatRecord {
 	/** Concesiones de lectura de ficheros de ESTA conversacion (H1/H3): lo que el alumno adjunto con un
 	 * gesto nativo. Se suman a las carpetas de Ajustes solo para las llamadas de este chat. Ausente = ninguna. */
 	concesiones?: ConcesionChat[];
+	/** Marca pegajosa «datos privados» (H1): la pone la primera vez que una herramienta de ficheros devuelve un
+	 * resultado correcto en esta conversacion y no se quita. Mientras este y no haya divulgacion concedida, el
+	 * job `research` no se despacha. Ausente = ninguno. */
+	datosPrivados?: boolean;
+	/** Permiso del alumno (ISO 8601) para que el tutor investigue en internet en esta conversacion aunque
+	 * tenga datos privados (H1). Revocable. Ausente = no concedido. */
+	divulgacionInvestigacion?: string;
 	/** Schema version. Absence denotes version 1; writes stamp the current
 	 * supported version. Reads refuse records stamped newer than this build
 	 * so a downgraded app cannot rewrite an unsupported record. */
 	version?: number;
 }
+
+/** Arranque del error que recibe el modelo cuando `research` se niega por datos privados (H1). La interfaz lo
+ * reconoce para ofrecer «Permitir…» en lugar de la linea generica de reintento. */
+export const INVESTIGACION_BLOQUEADA_PREFIJO = "Internet research is blocked in this conversation";
 
 /** Una concesion de lectura ligada a una conversacion. `ruta` es el realpath en el momento de concederse:
  * un archivo concede exactamente esa ruta; una carpeta, su subarbol. La comparacion se hace siempre contra el

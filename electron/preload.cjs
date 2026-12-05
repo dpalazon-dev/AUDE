@@ -48,6 +48,9 @@
  *       "settings-folder" o null.
  *     window.lh.confirmarAccesoAmplio() — confirmacion nativa para quitar la restriccion; {token}
  *       "unrestrict" solo si el usuario confirma, o null.
+ *     window.lh.permitirInvestigar(chatId) — confirmacion nativa para que el tutor investigue en internet en una
+ *       conversacion con datos privados; {token} "research-disclosure" de ese chat solo si el usuario confirma,
+ *       o null. Recibe solo el id de la conversacion.
  *   getPathForFile ya no se expone: nadie necesita una ruta sin ficha, y la ruta que llega a la interfaz es
  *   la que devuelve concederArchivos.
  *
@@ -93,6 +96,8 @@ contextBridge.exposeInMainWorld("lh", {
 	chooseAttachmentFolder: () => ipcRenderer.invoke("lh:attachment:pick", "folder"),
 	elegirCarpetaPermitida: () => ipcRenderer.invoke("lh:concesiones:carpeta"),
 	confirmarAccesoAmplio: () => ipcRenderer.invoke("lh:concesiones:amplio"),
+	// Solo el id de la conversacion (nunca una ruta): el dialogo nativo explica que sale y a quien.
+	permitirInvestigar: (chatId) => ipcRenderer.invoke("lh:concesiones:investigar", chatId),
 	...(process.argv?.includes("--lh-web-subscriptions") ? {
 		subscriptionTransport: "web",
 		openSubscriptionBrowser: (action) => ipcRenderer.invoke("lh:subscriptions:web-browser", action),

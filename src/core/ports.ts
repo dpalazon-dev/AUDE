@@ -96,6 +96,14 @@ export interface ChatStore {
 	addFileGrant(id: string, grant: ConcesionChat): ConcesionChat[];
 	/** Quita la concesion de una ruta (estrechar: no necesita ficha). Devuelve la lista resultante. */
 	removeFileGrant(id: string, ruta: string): ConcesionChat[];
+	/** Pone la marca pegajosa «datos privados» (H1). Idempotente, silencioso y sin tocar updatedAt. Chat
+	 *  desconocido (borrado a mitad de turno) = nada que marcar. */
+	markPrivateData(id: string): void;
+	/** Estado de divulgacion de la conversacion: la marca y el instante del permiso de investigar (ISO), si
+	 *  hay. Lectura saneada; los registros viejos no tienen ninguno. Chat desconocido = sin marca ni permiso. */
+	researchDisclosure(id: string): { privateData: boolean; granted?: string };
+	/** Fija (ISO) o retira (null) el permiso de investigar. Silencioso y sin tocar updatedAt. */
+	setResearchDisclosure(id: string, granted: string | null): void;
 }
 
 // ─── GraphStore — the append-only evidence ledgers (data/graph) ──────────────

@@ -9,6 +9,7 @@ interface PathBridge {
 	chooseAttachmentFolder(...args: unknown[]): Promise<unknown>;
 	elegirCarpetaPermitida(...args: unknown[]): Promise<unknown>;
 	confirmarAccesoAmplio(...args: unknown[]): Promise<unknown>;
+	permitirInvestigar(...args: unknown[]): Promise<unknown>;
 	[key: string]: unknown;
 }
 
@@ -80,7 +81,7 @@ describe("preload de concesiones: solo funciones con gesto nativo detras", () =>
 		const f = fixture(() => "");
 		assert.deepEqual(Object.keys(f.bridge).sort(), [
 			"chatgpt", "checkForUpdates", "chooseAttachmentFolder", "concederArchivos", "confirmarAccesoAmplio", "elegirCarpetaPermitida", "expandWindow",
-			"getUpdateState", "getZoom", "installUpdate", "onOpenSettings", "onRecorrerApp", "onRepetirTutorial", "onUpdateStatus", "onZoom", "platform", "setAppearance", "subscriptions",
+			"getUpdateState", "getZoom", "installUpdate", "onOpenSettings", "onRecorrerApp", "onRepetirTutorial", "onUpdateStatus", "onZoom", "permitirInvestigar", "platform", "setAppearance", "subscriptions",
 		]);
 		assert.equal(f.bridge.platform, "darwin");
 		for (const name of ["getPathForFile", "webUtils", "ipcRenderer", "electron", "fs", "require", "readFile", "writeFile", "uploadFile", "openPath", "conceder", "concederRuta", "grant"]) {
@@ -94,6 +95,14 @@ describe("preload de concesiones: solo funciones con gesto nativo detras", () =>
 		await f.bridge.elegirCarpetaPermitida("/private", { defaultPath: "/private" });
 		await f.bridge.confirmarAccesoAmplio({ kind: "unrestrict" }, "/private");
 		assert.deepEqual(f.invoked, [["lh:attachment:pick", "folder"], ["lh:concesiones:carpeta"], ["lh:concesiones:amplio"]]);
+		assert.deepEqual(f.supplied, []);
+	});
+
+	it("permitirInvestigar recibe solo el id de la conversacion: no expone ni reenvia rutas ni opciones", async () => {
+		const f = fixture(() => "", () => ({ token: "t" }));
+		assert.equal(f.bridge.permitirInvestigar.length, 1, "un unico parametro");
+		await f.bridge.permitirInvestigar("chat_1", "/private", { defaultPath: "/private" });
+		assert.deepEqual(f.invoked, [["lh:concesiones:investigar", "chat_1"]]);
 		assert.deepEqual(f.supplied, []);
 	});
 

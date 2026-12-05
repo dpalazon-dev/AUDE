@@ -24,6 +24,17 @@ const AVISO_ACCESO_AMPLIO = {
 	cancelar: "Cancelar",
 };
 
+const ID_DE_CHAT = /^[A-Za-z0-9_-]{1,128}$/;
+
+const AVISO_INVESTIGAR = {
+	titulo: "Permitir investigar en internet",
+	mensaje: "Las preguntas de investigación que envía el tutor pueden incluir información de tus archivos de esta conversación.",
+	detalle: "Esas preguntas van al proveedor de búsqueda que tengas configurado y a los sitios web que se consulten " +
+		"(y a r.jina.ai, que abre páginas en su nombre, si hace falta como respaldo). Puedes quitar este permiso cuando quieras desde la conversación.",
+	permitir: "Permitir investigar",
+	cancelar: "Cancelar",
+};
+
 /** Ventana de la app + remitente de confianza, o lanza. Devuelve la ventana. */
 function ventanaDeConfianza(event, { BrowserWindow, trustedAppWindows, origin }) {
 	const win = BrowserWindow.fromWebContents(event.sender);
@@ -97,4 +108,28 @@ async function confirmarAccesoAmplio(event, deps) {
 	return response === 1 ? { token: emitirConcesion(secreto, { kind: "unrestrict" }) } : null;
 }
 
-module.exports = { ventanaDeConfianza, elegirCarpetaPermitida, elegirCarpetaDeChat, concederArchivos, confirmarAccesoAmplio, MAX_ARCHIVOS, NO_DISPONIBLE };
+/**
+ * Confirmacion nativa para que el tutor investigue en internet en UNA conversacion con datos privados: ficha
+ * "research-disclosure" ligada a ese chat solo si el usuario pulsa «Permitir». El chatId lo da el renderer, pero
+ * solo nombra la conversacion: no concede nada por si mismo, y el servidor comprueba que la ficha sea del chat de la ruta.
+ * El boton por defecto y el de cancelar (Esc, cerrar) es «Cancelar».
+ */
+async function permitirInvestigar(event, chatId, deps) {
+	const win = ventanaDeConfianza(event, deps);
+	const secreto = exigirSecreto(deps.secreto);
+	if (typeof chatId !== "string" || !ID_DE_CHAT.test(chatId)) throw new Error("Invalid conversation id.");
+	const aviso = AVISO_INVESTIGAR;
+	const { response } = await deps.dialog.showMessageBox(win, {
+		type: "warning",
+		title: aviso.titulo,
+		message: aviso.mensaje,
+		detail: aviso.detalle,
+		buttons: [aviso.cancelar, aviso.permitir],
+		defaultId: 0,
+		cancelId: 0,
+		noLink: true,
+	});
+	return response === 1 ? { token: emitirConcesion(secreto, { kind: "research-disclosure", chatId }) } : null;
+}
+
+module.exports = { ventanaDeConfianza, permitirInvestigar, elegirCarpetaPermitida, elegirCarpetaDeChat, concederArchivos, confirmarAccesoAmplio, MAX_ARCHIVOS, NO_DISPONIBLE };
