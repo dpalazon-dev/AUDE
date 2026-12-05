@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
-	ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BookOpenIcon, CalendarIcon, ChartColumnIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon,
+	ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BookOpenIcon, CalendarIcon, ChartColumnIcon, ChevronDownIcon, ChevronRightIcon,
 	CircleCheckIcon, FileTextIcon, FlagIcon, GripVerticalIcon, LayersIcon, ListIcon, ListTodoIcon, NotebookPenIcon, PencilIcon, PlayIcon,
 	PlusIcon, SettingsIcon, Trash2Icon,
 } from "lucide-react";
@@ -45,6 +45,7 @@ import { RUTA_PLANES } from "./planes";
 import { rutaLector } from "./documentos";
 import { rutaCuaderno } from "./cuadernos";
 import type { ElementoPlan, LecturaPlanes, LecturaUnidad, PlanLeido, TipoElemento } from "./tipos";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export const rutaPlan = (id: string) => `/plan/${id}`;
 const rutaUnidad = (id: string) => `/unidad/${id}`;
@@ -530,15 +531,12 @@ function FilaItinerario({ elemento: e, indice, anterior, siguiente, ocupado, pro
 				className="size-4 shrink-0 cursor-grab text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-60"
 			/>
 			<span className="relative z-10 flex size-6 shrink-0 items-center justify-center">
-				<input
-					type="checkbox"
+				<Checkbox
 					checked={e.hecho}
 					disabled={ocupado}
 					aria-label={`${e.hecho ? "Desmarcar" : "Marcar"} «${e.titulo}» como hecho`}
-					onChange={() => acciones.cambiar({ op: "edit", elementoId: e.id, hecho: !e.hecho })}
-					className="peer size-6 cursor-pointer appearance-none rounded-full border-[1.5px] border-foreground/35 bg-background outline-none transition-colors hover:border-foreground/70 checked:border-foreground checked:bg-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-default"
+					onCheckedChange={() => acciones.cambiar({ op: "edit", elementoId: e.id, hecho: !e.hecho })}
 				/>
-				<CheckIcon aria-hidden="true" strokeWidth={3} className="pointer-events-none absolute size-3.5 text-background opacity-0 peer-checked:opacity-100" />
 			</span>
 			<Icono aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0 text-foreground/80" />
 			<div className="min-w-0 flex-1">

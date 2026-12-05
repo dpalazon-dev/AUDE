@@ -126,7 +126,7 @@ describe("shared tree presentation", () => {
 									<TreeCell data-column="zero" style={{ width: 0 }} />
 								</TreeHeader>
 								<TreeRow data-testid="width-row" depth={depth} variant={variant} selectionColumn={selectionColumn}
-									selection={suppliedSelection ? <TreeCheckbox checked readOnly aria-label="Select" /> : undefined}
+									selection={suppliedSelection ? <TreeCheckbox checked aria-label="Select" /> : undefined}
 									disclosure={disclosure ? <TreeDisclosure open={false} aria-label="Expand" /> : undefined}
 									trailing={<>
 										<TreeCell data-column="percent" style={{ width: "25%" }} />
@@ -155,8 +155,10 @@ describe("shared tree presentation", () => {
 							}
 							if (selectionColumn) {
 								const selection = children.shift()!;
-								assert.equal(selection.tagName, suppliedSelection ? "INPUT" : "SPAN");
+								assert.equal(selection.tagName, suppliedSelection ? "BUTTON" : "SPAN");
 								assert.ok(selection.classList.contains("size-3.5"));
+								// Fuera de un formulario, Radix pinta en el servidor la casilla oculta que acompaña al botón.
+								if (suppliedSelection) assert.equal(children.shift()!.tagName, "INPUT");
 							}
 							if (disclosure) assert.equal(children.shift()!.getAttribute("aria-label"), "Expand");
 							assert.equal(children.shift()!.textContent, "Primary");
@@ -197,7 +199,7 @@ describe("shared tree presentation", () => {
 		</>}>Primary</TreeRow>);
 		assert.match(html, /class="w-14 shrink-0 text-right">42<\/span>/);
 		assert.match(html, /class="w-20 shrink-0"><\/span>/);
-		assert.doesNotMatch(html, /type="checkbox"|aria-expanded=/);
+		assert.doesNotMatch(html, /role="checkbox"|aria-expanded=/);
 	});
 });
 

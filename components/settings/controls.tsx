@@ -11,6 +11,7 @@
 
 import { useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
 
 /** A section block: pronounced mono heading + content. */
 export function SettingsSection({
@@ -105,7 +106,7 @@ export function SettingsMenuTrigger({
 	</button>;
 }
 
-/** The on/off switch — a plain button in the switch role. */
+/** The on/off switch. */
 export function Toggle({
 	checked,
 	disabled,
@@ -127,46 +128,16 @@ export function Toggle({
 	title?: string;
 }) {
 	return (
-		<button
-			type="button"
-			role="switch"
-			aria-checked={checked}
+		<Switch
+			checked={checked}
+			onCheckedChange={onChange}
 			aria-label={label}
 			{...(title ? { title } : {})}
 			disabled={disabled}
 			data-testid={`toggle-${label.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
-			onClick={() => onChange(!checked)}
-			className={cn(
-				"anillo-foco relative h-4.5 w-8 shrink-0 rounded-full border border-border transition-colors",
-				// Owner (2026-09-20): on is a gray track with a WHITE disc (a full-white
-				// track was too loud); off stays the muted track. Theme wave: the on
-				// track is the theme accent (Default's accent IS that gray).
-				checked ? "bg-(--lh-accent)" : "bg-muted",
-				disabled && "cursor-not-allowed",
-			)}
 		>
-			{discIcon ? (
-				// The icon IS the disc: same size, same slide, same state colors —
-				// only the knob's face changes (the invert affordance).
-				<span
-					className={cn(
-						"absolute left-0 top-0.5 flex size-3 items-center justify-center rounded-full transition-transform",
-						checked ? "translate-x-4 text-foreground" : "translate-x-0.5 text-muted-foreground",
-					)}
-				>
-					{discIcon}
-				</span>
-			) : (
-				<span
-					className={cn(
-						"absolute left-0 top-0.5 size-3 rounded-full transition-transform",
-						// 2px inset from each inner edge, both states (owner round: the on
-						// disc used to touch the pill's right edge).
-						checked ? "translate-x-4 bg-foreground" : "translate-x-0.5 bg-muted-foreground",
-					)}
-				/>
-			)}
-		</button>
+			{discIcon}
+		</Switch>
 	);
 }
 

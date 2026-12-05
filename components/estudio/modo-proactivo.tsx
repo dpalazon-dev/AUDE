@@ -10,10 +10,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
 import { useSettingsDialog } from "@/components/settings/settings-dialog.tsx";
 import type { AvisoModo, EstadoProactivo, ModoCuaderno } from "./cuadernos";
 import { ETIQUETA_MODO, textoAviso, type MotivoAviso } from "./proactivo";
-import { TINTA_MARGEN } from "./margen-cuaderno";
 
 export interface ModoProactivoProps {
 	modo: ModoCuaderno;
@@ -55,21 +55,17 @@ export function ModoProactivo(props: ModoProactivoProps) {
 		// Sin caja propia: el interruptor y lo que le acompaña entran en la línea de la cabecera, y el aviso baja a su propio renglón
 		// al final de ella (`basis-full`, `order-last`).
 		<div className="contents" data-modo={modo}>
-			<button
-				type="button" role="switch" aria-checked={activo} data-modo-interruptor
-				title="Que el tutor lea mientras escribes y comente cuando paras"
-				// Lo que se pide es lo contrario del modo guardado, no del que se ve: con el tope agotado o sin modelo económico el cuaderno
-				// se ve apagado pero sigue guardado como «Lee y comenta solo», y pulsar debe dejarlo apagado de verdad.
-				onClick={() => cambiarModo(modo === "proactivo" ? "a-peticion" : "proactivo")}
-				className="inline-flex h-7 items-center gap-2 rounded-full border border-border px-2.5 font-sans text-xs text-foreground/90 outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
-			>
-				<span
-					aria-hidden="true"
-					className={cn("size-2 rounded-full transition-opacity", activo ? "opacity-100" : "bg-muted-foreground/40 opacity-60", leyendo && "motion-safe:animate-pulse")}
-					style={activo ? { backgroundColor: TINTA_MARGEN } : undefined}
+			<label className="inline-flex h-7 items-center gap-2 font-sans text-xs text-foreground/90">
+				<Switch
+					data-modo-interruptor
+					checked={activo}
+					title="Que el tutor lea mientras escribes y comente cuando paras"
+					// Lo que se pide es lo contrario del modo guardado, no del que se ve: con el tope agotado o sin modelo económico el cuaderno
+					// se ve apagado pero sigue guardado como «Lee y comenta solo», y pulsar debe dejarlo apagado de verdad.
+					onCheckedChange={() => cambiarModo(modo === "proactivo" ? "a-peticion" : "proactivo")}
 				/>
 				<span>{ETIQUETA_MODO[activo ? "proactivo" : "a-peticion"]}</span>
-			</button>
+			</label>
 			{leyendo && <span role="status" className="font-sans text-xs text-muted-foreground">Leyendo…</span>}
 			{children}
 			{(motivo || error) && (

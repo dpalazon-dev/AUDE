@@ -63,6 +63,7 @@
  * camera never moves.
  */
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NotesImportControl, NotesImportErrors, NotesImportNotices, useNotesImport } from "@/components/notes-import.tsx";
 import { SettingsSlider as SettingSlider } from "@/components/settings/controls";
@@ -527,15 +528,13 @@ function GraphSettingsControl({
 							</span>
 							<label className="flex cursor-pointer items-center justify-between text-xs text-muted-foreground">
 								<span>Background colors</span>
-								<input
-									type="checkbox"
+								<Checkbox
 									checked={settings.regions.enabled}
-									onChange={(e) =>
+									onCheckedChange={(next) =>
 										changeSettings((cur) => ({
 											...cur,
-											regions: { ...cur.regions, enabled: e.target.checked },
+											regions: { ...cur.regions, enabled: next === true },
 										}))}
-										className="accent-primary"
 								/>
 							</label>
 							<SettingSlider
@@ -612,11 +611,9 @@ function GraphSettingsControl({
 							    (constant at any zoom, unlike node labels). */}
 							<label className="flex cursor-pointer items-center justify-between text-xs text-muted-foreground">
 								<span>Cluster labels</span>
-								<input
-									type="checkbox"
+								<Checkbox
 									checked={settings.clusterLabels}
-									onChange={(e) => changeSettings((cur) => ({ ...cur, clusterLabels: e.target.checked }))}
-									className="accent-primary"
+									onCheckedChange={(next) => changeSettings((cur) => ({ ...cur, clusterLabels: next === true }))}
 								/>
 							</label>
 							<SettingSlider

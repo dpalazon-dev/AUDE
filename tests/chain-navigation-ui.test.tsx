@@ -58,7 +58,7 @@ it("Find focuses/selects chains search, and Down enters results without changing
 	assert.equal((await key("ArrowLeft", search)).defaultPrevented, false); assert.equal(focused, search);
 	assert.equal((await key("ArrowDown", search)).defaultPrevented, true);
 	assert.deepEqual(activeKey(), ["source", "b"]); assert.equal(focused, active()); assert.ok(scrolled > 0);
-	assert.equal(document.querySelectorAll('input[type="checkbox"]:checked').length, 0);
+	assert.equal(document.querySelectorAll('[role="checkbox"][data-state="checked"]').length, 0);
 });
 it("Right enters newly rendered children; Left focuses and collapses each parent through all four layers", async () => {
 	await mount(); await key("ArrowDown"); await key("ArrowDown"); assert.deepEqual(activeKey(), ["folder", "outer"]);
@@ -112,7 +112,7 @@ it("rename arrows stay in the input, and modal-owned keyboard focus disables bot
 it("Space clicks only the focused row's enabled checkbox; text editing and checkbox-free chain rows retain native behavior", async () => {
 	await mount(); await key("ArrowDown");
 	let clicks = 0;
-	const checkbox = active()!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+	const checkbox = active()!.querySelector<HTMLButtonElement>('button[role="checkbox"]')!;
 	checkbox.click = () => { clicks++; };
 	assert.equal((await key(" ")).defaultPrevented, true); assert.equal(clicks, 1);
 	checkbox.disabled = true; assert.equal((await key(" ")).defaultPrevented, false); assert.equal(clicks, 1);
@@ -124,8 +124,8 @@ it("Space clicks only the focused row's enabled checkbox; text editing and check
 });
 it("blank space below the tree clears row highlighting and focus, without toggling checked entries", async () => {
 	await mount(); await key("ArrowDown"); assert.ok(active()); assert.equal(focused, active());
-	const checkbox = active()!.querySelector<HTMLInputElement>('input[type="checkbox"]')!; checkbox.checked = true;
-	await point('[data-testid="source-root-drop"]'); assert.equal(active(), null); assert.equal(focused, undefined); assert.equal(checkbox.checked, true);
+	const checkbox = active()!.querySelector<HTMLButtonElement>('button[role="checkbox"]')!; checkbox.setAttribute("data-state", "checked");
+	await point('[data-testid="source-root-drop"]'); assert.equal(active(), null); assert.equal(focused, undefined); assert.equal(checkbox.getAttribute("data-state"), "checked");
 });
 it("programmatic focus waits for a just-created row to render, then highlights and scrolls it", async () => {
 	let addRow: () => void;

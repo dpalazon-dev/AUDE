@@ -20,7 +20,7 @@ export function SourceDragRow({ kind, id, name, enabled, children, ...props }: H
 	return <RowEditing.Provider value={setEditing}>
 		<div {...props} data-source-drag-row={id} draggable={enabled && !editing}
 			onDragStart={(event) => {
-				if (!enabled || editing || (event.target as Element).closest('input:not([type="checkbox"]),textarea,[contenteditable="true"]')) { event.preventDefault(); return; }
+				if (!enabled || editing || (event.target as Element).closest('input,textarea,[contenteditable="true"]')) { event.preventDefault(); return; }
 				event.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ kind, id }));
 				event.dataTransfer.effectAllowed = "move";
 				const preview = event.currentTarget.ownerDocument.createElement("div");
@@ -184,7 +184,7 @@ export function SourceFolderTree<T extends TreeSource>({ groups, directory, quer
 						disabled={entryCheck ? false : empty ? !allowEmptySelection : members.length === 0}
 						checked={entryCheck?.checked ?? (empty ? selectedFolders.has(folder.id) : members.length > 0 && selectedCount === members.length)}
 						indeterminate={entryCheck?.indeterminate ?? (!empty && selectedCount > 0 && selectedCount < members.length)}
-						onChange={(e) => { if (entryCheck || empty) onToggleFolder(folder.id, e.target.checked); else onToggleNodes(members, e.target.checked); }} />
+						onCheckedChange={(next) => { if (entryCheck || empty) onToggleFolder(folder.id, next === true); else onToggleNodes(members, next === true); }} />
 					<TreeDisclosure plain open={open} aria-label={`Expand folder ${folder.name}`} data-testid={`folder-toggle-${folder.id}`}
 						onClick={() => onToggleExpanded(folder.id)} />
 					<button type="button" data-source-icon data-testid={`folder-icon-${folder.id}`} aria-expanded={open} aria-label={`Expand folder ${folder.name}`}

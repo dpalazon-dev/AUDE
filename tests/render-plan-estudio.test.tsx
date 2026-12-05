@@ -56,7 +56,7 @@ describe("PaginaPlanEstudio", () => {
 
 	it("cada elemento se marca, y un hito enseña su fecha sin campo vacío", () => {
 		const html = pagina();
-		assert.match(html, /<input type="checkbox"[^>]*aria-label="Desmarcar «Leer el capítulo 3» como hecho"[^>]*checked=""/);
+		assert.match(html, /<button(?=[^>]*role="checkbox")(?=[^>]*aria-label="Desmarcar «Leer el capítulo 3» como hecho")(?=[^>]*data-state="checked")/);
 		assert.match(html, /aria-label="Fecha de «Examen parcial»: 20 de enero de 2027. Cambiar"[^>]*>.*20 ene 2027/);
 		assert.doesNotMatch(html, /type="date"/);
 	});

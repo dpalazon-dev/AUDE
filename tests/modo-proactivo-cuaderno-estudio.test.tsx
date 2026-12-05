@@ -131,7 +131,7 @@ function montar() {
 	const dom = parseHTML("<html><head></head><body><div id='root'></div></body></html>");
 	const globals: Record<string, unknown> = {
 		window: dom.window, document: dom.document, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
-		SVGElement: dom.window.SVGElement, IS_REACT_ACT_ENVIRONMENT: true,
+		SVGElement: dom.window.SVGElement, HTMLFormElement: dom.window.HTMLFormElement, IS_REACT_ACT_ENVIRONMENT: true,
 	};
 	const saved = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 	Object.assign(globalThis, globals);

@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioG
 import type { Tinta } from "./cuadernos";
 import { colorDePersonaje as punto, todos, type ListaPersonajes, type Personaje } from "./personajes";
 import { TINTAS, colorDeTinta } from "./tintas";
+import { useConfirmar } from "@/components/use-confirmar";
 
 /** Lo que quien estudia escribe de un personaje suyo; con `id`, edita ese. */
 export interface CambioPersonaje { id?: string; nombre: string; descripcion: string; tinta: Tinta }
@@ -110,8 +111,15 @@ export function ContenidoGestor({ lista, guardar, borrar }: { lista: ListaPerson
 		}
 		setEnviando(false);
 	};
+	const { confirmar, dialogo } = useConfirmar();
 	const quitar = async (p: Personaje) => {
-		if (!window.confirm(`¿Borrar a «${p.nombre}»? Sus comentarios se quedan en los cuadernos con su firma.`)) return;
+		const acepta = await confirmar({
+			titulo: `¿Borrar a «${p.nombre}»?`,
+			descripcion: "Sus comentarios se quedan en los cuadernos con su firma.",
+			confirmar: "Borrar personaje",
+			destructiva: true,
+		});
+		if (!acepta) return;
 		setError(null);
 		try { await borrar(p.id); if (editando !== "nuevo" && editando?.id === p.id) setEditando(null); } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
 	};
@@ -168,6 +176,7 @@ export function ContenidoGestor({ lista, guardar, borrar }: { lista: ListaPerson
 						<Button type="button" size="sm" disabled={lleno} onClick={() => abrir("nuevo")} data-nuevo-personaje>Nuevo personaje</Button>
 					</div>
 				)}
+			{dialogo}
 		</>
 	);
 }

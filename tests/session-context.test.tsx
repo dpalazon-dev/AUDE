@@ -123,6 +123,6 @@ describe("DeleteSessionDialog — the node-dialog shape (owner flow rework 2026-
 		assert.match(del, /border-destructive\/50/);
 		assert.match(html, /data-testid="delete-confirm"[^>]*>Borrando…</); // busy label on Delete
 		// the checkbox survives a busy render (disabled, not unmounted)
-		assert.match(html, /data-testid="delete-traces-checkbox"[^>]*disabled=""/);
+		assert.match(html.match(/<button[^>]*data-testid="delete-traces-checkbox"[^>]*>/)?.[0] ?? "", /disabled=""/);
 	});
 });

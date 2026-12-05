@@ -22,6 +22,7 @@ import { llamarEstudio } from "./llamar";
 import { ErrorDeLectura } from "./error-lectura";
 import { LecturaPdfBloque } from "./lectura-pdf";
 import { FALTA_DOCLING } from "@/src/core";
+import { useConfirmar } from "@/components/use-confirmar";
 import {
 	ANCLA_SUBIR, ESTADO_DOCUMENTO, rotuloSeccion, rutaLector, subirArchivo,
 	type ArchivoSubida, type DetalleDocumento, type DocumentoEstudio, type ProgresoSubida,
@@ -295,13 +296,18 @@ function Detalle({ detalle, unidades, ocupado, acciones }: { detalle: DetalleDoc
 }
 
 /** Pregunta antes de borrar, nombrando lo que lo usa. */
-async function confirmarBorrado(d: DocumentoEstudio): Promise<boolean> {
+async function confirmarBorrado(d: DocumentoEstudio, confirmar: ReturnType<typeof useConfirmar>["confirmar"]): Promise<boolean> {
 	const vinculos = await llamarEstudio<{ units: { title: string }[]; notebooks: { title: string }[] }>("documento-vinculos", { id: d.id });
 	const usos = [
 		vinculos.units.length ? `Dejará de ser fuente de: ${vinculos.units.map(u => `«${u.title}»`).join(", ")}.` : "",
 		vinculos.notebooks.length ? `Los cuadernos ${vinculos.notebooks.map(n => `«${n.title}»`).join(", ")} conservan sus notas y citas, sin el vínculo.` : "",
 	].filter(Boolean).join("\n");
-	return window.confirm(`¿Borrar «${d.title}» de la Biblioteca?${usos ? `\n\n${usos}` : ""}\n\nEl registro y el PDF subido van a la papelera de los datos de Estudio. Los hechos ya confirmados en tu base no cambian.`);
+	return confirmar({
+		titulo: `¿Borrar «${d.title}» de la Biblioteca?`,
+		descripcion: `${usos ? `${usos}\n\n` : ""}El registro y el PDF subido van a la papelera de los datos de Estudio. Los hechos ya confirmados en tu base no cambian.`,
+		confirmar: "Borrar documento",
+		destructiva: true,
+	});
 }
 
 /** La página conectada: lee los documentos del espacio activo y se refresca con los avisos de Estudio. */
@@ -316,6 +322,7 @@ export function Biblioteca() {
 	const [error, setError] = useState<string | null>(null);
 	const [errorLectura, setErrorLectura] = useState(false);
 	const [aviso, setAviso] = useState<string | null>(null);
+	const { confirmar, dialogo } = useConfirmar();
 
 	const ultima = useRef(0);
 	const leer = useCallback(async () => {
@@ -398,9 +405,10 @@ export function Biblioteca() {
 					),
 					registrarEnBase: (documentId) => void operar(() => llamarEstudio("kb-registrar-documento", { documentId }), "Registrado en la base de conocimiento."),
 					reintentar: (d) => void operar(() => llamarEstudio("incorporar-documento", { path: d.path, title: d.title })),
-					borrar: (d) => void operar(async () => { if (await confirmarBorrado(d)) { await llamarEstudio("borrar-documento", { id: d.id, expectedRevision: d.revision }); if (abierto === d.id) setAbierto(null); } }),
+					borrar: (d) => void operar(async () => { if (await confirmarBorrado(d, confirmar)) { await llamarEstudio("borrar-documento", { id: d.id, expectedRevision: d.revision }); if (abierto === d.id) setAbierto(null); } }),
 				}}
 			/>
+			{dialogo}
 		</div>
 	);
 }

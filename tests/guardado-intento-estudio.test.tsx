@@ -53,7 +53,7 @@ describe("pantalla de intento, pintada", () => {
 describe("salirGuardando", () => {
 	it("si guarda bien, sale sin preguntar", async () => {
 		const pasos: string[] = [];
-		await salirGuardando(async () => { pasos.push("guardar"); }, () => { pasos.push("preguntar"); return true; }, () => pasos.push("salir"));
+		await salirGuardando(async () => { pasos.push("guardar"); }, async () => { pasos.push("preguntar"); return true; }, () => pasos.push("salir"));
 		assert.deepEqual(pasos, ["guardar", "salir"]);
 	});
 
@@ -61,10 +61,10 @@ describe("salirGuardando", () => {
 		const falla = async () => { throw new Error("caído"); };
 		const preguntas: string[] = [];
 		let salio = false;
-		await salirGuardando(falla, (t) => { preguntas.push(t); return false; }, () => { salio = true; });
+		await salirGuardando(falla, async (t) => { preguntas.push(t); return false; }, () => { salio = true; });
 		assert.equal(salio, false);
 		assert.deepEqual(preguntas, [AVISO_SALIR_SIN_GUARDAR]);
-		await salirGuardando(falla, () => true, () => { salio = true; });
+		await salirGuardando(falla, async () => true, () => { salio = true; });
 		assert.equal(salio, true);
 	});
 });
