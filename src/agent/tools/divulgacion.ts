@@ -9,7 +9,7 @@ import { INVESTIGACION_BLOQUEADA_PREFIJO } from "../../core/contracts.ts";
  * la pregunta sale hacia el proveedor de busqueda y los sitios consultados, y podria incluir lo que leyo.
  *
  * La composicion del servidor fija las dos funciones (como las concesiones de lectura, ver file-access.ts):
- * el agente no importa el almacen. Sin composicion no hay registro donde marcar ni nada que bloquear.
+ * el agente no importa el almacen. Sin composicion falla cerrado: research queda bloqueada.
  */
 
 export interface EstadoDivulgacion {
@@ -19,7 +19,10 @@ export interface EstadoDivulgacion {
 	investigacionConcedida: boolean;
 }
 
-const SIN_DATOS: EstadoDivulgacion = { datosPrivados: false, investigacionConcedida: false };
+/** Sin composicion instalada no se sabe que leyo la conversacion: se trata como marcada y sin permiso (falla
+ *  cerrado, como CLOSED_POLICY en file-access.ts). `marcar` sin composicion no puede registrar nada y no hace
+ *  falta: el estado por defecto ya bloquea research. */
+const SIN_COMPOSICION: EstadoDivulgacion = { datosPrivados: true, investigacionConcedida: false };
 
 interface Proveedor {
 	leer: (chatId: string) => EstadoDivulgacion;
@@ -30,7 +33,7 @@ interface Proveedor {
 const CLAVE = Symbol.for("learnharness.divulgacion.proveedor");
 function proveedor(): Proveedor {
 	const g = globalThis as Record<symbol, Proveedor | undefined>;
-	return g[CLAVE] ?? { leer: () => SIN_DATOS, marcar: () => {} };
+	return g[CLAVE] ?? { leer: () => SIN_COMPOSICION, marcar: () => {} };
 }
 
 export function setEstadoDeDivulgacion(nuevo: Proveedor): void {
