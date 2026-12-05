@@ -85,6 +85,8 @@ export interface ResearcherRunOptions {
 	/** URLs escritas por el alumno en la conversacion del job (role user): una de las tres fuentes de
 	 *  procedencia de URL (agent/tools/url-provenance.ts). Las lee el runner del registro del chat. */
 	learnerUrls?: readonly string[];
+	/** Cada URL que web_fetch o web_fetch_pdf abrieron de verdad (con procedencia y respuesta correcta); las rechazadas no llegan. */
+	onUrlFetched?: (url: string) => void;
 	abortSignal?: AbortSignal;
 	onUsage?: (usage: Usage) => void;
 	onToolStart?: (toolName: string, args: unknown) => void;
@@ -100,7 +102,7 @@ export interface ResearcherRunOptions {
 export async function runResearcherAgent(prompt: string, opts: ResearcherRunOptions = {}): Promise<string> {
 	// Procedencia de URL por job (H1): web_fetch y web_fetch_pdf solo abren URLs vistas en busquedas de este
 	// job, en paginas que ya leyo o en mensajes del alumno; lo que solo diga la pregunta o el modelo, no.
-	const procedencia = new ProcedenciaDeUrl(opts.learnerUrls);
+	const procedencia = new ProcedenciaDeUrl(opts.learnerUrls, opts.onUrlFetched);
 	const tools = Object.values(createWebTools(opts.search ?? (() => null), procedencia));
 	if (opts.pdfDir) tools.push(...Object.values(createPdfReadTools(opts.pdfDir, procedencia)));
 	const { text } = await runSubagent(tools, {

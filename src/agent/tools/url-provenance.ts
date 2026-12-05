@@ -79,8 +79,14 @@ export function urlsDeMensajesDelAlumno(mensajes: readonly unknown[] | undefined
 export class ProcedenciaDeUrl {
 	private readonly vistas = new Set<string>();
 
-	constructor(urlsDelAlumno: readonly string[] = []) {
+	/** `alLeer`: aviso de cada URL que una herramienta abrio de verdad (rechazada por procedencia o fallida, no). */
+	constructor(urlsDelAlumno: readonly string[] = [], private readonly alLeer?: (url: string) => void) {
 		for (const url of urlsDelAlumno) this.anadirUrl(url);
+	}
+
+	/** Una herramienta recibio una respuesta correcta de esta URL: unica via por la que una URL llega a las fuentes del job. */
+	registrarLectura(url: string): void {
+		this.alLeer?.(url);
 	}
 
 	private anadirUrl(url: string, base?: string): void {

@@ -104,6 +104,7 @@ async function fetchAndExtract(url: string, procedencia: ProcedenciaDeUrl): Prom
 	const finalUrl = resp.url || url;
 	const sourceLine = `Source: ${finalUrl} (HTTP ${resp.status})`;
 	procedencia.anadirPagina(finalUrl);
+	procedencia.registrarLectura(finalUrl);
 	// Los enlaces que el modelo VE en lo que devolvemos son los que pasan a tener procedencia.
 	const devolver = (texto: string): string => {
 		procedencia.anadirEnlacesDePagina(texto, finalUrl);
