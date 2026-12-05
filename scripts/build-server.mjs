@@ -77,6 +77,41 @@ for (const extra of ["dist", path.join("node_modules", "electron")]) {
 	}
 }
 
+// 2d) Allow-list of the standalone root (R20, 2026-12): when the tracer cannot tell which folder a dynamic
+// path.join/resolve reads, it copies the WHOLE repository into the standalone (468 MB, with tests, docs,
+// vendor and a .git that held a personal path). Every other guard looks for one named leak; this one
+// refuses anything that is not what the server really needs, so a new leak cannot pass by having a new name.
+// Run after the build-only removals above (dist, node_modules/electron).
+const ROOT_ENTRIES = new Map([
+	["server.js", "entry point written by Next (output: standalone)"],
+	["package.json", "manifest that server.js and the traced modules resolve against"],
+	["node_modules", "the traced subset of dependencies"],
+	[".next", "server build (and, copied by step 1, .next/static)"],
+	["public", "copied by step 1: served as static files"],
+	["src", "runtime assets read from disk (src/agent/prompts, src/agent/image-processing workers), see SRC_ENTRIES"],
+	["build-commit.txt", "written by desktop-dist-win.mjs after this script, and checked against HEAD"],
+]);
+// The tracer copies only the files the server opens, and today they all live under src/agent.
+const SRC_ENTRIES = new Set(["agent"]);
+const FORBIDDEN_ROOT = /^(\.git|tests|docs|vendor|AGENTS\.md|package-lock\.json|.*\.tsbuildinfo)$/;
+const stray = [];
+for (const name of fs.readdirSync(STANDALONE)) {
+	if (FORBIDDEN_ROOT.test(name)) stray.push(`${name} (forbidden: repository content, never part of the server)`);
+	else if (!ROOT_ENTRIES.has(name)) stray.push(`${name} (not in the allow-list)`);
+}
+if (exists(path.join(STANDALONE, "src"))) {
+	for (const name of fs.readdirSync(path.join(STANDALONE, "src"))) {
+		if (!SRC_ENTRIES.has(name)) stray.push(`${path.join("src", name)} (not in the allow-list)`);
+	}
+}
+if (stray.length) {
+	console.error("[build-server] REFUSING: the standalone root contains entries the server does not need:");
+	for (const entry of stray) console.error(`             ${entry}`);
+	console.error("             The tracer probably swept the repository in: look for a dynamic path.join/resolve over a user or data folder");
+	console.error("             without /*turbopackIgnore: true*/ (`next build` reports it as \"Dynamic filesystem access\").");
+	process.exit(1);
+}
+
 // 3) Sanity: the runtime-read prompt assets must be present (the teacher
 //    agent reads them from disk at request time).
 for (const asset of [
