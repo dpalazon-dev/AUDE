@@ -51,7 +51,7 @@
  * missing (the toggle painted its old state until a remount re-fetched).
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CacheRetention } from "@earendil-works/pi-ai";
 import { CacheRetentionMenu, cacheRetentionLabel } from "./cache-retention-menu.tsx";
 import { MenuShell } from "@/components/menu-shell";
@@ -136,18 +136,19 @@ export function composeFileRestriction(agent: AgentSettings | undefined, restric
 }
 
 /** Compose: add one allowed folder (trimmed; duplicates and invalid entries
- *  are no-ops). Pure — exported for tests. */
+ *  are no-ops). Sin ajuste guardado el acceso es restringido (H1): anadir una carpeta no abre el disco.
+ *  Pure — exported for tests. */
 export function composeAddFolder(agent: AgentSettings | undefined, folder: string): AgentSettings {
 	const next = folder.trim();
 	const folders = agent?.fileAccess?.folders ?? [];
-	const restricted = agent?.fileAccess?.restricted ?? false;
+	const restricted = agent?.fileAccess?.restricted ?? true;
 	if (!isFolderEntry(next) || folders.includes(next)) return { ...agent, fileAccess: { restricted, folders } };
 	return { ...agent, fileAccess: { restricted, folders: [...folders, next] } };
 }
 
 /** Removing the last folder NEVER changes the restriction switch. */
 export function composeRemoveFolder(agent: AgentSettings | undefined, folder: string): AgentSettings {
-	return { ...agent, fileAccess: { restricted: agent?.fileAccess?.restricted ?? false, folders: (agent?.fileAccess?.folders ?? []).filter((f) => f !== folder) } };
+	return { ...agent, fileAccess: { restricted: agent?.fileAccess?.restricted ?? true, folders: (agent?.fileAccess?.folders ?? []).filter((f) => f !== folder) } };
 }
 
 /** The one message for a bad worker-concurrency draft. */
@@ -382,9 +383,32 @@ function MenuTrigger({
  * viewport cap and auto-flip. data-lh-menu rides the shell — the
  * outside-click contract's exemption mark. */
 
+const noSubscribe = () => () => {};
+/** El puente nativo existe en la ventana de escritorio y es fijo durante su vida; el render del servidor es el caso navegador. */
+function useNativeFileAccess(): boolean {
+	return useSyncExternalStore(noSubscribe, () => Boolean(window.lh?.elegirCarpetaPermitida && window.lh?.confirmarAccesoAmplio), () => false);
+}
+
+const AVISO_PERMISO_CADUCADO = "El permiso caducó o ya se usó. Inténtalo de nuevo.";
+/** Llama a una ruta de /api/acceso-archivos; devuelve null si fue bien o el motivo, en español, si no. */
+async function llamarAccesoArchivos(ruta: string, method: "POST" | "DELETE", cuerpo: object | undefined, fallo: string): Promise<string | null> {
+	try {
+		const res = await fetch(`/api/acceso-archivos${ruta}`, {
+			method,
+			headers: { "Content-Type": "application/json" },
+			...(cuerpo ? { body: JSON.stringify(cuerpo) } : {}),
+		});
+		if (res.ok) return null;
+		const body = await res.json().catch(() => null) as { code?: unknown } | null;
+		return body?.code === "caducada" || body?.code === "reutilizada" ? AVISO_PERMISO_CADUCADO : fallo;
+	} catch { return fallo; }
+}
+
 export function AgentSection({
 	agent,
 	fileAccessError,
+	fileAccessUnrestricted,
+	onFileAccessChange,
 	models,
 	graph,
 	compaction,
@@ -394,6 +418,12 @@ export function AgentSection({
 }: {
 	agent: AgentSettings | undefined;
 	fileAccessError?: string | null;
+	/** GET /api/settings: `restricted:false` guardado de forma explicita (el agente lee todo el disco del usuario).
+	 *  Sin el dato se deduce del registro. */
+	fileAccessUnrestricted?: boolean;
+	/** El acceso a ficheros cambio por las rutas de /api/acceso-archivos (no por el PUT de la seccion): el
+	 *  anfitrion vuelve a leer los ajustes para que el registro local no quede obsoleto. */
+	onFileAccessChange?: () => void | Promise<void>;
 	/** The `models` section (slot pins — engine-level, PUT /api/settings/models). */
 	models: ModelsSettings | undefined;
 	/** The `graph` section — READ ONLY here: the graphTools row composes its
@@ -416,6 +446,21 @@ export function AgentSection({
 	/** The live search state (/api/search) — the row's reason line. */
 	const [folderInput, setFolderInput] = useState("");
 	const [folderError, setFolderError] = useState<string | null>(null);
+	// Acceso a ficheros en escritorio: carpetas y aviso amplio salen de gestos nativos (H1/H3), no de texto escrito.
+	const nativeBridge = useNativeFileAccess();
+	const [concesionesDisponibles, setConcesionesDisponibles] = useState<boolean | null>(null);
+	const [accessError, setAccessError] = useState<string | null>(null);
+	useEffect(() => {
+		if (!nativeBridge) return;
+		let alive = true;
+		fetch("/api/acceso-archivos")
+			.then((r) => (r.ok ? r.json() : null))
+			.then((body: { concesionesDisponibles?: unknown } | null) => { if (alive && body) setConcesionesDisponibles(body.concesionesDisponibles === true); })
+			.catch(() => { /* sin dato: se asume el flujo nativo */ });
+		return () => { alive = false; };
+	}, [nativeBridge]);
+	// Sin secreto de escritorio en el servidor (servidor externo de desarrollo) no hay fichas: vale el modelo del navegador.
+	const nativeAccess = nativeBridge && concesionesDisponibles !== false;
 	const [search, setSearch] = useState<{ available: boolean; engine: string | null; reason: string } | null>(null);
 	/** Which search engines have a key (/api/keys) — the no-keys-anywhere
 	 *  state grays the row; per-engine marks ride the menu rows. */
@@ -945,7 +990,9 @@ export function AgentSection({
 				))}
 				{(() => {
 					const folders = agent?.fileAccess?.folders ?? [];
-					const restricted = Boolean(fileAccessError) || agent?.fileAccess?.restricted === true;
+					// Sin ajuste guardado el acceso es restringido y sin carpetas (H1): solo un `restricted:false` explicito abre el disco.
+					const restricted = Boolean(fileAccessError) || agent?.fileAccess?.restricted !== false;
+					const unrestricted = fileAccessUnrestricted ?? (!fileAccessError && agent?.fileAccess?.restricted === false);
 					const effectiveAgent = fileAccessError ? { ...agent, fileAccess: { restricted: true, folders } } : agent;
 					const addFolder = () => {
 						const next = folderInput.trim();
@@ -954,31 +1001,73 @@ export function AgentSection({
 						setFolderInput("");
 						setFolderError(null);
 					};
+					/** Tras una llamada a /api/acceso-archivos: el motivo del fallo o, si fue bien, releer los ajustes. */
+					const alTerminar = async (motivo: string | null) => {
+						setAccessError(motivo);
+						if (motivo === null) await onFileAccessChange?.();
+					};
+					const addNativeFolder = async () => {
+						setAccessError(null);
+						try {
+							const elegida = await window.lh?.elegirCarpetaPermitida?.();
+							if (!elegida) return; // El usuario cancelo el dialogo nativo.
+							await alTerminar(await llamarAccesoArchivos("/carpetas", "POST", { token: elegida.token }, "No se pudo añadir la carpeta: es una ubicación protegida o no se puede leer."));
+						} catch { setAccessError("No se pudo elegir la carpeta. Inténtalo de nuevo."); }
+					};
+					const removeFolder = (folder: string) => nativeAccess
+						? void llamarAccesoArchivos("/carpetas", "DELETE", { carpeta: folder }, "No se pudo quitar la carpeta.").then(alTerminar)
+						: onSectionChange(composeRemoveFolder(effectiveAgent, folder));
+					const limitar = () => void llamarAccesoArchivos("/restringir", "POST", undefined, "No se pudo limitar el acceso.").then(alTerminar);
+					const toggleRestriction = async (on: boolean) => {
+						if (!nativeAccess) { onSectionChange(composeFileRestriction(effectiveAgent, on)); return; }
+						setAccessError(null);
+						if (on) { limitar(); return; }
+						try {
+							const confirmado = await window.lh?.confirmarAccesoAmplio?.();
+							if (!confirmado) return; // Cancelar en el dialogo nativo: sigue restringido.
+							await alTerminar(await llamarAccesoArchivos("/amplio", "POST", { token: confirmado.token }, "No se pudo quitar la restricción."));
+						} catch { setAccessError("No se pudo mostrar la confirmación. Inténtalo de nuevo."); }
+					};
 					return (
 						<div data-testid="file-access-row" className="flex flex-col gap-2">
 							<SettingsRow label="Acceso a archivos" hint={!restricted
 								? "Acceso amplio a los archivos del equipo, salvo las ubicaciones protegidas"
-								: folders.length ? "Solo las carpetas de la lista y sus subcarpetas."
-									: "Restringido y sin carpetas permitidas. Añade una carpeta para dar acceso."}>
+								: folders.length ? "Solo las carpetas de la lista y sus subcarpetas, más lo que adjuntes a una conversación."
+									: "Por defecto el agente no lee ningún archivo de tu equipo. Añade una carpeta aquí o adjunta archivos a una conversación para darle acceso."}>
 								<div className="flex items-center gap-2 text-xs">
 									<span>Limitar a las carpetas de la lista</span>
-									<Toggle checked={restricted} label="Limitar a las carpetas de la lista" onChange={(on) => onSectionChange(composeFileRestriction(effectiveAgent, on))} />
+									<Toggle checked={restricted} label="Limitar a las carpetas de la lista" onChange={(on) => void toggleRestriction(on)} />
 								</div>
 							</SettingsRow>
 							{fileAccessError && <p role="alert" data-testid="file-access-config-error" className="text-xs text-error">{fileAccessError}</p>}
-							<div className="flex gap-2 pl-3">
-								<input value={folderInput} aria-label="Ruta de la carpeta permitida" data-testid="file-access-add" placeholder="Ruta absoluta o ~/carpeta"
-									onChange={(event) => { setFolderInput(event.target.value); setFolderError(null); }}
-									onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addFolder(); } }}
-									className="min-w-0 flex-1 rounded-sm border border-border bg-background px-2 py-1 font-ui text-xs" />
-								<button type="button" data-testid="file-access-add-button" disabled={!folderInput.trim()} onClick={addFolder} className="anillo-foco rounded-sm border border-border px-2 text-xs disabled:opacity-40">Añadir carpeta</button>
-							</div>
-							{folderError && <p role="alert" data-testid="file-access-input-error" className="pl-3 text-xs text-error">{folderError}</p>}
+							{unrestricted && (
+								<div role="status" data-testid="file-access-warning" className="flex items-center justify-between gap-4 rounded-sm border border-error/40 px-3 py-2 text-xs text-error">
+									<span>Acceso amplio activado: el agente puede leer cualquier archivo de tu usuario, salvo las ubicaciones protegidas, y lo que lea se envía al proveedor del modelo.</span>
+									<button type="button" data-testid="file-access-limit" onClick={limitar} className="anillo-foco shrink-0 rounded-sm border border-border px-2 py-0.5 text-foreground">Limitar</button>
+								</div>
+							)}
+							{nativeAccess ? (
+								<div className="flex gap-2 pl-3">
+									<button type="button" data-testid="file-access-add-native" onClick={() => void addNativeFolder()} className="anillo-foco rounded-sm border border-border px-2 py-1 text-xs">Añadir carpeta…</button>
+								</div>
+							) : (
+								<>
+									<div className="flex gap-2 pl-3">
+										<input value={folderInput} aria-label="Ruta de la carpeta permitida" data-testid="file-access-add" placeholder="Ruta absoluta o ~/carpeta"
+											onChange={(event) => { setFolderInput(event.target.value); setFolderError(null); }}
+											onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addFolder(); } }}
+											className="min-w-0 flex-1 rounded-sm border border-border bg-background px-2 py-1 font-ui text-xs" />
+										<button type="button" data-testid="file-access-add-button" disabled={!folderInput.trim()} onClick={addFolder} className="anillo-foco rounded-sm border border-border px-2 text-xs disabled:opacity-40">Añadir carpeta</button>
+									</div>
+									{folderError && <p role="alert" data-testid="file-access-input-error" className="pl-3 text-xs text-error">{folderError}</p>}
+								</>
+							)}
+							{accessError && <p role="alert" data-testid="file-access-native-error" className="pl-3 text-xs text-error">{accessError}</p>}
 							{folders.map((folder) => (
 								<div key={folder} data-testid="file-access-folder" className="flex items-center justify-between gap-4 pl-3 text-xs">
 									<span title={folder} className="min-w-0 truncate font-ui text-muted-foreground">{folder}</span>
 									<button type="button" aria-label={`Quitar ${folder}`} data-testid="file-access-remove"
-										onClick={() => onSectionChange(composeRemoveFolder(effectiveAgent, folder))}
+										onClick={() => removeFolder(folder)}
 										className="anillo-foco rounded-sm px-1.5 text-muted-foreground hover:text-foreground">Quitar</button>
 								</div>
 							))}
