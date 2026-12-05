@@ -1,3 +1,5 @@
+import { registrarDecision } from "../../core/decision-seguridad.ts";
+
 /**
  * Procedencia de URL del investigador (H1).
  *
@@ -106,6 +108,11 @@ export class ProcedenciaDeUrl {
 		const normal = normalizarUrl(url);
 		return normal !== null && this.vistas.has(normal) ? normal : null;
 	}
+}
+
+/** Una linea en el registro de decisiones por cada URL que el modelo pide abrir: solo el host, nunca la ruta ni la consulta. */
+export function registrarProcedencia(herramienta: string, url: string, conProcedencia: boolean): void {
+	registrarDecision({ area: "url", decision: conProcedencia ? "permitida" : "denegada", motivo: conProcedencia ? "con-procedencia" : "sin-procedencia", herramienta, url });
 }
 
 /** Mensaje de la herramienta cuando la URL no tiene procedencia. */

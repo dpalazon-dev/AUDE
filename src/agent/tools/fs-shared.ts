@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { AUTH_FILE } from "../../../config.ts";
-import { comparisonPath, fileAccessPolicy, guardSourcePath, isUncPath, isWithin, lexicalSourcePath, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
+import { AccesoDenegado, comparisonPath, fileAccessPolicy, guardSourcePath, isUncPath, isWithin, lexicalSourcePath, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
 
 /**
  * Shared plumbing for the learner-filesystem tools (ls / find / grep) —
@@ -183,7 +183,7 @@ function sourcePathCheck(home = os.homedir()): (absolute: string) => boolean {
 
 function checkedSourcePath(absolute: string, denied: (absolute: string) => boolean, uncAllowed: (real: string) => boolean): string {
 	const refuse = () => {
-		throw new Error(
+		throw new AccesoDenegado("ubicacion-protegida", absolute,
 			`Access denied: ${absolute} is a protected location. Learner file tools cannot open it. ` +
 			"Do not paste credentials or private transcripts into chat. Use another source or a manually reviewed, non-sensitive excerpt.",
 		);
@@ -192,7 +192,7 @@ function checkedSourcePath(absolute: string, denied: (absolute: string) => boole
 	const real = realOrMissing(absolute);
 	// A mapped drive letter or a link can lead to a network share: the lexical check cannot see it.
 	if (isUncPath(real) && !uncAllowed(real)) {
-		throw new Error(`Access denied: ${absolute} resolves to a network location. Learner file tools only open local paths or a network folder added in Settings → Agent → Tools → File access.`);
+		throw new AccesoDenegado("destino-de-red", absolute, `Access denied: ${absolute} resolves to a network location. Learner file tools only open local paths or a network folder added in Settings → Agent → Tools → File access.`);
 	}
 	if (denied(real)) refuse();
 	return real;
@@ -257,7 +257,7 @@ export function sourceSearchRoots(p?: string, policy: ResolvedFileAccessPolicy =
 		catch { protectedRoots++; }
 	}
 	if (protectedRoots) notices.push(`Skipped ${protectedRoots} protected allowed folder(s); sensitive-location denials cannot be overridden`);
-	if (!roots.length) throw new Error("Access denied: no accessible allowed folders. Add or repair folders in Settings → Agent → Tools → File access.");
+	if (!roots.length) throw new AccesoDenegado("sin-carpetas", "", "Access denied: no accessible allowed folders. Add or repair folders in Settings → Agent → Tools → File access.");
 	return { roots, notices, multiRoot: true };
 }
 
