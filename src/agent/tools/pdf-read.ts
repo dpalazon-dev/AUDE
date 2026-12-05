@@ -4,6 +4,7 @@ import { Type } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute } from "../tool-execute.ts";
 import { pdfExtract, pdfInfo, pdfProbe, pdfSearch } from "../subagents/pdf-ops.ts";
+import { CuerpoDemasiadoGrande, leerCuerpoAcotado } from "../../core/cuerpo-acotado.ts";
 import { safeFetch } from "./safe-fetch.ts";
 import { type ProcedenciaDeUrl, rechazoPorProcedencia, registrarProcedencia } from "./url-provenance.ts";
 
@@ -131,9 +132,14 @@ export function createPdfReadTools(dir: string, procedencia: ProcedenciaDeUrl): 
 					}
 					const declared = Number(resp.headers.get("content-length") ?? 0);
 					if (declared > MAX_PDF_BYTES) throw new Error("PDF too large (over 25 MB)");
-					const bytes = new Uint8Array(await resp.arrayBuffer());
+					// Capped while downloading, not after: a chunked body never declares its length (H11).
+					let bytes: Uint8Array;
+					try { bytes = await leerCuerpoAcotado(resp, MAX_PDF_BYTES); }
+					catch (error) {
+						if (error instanceof CuerpoDemasiadoGrande) throw new Error("PDF too large (over 25 MB)");
+						throw error;
+					}
 					if (bytes.length === 0) throw new Error("Empty response");
-					if (bytes.length > MAX_PDF_BYTES) throw new Error("PDF too large (over 25 MB)");
 					const filePath = path.join(/* turbopackIgnore: true */ dir, pdfFileName(url));
 					await fs.writeFile(filePath, bytes);
 					try {

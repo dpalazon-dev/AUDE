@@ -20,6 +20,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { CuerpoDemasiadoGrande, leerCuerpoAcotado } from "../core/cuerpo-acotado.ts";
 import { DICTADO_MODELO, FALTA_DICTADO } from "../core/dictado-modelo.ts";
 import { entornoDeHijo } from "../core/entorno-hijo.ts";
 import { modeloGestionado } from "./stt-modelo.ts";
@@ -148,10 +149,16 @@ export const localTranscriber: Transcriber = (pcm, signal) => {
 /** POST /api/stt/transcribe: raw PCM body → { text }. 503 when the engine is
  *  missing, 400 for an empty/odd/oversized body, 500 when the engine fails. */
 export async function handleTranscribe(request: Request, transcribe: Transcriber = localTranscriber): Promise<Response> {
-	const body = Buffer.from(await request.arrayBuffer());
-	if (body.length === 0 || body.length % 2 !== 0 || body.length > STT_MAX_PCM_BYTES) {
-		return Response.json({ message: "Audio no válido" }, { status: 400 });
+	const invalido = () => Response.json({ message: "Audio no válido" }, { status: 400 });
+	// Un cuerpo que ya declara demasiado ni se empieza a leer; el resto se lee con tope, porque uno chunked no declara nada (H11).
+	if (Number(request.headers.get("content-length") ?? 0) > STT_MAX_PCM_BYTES) return invalido();
+	let body: Buffer;
+	try { body = Buffer.from(await leerCuerpoAcotado(request, STT_MAX_PCM_BYTES)); }
+	catch (error) {
+		if (error instanceof CuerpoDemasiadoGrande) return invalido();
+		throw error;
 	}
+	if (body.length === 0 || body.length % 2 !== 0) return invalido();
 	try {
 		const text = await transcribe(body, request.signal);
 		return Response.json({ text });

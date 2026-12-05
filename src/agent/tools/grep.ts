@@ -16,6 +16,7 @@ import {
 	WALK_TIMEOUT_MS,
 } from "./fs-shared.ts";
 import { resolvePolicy } from "./file-access.ts";
+import { crearBuscadorDeRegex } from "./regex-acotada.ts";
 
 /**
  * The grep tool — sources v1 (2026-09-19): pi's dist/core/tools/grep.js
@@ -61,6 +62,9 @@ export const grepTool: AgentTool<typeof grepInput> = {
 			input.literal ? input.pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : input.pattern,
 			input.ignoreCase ? "i" : undefined,
 		);
+		// A model-written regex can backtrack exponentially and RegExp.test cannot be interrupted: it runs in a worker
+		// thread with a time limit (H11). A literal is escaped, so it cannot, and stays on this thread.
+		const buscador = input.literal ? null : crearBuscadorDeRegex(regex.source, regex.flags);
 		const contextValue = input.context && input.context > 0 ? input.context : 0;
 		const effectiveLimit = Math.max(1, input.limit ?? DEFAULT_LIMIT);
 
@@ -98,41 +102,42 @@ export const grepTool: AgentTool<typeof grepInput> = {
 		const scanDeadline = Date.now() + WALK_TIMEOUT_MS;
 		let scanTimedOut = false;
 
-		for (const { filePath, searchPath, isDirectory } of files) {
-			if (ctx?.signal?.aborted) {
-				aborted = true;
-				break;
-			}
-			if (Date.now() > scanDeadline) {
-				scanTimedOut = true;
-				break;
-			}
-			if (matchCount >= effectiveLimit) {
-				limitReached = true;
-				break;
-			}
-			let fileStat;
-			try {
-				fileStat = await fs.stat(filePath);
-			} catch {
-				continue;
-			}
-			if (fileStat.size > MAX_FILE_BYTES) continue; // rg-style silent skip of huge files
-			if (await isBinaryFile(filePath).catch(() => true)) continue;
+		try {
+			for (const { filePath, searchPath, isDirectory } of files) {
+				if (ctx?.signal?.aborted) {
+					aborted = true;
+					break;
+				}
+				if (Date.now() > scanDeadline) {
+					scanTimedOut = true;
+					break;
+				}
+				if (matchCount >= effectiveLimit) {
+					limitReached = true;
+					break;
+				}
+				let fileStat;
+				try {
+					fileStat = await fs.stat(filePath);
+				} catch {
+					continue;
+				}
+				if (fileStat.size > MAX_FILE_BYTES) continue; // rg-style silent skip of huge files
+				if (await isBinaryFile(filePath).catch(() => true)) continue;
 
-			let content: string;
-			try {
-				content = await fs.readFile(filePath, "utf-8");
-			} catch {
-				continue;
-			}
-			const lines = content.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
-			const rel = multiRoot ? filePath : isDirectory
-				? path.relative(searchPath, filePath).split(path.sep).join("/")
-				: path.basename(filePath);
+				let content: string;
+				try {
+					content = await fs.readFile(filePath, "utf-8");
+				} catch {
+					continue;
+				}
+				const lines = content.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+				const rel = multiRoot ? filePath : isDirectory
+					? path.relative(searchPath, filePath).split(path.sep).join("/")
+					: path.basename(filePath);
 
-			for (let i = 0; i < lines.length; i++) {
-				if (regex.test(lines[i]!)) {
+				const casan = buscador ? await buscador.lineasQueCasan(lines) : lines.flatMap((linea, i) => (regex.test(linea) ? [i] : []));
+				for (const i of casan) {
 					if (matchCount >= effectiveLimit) {
 						limitReached = true;
 						break;
@@ -147,8 +152,10 @@ export const grepTool: AgentTool<typeof grepInput> = {
 						outLines.push(current === i + 1 ? `${rel}:${current}: ${text}` : `${rel}-${current}- ${text}`);
 					}
 				}
+				if (limitReached) break;
 			}
-			if (limitReached) break;
+		} finally {
+			await buscador?.cerrar();
 		}
 
 		const finish = (body: string): string => notices.length ? `${body}\n\n[${notices.join(". ")}]` : body;

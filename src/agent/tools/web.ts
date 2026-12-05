@@ -1,6 +1,7 @@
 import { Type } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute } from "../tool-execute.ts";
+import { CuerpoDemasiadoGrande, leerCuerpoAcotado } from "../../core/cuerpo-acotado.ts";
 import { safeFetch } from "./safe-fetch.ts";
 import { ProcedenciaDeUrl, rechazoPorProcedencia, registrarProcedencia } from "./url-provenance.ts";
 // The search-hit shape lives in the core port since the search wave
@@ -65,7 +66,7 @@ async function fetchViaJina(url: string): Promise<string | null> {
 			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 		});
 		if (!res.ok) return null;
-		const content = await res.text();
+		const content = new TextDecoder().decode(await leerCuerpoAcotado(res, MAX_RESPONSE_BYTES));
 		const marker = "Markdown Content:";
 		const start = content.indexOf(marker);
 		if (start < 0) return null;
@@ -121,7 +122,13 @@ async function fetchAndExtract(url: string, procedencia: ProcedenciaDeUrl): Prom
 	const length = Number(resp.headers.get("content-length") ?? 0);
 	if (length > MAX_RESPONSE_BYTES) throw new Error("Response too large");
 
-	const text = await resp.text();
+	// Chunked bodies declare no length: the stream is read with the same cap and cut off past it (H11).
+	let text: string;
+	try { text = new TextDecoder().decode(await leerCuerpoAcotado(resp, MAX_RESPONSE_BYTES)); }
+	catch (error) {
+		if (error instanceof CuerpoDemasiadoGrande) throw new Error("Response too large");
+		throw error;
+	}
 	if (!contentType.includes("html")) return devolver(`${sourceLine}\n\n${truncate(text)}`); // plain text / markdown / code
 
 	const extracted = htmlToMarkdown(text);
