@@ -4,9 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { newKbId, parseRecord, recordPath, renderRecord } from './records.ts';
 import { FOLDER, type KbPerson, type KbRole } from './types.ts';
-import { KBOL_ULTIMO_RECURSO, comprobarKbol, errorDeGit, errorDeUv } from '../kbol-requisitos.ts';
+import { KBOL_ULTIMO_RECURSO, comprobarKbol, errorDeGit, errorDeUv, gitAbsoluto } from '../kbol-requisitos.ts';
 import { autorKbol, nombreEstudiante } from '../identidad.ts';
 import { entornoDeHijo } from '../../core/entorno-hijo.ts';
+import { ejecutableOPorNombre } from '../../core/ejecutable.ts';
 
 export interface KbConfig {
   /** Git repository holding the knowledge base (`kb/` inside). */
@@ -26,8 +27,10 @@ export function kbConfig(env: NodeJS.ProcessEnv = process.env, home = env.USERPR
   return {
     kbDir: env.ESTUDIO_KB_DIR ?? path.join(/*turbopackIgnore: true*/ home, 'Learning'),
     kbolDir: env.ESTUDIO_KBOL_DIR ?? KBOL_ULTIMO_RECURSO(home),
-    uv: env.ESTUDIO_UV ?? 'uv',
-    git: env.ESTUDIO_GIT ?? 'git',
+    // Por ruta absoluta (H10): la que fija la carcasa o, si no, la del PATH. Sin ninguna queda el nombre, que no se lanza:
+    // comprobarKbol y git() fallan con un mensaje claro.
+    uv: ejecutableOPorNombre('uv', env.ESTUDIO_UV, env),
+    git: ejecutableOPorNombre('git', env.ESTUDIO_GIT, env),
     ...(env.ESTUDIO_KBOL_ESTADO ? { kbolEstado: env.ESTUDIO_KBOL_ESTADO } : {}),
     ...(env.ESTUDIO_GANCHO ? { gancho: env.ESTUDIO_GANCHO } : {}),
   };
@@ -51,7 +54,7 @@ function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEn
 
 /** git y el gancho pre-commit que lanza: el entorno de `git` (H4) más la identidad del lote y dónde están uv y KBOL para el gancho. */
 async function git(exe: string, config: KbConfig, args: string[]): Promise<string> {
-  const r = await run(exe, ['-c', 'core.autocrlf=false', ...args], config.kbDir, entornoDeHijo('git', {
+  const r = await run(gitAbsoluto(exe), ['-c', 'core.autocrlf=false', ...args], config.kbDir, entornoDeHijo('git', {
     ESTUDIO_UV: config.uv, ESTUDIO_KBOL_DIR: config.kbolDir,
     GIT_AUTHOR_NAME: nombreEstudiante(), GIT_AUTHOR_EMAIL: `${AUTHOR.slice('human:'.length)}@learning.local`, GIT_COMMITTER_NAME: 'Estudio', GIT_COMMITTER_EMAIL: 'estudio@learning.local',
   }), error => errorDeGit(exe, error));
@@ -104,7 +107,8 @@ export function instalarGancho(kbDir: string, fuente: string): 'instalado' | 'ac
 
 export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
   const kbRoot = path.join(/*turbopackIgnore: true*/ config.kbDir, 'kb');
-  const gitEnBase = (args: string[]) => git(config.git ?? 'git', config, args);
+  // Sin git en la configuración (no la pasó la carcasa), el del PATH por ruta absoluta; si no hay, el nombre, que gitAbsoluto rechaza (H10).
+  const gitEnBase = (args: string[]) => git(config.git ?? ejecutableOPorNombre('git', undefined), config, args);
 
   function readAll(): StoredRecord[] {
     if (!fs.existsSync(kbRoot)) return [];
