@@ -50,10 +50,20 @@ describe("uv", () => {
 		assert.match(conRutas.uv.origen, /rutas\.json/);
 		assert.equal(resolver({ env: { ESTUDIO_UV: fijado } }).entorno.ESTUDIO_UV, fijado);
 	});
-	it("si el instalador no lo trae, no fija nada: la app usa el del PATH", () => {
+	it("si el instalador no lo trae y no hay uv en el PATH, no fija nada", () => {
 		const r = resolver({ recursos: path.join(raiz, "vacio") });
 		assert.equal("ESTUDIO_UV" in r.entorno, false);
 		assert.equal(r.uv.origen, "PATH");
+	});
+	it("si el instalador no lo trae, fija la ruta ABSOLUTA del uv del PATH (H10)", () => {
+		const delPath = tocar(path.join(sistema, "uvbin", exe("uv")));
+		const r = resolver({ recursos: path.join(raiz, "vacio"), env: { PATH: path.dirname(delPath) } });
+		assert.equal(r.entorno.ESTUDIO_UV, delPath);
+		assert.equal(r.uv.origen, "PATH");
+	});
+	it("un uv fijado como nombre sin ruta se resuelve a su ruta absoluta en el PATH", () => {
+		const delPath = tocar(path.join(sistema, "uvbin2", exe("uv")));
+		assert.equal(resolver({ env: { ESTUDIO_UV: "uv", PATH: path.dirname(delPath) } }).entorno.ESTUDIO_UV, delPath);
 	});
 	it("en desarrollo solo vale lo del sistema, aunque haya uno en los recursos", () => {
 		assert.equal("ESTUDIO_UV" in resolver({ empaquetada: false }).entorno, false);
@@ -61,10 +71,10 @@ describe("uv", () => {
 });
 
 describe("git", () => {
-	it("si el sistema tiene git en el PATH, lo usa (no fija nada)", () => {
-		tocar(path.join(sistema, "bin", exe("git")));
+	it("si el sistema tiene git en el PATH, lo usa, por su ruta absoluta (H10)", () => {
+		const delSistema = tocar(path.join(sistema, "bin", exe("git")));
 		const r = resolver({ env: { PATH: path.join(sistema, "bin") } });
-		assert.equal("ESTUDIO_GIT" in r.entorno, false);
+		assert.equal(r.entorno.ESTUDIO_GIT, delSistema);
 		assert.equal(r.git.origen, "PATH");
 	});
 	it("si no hay git en el PATH, usa el MinGit del instalador", () => {

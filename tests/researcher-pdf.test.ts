@@ -19,6 +19,7 @@ import * as path from "node:path";
 import { after, describe, it } from "node:test";
 import { createPdfReadTools } from "../src/agent/tools/pdf-read.ts";
 import { createWebTools } from "../src/agent/tools/web.ts";
+import { ProcedenciaDeUrl } from "../src/agent/tools/url-provenance.ts";
 import { safeFetchOverride } from "../src/agent/tools/safe-fetch.ts";
 
 /** Build a valid N-page PDF in memory — ASCII-only so string offsets ARE
@@ -66,6 +67,12 @@ const PDF_BYTES = buildPdf([
 ]);
 
 const tempDirs: string[] = [];
+/** Las URLs de estas pruebas cuentan como vistas (H1): lo que se prueba aqui es la descarga, no la procedencia. */
+const vistas = (): ProcedenciaDeUrl => new ProcedenciaDeUrl([
+	"https://arxiv.org/pdf/2406.14058", "https://example.com/paper.pdf", "https://example.com/doc",
+	"https://example.com/x.pdf", "https://example.com/page",
+]);
+
 async function newDir(): Promise<string> {
 	const dir = await fs.mkdtemp(path.join(os.tmpdir(), "lh-test-pdf-"));
 	tempDirs.push(dir);
@@ -85,7 +92,7 @@ function asText(result: unknown): string {
 describe("researcher pdf tools — download + triage", () => {
 	it("web_fetch_pdf downloads, triages, and returns a usable summary", async () => {
 		const dir = await newDir();
-		const tools = createPdfReadTools(dir);
+		const tools = createPdfReadTools(dir, vistas());
 		safeFetchOverride.current = (async () =>
 			pdfResponse()) as typeof fetch;
 		try {
@@ -104,7 +111,7 @@ describe("researcher pdf tools — download + triage", () => {
 
 	it("the follow-up tools read the download page-level (extract + search)", async () => {
 		const dir = await newDir();
-		const tools = createPdfReadTools(dir);
+		const tools = createPdfReadTools(dir, vistas());
 		safeFetchOverride.current = (async () =>
 			pdfResponse()) as typeof fetch;
 		try {
@@ -125,7 +132,7 @@ describe("researcher pdf tools — download + triage", () => {
 
 	it("rejects non-PDF responses and non-http(s) schemes with error strings", async () => {
 		const dir = await newDir();
-		const tools = createPdfReadTools(dir);
+		const tools = createPdfReadTools(dir, vistas());
 		safeFetchOverride.current = (async () =>
 			new Response("<html>just a page</html>", { headers: { "content-type": "text/html" } })) as typeof fetch;
 		try {
@@ -143,7 +150,7 @@ describe("researcher pdf tools — download + triage", () => {
 describe("researcher pdf tools — the temp-dir wall", () => {
 	it("path-taking tools refuse anything outside the job dir", async () => {
 		const dir = await newDir();
-		const tools = createPdfReadTools(dir);
+		const tools = createPdfReadTools(dir, vistas());
 		const outside = path.join(os.tmpdir(), "escape-attempt.pdf");
 		const rel = asText(await tools.pdf_info!.execute!("t7", { path: outside }));
 		assert.match(rel, /pdf_info failed: path must stay inside/);
@@ -153,7 +160,7 @@ describe("researcher pdf tools — the temp-dir wall", () => {
 
 	it("pdf_info reports per-page triage signals for a real download", async () => {
 		const dir = await newDir();
-		const tools = createPdfReadTools(dir);
+		const tools = createPdfReadTools(dir, vistas());
 		safeFetchOverride.current = (async () =>
 			pdfResponse()) as typeof fetch;
 		try {
@@ -171,7 +178,7 @@ describe("researcher pdf tools — the temp-dir wall", () => {
 
 describe("web_fetch — PDF pointer + source header", () => {
 	it("a PDF URL points at web_fetch_pdf instead of dead-ending", async () => {
-		const web = createWebTools(() => null);
+		const web = createWebTools(() => null, vistas());
 		safeFetchOverride.current = (async () =>
 			pdfResponse()) as typeof fetch;
 		try {
@@ -184,7 +191,7 @@ describe("web_fetch — PDF pointer + source header", () => {
 	});
 
 	it("output carries the source line with HTTP status", async () => {
-		const web = createWebTools(() => null);
+		const web = createWebTools(() => null, vistas());
 		safeFetchOverride.current = (async () =>
 			new Response("A plain text page with enough content to matter.", {
 				headers: { "content-type": "text/plain" },

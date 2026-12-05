@@ -1,3 +1,4 @@
+import { canjearFichasPendientes } from "./concesiones-cliente";
 import { clearOpeningPrompt, OPENING_PROMPT_FAILURE, stashOpeningPrompt } from "./opening-prompt";
 
 interface SessionCreation {
@@ -30,6 +31,9 @@ export class SessionStarter {
 			if (typeof result.id !== "string" || !/^[A-Za-z0-9_-]+$/.test(result.id)) throw new Error(OPENING_PROMPT_FAILURE);
 			this.created = { identity, id: result.id };
 		}
+		// Las rutas adjuntadas al borrador solo estan concedidas cuando se canjean sus fichas, y la conversacion acaba de
+		// nacer: se canjean AQUI, antes de entregar el primer mensaje. Si falla, no se envia nada (ErrorConcesiones).
+		await canjearFichasPendientes(this.created.id, body.title, fetchLike);
 		if (!stashOpeningPrompt(this.created.id, body.title)) throw new Error(OPENING_PROMPT_FAILURE);
 		return `/chat/${this.created.id}`;
 	}

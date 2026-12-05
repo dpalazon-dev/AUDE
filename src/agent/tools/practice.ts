@@ -29,6 +29,7 @@ import { problemaResueltaAlConcluir } from "../../core/a2ui/problema.ts";
 import type { LhMessage } from "../../core/native-messages.ts";
 import { concludeResult, invalidInputResult, problemResult } from "../tool-execute.ts";
 import { healEncodedArguments, healToolRecord } from "./heal.ts";
+import { conConcesionesDelChat } from "./concesiones-chat.ts";
 
 
 /** The record-reading context the gates need (the plan-tools idiom). */
@@ -209,7 +210,8 @@ export function practiceTools(ctx: PracticeToolContext, gate: PracticeGate = cre
 	// the standard argument heal over the WHOLE registry. problem/conclude
 	// keep their own (target-normalizing) prepareArguments as the composed
 	// inner pass; the double heal is idempotent by construction.
-	return healToolRecord({
+	// Las herramientas de ficheros llevan la conversacion fijada (H1/H3): ver concesiones-chat.ts.
+	return healToolRecord(conConcesionesDelChat({
 		problem: problemTool(gate, ctx.graphNodes),
 		conclude: concludeTool(gate, ctx),
 		read: readTool,
@@ -219,5 +221,5 @@ export function practiceTools(ctx: PracticeToolContext, gate: PracticeGate = cre
 		...(jobs?.research ? { research: jobs.research } : {}),
 		...(jobs ? { pdf: jobs.pdf! } : {}),
 		...(ctx.graph ? proberGraphTools(ctx.graph) : {}),
-	});
+	}, ctx.chatId));
 }

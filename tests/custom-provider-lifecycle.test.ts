@@ -6,6 +6,9 @@ import path from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { createCanvas } from "@napi-rs/canvas";
 import { normalizeContext, fauxAssistantMessage, fauxToolCall, type Message } from "@earendil-works/pi-ai";
+import { setFileAccessPolicy } from "../src/agent/tools/file-access.ts";
+// Estos tests ejercitan las herramientas sobre rutas sinteticas: abren la politica de forma explicita (por defecto se deniega).
+setFileAccessPolicy(() => ({ restricted: false, folders: [] }));
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-custom-lifecycle-"));
 const originalEnv = process.env;

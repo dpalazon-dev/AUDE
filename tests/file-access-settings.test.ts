@@ -21,7 +21,7 @@ await fs.writeFile(path.join(a, "notes.md"), "synthetic study\n");
 await fs.writeFile(path.join(b, "notes.md"), "synthetic other\n");
 const { SETTINGS_FILE } = await import("../config.ts");
 const { readFileAccessSettings, readSettings, writeSettings } = await import("../src/store/settings.ts");
-const { fileAccessPolicy, fileAccessConfigurationError } = await import("../src/server/file-access.ts");
+const { fileAccessPolicy, fileAccessConfigurationError, fileAccessUnrestricted } = await import("../src/server/file-access.ts");
 const { setFileAccessPolicy } = await import("../src/agent/tools/file-access.ts");
 const { resolveSourcePath } = await import("../src/agent/tools/fs-shared.ts");
 const { GET } = await import("../app/api/settings/route.ts");
@@ -37,20 +37,38 @@ after(async () => {
 const blocked = /File-access configuration.*blocked/;
 
 describe("strict persisted file-access policy", () => {
-	it("genuinely absent preferences default OFF, including a not-yet-created data folder", async () => {
-		assert.deepEqual(readFileAccessSettings(), { ok: true, settings: { restricted: false, folders: [] } });
+	it("genuinely absent preferences default to DENY, including a not-yet-created data folder", async () => {
+		assert.deepEqual(readFileAccessSettings(), { ok: true, settings: { restricted: true, folders: [] } });
 		assert.equal(fileAccessConfigurationError(), null);
-		assert.equal(resolveSourcePath(path.join(b, "notes.md")), path.join(b, "notes.md"));
+		assert.equal(fileAccessUnrestricted(), false);
+		assert.throws(() => resolveSourcePath(path.join(b, "notes.md")), /allowed folders/);
 		await fs.rmdir(data);
-		try { assert.equal(readFileAccessSettings().ok, true); }
+		try { assert.deepEqual(readFileAccessSettings(), { ok: true, settings: { restricted: true, folders: [] } }); }
 		finally { await fs.mkdir(data); }
 	});
-	it("valid existing preferences with no policy default OFF; a legacy list alone does not turn it ON", async () => {
+	it("valid existing preferences with no policy default to DENY; a list without the switch is restricted too", async () => {
 		await stored({ version: 1, agent: { tools: { pdf: false } } });
-		assert.equal(fileAccessPolicy().restricted, false);
+		assert.deepEqual(fileAccessPolicy(), { restricted: true, folders: [] });
+		await stored({ version: 1, agent: { fileAccess: {} } });
+		assert.equal(fileAccessPolicy().restricted, true);
 		await stored({ version: 1, agent: { fileAccess: { folders: [a] } } });
+		assert.equal(fileAccessPolicy().restricted, true);
+		assert.equal(resolveSourcePath(path.join(a, "notes.md")), path.join(a, "notes.md"));
+		assert.throws(() => resolveSourcePath(path.join(b, "notes.md")), /allowed folders/);
+	});
+	it("an explicit stored restricted:false is preserved and raises the persistent-warning flag", async () => {
+		await stored({ version: 1, agent: { fileAccess: { restricted: false, folders: [a] } } });
 		assert.equal(fileAccessPolicy().restricted, false);
+		assert.equal(fileAccessUnrestricted(), true);
 		assert.equal(resolveSourcePath(path.join(b, "notes.md")), path.join(b, "notes.md"));
+		const body = await (await GET()).json();
+		assert.equal(body.fileAccessUnrestricted, true);
+		// Restricted, absent or unreadable settings never raise it.
+		await stored({ version: 1, agent: { fileAccess: { restricted: true, folders: [a] } } });
+		assert.equal(fileAccessUnrestricted(), false);
+		assert.equal((await (await GET()).json()).fileAccessUnrestricted, undefined);
+		await fs.writeFile(SETTINGS_FILE, "{ not json");
+		assert.equal(fileAccessUnrestricted(), false);
 	});
 	it("reads the latest policy for the next operation, not a cached sanitized default", async () => {
 		await stored({ version: 1, agent: { fileAccess: { restricted: true, folders: ["~/Study"] } } });

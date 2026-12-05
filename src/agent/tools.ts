@@ -24,6 +24,7 @@ import { lsTool } from "./tools/ls.ts";
 import { findTool } from "./tools/find.ts";
 import { grepTool } from "./tools/grep.ts";
 import { createShowImageTool } from "./tools/show-image.ts";
+import { conConcesionesDelChat } from "./tools/concesiones-chat.ts";
 import { createWidgetTool } from "./tools/widget.ts";
 import { createExploreFunctionTool } from "./tools/explore-function.ts";
 
@@ -318,7 +319,9 @@ export function createProberTools(
 	// healToolRecord (owner, 2026-10-09 — the whitehead generalization):
 	// the standard argument heal over the WHOLE registry — every tool,
 	// not just the one the latest wobble incident landed on.
-	return healToolRecord({
+	// conConcesionesDelChat: fija la conversacion en el execute de cada herramienta de ficheros (H1/H3), de modo
+	// que la politica de lectura sume las concesiones de ESTE chat. Va antes del heal: envuelve la herramienta cruda.
+	return healToolRecord(conConcesionesDelChat({
 		...filterEnabledTools(
 			{
 				...quizzing,
@@ -351,7 +354,7 @@ export function createProberTools(
 				withoutMechanics(enabled),
 			),
 			...done,
-		});
+		}, ctx.chatId));
 }
 
 // ─── the teacher's question tools (quiz carries the position field) ──────────
@@ -451,7 +454,7 @@ export function createTeacherTools(
 	const quizzing: Record<string, AgentTool<any>> =
 		mechanics === "free" ? { explain: teachExplainToolFor(ctx) } : { quiz: teachQuizToolFor(ctx) };
 	// healToolRecord — same standard as the prober's registry (above).
-	return healToolRecord(
+	return healToolRecord(conConcesionesDelChat(
 		filterEnabledTools(
 			{
 			...quizzing,
@@ -475,5 +478,6 @@ export function createTeacherTools(
 		},
 		withoutMechanics(enabled),
 		),
-	);
+		ctx.chatId,
+	));
 }

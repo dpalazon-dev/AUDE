@@ -19,6 +19,7 @@ import { healToolRecord, withArgumentHeal } from "./tools/heal.ts";
 import { sendToUserApplies, sendToUserTool } from "./tools/send-to-user.ts";
 import { makeNarrationGuard, narrationGuardApplies, SEND_TO_USER_DELIVERY_RULE } from "./narration-guard.ts";
 import { createReadTool, readTool } from "./tools/read.ts";
+import { ejecucionOriginal, reemplazarEjecucion } from "./tools/concesiones-chat.ts";
 import { quizInputObject, quizInputProblems } from "../core/question-core.ts";
 import { QUESTION_TOOLS, TOGGLEABLE_TOOLS, type EnabledTools } from "../core/pending.ts";
 import type { Estudio } from "../estudio/estudio.ts";
@@ -210,8 +211,10 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 	// Bind native read and preserve the kind/model-aware Claude output gate
 	// before adding Estudio's. Explicit registries remain caller-owned.
 	const builtinTools = [
-		...tools.map((tool) => tool.name === "read" && tool.execute === readTool.execute
-			? { ...tool, execute: createReadTool(engine.model).execute as AgentTool<any>["execute"] }
+		// El registro ata la conversacion al execute de read (concesiones de chat): se reconoce el original por
+		// debajo de esa envoltura y la lectura con el modelo vuelve a atarse a la misma conversacion.
+		...tools.map((tool) => tool.name === "read" && ejecucionOriginal(tool.execute) === readTool.execute
+			? { ...tool, execute: reemplazarEjecucion(tool.execute, createReadTool(engine.model).execute as AgentTool<any>["execute"]) }
 			: tool),
 		...(sendToUserApplies(kind, engine.model, opts.tools !== undefined)
 			? [withArgumentHeal(sendToUserTool)]

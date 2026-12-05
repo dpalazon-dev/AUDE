@@ -1,12 +1,12 @@
 "use client";
 
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { DownloadIcon } from "lucide-react";
 import { Toggle } from "@/components/settings/controls";
 import { InvertDiscIcon } from "@/components/artifacts/invert-disc";
 import { ChatActionsContext } from "@/components/chat";
 import { downloadFile, slugFilename } from "@/components/artifacts/download";
-import type { DemoResult } from "@/src/core";
+import { hardenDemoHtml, type DemoResult } from "@/src/core";
 
 /**
  * Demo artifact (W6): the demo (delivered by the steer message and shown by `Trabajo`)
@@ -44,11 +44,18 @@ setTimeout(post,50);
 setTimeout(post,400);
 })();</script>`;
 
-/** Inject the bridge before </body> (or at the end of a body-less document). */
-export function buildDemoSrcDoc(html: string): string {
-	if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, `${DEMO_BRIDGE_SCRIPT}</body>`);
-	return `${html}${DEMO_BRIDGE_SCRIPT}`;
+/**
+ * The srcdoc: the model's HTML made network-free (CSP first in <head>, old CDN URLs pointed at the local copies under
+ * /vendor/; H1/H7, see hardenDemoHtml) plus the bridge before </body> (or at the end of a body-less document).
+ * `appOrigin` is the origin of the app: the iframe's base URL is inherited from it, and the CSP names it.
+ */
+export function buildDemoSrcDoc(html: string, appOrigin: string): string {
+	const secured = hardenDemoHtml(html, appOrigin);
+	if (/<\/body>/i.test(secured)) return secured.replace(/<\/body>/i, `${DEMO_BRIDGE_SCRIPT}</body>`);
+	return `${secured}${DEMO_BRIDGE_SCRIPT}`;
 }
+
+const subscribeNothing = () => () => {};
 
 export interface DemoBridgeState {
 	height: number | null;
@@ -146,7 +153,9 @@ function DemoFrame({
 			body: JSON.stringify({ input: { messageId, inverted: next } }),
 		}).catch(() => {});
 	};
-	const srcDoc = useMemo(() => buildDemoSrcDoc(html), [html]);
+	// El origen solo existe en el navegador: en el servidor vale "" y, ya hidratado, el real (sin desajuste de hidratación).
+	const appOrigin = useSyncExternalStore(subscribeNothing, () => window.location.origin, () => "");
+	const srcDoc = useMemo(() => buildDemoSrcDoc(html, appOrigin), [html, appOrigin]);
 
 	useEffect(() => {
 		const onMessage = (event: MessageEvent) => {

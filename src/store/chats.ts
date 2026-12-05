@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { PATHS } from "../../config.ts";
 import { emit } from "../core/events.ts";
 import type { ChatStore } from "../core/ports.ts";
-import type { ChatFlags, ChatRecord, ChatSettings, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "../core/contracts.ts";
+import type { ChatFlags, ChatRecord, ConcesionChat, ChatSettings, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "../core/contracts.ts";
 import { CURRENT_CHAT_VERSION } from "../core/contracts.ts";
 import type { LhMessage } from "../core/native-messages.ts";
 import { activeProblemOf, danglingQuestionOf } from "../core/native-messages.ts";
@@ -87,7 +87,7 @@ function listChats(): ChatSummary[] {
 			.filter((f) => f.endsWith(".json"))
 			.map((f) => getChat(f.slice(0, -5)))
 			.filter((r): r is ChatRecord => r !== null)
-			.map(({ messages, tree, turns, extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, ...summary }) => {
+			.map(({ messages, tree, turns, extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, concesiones: _concesiones, datosPrivados: _datosPrivados, divulgacionInvestigacion: _divulgacion, ...summary }) => {
 				// Per-record isolation (Wave B): a record whose messages fail the
 				// projection (e.g. pre-Wave-B UIMessage-format scratch — the
 				// zero-back-compat wipe makes these "corrupt") must not blank the
@@ -237,6 +237,8 @@ function forkChat(sourceId: string, messages: LhMessage[], messageId: string): C
 		...(source.settings ? { settings: structuredClone(source.settings) } : {}),
 		...(source.tree ? { tree: structuredClone(source.tree) } : {}),
 		...(source.imageSnapshots ? { imageSnapshots: structuredClone(source.imageSnapshots) } : {}),
+		// La rama copia los mensajes, asi que hereda la marca de datos privados; el permiso de investigar NO se hereda.
+		...(source.datosPrivados === true ? { datosPrivados: true } : {}),
 		forkedFrom: { chatId: source.id, messageId, title: source.title },
 	};
 	fs.mkdirSync(PATHS.chats, { recursive: true });
@@ -296,6 +298,71 @@ function updateSideChats(id: string, update: (threads: SideChatThread[]) => Side
 	return next;
 }
 
+/** Lectura saneada de las concesiones de un registro (los viejos no las tienen): solo entradas con la forma
+ *  exacta, una ruta absoluta sin NUL y un instante ISO. Lo ilegible se descarta, nunca se interpreta. */
+function concesionesValidas(record: ChatRecord | null): ConcesionChat[] {
+	const raw: unknown = record?.concesiones;
+	if (!Array.isArray(raw)) return [];
+	const out: ConcesionChat[] = [];
+	for (const entry of raw) {
+		if (!entry || typeof entry !== "object") continue;
+		const { ruta, tipo, concedida } = entry as Record<string, unknown>;
+		if (typeof ruta !== "string" || !path.isAbsolute(ruta) || ruta.includes("\0")) continue;
+		if (tipo !== "archivo" && tipo !== "carpeta") continue;
+		if (typeof concedida !== "string" || Number.isNaN(Date.parse(concedida))) continue;
+		if (out.some((e) => e.ruta === ruta)) continue;
+		out.push({ ruta, tipo, concedida });
+	}
+	return out;
+}
+
+function listFileGrants(id: string): ConcesionChat[] {
+	return concesionesValidas(getChat(id));
+}
+
+/** Lectura-modificacion-escritura sincrona, como las demas marcas del registro. Mismo realpath = misma concesion. */
+function addFileGrant(id: string, grant: ConcesionChat): ConcesionChat[] {
+	const record = getChat(id);
+	if (!record) throw new Error(`Chat not found: ${id}`);
+	const current = concesionesValidas(record);
+	const next = current.some((e) => e.ruta === grant.ruta) ? current : [...current, { ruta: grant.ruta, tipo: grant.tipo, concedida: grant.concedida }];
+	record.concesiones = next;
+	writeChat(record);
+	return next;
+}
+
+function removeFileGrant(id: string, ruta: string): ConcesionChat[] {
+	const record = getChat(id);
+	if (!record) throw new Error(`Chat not found: ${id}`);
+	const next = concesionesValidas(record).filter((e) => e.ruta !== ruta);
+	if (next.length > 0) record.concesiones = next;
+	else delete record.concesiones;
+	writeChat(record);
+	return next;
+}
+
+function markPrivateData(id: string): void {
+	const record = getChat(id);
+	if (!record || record.datosPrivados === true) return;
+	record.datosPrivados = true;
+	writeChat(record);
+}
+
+function researchDisclosure(id: string): { privateData: boolean; granted?: string } {
+	const record = getChat(id);
+	const granted: unknown = record?.divulgacionInvestigacion;
+	const valida = typeof granted === "string" && !Number.isNaN(Date.parse(granted));
+	return { privateData: record?.datosPrivados === true, ...(valida ? { granted } : {}) };
+}
+
+function setResearchDisclosure(id: string, granted: string | null): void {
+	const record = getChat(id);
+	if (!record) throw new Error(`Chat not found: ${id}`);
+	if (granted === null) delete record.divulgacionInvestigacion;
+	else record.divulgacionInvestigacion = granted;
+	writeChat(record);
+}
+
 export const chatStore: ChatStore = {
 	createChat,
 	getChat,
@@ -312,4 +379,10 @@ export const chatStore: ChatStore = {
 	setChatFlags,
 	forkChat,
 	setPinnedMessages,
+	listFileGrants,
+	addFileGrant,
+	removeFileGrant,
+	markPrivateData,
+	researchDisclosure,
+	setResearchDisclosure,
 };

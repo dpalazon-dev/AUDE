@@ -129,3 +129,5 @@ export * from "./answer-images.ts";
 export * from "./docling-estado.ts";
 // HarnessAcademico: estado del modelo de dictado (Parakeet), que se descarga a petición.
 export * from "./dictado-modelo.ts";
+// Aislamiento de widgets y demos: CSP sin red y reescritura de URLs antiguas de CDN a /vendor/ (H1/H7).
+export * from "./sandbox-html.ts";

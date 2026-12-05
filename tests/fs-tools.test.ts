@@ -11,6 +11,9 @@ import { findTool } from "../src/agent/tools/find.ts";
 import { grepTool } from "../src/agent/tools/grep.ts";
 import { lsTool } from "../src/agent/tools/ls.ts";
 import { readTool } from "../src/agent/tools/read.ts";
+import { setFileAccessPolicy } from "../src/agent/tools/file-access.ts";
+// Estos tests ejercitan las herramientas sobre rutas sinteticas: abren la politica de forma explicita (por defecto se deniega).
+setFileAccessPolicy(() => ({ restricted: false, folders: [] }));
 
 /**
  * The learner-filesystem tools (sources v1, 2026-09-19): ls/find/grep as
@@ -231,7 +234,9 @@ describe("sensitive locations under home are off-limits", () => {
 		assert.equal(isSensitivePath(path.join(home, "notes", "claude.md"), home), false);
 		assert.equal(isSensitivePath(path.join(home, ".config", "nvim", "init.lua"), home), false);
 		assert.equal(isSensitivePath(path.join(home, "notes", "environment.md"), home), false);
-		assert.equal(isSensitivePath(path.join(os.tmpdir(), ".ssh", "id_rsa"), home), false);
+		// Un .ssh fuera del home no es el del usuario; pero un fichero de clave se reconoce por su nombre en cualquier carpeta.
+		assert.equal(isSensitivePath(path.join(os.tmpdir(), ".ssh", "config"), home), false);
+		assert.equal(isSensitivePath(path.join(os.tmpdir(), ".ssh", "id_rsa"), home), true);
 	});
 
 	it("walkFiles never enters them", async () => {

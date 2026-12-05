@@ -14,6 +14,7 @@ import { after, before, describe, it } from "node:test";
 import { createPdfReadTools } from "../src/agent/tools/pdf-read.ts";
 import { createAddressCheckedAgent, isPublicAddress, safeFetch } from "../src/agent/tools/safe-fetch.ts";
 import { createWebTools } from "../src/agent/tools/web.ts";
+import { ProcedenciaDeUrl } from "../src/agent/tools/url-provenance.ts";
 
 function server(host: string, handler: http.RequestListener) {
 	const state = { hits: 0, port: 0, close: () => {} };
@@ -72,14 +73,17 @@ describe("research fetch tools refuse local destinations", () => {
 
 	for (const host of ["127.0.0.1", "localhost", "[::ffff:127.0.0.1]"]) {
 		it(`web_fetch refuses http://${host}`, async () => {
-			const text = await runTool(createWebTools(() => null).web_fetch!, `http://${host}:${target.port}/secret`);
+			const url = `http://${host}:${target.port}/secret`;
+			// La URL la escribio el alumno (procedencia valida): aun asi la conexion se rechaza.
+			const text = await runTool(createWebTools(() => null, new ProcedenciaDeUrl([url])).web_fetch!, url);
 			assert.match(text, /refusing to connect to a private or local address/);
 			assert.doesNotMatch(text, /internal secret/);
 		});
 	}
 
 	it("web_fetch_pdf refuses a local address", async () => {
-		const text = await runTool(createPdfReadTools(dir).web_fetch_pdf!, `http://127.0.0.1:${target.port}/paper.pdf`);
+		const url = `http://127.0.0.1:${target.port}/paper.pdf`;
+		const text = await runTool(createPdfReadTools(dir, new ProcedenciaDeUrl([url])).web_fetch_pdf!, url);
 		assert.match(text, /refusing to connect to a private or local address/);
 	});
 
@@ -104,6 +108,36 @@ describe("redirects are checked at every hop", () => {
 		} finally {
 			bounce.close();
 			secret.close();
+			await agent.close();
+		}
+	});
+
+	it("sigue a mano las redirecciones con undici real: llega al destino y devuelve su URL final", async () => {
+		const hop = await server("127.0.0.1", (req, res) => {
+			if (req.url === "/a") { res.writeHead(302, { location: "/b" }); res.end(); }
+			else if (req.url === "/b") { res.writeHead(307, { location: "/c?x=1" }); res.end(); }
+			else res.end("destino");
+		});
+		const agent = createAddressCheckedAgent(() => true);
+		try {
+			const response = await safeFetch(`http://127.0.0.1:${hop.port}/a`, {}, agent);
+			assert.equal(await response.text(), "destino");
+			assert.equal(response.url, `http://127.0.0.1:${hop.port}/c?x=1`);
+			assert.equal(hop.hits, 3);
+		} finally {
+			hop.close();
+			await agent.close();
+		}
+	});
+
+	it("un bucle de redirecciones real se corta al sexto salto", async () => {
+		const loop = await server("127.0.0.1", (_req, res) => { res.writeHead(302, { location: "/otra" }); res.end(); });
+		const agent = createAddressCheckedAgent(() => true);
+		try {
+			await assert.rejects(safeFetch(`http://127.0.0.1:${loop.port}/`, {}, agent), /Too many redirects/);
+			assert.equal(loop.hits, 6);
+		} finally {
+			loop.close();
 			await agent.close();
 		}
 	});

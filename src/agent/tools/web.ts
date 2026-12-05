@@ -1,7 +1,9 @@
 import { Type } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute } from "../tool-execute.ts";
+import { CuerpoDemasiadoGrande, leerCuerpoAcotado } from "../../core/cuerpo-acotado.ts";
 import { safeFetch } from "./safe-fetch.ts";
+import { ProcedenciaDeUrl, rechazoPorProcedencia, registrarProcedencia } from "./url-provenance.ts";
 // The search-hit shape lives in the core port since the search wave
 // (2026-09-20); this alias keeps callers churn-free.
 import type { SearchHit as WebSearchResult, SearchProvider } from "../../core/search.ts";
@@ -51,7 +53,12 @@ function truncate(text: string): string {
 	return `${text.slice(0, MAX_CONTENT_CHARS)}\n\n[Truncated at ${MAX_CONTENT_CHARS} characters]`;
 }
 
-/** Jina Reader fallback for JS-rendered pages (no deps — plain fetch). */
+/**
+ * Jina Reader fallback for JS-rendered pages (no deps — plain fetch).
+ * Salida de datos: las consultas de web_search van al proveedor de busqueda configurado y las URLs que
+ * pasan por aqui van a r.jina.ai, que las abre en su nombre. Solo se llega aqui con una URL que ya paso la
+ * comprobacion de procedencia (ProcedenciaDeUrl).
+ */
 async function fetchViaJina(url: string): Promise<string | null> {
 	try {
 		const res = await fetch(`https://r.jina.ai/${url}`, {
@@ -59,7 +66,7 @@ async function fetchViaJina(url: string): Promise<string | null> {
 			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 		});
 		if (!res.ok) return null;
-		const content = await res.text();
+		const content = new TextDecoder().decode(await leerCuerpoAcotado(res, MAX_RESPONSE_BYTES));
 		const marker = "Markdown Content:";
 		const start = content.indexOf(marker);
 		if (start < 0) return null;
@@ -80,7 +87,7 @@ function htmlToMarkdown(html: string): { title: string; content: string } | null
 	return { title: article.title ?? "", content: markdown };
 }
 
-async function fetchAndExtract(url: string): Promise<string> {
+async function fetchAndExtract(url: string, procedencia: ProcedenciaDeUrl): Promise<string> {
 	const resp = await safeFetch(url, {
 		headers: {
 			"User-Agent": USER_AGENT,
@@ -94,7 +101,15 @@ async function fetchAndExtract(url: string): Promise<string> {
 	// Final URL after redirects + status — the researcher's only way to
 	// tell a real page from a 200-served error body (owner-reported
 	// "ill-formed request" case: the SITE answered, we just relayed it).
-	const sourceLine = `Source: ${resp.url || url} (HTTP ${resp.status})`;
+	const finalUrl = resp.url || url;
+	const sourceLine = `Source: ${finalUrl} (HTTP ${resp.status})`;
+	procedencia.anadirPagina(finalUrl);
+	procedencia.registrarLectura(finalUrl);
+	// Los enlaces que el modelo VE en lo que devolvemos son los que pasan a tener procedencia.
+	const devolver = (texto: string): string => {
+		procedencia.anadirEnlacesDePagina(texto, finalUrl);
+		return texto;
+	};
 
 	const contentType = resp.headers.get("content-type") ?? "";
 	if (contentType.includes("application/pdf")) {
@@ -108,17 +123,23 @@ async function fetchAndExtract(url: string): Promise<string> {
 	const length = Number(resp.headers.get("content-length") ?? 0);
 	if (length > MAX_RESPONSE_BYTES) throw new Error("Response too large");
 
-	const text = await resp.text();
-	if (!contentType.includes("html")) return `${sourceLine}\n\n${truncate(text)}`; // plain text / markdown / code
+	// Chunked bodies declare no length: the stream is read with the same cap and cut off past it (H11).
+	let text: string;
+	try { text = new TextDecoder().decode(await leerCuerpoAcotado(resp, MAX_RESPONSE_BYTES)); }
+	catch (error) {
+		if (error instanceof CuerpoDemasiadoGrande) throw new Error("Response too large");
+		throw error;
+	}
+	if (!contentType.includes("html")) return devolver(`${sourceLine}\n\n${truncate(text)}`); // plain text / markdown / code
 
 	const extracted = htmlToMarkdown(text);
 	if (extracted) {
 		const header = extracted.title ? `# ${extracted.title}\n\n${sourceLine}\n\n---\n\n` : `${sourceLine}\n\n---\n\n`;
-		return header + truncate(extracted.content);
+		return devolver(header + truncate(extracted.content));
 	}
 	// Readability failed — likely JS-rendered. Try Jina Reader.
 	const jina = await fetchViaJina(url);
-	if (jina) return truncate(jina);
+	if (jina) return devolver(truncate(jina));
 	throw new Error("Could not extract readable content (the page may be JavaScript-rendered)");
 }
 
@@ -135,7 +156,11 @@ const webFetchInput = Type.Object({
 	url: Type.String({ description: "The URL to fetch" }),
 });
 
-export function createWebTools(search: () => SearchProvider | null): Record<string, AgentTool<any>> {
+/**
+ * `procedencia` es del job (ver url-provenance.ts): web_search le anade sus resultados, web_fetch le anade los
+ * enlaces de lo que lee y solo abre URLs que ya tiene.
+ */
+export function createWebTools(search: () => SearchProvider | null, procedencia: ProcedenciaDeUrl): Record<string, AgentTool<any>> {
 	return {
 		web_search: {
 			name: "web_search",
@@ -152,7 +177,9 @@ export function createWebTools(search: () => SearchProvider | null): Record<stri
 					);
 				}
 				try {
-					return await provider.search(query, count ?? 5);
+					const hits = await provider.search(query, count ?? 5);
+					procedencia.anadirResultadosDeBusqueda(hits);
+					return hits;
 				} catch (err) {
 					return `web_search failed: ${err instanceof Error ? err.message : String(err)}`;
 				}
@@ -178,8 +205,11 @@ export function createWebTools(search: () => SearchProvider | null): Record<stri
 				} catch {
 					return `web_fetch failed: invalid URL "${url}"`;
 				}
+				const verificada = procedencia.comprobar(url);
+				registrarProcedencia("web_fetch", url, verificada !== null);
+				if (verificada === null) return rechazoPorProcedencia("web_fetch", url);
 				try {
-					return await fetchAndExtract(url);
+					return await fetchAndExtract(verificada, procedencia);
 				} catch (err) {
 					return `web_fetch failed for ${url}: ${err instanceof Error ? err.message : String(err)}`;
 				}
@@ -190,5 +220,6 @@ export function createWebTools(search: () => SearchProvider | null): Record<stri
 
 /** The provider-less backstop (tests pin the shape with it; the runner
  *  always injects the real seam — an absent seam reads as unavailable,
- *  never a crash and never a silent alternative engine). */
-export const webTools = createWebTools(() => null);
+ *  never a crash and never a silent alternative engine). Sin procedencia no
+ *  abre ninguna URL. */
+export const webTools = createWebTools(() => null, new ProcedenciaDeUrl());

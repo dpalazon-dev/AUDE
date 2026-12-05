@@ -1,9 +1,10 @@
-import * as fs from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
 import { createHash } from "node:crypto";
 import { resolveSourcePath } from "./fs-shared.ts";
-import { detectSupportedImageMimeType, detectSupportedImageMimeTypeFromFile, type ResizedImage } from "../image-processing/index.ts";
+import { openCheckedFile } from "./open-checked.ts";
+import { detectSupportedImageMimeType, type ResizedImage } from "../image-processing/index.ts";
 import { checkImageDimensions, MAX_LEARNER_IMAGE_BYTES } from "./learner-image-dimensions.ts";
 import type { ImageSnapshot } from "../../core/contracts.ts";
 
@@ -13,25 +14,39 @@ export interface LearnerImage extends ImageSnapshot {
 	snapshotId: string;
 }
 
-export async function checkLearnerImage(rawPath: string): Promise<string> {
+/** Bytes iniciales que bastan para reconocer el formato (los mismos que leia el sniff por ruta). */
+const SNIFF_BYTES = 4100;
+
+/**
+ * Abre el fichero comprobado con la verificacion de H3 (mismo fichero, mismo realpath tras abrir) y valida tipo,
+ * tamano y formato leyendo del descriptor. El llamante lo cierra.
+ */
+async function openLearnerImage(rawPath: string): Promise<{ absolute: string; handle: FileHandle }> {
 	// Reuse the shared file-access policy, including canonical/symlink checks.
 	const absolute = resolveSourcePath(rawPath);
 	try {
-		const stat = await fs.stat(absolute);
-		if (!stat.isFile()) throw new Error("it is not a regular file");
-		if (stat.size > MAX_LEARNER_IMAGE_BYTES) throw new Error("image exceeds 25 MiB; provide a smaller image");
-		if (!await detectSupportedImageMimeTypeFromFile(absolute)) throw new Error("not a supported image (jpg, png, gif, webp, or bmp)");
+		const { handle, stat } = await openCheckedFile(absolute);
+		try {
+			if (stat.size > BigInt(MAX_LEARNER_IMAGE_BYTES)) throw new Error("image exceeds 25 MiB; provide a smaller image");
+			const head = Buffer.alloc(SNIFF_BYTES);
+			const { bytesRead } = await handle.read(head, 0, SNIFF_BYTES, 0);
+			if (!detectSupportedImageMimeType(head.subarray(0, bytesRead))) throw new Error("not a supported image (jpg, png, gif, webp, or bmp)");
+			return { absolute, handle };
+		} catch (error) { await handle.close().catch(() => {}); throw error; }
 	} catch (error) {
 		const reason = (error as NodeJS.ErrnoException).code === "ENOENT" ? "no such file" : error instanceof Error ? error.message : String(error);
 		throw new Error(`Cannot open image ${absolute}: ${reason}`);
 	}
+}
+
+export async function checkLearnerImage(rawPath: string): Promise<string> {
+	const { absolute, handle } = await openLearnerImage(rawPath);
+	await handle.close();
 	return absolute;
 }
 
-async function readBounded(absolute: string, signal?: AbortSignal): Promise<Uint8Array> {
-	const handle = await fs.open(absolute, "r");
+async function readBounded(handle: FileHandle, signal?: AbortSignal): Promise<Uint8Array> {
 	try {
-		if (!(await handle.stat()).isFile()) throw new Error("Image is not a regular file");
 		const chunks: Buffer[] = [];
 		let length = 0;
 		while (true) {
@@ -70,8 +85,8 @@ async function normalize(bytes: Uint8Array, signal?: AbortSignal): Promise<Resiz
 
 export async function loadLearnerImage(rawPath: string, signal?: AbortSignal): Promise<LearnerImage> {
 	signal?.throwIfAborted();
-	const absolute = await checkLearnerImage(rawPath);
-	const bytes = await readBounded(absolute, signal);
+	const { absolute, handle } = await openLearnerImage(rawPath);
+	const bytes = await readBounded(handle, signal);
 	const mime = detectSupportedImageMimeType(bytes);
 	if (!mime) throw new Error(`Not a supported image: ${absolute}`);
 	checkImageDimensions(bytes, mime);

@@ -200,7 +200,7 @@ function noChromeHeadless(): HeadlessApi {
 
 describe("demo bridge", () => {
 	it("injects the resize + error hooks before </body>", () => {
-		const srcDoc = buildDemoSrcDoc("<!doctype html><html><body><canvas id=\"c\"></canvas></body></html>");
+		const srcDoc = buildDemoSrcDoc("<!doctype html><html><body><canvas id=\"c\"></canvas></body></html>", "http://127.0.0.1:4310");
 		assert.match(srcDoc, /demo-resize/);
 		assert.match(srcDoc, /demo-error/);
 		assert.match(srcDoc, /ResizeObserver/);
@@ -211,7 +211,7 @@ describe("demo bridge", () => {
 	});
 
 	it("appends the bridge when the document has no </body>", () => {
-		const srcDoc = buildDemoSrcDoc("<div>fragment demo</div>");
+		const srcDoc = buildDemoSrcDoc("<div>fragment demo</div>", "http://127.0.0.1:4310");
 		assert.match(srcDoc, /demo-resize/);
 		assert.ok(srcDoc.endsWith("</script>"));
 		assert.match(srcDoc, /fragment demo/);

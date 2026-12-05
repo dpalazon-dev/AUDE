@@ -196,6 +196,7 @@ export function SettingsDialogBody({
 	);
 	const [error, setError] = useState<string | null>(null);
 	const [fileAccessError, setFileAccessError] = useState<string | null>(null);
+	const [fileAccessUnrestricted, setFileAccessUnrestricted] = useState<boolean | undefined>(undefined);
 	// MenuShell open-count — drives the content column's scroll lock.
 	const [openMenus, setOpenMenus] = useState(0);
 	const contentRef = useRef<HTMLDivElement | null>(null);
@@ -269,11 +270,29 @@ export function SettingsDialogBody({
 			.then((r) =>
 				r.ok ? r.json() : Promise.reject(new Error(`status ${r.status}`)),
 			)
-			.then((body: { settings: UserSettings | null; fileAccessError?: string }) =>
-				applyLoaded(body.settings ?? { version: CURRENT_SETTINGS_VERSION }, body.fileAccessError ?? null),
-			)
+			.then((body: { settings: UserSettings | null; fileAccessError?: string; fileAccessUnrestricted?: boolean }) => {
+				applyLoaded(body.settings ?? { version: CURRENT_SETTINGS_VERSION }, body.fileAccessError ?? null);
+				if (alive) setFileAccessUnrestricted(body.fileAccessUnrestricted === true);
+			})
 			.catch(() => applyLoaded(null));
 		return () => { alive = false; };
+	}, [writeOrder]);
+
+	/** El acceso a ficheros cambio por /api/acceso-archivos (gesto nativo, no por el PUT de la seccion): se relee el
+	 *  registro como una escritura reconocida mas, para que el siguiente PUT del agente no parta de uno obsoleto. */
+	const reloadAfterFileAccessChange = useCallback(async () => {
+		const ticket = ++writeOrder.current.issued;
+		try {
+			const res = await fetch("/api/settings");
+			if (!res.ok) return;
+			const body = (await res.json()) as { settings: UserSettings | null; fileAccessError?: string; fileAccessUnrestricted?: boolean };
+			if (!body.settings || ticket < writeOrder.current.acknowledged) return;
+			writeOrder.current.acknowledged = ticket;
+			writeOrder.current.record = body.settings;
+			writeOrder.current.fileAccessError = body.fileAccessError ?? null;
+			for (const apply of writeOrder.current.listeners) apply(body.settings, writeOrder.current.fileAccessError);
+			setFileAccessUnrestricted(body.fileAccessUnrestricted === true);
+		} catch { /* sin conexion: el registro se corrige al reabrir Ajustes */ }
 	}, [writeOrder]);
 
 	/** ONE writer for the whole dialog: PUT the whole section, keep the
@@ -301,7 +320,7 @@ export function SettingsDialogBody({
 				}
 				// Only the acknowledged record is canonical: never substitute the
 				// request body, including when normalization leaves the old value.
-				const reply = (await res.json().catch(() => null)) as { settings?: UserSettings; fileAccessError?: string } | null;
+				const reply = (await res.json().catch(() => null)) as { settings?: UserSettings; fileAccessError?: string; fileAccessUnrestricted?: boolean } | null;
 				const stored = reply?.settings;
 				if (!stored || typeof stored !== "object" || Array.isArray(stored) || stored.version !== 1 ||
 					!stored[section] || typeof stored[section] !== "object" || Array.isArray(stored[section])) {
@@ -313,6 +332,7 @@ export function SettingsDialogBody({
 					writeOrder.current.record = stored;
 					writeOrder.current.fileAccessError = reply?.fileAccessError ?? null;
 					for (const apply of writeOrder.current.listeners) apply(stored, writeOrder.current.fileAccessError);
+					setFileAccessUnrestricted(reply?.fileAccessUnrestricted === true);
 					// Every accepted response is a full canonical record, including
 					// appearance saved by an earlier, still-pending section request.
 					onAppearanceChange(stored.appearance);
@@ -469,6 +489,8 @@ export function SettingsDialogBody({
 									<AgentSection
 										agent={record.agent}
 										fileAccessError={fileAccessError}
+										fileAccessUnrestricted={fileAccessUnrestricted}
+										onFileAccessChange={reloadAfterFileAccessChange}
 										models={record.models}
 										graph={record.graph}
 										compaction={record.compaction}

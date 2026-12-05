@@ -12,8 +12,12 @@ function runtime(): Runtime {
 	return global[KEY] ??= { listeners: new Map() };
 }
 export function configureWebSubscriptionRuntime(request: NonNullable<Runtime["request"]>): void { runtime().request = request; }
+/** The transport is chosen explicitly. Browser mode (no desktop secret) uses the web transport; so
+ * does the managed development window, whose Next child has no IPC to Electron and is told so with
+ * LH_SUSCRIPCIONES_WEB=1 even though it holds the desktop secret. The installed app never sets it. */
 export function webSubscriptionsEnabled(): boolean {
-	return process.env.LH_DESKTOP_SERVER !== "1" && !process.env.LH_DESKTOP_API_SECRET && !!runtime().request;
+	const browserMode = process.env.LH_DESKTOP_SERVER !== "1" && !process.env.LH_DESKTOP_API_SECRET;
+	return (browserMode || process.env.LH_SUSCRIPCIONES_WEB === "1") && !!runtime().request;
 }
 export function onWebSubscriptionPacket(channel: SubscriptionRuntimeChannel, listener: (packet: SubscriptionRuntimePacket) => void): void {
 	const state = runtime(); const listeners = state.listeners.get(channel) ?? new Set();
