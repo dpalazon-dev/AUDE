@@ -1,6 +1,6 @@
 # First steps
 
-[Español](primeros-pasos.md) · [Full video (MP4, 86 s)](assets/primeros-pasos/primeros-pasos.mp4)
+[Español](primeros-pasos.md) · [Full video (MP4, 92 s)](assets/primeros-pasos/primeros-pasos.mp4)
 
 From the installer to your first practice attempt, in five steps. The animations are built from the real interface, which is in Spanish; the data is made up. Installation, folders and settings are covered in [First run](first-run.md).
 
@@ -29,7 +29,7 @@ If you use [Claude Code](claude-code.md), turn it on in **Ajustes**. Then pick a
 
 ## 3. Create a space and its plan
 
-![A new space from the space menu, "Crear plan" with the goal, and the units the tutor proposes](assets/primeros-pasos/3-plan.gif)
+![A new space from the space menu, "Crear plan" with the goal, and the topics the tutor proposes, applied from "Por decidir"](assets/primeros-pasos/3-plan.gif)
 
 Create one space per subject from the sidebar's space menu. In Inicio, press **Crear plan** and write what you want to be able to do in the end. Then ask the tutor for a route: its units arrive as proposals and only enter the plan once you confirm them in **Por decidir**.
 
