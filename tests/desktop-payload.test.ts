@@ -98,4 +98,25 @@ describe("desktop standalone payload", () => {
 			assert.match(String(result.stderr), /prompt asset missing/);
 		});
 	});
+
+	it("refuses a standalone root with anything outside the allow-list, naming each leftover", () => {
+		const leaks = [path.join(".git", "HEAD"), path.join("tests", "x.test.ts"), path.join("docs", "a.md"), path.join("vendor", "v.txt"),
+			"AGENTS.md", "package-lock.json", "tsconfig.tsbuildinfo", "unexpected.txt", path.join("src", "app", "page.tsx")];
+		for (const leaked of leaks) withPayload(({ write, run }) => {
+			write(path.join(STANDALONE, leaked));
+			const result = run();
+			assert.equal(result.status, 1, leaked);
+			assert.match(String(result.stderr), /REFUSING: the standalone root contains/);
+			assert.ok(String(result.stderr).includes(leaked.split(path.sep).slice(0, leaked.startsWith("src") ? 2 : 1).join(path.sep)), leaked);
+		});
+	});
+
+	it("accepts the entries the server needs, including the commit marker", () => {
+		withPayload(({ write, run }) => {
+			write(path.join(STANDALONE, "build-commit.txt"), "abc");
+			write(path.join(STANDALONE, "node_modules", "pkg", "index.js"));
+			const result = run();
+			assert.equal(result.status, 0, String(result.stderr));
+		});
+	});
 });
