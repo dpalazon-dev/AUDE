@@ -297,7 +297,7 @@ describe("settings parsing and UI", () => {
 	it("UI composition preserves the switch, saved roots and unrelated agent preferences", () => {
 		assert.ok(isFolderEntry("~/Study")); assert.ok(isFolderEntry("C:\\Users\\learner")); assert.ok(!isFolderEntry("relative"));
 		const one = composeAddFolder({ tools: { pdf: false }, graphTools: { enabled: false } }, " ~/Study ");
-		assert.deepEqual(one.fileAccess, { restricted: false, folders: ["~/Study"] });
+		assert.deepEqual(one.fileAccess, { restricted: true, folders: ["~/Study"] }, "sin ajuste guardado, anadir una carpeta no abre el disco");
 		const on = composeFileRestriction(one, true);
 		assert.deepEqual(composeAddFolder(on, "~/Study"), on);
 		assert.deepEqual(composeAddFolder(on, "relative"), on);
@@ -309,14 +309,17 @@ describe("settings parsing and UI", () => {
 	});
 	it("SSR makes OFF, empty ON, editable folders and fail-closed errors explicit", () => {
 		const render = (agent?: Parameters<typeof AgentSection>[0]["agent"], fileAccessError?: string) => renderToStaticMarkup(React.createElement(AgentSection, { agent, fileAccessError, models: undefined, graph: undefined, compaction: undefined, onSectionChange: () => true, onModelsChange: () => {}, onCompactionChange: () => true }));
-		const off = render();
+		const off = render({ fileAccess: { restricted: false, folders: [] } });
 		assert.match(off, /Acceso amplio a los archivos del equipo/);
 		assert.match(off, /aria-checked="false"[^>]*aria-label="Limitar a las carpetas de la lista"/);
+		const byDefault = render();
+		assert.match(byDefault, /Por defecto el agente no lee ningún archivo/);
+		assert.match(byDefault, /aria-checked="true"[^>]*aria-label="Limitar a las carpetas de la lista"/);
 		const empty = render({ fileAccess: { restricted: true, folders: [] } });
-		assert.match(empty, /Restringido y sin carpetas permitidas/);
+		assert.match(empty, /Añade una carpeta aquí o adjunta archivos a una conversación/);
 		assert.match(empty, /aria-checked="true"[^>]*aria-label="Limitar a las carpetas de la lista"/);
 		const populated = render({ fileAccess: { restricted: true, folders: [a] } });
-		assert.match(populated, />Solo las carpetas de la lista y sus subcarpetas\.<\/span>/);
+		assert.match(populated, />Solo las carpetas de la lista y sus subcarpetas, más lo que adjuntes a una conversación\.<\/span>/);
 		assert.doesNotMatch(populated, /Protected locations remain blocked/);
 		assert.match(populated, /aria-checked="true"[^>]*aria-label="Limitar a las carpetas de la lista"/);
 		assert.match(render({ fileAccess: { restricted: false, folders: [a] } }), /file-access-remove/);
