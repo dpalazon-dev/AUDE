@@ -67,12 +67,12 @@ test('sin entorno en tools/di está «falta»; con uno que alguien sincronizó a
   assert.equal(f.service.estado().estado, 'falta');
 });
 
-test('preparar ejecuta `uv sync --no-dev` en tools/di, avisa de cada cambio y termina en «listo»', async t => {
+test('preparar ejecuta `uv sync --locked --no-dev` en tools/di, avisa de cada cambio y termina en «listo»', async t => {
   const f = preparar(t, { lineas: ['Using CPython 3.12.13', 'Resolved 134 packages in 2ms', 'Downloading torch (2.4MiB)', 'Prepared 102 packages in 12s', 'Installed 112 packages in 300ms'] });
   const inicial = f.service.preparar();
   assert.equal(inicial.estado, 'preparando');
   assert.equal(inicial.puede, false);
-  assert.deepEqual(f.llamadas.map(l => [l.command, l.args, l.cwd]), [['uv', ['sync', '--no-dev'], f.di]]);
+  assert.deepEqual(f.llamadas.map(l => [l.command, l.args, l.cwd]), [['uv', ['sync', '--locked', '--no-dev'], f.di]]);
   assert.ok(fs.existsSync(path.join(f.di, '.harnessacademico-preparando')), 'mientras dura, una marca dice que el entorno está a medias');
   await esperar(() => f.service.estado().estado === 'listo');
   assert.ok(f.avisos.length >= 2 && f.avisos.every(a => a === DOCLING_TEMA));

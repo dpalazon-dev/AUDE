@@ -77,6 +77,76 @@ for (const extra of ["dist", path.join("node_modules", "electron")]) {
 	}
 }
 
+// 2d) Allow-list of the standalone root (R20, 2026-12): when the tracer cannot tell which folder a dynamic
+// path.join/resolve reads, it copies the WHOLE repository into the standalone (468 MB, with tests, docs,
+// vendor and a .git that held a personal path). Every other guard looks for one named leak; this one
+// refuses anything that is not what the server really needs, so a new leak cannot pass by having a new name.
+// Run after the build-only removals above (dist, node_modules/electron).
+const ROOT_ENTRIES = new Map([
+	["server.js", "entry point written by Next (output: standalone)"],
+	["package.json", "manifest that server.js and the traced modules resolve against"],
+	["node_modules", "the traced subset of dependencies"],
+	[".next", "server build (and, copied by step 1, .next/static)"],
+	["public", "copied by step 1: served as static files"],
+	["src", "runtime assets read from disk (src/agent/prompts, src/agent/image-processing workers), see SRC_ENTRIES"],
+	["build-commit.txt", "written by desktop-dist-win.mjs after this script, and checked against HEAD"],
+]);
+// The tracer copies only the files the server opens, and today they all live under src/agent.
+const SRC_ENTRIES = new Set(["agent"]);
+const FORBIDDEN_ROOT = /^(\.git|tests|docs|vendor|AGENTS\.md|package-lock\.json|.*\.tsbuildinfo)$/;
+const stray = [];
+for (const name of fs.readdirSync(STANDALONE)) {
+	if (FORBIDDEN_ROOT.test(name)) stray.push(`${name} (forbidden: repository content, never part of the server)`);
+	else if (!ROOT_ENTRIES.has(name)) stray.push(`${name} (not in the allow-list)`);
+}
+if (exists(path.join(STANDALONE, "src"))) {
+	for (const name of fs.readdirSync(path.join(STANDALONE, "src"))) {
+		if (!SRC_ENTRIES.has(name)) stray.push(`${path.join("src", name)} (not in the allow-list)`);
+	}
+}
+if (stray.length) {
+	console.error("[build-server] REFUSING: the standalone root contains entries the server does not need:");
+	for (const entry of stray) console.error(`             ${entry}`);
+	console.error("             The tracer probably swept the repository in: look for a dynamic path.join/resolve over a user or data folder");
+	console.error("             without /*turbopackIgnore: true*/ (`next build` reports it as \"Dynamic filesystem access\").");
+	process.exit(1);
+}
+
+// 2e) Build path (2026-12): Next writes the absolute path of the build directory into the standalone's
+// server.js (the embedded config: outputFileTracingRoot, turbopack.root, repoRoot) and into
+// .next/required-server-files.json. In a public build that is the builder's personal path, shipped in the
+// installer. The production server never reads those values (it takes its directory from server.js's own
+// location and does not re-process the embedded config), so they are replaced by a neutral one. Then the
+// whole payload is checked: any text file that still carries the build path refuses the build.
+const BUILD_ROOT_PLACEHOLDER = "/build-root";
+const rootForms = [ROOT, ROOT.replaceAll("\\", "/"), ROOT.replaceAll("\\", "\\\\")];
+const replaceRoot = (text) => rootForms.reduce((acc, form) => acc.replaceAll(form, BUILD_ROOT_PLACEHOLDER), text);
+for (const file of ["server.js", path.join(".next", "required-server-files.json")]) {
+	const target = path.join(STANDALONE, file);
+	if (!exists(target)) continue;
+	const text = fs.readFileSync(target, "utf8");
+	const scrubbed = replaceRoot(text);
+	if (scrubbed !== text) {
+		fs.writeFileSync(target, scrubbed);
+		console.log(`[build-server] build path replaced in ${file}`);
+	}
+}
+const TEXT_PAYLOAD = /\.(?:js|mjs|cjs|json|html|txt|md|css|map|rsc|body|meta)$/i;
+const withBuildPath = [];
+const scan = (directory) => {
+	for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+		const file = path.join(directory, entry.name);
+		if (entry.isDirectory()) scan(file);
+		else if (entry.isFile() && TEXT_PAYLOAD.test(entry.name) && rootForms.some((form) => fs.readFileSync(file, "utf8").includes(form))) withBuildPath.push(path.relative(STANDALONE, file));
+	}
+};
+scan(STANDALONE);
+if (withBuildPath.length) {
+	console.error("[build-server] REFUSING: the build directory's absolute path would ship in the app (it can hold a personal path):");
+	for (const file of withBuildPath) console.error(`             ${file}`);
+	process.exit(1);
+}
+
 // 3) Sanity: the runtime-read prompt assets must be present (the teacher
 //    agent reads them from disk at request time).
 for (const asset of [
@@ -90,5 +160,11 @@ for (const asset of [
 		process.exit(1);
 	}
 }
+
+// 4) Third-party notices and SBOM (.next/third-party, packaged as resources/licenses/third-party by
+//    electron-builder.yml). Generated here so that every build path has them before packaging; it fails
+//    on an unknown licence (scripts/third-party.mjs). The Python SBOMs need network: no --offline-ok here.
+const { generate } = await import("./third-party.mjs");
+await generate();
 
 console.log("[build-server] server payload ready:", STANDALONE);

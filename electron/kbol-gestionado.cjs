@@ -10,7 +10,7 @@
  *
  * `prepararKbol` la deja lista sin preguntar y sin bloquear: descarga el zip de la
  * etiqueta desde GitHub, comprueba su SHA-256, lo descomprime y ejecuta
- * `uv sync --no-dev` en su raíz (solo el núcleo `kbol`, ligero; Docling es aparte y
+ * `uv sync --locked --no-dev` en su raíz (solo el núcleo `kbol`, ligero; Docling es aparte y
  * se prepara bajo demanda). Solo hay una petición de red, a github.com, sin enviar
  * nada del usuario. Un fallo (sin red…) se registra y se reintenta en el siguiente
  * arranque: nunca lanza. El estado queda en `estado.json`, junto a la copia, para
@@ -124,7 +124,7 @@ async function prepararKbol({ base, uv, log }) {
 			}
 		}
 		fase("preparando el entorno de KBOL con uv");
-		await ejecutar(uv, ["sync", "--no-dev"], dir, { ...process.env, UV_NO_PROGRESS: "1" });
+		await ejecutar(uv, ["sync", "--locked", "--no-dev"], dir, { ...process.env, UV_NO_PROGRESS: "1" });
 		fs.writeFileSync(path.join(dir, MARCA), `${KBOL.version}\n`, "utf8");
 		escribirEstado(base, { estado: "listo" });
 		log(`kbol: ${KBOL.version} lista en ${dir}`);

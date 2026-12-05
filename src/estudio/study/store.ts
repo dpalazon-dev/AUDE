@@ -83,10 +83,10 @@ export interface StudyStore {
 
 /** One JSON file per record, written atomically. Single-process, so revisions guard against stale writers. */
 export function openStudyStore(root: string): StudyStore {
-  for (const collection of COLLECTIONS) fs.mkdirSync(path.join(root, collection), { recursive: true });
+  for (const collection of COLLECTIONS) fs.mkdirSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ root, collection), { recursive: true });
 
   function file(collection: Collection, id: string): string {
-    return path.join(root, collection, `${id}.json`);
+    return path.join(/*turbopackIgnore: true*/ root, collection, `${id}.json`);
   }
 
   function read<T>(collection: Collection, id: string, parse: (v: unknown) => T): T | null {
@@ -105,28 +105,28 @@ export function openStudyStore(root: string): StudyStore {
     const current = read(collection, id, parse);
     if (!current) throw new StudyError('NOT_FOUND', `${collection}/${id} no existe`);
     if (current.revision !== expected) throw new StudyError('CONFLICT', CONFLICT);
-    const bin = path.join(root, collection, '.papelera');
+    const bin = path.join(/*turbopackIgnore: true*/ root, collection, '.papelera');
     fs.mkdirSync(bin, { recursive: true });
-    fs.renameSync(file(collection, id), path.join(bin, `${id}-${Date.now()}.json`));
+    fs.renameSync(file(collection, id), path.join(/*turbopackIgnore: true*/ bin, `${id}-${Date.now()}.json`));
   }
 
   /** The newest binned copy of a record: `<collection>/.papelera/<id>-<ms>.json`. */
   function binned<T>(collection: Collection, id: string, parse: (v: unknown) => T): T | null {
-    const bin = path.join(root, collection, '.papelera');
+    const bin = path.join(/*turbopackIgnore: true*/ root, collection, '.papelera');
     let names: string[];
     try { names = fs.readdirSync(bin); }
     catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error; }
     const prefix = `${id}-`;
     const newest = names.filter(n => n.startsWith(prefix) && /^\d+\.json$/.test(n.slice(prefix.length))).sort((a, b) => Number.parseInt(a.slice(prefix.length), 10) - Number.parseInt(b.slice(prefix.length), 10)).at(-1);
     if (!newest) return null;
-    try { return parse(JSON.parse(fs.readFileSync(path.join(bin, newest), 'utf8'))); }
+    try { return parse(JSON.parse(fs.readFileSync(path.join(/*turbopackIgnore: true*/ bin, newest), 'utf8'))); }
     catch { return null; }
   }
 
   /** Lists valid records; temporary files are skipped and a corrupt record does not hide the rest. */
   function list<T>(collection: Collection, parse: (v: unknown) => T): T[] {
     const records: T[] = [];
-    for (const name of fs.readdirSync(path.join(root, collection)).sort()) {
+    for (const name of fs.readdirSync(path.join(/*turbopackIgnore: true*/ root, collection)).sort()) {
       if (!RECORD_FILE.test(name)) continue;
       try { const record = read(collection, name.slice(0, -5), parse); if (record) records.push(record); }
       catch (error) { if (!(error instanceof StudyError && error.code === 'CORRUPT_DATA')) throw error; }
@@ -142,7 +142,7 @@ export function openStudyStore(root: string): StudyStore {
     }
     if (valid.revision !== (expectedRevision ?? 0) + 1) throw new StudyError('INVALID_INPUT', `${collection}/${valid.id} must be saved with revision ${(expectedRevision ?? 0) + 1}`);
     const target = file(collection, valid.id);
-    const temporary = path.join(root, collection, `.${valid.id}-${randomUUID()}.tmp`);
+    const temporary = path.join(/*turbopackIgnore: true*/ root, collection, `.${valid.id}-${randomUUID()}.tmp`);
     try {
       fs.writeFileSync(temporary, JSON.stringify(valid, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
       fs.renameSync(temporary, target);

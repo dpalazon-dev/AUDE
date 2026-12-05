@@ -6,6 +6,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import { describe, it } from "node:test";
+import { UV } from "../scripts/tools-fetch.mjs";
 
 const require = createRequire(import.meta.url);
 const mainFile = fileURLToPath(new URL("../electron/main.cjs", import.meta.url));
@@ -304,30 +305,57 @@ describe("workflow action versions", () => {
 	type Step = { uses?: string; with?: Record<string, unknown> };
 	type Workflow = { jobs: Record<string, { steps: Step[] }> };
 	const yaml = require("js-yaml") as { load(source: string): Workflow };
+	// The CI Node major is the one the package declares in engines (">=24 <25" -> "24").
+	const engines = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { engines: { node: string } }).engines.node;
+	const nodeMajor = /\d+/.exec(engines)?.[0];
 
-	for (const filename of ["ci.yml", "release.yml"]) {
-		it(`${filename} uses supported Action runtimes without changing the app's Node 26`, () => {
-			const workflow = yaml.load(readFileSync(new URL(`../.github/workflows/${filename}`, import.meta.url), "utf8"));
-			const expected = ["actions/checkout@v7", "actions/setup-node@v7"];
-			if (filename === "release.yml") {
-				expected.push("actions/cache@v5", "actions/github-script@v9", "actions/upload-artifact@v7");
-			}
+	// Every Action is pinned to a full commit SHA with a trailing "# vX.Y.Z" comment (Dependabot keeps
+	// that format); the comment's major must be the one expected here, so a major bump is deliberate.
+	const majors: Record<string, string> = {
+		"actions/checkout": "7", "actions/setup-node": "7", "actions/cache": "5",
+		"actions/github-script": "9", "actions/upload-artifact": "7", "actions/download-artifact": "8",
+		"astral-sh/setup-uv": "10",
+	};
+	const allowed: Record<string, string[]> = {
+		"ci.yml": ["actions/checkout", "actions/setup-node", "astral-sh/setup-uv"],
+		"release.yml": ["actions/checkout", "actions/setup-node", "actions/cache", "actions/github-script", "actions/upload-artifact"],
+		"stt-binaries.yml": ["actions/checkout", "actions/upload-artifact", "actions/download-artifact"],
+	};
+	const shaOf = new Map<string, string>();
+
+	for (const [filename, expected] of Object.entries(allowed)) {
+		it(`${filename} pins Actions by commit SHA with a version comment and keeps the app's Node runtime`, () => {
+			const source = readFileSync(new URL(`../.github/workflows/${filename}`, import.meta.url), "utf8");
+			const workflow = yaml.load(source);
+			const comments = new Map<string, string>();
+			for (const match of source.matchAll(/uses:\s*(\S+)[ \t]+#[ \t]*(\S+)/g)) comments.set(match[1]!, match[2]!);
 			const observed = new Set<string>();
 			for (const job of Object.values(workflow.jobs)) {
 				for (const step of job.steps) {
 					if (!step.uses) continue;
-					assert.ok(expected.includes(step.uses), `unexpected Action reference: ${step.uses}`);
-					observed.add(step.uses);
-					if (step.uses === "actions/setup-node@v7") {
-						assert.equal(step.with?.["node-version"], "26");
+					const pin = /^([\w.-]+\/[\w.-]+)@([0-9a-f]{40})$/.exec(step.uses);
+					assert.ok(pin, `Action not pinned by a 40-hex commit SHA: ${step.uses}`);
+					const action = pin[1]!, sha = pin[2]!;
+					assert.ok(expected.includes(action), `unexpected Action reference: ${step.uses}`);
+					const comment = comments.get(step.uses);
+					assert.match(comment ?? "", new RegExp(`^v${majors[action]}(\\.\\d+){0,2}$`), `${action}: the comment must name the expected major v${majors[action]}`);
+					assert.equal(shaOf.get(action) ?? sha, sha, `${action} is pinned to different commits across workflows`);
+					shaOf.set(action, sha);
+					observed.add(action);
+					if (action === "actions/setup-node") {
+						assert.equal(step.with?.["node-version"], nodeMajor);
 						assert.equal(step.with?.cache, "npm");
 					}
-					if (step.uses === "actions/upload-artifact@v7") {
+					if (action === "astral-sh/setup-uv") {
+						// The same uv the installer bundles (scripts/tools-fetch.mjs), so the SBOMs match the release.
+						assert.equal(step.with?.version, UV.version);
+					}
+					if (action === "actions/upload-artifact") {
 						assert.equal(step.with?.archive ?? true, true, "multi-file installers remain zipped artifacts");
 					}
 				}
 			}
-			assert.deepEqual([...observed].sort(), expected.sort());
+			if (filename !== "stt-binaries.yml") assert.deepEqual([...observed].sort(), [...expected].sort());
 		});
 	}
 });

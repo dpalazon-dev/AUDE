@@ -15,6 +15,9 @@ import importPlugin from "eslint-plugin-import";
  *   src/agent/**   →  never imports src/server, src/store (dependencies —
  *                    the storage ports, the composition — arrive via
  *                    factories/closures from the chat-handler)
+ *   src/estudio/** →  never imports src/agent, src/server, src/store (the study
+ *                    domain imports only src/core at runtime: the server
+ *                    composes it, never the reverse)
  *
  * tests/ and scripts/ are internal — unrestricted.
  */
@@ -65,6 +68,12 @@ export default defineConfig([
 							from: ["./src/server", "./src/store"],
 							message:
 								"The agent layer receives its dependencies (storage ports via factories/closures) — it never imports the server layer or store adapters (architecture: docs/architecture.md).",
+						},
+						{
+							target: "./src/estudio",
+							from: ["./src/agent", "./src/server", "./src/store"],
+							message:
+								"The study domain never imports IO layers (agent/server/store): it depends on src/core, and the composition root (src/server) passes adapters in (architecture: docs/architecture.md).",
 						},
 					],
 				},

@@ -8,7 +8,7 @@ import * as path from 'node:path';
 export const GUIA_KBOL = 'La app descarga y prepara KBOL sola al abrirse con conexión a internet. Si has fijado "kbol" o "uv" en rutas.json (o ESTUDIO_KBOL_DIR y ESTUDIO_UV), comprueba que apunten a un KBOL 0.13 o posterior y a un uv que existan.';
 
 /** Último recurso cuando nada fija KBOL (el servidor sin la carcasa: `npm run dev` directo, scripts): una copia en la carpeta personal (`~/KBOL`). */
-export const KBOL_ULTIMO_RECURSO = (home: string) => path.join(home, 'KBOL');
+export const KBOL_ULTIMO_RECURSO = (home: string) => path.join(/*turbopackIgnore: true*/ home, 'KBOL');
 
 /** Lo que la carcasa escribe en `estado.json` junto a su copia gestionada de KBOL. */
 interface EstadoKbolGestionado { estado?: string; fase?: string; mensaje?: string }
@@ -33,7 +33,7 @@ export function comprobarKbol(uso: string, config: RequisitosKbol, carpeta = '.'
   const noListo = kbolNoListo(config.kbolEstado);
   if (noListo) throw new Error(`${uso} necesita KBOL. ${noListo}.`);
   const faltan: string[] = [];
-  if (!existe(path.join(config.kbolDir, carpeta))) faltan.push(`KBOL en ${path.join(config.kbolDir, carpeta)}`);
+  if (!existe(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ config.kbolDir, carpeta))) faltan.push(`KBOL en ${path.join(/*turbopackIgnore: true*/ config.kbolDir, carpeta)}`);
   if (path.isAbsolute(config.uv) && !existe(config.uv)) faltan.push(`uv en ${config.uv}`);
   if (faltan.length > 0) throw new Error(`${uso} necesita KBOL y uv. Falta ${faltan.join(' y ')}. ${GUIA_KBOL}`);
 }

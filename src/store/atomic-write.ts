@@ -79,7 +79,7 @@ export function removeLeftoverTemps(file: string): void {
 		if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.warn(`[store] could not look for temp files beside ${file}:`, error);
 		return;
 	}
-	for (const name of names) if (name.startsWith(prefix)) removeTemp(path.join(path.dirname(file), name));
+	for (const name of names) if (name.startsWith(prefix)) removeTemp(path.join(/*turbopackIgnore: true*/ path.dirname(file), name));
 }
 
 /** True when the rename landed. False only when the caller allows the

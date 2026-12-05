@@ -24,13 +24,13 @@ const MARGEN_DE_DISCO = 64 * 1024 * 1024;
 /** `%LOCALAPPDATA%\Aude\dictado\<versión>` (en otros sistemas, `~/.local/share/Aude/dictado/<versión>`). Si el arranque no pudo mover
  *  la carpeta del nombre anterior (`HarnessAcademico`) y solo existe esa, se sigue usando: son ≈670 MB y no se copian. */
 export function carpetaDictado(env: Record<string, string | undefined> = process.env, home: string = os.homedir()): string {
-	const datos = process.platform === "win32" ? (env.LOCALAPPDATA || path.join(home, "AppData", "Local")) : path.join(home, ".local", "share");
-	const nueva = path.join(datos, "Aude", "dictado");
-	const anterior = path.join(datos, "HarnessAcademico", "dictado");
-	return path.join(!fs.existsSync(nueva) && fs.existsSync(anterior) ? anterior : nueva, DICTADO_MODELO.version);
+	const datos = process.platform === "win32" ? (env.LOCALAPPDATA || path.join(/*turbopackIgnore: true*/ home, "AppData", "Local")) : path.join(/*turbopackIgnore: true*/ home, ".local", "share");
+	const nueva = path.join(/*turbopackIgnore: true*/ datos, "Aude", "dictado");
+	const anterior = path.join(/*turbopackIgnore: true*/ datos, "HarnessAcademico", "dictado");
+	return path.join(/*turbopackIgnore: true*/ !fs.existsSync(nueva) && fs.existsSync(anterior) ? anterior : nueva, DICTADO_MODELO.version);
 }
 
-const rutaModelo = (carpeta: string, modelo: ModeloDictado) => path.join(carpeta, modelo.file);
+const rutaModelo = (carpeta: string, modelo: ModeloDictado) => path.join(/*turbopackIgnore: true*/ carpeta, modelo.file);
 const rutaParcial = (carpeta: string, modelo: ModeloDictado) => `${rutaModelo(carpeta, modelo)}.part`;
 const tamano = (archivo: string): number => { try { return fs.statSync(archivo).size; } catch { return 0; } };
 

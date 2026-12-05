@@ -112,6 +112,7 @@ if (readFileSync(join(payload, "build-commit.txt"), "utf8").trim() !== commit) {
 }
 rejectLocalFiles(resources);
 for (const file of listPackage(join(resources, "app.asar"))) checkName(file);
+run("Comprobar avisos de terceros del paquete", node, ["scripts/verify-third-party.mjs", join(root, "dist", "win-unpacked")]);
 for (const directory of shikiAliases(payload)) {
 	const manifest = join(directory, "package.json");
 	const resolve = createRequire(manifest).resolve;

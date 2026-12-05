@@ -38,12 +38,12 @@ export function removeDocument(store: StudyStore, input: unknown, options: { lib
   }
   store.trashDocument(documentId, doc.revision);
   // Only a copy the app made on upload is moved; a PDF incorporated from the learner's own folders is never touched.
-  const library = path.resolve(options.libraryDir);
-  const file = path.resolve(doc.path);
+  const library = path.resolve(/*turbopackIgnore: true*/ options.libraryDir);
+  const file = path.resolve(/*turbopackIgnore: true*/ doc.path);
   if (path.dirname(file) === library && fs.existsSync(file)) {
-    const bin = path.join(library, '.papelera');
+    const bin = path.join(/*turbopackIgnore: true*/ library, '.papelera');
     fs.mkdirSync(bin, { recursive: true });
-    fs.renameSync(file, path.join(bin, path.basename(file)));
+    fs.renameSync(file, path.join(/*turbopackIgnore: true*/ bin, path.basename(file)));
   }
   return links;
 }

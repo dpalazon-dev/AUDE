@@ -15,13 +15,13 @@ const INCOMPLETO = '.harnessacademico-preparando';
 /** ¿Está preparada la lectura de PDF? El entorno de `tools/di` existe y ninguna preparación quedó a medias.
  * Un entorno que alguien sincronizó a mano también cuenta. */
 export function doclingPreparado(kbolDir: string): boolean {
-  const di = path.join(kbolDir, ...DI);
-  return fs.existsSync(path.join(di, '.venv', 'pyvenv.cfg')) && !fs.existsSync(path.join(di, INCOMPLETO));
+  const di = path.join(/*turbopackIgnore: true*/ kbolDir, ...DI);
+  return fs.existsSync(path.join(/*turbopackIgnore: true*/ di, '.venv', 'pyvenv.cfg')) && !fs.existsSync(path.join(/*turbopackIgnore: true*/ di, INCOMPLETO));
 }
 
 /** Lo que `incorporar` comprueba antes de lanzar Document Intelligence: el error empieza por `FALTA_DOCLING`. */
 export function comprobarDocling(config: RequisitosKbol): void {
-  comprobarKbol('Incorporar un PDF', config, path.join(...DI));
+  comprobarKbol('Incorporar un PDF', config, path.join(/*turbopackIgnore: true*/ ...DI));
   if (!doclingPreparado(config.kbolDir)) {
     throw new Error(`${FALTA_DOCLING} Se prepara una sola vez, con el botón «Preparar la lectura de PDF» (Ajustes → General): descarga unos 370 MB y ocupa ≈1,3 GB. Después, vuelve a incorporar el documento.`);
   }
@@ -52,7 +52,7 @@ export function createDoclingService(config: RequisitosKbol, deps: { avisar(tema
   let fallo: string | null = null;
   let pendiente: NodeJS.Timeout | null = null;
 
-  const diDir = () => path.join(config.kbolDir, ...DI);
+  const diDir = () => path.join(/*turbopackIgnore: true*/ config.kbolDir, ...DI);
   const avisar = () => { if (!deps.signal.aborted) deps.avisar(DOCLING_TEMA); };
   /** Las líneas de uv llegan a ráfagas: como mucho un aviso cada 300 ms. */
   const avisarPronto = () => {
@@ -62,7 +62,7 @@ export function createDoclingService(config: RequisitosKbol, deps: { avisar(tema
   };
 
   function motivoDeNoPoder(): string | null {
-    try { comprobarKbol('Preparar la lectura de PDF', config, path.join(...DI)); return null; }
+    try { comprobarKbol('Preparar la lectura de PDF', config, path.join(/*turbopackIgnore: true*/ ...DI)); return null; }
     catch (error) { return (error as Error).message; }
   }
 
@@ -78,7 +78,7 @@ export function createDoclingService(config: RequisitosKbol, deps: { avisar(tema
     child = null;
     if (pendiente) { clearTimeout(pendiente); pendiente = null; }
     if (cancelando) { cancelando = false; fallo = null; }
-    else if (codigo === 0) { fallo = null; fs.rmSync(path.join(diDir(), INCOMPLETO), { force: true }); }
+    else if (codigo === 0) { fallo = null; fs.rmSync(path.join(/*turbopackIgnore: true*/ diDir(), INCOMPLETO), { force: true }); }
     else fallo = `uv terminó con código ${codigo}${salida ? `:\n${salida}` : ''}`;
     fase = null; linea = null;
     avisar();
@@ -91,10 +91,10 @@ export function createDoclingService(config: RequisitosKbol, deps: { avisar(tema
 
     preparar() {
       if (child || doclingPreparado(config.kbolDir)) return estado();
-      comprobarKbol('Preparar la lectura de PDF', config, path.join(...DI));
+      comprobarKbol('Preparar la lectura de PDF', config, path.join(/*turbopackIgnore: true*/ ...DI));
       fallo = null; fase = 'Empezando'; linea = null; cancelando = false;
-      fs.writeFileSync(path.join(diDir(), INCOMPLETO), `${new Date().toISOString()}\n`);
-      const proceso = childProcess.spawn(config.uv, ['sync', '--no-dev'], {
+      fs.writeFileSync(path.join(/*turbopackIgnore: true*/ diDir(), INCOMPLETO), `${new Date().toISOString()}\n`);
+      const proceso = childProcess.spawn(config.uv, ['sync', '--locked', '--no-dev'], {
         cwd: diDir(), env: { ...process.env, UV_NO_PROGRESS: '1', PYTHONIOENCODING: 'utf-8' }, windowsHide: true,
       });
       child = proceso;

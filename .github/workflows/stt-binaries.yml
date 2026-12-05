@@ -1,16 +1,19 @@
 name: Dictation engine binaries
 
 # Builds the local dictation engine (ticket 12i) for Windows x64 from a pinned
-# whisper.cpp tag: parakeet-cli with the ggml backends loaded at run time
+# whisper.cpp tag (WHISPER_REF) and the revision it points to (WHISPER_COMMIT; the
+# build fetches that revision and verifies HEAD): parakeet-cli with the ggml backends loaded at run time
 # (GGML_BACKEND_DL) — every CPU variant plus Vulkan, so the app uses the GPU
 # whenever a Vulkan driver and device exist and falls back to the CPU
-# otherwise. The Visual C++ runtime ships next to the binaries (app-local
+# otherwise. The Vulkan SDK is pinned too (version and SHA-256 published by
+# LunarG). The Visual C++ runtime ships next to the binaries (app-local
 # deployment), so a clean Windows needs nothing installed.
 #
 # Manual (workflow_dispatch, once this file is on main) or on a push of this
 # file to a dictado/** branch (defaults, never publishes). The zip and its
 # SHA-256 go to the run's artifacts; with `publish`, also to the release named
-# by `release_tag` (created if missing).
+# by `release_tag` (created if missing). The build job only reads the repository;
+# the separate publish job is the only one with write access.
 # scripts/stt-fetch.mjs pins the published asset by SHA-256.
 
 on:
@@ -19,10 +22,6 @@ on:
     paths: [.github/workflows/stt-binaries.yml]
   workflow_dispatch:
     inputs:
-      whisper_ref:
-        description: whisper.cpp tag to build
-        required: true
-        default: b5907
       publish:
         description: Upload the zip to a release of this repository
         type: boolean
@@ -34,31 +33,46 @@ on:
 permissions:
   contents: read
 
+env:
+  # Changing the tag means changing the revision: `gh api repos/ggml-org/whisper.cpp/commits/<tag> --jq .sha`.
+  WHISPER_REF: b5907
+  WHISPER_COMMIT: 5eaee0cc9024eb9e9a99469199920c8b7f5cb9ec
+  # Vulkan SDK 1.4.363.1 for Windows. SHA-256 as published by LunarG at
+  # https://vulkan.lunarg.com/sdk/sha/1.4.363.1/windows/vulkan_sdk.exe.txt (this repository also
+  # computed it on the downloaded installer: same value).
+  VULKAN_SDK_VERSION: 1.4.363.1
+  VULKAN_SDK_SHA256: c02932bd9a968b22d404536108adaacac908c081cd6b0113f5bfefc523dd0a6a
+
 jobs:
   build:
     name: Build (windows-x64, CPU + Vulkan)
     runs-on: windows-2025
     timeout-minutes: 60
-    permissions:
-      contents: write
     defaults:
       run:
         shell: pwsh
-    env:
-      WHISPER_REF: ${{ inputs.whisper_ref || 'b5907' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install the Vulkan SDK (headers, loader library, glslc)
         run: |
           $installer = Join-Path $env:RUNNER_TEMP 'vulkan_sdk.exe'
-          Invoke-WebRequest -Uri 'https://sdk.lunarg.com/sdk/download/latest/windows/vulkan_sdk.exe' -OutFile $installer
+          Invoke-WebRequest -Uri "https://sdk.lunarg.com/sdk/download/$env:VULKAN_SDK_VERSION/windows/vulkan_sdk.exe" -OutFile $installer
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $env:VULKAN_SDK_SHA256) { throw "Vulkan SDK installer hash $hash" }
           & $installer --root C:\VulkanSDK --accept-licenses --default-answer --confirm-command install | Out-Host
           "VULKAN_SDK=C:\VulkanSDK" | Out-File -FilePath $env:GITHUB_ENV -Append
           "C:\VulkanSDK\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
-      - name: Fetch whisper.cpp at the pinned tag
-        run: git clone --depth 1 --branch $env:WHISPER_REF https://github.com/ggml-org/whisper.cpp whisper-src
+      - name: Fetch whisper.cpp at the pinned revision
+        run: |
+          git init whisper-src
+          git -C whisper-src fetch --depth 1 https://github.com/ggml-org/whisper.cpp $env:WHISPER_COMMIT
+          if ($LASTEXITCODE) { throw 'fetching the pinned whisper.cpp revision failed' }
+          git -C whisper-src checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE) { throw 'checking out the pinned whisper.cpp revision failed' }
+          $head = (git -C whisper-src rev-parse HEAD).Trim()
+          if ($head -ne $env:WHISPER_COMMIT) { throw "whisper.cpp HEAD $head is not the pinned $env:WHISPER_COMMIT" }
 
       - name: Configure and build
         run: |
@@ -105,19 +119,37 @@ jobs:
           "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append
           Get-Content "$zip.sha256" | Out-Host
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: parakeet-win-x64-${{ inputs.whisper_ref || 'b5907' }}-vulkan
+          name: parakeet-win-x64-${{ env.WHISPER_REF }}-vulkan
           path: |
             ${{ env.ZIP }}
             ${{ env.ZIP }}.sha256
 
-      - name: Publish to the release
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+  publish:
+    name: Publish to the release
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: parakeet-win-x64-${{ env.WHISPER_REF }}-vulkan
+          path: engine
+
+      - name: Upload the zip and its checksum
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
         run: |
-          gh release view $env:TAG -R $env:GITHUB_REPOSITORY 2>$null
-          if ($LASTEXITCODE) { gh release create $env:TAG -R $env:GITHUB_REPOSITORY --title "Motor de dictado ($env:WHISPER_REF)" --notes "Binarios de whisper.cpp $env:WHISPER_REF (parakeet-cli, CPU y Vulkan) para el dictado local. Los fija scripts/stt-fetch.mjs por SHA-256." --prerelease }
-          gh release upload $env:TAG $env:ZIP "$env:ZIP.sha256" -R $env:GITHUB_REPOSITORY --clobber
+          zip="engine/parakeet-win-x64-${WHISPER_REF}-vulkan.zip"
+          test -f "$zip" && test -f "$zip.sha256"
+          # The checksum file comes from PowerShell on Windows: strip its CRLF before checking.
+          tr -d '\r' < "$zip.sha256" | (cd engine && sha256sum --check -)
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Motor de dictado ($WHISPER_REF)" --notes "Binarios de whisper.cpp $WHISPER_REF (parakeet-cli, CPU y Vulkan) para el dictado local. Los fija scripts/stt-fetch.mjs por SHA-256." --prerelease
+          fi
+          gh release upload "$TAG" "$zip" "$zip.sha256" -R "$GITHUB_REPOSITORY" --clobber
