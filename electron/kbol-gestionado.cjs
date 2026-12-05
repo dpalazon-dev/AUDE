@@ -29,7 +29,7 @@ const { pipeline } = require("node:stream/promises");
  *  GitHub genera al vuelo. */
 const KBOL = {
 	version: "0.13.1",
-	url: "https://github.com/dpalazon-dev/harness-academico/releases/download/kbol-v0.13.1/KBOL-0.13.1.zip",
+	url: "https://github.com/dpalazon-dev/AUDE/releases/download/kbol-v0.13.1/KBOL-0.13.1.zip",
 	sha256: "8a7a76f4f9e3b99d1fd753e9efbdd270ccdea848a599d2683c3e86560b26f231",
 	/** La carpeta raíz del zip. */
 	raiz: "KBOL-0.13.1",
