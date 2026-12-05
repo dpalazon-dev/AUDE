@@ -135,7 +135,7 @@ it("folder selection, counts and confirmed source deletion exclude hidden practi
 	assert.equal(document.querySelector('[data-testid="chain-selected-summary"]')!.textContent, "2 sources · 1 folder");
 	await click("folder-icon-f");
 	assert.equal(document.querySelector('[data-testid="cluster-checkbox-practice"]'), null);
-	for (const id of ["a", "b"]) assert.equal(document.querySelector<HTMLInputElement>(`[data-testid="cluster-checkbox-${id}"]`)!.checked, true);
+	for (const id of ["a", "b"]) assert.equal(document.querySelector(`[data-testid="cluster-checkbox-${id}"]`)!.getAttribute("data-state"), "checked");
 	await click("chain-delete");
 	assert.doesNotMatch(document.querySelector('[data-testid="source-deletion-names"]')!.textContent!, /Hidden practice/);
 	await click("source-delete-confirm");

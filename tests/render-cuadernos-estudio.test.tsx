@@ -176,20 +176,17 @@ describe("PropiedadesCuaderno", () => {
 
 	it("elige la unidad y la fuente, y no ofrece el tipo", () => {
 		const html = propiedades();
+		// El desplegable de Radix solo pinta su lista abierta: las opciones y lo elegido se comprueban montado, en select-estudio.test.tsx.
+		assert.equal(html.match(/role="combobox"/g)?.length, 2);
 		assert.match(html, /<select[^>]*name="unitId"/);
-		assert.match(html, /<option value="u1" selected="">Caminos mínimos<\/option>/);
-		assert.match(html, /<option value="d1" selected="">Introducción a los algoritmos<\/option>/);
-		assert.match(html, /<option value="">Sin unidad<\/option>/);
-		assert.match(html, /<option value="">Sin fuente<\/option>/);
+		assert.match(html, /<select[^>]*name="documentId"/);
 		assert.doesNotMatch(html, /name="kind"|Tipo|Nota de fuente/);
 		assert.match(html, /href="\/unidad\/u1"[^>]*>Abrir la unidad<\/a>/);
 		assert.match(html, /href="\/biblioteca\/d1\?unidad=u1"[^>]*>Abrir la fuente<\/a>/);
 		assert.doesNotMatch(propiedades({ cuaderno: SUELTO }), /Abrir la/);
 	});
 
-	it("un vínculo fuera del espacio sigue elegido, con su motivo", () => {
-		assert.match(propiedades({ unidades: [], documentos: [] }), /<option value="u1" selected="">Unidad no activa<\/option>[\s\S]*<option value="d1" selected="">Documento no disponible<\/option>/);
-	});
+	// «Un vínculo fuera del espacio sigue elegido, con su motivo»: en select-estudio.test.tsx, donde el desplegable se monta.
 });
 
 describe("el menú «/»", () => {

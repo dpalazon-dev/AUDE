@@ -23,6 +23,7 @@ import type { Editor } from "@tiptap/core";
 import { Selection, TextSelection } from "@tiptap/pm/state";
 import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, MoreHorizontalIcon, NotebookPenIcon, PlusIcon, SlidersHorizontalIcon, Trash2Icon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SELECT_VACIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BandaSuperior, CabeceraPagina, MARCO_LISTA } from "./marco";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -55,6 +56,7 @@ import {
 } from "./pagina";
 import { EditorMarkdown } from "./editor-markdown";
 import type { ComandoBarra } from "./editor-markdown-nucleo";
+import { useConfirmar } from "@/components/use-confirmar";
 import {
 	aEditor, comandosDeInsertables, dentroDeEnvoltorio, deEditor, hayTextoAntes, hayTextoDespues, offsetDePos, parrafosSueltos, partirEn, posDeOffset, REGLAS_CUADERNO, serializarMd, tramosDeNota,
 } from "./editor-cuaderno-nucleo";
@@ -247,19 +249,25 @@ export function PropiedadesCuaderno({ cuaderno: c, unidades, documentos, ocupado
 		<div className="grid gap-6">
 			<label className="grid gap-1.5">
 				<span className={etiqueta}>Unidad</span>
-				<select name="unitId" value={c.unitId ?? ""} disabled={ocupado} onChange={(e) => cambiar({ unitId: e.target.value || null })} className={cn(campo, "h-9 w-full min-w-0")}>
-					<option value="">Sin unidad</option>
-					{opcionesUnidad.map(u => <option key={u.id} value={u.id}>{u.titulo}</option>)}
-				</select>
+				<Select name="unitId" value={c.unitId ?? SELECT_VACIO} disabled={ocupado} onValueChange={(v) => cambiar({ unitId: v === SELECT_VACIO ? null : v })}>
+					<SelectTrigger><SelectValue /></SelectTrigger>
+					<SelectContent>
+						<SelectItem value={SELECT_VACIO}>Sin unidad</SelectItem>
+						{opcionesUnidad.map(u => <SelectItem key={u.id} value={u.id}>{u.titulo}</SelectItem>)}
+					</SelectContent>
+				</Select>
 				<span className="text-sm text-muted-foreground">Con una unidad vinculada, las preguntas de recuperación de este cuaderno se pueden practicar.</span>
 				{rutaUnidad && <a href={rutaUnidad} onClick={ir(rutaUnidad)} className="anillo-foco rounded-sm text-sm underline-offset-2 hover:underline">Abrir la unidad</a>}
 			</label>
 			<label className="grid gap-1.5">
 				<span className={etiqueta}>Fuente</span>
-				<select name="documentId" value={c.documentId ?? ""} disabled={ocupado} onChange={(e) => cambiar({ documentId: e.target.value || null })} className={cn(campo, "h-9 w-full min-w-0")}>
-					<option value="">Sin fuente</option>
-					{opcionesFuente.map(d => <option key={d.id} value={d.id}>{d.titulo}</option>)}
-				</select>
+				<Select name="documentId" value={c.documentId ?? SELECT_VACIO} disabled={ocupado} onValueChange={(v) => cambiar({ documentId: v === SELECT_VACIO ? null : v })}>
+					<SelectTrigger><SelectValue /></SelectTrigger>
+					<SelectContent>
+						<SelectItem value={SELECT_VACIO}>Sin fuente</SelectItem>
+						{opcionesFuente.map(d => <SelectItem key={d.id} value={d.id}>{d.titulo}</SelectItem>)}
+					</SelectContent>
+				</Select>
 				<span className="text-sm text-muted-foreground">El documento de la biblioteca del que salen tus notas.</span>
 				{rutaFuente && <a href={rutaFuente} onClick={ir(rutaFuente)} className="anillo-foco rounded-sm text-sm underline-offset-2 hover:underline">Abrir la fuente</a>}
 			</label>
@@ -867,6 +875,7 @@ const RETARDO_GUARDADO = 700;
 /** El editor conectado: guarda poco después de cada cambio, en orden, con la revisión que devolvió el último guardado. */
 export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: { id: string; nuevo?: boolean; insertar?: InsertarAlAbrir; truncado?: number; nota?: string }) {
 	const router = useRouter();
+	const { confirmar, dialogo } = useConfirmar();
 	const [cuaderno, setCuaderno] = useState<Cuaderno | null>(null);
 	/** Escuchar al tutor (ticket 12j): cada comentario o respuesta nueva se lee si quien estudia lo encendió; escribir y Escape la cortan. */
 	const voz = useEscuchar(cuaderno);
@@ -1322,10 +1331,17 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 						if (out.count) descargar(out.filename, out.text); else setGuardado({ tipo: "aviso", texto: "No hay preguntas completas que exportar." });
 					}),
 					borrar: () => {
-						if (!window.confirm(`¿Mover «${cuaderno.title}» a la papelera? Sale de Cuadernos y de su unidad; el archivo queda en la papelera de los datos de Estudio.`)) return;
-						void trasGuardar(async () => {
-							await llamarEstudio("borrar-cuaderno", { id, expectedRevision: revision.current });
-							router.push(RUTA_CUADERNOS);
+						void confirmar({
+							titulo: `¿Mover «${cuaderno.title}» a la papelera?`,
+							descripcion: "Sale de Cuadernos y de su unidad; el archivo queda en la papelera de los datos de Estudio.",
+							confirmar: "Mover a la papelera",
+							destructiva: true,
+						}).then(acepta => {
+							if (!acepta) return;
+							void trasGuardar(async () => {
+								await llamarEstudio("borrar-cuaderno", { id, expectedRevision: revision.current });
+								router.push(RUTA_CUADERNOS);
+							});
 						});
 					},
 					practicar: (bloqueId) => {
@@ -1337,6 +1353,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 					},
 				}}
 			/>
+			{dialogo}
 		</div>
 	);
 }

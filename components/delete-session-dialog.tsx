@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { HostDialog } from "@/components/host-dialog";
 import type { ChatDeleteMode, ChatListItem } from "@/src/core";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /** The graph-traces checkbox copy (owner, 2026-09-24 flow rework — was
  *  the delete-nodes option's body in the two-button design): the
@@ -172,13 +173,12 @@ export function DeleteSessionBody({
 				data-testid={TRACES_COPY.testid}
 				className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border border-border/60 px-4 py-3"
 			>
-				<input
-					type="checkbox"
+				<Checkbox
 					data-testid={TRACES_COPY.checkbox}
 					checked={traces}
-					onChange={(e) => onTraces(e.target.checked)}
+					onCheckedChange={(next) => onTraces(next === true)}
 					disabled={busy}
-					className="mt-0.5 size-4 shrink-0 accent-primary"
+					className="mt-0.5"
 				/>
 				<span className="min-w-0">
 					<span className="block text-sm text-foreground">{TRACES_COPY.title}</span>

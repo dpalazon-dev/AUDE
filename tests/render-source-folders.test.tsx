@@ -42,9 +42,11 @@ it("source inventory includes unextracted chats and zero-graph imported books; o
 	assert.match(html, /data-testid="cluster-group-notes"[^>]*style="margin-left:72px"/);
 	assert.doesNotMatch(html, /No matching chains/);
 });
+/** La etiqueta del botón de una casilla (Radix), por su `data-testid`. */
+const casilla = (html: string, id: string) => html.match(new RegExp(`<button[^>]*data-testid="${id}"[^>]*>`))?.[0] ?? "";
 it("nested folders aggregate unique graph member counts, keep three-column sorting and expose root placement", () => {
 	const html = render({ nodes, expandedClusters: new Set(["f1", "f2", "notes"]), selectedSources: new Set(["notes"]), selectedFolders: new Set(["f1", "f2"]) });
-	assert.match(html, /data-testid="folder-checkbox-f1"[^>]*checked/); assert.match(html, /data-testid="folder-checkbox-f2"[^>]*checked/);
+	assert.match(casilla(html, "folder-checkbox-f1"), /data-state="checked"/); assert.match(casilla(html, "folder-checkbox-f2"), /data-state="checked"/);
 	assert.match(html, /data-testid="sort-name"/); assert.match(html, /data-testid="sort-props"/); assert.match(html, /data-testid="sort-created"/);
 	assert.match(html, /lucide-book-open/); assert.match(html, /draggable="true"/);
 });
@@ -93,8 +95,7 @@ it("re-import record dates do not change existing graph groups' Created dates", 
 });
 it("folder selection means all its graph contents even while a search hides some rows", () => {
 	const html = render({ selectMode: true, nodes, query: "a", expandedClusters: new Set(["f1", "f2"]), selection: new Set(["a"]) });
-	const checkbox = html.split('data-testid="folder-checkbox-f1"')[0]!.split("<input").at(-1)!;
-	assert.doesNotMatch(checkbox, /checked/);
+	assert.doesNotMatch(casilla(html, "folder-checkbox-f1"), /data-state="checked"/);
 	assert.match(html, />2<\/span>/, "full folder count, not only matched node a");
 });
 it("empty folder selection enables Delete outside practice, and practice never selects organizational folders", () => {
@@ -108,8 +109,8 @@ it("ordinary browsing offers source/folder checks, including empty ones, but onl
 	const html = render({ nodes, expandedClusters: new Set(["f1", "f2", "notes"]), expandedChains: new Set(["a", "b"]) });
 	assert.doesNotMatch(html, /data-testid="(?:prop|chain)-checkbox-/);
 	for (const id of ["cluster-checkbox-chat", "cluster-checkbox-notes", "folder-checkbox-f1", "folder-checkbox-f2", "folder-checkbox-empty"]) {
-		const tag = html.match(new RegExp(`<input[^>]*data-testid="${id}"[^>]*>`))?.[0];
-		assert.ok(tag, id); assert.doesNotMatch(tag, /disabled/, id);
+		const tag = casilla(html, id);
+		assert.ok(tag, id); assert.doesNotMatch(tag, /\sdisabled(?:=|\s|>)/, id);
 	}
 	const practice = render({ selectMode: true, nodes, expandedClusters: new Set(["f1", "f2", "notes"]), expandedChains: new Set(["a", "b"]) });
 	assert.match(practice, /data-testid="chain-checkbox-a"/); assert.match(practice, /data-testid="prop-checkbox-a"/);

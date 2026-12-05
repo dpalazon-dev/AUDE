@@ -21,11 +21,12 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
-	ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BookOpenIcon, CalendarIcon, ChartColumnIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon,
+	ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BookOpenIcon, CalendarIcon, ChartColumnIcon, ChevronDownIcon, ChevronRightIcon,
 	CircleCheckIcon, FileTextIcon, FlagIcon, GripVerticalIcon, LayersIcon, ListIcon, ListTodoIcon, NotebookPenIcon, PencilIcon, PlayIcon,
 	PlusIcon, SettingsIcon, Trash2Icon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
 	DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
 	DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
@@ -44,6 +45,7 @@ import { RUTA_PLANES } from "./planes";
 import { rutaLector } from "./documentos";
 import { rutaCuaderno } from "./cuadernos";
 import type { ElementoPlan, LecturaPlanes, LecturaUnidad, PlanLeido, TipoElemento } from "./tipos";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export const rutaPlan = (id: string) => `/plan/${id}`;
 const rutaUnidad = (id: string) => `/unidad/${id}`;
@@ -529,15 +531,12 @@ function FilaItinerario({ elemento: e, indice, anterior, siguiente, ocupado, pro
 				className="size-4 shrink-0 cursor-grab text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-60"
 			/>
 			<span className="relative z-10 flex size-6 shrink-0 items-center justify-center">
-				<input
-					type="checkbox"
+				<Checkbox
 					checked={e.hecho}
 					disabled={ocupado}
 					aria-label={`${e.hecho ? "Desmarcar" : "Marcar"} «${e.titulo}» como hecho`}
-					onChange={() => acciones.cambiar({ op: "edit", elementoId: e.id, hecho: !e.hecho })}
-					className="peer size-6 cursor-pointer appearance-none rounded-full border-[1.5px] border-foreground/35 bg-background outline-none transition-colors hover:border-foreground/70 checked:border-foreground checked:bg-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-default"
+					onCheckedChange={() => acciones.cambiar({ op: "edit", elementoId: e.id, hecho: !e.hecho })}
 				/>
-				<CheckIcon aria-hidden="true" strokeWidth={3} className="pointer-events-none absolute size-3.5 text-background opacity-0 peer-checked:opacity-100" />
 			</span>
 			<Icono aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0 text-foreground/80" />
 			<div className="min-w-0 flex-1">
@@ -670,10 +669,12 @@ function NuevoElemento({ tipo, ocupado, cambiarTipo, anadir, cerrar }: {
 				onKeyDown={(ev) => { if (ev.key === "Escape") cerrar(); }}
 			>
 				<Icono aria-hidden="true" className="ml-7 size-4 shrink-0 text-muted-foreground" />
-				<select aria-label="Tipo del elemento" value={tipo} disabled={ocupado} onChange={(ev) => cambiarTipo(ev.target.value as TipoElemento)}
-					className="lh-input rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground">
-					{TIPOS.map(t => <option key={t} value={t}>{TIPO_ELEMENTO[t].nombre}</option>)}
-				</select>
+				<Select value={tipo} disabled={ocupado} onValueChange={(v) => cambiarTipo(v as TipoElemento)}>
+					<SelectTrigger size="sm" aria-label="Tipo del elemento" className="w-auto"><SelectValue /></SelectTrigger>
+					<SelectContent>
+						{TIPOS.map(t => <SelectItem key={t} value={t}>{TIPO_ELEMENTO[t].nombre}</SelectItem>)}
+					</SelectContent>
+				</Select>
 				<input
 					autoFocus
 					aria-label="Título del elemento nuevo"
@@ -945,17 +946,13 @@ function Configuracion({ plan: p, propuesto, favorito, espacios, ocupado, accion
 									<label htmlFor="config-espacio" className="block text-base font-semibold">Espacio</label>
 									<p className="text-base text-muted-foreground">Lleva el plan, con las unidades de sus temas, a otro espacio.</p>
 								</div>
-								<select
-									id="config-espacio"
-									value={espacio}
-									disabled={ocupado}
-									onChange={(ev) => setEspacio(ev.target.value)}
-									className="lh-input h-9 min-w-56 rounded-[10px] border border-border bg-background px-3 text-base text-foreground"
-								>
-									<option value="">Elige un espacio</option>
-									{espacios.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-									<option value="__ninguno">Sin espacio</option>
-								</select>
+								<Select value={espacio} disabled={ocupado} onValueChange={setEspacio}>
+									<SelectTrigger id="config-espacio" className="w-auto min-w-56"><SelectValue placeholder="Elige un espacio" /></SelectTrigger>
+									<SelectContent>
+										{espacios.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+										<SelectItem value="__ninguno">Sin espacio</SelectItem>
+									</SelectContent>
+								</Select>
 								<Button
 									variant="outline" disabled={ocupado || espacio === ""} className="h-9 rounded-[10px] px-5"
 									onClick={() => { acciones.moverAEspacio(espacio === "__ninguno" ? null : espacio); setEspacio(""); }}

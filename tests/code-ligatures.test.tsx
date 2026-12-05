@@ -62,7 +62,7 @@ it("the Appearance switch preserves siblings, applies immediately through the pr
   const globals = globalThis as Record<string, unknown>;
   const previous = new Map<string, PropertyDescriptor | undefined>();
   for (const [key, value] of Object.entries({
-    window: dom.window, document: dom.document, HTMLElement: dom.window.HTMLElement,
+    window: dom.window, document: dom.document, HTMLElement: dom.window.HTMLElement, HTMLFormElement: dom.window.HTMLFormElement,
     IS_REACT_ACT_ENVIRONMENT: true,
     fetch: async (url: string) => {
       assert.equal(url, "/api/themes");

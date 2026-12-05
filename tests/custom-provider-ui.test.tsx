@@ -1,3 +1,5 @@
+// Radix elige sus efectos al importarse (el `Select` de los ajustes): con un DOM ya puesto, como en el navegador.
+import "./helpers/linkedom-global.ts";
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";
@@ -6,9 +8,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { KeysSection, CustomEndpointSetup } from "../components/settings/keys-section.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
+import { installModalDom } from "./modal-dom.ts";
+import { installSelectDom, elegirOpcion, opcionesDelSelect } from "./helpers/select-dom.ts";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement, CustomEvent: dom.window.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true });
+installModalDom(dom); installSelectDom(dom);
 const originalFetch = globalThis.fetch;
 let root: Root | undefined;
 let host: HTMLElement | undefined;
@@ -24,11 +29,7 @@ async function mount(setup = false) {
 }
 function element(id: string) { const node = document.querySelector<HTMLElement>(`[data-testid="${id}"]`); assert.ok(node, id); return node; }
 async function click(id: string) { await act(async () => element(id).dispatchEvent(new dom.window.Event("click", { bubbles: true }))); }
-async function selectMode(value: string) {
-	const select = element("custom-auth-mode");
-	Object.defineProperty(select, "value", { value, configurable: true });
-	await act(async () => select.dispatchEvent(new dom.window.Event("change", { bubbles: true })));
-}
+async function selectMode(value: string) { await elegirOpcion(act, element("custom-auth-mode"), value === "apiKey" ? "Clave de API" : "Sin clave"); }
 afterEach(async () => { await act(async () => root?.unmount()); host?.remove(); root = undefined; host = undefined; globalThis.fetch = originalFetch; });
 for (const setup of [false, true]) {
 	test(`${setup ? "Setup" : "Settings"} hides key input in Keyless and reveals it only in API key mode`, async () => {
@@ -43,8 +44,12 @@ test("model controls use approved effort labels, right-align Save limits, and gr
 	await mount();
 	const select = element("custom-pin-reasoning-fixture-model");
 	assert.equal(select.getAttribute("aria-label"), "fixture-model: si admite esfuerzo de razonamiento");
-	assert.deepEqual(Array.from(select.children).map(option => option.textContent), ["Razonamiento: lo que diga el servidor", "Razonamiento: admitido", "Razonamiento: no admitido"]);
-	assert.deepEqual(Array.from(select.children).map(option => option.getAttribute("value")), ["", "on", "off"], "capability values unchanged");
+	assert.equal(select.getAttribute("role"), "combobox");
+	assert.equal(select.textContent, "Razonamiento: lo que diga el servidor", "sin fijar, manda el servidor");
+	assert.deepEqual(await opcionesDelSelect(act, select), ["Razonamiento: lo que diga el servidor", "Razonamiento: admitido", "Razonamiento: no admitido"]);
+	// Los valores de capacidad siguen siendo "" / on / off: elegir una opción cambia el borrador y lo enseña.
+	await elegirOpcion(act, select, "Razonamiento: admitido"); assert.equal(select.textContent, "Razonamiento: admitido");
+	await elegirOpcion(act, select, "Razonamiento: lo que diga el servidor"); assert.equal(select.textContent, "Razonamiento: lo que diga el servidor");
 	const save = element("custom-pins-save"); assert.ok(save.classList.contains("ml-auto")); assert.equal(save.parentElement!.lastElementChild, save);
 	const help = element("custom-help"); assert.equal(element("custom-budget-help").parentElement, help); assert.equal(element("custom-reasoning-help").parentElement, help);
 	const children = Array.from(element("custom-endpoint-editor").children); assert.ok(children.indexOf(help) > children.indexOf(element("custom-pins")));

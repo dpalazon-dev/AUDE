@@ -56,7 +56,7 @@ describe("PaginaPlanEstudio", () => {
 
 	it("cada elemento se marca, y un hito enseña su fecha sin campo vacío", () => {
 		const html = pagina();
-		assert.match(html, /<input type="checkbox"[^>]*aria-label="Desmarcar «Leer el capítulo 3» como hecho"[^>]*checked=""/);
+		assert.match(html, /<button(?=[^>]*role="checkbox")(?=[^>]*aria-label="Desmarcar «Leer el capítulo 3» como hecho")(?=[^>]*data-state="checked")/);
 		assert.match(html, /aria-label="Fecha de «Examen parcial»: 20 de enero de 2027. Cambiar"[^>]*>.*20 ene 2027/);
 		assert.doesNotMatch(html, /type="date"/);
 	});
@@ -174,7 +174,8 @@ describe("PaginaPlanEstudio", () => {
 	it("Configuración ofrece objetivo, espacio, favoritos y archivar el plan; uno propuesto solo el objetivo", () => {
 		const html = pagina({}, { pestana: "configuracion", espacios: [{ id: "a2", name: "Idiomas" }], acciones: { ...acciones, alternarFavorito: nada } });
 		assert.match(html, /id="config-objetivo"[^>]*value="Aprender Machine Learning"/);
-		assert.match(html, /<option value="a2">Idiomas<\/option>/);
+		// La lista de espacios («Idiomas», «Sin espacio») se comprueba montado, en select-estudio.test.tsx.
+		assert.match(html, /<button(?=[^>]*role="combobox")(?=[^>]*id="config-espacio")/);
 		assert.match(html, /data-testid="config-favorito"[^>]*>Añadir a favoritos/);
 		assert.match(html, /data-testid="config-archivar"[^>]*>Archivar el plan…/);
 		const propuesto = pagina({ estado: "propuesto" }, { pestana: "configuracion" });

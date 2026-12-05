@@ -1,3 +1,5 @@
+// Radix elige sus efectos al importarse (el `Select` de los ajustes): con un DOM ya puesto, como en el navegador.
+import "./helpers/linkedom-global.ts";
 import React, { act, useEffect, useRef, useState } from "react";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -8,6 +10,7 @@ import { MenuShell } from "../components/menu-shell.tsx";
 import { usePopoverDismiss } from "../components/popover-dismiss.ts";
 import { createPortal } from "react-dom";
 import { installModalDom } from "./modal-dom.ts";
+import { installSelectDom, elegirOpcion } from "./helpers/select-dom.ts";
 import { KeysSection } from "../components/settings/keys-section.tsx";
 
 async function withDom(run: (controller: () => InteractionLayersController, render: (node: React.ReactNode) => Promise<void>) => Promise<void>) {
@@ -17,7 +20,9 @@ async function withDom(run: (controller: () => InteractionLayersController, rend
 		getSelection: () => ({ anchorNode: null, focusNode: null, anchorOffset: 0, focusOffset: 0 }) };
 	const saved = new Map(Object.keys(values).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 	Object.assign(globalThis, values);
-	const restore = installModalDom(dom);
+	const restoreModal = installModalDom(dom);
+	const restoreSelect = installSelectDom(dom);
+	const restore = () => { restoreSelect(); restoreModal(); };
 	Object.defineProperty(dom.document, "oninput", { configurable: true, value: null });
 	const { createRoot } = await import("react-dom/client");
 	let controller!: InteractionLayersController;
@@ -248,11 +253,7 @@ test("Keys custom and ordinary row drafts survive editor-first Escape even with 
 		await click('[data-testid="custom-endpoint-row-btn"]');
 		await type("custom-baseurl-input", "http://draft.invalid/v1");
 		await type("custom-models-input", "draft-model");
-		await act(async () => {
-			const select = byTest("custom-auth-mode");
-			Object.defineProperty(select, "value", { configurable: true, value: "apiKey" });
-			select.dispatchEvent(new window.Event("change", { bubbles: true }));
-		});
+		await elegirOpcion(act, byTest("custom-auth-mode"), "Clave de API");
 		await type("custom-key-input", "unsaved-custom-key");
 		const customInput = byTest("custom-baseurl-input");
 		await key(controller(), document.querySelector('[data-testid="group-search"]')!, "Escape");
