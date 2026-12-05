@@ -119,4 +119,30 @@ describe("desktop standalone payload", () => {
 			assert.equal(result.status, 0, String(result.stderr));
 		});
 	});
+
+	it("replaces the build directory's path in the embedded Next config instead of shipping it", () => {
+		withPayload(({ root, write, run }) => {
+			const config = JSON.stringify({ outputFileTracingRoot: root, turbopack: { root } });
+			write(path.join(STANDALONE, "server.js"), `const nextConfig = ${config};`);
+			write(path.join(STANDALONE, ".next", "required-server-files.json"), JSON.stringify({ appDir: root }));
+			const result = run();
+			assert.equal(result.status, 0, String(result.stderr));
+			for (const file of ["server.js", path.join(".next", "required-server-files.json")]) {
+				const text = fs.readFileSync(path.join(root, STANDALONE, file), "utf8");
+				assert.equal(text.includes(root.replaceAll("\\", "\\\\")), false, file);
+				assert.equal(text.includes(root), false, file);
+				assert.match(text, /\/build-root/);
+			}
+		});
+	});
+
+	it("refuses any other text file of the payload that carries the build directory's path", () => {
+		withPayload(({ root, write, run }) => {
+			write(path.join(STANDALONE, "src", "agent", "leak.json"), JSON.stringify({ dir: root }));
+			const result = run();
+			assert.equal(result.status, 1);
+			assert.match(String(result.stderr), /build directory's absolute path/);
+			assert.match(String(result.stderr), /leak\.json/);
+		});
+	});
 });
