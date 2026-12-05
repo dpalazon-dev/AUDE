@@ -6,9 +6,10 @@ import * as path from "node:path";
 import { ErrorConcesion, concesionesDisponibles, verificarConcesion } from "../src/server/concesiones.ts";
 
 const require = createRequire(import.meta.url);
-const { emitirConcesion, VIGENCIA_MS } = require("../electron/concesiones.cjs") as {
+const { emitirConcesion, VIGENCIA_MS, VIGENCIAS_MS } = require("../electron/concesiones.cjs") as {
 	emitirConcesion(secreto: string, datos: Record<string, unknown>): string;
 	VIGENCIA_MS: number;
+	VIGENCIAS_MS: Record<string, number>;
 };
 
 const secreto = "c".repeat(64);
@@ -43,8 +44,9 @@ describe("emision (electron/concesiones.cjs) y verificacion (servidor): compatib
 		assert.equal(chat.v, 1);
 		assert.match(chat.nonce, /^[A-Za-z0-9_-]{22}$/, "16 bytes aleatorios en base64url");
 		const ahora = Date.now();
-		assert.ok(chat.exp > ahora && chat.exp <= ahora + VIGENCIA_MS, "caduca en 5 minutos");
+		assert.ok(chat.exp > ahora + VIGENCIA_MS && chat.exp <= ahora + VIGENCIAS_MS["chat-path"]!, "chat-path caduca en 30 minutos");
 		assert.equal(VIGENCIA_MS, 5 * 60 * 1000);
+		assert.equal(VIGENCIAS_MS["chat-path"], 30 * 60 * 1000);
 
 		assert.equal(verificarConcesion(emitirConcesion(secreto, { kind: "settings-folder", path: ruta }), "settings-folder").path, ruta);
 		assert.equal(verificarConcesion(emitirConcesion(secreto, { kind: "unrestrict" }), "unrestrict").path, undefined);
@@ -80,6 +82,22 @@ describe("verificacion: todo lo que debe fallar", () => {
 		assert.equal(codigo(() => verificarConcesion(`${cuerpo}.${firma.slice(0, 10)}`, "chat-path")), "invalida", "firma corta");
 		// La ficha intacta sigue valiendo: ninguno de los intentos anteriores quemo el nonce.
 		assert.equal(verificarConcesion(ficha, "chat-path").path, ruta);
+	});
+
+	it("las demas fichas siguen caducando a los 5 minutos; chat-path sobrevive 5 y caduca a los 30", () => {
+		const ahora = Date.now();
+		const otras = emitirConcesion(secreto, { kind: "settings-folder", path: ruta });
+		const chat = emitirConcesion(secreto, { kind: "chat-path", path: ruta });
+		const sinCanjear = emitirConcesion(secreto, { kind: "chat-path", path: ruta });
+		const exp = (ficha: string) => JSON.parse(Buffer.from(ficha.split(".")[0]!, "base64url").toString("utf8")).exp as number;
+		assert.ok(exp(otras) <= ahora + VIGENCIA_MS + 1000);
+		assert.ok(exp(chat) > ahora + 29 * 60 * 1000);
+		mock.method(Date, "now", () => ahora + VIGENCIA_MS + 2000);
+		assert.equal(codigo(() => verificarConcesion(otras, "settings-folder")), "caducada");
+		assert.equal(verificarConcesion(chat, "chat-path").path, ruta, "a los 5 minutos la ficha de chat sigue valiendo");
+		mock.method(Date, "now", () => ahora + VIGENCIAS_MS["chat-path"]! + 2000);
+		assert.equal(codigo(() => verificarConcesion(sinCanjear, "chat-path")), "caducada");
+		(globalThis as Record<symbol, Map<string, number>>)[Symbol.for("learnharness.concesiones.nonces")]?.clear();
 	});
 
 	it("caducada", () => {
@@ -148,7 +166,7 @@ describe("verificacion: todo lo que debe fallar", () => {
 		const antes = registro().size;
 		assert.ok(antes >= 1);
 		const ahora = Date.now();
-		mock.method(Date, "now", () => ahora + VIGENCIA_MS + 10_000);
+		mock.method(Date, "now", () => ahora + VIGENCIAS_MS["chat-path"]! + 10_000);
 		verificarConcesion(emitirConcesion(secreto, { kind: "unrestrict" }), "unrestrict");
 		assert.equal(registro().size, 1, "solo queda el nonce recien canjeado");
 	});
