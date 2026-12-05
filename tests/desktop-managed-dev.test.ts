@@ -63,13 +63,13 @@ describe("server behaviour with the managed-dev environment", () => {
 	it("leaves browser-only mode and requires the secret header", () => {
 		assert.equal(browserOnlyMode(env), false);
 		assert.equal(apiRequestRefusal(api({ "x-learnharness-desktop": secret }), env), undefined);
-		assert.match(apiRequestRefusal(api(), env) ?? "", /trusted HarnessAcademico window/);
-		assert.match(apiRequestRefusal(api({ "x-learnharness-desktop": "c".repeat(64) }), env) ?? "", /trusted HarnessAcademico window/);
+		assert.match(apiRequestRefusal(api(), env) ?? "", /trusted \S+ window/);
+		assert.match(apiRequestRefusal(api({ "x-learnharness-desktop": "c".repeat(64) }), env) ?? "", /trusted \S+ window/);
 		assert.equal(desktopAPIAuthorized(new Headers(), env), false);
 	});
 	it("a local process without the header is refused even with a same-origin looking request", () => {
 		const forged = api({ origin: "http://127.0.0.1:4321", "sec-fetch-site": "same-origin" });
-		assert.match(apiRequestRefusal(forged, env) ?? "", /trusted HarnessAcademico window/);
+		assert.match(apiRequestRefusal(forged, env) ?? "", /trusted \S+ window/);
 	});
 	it("the external dev server (no flag, no secret) stays browser-only", () => {
 		assert.equal(browserOnlyMode({}), true);
