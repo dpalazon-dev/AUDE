@@ -203,7 +203,7 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 					<button type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
 						onClick={() => { void chooseFolder(); }}>Carpeta</button>
 					{concesiones.length > 0 && <div role="group" aria-label="Archivos permitidos en esta conversación" className="mt-1 border-t pt-1">
-						<div className="px-2 py-1 text-[11px] text-muted-foreground">Archivos permitidos en esta conversación</div>
+						<div className="px-2 py-1 text-xs text-muted-foreground">Archivos permitidos en esta conversación</div>
 						{concesiones.map((c) => <div key={c.ruta} className="flex items-center gap-1 px-2 py-0.5 text-xs">
 							<span className="max-w-64 truncate" title={c.ruta}>{c.ruta}</span>
 							<button type="button" aria-label={`Quitar ${c.ruta}`} className="ml-auto flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
