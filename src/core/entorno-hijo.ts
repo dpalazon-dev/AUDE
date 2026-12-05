@@ -9,9 +9,8 @@
  * `electron/entorno-hijo.cjs` es la misma tabla para la carcasa (CommonJS, no puede importar de `src/`); el test
  * `tests/entorno-hijo.test.ts` comprueba que ambas dan el mismo entorno.
  *
- * Quedan fuera, a propósito: el CLI de Claude (`externalCliEnv` en auth-env.ts), el ayudante de navegador
- * (`browserServiceSpawnEnv` en headless.ts) y el arranque del servidor y del modo desarrollo gestionado desde la carcasa,
- * que llevan el secreto porque lo necesitan. */
+ * Quedan fuera, a propósito: el CLI de Claude (`externalCliEnv` en auth-env.ts) y el arranque del servidor y del modo
+ * desarrollo gestionado desde la carcasa, que llevan el secreto porque lo necesitan. */
 
 export type TipoDeHijo =
 	/** `git` y el gancho pre-commit que ejecuta (lanza `uv run kbol`). */
@@ -25,7 +24,11 @@ export type TipoDeHijo =
 	/** `parakeet-cli`: dictado local. */
 	| "stt"
 	/** Herramientas del sistema sin red ni datos propios (`taskkill`): solo el entorno base. */
-	| "minimo";
+	| "minimo"
+	/** El ayudante de navegador (`<binario> --browser-service`): una app Electron completa que carga demos no fiables.
+	 * Base más lo que Chromium necesita para abrir una ventana oculta (pantalla y sesión en Linux, `ELECTRON_*`). Sin
+	 * red propia ni claves. */
+	| "ayudante-navegador";
 
 /** Lo mínimo para que cualquier programa arranque en Windows o en POSIX. Se compara sin distinguir mayúsculas. */
 const BASE = [
@@ -48,7 +51,10 @@ const GANCHO = ["ESTUDIO_UV", "ESTUDIO_KBOL_DIR", "KBOL_ALMACEN"];
 
 const CACHES_DE_MODELOS = ["HF_HOME", "HF_HUB_CACHE", "HF_HUB_OFFLINE", "HF_ENDPOINT", "TORCH_HOME"];
 
-interface Reglas { nombres: readonly string[]; prefijos: readonly string[] }
+/** Variables de la pantalla y de la sesión de escritorio que Chromium lee en Linux para abrir una ventana, aunque oculta. */
+const PANTALLA = ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS"];
+
+interface Reglas { nombres: readonly string[]; prefijos: readonly string[]; excluidas?: readonly string[] }
 
 const REGLAS: Record<TipoDeHijo, Reglas> = {
 	git: { nombres: [...BASE, ...GANCHO], prefijos: ["LC_", "UV_"] },
@@ -57,6 +63,8 @@ const REGLAS: Record<TipoDeHijo, Reglas> = {
 	"python-di": { nombres: [...BASE, ...RED, ...CACHES_DE_MODELOS, "KBOL_ALMACEN", "KBOL_STORE"], prefijos: ["LC_", "UV_"] },
 	stt: { nombres: BASE, prefijos: ["LC_"] },
 	minimo: { nombres: BASE, prefijos: [] },
+	// ELECTRON_RUN_AS_NODE convertiría al ayudante en un Node sin ventanas: tiene que ser la app completa.
+	"ayudante-navegador": { nombres: [...BASE, ...PANTALLA], prefijos: ["LC_", "XDG_", "ELECTRON_"], excluidas: ["ELECTRON_RUN_AS_NODE"] },
 };
 
 /** Incluso dentro de un prefijo permitido (`UV_INDEX_X_PASSWORD`, `UV_PUBLISH_TOKEN`), nada que huela a credencial, y nunca
@@ -68,7 +76,8 @@ const CREDENCIAL = /(^|_)(API_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?|AUT
  * `extra` es lo que el llamante fija a propósito (identidad de git, `PYTHONIOENCODING`, `KBOL_STORE`…).
  */
 export function entornoDeHijo(tipo: TipoDeHijo, extra: Record<string, string> = {}, env: Record<string, string | undefined> = process.env): NodeJS.ProcessEnv {
-	const { nombres, prefijos } = REGLAS[tipo];
+	const { nombres, prefijos, excluidas = [] } = REGLAS[tipo];
+	const vetadas = new Set(excluidas.map(n => n.toLowerCase()));
 	const exactos = new Set(nombres.map(n => n.toLowerCase()));
 	const prefijosEnMinusculas = prefijos.map(p => p.toLowerCase());
 	const resultado: Record<string, string> = {};
@@ -76,7 +85,7 @@ export function entornoDeHijo(tipo: TipoDeHijo, extra: Record<string, string> = 
 		if (valor === undefined) continue;
 		const minusculas = nombre.toLowerCase();
 		const permitida = exactos.has(minusculas) || prefijosEnMinusculas.some(p => minusculas.startsWith(p));
-		if (permitida && !CREDENCIAL.test(nombre)) resultado[nombre] = valor;
+		if (permitida && !vetadas.has(minusculas) && !CREDENCIAL.test(nombre)) resultado[nombre] = valor;
 	}
 	return { ...resultado, ...extra } as NodeJS.ProcessEnv;
 }
