@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
+import { marcarDatosPrivados } from "./divulgacion.ts";
 
 /**
  * La conversacion de una llamada de ficheros (H1/H3).
@@ -33,16 +34,32 @@ export function enChat<T>(chatId: string, run: () => T): T {
 	return almacen().run({ chatId }, run);
 }
 
-/** execute envuelto -> su execute original y la conversacion a la que se ato. */
-const envueltos = new WeakMap<object, { original: unknown; chatId: string }>();
+/** execute envuelto -> su execute original, la conversacion a la que se ato y la herramienta. */
+const envueltos = new WeakMap<object, { original: unknown; chatId: string; herramienta: string }>();
 
 type Execute = AgentTool<any>["execute"];
 
-function atar(execute: Execute, chatId: string): Execute {
+/**
+ * Una llamada de ficheros que salio bien deja la conversacion marcada con datos privados (H1). Es el UNICO
+ * sitio donde se pone la marca: cubre read, ls, find, grep y show_image; `pdf` (el job lee el archivo que
+ * este despacho acaba de validar) y `visual` solo cuando lleva una imagen del alumno. Un resultado de error
+ * (lanzado o isError) o una ruta denegada no marcan.
+ */
+function leyoDatosPrivados(herramienta: string, params: unknown, resultado: unknown): boolean {
+	if ((resultado as { isError?: unknown } | undefined)?.isError === true) return false;
+	if (herramienta === "visual") return typeof (params as { image?: unknown } | undefined)?.image === "string";
+	return true;
+}
+
+function atar(execute: Execute, chatId: string, herramienta: string): Execute {
 	const previo = envueltos.get(execute);
 	const original = (previo?.original ?? execute) as Execute;
-	const envuelto = ((...args: Parameters<Execute>) => enChat(chatId, () => original(...args))) as Execute;
-	envueltos.set(envuelto, { original, chatId });
+	const envuelto = ((...args: Parameters<Execute>) => enChat(chatId, async () => {
+		const resultado = await original(...args);
+		if (leyoDatosPrivados(herramienta, args[1], resultado)) marcarDatosPrivados(chatId);
+		return resultado;
+	})) as Execute;
+	envueltos.set(envuelto, { original, chatId, herramienta });
 	return envuelto;
 }
 
@@ -54,13 +71,13 @@ export function ejecucionOriginal(execute: Execute): Execute {
 /** Sustituye la logica de una herramienta conservando la conversacion a la que estaba atada (si lo estaba). */
 export function reemplazarEjecucion(actual: Execute, nueva: Execute): Execute {
 	const previo = envueltos.get(actual);
-	return previo ? atar(nueva, previo.chatId) : nueva;
+	return previo ? atar(nueva, previo.chatId, previo.herramienta) : nueva;
 }
 
 /** Ata a `chatId` el execute de cada herramienta de ficheros del registro. El resto pasa intacto. */
 export function conConcesionesDelChat(tools: Record<string, AgentTool<any>>, chatId: string): Record<string, AgentTool<any>> {
 	return Object.fromEntries(Object.entries(tools).map(([name, tool]) => [
 		name,
-		HERRAMIENTAS_DE_FICHEROS.has(name) ? { ...tool, execute: atar(tool.execute, chatId) } : tool,
+		HERRAMIENTAS_DE_FICHEROS.has(name) ? { ...tool, execute: atar(tool.execute, chatId, name) } : tool,
 	]));
 }

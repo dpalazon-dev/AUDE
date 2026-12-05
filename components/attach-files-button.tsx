@@ -10,6 +10,7 @@ import { BROWSER_NOTICE } from "@/components/file-path-drop-zone";
 import { InteractionLayerOwner, useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers } from "./interaction-layers";
 import { INTERACTION_LAYER_Z_BASE } from "./host-dialog";
 import { isInteractionScopeEligible } from "./interaction-scope";
+import { EstadoDeDivulgacion } from "./aviso-divulgacion";
 import { adjuntarFichas, ErrorConcesiones, listarConcesionesDeChat, revocarConcesionDeChat, useIdDeChatActual, type ConcesionDeChat, type FichaDeRuta } from "./concesiones-cliente";
 
 /** Center over the paperclip, but clear the whole visible composer, not just
@@ -209,6 +210,8 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 								onClick={() => { void quitar(c.ruta); }}><XIcon className="size-3" aria-hidden />Quitar</button>
 						</div>)}
 					</div>}
+					{/* Investigar en internet (H1): solo se muestra si el tutor ha leido archivos de esta conversacion. */}
+					<EstadoDeDivulgacion chatId={chatId} className="mt-1 max-w-72 border-t px-2 pb-1 pt-1.5" />
 				</> : notice}
 			</div></AttachmentPopup>}
 		</div>

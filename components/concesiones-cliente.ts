@@ -141,3 +141,60 @@ export async function revocarConcesionDeChat(chatId: string, ruta: string, fetch
 	const cuerpo = await respuesta.json() as { concesiones?: ConcesionDeChat[] };
 	return Array.isArray(cuerpo.concesiones) ? cuerpo.concesiones : [];
 }
+
+// ─── Investigar en internet con datos privados (H1) ──────────────────────────
+
+/** Estado de la conversacion: `datosPrivados` = el tutor leyo archivos; `concedida` = el alumno permitio investigar. */
+export interface EstadoDivulgacion { datosPrivados: boolean; concedida?: string; gestoNativo: boolean }
+
+function rutaDeDivulgacion(chatId: string): string {
+	return `/api/chats/${encodeURIComponent(chatId)}/divulgacion`;
+}
+
+async function estadoDeRespuesta(respuesta: Response, fallo: string): Promise<EstadoDivulgacion> {
+	if (!respuesta.ok) throw new Error(fallo);
+	const cuerpo = await respuesta.json() as Partial<EstadoDivulgacion>;
+	return {
+		datosPrivados: cuerpo.datosPrivados === true,
+		...(typeof cuerpo.concedida === "string" ? { concedida: cuerpo.concedida } : {}),
+		gestoNativo: cuerpo.gestoNativo === true,
+	};
+}
+
+export async function leerDivulgacion(chatId: string, fetchLike: typeof fetch = fetch): Promise<EstadoDivulgacion> {
+	return estadoDeRespuesta(await fetchLike(rutaDeDivulgacion(chatId), { cache: "no-store" }), "No se pudo leer el estado.");
+}
+
+/**
+ * Concede el permiso de investigar en esta conversacion. Con el puente de escritorio el permiso nace de un dialogo
+ * nativo (ficha firmada por el proceso principal); cancelarlo no cambia nada (devuelve null). Sin puente solo vale
+ * en modo navegador, donde el servidor acepta el POST sin ficha.
+ */
+export async function permitirDivulgacion(chatId: string, gestoNativo: boolean, fetchLike: typeof fetch = fetch): Promise<EstadoDivulgacion | null> {
+	const pedir = window.lh?.permitirInvestigar;
+	let cuerpo: { token: string } | undefined;
+	if (pedir) {
+		const ficha = await pedir(chatId);
+		if (ficha === null) return null;
+		cuerpo = { token: ficha.token };
+	} else if (gestoNativo) {
+		throw new ErrorConcesiones("Permitir la investigación requiere la aplicación de escritorio.");
+	}
+	const respuesta = await fetchLike(rutaDeDivulgacion(chatId), {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(cuerpo ?? {}),
+	});
+	if (!respuesta.ok) {
+		const error = await respuesta.clone().json().catch(() => null) as { code?: unknown } | null;
+		throw new ErrorConcesiones(error?.code === "caducada" || error?.code === "reutilizada"
+			? "El permiso caducó antes de guardarse. Inténtalo de nuevo."
+			: "No se pudo permitir la investigación. Inténtalo de nuevo.");
+	}
+	return estadoDeRespuesta(respuesta, "No se pudo permitir la investigación.");
+}
+
+/** Quitar el permiso estrecha: sin ficha. */
+export async function quitarDivulgacion(chatId: string, fetchLike: typeof fetch = fetch): Promise<EstadoDivulgacion> {
+	return estadoDeRespuesta(await fetchLike(rutaDeDivulgacion(chatId), { method: "DELETE" }), "No se pudo quitar el permiso.");
+}

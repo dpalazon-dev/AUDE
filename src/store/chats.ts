@@ -87,7 +87,7 @@ function listChats(): ChatSummary[] {
 			.filter((f) => f.endsWith(".json"))
 			.map((f) => getChat(f.slice(0, -5)))
 			.filter((r): r is ChatRecord => r !== null)
-			.map(({ messages, tree, turns, extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, concesiones: _concesiones, ...summary }) => {
+			.map(({ messages, tree, turns, extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, concesiones: _concesiones, datosPrivados: _datosPrivados, divulgacionInvestigacion: _divulgacion, ...summary }) => {
 				// Per-record isolation (Wave B): a record whose messages fail the
 				// projection (e.g. pre-Wave-B UIMessage-format scratch — the
 				// zero-back-compat wipe makes these "corrupt") must not blank the
@@ -237,6 +237,8 @@ function forkChat(sourceId: string, messages: LhMessage[], messageId: string): C
 		...(source.settings ? { settings: structuredClone(source.settings) } : {}),
 		...(source.tree ? { tree: structuredClone(source.tree) } : {}),
 		...(source.imageSnapshots ? { imageSnapshots: structuredClone(source.imageSnapshots) } : {}),
+		// La rama copia los mensajes, asi que hereda la marca de datos privados; el permiso de investigar NO se hereda.
+		...(source.datosPrivados === true ? { datosPrivados: true } : {}),
 		forkedFrom: { chatId: source.id, messageId, title: source.title },
 	};
 	fs.mkdirSync(PATHS.chats, { recursive: true });
@@ -339,6 +341,28 @@ function removeFileGrant(id: string, ruta: string): ConcesionChat[] {
 	return next;
 }
 
+function markPrivateData(id: string): void {
+	const record = getChat(id);
+	if (!record || record.datosPrivados === true) return;
+	record.datosPrivados = true;
+	writeChat(record);
+}
+
+function researchDisclosure(id: string): { privateData: boolean; granted?: string } {
+	const record = getChat(id);
+	const granted: unknown = record?.divulgacionInvestigacion;
+	const valida = typeof granted === "string" && !Number.isNaN(Date.parse(granted));
+	return { privateData: record?.datosPrivados === true, ...(valida ? { granted } : {}) };
+}
+
+function setResearchDisclosure(id: string, granted: string | null): void {
+	const record = getChat(id);
+	if (!record) throw new Error(`Chat not found: ${id}`);
+	if (granted === null) delete record.divulgacionInvestigacion;
+	else record.divulgacionInvestigacion = granted;
+	writeChat(record);
+}
+
 export const chatStore: ChatStore = {
 	createChat,
 	getChat,
@@ -358,4 +382,7 @@ export const chatStore: ChatStore = {
 	listFileGrants,
 	addFileGrant,
 	removeFileGrant,
+	markPrivateData,
+	researchDisclosure,
+	setResearchDisclosure,
 };

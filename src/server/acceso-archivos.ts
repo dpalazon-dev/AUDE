@@ -81,7 +81,7 @@ function rutaConcedida(raw: string): { real: string; tipo: ConcesionChat["tipo"]
 	throw new ErrorAcceso(400, "Solo se pueden conceder archivos o carpetas.");
 }
 
-function exigirChat(chatId: string): void {
+export function exigirChat(chatId: string): void {
 	if (!/^[A-Za-z0-9_-]+$/.test(chatId) || !chatStore.getChat(chatId)) throw new ErrorAcceso(404, "Not found");
 }
 

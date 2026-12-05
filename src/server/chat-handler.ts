@@ -29,6 +29,8 @@ import {
 } from "./jobs.ts";
 import { runPiTurn } from "./pi/ui-stream.ts";
 import { setConversationGrants, setFileAccessPolicy } from "../agent/tools/file-access.ts";
+import { setEstadoDeDivulgacion } from "../agent/tools/divulgacion.ts";
+import { estadoDeDivulgacionDelChat } from "./divulgacion.ts";
 import { conversationFileGrants, fileAccessPolicy } from "./file-access.ts";
 import { collectToolCallIds } from "./pi/call-ids.ts";
 import { providerEventNote } from "../agent/provider-events.ts";
@@ -180,6 +182,8 @@ setFileAccessPolicy(fileAccessPolicy);
 // Y las concesiones de cada conversacion (lo que el alumno adjunto con un gesto nativo), que se suman a las carpetas
 // de Ajustes solo en las llamadas de ese chat (contexto fijado al construir cada registro).
 setConversationGrants(conversationFileGrants);
+// Leer no es divulgar (H1): la marca de datos privados y el permiso de investigar viven en el registro del chat.
+setEstadoDeDivulgacion({ leer: estadoDeDivulgacionDelChat, marcar: (chatId) => stores.chatStore.markPrivateData(chatId) });
 
 /** The route-facing entry: parse {chatId, input} and run one turn. */
 export async function handleChatRequest(

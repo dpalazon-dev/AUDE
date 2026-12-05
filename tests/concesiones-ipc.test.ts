@@ -10,6 +10,7 @@ const ipc = createRequire(import.meta.url)("../electron/concesiones-ipc.cjs") as
 	concederArchivos(event: unknown, rutas: unknown, deps: unknown): Array<{ path: string; token: string }>;
 	elegirCarpetaPermitida(event: unknown, deps: unknown): Promise<{ path: string; token: string } | null>;
 	confirmarAccesoAmplio(event: unknown, deps: unknown): Promise<{ token: string } | null>;
+	permitirInvestigar(event: unknown, chatId: unknown, deps: unknown): Promise<{ token: string } | null>;
 	MAX_ARCHIVOS: number;
 };
 
@@ -147,10 +148,54 @@ describe("confirmarAccesoAmplio (dialogo nativo de aviso)", () => {
 	});
 });
 
+describe("permitirInvestigar (confirmacion nativa del permiso de investigar en un chat)", () => {
+	it("muestra el aviso en espanol (que sale y a quien, por defecto Cancelar) y emite una ficha research-disclosure del chat", async () => {
+		const f = fixture({ box: { response: 1 } });
+		const salida = await ipc.permitirInvestigar(f.event, "chat_abc-1", f.deps);
+		assert.deepEqual(Object.keys(salida!), ["token"]);
+		const payload = verificarConcesion(salida!.token, "research-disclosure");
+		assert.equal(payload.chatId, "chat_abc-1");
+		assert.equal(payload.exp - Date.now() <= 5 * 60 * 1000 + 1000, true, "5 minutos");
+		assert.ok(!JSON.stringify(salida).includes(secreto));
+		const [ventana, o] = f.avisos[0]!;
+		assert.equal(ventana, f.win);
+		assert.deepEqual(o.buttons, ["Cancelar", "Permitir investigar"]);
+		assert.equal(o.defaultId, 0, "por defecto: Cancelar");
+		assert.equal(o.cancelId, 0, "Esc / cerrar: Cancelar");
+		const texto = `${String(o.message)} ${String(o.detail)}`;
+		assert.match(texto, /tus archivos/);
+		assert.match(texto, /proveedor de búsqueda/);
+		assert.match(texto, /sitios web/);
+		assert.match(texto, /r\.jina\.ai/);
+	});
+	it("cancelar o cerrar -> null y no emite ficha", async () => {
+		const f = fixture({ box: { response: 0 } });
+		assert.equal(await ipc.permitirInvestigar(f.event, "chat_1", f.deps), null);
+	});
+	for (const malo of ["", "../x", "chat 1", "chat/1", 42, null, undefined, { id: "chat_1" }, "a".repeat(200)]) {
+		it(`rechaza un id de conversacion no valido (${JSON.stringify(malo)?.slice(0, 20)}) antes del aviso`, async () => {
+			const f = fixture();
+			await assert.rejects(ipc.permitirInvestigar(f.event, malo, f.deps), /Invalid conversation id/);
+			assert.deepEqual(f.avisos, []);
+		});
+	}
+	for (const kind of rechazos) it(`rechaza ${kind} antes de mostrar el aviso`, async () => {
+		const f = fixture();
+		estropear(f, kind);
+		await assert.rejects(ipc.permitirInvestigar(f.event, "chat_1", f.deps), /Untrusted desktop request/);
+		assert.deepEqual(f.avisos, []);
+	});
+	it("sin secreto: 'no disponible' y sin aviso", async () => {
+		const f = fixture();
+		await assert.rejects(ipc.permitirInvestigar(f.event, "chat_1", { ...f.deps, secreto: null }), /no estan disponibles/);
+		assert.deepEqual(f.avisos, []);
+	});
+});
+
 describe("registro en main.cjs", () => {
 	const main = readFileSync(new URL("../electron/main.cjs", import.meta.url), "utf8");
 	it("registra los canales y pasa el secreto de escritorio (que existe empaquetado y en desarrollo gestionado)", () => {
-		for (const canal of ["lh:concesiones:archivos", "lh:concesiones:carpeta", "lh:concesiones:amplio"]) assert.ok(main.includes(`ipcMain.handle("${canal}"`), canal);
+		for (const canal of ["lh:concesiones:archivos", "lh:concesiones:carpeta", "lh:concesiones:amplio", "lh:concesiones:investigar"]) assert.ok(main.includes(`ipcMain.handle("${canal}"`), canal);
 		assert.match(main, /secreto: desktopAPISecret/);
 	});
 });

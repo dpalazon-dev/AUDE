@@ -1070,6 +1070,7 @@ async function main() {
 	ipcMain.handle("lh:concesiones:archivos", (event, rutas) => concesionesIpc.concederArchivos(event, rutas, concesionesDeps()));
 	ipcMain.handle("lh:concesiones:carpeta", (event) => concesionesIpc.elegirCarpetaPermitida(event, concesionesDeps()));
 	ipcMain.handle("lh:concesiones:amplio", (event) => concesionesIpc.confirmarAccesoAmplio(event, concesionesDeps()));
+	ipcMain.handle("lh:concesiones:investigar", (event, chatId) => concesionesIpc.permitirInvestigar(event, chatId, concesionesDeps()));
 
 	installMenu();
 

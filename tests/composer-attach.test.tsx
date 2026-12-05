@@ -242,6 +242,26 @@ describe("composer attach button", () => {
 		assert.deepEqual(f.fetchCalls[0]!.body, { tokens: ["ficha:/course/draft-a.pdf"] });
 	});
 
+	it("el menu muestra el estado de investigar solo si el tutor ha leido archivos, y permite o quita sin salir del menu", async () => {
+		const f = await fixture({ chatId: "chat-7" });
+		let estado: Record<string, unknown> = { datosPrivados: false, gestoNativo: false };
+		f.respondWith((call) => call.url.endsWith("/divulgacion")
+			? { ok: true, body: call.method === "DELETE" ? { datosPrivados: true, gestoNativo: false } : call.method === "POST" ? (estado = { datosPrivados: true, concedida: "2026-12-05T10:00:00.000Z", gestoNativo: false }) : estado }
+			: { ok: true, body: { concesiones: [] } });
+		await act(async () => { f.button.click(); });
+		assert.equal(f.doc.querySelector('[data-testid="aviso-divulgacion"]'), null, "sin datos privados no hay aviso");
+		await act(async () => { f.button.click(); });
+		estado = { datosPrivados: true, gestoNativo: false };
+		await act(async () => { f.button.click(); });
+		const aviso = f.doc.querySelector('[data-testid="aviso-divulgacion"]')!;
+		assert.equal(aviso.getAttribute("data-estado"), "bloqueada");
+		assert.match(aviso.textContent!, /Investigación en internet bloqueada en esta conversación porque el tutor ha leído tus archivos/);
+		const permitir = Array.from(aviso.querySelectorAll("button")).find((b) => b.textContent === "Permitir…")!;
+		await act(async () => { permitir.click(); });
+		assert.deepEqual(f.fetchCalls.filter((c) => c.method === "POST" && c.url.endsWith("/divulgacion")).map((c) => c.body), [{}], "modo navegador: sin ficha");
+		assert.equal(f.doc.querySelector('[data-testid="aviso-divulgacion"]')!.getAttribute("data-estado"), "permitida");
+	});
+
 	it("el menu lista los archivos permitidos de la conversacion y «Quitar» revoca por DELETE sin ficha", async () => {
 		const f = await fixture({ chatId: "chat-1" });
 		let lista = [{ ruta: "/course/a.pdf", tipo: "archivo", concedida: "2026-12-05T10:00:00.000Z" }, { ruta: "/course/dir", tipo: "carpeta", concedida: "2026-12-05T10:01:00.000Z" }];
@@ -252,11 +272,13 @@ describe("composer attach button", () => {
 		await act(async () => { f.button.click(); });
 		const grupo = f.doc.querySelector('[role="group"]')!;
 		assert.match(grupo.getAttribute("aria-label")!, /Archivos permitidos en esta conversación/);
-		assert.deepEqual(f.fetchCalls.map((c) => [c.method, c.url]), [["GET", "/api/chats/chat-1/concesiones"]]);
+		// El menu tambien pregunta por el estado de investigar (otra ruta); aqui solo importan las concesiones.
+		const deConcesiones = () => f.fetchCalls.filter((c) => c.url.endsWith("/concesiones"));
+		assert.deepEqual(deConcesiones().map((c) => [c.method, c.url]), [["GET", "/api/chats/chat-1/concesiones"]]);
 		assert.ok(grupo.textContent!.includes("/course/a.pdf"));
 		const quitar = f.doc.querySelector<HTMLButtonElement>('button[aria-label="Quitar /course/a.pdf"]')!;
 		await act(async () => { quitar.click(); });
-		assert.deepEqual(f.fetchCalls[1], { url: "/api/chats/chat-1/concesiones", method: "DELETE", body: { ruta: "/course/a.pdf" } });
+		assert.deepEqual(deConcesiones()[1], { url: "/api/chats/chat-1/concesiones", method: "DELETE", body: { ruta: "/course/a.pdf" } });
 		assert.equal(f.doc.querySelector('button[aria-label="Quitar /course/a.pdf"]'), null);
 		assert.ok(f.doc.querySelector('button[aria-label="Quitar /course/dir"]'));
 	});

@@ -77,6 +77,9 @@ declare global {
 			elegirCarpetaPermitida?: () => Promise<{ path: string; token: string } | null>;
 			/** Settings: native warning dialog; {token} (unrestrict) only when the user confirms. */
 			confirmarAccesoAmplio?: () => Promise<{ token: string } | null>;
+			/** Native warning dialog to let the tutor research on the internet in ONE conversation holding private
+			 *  data (H1); {token} (research-disclosure) only when the user confirms. Takes the conversation id only. */
+			permitirInvestigar?: (chatId: string) => Promise<{ token: string } | null>;
 			/** External Next desktop-dev uses the server's web connections. */
 			subscriptionTransport?: "desktop" | "web";
 			openSubscriptionBrowser?: (action: string) => Promise<void>;
