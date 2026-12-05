@@ -292,6 +292,19 @@ describe("research se niega en una conversacion con datos privados sin permiso",
 		assert.match(descripcion, /ask the learner to allow it/);
 	});
 
+	it("sin composicion instalada research se rechaza (falla cerrado) y no crea ningun job", async () => {
+		const guardado = (globalThis as Record<symbol, unknown>)[Symbol.for("learnharness.divulgacion.proveedor")];
+		delete (globalThis as Record<symbol, unknown>)[Symbol.for("learnharness.divulgacion.proveedor")];
+		try {
+			assert.deepEqual(estadoDeDivulgacion("c"), { datosPrivados: true, investigacionConcedida: false });
+			const jobs = almacenDeJobs();
+			await assert.rejects(jobTools({ chatId: "c", jobStore: jobs.jobStore, spawn: jobs.spawn }).research!.execute!("r1", { question: "q" }), /private files/);
+			assert.equal(jobs.creados.length, 0);
+		} finally {
+			(globalThis as Record<symbol, unknown>)[Symbol.for("learnharness.divulgacion.proveedor")] = guardado;
+		}
+	});
+
 	it("si el estado no se puede leer falla cerrado", () => {
 		setEstadoDeDivulgacion({ leer: () => { throw new Error("registro ilegible"); }, marcar: () => {} });
 		try { assert.deepEqual(estadoDeDivulgacion("c"), { datosPrivados: true, investigacionConcedida: false }); }

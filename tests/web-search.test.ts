@@ -9,11 +9,15 @@ import { createWebTools } from "../src/agent/tools/web.ts";
 import { ProcedenciaDeUrl } from "../src/agent/tools/url-provenance.ts";
 import { safeFetchOverride } from "../src/agent/tools/safe-fetch.ts";
 import { jobTools } from "../src/agent/tools/jobs.ts";
+import { setEstadoDeDivulgacion } from "../src/agent/tools/divulgacion.ts";
 import { runResearcherAgent } from "../src/agent/subagents/researcher.ts";
 import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall, type FauxResponseStep } from "@earendil-works/pi-ai";
 import type { JobStore } from "../src/core/ports.ts";
 import type { JobRecord } from "../src/core/contracts.ts";
 import type { SearchHit, SearchProvider } from "../src/core/search.ts";
+
+// Como la composicion real: sin proveedor instalado research falla cerrado (H1); estas pruebas parten de un chat sin datos privados.
+setEstadoDeDivulgacion({ leer: () => ({ datosPrivados: false, investigacionConcedida: false }), marcar: () => {} });
 
 function stubProvider(hits: SearchHit[] = [{ title: "t", url: "https://e.com/", snippet: "s" }]): SearchProvider {
 	return {
