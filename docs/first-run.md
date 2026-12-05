@@ -57,7 +57,7 @@ Create a space for a subject, state what you want to be able to do, and let the 
 | `conocimiento` | yes | Knowledge base folder (must exist) | `ESTUDIO_KB_DIR` |
 | `almacen` | yes | Imported PDFs folder (must exist) | `KBOL_ALMACEN` |
 | `uv` | no | Path to `uv.exe`. If given, it must exist and it wins over the one the installer brings. Default: the `uv` that ships with the app (a development checkout uses the one in `PATH`) | `ESTUDIO_UV` |
-| `kbol` | no | Checkout of the public [KBOL](https://github.com/dpalazon-dev/KBOL) (0.13 or later) used for PDF import and knowledge base validation. If given, it must be an existing folder. Default: the copy the app manages itself, `%LOCALAPPDATA%\Aude\kbol\0.13.0` (see below). At every launch the log records its folder, commit and versions | `ESTUDIO_KBOL_DIR` |
+| `kbol` | no | Checkout of the public [KBOL](https://github.com/dpalazon-dev/KBOL) (0.13 or later) used for PDF import and knowledge base validation. If given, it must be an existing folder. Default: the copy the app manages itself, `%LOCALAPPDATA%\Aude\kbol\0.13.1` (see below). At every launch the log records its folder, commit and versions | `ESTUDIO_KBOL_DIR` |
 | `nombre` | no | How the tutor and the knowledge base call you (one line, 60 characters at most). Default: your Windows user name with a capital first letter | `ESTUDIO_NOMBRE` |
 
 - Paths must be absolute; in JSON, backslashes are doubled.
@@ -73,7 +73,7 @@ You do not install anything by hand. The installer ships two small tools inside 
 
 Both are pinned by SHA-256 in `scripts/tools-fetch.mjs` and their licences are in `licenses/tools` (MinGit is GPL-2.0, and the notice there says where its source is).
 
-**What the app downloads by itself, in the background.** On the first launch, without asking, the app downloads the pinned KBOL release (v0.13.0, about 15 MB) from GitHub, checks its SHA-256, unpacks it into `%LOCALAPPDATA%\Aude\kbol\0.13.0` and runs `uv sync --locked --no-dev` there, which fetches KBOL's own Python packages (and a Python, if the machine has none). It never blocks the app: if you are offline or a step fails, the reason goes to `main.log` and the next launch tries again. KBOL powers the knowledge base validation. Nothing about you or your study is sent: these are plain downloads of public files.
+**What the app downloads by itself, in the background.** On the first launch, without asking, the app downloads the pinned KBOL release (v0.13.1, about 15 MB) from GitHub, checks its SHA-256, unpacks it into `%LOCALAPPDATA%\Aude\kbol\0.13.1` and runs `uv sync --locked --no-dev` there, which fetches KBOL's own Python packages (and a Python, if the machine has none). It never blocks the app: if you are offline or a step fails, the reason goes to `main.log` and the next launch tries again. KBOL powers the knowledge base validation. Nothing about you or your study is sent: these are plain downloads of public files.
 
 **What it downloads only when you ask.** Reading PDFs uses Docling: about 370 MB to download and 1.3 GB installed, and its models (served by Hugging Face) are downloaded as well the first time a PDF is converted. The app never installs it on its own. Press **Preparar la lectura de PDF (≈1,3 GB)**, in *Ajustes → General* or where *Incorporar PDF* says it is missing: it shows progress, can be cancelled and can be repeated safely; if it fails it says so and offers to retry. Without it everything else works.
 

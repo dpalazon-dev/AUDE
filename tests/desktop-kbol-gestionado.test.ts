@@ -32,7 +32,7 @@ let redCaida: boolean, descargas: string[], llamadasUv: { args: string[]; cwd: s
 function crearZip(dir: string): Buffer {
 	const origen = path.join(dir, "zip-origen", kbol.KBOL.raiz);
 	mkdirSync(path.join(origen, "tools", "di"), { recursive: true });
-	writeFileSync(path.join(origen, "pyproject.toml"), '[project]\nname = "kbol"\nversion = "0.13.0"\n');
+	writeFileSync(path.join(origen, "pyproject.toml"), '[project]\nname = "kbol"\nversion = "0.13.1"\n');
 	const salida = path.join(dir, "kbol-prueba.zip");
 	const tar = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
 	childProcess.execFileSync(tar, ["-a", "-cf", salida, "-C", path.join(dir, "zip-origen"), kbol.KBOL.raiz]);
@@ -91,9 +91,9 @@ describe("dónde vive la copia", () => {
 		listo("Aude");
 		assert.equal(resolver(), path.join(datos, "Aude", "kbol"), "con la nueva lista, la nueva");
 	});
-	it("la versión y la URL fijadas son las de la etiqueta v0.13.0", () => {
-		assert.equal(kbol.KBOL.version, "0.13.0");
-		assert.equal(kbol.KBOL.url, "https://github.com/dpalazon-dev/harness-academico/releases/download/kbol-v0.13.0/KBOL-0.13.0.zip");
+	it("la versión y la URL fijadas son las de la etiqueta v0.13.1", () => {
+		assert.equal(kbol.KBOL.version, "0.13.1");
+		assert.equal(kbol.KBOL.url, "https://github.com/dpalazon-dev/harness-academico/releases/download/kbol-v0.13.1/KBOL-0.13.1.zip");
 		assert.match(hashFijado, /^[0-9a-f]{64}$/);
 	});
 });

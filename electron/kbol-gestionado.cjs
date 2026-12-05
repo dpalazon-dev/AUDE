@@ -23,16 +23,16 @@ const { carpetaLocal } = require("./migracion-nombre.cjs");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 
-/** KBOL 0.13.0: la primera versión pública con comandos y registros en inglés. El zip es el que GitHub
- *  generó para la etiqueta v0.13.0 de dpalazon-dev/KBOL, guardado como fichero fijo de la pre-release
- *  `kbol-v0.13.0` de este repositorio: el zip que GitHub genera al vuelo no garantiza ser idéntico byte a
- *  byte con el tiempo, y entonces el SHA-256 fallaría. */
+/** KBOL 0.13.1: corrige avisos de seguridad de `pypdf` (6.21.4) y `soupsieve` (4.1.3) en kbol-di. El zip es una
+ *  copia fija generada con `git archive` de la etiqueta v0.13.1 (commit 7b2e3e8d98809a1efec07129ce4b4a0082d99e5e),
+ *  guardada en la pre-release `kbol-v0.13.1` de este repositorio; el hash es el de ese fichero, no el del zip que
+ *  GitHub genera al vuelo. */
 const KBOL = {
-	version: "0.13.0",
-	url: "https://github.com/dpalazon-dev/harness-academico/releases/download/kbol-v0.13.0/KBOL-0.13.0.zip",
-	sha256: "7b61dfec71c3ffcc00cd9cc5689331c9aca470a98cccddc3dbfde14bcb87365c",
+	version: "0.13.1",
+	url: "https://github.com/dpalazon-dev/harness-academico/releases/download/kbol-v0.13.1/KBOL-0.13.1.zip",
+	sha256: "8a7a76f4f9e3b99d1fd753e9efbdd270ccdea848a599d2683c3e86560b26f231",
 	/** La carpeta raíz del zip. */
-	raiz: "KBOL-0.13.0",
+	raiz: "KBOL-0.13.1",
 };
 /** Existe solo cuando la copia está completa (descargada, verificada y sincronizada). */
 const MARCA = ".harnessacademico-listo";
