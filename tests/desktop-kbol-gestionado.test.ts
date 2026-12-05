@@ -99,13 +99,13 @@ describe("dónde vive la copia", () => {
 });
 
 describe("prepararKbol", () => {
-	it("descarga de GitHub, verifica el SHA-256, descomprime y ejecuta `uv sync --no-dev` en la raíz; deja estado y marca", async () => {
+	it("descarga de GitHub, verifica el SHA-256, descomprime y ejecuta `uv sync --locked --no-dev` en la raíz; deja estado y marca", async () => {
 		const r = await preparar();
 		assert.equal(r.ok, true);
 		assert.equal(r.dir, kbol.carpetaDe(base));
 		assert.deepEqual(descargas, [kbol.KBOL.url]);
 		assert.ok(existsSync(path.join(r.dir, "pyproject.toml")), "la carpeta raíz del zip es la copia");
-		assert.deepEqual(llamadasUv.map((l) => [l.args, l.cwd]), [[["sync", "--no-dev"], r.dir]]);
+		assert.deepEqual(llamadasUv.map((l) => [l.args, l.cwd]), [[["sync", "--locked", "--no-dev"], r.dir]]);
 		assert.equal(kbol.estaListo(r.dir), true);
 		assert.equal(kbol.leerEstado(base)?.estado, "listo");
 		assert.deepEqual(readdirSync(base).filter((n) => n.startsWith("tmp-")), [], "no deja temporales");

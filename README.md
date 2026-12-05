@@ -85,7 +85,7 @@ macOS and Linux targets are inherited from LearnHarness but have not been built 
 
 ## Build from source
 
-You need Node 26, npm and Git. In PowerShell:
+You need Node 24, npm and Git. In PowerShell:
 
 ```powershell
 git clone https://github.com/dpalazon-dev/AUDE.git

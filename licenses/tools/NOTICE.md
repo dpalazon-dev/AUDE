@@ -4,7 +4,7 @@ Aude ships, in `resources/tools`, two programs so that whoever installs the app 
 
 ## uv (`tools/uv/uv.exe`)
 
-[uv](https://github.com/astral-sh/uv) 0.13.9, by Astral Software Inc. Dual-licensed, at your option: MIT (`uv-LICENSE-MIT.txt`) or Apache-2.0 (`uv-LICENSE-APACHE.txt`). The app uses it to set up KBOL and, if the person asks for it, PDF reading (Docling).
+[uv](https://github.com/astral-sh/uv) 0.13.10, by Astral Software Inc. Dual-licensed, at your option: MIT (`uv-LICENSE-MIT.txt`) or Apache-2.0 (`uv-LICENSE-APACHE.txt`). The app uses it to set up KBOL and, if the person asks for it, PDF reading (Docling).
 
 ## MinGit (`tools/git/`)
 

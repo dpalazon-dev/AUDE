@@ -47,8 +47,8 @@ export interface LibroDeRecomendaciones {
 }
 
 export function createLibroDeRecomendaciones(directory: string, { now, timeZone }: { now: () => string; timeZone: string }): LibroDeRecomendaciones {
-  const archivo = path.join(directory, 'propuestas-del-tutor.jsonl');
-  const archivoFallos = path.join(directory, 'propuestas-del-tutor-fallos.json');
+  const archivo = path.join(/*turbopackIgnore: true*/ directory, 'propuestas-del-tutor.jsonl');
+  const archivoFallos = path.join(/*turbopackIgnore: true*/ directory, 'propuestas-del-tutor-fallos.json');
   let enCurso = 0;
 
   const leerLineas = (): LineaDelLibro[] => {

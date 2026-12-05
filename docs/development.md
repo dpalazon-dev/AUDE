@@ -4,7 +4,7 @@ For product setup, see [Getting started](getting-started.md). For runtime flows,
 
 ## Setup
 
-CI and release builds use **Node 26**. Use the lockfile and a compatible native build environment:
+CI and release builds use **Node 24**. Use the lockfile and a compatible native build environment:
 
 ```sh
 npm ci
@@ -92,6 +92,22 @@ The flag must reach the **Next server**; restart an existing server to change it
 `request.format: provider` means adapter-exposed outgoing payload after app transport restrictions; `context` means model-facing conversation, not HTTP wire (for example, CLI). Captures do not enable thinking or recover reasoning a provider did not return. Request options/auth headers are not recorded, recognized nested credential/header fields are redacted, and POSIX files are owner-only. They still contain private source/graph content, have **no automatic expiry**, and require review before sharing and manual deletion when no longer needed. Capture/serialization errors do not fail workers.
 
 For frontend failures, inspect the actual UI, requests, console, and state. A static render alone does not establish that an interaction works.
+
+## Dependencies
+
+### KaTeX override
+
+`package.json` declares `katex` as a direct dependency and forces it everywhere with `"overrides": {"katex": "$katex"}`. Two reasons:
+
+- **Security.** GHSA-238p-pmpm-9mq7 (prototype pollution bypasses KaTeX's trust restrictions) is fixed in 0.18.2. Several consumers still ask for older ranges: `mermaid` (`^0.16.47`), `micromark-extension-math` and `rehype-katex` (`^0.16`), `@streamdown/math` (`^0.16.27`), and `@tiptap/extension-mathematics` (peer `<=0.18`). Without the override, npm installs a vulnerable copy for each of them.
+- **One copy.** `app/layout.tsx` imports `katex/dist/katex.min.css`; the stylesheet must match the single KaTeX that renders every formula.
+
+`tests/katex-security.test.ts` covers the advisory and the render tests cover the output. When bumping `mermaid`, `@tiptap/extension-mathematics` or `streamdown` / `@streamdown/math`:
+
+1. Run `npm ls katex`: there must be one version (the direct one), every other entry `deduped`.
+2. Check whether the new release still declares a `katex` range or peer that the override contradicts (for instance a peer that excludes 0.19), and whether it has moved to a KaTeX API that changed.
+3. Run `npm test -- tests/katex-security.test.ts` plus the Markdown and math render tests, and look at a formula in the running app.
+4. Drop the override only when every consumer's range already resolves to a patched version; keep the direct `katex` dependency either way, because the app imports the stylesheet.
 
 ## Checks
 

@@ -55,9 +55,9 @@ export function diaLocal(instante: string, timeZone: string): string {
 }
 
 export function createLibro(directory: string, { now, timeZone }: { now: () => string; timeZone: string }): Libro {
-  const lineas = path.join(directory, 'lecturas-proactivas.jsonl');
-  const ajustes = path.join(directory, 'proactivo.json');
-  const archivoFallos = path.join(directory, 'proactivo-fallos.json');
+  const lineas = path.join(/*turbopackIgnore: true*/ directory, 'lecturas-proactivas.jsonl');
+  const ajustes = path.join(/*turbopackIgnore: true*/ directory, 'proactivo.json');
+  const archivoFallos = path.join(/*turbopackIgnore: true*/ directory, 'proactivo-fallos.json');
   let enCurso = 0;
 
   const leerFallos = (): Record<string, { dia: string; n: number }> => {

@@ -38,11 +38,11 @@ export function createUploadService(options: UploadOptions): UploadService {
   const { partsDir, libraryDir, newId } = options;
   fs.mkdirSync(partsDir, { recursive: true });
   for (const f of fs.readdirSync(partsDir)) {
-    const p = path.join(partsDir, f);
+    const p = path.join(/*turbopackIgnore: true*/ partsDir, f);
     try { if (Date.now() - fs.statSync(p).mtimeMs > STALE_MS) fs.rmSync(p, { force: true }); } catch { /* best effort */ }
   }
   const pending = new Map<string, Pending>();
-  const partPath = (uploadId: string) => path.join(partsDir, `${uploadId}.part`);
+  const partPath = (uploadId: string) => path.join(/*turbopackIgnore: true*/ partsDir, `${uploadId}.part`);
 
   function get(input: unknown, extra: string[]): { uploadId: string; upload: Pending; r: Record<string, unknown> } {
     const r = fields(input, ['uploadId', ...extra], 'input');
@@ -95,7 +95,7 @@ export function createUploadService(options: UploadOptions): UploadService {
         try { fs.readSync(fd, head, 0, 5, 0); } finally { fs.closeSync(fd); }
         if (head.toString('latin1') !== '%PDF-') throw new StudyError('INVALID_INPUT', 'El archivo no es un PDF');
         fs.mkdirSync(libraryDir, { recursive: true });
-        const file = path.join(libraryDir, `${uploadId.slice(0, 8)}-${safeName(upload.name)}`);
+        const file = path.join(/*turbopackIgnore: true*/ libraryDir, `${uploadId.slice(0, 8)}-${safeName(upload.name)}`);
         fs.renameSync(part, file);
         pending.delete(uploadId);
         const title = typeof r.title === 'string' && r.title.trim() ? r.title.trim().slice(0, 500) : path.basename(upload.name, path.extname(upload.name));

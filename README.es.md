@@ -85,7 +85,7 @@ macOS y Linux vienen heredados de LearnHarness, pero no se han compilado ni prob
 
 ## Compilar desde el código
 
-Necesitas Node 26, npm y Git. En PowerShell:
+Necesitas Node 24, npm y Git. En PowerShell:
 
 ```powershell
 git clone https://github.com/dpalazon-dev/AUDE.git

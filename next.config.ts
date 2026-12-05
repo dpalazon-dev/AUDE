@@ -57,6 +57,13 @@ const nextConfig: NextConfig = {
 			"github-copilot-credentials.json*",
 			"xai-credentials.json*",
 			".env*",
+			// sharp is Next's optional dependency for the image optimizer
+			// (next/dist/server/image-optimizer/transform.js, a lazy require inside
+			// getSharp()). The app uses neither next/image nor `images` here, so the
+			// optimizer never runs; the binary packages bundle libvips (LGPL-3.0)
+			// and its libraries for nothing. Excluded to keep them out of the installer.
+			"node_modules/sharp/**",
+			"node_modules/@img/**",
 		],
 	},
 	// Empirically verified gaps (2026-09-17 standalone smoke): the tracer

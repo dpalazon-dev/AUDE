@@ -32,7 +32,7 @@ async function removeIfOwnerDead(file: string): Promise<boolean> {
 // The lock records its owner's PID. A lock left by a process that no longer exists is
 // removed once on open; a live owner, our own process or an unattributable lock is never stolen.
 export async function acquireWriter(root: string, rootIdentity: Stats): Promise<WriterLease> {
-  const file = path.join(root, '.assessment-store.lock');
+  const file = path.join(/*turbopackIgnore: true*/ root, '.assessment-store.lock');
   await assertDirectoryIdentity(root, rootIdentity);
   let handle: Awaited<ReturnType<typeof fs.open>> | undefined;
   for (let attempt = 0; handle === undefined; attempt++) {

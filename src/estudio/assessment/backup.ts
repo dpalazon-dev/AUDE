@@ -176,7 +176,7 @@ export function assessmentBackupMarkdown(backup: AssessmentBackup): string {
 }
 
 async function rejectMarker(root: string): Promise<void> {
-  try { await fs.lstat(path.join(root, MARKER)); }
+  try { await fs.lstat(path.join(/*turbopackIgnore: true*/ root, MARKER)); }
   catch (error) { if (isMissing(error)) return; throw error; }
   fail('INVALID_TRANSITION', 'Assessment restore is incomplete; explicit offline inspection is required');
 }
@@ -186,7 +186,7 @@ async function loadCollections(root: string, lease: WriterLease) {
   const loaded: { checks: Envelope<CheckRecord>[]; attempts: Envelope<AttemptAggregate>[] } = { checks: [], attempts: [] };
   let bytes = 0; let count = 0;
   for (const collection of COLLECTIONS) {
-    const directory = path.join(root, collection);
+    const directory = path.join(/*turbopackIgnore: true*/ root, collection);
     await lease.assertOwned(); identities[collection] = await safeDirectory(directory);
     await syncDirectory(directory);
     await assertDirectoryIdentity(directory, identities[collection]);
@@ -195,7 +195,7 @@ async function loadCollections(root: string, lease: WriterLease) {
       if (!entry.isFile() || !entry.name.endsWith('.json')) fail('CORRUPT_DATA', 'Unexpected entry in assessment collection');
       const id = entry.name.slice(0, -5); assertId(id, 'CORRUPT_DATA', true);
       await lease.assertOwned(); await assertDirectoryIdentity(directory, identities[collection]);
-      const item = await readEnvelope(path.join(directory, entry.name), id);
+      const item = await readEnvelope(path.join(/*turbopackIgnore: true*/ directory, entry.name), id);
       if (!item) fail('CORRUPT_DATA', 'Assessment record disappeared');
       bytes += Buffer.byteLength(JSON.stringify(item), 'utf8');
       const record = item.record as VersionedRecord & { revisions?: unknown[]; grades?: unknown[] };
@@ -238,8 +238,8 @@ export async function exportAssessment(input: string, options: AssessmentExportO
     // Validate ALL prospective records and the complete result before the first exposure write.
     const prospective = makeBackup(at, { checks, attempts: source.attempts });
     for (const item of prospective.checks) {
-      const guard = async () => { await lease.assertOwned(); await assertDirectoryIdentity(path.join(root, 'checks'), current.identities.checks); };
-      await writeAtomic(path.join(root, 'checks', `${item.record.id}.json`), JSON.stringify(item), guard);
+      const guard = async () => { await lease.assertOwned(); await assertDirectoryIdentity(path.join(/*turbopackIgnore: true*/ root, 'checks'), current.identities.checks); };
+      await writeAtomic(path.join(/*turbopackIgnore: true*/ root, 'checks', `${item.record.id}.json`), JSON.stringify(item), guard);
     }
     const reread = makeBackup(at, await loadCollections(root, lease));
     if (canonical(reread) !== canonical(prospective)) fail('CORRUPT_DATA', 'Export readback differs from persisted exposure');
@@ -257,7 +257,7 @@ export async function restoreAssessment(serializedBackup: string | Uint8Array, i
   const backup = parseSerialized(serializedBackup); const root = absoluteRoot(input);
   const rootIdentity = await safeDirectory(root); await emptyDirectory(root);
   const lease = await acquireWriter(root, rootIdentity);
-  const marker = path.join(root, MARKER); const markerToken = randomUUID();
+  const marker = path.join(/*turbopackIgnore: true*/ root, MARKER); const markerToken = randomUUID();
   let markerIdentity: Stats | undefined; let markerRemoved = false;
   const guard = async () => { await lease.assertOwned(); await assertDirectoryIdentity(root, rootIdentity); };
   async function createMarker(): Promise<void> {
@@ -271,9 +271,9 @@ export async function restoreAssessment(serializedBackup: string | Uint8Array, i
     await guard(); await emptyDirectory(root, true); await createMarker();
     const identities = {} as Record<Collection, Stats>;
     for (const collection of COLLECTIONS) {
-      await guard(); identities[collection] = await safeDirectory(path.join(root, collection), true);
+      await guard(); identities[collection] = await safeDirectory(path.join(/*turbopackIgnore: true*/ root, collection), true);
       for (const item of backup[collection]) {
-        const directory = path.join(root, collection); const file = path.join(directory, `${item.record.id}.json`);
+        const directory = path.join(/*turbopackIgnore: true*/ root, collection); const file = path.join(/*turbopackIgnore: true*/ directory, `${item.record.id}.json`);
         const recordGuard = async () => { await guard(); await assertDirectoryIdentity(directory, identities[collection]); };
         await recordGuard();
         // The target was empty under our lease. Never replace a newly introduced entry.

@@ -23,6 +23,8 @@ function withPayload(test: (fixture: {
 	};
 	try {
 		write(path.join("scripts", "build-server.mjs"), source);
+		// The notices generator needs npm, network and the real dependency tree: it is simulated here, and has its own tests.
+		write(path.join("scripts", "third-party.mjs"), "export const generate = async () => {};\n");
 		write("package.json", JSON.stringify({ version: "0.4.1" }));
 		write(path.join(STANDALONE, "server.js"));
 		write(path.join(".next", "static", "runtime.js"));
@@ -94,6 +96,53 @@ describe("desktop standalone payload", () => {
 			const result = run();
 			assert.equal(result.status, 1);
 			assert.match(String(result.stderr), /prompt asset missing/);
+		});
+	});
+
+	it("refuses a standalone root with anything outside the allow-list, naming each leftover", () => {
+		const leaks = [path.join(".git", "HEAD"), path.join("tests", "x.test.ts"), path.join("docs", "a.md"), path.join("vendor", "v.txt"),
+			"AGENTS.md", "package-lock.json", "tsconfig.tsbuildinfo", "unexpected.txt", path.join("src", "app", "page.tsx")];
+		for (const leaked of leaks) withPayload(({ write, run }) => {
+			write(path.join(STANDALONE, leaked));
+			const result = run();
+			assert.equal(result.status, 1, leaked);
+			assert.match(String(result.stderr), /REFUSING: the standalone root contains/);
+			assert.ok(String(result.stderr).includes(leaked.split(path.sep).slice(0, leaked.startsWith("src") ? 2 : 1).join(path.sep)), leaked);
+		});
+	});
+
+	it("accepts the entries the server needs, including the commit marker", () => {
+		withPayload(({ write, run }) => {
+			write(path.join(STANDALONE, "build-commit.txt"), "abc");
+			write(path.join(STANDALONE, "node_modules", "pkg", "index.js"));
+			const result = run();
+			assert.equal(result.status, 0, String(result.stderr));
+		});
+	});
+
+	it("replaces the build directory's path in the embedded Next config instead of shipping it", () => {
+		withPayload(({ root, write, run }) => {
+			const config = JSON.stringify({ outputFileTracingRoot: root, turbopack: { root } });
+			write(path.join(STANDALONE, "server.js"), `const nextConfig = ${config};`);
+			write(path.join(STANDALONE, ".next", "required-server-files.json"), JSON.stringify({ appDir: root }));
+			const result = run();
+			assert.equal(result.status, 0, String(result.stderr));
+			for (const file of ["server.js", path.join(".next", "required-server-files.json")]) {
+				const text = fs.readFileSync(path.join(root, STANDALONE, file), "utf8");
+				assert.equal(text.includes(root.replaceAll("\\", "\\\\")), false, file);
+				assert.equal(text.includes(root), false, file);
+				assert.match(text, /\/build-root/);
+			}
+		});
+	});
+
+	it("refuses any other text file of the payload that carries the build directory's path", () => {
+		withPayload(({ root, write, run }) => {
+			write(path.join(STANDALONE, "src", "agent", "leak.json"), JSON.stringify({ dir: root }));
+			const result = run();
+			assert.equal(result.status, 1);
+			assert.match(String(result.stderr), /build directory's absolute path/);
+			assert.match(String(result.stderr), /leak\.json/);
 		});
 	});
 });

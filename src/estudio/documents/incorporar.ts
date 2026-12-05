@@ -29,7 +29,7 @@ export function documentConfig(env: NodeJS.ProcessEnv = process.env, home = env.
   return {
     kbolDir: env.ESTUDIO_KBOL_DIR ?? KBOL_ULTIMO_RECURSO(home),
     ...(env.ESTUDIO_KBOL_ESTADO ? { kbolEstado: env.ESTUDIO_KBOL_ESTADO } : {}),
-    almacen: env.KBOL_ALMACEN ?? path.join(home, '.kbol', 'learning', 'almacen'),
+    almacen: env.KBOL_ALMACEN ?? path.join(/*turbopackIgnore: true*/ home, '.kbol', 'learning', 'almacen'),
     uv: env.ESTUDIO_UV ?? 'uv',
     timeoutMs: 15 * 60 * 1000,
   };
@@ -65,7 +65,7 @@ export function runIncorporar(file: string, config: DocumentConfig, signal: Abor
   catch (error) { return Promise.reject(error); }
   return new Promise((resolve, reject) => {
     const child = childProcess.spawn(config.uv, ['run', '--no-sync', 'python', '-m', 'di', 'add', file], {
-      cwd: path.join(config.kbolDir, 'tools', 'di'),
+      cwd: path.join(/*turbopackIgnore: true*/ config.kbolDir, 'tools', 'di'),
       env: { ...process.env, KBOL_STORE: config.almacen, PYTHONIOENCODING: 'utf-8' },
       windowsHide: true,
     });

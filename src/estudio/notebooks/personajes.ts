@@ -72,7 +72,7 @@ export function lineasDePersona(p: Persona): string[] {
 }
 
 export function createPersonajes(directory: string): Personajes {
-  const archivo = path.join(directory, 'personajes.json');
+  const archivo = path.join(/*turbopackIgnore: true*/ directory, 'personajes.json');
 
   function parsear(value: unknown): Persona {
     const r = fields(value, ['id', 'nombre', 'descripcion', 'tinta'], 'personaje');
