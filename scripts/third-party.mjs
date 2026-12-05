@@ -544,13 +544,26 @@ function resolveUv() {
 	return "uv";
 }
 
+/** Extrae un zip. bsdtar lo lee en Windows (el del sistema, porque el tar de Git no) y macOS; el GNU tar de Linux no,
+ *  así que allí se usa unzip. */
+function extractZip(zip, dest) {
+	const [tool, args, install] = process.platform === "linux"
+		? ["unzip", ["-q", zip, "-d", dest], "instala el paquete unzip"]
+		: [process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar", ["-xf", zip, "-C", dest], "instala bsdtar (tar.exe viene con Windows 10+, tar con macOS)"];
+	try {
+		execFileSync(tool, args, { stdio: "inherit" });
+	} catch (error) {
+		if (error.code === "ENOENT") throw new Error(`no se encuentra \`${tool}\` para extraer el zip de KBOL: ${install}`);
+		throw error;
+	}
+}
+
 /** SBOM CycloneDX de la raíz de KBOL y de tools/di. Devuelve {kbol, di} (objetos) o lanza. */
 async function kbolBoms(kbol) {
 	const zip = await kbolArchive(kbol);
 	const work = mkdtempSync(join(tmpdir(), "third-party-kbol-"));
 	try {
-		const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
-		execFileSync(tar, ["-xf", zip, "-C", work], { stdio: "inherit" });
+		extractZip(zip, work);
 		const base = join(work, kbol.raiz);
 		const uv = resolveUv();
 		const exportBom = (dir) => JSON.parse(execFileSync(uv, ["export", "--format", "cyclonedx1.5", "--frozen", "--no-dev"], {
