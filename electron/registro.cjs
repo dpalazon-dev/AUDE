@@ -28,6 +28,7 @@ const MAX_SESIONES = 30;
 const INACTIVIDAD_S = 300;
 const MAX_TEXTO = 2000;
 const MAX_REPETICIONES = 200;
+const MAX_PROFUNDIDAD = 4;
 
 // ─── Interruptor ────────────────────────────────────────────────────────────
 
@@ -83,21 +84,29 @@ function crearRedactor({ rutas = {}, secretos = [] } = {}) {
 	for (const s of secretos) {
 		if (typeof s === "string" && s.length >= 8) reglas.push([new RegExp(escapar(s), "g"), "[oculto]"]);
 	}
-	const texto = (t) => {
+	/** Rutas y secretos sustituidos, sin recortar: lo que necesita main.log, donde una pila larga no debe perder su final. */
+	const sustituir = (t) => {
 		let r = t;
 		for (const [re, sustituto] of reglas) r = r.replace(re, sustituto);
 		for (const [re, sustituto] of SECRETOS) r = r.replace(re, sustituto);
+		return r;
+	};
+	const texto = (t) => {
+		const r = sustituir(t);
 		return r.length > MAX_TEXTO ? `${r.slice(0, MAX_TEXTO)}… [recortado]` : r;
 	};
+	/** Un valor estructurado, redactado entero. Lo que queda por debajo de MAX_PROFUNDIDAD no se devuelve tal cual: se
+	 *  sustituye por un marcador, porque un objeto sin recorrer puede llevar claves y rutas sin redactar (H12). */
 	const valor = (v, profundidad = 0) => {
 		if (typeof v === "string") return texto(v);
-		if (profundidad > 4 || v === null || typeof v !== "object") return v;
+		if (v === null || typeof v !== "object") return v;
+		if (profundidad > MAX_PROFUNDIDAD) return "[recortado: demasiado profundo]";
 		if (Array.isArray(v)) return v.slice(0, 50).map((x) => valor(x, profundidad + 1));
 		const out = {};
-		for (const [k, x] of Object.entries(v)) out[k] = valor(x, profundidad + 1);
+		for (const [k, x] of Object.entries(v)) out[texto(k)] = valor(x, profundidad + 1);
 		return out;
 	};
-	return { texto, valor };
+	return { texto, valor, sustituir };
 }
 
 // ─── Utilidades ─────────────────────────────────────────────────────────────
