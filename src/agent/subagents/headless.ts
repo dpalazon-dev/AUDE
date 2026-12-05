@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { hardenDemoHtml } from "../../core/sandbox-html.ts";
+import { entornoDeHijo } from "../../core/entorno-hijo.ts";
 import { standardFontsDir } from "./pdf-ops";
 import { svgImageSource } from "../../../lib/svg-image-source";
 
@@ -140,19 +141,15 @@ export function parseBrowserServiceLine(line: string): number | null {
 	return port >= 1 && port <= 65535 ? port : null;
 }
 
-/** Spawn env sanitizer (pure; exported for tests): the helper must run as a
- *  FULL Electron app — ELECTRON_RUN_AS_NODE must not leak — and must not
- *  inherit the dev-shell userData redirect. */
+/** Spawn env for the helper (pure; exported for tests): the allowlist of src/core/entorno-hijo.ts, never the whole
+ *  server environment. The helper loads untrusted demo pages, and the server carries provider API keys (reflected by
+ *  src/server/keys.ts) and the desktop secret in process.env. It must run as a FULL Electron app, so
+ *  ELECTRON_RUN_AS_NODE never passes, and it must not inherit the dev-shell redirect (LH_DEV_URL) nor the desktop
+ *  secret: the allowlist drops every LH_* variable. */
 export function browserServiceSpawnEnv(
 	env: Record<string, string | undefined>,
 ): Record<string, string | undefined> {
-	const out: Record<string, string | undefined> = { ...env };
-	delete out.ELECTRON_RUN_AS_NODE;
-	delete out.LH_DEV_URL;
-	// The artifact renderer is not an authorized app API client.
-	delete out.LH_DESKTOP_API_SECRET;
-	delete out.LH_DESKTOP_SERVER;
-	return out;
+	return entornoDeHijo("ayudante-navegador", {}, env);
 }
 
 /** The helper binary: inside the packaged app the server runs under

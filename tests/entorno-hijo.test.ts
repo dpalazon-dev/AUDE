@@ -28,7 +28,7 @@ const kbolGestionado = require("../electron/kbol-gestionado.cjs") as {
 	prepararKbol(o: { base: string; uv: string; log(l: string): void }): Promise<{ ok: boolean; dir: string }>;
 };
 
-const TIPOS: TipoDeHijo[] = ["git", "kbol", "uv-sync", "python-di", "stt", "minimo"];
+const TIPOS: TipoDeHijo[] = ["git", "kbol", "uv-sync", "python-di", "stt", "minimo", "ayudante-navegador"];
 
 /** Lo que el servidor lleva de verdad en su entorno y no debe llegar a ningún hijo. */
 const SECRETOS: Record<string, string> = {
@@ -110,6 +110,9 @@ describe("constructor de entorno por tipo de proceso", () => {
 		// dictado y taskkill: lo mínimo.
 		assert.deepEqual([...de("stt")].sort(), ["LC_ALL", "PATH", "Path", "SystemRoot", "TEMP", "USERPROFILE"]);
 		assert.deepEqual([...de("minimo")].sort(), ["PATH", "Path", "SystemRoot", "TEMP", "USERPROFILE"]);
+		// ayudante de navegador: base, pantalla y sesión de escritorio, XDG_* y ELECTRON_* salvo RUN_AS_NODE; sin red.
+		const ayudante = { ...entorno, DISPLAY: ":0", XDG_RUNTIME_DIR: "/run/user/1", ELECTRON_ENABLE_LOGGING: "1", ELECTRON_RUN_AS_NODE: "1" };
+		assert.deepEqual(Object.keys(entornoDeHijo("ayudante-navegador", {}, ayudante)).sort(), ["DISPLAY", "ELECTRON_ENABLE_LOGGING", "LC_ALL", "PATH", "Path", "SystemRoot", "TEMP", "USERPROFILE", "XDG_RUNTIME_DIR"]);
 	});
 
 	it("no distingue mayúsculas, conserva el nombre original y lo fijado a propósito manda", () => {
