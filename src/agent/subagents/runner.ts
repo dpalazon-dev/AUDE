@@ -385,11 +385,11 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 				// Money channel: each agent step is one model call — fold its
 				// usage into the record as it completes (progress write).
 				onUsage: (usage) => loop.onUsage(piUsageToStep(usage)),
-					onToolStart: (toolName, args) => {
+				// Solo las URL que una herramienta abrio de verdad son fuentes: onToolStart avisa antes de validar y
+				// una URL rechazada por procedencia (con lo que el modelo quisiera sacar en la consulta) acabaria en un enlace.
+				onUrlFetched: (url) => { fetchedUrls.push(url); },
+				onToolStart: (toolName, args) => {
 					const input = args as { query?: string; url?: string } | undefined;
-					if (typeof input?.url === "string" && (toolName === "web_fetch" || toolName === "web_fetch_pdf")) {
-						fetchedUrls.push(input.url);
-					}
 					jobStore.updateJob(jobId, { activity: activityLine(toolName, input) });
 				},
 			});
@@ -569,8 +569,8 @@ function hostOf(url: string | undefined): string {
 }
 
 /** Sources for the result: markdown links cited in the brief, else fetched
- * URLs. Fetched URLs are recorded before the fetch tool validates their scheme;
- * only http(s) sources may become links, including in previously saved jobs. */
+ * URLs. `fetchedUrls` holds only URLs that web_fetch / web_fetch_pdf accepted and read (ProcedenciaDeUrl.registrarLectura),
+ * never one they refused. Only http(s) sources may become links, including in previously saved jobs. */
 export function parseSources(brief: string, fetchedUrls: string[]): ResearchResult["sources"] {
 	const sources: ResearchResult["sources"] = [];
 	const seen = new Set<string>();

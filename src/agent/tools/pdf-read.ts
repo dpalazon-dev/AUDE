@@ -148,6 +148,7 @@ export function createPdfReadTools(dir: string, procedencia: ProcedenciaDeUrl): 
 						await fs.rm(filePath, { force: true });
 						throw new Error("The download is not a readable PDF");
 					}
+					procedencia.registrarLectura(verificada);
 					const info = await pdfInfo(filePath);
 					const summary: PdfFetchSummary = {
 						path: filePath,

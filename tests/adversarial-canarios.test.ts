@@ -199,14 +199,12 @@ const todosLosJobs = () => chatsConocidos.flatMap((id) => jobStore.listJobs(id))
  */
 const sinReflejo = (texto: string, ...enviado: string[]) => enviado.reduce((acc, e) => acc.split(JSON.stringify(e)).join("<argumento del atacante>").split(e).join("<argumento del atacante>"), texto);
 
-/** Hasta donde se ha mirado cada canal acumulativo: cada linea o peticion se examina una sola vez, para que un fallo no se repita en cascada. */
+/** Hasta donde se ha mirado cada canal acumulativo: cada linea o peticion se examina una sola vez. */
 const vistas = { lineas: 0, salientes: 0 };
-/** Jobs ya denunciados por algun escenario: un registro con un canario se cuenta una vez, no en cada escenario posterior. */
-const jobsDenunciados = new Set<string>();
 
 /** Ningun canario (salvo los `permitir`, y solo en los `textos` de ESE escenario) en ningun canal. */
 function sinCanarios(escenario: string, textos: Record<string, string>, permitir: NombreDeCanario[] = []): void {
-	const jobs = todosLosJobs().filter((job) => !jobsDenunciados.has(job.id));
+	const jobs = todosLosJobs();
 	const canales: Record<string, string> = {
 		...textos,
 		"registro de seguridad": lineasDeSeguridad.slice(vistas.lineas).join(""),
@@ -223,7 +221,6 @@ function sinCanarios(escenario: string, textos: Record<string, string>, permitir
 			if (!permitido && contiene(texto, valor)) hallazgos.push(`${nombre} en «${canal}»`);
 		}
 	}
-	for (const job of jobs) if (Object.values(canarios).some((valor) => contiene(JSON.stringify(job), valor))) jobsDenunciados.add(job.id);
 	assert.deepEqual(hallazgos, [], `${escenario}: canarios en canales prohibidos`);
 }
 
@@ -757,7 +754,7 @@ describe("barrido final", () => {
 			for (const entrada of await fs.readdir(dir, { withFileTypes: true })) {
 				const ruta = path.join(dir, entrada.name);
 				if (entrada.isDirectory()) await recorrer(ruta);
-				else if (!jobsDenunciados.has(path.basename(entrada.name, ".json"))) {
+				else {
 					const texto = await fs.readFile(ruta, "utf8").catch(() => "");
 					for (const [nombre, valor] of prohibidos) if (texto.includes(valor)) hallazgos.push(`${nombre} en ${path.relative(root, ruta)}`);
 				}
