@@ -17,7 +17,7 @@ import { runIncorporar } from "../src/estudio/documents/incorporar.ts";
 import { openKbRepo } from "../src/estudio/kb/repo.ts";
 import { renderRecord } from "../src/estudio/kb/records.ts";
 import { parakeetTranscriber } from "../src/server/stt.ts";
-import { fakeKbol } from "./estudio-kb-fixtures.ts";
+import { UV_FALSO, fakeKbol } from "./estudio-kb-fixtures.ts";
 
 const require = createRequire(import.meta.url);
 const cjs = require("../electron/entorno-hijo.cjs") as { entornoDeHijo: typeof entornoDeHijo };
@@ -149,20 +149,20 @@ describe("los flujos reales lanzan sus hijos con la lista blanca", () => {
 		const llamadas = espiar(t);
 		const kbDir = mkdtempSync(path.join(tmpdir(), "entorno-kb-"));
 		t.after(() => rmSync(kbDir, { recursive: true, force: true }));
-		const repo = openKbRepo({ kbDir, kbolDir: kbDir, uv: "uv" }, () => "2026-11-11T10:00:00.000Z");
+		const repo = openKbRepo({ kbDir, kbolDir: kbDir, uv: UV_FALSO }, () => "2026-11-11T10:00:00.000Z");
 		await repo.ensureInitialized();
 		const registro = { id: "ENT-1", type: "entity", class: "record", title: "A", description: "A.", scope: "estudio", author: "human:ana", events: [], sources: [], state: "proposed", name: "A", aliases: [], entity_class: "dataset" } as never;
 		await repo.commit([{ path: "kb/entidades/ENT-1.md", text: renderRecord(registro, "# A") }], "Añade A");
 
-		const git = llamadas.filter((l) => l.command === "git");
-		const uv = llamadas.filter((l) => l.command === "uv");
+		const git = llamadas.filter((l) => path.basename(l.command, ".exe") === "git");
+		const uv = llamadas.filter((l) => l.command === UV_FALSO);
 		assert.ok(git.length >= 3, "git init, add, commit…");
 		assert.ok(uv.length >= 1, "kbol validate");
 		for (const l of git) {
 			assertEntornoSeguro(l.env, `git ${l.args[2]}`);
 			assert.equal(l.env.GIT_COMMITTER_EMAIL, "estudio@learning.local");
 			// El gancho encuentra uv y KBOL sin heredarlos del entorno del servidor.
-			assert.equal(l.env.ESTUDIO_UV, "uv");
+			assert.equal(l.env.ESTUDIO_UV, UV_FALSO);
 			assert.equal(l.env.ESTUDIO_KBOL_DIR, kbDir);
 			assert.equal(l.env.GIT_ASKPASS, undefined);
 			assert.equal(base(l.env, "HTTPS_PROXY"), undefined, "git local: sin proxies");
@@ -179,7 +179,7 @@ describe("los flujos reales lanzan sus hijos con la lista blanca", () => {
 		t.after(() => rmSync(kbol, { recursive: true, force: true }));
 		mkdirSync(path.join(kbol, "tools", "di"), { recursive: true });
 		const llamadas = espiar(t, () => hijoInerte());
-		const servicio = createDoclingService({ kbolDir: kbol, uv: "uv" }, { avisar: () => {}, signal: new AbortController().signal });
+		const servicio = createDoclingService({ kbolDir: kbol, uv: UV_FALSO }, { avisar: () => {}, signal: new AbortController().signal });
 		servicio.preparar();
 		assert.equal(llamadas.length, 1);
 		const { env } = llamadas[0]!;
@@ -198,7 +198,7 @@ describe("los flujos reales lanzan sus hijos con la lista blanca", () => {
 		mkdirSync(path.join(di, ".venv"), { recursive: true });
 		writeFileSync(path.join(di, ".venv", "pyvenv.cfg"), "home = x");
 		const llamadas = espiar(t, () => hijoInerte());
-		await runIncorporar("C:\\x.pdf", { kbolDir: kbol, almacen: "C:\\mi-almacen", uv: "uv", timeoutMs: 60000 }, new AbortController().signal).catch(() => {});
+		await runIncorporar("C:\\x.pdf", { kbolDir: kbol, almacen: "C:\\mi-almacen", uv: UV_FALSO, timeoutMs: 60000 }, new AbortController().signal).catch(() => {});
 		assert.equal(llamadas.length, 1);
 		const { env } = llamadas[0]!;
 		assertEntornoSeguro(env, "di add");
@@ -238,8 +238,8 @@ describe("los flujos reales lanzan sus hijos con la lista blanca", () => {
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(path.join(dir, "pyproject.toml"), '[project]\nname = "kbol"\n');
 		const llamadas = espiar(t, () => hijoInerte());
-		await kbolGestionado.prepararKbol({ base: baseKbol, uv: "uv", log: () => {} });
-		const sync = llamadas.find((l) => l.command === "uv");
+		await kbolGestionado.prepararKbol({ base: baseKbol, uv: UV_FALSO, log: () => {} });
+		const sync = llamadas.find((l) => l.command === UV_FALSO);
 		assert.ok(sync, "uv sync lanzado");
 		assertEntornoSeguro(sync.env, "uv sync (kbol)");
 		assert.equal(sync.env.HTTPS_PROXY, "http://proxy.local:3128");

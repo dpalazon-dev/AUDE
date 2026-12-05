@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { comprobarDocling, createDoclingService, doclingPreparado, faseDeUv } from '../src/estudio/docling.ts';
 import { DOCLING_TEMA, FALTA_DOCLING } from '../src/core/docling-estado.ts';
+import { UV_FALSO } from './estudio-kb-fixtures.ts';
 
 const realSpawn = childProcess.spawn;
 
@@ -42,7 +43,7 @@ function preparar(t: TestContext, comportamiento: { codigo?: number; lineas?: st
   const avisos: string[] = [];
   const controller = new AbortController();
   t.after(() => controller.abort());
-  const service = createDoclingService({ kbolDir: kbol, uv: 'uv', kbolEstado: estadoKbol }, { avisar: tema => avisos.push(tema), signal: controller.signal });
+  const service = createDoclingService({ kbolDir: kbol, uv: UV_FALSO, kbolEstado: estadoKbol }, { avisar: tema => avisos.push(tema), signal: controller.signal });
   return { kbol, di, avisos, llamadas, service, estadoKbol };
 }
 
@@ -72,7 +73,7 @@ test('preparar ejecuta `uv sync --locked --no-dev` en tools/di, avisa de cada ca
   const inicial = f.service.preparar();
   assert.equal(inicial.estado, 'preparando');
   assert.equal(inicial.puede, false);
-  assert.deepEqual(f.llamadas.map(l => [l.command, l.args, l.cwd]), [['uv', ['sync', '--locked', '--no-dev'], f.di]]);
+  assert.deepEqual(f.llamadas.map(l => [l.command, l.args, l.cwd]), [[UV_FALSO, ['sync', '--locked', '--no-dev'], f.di]]);
   assert.ok(fs.existsSync(path.join(f.di, '.harnessacademico-preparando')), 'mientras dura, una marca dice que el entorno está a medias');
   await esperar(() => f.service.estado().estado === 'listo');
   assert.ok(f.avisos.length >= 2 && f.avisos.every(a => a === DOCLING_TEMA));
@@ -139,14 +140,14 @@ test('si KBOL no está listo no se puede preparar: el estado lo explica y prepar
   assert.match(e.mensaje!, /preparando KBOL/);
   assert.throws(() => f.service.preparar(), /preparando KBOL/);
   assert.equal(f.llamadas.length, 0);
-  assert.throws(() => comprobarDocling({ kbolDir: f.kbol, uv: 'uv', kbolEstado: f.estadoKbol }), /preparando KBOL/);
+  assert.throws(() => comprobarDocling({ kbolDir: f.kbol, uv: UV_FALSO, kbolEstado: f.estadoKbol }), /preparando KBOL/);
 });
 
 test('comprobarDocling pide preparar la lectura de PDF, con su tamaño, cuando falta el entorno', t => {
   const f = preparar(t, {});
-  assert.throws(() => comprobarDocling({ kbolDir: f.kbol, uv: 'uv' }), (e: Error) => e.message.startsWith(FALTA_DOCLING) && /370 MB/.test(e.message) && /1,3 GB/.test(e.message));
+  assert.throws(() => comprobarDocling({ kbolDir: f.kbol, uv: UV_FALSO }), (e: Error) => e.message.startsWith(FALTA_DOCLING) && /370 MB/.test(e.message) && /1,3 GB/.test(e.message));
   entornoSincronizado(f.di);
-  assert.doesNotThrow(() => comprobarDocling({ kbolDir: f.kbol, uv: 'uv' }));
+  assert.doesNotThrow(() => comprobarDocling({ kbolDir: f.kbol, uv: UV_FALSO }));
 });
 
 test('faseDeUv traduce lo que escribe uv a una fase que entiende quien no sabe qué es uv', () => {

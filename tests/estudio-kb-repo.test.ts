@@ -7,7 +7,7 @@ import path from 'node:path';
 import { instalarGancho, kbConfig, openKbRepo } from '../src/estudio/kb/repo.ts';
 import { renderRecord } from '../src/estudio/kb/records.ts';
 import type { KbEntity } from '../src/estudio/kb/types.ts';
-import { fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
+import { UV_FALSO, fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
 
 const entidad = (id: string, nombre: string): KbEntity => ({
   id, type: 'entity', class: 'record', title: nombre, description: `${nombre}.`, scope: 'estudio', author: 'human:ana',
@@ -106,7 +106,7 @@ test('al inicializar la base se instala el gancho antes del primer commit, y se 
   const kbDir = carpetaTemporal(t, 'estudio-kb-gancho-');
   const gancho = path.join(carpetaTemporal(t, 'estudio-recursos-'), 'pre-commit');
   fs.writeFileSync(gancho, GANCHO);
-  const repo = openKbRepo({ kbDir, kbolDir: kbDir, uv: 'uv', gancho }, () => '2026-11-11T10:00:00.000Z');
+  const repo = openKbRepo({ kbDir, kbolDir: kbDir, uv: UV_FALSO, gancho }, () => '2026-11-11T10:00:00.000Z');
   await repo.ensureInitialized();
   assert.equal(fs.readFileSync(path.join(kbDir, '.git', 'hooks', 'pre-commit'), 'utf8'), GANCHO);
   assert.ok(fs.existsSync(path.join(kbDir, '.gancho-ejecutado')), 'el primer commit ya pasó por el gancho');
@@ -121,6 +121,6 @@ test('sin gancho configurado no se instala ninguno; sin git, el error dice qué 
   const instalados = fs.readdirSync(path.join(repo.config.kbDir, '.git', 'hooks')).filter(n => !n.endsWith('.sample'));
   assert.deepEqual(instalados, []);
   const kbDir = carpetaTemporal(t, 'estudio-sin-git-');
-  const sinGit = openKbRepo({ kbDir, kbolDir: kbDir, uv: 'uv', git: 'git-que-no-existe' }, () => '2026-11-11T10:00:00.000Z');
+  const sinGit = openKbRepo({ kbDir, kbolDir: kbDir, uv: UV_FALSO, git: 'git-que-no-existe' }, () => '2026-11-11T10:00:00.000Z');
   await assert.rejects(sinGit.ensureInitialized(), /No encuentro git/);
 });

@@ -34,16 +34,27 @@ export function comprobarKbol(uso: string, config: RequisitosKbol, carpeta = '.'
   if (noListo) throw new Error(`${uso} necesita KBOL. ${noListo}.`);
   const faltan: string[] = [];
   if (!existe(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ config.kbolDir, carpeta))) faltan.push(`KBOL en ${path.join(/*turbopackIgnore: true*/ config.kbolDir, carpeta)}`);
-  if (path.isAbsolute(config.uv) && !existe(config.uv)) faltan.push(`uv en ${config.uv}`);
+  // uv y git se lanzan SIEMPRE por ruta absoluta (H10): un nombre sin ruta se buscaría primero en la carpeta del usuario donde corre el hijo.
+  if (!path.isAbsolute(config.uv)) faltan.push(`uv (${SIN_UV})`);
+  else if (!existe(config.uv)) faltan.push(`uv en ${config.uv}`);
   if (faltan.length > 0) throw new Error(`${uso} necesita KBOL y uv. Falta ${faltan.join(' y ')}. ${GUIA_KBOL}`);
 }
+
+const SIN_UV = 'no está en el PATH ni lo fija rutas.json';
+const SIN_GIT = 'No encuentro git. El instalador de Aude lleva uno; si ejecutas la versión de desarrollo, instala Git for Windows.';
 
 /** Traduce el ENOENT de un `uv` sin ruta (no está en el PATH) a la misma guía. */
 export function errorDeUv(uv: string, error: NodeJS.ErrnoException): string | null {
   return error.code === 'ENOENT' && !path.isAbsolute(uv) ? `No encuentro uv en el PATH. ${GUIA_KBOL}` : null;
 }
 
+/** `git` por ruta absoluta, o un error claro: un nombre sin ruta no se lanza nunca (H10). */
+export function gitAbsoluto(git: string): string {
+  if (path.isAbsolute(git)) return git;
+  throw new Error(SIN_GIT);
+}
+
 /** Lo mismo para `git`: el instalador lleva uno, así que solo falta en el desarrollo sin git instalado. */
 export function errorDeGit(git: string, error: NodeJS.ErrnoException): string | null {
-  return error.code === 'ENOENT' && !path.isAbsolute(git) ? 'No encuentro git. El instalador de Aude lleva uno; si ejecutas la versión de desarrollo, instala Git for Windows.' : null;
+  return error.code === 'ENOENT' && !path.isAbsolute(git) ? SIN_GIT : null;
 }

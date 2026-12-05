@@ -126,6 +126,8 @@ async function prepararKbol({ base, uv, log }) {
 			}
 		}
 		fase("preparando el entorno de KBOL con uv");
+		// Por ruta absoluta (H10): un nombre sin ruta se buscaría primero en la carpeta de KBOL.
+		if (!path.isAbsolute(uv)) throw new Error("no encuentro uv: no está en el PATH ni lo fija rutas.json");
 		await ejecutar(uv, ["sync", "--locked", "--no-dev"], dir, entornoDeHijo("uv-sync", { UV_NO_PROGRESS: "1" }));
 		fs.writeFileSync(path.join(dir, MARCA), `${KBOL.version}\n`, "utf8");
 		escribirEstado(base, { estado: "listo" });

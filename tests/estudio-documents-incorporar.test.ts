@@ -8,6 +8,7 @@ import { createDocumentService, documentConfig } from '../src/estudio/documents/
 import { FALTA_DOCLING } from '../src/core/docling-estado.ts';
 import { ORIGINAL_SHA, tempAlmacen } from './estudio-documents-fixtures.ts';
 import { tempStore } from './estudio-study-fixtures.ts';
+import { UV_FALSO } from './estudio-kb-fixtures.ts';
 
 const realSpawn = childProcess.spawn;
 
@@ -38,7 +39,7 @@ function setup(t: TestContext, behaviour: Parameters<typeof fakeDi>[1] | ((estru
   fs.writeFileSync(path.join(kbol, 'tools', 'di', '.venv', 'pyvenv.cfg'), 'home = x');
   let n = 0, changes = 0;
   const service = () => createDocumentService(store, {
-    config: { ...documentConfig({} as NodeJS.ProcessEnv, 'C:/home'), kbolDir: kbol, almacen }, now: () => new Date(Date.UTC(2026, 10, 11, 10, n)).toISOString(),
+    config: { ...documentConfig({} as NodeJS.ProcessEnv, 'C:/home'), uv: UV_FALSO, kbolDir: kbol, almacen }, now: () => new Date(Date.UTC(2026, 10, 11, 10, n)).toISOString(),
     newId: () => `doc${++n}`, signal: new AbortController().signal, onChange: () => { changes++; },
   });
   return { store, calls, pdf, service, estructuraSha, almacen, kbol, changes: () => changes };
