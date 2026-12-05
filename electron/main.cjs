@@ -451,6 +451,8 @@ function createWindow(url) {
 			contextIsolation: true,
 			sandbox: true,
 			nodeIntegration: false,
+			// DevTools only in development (H13): a packaged window cannot open them by menu, shortcut or API.
+			devTools: !app.isPackaged,
 			...(development ? { additionalArguments: ["--lh-web-subscriptions"] } : {}),
 			preload: path.join(__dirname, "preload.cjs"),
 		},
@@ -530,6 +532,11 @@ function createWindow(url) {
 		win.webContents.send("lh:zoom", win.webContents.getZoomFactor());
 	});
 	win.webContents.on("before-input-event", (event, input) => {
+		// Belt and braces with `devTools: false`: F12 and Ctrl/Cmd+Shift+I/J/C do nothing in a packaged window (H13).
+		if (app.isPackaged && input.type === "keyDown" && isDevToolsShortcut(input)) {
+			event.preventDefault();
+			return;
+		}
 		if (input.type !== "keyDown" || !(input.meta || input.control)) return;
 		if (input.key === "=" || input.key === "+") zoomStep(win, +1);
 		else if (input.key === "-") zoomStep(win, -1);
@@ -742,6 +749,12 @@ function applyZoom(win, factor) {
 	win.webContents.send("lh:zoom", factor);
 }
 
+/** The keys Chromium (and Electron's default menu) use to open DevTools. */
+function isDevToolsShortcut(input) {
+	if (input.key === "F12") return true;
+	return Boolean((input.control || input.meta) && input.shift && ["i", "j", "c"].includes(String(input.key).toLowerCase()));
+}
+
 /** macOS needs an application menu with the Edit roles — without one,
  *  Cmd+C/V/A do nothing in the renderer. Everything else stays minimal. */
 function installMenu() {
@@ -766,7 +779,8 @@ function installMenu() {
 			label: "View",
 			submenu: [
 				{ role: "reload" },
-				{ role: "toggleDevTools" },
+				// DevTools only in development (H13): the installed app has no entry for them.
+				...(app.isPackaged ? [] : [{ role: "toggleDevTools" }]),
 				{ type: "separator" },
 				// OWNED zoom (see applyZoom): the roles change zoomLevel
 				// silently; these broadcast the factor and re-seat the
