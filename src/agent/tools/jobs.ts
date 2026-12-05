@@ -2,6 +2,7 @@ import { Type, type Static } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute } from "../tool-execute.ts";
 import type { JobRecord } from "../../core/contracts.ts";
+import { registrarDecision } from "../../core/decision-seguridad.ts";
 import type { JobStore } from "../../core/ports.ts";
 import { checkLearnerImage } from "./learner-image.ts";
 import { resolveSourcePath } from "./fs-shared.ts";
@@ -94,7 +95,12 @@ function dispatch(
 	// misma llamada) no se toca.
 	if (!existing && kind === "research") {
 		const estado = estadoDeDivulgacion(ctx.chatId);
-		if (estado.datosPrivados && !estado.investigacionConcedida) throw new Error(INVESTIGACION_BLOQUEADA);
+		const bloqueada = estado.datosPrivados && !estado.investigacionConcedida;
+		registrarDecision({
+			area: "research", decision: bloqueada ? "denegada" : "permitida", herramienta: "research", chat: ctx.chatId,
+			motivo: bloqueada ? "datos-privados-sin-permiso" : estado.datosPrivados ? "permiso-del-alumno" : "sin-datos-privados",
+		});
+		if (bloqueada) throw new Error(INVESTIGACION_BLOQUEADA);
 	}
 	const job = existing ?? ctx.jobStore.createJob({ kind, chatId: ctx.chatId, toolCallId, input });
 	if (!existing) ctx.spawn(job, input);

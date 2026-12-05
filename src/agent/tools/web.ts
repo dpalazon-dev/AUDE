@@ -2,7 +2,7 @@ import { Type } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute } from "../tool-execute.ts";
 import { safeFetch } from "./safe-fetch.ts";
-import { ProcedenciaDeUrl, rechazoPorProcedencia } from "./url-provenance.ts";
+import { ProcedenciaDeUrl, rechazoPorProcedencia, registrarProcedencia } from "./url-provenance.ts";
 // The search-hit shape lives in the core port since the search wave
 // (2026-09-20); this alias keeps callers churn-free.
 import type { SearchHit as WebSearchResult, SearchProvider } from "../../core/search.ts";
@@ -198,6 +198,7 @@ export function createWebTools(search: () => SearchProvider | null, procedencia:
 					return `web_fetch failed: invalid URL "${url}"`;
 				}
 				const verificada = procedencia.comprobar(url);
+				registrarProcedencia("web_fetch", url, verificada !== null);
 				if (verificada === null) return rechazoPorProcedencia("web_fetch", url);
 				try {
 					return await fetchAndExtract(verificada, procedencia);

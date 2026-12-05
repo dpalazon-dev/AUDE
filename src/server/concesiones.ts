@@ -13,6 +13,7 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isAbsolute } from "node:path";
+import { registrarDecision } from "../core/decision-seguridad.ts";
 
 export type TipoConcesion = "chat-path" | "settings-folder" | "unrestrict" | "research-disclosure";
 
@@ -92,6 +93,17 @@ function esPayload(valor: unknown): valor is PayloadConcesion {
  * el nonce: una ficha rechazada por cualquier otro motivo no se quema.
  */
 export function verificarConcesion(token: unknown, tipoEsperado: TipoConcesion): PayloadConcesion {
+	try {
+		const p = canjear(token, tipoEsperado);
+		registrarDecision({ area: "concesion", decision: "concedida", motivo: "ficha-canjeada", tipo: p.kind, ...(p.path !== undefined ? { ruta: p.path } : {}), ...(p.chatId !== undefined ? { chat: p.chatId } : {}) });
+		return p;
+	} catch (error) {
+		if (error instanceof ErrorConcesion) registrarDecision({ area: "concesion", decision: "denegada", motivo: error.codigo, tipo: tipoEsperado });
+		throw error;
+	}
+}
+
+function canjear(token: unknown, tipoEsperado: TipoConcesion): PayloadConcesion {
 	const secreto = secretoDeEscritorio();
 	if (typeof token !== "string" || token.length === 0 || Buffer.byteLength(token, "utf8") > MAX_BYTES_FICHA) invalida();
 	const partes = (token as string).split(".");

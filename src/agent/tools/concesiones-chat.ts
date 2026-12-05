@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
+import { registrarDecision } from "../../core/decision-seguridad.ts";
 import { marcarDatosPrivados } from "./divulgacion.ts";
 
 /**
@@ -51,11 +52,42 @@ function leyoDatosPrivados(herramienta: string, params: unknown, resultado: unkn
 	return true;
 }
 
+/** La ruta que la llamada pidio (`path`, o `image` en visual); sin ella, la llamada usa las carpetas permitidas. */
+function rutaPedida(params: unknown): string | undefined {
+	const { path, image } = (params ?? {}) as { path?: unknown; image?: unknown };
+	const ruta = typeof path === "string" ? path : image;
+	return typeof ruta === "string" && ruta !== "" ? ruta : undefined;
+}
+
+/**
+ * Cada llamada de ficheros deja una linea en el registro de decisiones (core/decision-seguridad.ts): la ruta
+ * negada con su motivo, o la llamada permitida. Solo la ruta etiquetada y la herramienta; nunca el contenido.
+ * Una llamada que falla por otra razon (el fichero no existe) no es una decision de seguridad y no se registra.
+ */
+function registrarLlamada(herramienta: string, params: unknown, chatId: string, error?: unknown): void {
+	const ruta = rutaPedida(params);
+	if (error !== undefined) {
+		const { name, motivo } = (error ?? {}) as { name?: unknown; motivo?: unknown };
+		if (name !== "AccesoDenegado" || typeof motivo !== "string") return;
+		registrarDecision({ area: "ficheros", decision: "denegada", motivo, herramienta, chat: chatId, ...(ruta !== undefined ? { ruta } : {}) });
+		return;
+	}
+	// `visual` sin imagen no abre ningun fichero del alumno.
+	if (herramienta === "visual" && ruta === undefined) return;
+	registrarDecision({ area: "ficheros", decision: "permitida", motivo: "dentro-de-la-politica", herramienta, chat: chatId, ...(ruta !== undefined ? { ruta } : {}) });
+}
+
 function atar(execute: Execute, chatId: string, herramienta: string): Execute {
 	const previo = envueltos.get(execute);
 	const original = (previo?.original ?? execute) as Execute;
 	const envuelto = ((...args: Parameters<Execute>) => enChat(chatId, async () => {
-		const resultado = await original(...args);
+		let resultado: Awaited<ReturnType<Execute>>;
+		try { resultado = await original(...args); }
+		catch (error) {
+			registrarLlamada(herramienta, args[1], chatId, error ?? new Error("sin detalle"));
+			throw error;
+		}
+		if ((resultado as { isError?: unknown } | undefined)?.isError !== true) registrarLlamada(herramienta, args[1], chatId);
 		if (leyoDatosPrivados(herramienta, args[1], resultado)) marcarDatosPrivados(chatId);
 		return resultado;
 	})) as Execute;

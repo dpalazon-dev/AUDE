@@ -1,5 +1,6 @@
 import { BlockList, isIP } from "node:net";
 import { Agent, buildConnector, fetch as undiciFetch } from "undici";
+import { registrarDecision } from "../../core/decision-seguridad.ts";
 
 /**
  * Fetch for model-chosen URLs (research web_fetch / web_fetch_pdf): only
@@ -103,7 +104,10 @@ async function fetchOnce(url: string, init: RequestInit, dispatcher: Agent): Pro
 		return (await undiciFetch(url, { ...(init as object), redirect: "manual", dispatcher })) as unknown as Response;
 	} catch (err) {
 		const cause = (err as { cause?: unknown }).cause;
-		if (cause instanceof BlockedAddressError) throw new Error(cause.message);
+		if (cause instanceof BlockedAddressError) {
+			registrarDecision({ area: "url", decision: "denegada", motivo: "direccion-no-publica", url });
+			throw new Error(cause.message);
+		}
 		throw err;
 	}
 }
@@ -131,12 +135,16 @@ export async function safeFetch(url: string, init: RequestInit = {}, dispatcher:
 		const destino = REDIRECT_STATUS.has(response.status) ? response.headers.get("location") : null;
 		if (!destino) return conUrlFinal(response, actual);
 		await response.body?.cancel().catch(() => undefined);
-		if (saltos >= MAX_REDIRECTS) throw new Error(`Too many redirects (more than ${MAX_REDIRECTS})`);
+		const negar = (motivo: string, mensaje: string): never => {
+			registrarDecision({ area: "url", decision: "denegada", motivo, url: actual });
+			throw new Error(mensaje);
+		};
+		if (saltos >= MAX_REDIRECTS) negar("demasiadas-redirecciones", `Too many redirects (more than ${MAX_REDIRECTS})`);
 		let siguiente: URL;
 		try { siguiente = new URL(destino, actual); }
-		catch { throw new Error("Redirect to an invalid URL refused"); }
-		if (siguiente.protocol !== "http:" && siguiente.protocol !== "https:") throw new Error(`Redirect to a non-http(s) URL refused (${siguiente.protocol})`);
-		console.info(`[safe-fetch] redirect ${response.status} ${new URL(actual).host} -> ${siguiente.host} (hop ${saltos + 1}/${MAX_REDIRECTS})`);
+		catch { return negar("redireccion-invalida", "Redirect to an invalid URL refused"); }
+		if (siguiente.protocol !== "http:" && siguiente.protocol !== "https:") negar("redireccion-no-http", `Redirect to a non-http(s) URL refused (${siguiente.protocol})`);
+		registrarDecision({ area: "url", decision: "permitida", motivo: "redireccion", salto: saltos + 1, url: actual, urlDestino: siguiente.href });
 		actual = siguiente.href;
 	}
 }

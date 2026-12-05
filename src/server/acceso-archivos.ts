@@ -13,6 +13,7 @@
 
 import fs from "node:fs";
 import type { ConcesionChat } from "../core/contracts.ts";
+import { registrarDecision } from "../core/decision-seguridad.ts";
 import type { AgentSettings } from "../core/settings.ts";
 import { comparisonPath } from "../agent/tools/file-access.ts";
 import { realpathConcedible } from "../agent/tools/fs-shared.ts";
@@ -112,6 +113,7 @@ export function revocarConcesionDelChat(chatId: string, ruta: unknown): Concesio
 	if (typeof ruta !== "string" || ruta === "") throw new ErrorAcceso(400, "ruta must be a non-empty string");
 	const guardada = chatStore.listFileGrants(chatId).find((entrada) => comparisonPath(entrada.ruta) === comparisonPath(ruta));
 	if (!guardada) throw new ErrorAcceso(404, "No hay una concesion para esa ruta.");
+	registrarDecision({ area: "concesion", decision: "revocada", motivo: "revocada-por-el-alumno", tipo: "chat-path", ruta: guardada.ruta, chat: chatId });
 	return chatStore.removeFileGrant(chatId, guardada.ruta);
 }
 
@@ -172,6 +174,7 @@ export function quitarCarpetaGlobal(carpeta: unknown): EstadoAccesoArchivos {
 	if (typeof carpeta !== "string" || carpeta === "") throw new ErrorAcceso(400, "carpeta must be a non-empty string");
 	const actual = readFileAccessSettings();
 	if (!actual.ok || !actual.settings.folders.some((entrada) => mismaCarpeta(entrada, carpeta))) throw new ErrorAcceso(404, "Esa carpeta no esta en la lista.");
+	registrarDecision({ area: "concesion", decision: "revocada", motivo: "revocada-por-el-alumno", tipo: "settings-folder", ruta: carpeta });
 	return guardarAcceso((previo) => ({ restricted: previo.restricted, folders: previo.folders.filter((entrada) => !mismaCarpeta(entrada, carpeta)) }));
 }
 
@@ -184,6 +187,7 @@ export function quitarRestriccion(fichaDeConfirmacion: unknown): EstadoAccesoArc
 
 /** Restringir estrecha: sin ficha. */
 export function restringir(): EstadoAccesoArchivos {
+	registrarDecision({ area: "concesion", decision: "revocada", motivo: "restriccion-activada", tipo: "unrestrict" });
 	return guardarAcceso((actual) => ({ restricted: true, folders: actual.folders }));
 }
 
@@ -203,6 +207,7 @@ export function ampliacionDeAccesoRechazada(
 	const despues = siguiente ?? { restricted: true, folders: [] };
 	const amplia = (antes.restricted && !despues.restricted) || despues.folders.some((carpeta) => !antes.folders.includes(carpeta));
 	if (!amplia) return undefined;
+	registrarDecision({ area: "ajustes", decision: "denegada", motivo: "ampliacion-por-ajustes", tipo: antes.restricted && !despues.restricted ? "unrestrict" : "settings-folder" });
 	return "Widening file access is not allowed through the settings API. Use the native file-access flow in Settings " +
 		"(folders: POST /api/acceso-archivos/carpetas, unrestricted: POST /api/acceso-archivos/amplio).";
 }

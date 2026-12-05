@@ -11,6 +11,7 @@
  * con un POST sin ficha. Es el modelo de confianza documentado del modo navegador, igual que el resto de la API.
  */
 
+import { registrarDecision } from "../core/decision-seguridad.ts";
 import { chatStore } from "../store/chats.ts";
 import { verificarConcesion, concesionesDisponibles } from "./concesiones.ts";
 import { ErrorAcceso, exigirChat } from "./acceso-archivos.ts";
@@ -66,9 +67,15 @@ export function concederDivulgacion(chatId: string, ficha: unknown): EstadoDivul
 	if (concesionesDisponibles()) {
 		if (typeof ficha !== "string" || ficha === "") throw new ErrorAcceso(400, "token must be a non-empty string");
 		const { chatId: delChat } = verificarConcesion(ficha, "research-disclosure");
-		if (delChat !== chatId) throw new ErrorAcceso(403, "La concesion es de otra conversacion.");
+		if (delChat !== chatId) {
+			registrarDecision({ area: "concesion", decision: "denegada", motivo: "chat-distinto", tipo: "research-disclosure", chat: chatId });
+			throw new ErrorAcceso(403, "La concesion es de otra conversacion.");
+		}
 	} else if (!browserOnlyMode()) {
 		throw new ErrorAcceso(404, "No disponible: el permiso de investigar requiere la aplicacion de escritorio.");
+	} else {
+		// Sin ficha del proceso principal: lo unico que concede es el modelo de confianza del modo navegador.
+		registrarDecision({ area: "concesion", decision: "concedida", motivo: "modo-navegador", tipo: "research-disclosure", chat: chatId });
 	}
 	chatStore.setResearchDisclosure(chatId, new Date().toISOString());
 	return estadoDeDivulgacionHttp(chatId);
@@ -77,6 +84,7 @@ export function concederDivulgacion(chatId: string, ficha: unknown): EstadoDivul
 /** Quitar el permiso estrecha: sin ficha. */
 export function revocarDivulgacion(chatId: string): EstadoDivulgacionHttp {
 	exigirChat(chatId);
+	registrarDecision({ area: "concesion", decision: "revocada", motivo: "revocada-por-el-alumno", tipo: "research-disclosure", chat: chatId });
 	chatStore.setResearchDisclosure(chatId, null);
 	return estadoDeDivulgacionHttp(chatId);
 }

@@ -13,6 +13,17 @@ export interface FileAccessPolicy {
 	/** Concesiones de la conversacion de ESTA llamada (las pone fileAccessPolicy, no el proveedor global). */
 	grants?: readonly FileGrant[];
 }
+/** Por que se nego una ruta: codigo estable para el registro de decisiones (core/decision-seguridad.ts). */
+export type MotivoDeDenegacion = "ruta-no-valida" | "red-o-dispositivo" | "nombre-reservado" | "ubicacion-protegida" | "destino-de-red" | "fuera-de-las-carpetas" | "sin-carpetas";
+
+/** Una ruta que las herramientas de ficheros no abren. El mensaje es el de siempre; `motivo` y `ruta` son para el registro. */
+export class AccesoDenegado extends Error {
+	constructor(readonly motivo: MotivoDeDenegacion, readonly ruta: string, mensaje: string) {
+		super(mensaje);
+		this.name = "AccesoDenegado";
+	}
+}
+
 /** Una concesion de conversacion tal como la ve la politica: ruta = realpath al conceder. */
 export interface FileGrant {
 	ruta: string;
@@ -90,23 +101,23 @@ export function isUncPath(absolute: string): boolean {
  * (`networkFolders`, compared as text). Returns the path to use from here on.
  */
 export function lexicalSourcePath(raw: string, networkFolders: () => readonly string[]): string {
-	const refuse = (why: string): never => {
+	const refuse = (motivo: MotivoDeDenegacion, why: string): never => {
 		const shown = raw.length > 200 ? `${raw.slice(0, 200)}…` : raw;
-		throw new Error(`Access denied: ${shown} is ${why}. Learner file tools only open local paths.`);
+		throw new AccesoDenegado(motivo, raw, `Access denied: ${shown} is ${why}. Learner file tools only open local paths.`);
 	};
-	if (raw.includes("\0")) refuse("not a valid path");
+	if (raw.includes("\0")) refuse("ruta-no-valida", "not a valid path");
 	let text = raw;
 	const verbatim = VERBATIM_DRIVE.exec(raw);
 	if (verbatim) text = `${verbatim[1]}\\${verbatim[2] ?? ""}`;
 	else if (/^[\\/]{2}/.test(raw)) {
 		const device = /^[\\/]{2}[?.](?:[\\/]|$)/.test(raw);
-		if (device || !networkFolders().some((folder) => isUncPath(folder) && isWithin(raw, folder))) refuse("a network or device path");
+		if (device || !networkFolders().some((folder) => isUncPath(folder) && isWithin(raw, folder))) refuse("red-o-dispositivo", "a network or device path");
 	}
 	if (process.platform === "win32") {
 		for (const component of text.split(/[\\/]/)) {
 			// "NUL.txt", "nul .txt", "CON...", "aux:stream" all open the device.
 			const base = component.split(/[.:]/)[0]!.trimEnd();
-			if (RESERVED_DEVICE_NAME.test(base)) refuse("a reserved device name");
+			if (RESERVED_DEVICE_NAME.test(base)) refuse("nombre-reservado", "a reserved device name");
 		}
 	}
 	return text;
@@ -177,7 +188,7 @@ export function guardSourcePath(absolute: string, policy: ResolvedFileAccessPoli
 	const real = realSourcePath(absolute);
 	// Un fichero concedido cubre exactamente ese realpath; una carpeta, su subarbol. Siempre sobre el realpath ACTUAL.
 	if (policy.restricted && !policy.folders.some((folder) => isWithin(real, folder)) && !(policy.files ?? []).some((file) => comparisonPath(real) === comparisonPath(file))) {
-		throw new Error(
+		throw new AccesoDenegado("fuera-de-las-carpetas", absolute,
 			`Access denied: ${absolute} is outside the allowed folders, or no allowed folders are available. ` +
 			"Use ls without a path to list allowed folders, or ask the learner to adjust File access in Settings → Agent → Tools.",
 		);

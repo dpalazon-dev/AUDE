@@ -5,7 +5,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute } from "../tool-execute.ts";
 import { pdfExtract, pdfInfo, pdfProbe, pdfSearch } from "../subagents/pdf-ops.ts";
 import { safeFetch } from "./safe-fetch.ts";
-import { type ProcedenciaDeUrl, rechazoPorProcedencia } from "./url-provenance.ts";
+import { type ProcedenciaDeUrl, rechazoPorProcedencia, registrarProcedencia } from "./url-provenance.ts";
 
 /**
  * PDF reading tools for the RESEARCHER sub-agent (owner design B,
@@ -114,6 +114,7 @@ export function createPdfReadTools(dir: string, procedencia: ProcedenciaDeUrl): 
 					return `web_fetch_pdf failed: invalid URL "${url}"`;
 				}
 				const verificada = procedencia.comprobar(url);
+				registrarProcedencia("web_fetch_pdf", url, verificada !== null);
 				if (verificada === null) return rechazoPorProcedencia("web_fetch_pdf", url);
 				try {
 					const resp = await safeFetch(verificada, {
