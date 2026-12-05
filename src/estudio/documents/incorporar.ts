@@ -11,6 +11,7 @@ import type { StudyDocument } from './types.ts';
 import { KBOL_ULTIMO_RECURSO, errorDeUv } from '../kbol-requisitos.ts';
 import { comprobarDocling } from '../docling.ts';
 import { killTree } from '../arbol-de-procesos.ts';
+import { entornoDeHijo } from '../../core/entorno-hijo.ts';
 import { traducirRevision } from './revisar.ts';
 
 export interface DocumentConfig {
@@ -66,7 +67,7 @@ export function runIncorporar(file: string, config: DocumentConfig, signal: Abor
   return new Promise((resolve, reject) => {
     const child = childProcess.spawn(config.uv, ['run', '--no-sync', 'python', '-m', 'di', 'add', file], {
       cwd: path.join(/*turbopackIgnore: true*/ config.kbolDir, 'tools', 'di'),
-      env: { ...process.env, KBOL_STORE: config.almacen, PYTHONIOENCODING: 'utf-8' },
+      env: entornoDeHijo('python-di', { KBOL_STORE: config.almacen, PYTHONIOENCODING: 'utf-8' }),
       windowsHide: true,
     });
     let stdout = '', stderr = '';

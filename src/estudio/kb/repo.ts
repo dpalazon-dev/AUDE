@@ -6,6 +6,7 @@ import { newKbId, parseRecord, recordPath, renderRecord } from './records.ts';
 import { FOLDER, type KbPerson, type KbRole } from './types.ts';
 import { KBOL_ULTIMO_RECURSO, comprobarKbol, errorDeGit, errorDeUv } from '../kbol-requisitos.ts';
 import { autorKbol, nombreEstudiante } from '../identidad.ts';
+import { entornoDeHijo } from '../../core/entorno-hijo.ts';
 
 export interface KbConfig {
   /** Git repository holding the knowledge base (`kb/` inside). */
@@ -37,7 +38,7 @@ export const AUTHOR = autorKbol();
 
 interface Run { code: number | null; stdout: string; stderr: string }
 
-function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env, traducir: (error: NodeJS.ErrnoException) => string | null = error => errorDeUv(command, error)): Promise<Run> {
+function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, traducir: (error: NodeJS.ErrnoException) => string | null = error => errorDeUv(command, error)): Promise<Run> {
   return new Promise((resolve, reject) => {
     const child = childProcess.spawn(command, args, { cwd, env, windowsHide: true });
     let stdout = '', stderr = '';
@@ -48,10 +49,12 @@ function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEn
   });
 }
 
-async function git(exe: string, kbDir: string, args: string[]): Promise<string> {
-  const r = await run(exe, ['-c', 'core.autocrlf=false', ...args], kbDir, {
-    ...process.env, GIT_AUTHOR_NAME: nombreEstudiante(), GIT_AUTHOR_EMAIL: `${AUTHOR.slice('human:'.length)}@learning.local`, GIT_COMMITTER_NAME: 'Estudio', GIT_COMMITTER_EMAIL: 'estudio@learning.local',
-  }, error => errorDeGit(exe, error));
+/** git y el gancho pre-commit que lanza: el entorno de `git` (H4) más la identidad del lote y dónde están uv y KBOL para el gancho. */
+async function git(exe: string, config: KbConfig, args: string[]): Promise<string> {
+  const r = await run(exe, ['-c', 'core.autocrlf=false', ...args], config.kbDir, entornoDeHijo('git', {
+    ESTUDIO_UV: config.uv, ESTUDIO_KBOL_DIR: config.kbolDir,
+    GIT_AUTHOR_NAME: nombreEstudiante(), GIT_AUTHOR_EMAIL: `${AUTHOR.slice('human:'.length)}@learning.local`, GIT_COMMITTER_NAME: 'Estudio', GIT_COMMITTER_EMAIL: 'estudio@learning.local',
+  }), error => errorDeGit(exe, error));
   if (r.code !== 0) throw new Error(`git ${args[0]} falló: ${(r.stderr || r.stdout).trim().slice(-1000)}`);
   return r.stdout.trim();
 }
@@ -101,7 +104,7 @@ export function instalarGancho(kbDir: string, fuente: string): 'instalado' | 'ac
 
 export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
   const kbRoot = path.join(/*turbopackIgnore: true*/ config.kbDir, 'kb');
-  const gitEnBase = (args: string[]) => git(config.git ?? 'git', config.kbDir, args);
+  const gitEnBase = (args: string[]) => git(config.git ?? 'git', config, args);
 
   function readAll(): StoredRecord[] {
     if (!fs.existsSync(kbRoot)) return [];
@@ -135,7 +138,7 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
       for (const [i, file] of files.entries()) {
         const target = path.join(/*turbopackIgnore: true*/ dir, `${i}-${path.basename(file.path)}`);
         fs.writeFileSync(target, file.text, 'utf8');
-        const r = await run(config.uv, ['run', '--no-sync', 'kbol', 'validate', '--mode', 'proposal', target], config.kbolDir, { ...process.env, PYTHONIOENCODING: 'utf-8' });
+        const r = await run(config.uv, ['run', '--no-sync', 'kbol', 'validate', '--mode', 'proposal', target], config.kbolDir, entornoDeHijo('kbol', { PYTHONIOENCODING: 'utf-8' }));
         let result: { state?: string; errors?: unknown[]; code?: string; reason?: string } | undefined;
         try { result = JSON.parse(r.stdout).result; } catch { /* reported below */ }
         if (!result) errors.push(`${file.path}: kbol validate no devolvió un resultado (${(r.stderr || r.stdout).trim().slice(-300)})`);

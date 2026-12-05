@@ -2,6 +2,7 @@ import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { killTree } from './arbol-de-procesos.ts';
+import { entornoDeHijo } from '../core/entorno-hijo.ts';
 import { DOCLING_TEMA, FALTA_DOCLING, type DoclingEstado } from '../core/docling-estado.ts';
 import { GUIA_KBOL, comprobarKbol, errorDeUv, type RequisitosKbol } from './kbol-requisitos.ts';
 
@@ -93,9 +94,10 @@ export function createDoclingService(config: RequisitosKbol, deps: { avisar(tema
       if (child || doclingPreparado(config.kbolDir)) return estado();
       comprobarKbol('Preparar la lectura de PDF', config, path.join(/*turbopackIgnore: true*/ ...DI));
       fallo = null; fase = 'Empezando'; linea = null; cancelando = false;
-      fs.writeFileSync(path.join(/*turbopackIgnore: true*/ diDir(), INCOMPLETO), `${new Date().toISOString()}\n`);
+      fs.writeFileSync(path.join(/*turbopackIgnore: true*/ diDir(), INCOMPLETO), `${new Date().toISOString()}
+`);
       const proceso = childProcess.spawn(config.uv, ['sync', '--locked', '--no-dev'], {
-        cwd: diDir(), env: { ...process.env, UV_NO_PROGRESS: '1', PYTHONIOENCODING: 'utf-8' }, windowsHide: true,
+        cwd: diDir(), env: entornoDeHijo('uv-sync', { UV_NO_PROGRESS: '1', PYTHONIOENCODING: 'utf-8' }), windowsHide: true,
       });
       child = proceso;
       let ultimas = '';
