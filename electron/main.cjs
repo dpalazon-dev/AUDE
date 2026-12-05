@@ -57,6 +57,13 @@ const DISPLAY_NAME = PRODUCT_NAME;
 // exactly the product name in dev AND packaged. Packaged Electron would
 // otherwise derive it from package.json "name" (lowercase "harnessacademico"),
 // and productName metadata alone doesn't reach app.name.
+// Main.log: every line goes through the redactor (secrets and personal paths) before it leaves (H12). It is built on the
+// first log() with the home, userData and app paths and refreshed in main() once the data, knowledge, store and uv paths
+// are known; it exists even when the session log is off, which is the default in the installed app. If it cannot be
+// built, only secrets are hidden. Declared HERE, before the boot block below, because that block calls main() (and so
+// log()) synchronously: a later `let` would still be in its TDZ.
+let redactorDelLog = null;
+const redactorSoloSecretos = registroSesion.crearRedactor();
 // Must run before the LH_DEV_URL suffix below — dev becomes "Aude-dev".
 app.setName(PRODUCT_NAME);
 const managedDev = !app.isPackaged && process.argv.includes("--lh-managed-dev");
@@ -239,14 +246,24 @@ function freePort() {
  *  effect on the next model call — no restart. Real environment variables
  *  still win over the file inside the child (its documented rule). */
 
+// Main.log redaction (H12): see log() below and the declarations before the boot block.
 function log(line) {
 	const stamp = new Date().toISOString();
+	// Redacted once, for the console and the file alike. A broken redactor must never let the raw line through.
+	let clean;
+	try {
+		// Built on first use (home, userData and app paths are known from the start); refreshed in main() once the data, knowledge, store and uv paths are.
+		redactorDelLog ??= crearRedactorDelEquipo();
+		clean = redactorDelLog.sustituir(String(line));
+	} catch {
+		clean = redactorSoloSecretos.sustituir(String(line));
+	}
 	// The stdout write is guarded (EPIPE hardening, 2026-10-10): a packaged
 	// app launched with a consumer-owned pipe (a launcher that exits, a
 	// piped run) must not die on its next log line when the pipe breaks.
 	// The file below stays the durable channel.
 	try {
-		console.log(`[lh ${stamp}] ${line}`);
+		console.log(`[lh ${stamp}] ${clean}`);
 	} catch {
 		/* stdout gone — userData/logs/main.log still carries it */
 	}
@@ -260,10 +277,27 @@ function log(line) {
 		try {
 			if (fs.statSync(file).size > 5 * 1024 * 1024) fs.renameSync(file, `${file}.1`);
 		} catch { /* no file yet */ }
-		fs.appendFileSync(file, `[${stamp}] ${line}\n`);
+		fs.appendFileSync(file, `[${stamp}] ${clean}\n`);
 	} catch {
 		/* best effort */
 	}
+}
+
+/** El redactor con las rutas de este equipo, etiquetadas; el enmascarado del nombre de estudio lo suma el registro de sesión. */
+function crearRedactorDelEquipo(dataDir) {
+	const rutas = rutasServidor ?? process.env;
+	return registroSesion.crearRedactor({
+		rutas: {
+			"<datos>": rutas.LH_DATA_DIR ?? dataDir,
+			"<conocimiento>": rutas.ESTUDIO_KB_DIR,
+			"<almacen>": rutas.KBOL_ALMACEN,
+			"<uv>": rutas.ESTUDIO_UV,
+			"<userData>": app.getPath("userData"),
+			"<app>": app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."),
+			"~": app.getPath("home"),
+		},
+		secretos: [rutas.ESTUDIO_NOMBRE],
+	});
 }
 
 function startServer(port) {
@@ -775,19 +809,7 @@ function iniciarRegistro(dataDir) {
 			log("session log: disabled");
 			return;
 		}
-		const rutas = rutasServidor ?? process.env;
-		const redactor = registroSesion.crearRedactor({
-			rutas: {
-				"<datos>": rutas.LH_DATA_DIR ?? dataDir,
-				"<conocimiento>": rutas.ESTUDIO_KB_DIR,
-				"<almacen>": rutas.KBOL_ALMACEN,
-				"<uv>": rutas.ESTUDIO_UV,
-				"<userData>": app.getPath("userData"),
-				"<app>": app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."),
-				"~": app.getPath("home"),
-			},
-			secretos: [rutas.ESTUDIO_NOMBRE],
-		});
+		const redactor = redactorDelLog ?? crearRedactorDelEquipo(dataDir);
 		registro = registroSesion.crearRegistro({ raiz: path.join(app.getPath("userData"), "logs", "sesiones"), redactor });
 		// The server emits its events only when asked (src/server/registro.ts).
 		process.env.HA_REGISTRO_CANAL = "1";
@@ -875,6 +897,7 @@ async function main() {
 			env: process.env, empaquetada: app.isPackaged, recursos: process.resourcesPath, raiz: path.join(__dirname, ".."), fijadas: rutasServidor,
 		});
 		Object.assign(rutasServidor, herramientas.entorno);
+		redactorDelLog = crearRedactorDelEquipo(); // now with the data, knowledge, store and uv paths
 		log(`tools: uv ${herramientas.uv.ruta ?? "del PATH"} (${herramientas.uv.origen}) · git ${herramientas.git.ruta ?? "del PATH"} (${herramientas.git.origen})`);
 		// KBOL: el que fijan rutas.json o ESTUDIO_KBOL_DIR; si no, la copia que gestiona la app.
 		if (!rutasServidor.ESTUDIO_KBOL_DIR) {
@@ -910,6 +933,9 @@ async function main() {
 		return;
 	}
 	process.on("exit", cerrojo.liberar);
+
+	// main.log redacted from here on, with this machine's paths (also when the session log is off).
+	redactorDelLog = crearRedactorDelEquipo(dataDir);
 
 	// Local session log (registro.cjs): one folder per launch under
 	// userData/logs/sesiones, summary written on quit. Never blocks startup.
