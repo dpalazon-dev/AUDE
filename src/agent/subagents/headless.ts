@@ -354,7 +354,7 @@ export function decideIsolatedPageRequest(url: string): IsolatedPageDecision {
 	const file = path.resolve(root, relative);
 	if (!file.startsWith(root + path.sep)) return { action: "abort" };
 	try {
-		return { action: "respond", contentType, body: fs.readFileSync(file) };
+		return { action: "respond", contentType, body: fs.readFileSync(/*turbopackIgnore: true*/ file) };
 	} catch {
 		return { action: "abort" };
 	}
