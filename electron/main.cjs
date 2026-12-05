@@ -26,6 +26,7 @@
 
 const { app, BrowserWindow, Menu, ipcMain, nativeTheme, session, shell, dialog } = require("electron");
 const { pickAttachmentPath } = require("./attachment-picker.cjs");
+const concesionesIpc = require("./concesiones-ipc.cjs");
 const { createChatGPT, fileStore } = require("./chatgpt.cjs");
 const { attachChatGPTChild, trustedSender, chatGPTControl } = require("./chatgpt-ipc.cjs");
 const { createSubscriptions, loadSubscriptionSDK } = require("./subscriptions.cjs");
@@ -1061,9 +1062,14 @@ async function main() {
 		await openWebSubscriptionBrowser(action, new URL(url).origin, { openExternal: (target) => shell.openExternal(target), desktopSecret: desktopAPISecret });
 	});
 
-	ipcMain.handle("lh:attachment:pick", (event, mode) => pickAttachmentPath(event, mode, {
-		BrowserWindow, dialog, trustedAppWindows, origin: new URL(url).origin,
-	}));
+	// Concesiones de acceso a ficheros (H1/H3): cada gesto nativo se convierte aqui en una ficha firmada con el
+	// secreto de escritorio, que el renderer no conoce. Con el servidor externo de desarrollo (LH_DEV_URL) no hay
+	// secreto y estos manejadores responden "no disponible".
+	const concesionesDeps = () => ({ BrowserWindow, dialog, trustedAppWindows, origin: new URL(url).origin, secreto: desktopAPISecret });
+	ipcMain.handle("lh:attachment:pick", (event, mode) => pickAttachmentPath(event, mode, concesionesDeps()));
+	ipcMain.handle("lh:concesiones:archivos", (event, rutas) => concesionesIpc.concederArchivos(event, rutas, concesionesDeps()));
+	ipcMain.handle("lh:concesiones:carpeta", (event) => concesionesIpc.elegirCarpetaPermitida(event, concesionesDeps()));
+	ipcMain.handle("lh:concesiones:amplio", (event) => concesionesIpc.confirmarAccesoAmplio(event, concesionesDeps()));
 
 	installMenu();
 

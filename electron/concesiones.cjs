@@ -7,13 +7,15 @@
 //
 // Formato: base64url(JSON del payload) + "." + base64url(HMAC-SHA256(clave, payloadB64)), con
 // clave = HMAC-SHA256(secreto, "lh-grant-v1"). Cada ficha caduca a los 5 minutos y se canjea una sola vez (el
-// servidor recuerda el nonce).
+// servidor recuerda el nonce). Excepcion: "chat-path" vive 30 minutos, porque el alumno adjunta un fichero en una
+// conversacion nueva y puede tardar en enviar el primer mensaje, que es cuando se canjea.
 
 const crypto = require("node:crypto");
 const path = require("node:path");
 
 const VERSION = 1;
 const VIGENCIA_MS = 5 * 60 * 1000;
+const VIGENCIAS_MS = { "chat-path": 30 * 60 * 1000 };
 const CONTEXTO_DE_CLAVE = "lh-grant-v1";
 const MIN_SECRETO = 64;
 const ID_DE_CHAT = /^[A-Za-z0-9_-]+$/;
@@ -58,11 +60,11 @@ function emitirConcesion(secreto, datos) {
 			payload.textHash = textHash;
 		}
 	} else if (textHash !== undefined) throw new Error(`La concesion ${kind} no lleva textHash.`);
-	payload.exp = Date.now() + VIGENCIA_MS;
+	payload.exp = Date.now() + (VIGENCIAS_MS[kind] ?? VIGENCIA_MS);
 	payload.nonce = crypto.randomBytes(16).toString("base64url");
 	const cuerpo = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
 	const firma = crypto.createHmac("sha256", clave).update(cuerpo).digest("base64url");
 	return `${cuerpo}.${firma}`;
 }
 
-module.exports = { emitirConcesion, VIGENCIA_MS, TIPOS_DE_CONCESION: Object.keys(TIPOS) };
+module.exports = { emitirConcesion, VIGENCIA_MS, VIGENCIAS_MS, TIPOS_DE_CONCESION: Object.keys(TIPOS) };
