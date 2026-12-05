@@ -316,7 +316,7 @@ export function loadExceptions() {
 
 /** Textos SPDX sellados de las licencias de los componentes embebidos. Falla si falta alguno de
  *  `SPDX_TEXT_LICENSES` o si un fichero no coincide con su sha256.
- *  @returns {{tag: string, texts: Map<string, {id: string, text: string, source: string}>}} */
+ *  @returns {{tag: string, texts: Map<string, {id: string, text: string, source: string}>, icuLicense: {text: string, source: string, commit: string}}} */
 export function loadSpdxTexts() {
 	const data = JSON.parse(readFileSync(join(import.meta.dirname, "third-party-spdx-texts.json"), "utf8"));
 	if (!/^v\d+\.\d+/.test(data.tag ?? "")) throw new Error("third-party-spdx-texts.json: falta la etiqueta fija de license-list-data");
@@ -329,7 +329,12 @@ export function loadSpdxTexts() {
 		if (sha256(normalizeText(text)) !== item.sha256) throw new Error(`third-party-spdx-texts.json: ${item.path} no coincide con el sha256 sellado`);
 		texts.set(id.toLowerCase(), { id, text, source: item.source });
 	}
-	return { tag: data.tag, texts };
+	const icu = data.vendored?.ICU;
+	if (!icu) throw new Error("third-party-spdx-texts.json: falta vendored.ICU (el LICENSE completo de ICU que vendoriza Skia)");
+	if (icu.commit !== ICU.commit || icu.source !== icuLicenseUrl(ICU.repository, ICU.commit)) throw new Error(`third-party-spdx-texts.json: vendored.ICU no apunta al commit verificado (${ICU.commit})`);
+	const icuText = readFileSync(join(import.meta.dirname, icu.path), "utf8");
+	if (sha256(normalizeText(icuText)) !== icu.sha256) throw new Error(`third-party-spdx-texts.json: ${icu.path} no coincide con el sha256 sellado`);
+	return { tag: data.tag, texts, icuLicense: { text: icuText, source: icu.source, commit: icu.commit } };
 }
 
 /** Aplica la política a cada paquete: licencia efectiva, textos y errores. Pura sobre sus entradas
@@ -543,18 +548,24 @@ function pythonTable(bom) {
 export const FREETYPE = { commit: "264b5fbf5b912b39f98d038bf75d39be0a73f21b", version: "2.14.2 plus later commits (2.14.3 development)", year: "2026" };
 /** La frase que la FTL sugiere para el crédito, con el año de la versión usada. */
 export const FREETYPE_CREDIT = `Portions of this software are copyright © ${FREETYPE.year} The FreeType Project (www.freetype.org). All rights reserved.`;
+/** La ICU que Skia vendoriza en el binario (SBOM de @napi-rs/canvas): Chromium `deps/icu`. Su `LICENSE` completo (Unicode-3.0 más los
+ *  avisos de datos y herramientas de terceros) se vuelca entero en el apéndice. Si cambia el commit en el SBOM, hay que
+ *  volver a bajar ese fichero (scripts/third-party-texts/icu.LICENSE.txt, sellado en third-party-spdx-texts.json),
+ *  releerlo y revisar los avisos de «Special obligations». */
+export const ICU = { commit: "d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738", repository: "https://chromium.googlesource.com/chromium/deps/icu" };
+const icuLicenseUrl = (repository, commit) => `${repository.replace(/\.git$/, "")}/+/${commit}/LICENSE`;
 /** Frase que exige la licencia IJG cuando solo se distribuye código ejecutable. */
 export const IJG_STATEMENT = "This software is based in part on the work of the Independent JPEG Group.";
 
 const shortVersion = (version) => (/^[0-9a-f]{40}$/.test(version) ? version.slice(0, 12) : version);
 
 function renderNative(native, where, textIdOf) {
-	const textsOf = (license) => licenseIds(license).map((id) => textIdOf.get(id.toLowerCase())).filter(Boolean).map((id) => `[${id}](#${id})`).join(", ") || "-";
+	const textsOf = (license, name) => [...licenseIds(license).map((id) => textIdOf.get(id.toLowerCase())), ...(/^icu$/i.test(name) ? [textIdOf.get("icu-full")] : [])].filter(Boolean).map((id) => `[${id}](#${id})`).join(", ") || "-";
 	const blocks = native.withSbom.map(({ pkg, components }) => {
 		const linked = components.filter((c) => !c.buildOnly);
 		const buildOnly = components.filter((c) => c.buildOnly);
 		const corrected = linked.filter((c) => c.exception && c.declared !== c.license);
-		const rows = linked.map((c) => [c.name, c.version, c.license, textsOf(c.license)]).sort((x, y) => x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]));
+		const rows = linked.map((c) => [c.name, c.version, c.license, textsOf(c.license, c.name)]).sort((x, y) => x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]));
 		const correctedList = corrected.map((c) => `- \`${c.name} ${c.version}\`: its SBOM states «${c.declared}», which is not a valid SPDX expression; verified as «${c.license}» (${c.exception.verified.source}).`).join("\n");
 		const buildOnlyList = buildOnly.map((c) => `- \`${c.name} ${c.version}\` (${c.license}; verified: ${c.exception.verified.source})`).join("\n");
 		return `#### ${pkg.name}@${pkg.version}
@@ -577,7 +588,9 @@ package, not what is inside the binary. When the package publishes an SBOM, its 
 licence policy applies to them as to the npm packages: each licence must be on the allow-list or have a verified
 exception, and the build fails otherwise. The \`Text\` column links the full text, taken from the SPDX licence list
 (the SBOMs ship none), for the licences that have one in the appendix; for the other licences of the embedded
-components (MIT, Apache-2.0, BSD and similar) this document lists the licence, not a text per component.
+components (MIT, Apache-2.0, BSD and similar) this document lists the licence, not a text per component. The exception
+is ICU, whose complete \`LICENSE\` (with the notices of the third-party data and code it includes) is in the appendix; see
+"ICU and Unicode" under Special obligations.
 
 ${blocks}${limits}`;
 }
@@ -630,13 +643,29 @@ The licence text is ${textLink("ijg")}.
 	const unicode = byFamily("Unicode");
 	if (unicode.length > 0) {
 		const icu = unicode.find(({ c }) => /^icu$/i.test(c.name));
-		const repository = icu?.c.component.properties?.find((p) => p.name === "cdx:skia:repositoryUrl")?.value;
+		const icuFull = textIdOf.has("icu-full") ? textLink("icu-full") : null;
 		sections.push(`### ICU and Unicode (ICU and Unicode-3.0 licences)
 
 Used by ${labels(unicode)}. Obligation: the copyright and permission notice must appear in the accompanying documentation
 (ICU: "supporting documentation"; Unicode-3.0: "associated Documentation"), and the name of the copyright holder may not
 be used in advertising or to promote the product. This document is that documentation: the texts are ${textLink("icu")} (ICU)
-and ${textLink("unicode-3.0")} (Unicode-3.0).${icu && repository ? ` The ICU copy that Skia vendors is Chromium's; its own \`LICENSE\` also reproduces the notices of other third-party data and tools it includes, at ${repository.replace(/\.git$/, "")}/+/${icu.c.version}/LICENSE.` : ""}
+and ${textLink("unicode-3.0")} (Unicode-3.0).${icu && icuFull ? `
+
+The ICU copy that Skia vendors is Chromium's \`deps/icu\` at commit \`${icu.c.version}\`. Its complete \`LICENSE\` is reproduced
+in ${icuFull}, and that full text is the one that governs: besides Unicode-3.0 it carries the notices of the third-party
+data and code that ICU includes, namely the Chinese/Japanese, Lao and Burmese word-break dictionaries (BSD-style and
+copyright notices), the IANA time zone database (public domain), Google double-conversion (BSD-3-Clause), nlohmann/json
+(MIT) and, for ICU4C's build files, \`aclocal.m4\` and \`config.guess\` (GNU GPL with the Autoconf configure-script
+exception), \`install-sh\` (MIT/X11-style) and a note on \`sorttable.js\` (MIT, ICU4J only). Reproducing that file in full
+satisfies the notice condition of the BSD, MIT and similar licences in it for the data and code that is compiled in.
+
+The GPL notices do not impose anything on this distribution. They cover \`aclocal.m4\` and \`config.guess\`, autotools
+scripts that ICU4C uses to configure its own build and that are not compiled into any library: Skia builds this ICU with
+GN, not with those scripts, and the package's \`.node\` binary does not contain them (no GPL component is in the package's
+SBOM, which lists only Skia and its vendored libraries, and no string of those files is in the binary). In any case the
+exception in those notices lets the file be distributed under the terms of the program that contains it, and the file
+is not distributed here except as quoted text. \`sorttable.js\` is ICU4J (Java) only and \`nlohmann/json\` is used only by ICU4C tools, so neither is in the binary.`
+		: ""}
 `);
 	}
 	return sections.length === 0 ? "" : `${sections.join("\n")}\n`;
@@ -655,14 +684,21 @@ export function renderNotices({ rootPackage, kbol, packages, pythonBoms, distrib
 			spdxUsers.get(id.toLowerCase()).add(`${c.name} (embedded in ${keyOf(pkg)})`);
 		}
 	}
-	const spdxEntries = [...spdxUsers].sort((x, y) => x[0].localeCompare(y[0])).map(([id, users]) => ({ id, owner: [...users].join(", "), file: spdxTexts.texts.get(id).id, text: spdxTexts.texts.get(id).text }));
+	const spdxEntries = [...spdxUsers].sort((x, y) => x[0].localeCompare(y[0])).map(([id, users]) => ({ id, owner: [...users].join(", "), file: spdxTexts.texts.get(id).id, text: spdxTexts.texts.get(id).text, source: spdxTexts.texts.get(id).source, from: `SPDX licence list, tag \`${spdxTexts.tag}\`` }));
+	// LICENSE completo de ICU (solo si ICU va enlazado): lleva los avisos de datos y herramientas de terceros que el texto SPDX no trae.
+	const icuEmbedded = embedded.find(({ c }) => /^icu$/i.test(c.name));
+	if (icuEmbedded) {
+		if (icuEmbedded.c.version !== ICU.commit) throw new Error(`ICU ${icuEmbedded.c.version} no es el commit verificado (${ICU.commit}): baja su LICENSE completo, revísalo y actualiza ICU y third-party-spdx-texts.json`);
+		if (!spdxTexts.icuLicense) throw new Error("renderNotices: falta el LICENSE completo de ICU (loadSpdxTexts().icuLicense)");
+		spdxEntries.push({ id: "icu-full", owner: `icu (embedded in ${keyOf(icuEmbedded.pkg)})`, file: "LICENSE", text: spdxTexts.icuLicense.text, source: spdxTexts.icuLicense.source, from: `Chromium deps/icu at commit \`${ICU.commit}\`, the one in the package's SBOM; complete file, unmodified` });
+	}
 	const { unique, idOf } = dedupeTexts([
 		...packages.flatMap((pkg) => pkg.files.map((f) => ({ owner: keyOf(pkg), file: f.name, text: f.text }))),
 		...spdxEntries,
 	]);
 	const npmFiles = packages.reduce((n, pkg) => n + pkg.files.length, 0);
 	const textIdOf = new Map(spdxEntries.map((entry, index) => [entry.id, idOf[npmFiles + index]]));
-	const spdxSourceOf = new Map(spdxEntries.map((entry) => [textIdOf.get(entry.id), spdxTexts.texts.get(entry.id).source]));
+	const spdxSourceOf = new Map(spdxEntries.map((entry) => [textIdOf.get(entry.id), `${entry.source} (${entry.from})`]));
 	let cursor = 0;
 	const textIds = packages.map((pkg) => pkg.files.map((f) => ({ file: f.name, id: idOf[cursor++] })));
 
@@ -752,7 +788,7 @@ does not host it. Attribution and notice of the modification: \`resources/licens
 
 	const nativeSection = renderNative(native, where, textIdOf);
 
-	const texts = unique.map((t) => `${anchor(t.id)}\n### ${t.id}\nUsed by: ${t.usedBy.join(", ")}${spdxSourceOf.has(t.id) ? `\nSource: ${spdxSourceOf.get(t.id)} (SPDX licence list, tag \`${spdxTexts.tag}\`)` : ""}\n\n\`\`\`text\n${t.text}\n\`\`\`\n`).join("\n");
+	const texts = unique.map((t) => `${anchor(t.id)}\n### ${t.id}\nUsed by: ${t.usedBy.join(", ")}${spdxSourceOf.has(t.id) ? `\nSource: ${spdxSourceOf.get(t.id)}` : ""}\n\n\`\`\`text\n${t.text}\n\`\`\`\n`).join("\n");
 
 	return `# Third-party notices: ${rootPackage.name} ${rootPackage.version}
 

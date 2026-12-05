@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { applyNativePolicy, applyPolicy, dedupeTexts, embeddedComponents, FREETYPE_CREDIT, IJG_STATEMENT, installedPackages, isAllowed, licenseFileNames, licenseIds, licenseOfComponent, loadExceptions, loadSpdxTexts, missingFromNotices, parseSpdx, renderNotices, specialLicenses } from "../scripts/third-party.mjs";
+import { applyNativePolicy, applyPolicy, dedupeTexts, embeddedComponents, FREETYPE_CREDIT, ICU, IJG_STATEMENT, installedPackages, isAllowed, licenseFileNames, licenseIds, licenseOfComponent, loadExceptions, loadSpdxTexts, missingFromNotices, parseSpdx, renderNotices, specialLicenses } from "../scripts/third-party.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "third-party-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -258,6 +258,7 @@ describe("excepciones y textos SPDX del repositorio", () => {
 		const { tag, texts } = loadSpdxTexts();
 		assert.match(tag, /^v\d+\.\d+/);
 		assert.deepEqual([...texts.values()].map((t: { id: string }) => t.id).sort(), ["FTL", "IJG", "ICU", "Unicode-3.0", "Zlib", "libpng-2.0"].sort());
+		assert.equal(loadSpdxTexts().icuLicense.commit, ICU.commit);
 		for (const t of texts.values() as Iterable<{ id: string; text: string; source: string }>) {
 			assert.ok(t.source.includes(`/license-list-data/${tag}/text/`), t.id);
 			assert.ok(t.text.length > 500, t.id);
@@ -305,6 +306,17 @@ describe("aviso generado de los componentes embebidos", () => {
 		assert.match(notices, /Excluded: build-time crates, not linked into the binary/);
 		assert.match(notices, /- `clap 4\.6\.7` \(MIT OR Apache-2\.0; verified: https:\/\/example\.invalid\/clap\.crate\)/);
 		assert.doesNotMatch(notices, /\| clap \|/);
+	});
+
+	it("vuelca el LICENSE completo de ICU, enlazado desde la tabla, y rehúsa un commit de ICU no verificado", () => {
+		const icu = { components: [{ type: "library", name: "icu", version: ICU.commit, licenses: [{ license: { id: "ICU" } }] }] };
+		const notices = render(icu);
+		const id = /\| icu \| \S+ \| ICU \| \[L\d+\]\(#L\d+\), \[(L\d+)\]/.exec(notices)?.[1];
+		assert.ok(id, "la tabla enlaza el LICENSE completo");
+		assert.ok(notices.includes(`### ${id}\nUsed by: icu (embedded in @x/native@1.0.0)\nSource: https://chromium.googlesource.com/chromium/deps/icu/+/${ICU.commit}/LICENSE`));
+		assert.match(notices, /Burmese Word Break Dictionary Data/);
+		assert.match(notices, /File: config\.guess \(only for ICU4C\)/);
+		assert.throws(() => render({ components: [{ type: "library", name: "icu", version: "0".repeat(40), licenses: [{ license: { id: "ICU" } }] }] }), /ICU/);
 	});
 
 	it("el crédito de FreeType rehúsa un commit de FreeType no verificado", () => {
