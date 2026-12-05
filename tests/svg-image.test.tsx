@@ -143,6 +143,7 @@ it("the fullscreen button opens the same SVG image and inversion; download keeps
 		document: dom.document,
 		Element: dom.window.Element,
 		HTMLElement: dom.window.HTMLElement,
+		HTMLFormElement: dom.window.HTMLFormElement,
 		IS_REACT_ACT_ENVIRONMENT: true,
 	});
 	const host = dom.document.createElement("div");

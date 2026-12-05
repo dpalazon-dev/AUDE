@@ -27,6 +27,9 @@ it("keyless settings keep Research interactive while search-engine setup retains
 		document: dom.document,
 		navigator: globals.navigator ?? { userAgent: "", platform: "" },
 		HTMLElement: dom.window.HTMLElement,
+		HTMLFormElement: dom.window.HTMLFormElement,
+		// Lo que consulta la presencia de los radios de Radix al montarse.
+		getComputedStyle: () => ({ animationName: "none", display: "block" }),
 		IS_REACT_ACT_ENVIRONMENT: true,
 		fetch: async (url: string) => {
 			assert.ok(url in bodies, `unexpected request: ${url}`);

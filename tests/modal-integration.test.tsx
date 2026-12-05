@@ -1,3 +1,5 @@
+// Radix elige sus efectos al importarse (el `Select` de los ajustes): con un DOM ya puesto, como en el navegador.
+import "./helpers/linkedom-global.ts";
 import React, { act } from "react";
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
@@ -14,6 +16,7 @@ import { ChatGPTConnection, ChatGPTUIProvider } from "../components/settings/cha
 import { NativeSubscriptionConnection, NativeSubscriptionUIProvider, emptySubscriptionStatus } from "../components/settings/subscription-connections.tsx";
 import type { ChatGPTStatus } from "../src/core/index.ts";
 import { installModalDom } from "./modal-dom.ts";
+import { installSelectDom } from "./helpers/select-dom.ts";
 
 let root: Root | undefined, restore: (() => void) | undefined;
 const originalFetch = globalThis.fetch;
@@ -24,7 +27,9 @@ function fixture() {
 	const saved = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 	Object.assign(globalThis, globals);
 	const restoreModalDom = installModalDom(dom);
+	const restoreSelectDom = installSelectDom(dom);
 	restore = () => {
+		restoreSelectDom();
 		restoreModalDom();
 		for (const [key, value] of saved) { if (value) Object.defineProperty(globalThis, key, value); else Reflect.deleteProperty(globalThis, key); }
 	};

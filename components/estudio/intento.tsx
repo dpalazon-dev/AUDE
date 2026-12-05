@@ -16,12 +16,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MessageSquareIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SELECT_VACIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { llamarEstudio } from "./llamar";
 import { useAbrirConversacion } from "./abrir-conversacion";
 import { TextoConMates } from "./texto-con-mates";
 import { EditorMarkdown } from "./editor-markdown";
 import type { IntentoPublico, LecturaIntento, LecturaUnidad, Tarea, TipoFallo } from "./tipos";
+import { useConfirmar } from "@/components/use-confirmar";
 
 export const TAREA: Record<Tarea, string> = {
 	guiada: "Pregunta guiada", libre: "Reconstrucción libre", estructural: "Reconstrucción estructural",
@@ -136,14 +138,14 @@ const TEXTO_GUARDADO = { guardado: "Guardado", "sin-guardar": "Sin guardar", gua
 export const textoGuardadoRespuesta = (g: EstadoGuardadoRespuesta) => g.tipo === "error" ? `No se pudo guardar: ${g.motivo}` : TEXTO_GUARDADO[g.tipo];
 
 /** Lo que se pregunta al salir si la respuesta no se pudo guardar. */
-export const AVISO_SALIR_SIN_GUARDAR = "No se pudo guardar tu respuesta. Si sales ahora, perderás lo último que escribiste. ¿Salir de todos modos?";
+export const AVISO_SALIR_SIN_GUARDAR = "No se pudo guardar tu respuesta. Si sales ahora, perderás lo último que escribiste.";
 
 /** Salir de un intento: primero se guarda; si falla, solo se sale si quien estudia lo confirma. */
-export async function salirGuardando(guardar: () => Promise<void>, confirmar: (texto: string) => boolean, ir: () => void): Promise<void> {
+export async function salirGuardando(guardar: () => Promise<void>, confirmar: (texto: string) => Promise<boolean>, ir: () => void): Promise<void> {
 	try {
 		await guardar();
 	} catch {
-		if (!confirmar(AVISO_SALIR_SIN_GUARDAR)) return;
+		if (!await confirmar(AVISO_SALIR_SIN_GUARDAR)) return;
 	}
 	ir();
 }
@@ -358,11 +360,13 @@ function Valorar({ intento, ocupado, autoevaluar }: { intento: IntentoPublico; o
 			<h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Tu valoración</h2>
 			<label className="grid max-w-xs gap-1 text-xs text-muted-foreground">
 				Tipo de fallo
-				<select aria-label="Tipo de fallo" value={fallo} disabled={ocupado} onChange={(e) => setFallo(e.target.value as TipoFallo | "")}
-					className="lh-input h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground">
-					<option value="">Sin fallo</option>
-					{(Object.keys(FALLO) as TipoFallo[]).map(k => <option key={k} value={k}>{FALLO[k]}</option>)}
-				</select>
+				<Select value={fallo || SELECT_VACIO} disabled={ocupado} onValueChange={(v) => setFallo(v === SELECT_VACIO ? "" : v as TipoFallo)}>
+					<SelectTrigger aria-label="Tipo de fallo"><SelectValue /></SelectTrigger>
+					<SelectContent>
+						<SelectItem value={SELECT_VACIO}>Sin fallo</SelectItem>
+						{(Object.keys(FALLO) as TipoFallo[]).map(k => <SelectItem key={k} value={k}>{FALLO[k]}</SelectItem>)}
+					</SelectContent>
+				</Select>
 			</label>
 			{aplicada && (
 				<div role="group" aria-label="¿Lo aplicaste?" className="flex flex-wrap items-center gap-2 text-sm">
@@ -449,7 +453,7 @@ export function PantallaPracticar({ unitId, volver: pedido, pregunta }: { unitId
 function useEscape(salir: () => void, ocupado: boolean) {
 	useEffect(() => {
 		const tecla = (e: KeyboardEvent) => {
-			const campo = e.target instanceof Element && e.target.closest("textarea, input, select, [contenteditable='true']");
+			const campo = e.target instanceof Element && e.target.closest("textarea, input, select, [role='combobox'], [contenteditable='true']");
 			if (e.key === "Escape" && !e.defaultPrevented && !ocupado && !campo) salir();
 		};
 		window.addEventListener("keydown", tecla);
@@ -462,6 +466,7 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 	const router = useRouter();
 	const destino = destinoDeVuelta(pedido);
 	const conversacion = useAbrirConversacion(initialConfigured);
+	const { confirmar, dialogo } = useConfirmar();
 	const [intento, setIntento] = useState<LecturaIntento | null>(null);
 	const [borrador, setBorrador] = useState("");
 	const [aviso, setAviso] = useState<string | null>(null);
@@ -485,8 +490,8 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 
 	const unidad = destino ?? (intento ? `/unidad/${intento.attempt.unitId}` : "/");
 	const salir = useCallback(() => {
-		void salirGuardando(guardar, (texto) => window.confirm(texto), () => router.push(unidad));
-	}, [guardar, router, unidad]);
+		void salirGuardando(guardar, (texto) => confirmar({ titulo: "¿Salir sin guardar?", descripcion: texto, confirmar: "Salir sin guardar", destructiva: true }), () => router.push(unidad));
+	}, [guardar, router, unidad, confirmar]);
 	useEscape(salir, ocupado || conversacion.abriendo);
 
 	/** Pinta lo que devuelve una operación; `empezar`, `pista` y `autoevaluar` traen el intento, `congelar` y `abrir-fuente` además el aviso. */
@@ -539,14 +544,14 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 					congelar: () => void operar("congelar", {}, "Respuesta terminada; ya no se puede cambiar. El modelo está preparando el contraste…"),
 					pista: () => void operar("pista"),
 					verReferencia: () => {
-						if (window.confirm("Si ves la referencia ahora, el intento contará como no recuperado. ¿Continuar?")) {
-							void operar("abrir-fuente", {}, "El modelo está preparando el contraste…");
-						}
+						void confirmar({ titulo: "¿Ver la referencia ahora?", descripcion: "El intento contará como no recuperado.", confirmar: "Ver la referencia" }).then(acepta => {
+							if (acepta) void operar("abrir-fuente", {}, "El modelo está preparando el contraste…");
+						});
 					},
 					abandonar: () => {
-						if (window.confirm("¿Abandonar el intento? No contará como evidencia.")) {
-							void operar("abandonar").then(r => { if (r) router.push(unidad); });
-						}
+						void confirmar({ titulo: "¿Abandonar el intento?", descripcion: "No contará como evidencia.", confirmar: "Abandonar el intento", destructiva: true }).then(acepta => {
+							if (acepta) void operar("abandonar").then(r => { if (r) router.push(unidad); });
+						});
 					},
 					autoevaluar: (valoracion) => void operar("autoevaluar", valoracion).then(r => { if (r) router.push(unidad); }),
 					discutir: () => void conversacion.abrir(`Intento sobre ${intento.titulo}`, { tipo: "intento", attemptId: intento.attempt.id }),
@@ -554,6 +559,7 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 				}}
 			/>
 			{conversacion.dialogo}
+			{dialogo}
 		</>
 	);
 }

@@ -1,7 +1,7 @@
 import type { parseHTML } from "linkedom";
 
-/** Browser APIs used by the low-level modal primitives, absent in linkedom.
- * Focus is observable without introducing browser Tab navigation. */
+/** Browser APIs used by the low-level modal primitives, absent in linkedom (`HTMLFormElement`: el interruptor de Radix
+ * lo consulta al montarse). Focus is observable without introducing browser Tab navigation. */
 export function installModalDom(dom: ReturnType<typeof parseHTML>) {
 	let active: Element | null = dom.document.body;
 	const activeDescriptor = Object.getOwnPropertyDescriptor(dom.document, "activeElement");
@@ -29,7 +29,7 @@ export function installModalDom(dom: ReturnType<typeof parseHTML>) {
 		paddingLeft: "0px", paddingRight: "0px", marginLeft: "0px", marginRight: "0px", borderLeftWidth: "0px", borderRightWidth: "0px",
 	});
 	const globals = {
-		Node: dom.window.Node, HTMLInputElement: dom.window.HTMLInputElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
+		Node: dom.window.Node, HTMLFormElement: dom.window.HTMLFormElement, HTMLInputElement: dom.window.HTMLInputElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
 		MutationObserver: dom.window.MutationObserver, CustomEvent: dom.window.CustomEvent,
 		NodeFilter: { SHOW_ELEMENT: 1, FILTER_ACCEPT: 1, FILTER_SKIP: 3 }, getComputedStyle: style,
 		requestAnimationFrame: (callback: FrameRequestCallback) => setTimeout(() => callback(performance.now()), 0),
