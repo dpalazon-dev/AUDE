@@ -1,5 +1,5 @@
 {
-	"_comment": "Textos oficiales de la lista de licencias de SPDX para las licencias de los componentes embebidos en binarios nativos (los SBOM internos de los paquetes, p. ej. Skia en @napi-rs/canvas), que no traen fichero de licencia propio. Etiqueta fija de https://github.com/spdx/license-list-data (carpeta text/), nunca main. Cada texto va sellado por sha256 (sobre el texto con saltos de línea normalizados y sin espacios en los extremos). Solo se vuelcan al apéndice los usados por algún componente.",
+	"_comment": "Textos oficiales de la lista de licencias de SPDX para las licencias de los componentes embebidos en binarios nativos (los SBOM internos de los paquetes, p. ej. Skia en @napi-rs/canvas), que no traen fichero de licencia propio. Etiqueta fija de https://github.com/spdx/license-list-data (carpeta text/), nunca main. Cada texto va sellado por sha256 (sobre el texto con saltos de línea normalizados y sin espacios en los extremos). Solo se vuelcan al apéndice los usados por algún componente. La seccion vendored guarda el LICENSE completo de componentes vendorizados por Skia, fijado al commit del SBOM del binario (no a una rama).",
 	"tag": "v3.29.0",
 	"verified": {
 		"on": "2026-12-05",
@@ -35,6 +35,15 @@
 			"path": "third-party-texts/spdx.IJG.txt",
 			"sha256": "626facc5e3dadf28197d3ca10f0d8b3bbdf6b1eaf0dfbd5576449f12d0fc6df0",
 			"source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.29.0/text/IJG.txt"
+		}
+	},
+	"vendored": {
+		"ICU": {
+			"path": "third-party-texts/icu.LICENSE.txt",
+			"sha256": "32269f821f2d566e940a03ad07010dad1f0beada90b75ff62fbb3409d8b0dbfd",
+			"commit": "d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738",
+			"source": "https://chromium.googlesource.com/chromium/deps/icu/+/d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738/LICENSE",
+			"note": "LICENSE completo de ICU que vendoriza Skia, en el commit del SBOM interno de @napi-rs/canvas (componente icu). Descargado de esa URL con ?format=TEXT (gitiles lo sirve en base64) y decodificado; sin cambios."
 		}
 	}
 }
