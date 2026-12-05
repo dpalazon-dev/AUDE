@@ -475,7 +475,7 @@ the GPL-3.0 it refers to) and offer the corresponding source of the library, whi
 (the library is a separate dynamic module, not merged into the application). For libvips, the \`@img/sharp-*\` and
 \`@img/sharp-libvips-*\` packages carry binaries built from <https://github.com/libvips/libvips>; the recipe that builds them is at
 <https://github.com/lovell/sharp-libvips>. Anyone who cannot obtain that source there can request it in the issues of
-<https://github.com/dpalazon-dev/harness-academico/issues>.
+<https://github.com/dpalazon-dev/AUDE/issues>.
 
 ${list("LGPL")}
 
