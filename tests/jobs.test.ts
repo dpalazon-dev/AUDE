@@ -665,7 +665,7 @@ describe("research runner (async protocol §3)", () => {
 		const input = { question: `Verify ${url}` };
 		const chat = chatStore.createChat("Test: keyless fetch-only research");
 		trackChat(chat.id);
-		chatStore.saveMessages(chat.id, nativeToolMessages("verify supplied URL", "research", "call-keyless", input));
+		chatStore.saveMessages(chat.id, nativeToolMessages(`verify supplied URL ${url}`, "research", "call-keyless", input));
 		const job = jobStore.createJob({ kind: "research", chatId: chat.id, toolCallId: "call-keyless" });
 		trackJob(job.id);
 		const delivery = fakeDeliver();

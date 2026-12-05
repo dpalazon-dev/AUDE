@@ -272,7 +272,8 @@ describe("live policy and all learner-source surfaces", () => {
 	it("the researcher's job-scoped PDF tools retain their own independent boundary", async () => {
 		policy = { restricted: true, folders: [] };
 		const { createPdfReadTools } = await import("../src/agent/tools/pdf-read.ts");
-		const tools = createPdfReadTools(outside);
+		const { ProcedenciaDeUrl } = await import("../src/agent/tools/url-provenance.ts");
+		const tools = createPdfReadTools(outside, new ProcedenciaDeUrl());
 		assert.match(await text(tools.pdf_info!, { path: path.join(outside, "sample.pdf") }), /"page_count":\s*3/);
 		assert.match(await text(tools.pdf_info!, { path: path.join(a, "sample.pdf") }), /path must stay inside this job/);
 	});
