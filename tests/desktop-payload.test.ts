@@ -23,6 +23,8 @@ function withPayload(test: (fixture: {
 	};
 	try {
 		write(path.join("scripts", "build-server.mjs"), source);
+		// The notices generator needs npm, network and the real dependency tree: it is simulated here, and has its own tests.
+		write(path.join("scripts", "third-party.mjs"), "export const generate = async () => {};\n");
 		write("package.json", JSON.stringify({ version: "0.4.1" }));
 		write(path.join(STANDALONE, "server.js"));
 		write(path.join(".next", "static", "runtime.js"));
