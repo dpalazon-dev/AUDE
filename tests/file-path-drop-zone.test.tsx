@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 import { parseHTML } from "linkedom";
 import { FilePathDropZone } from "../components/file-path-drop-zone.tsx";
+import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
 import { useDictationTarget } from "../components/dictation.tsx";
 import { PathInput } from "../components/path-input.tsx";
 import { readPathInput, restorePathSelection } from "../components/path-input-dom.ts";
@@ -14,8 +15,11 @@ afterEach(async () => { await cleanup?.(); cleanup = undefined; });
 
 /** No native DataTransfer/Selection in linkedom. These shims exercise React's
  * real bubbling handlers and the editor's logical caret contract, not OS drag. */
-async function fixture({ desktop = true, claimed = true, onContentRoot }: {
+async function fixture({ desktop = true, claimed = true, chatId = null, redeem, onContentRoot }: {
 	desktop?: boolean;
+	chatId?: string | null;
+	/** Respuesta del servidor al canje (por defecto 200). */
+	redeem?: { ok: boolean; body: unknown };
 	claimed?: boolean;
 	onContentRoot?: (element: HTMLElement | null) => void;
 } = {}) {
@@ -38,17 +42,28 @@ async function fixture({ desktop = true, claimed = true, onContentRoot }: {
 	let submits = 0;
 	let keys = 0;
 	let value = "readthis";
-	const bridge = desktop ? { getPathForFile(file: File) {
-		resolved.push(file);
-		const result = backingPaths.get(file);
-		if (result instanceof Error) throw result;
-		return result ?? "";
+	const redemptions: unknown[] = [];
+	// Como el preload: un File sin ruta de sistema ("") se descarta; el resto recibe una ficha de main.
+	const bridge = desktop ? { async concederArchivos(files: File[]) {
+		const out: { path: string; token: string }[] = [];
+		for (const file of files) {
+			resolved.push(file);
+			const result = backingPaths.get(file);
+			if (result instanceof Error) throw result;
+			if (result) out.push({ path: result, token: `ficha:${result}` });
+		}
+		return out;
 	} } : undefined;
 	const previous = new Map<string, PropertyDescriptor | undefined>();
 	for (const [name, next] of Object.entries({
 		React, window: win, document: doc, Node: win.Node, HTMLElement: win.HTMLElement, Element: win.Element,
 		Event: win.Event, CustomEvent: win.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true,
-		fetch: () => { uploads++; throw new Error("No network expected for file drops"); },
+		fetch: async (url: string, init?: { body?: string }) => {
+			if (!chatId || !String(url).startsWith(`/api/chats/${chatId}/concesiones`)) { uploads++; throw new Error("No network expected for file drops"); }
+			redemptions.push(JSON.parse(init?.body ?? "null"));
+			const r = redeem ?? { ok: true, body: { concesiones: [] } };
+			return { ok: r.ok, json: async () => r.body };
+		},
 	})) {
 		previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
 		Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: next });
@@ -70,7 +85,7 @@ async function fixture({ desktop = true, claimed = true, onContentRoot }: {
 			</FilePathDropZone>
 		</>;
 	}
-	function draw() { root.render(<Harness />); }
+	function draw() { root.render(<PathnameContext.Provider value={chatId ? `/chat/${chatId}` : "/chat/new"}><Harness /></PathnameContext.Provider>); }
 	await act(async () => { draw(); });
 	cleanup = async () => {
 		await act(async () => { root.unmount(); });
@@ -104,7 +119,7 @@ async function fixture({ desktop = true, claimed = true, onContentRoot }: {
 		return event;
 	}
 	return {
-		doc, editor, appends, resolved, file, transfer, event,
+		doc, editor, appends, resolved, redemptions, file, transfer, event,
 		get value() { return value; },
 		get status() { return doc.querySelector('[role="status"]')?.textContent ?? ""; },
 		focusEditor(offset: number) {
@@ -271,4 +286,32 @@ test("production AppShell places the sidebar outside its content-only drop zone"
 	// the attempt screen hides it (ticket 06), and it stays outside the drop zone.
 	assert.match(shell, /\{!sinBarraLateral\(pathname\) && <BarraLateral\s*\/>\}\s*<FilePathDropZone\b[^>]*>\{children\}<\/FilePathDropZone>/);
 	assert.doesNotMatch(shell, /<FilePathDropZone\b[^>]*>[\s\S]*<BarraLateral/);
+});
+
+test("con conversacion abierta el arrastre canjea las fichas en esa conversacion y solo entonces inserta la ruta", async () => {
+	const f = await fixture({ chatId: "chat-7" });
+	f.focusEditor(4);
+	await f.event("drop", f.transfer([f.file("a.pdf", "/course/a.pdf"), f.file("virtual.pdf"), f.file("dir", "/course/dir")], [2]));
+	assert.deepEqual(f.redemptions, [{ tokens: ["ficha:/course/a.pdf", "ficha:/course/dir"] }]);
+	assert.equal(f.value, `read ${["/course/a.pdf", "/course/dir/"].map(quoteFilePath).join(" ")} this`);
+	f.assertPathOnly();
+});
+
+test("si el canje falla no se inserta ninguna ruta y se pide adjuntar de nuevo", async () => {
+	const f = await fixture({ chatId: "chat-7", redeem: { ok: false, body: { code: "reutilizada" } } });
+	f.focusEditor(4);
+	await f.event("drop", f.transfer([f.file("a.pdf", "/course/a.pdf")]));
+	assert.equal(f.value, "readthis");
+	assert.deepEqual(f.appends, []);
+	assert.match(f.status, /Adjúntalos de nuevo/);
+	f.assertPathOnly();
+});
+
+test("sin conversacion (inicio, borrador) no hay red al soltar: la ficha espera al primer envio y la ruta se inserta", async () => {
+	const f = await fixture({ chatId: null });
+	f.focusEditor(4);
+	await f.event("drop", f.transfer([f.file("a.pdf", "/course/draft-drop.pdf")]));
+	assert.deepEqual(f.redemptions, []);
+	assert.equal(f.value, `read ${quoteFilePath("/course/draft-drop.pdf")} this`);
+	f.assertPathOnly();
 });

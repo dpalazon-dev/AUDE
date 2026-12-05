@@ -5,17 +5,21 @@ import { FileSymlinkIcon, XIcon } from "lucide-react";
 import { directoryReferencePath, quoteFilePath } from "@/src/core";
 import { appendToPrimaryInput } from "@/components/dictation";
 import { INSERT_FILE_PATHS_EVENT } from "@/components/path-input";
+import { adjuntarFichas, ErrorConcesiones, useIdDeChatActual } from "@/components/concesiones-cliente";
 
 export const BROWSER_NOTICE = "Las rutas de archivos locales solo se pueden adjuntar en la aplicación de escritorio. Puedes pegar la ruta completa.";
 
 /** The content area only: the sidebar is deliberately outside this zone.
- * Existing files stay where they are; only quoted path strings enter drafts. */
+ * Existing files stay where they are; only quoted path strings enter drafts.
+ * Dropping is the user's grant (H1/H3): the native bridge returns a signed token per path, redeemed for the open
+ * conversation (or kept with the draft) before the path is inserted. */
 export function FilePathDropZone({ children, className, onContentRoot }: {
 	children: React.ReactNode;
 	className?: string;
 	onContentRoot?: (element: HTMLElement | null) => void;
 }) {
 	const root = useRef<HTMLElement>(null);
+	const chatId = useIdDeChatActual();
 	useEffect(() => {
 		onContentRoot?.(root.current);
 		return () => { onContentRoot?.(null); };
@@ -67,36 +71,50 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 				event.preventDefault();
 				event.stopPropagation();
 				clearDrag();
-				const resolve = window.lh?.getPathForFile;
-				if (!resolve) { setNotice(BROWSER_NOTICE); return; }
+				const concede = window.lh?.concederArchivos;
+				if (!concede) { setNotice(BROWSER_NOTICE); return; }
 				// Inspect only the dropped item's type, never traverse its entries.
 				// Positively known directories get a durable trailing separator.
+				// Todo lo que lee el DataTransfer es sincrono: tras un await ya esta vacio.
 				const entries = Array.from(event.dataTransfer.items).filter((item) => item.kind === "file");
-				const paths: string[] = [];
-				let skipped = 0;
-				for (const [index, file] of Array.from(event.dataTransfer.files).entries()) {
-					try {
-						let directory = false;
-						try { directory = entries[index]?.webkitGetAsEntry?.()?.isDirectory === true; }
-						catch { /* Unknown type stays unmarked, not guessed. */ }
-						const original = resolve(file);
-						const path = directory ? directoryReferencePath(original) : original;
-						quoteFilePath(path); // Same rooted-path validity rule as typed chips.
-						paths.push(path);
-					} catch { skipped++; }
-				}
-				if (paths.length === 0) {
-					setNotice("No había rutas de archivos locales disponibles. Suelta archivos o carpetas que existan en tu ordenador.");
-					return;
-				}
+				const soltados = Array.from(event.dataTransfer.files).map((file, index) => {
+					let directory = false;
+					try { directory = entries[index]?.webkitGetAsEntry?.()?.isDirectory === true; }
+					catch { /* Unknown type stays unmarked, not guessed. */ }
+					return { file, directory };
+				});
 				const focused = document.activeElement?.closest<HTMLElement>("[data-file-path-input]");
-				if (focused && event.currentTarget.contains(focused)) {
-					focused.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: paths }));
-				} else if (!appendToPrimaryInput(paths.map(quoteFilePath).join(" "))) {
-					setNotice("Abre una conversación para adjuntar rutas de archivos.");
-					return;
-				}
-				setNotice(skipped ? "Algunos elementos soltados no tenían una ruta de archivo disponible." : "");
+				const insideFocused = !!focused && event.currentTarget.contains(focused);
+				void (async () => {
+					const fichas: { path: string; token: string }[] = [];
+					const paths: string[] = [];
+					let skipped = 0;
+					// Un File por llamada: asi cada ruta conserva si es carpeta aunque otras se descarten (sin ruta de sistema).
+					for (const { file, directory } of soltados) {
+						try {
+							const [ficha] = await concede([file]);
+							if (!ficha) { skipped++; continue; }
+							const path = directory ? directoryReferencePath(ficha.path) : ficha.path;
+							quoteFilePath(path); // Same rooted-path validity rule as typed chips.
+							fichas.push(ficha);
+							paths.push(path);
+						} catch { skipped++; }
+					}
+					if (paths.length === 0) {
+						setNotice("No había rutas de archivos locales disponibles. Suelta archivos o carpetas que existan en tu ordenador.");
+						return;
+					}
+					// Sin permiso concedido no se inserta nada: la ruta quedaria en el borrador sin que el agente pudiera leerla.
+					try { await adjuntarFichas(chatId, fichas); }
+					catch (error) { setNotice(error instanceof ErrorConcesiones ? error.message : "No se pudo adjuntar. Inténtalo de nuevo."); return; }
+					if (insideFocused && focused?.isConnected) {
+						focused.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: paths }));
+					} else if (!appendToPrimaryInput(paths.map(quoteFilePath).join(" "))) {
+						setNotice("Abre una conversación para adjuntar rutas de archivos.");
+						return;
+					}
+					setNotice(skipped ? "Algunos elementos soltados no tenían una ruta de archivo disponible." : "");
+				})();
 			}}
 		>
 			{children}
@@ -104,7 +122,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 				<div data-testid="file-path-drop-indicator" className="pointer-events-none absolute inset-2 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-background/85 p-6 text-center backdrop-blur-sm">
 					<div className="flex max-w-md flex-col items-center gap-3">
 						<FileSymlinkIcon className="size-8 text-primary" aria-hidden />
-						<span className="font-ui text-sm">{window.lh?.getPathForFile ? "Suelta para adjuntar las rutas de los archivos" : BROWSER_NOTICE}</span>
+						<span className="font-ui text-sm">{window.lh?.concederArchivos ? "Suelta para adjuntar las rutas de los archivos" : BROWSER_NOTICE}</span>
 					</div>
 				</div>
 			)}

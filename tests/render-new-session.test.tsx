@@ -102,6 +102,12 @@ describe("DraftShell — the sessionless surface", () => {
 		assert.ok(html.includes(OPENING_PROMPT_FAILURE));
 		assert.match(html, /<div[^>]*role="textbox"[^>]*contentEditable="true"[^>]*>keep all my text<\/div>/);
 	});
+	it("un adjunto sin permiso muestra su motivo concreto en lugar del fallo generico y deja el borrador intacto", () => {
+		const html = renderToStaticMarkup(<DraftShell busy={false} text="mira `/curso/a.pdf`" onChange={() => {}} onSend={() => {}} startError="Adjúntalos de nuevo y vuelve a enviar." />);
+		assert.ok(html.includes("Adjúntalos de nuevo y vuelve a enviar."));
+		assert.equal(html.includes(OPENING_PROMPT_FAILURE), false);
+		assert.ok(html.includes("/curso/a.pdf"));
+	});
 	it("renders the composer blob, the stats bar, and the fresh-chat empty state", () => {
 		const html = renderToStaticMarkup(
 			<DraftShell

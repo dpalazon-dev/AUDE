@@ -26,6 +26,7 @@ import { SetupDialog } from "@/components/setup-dialog";
 import { openModelPicker, selectedModelUnavailable, useModelSetup } from "@/components/setup-cta";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { SessionStarter } from "@/components/start-session";
+import { ErrorConcesiones } from "@/components/concesiones-cliente";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import { cambiarPlan, llamarEstudio } from "./llamar";
 import { useAbrirConversacion } from "./abrir-conversacion";
@@ -574,9 +575,9 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 		try {
 			const cuerpo = unitId ? { title: texto, studyContext: { tipo: "unidad" as const, unitId } } : { title: texto };
 			router.push(await starter.current.start(cuerpo, fetch, JSON.stringify(catalog?.slots.strong)));
-		} catch {
+		} catch (error) {
 			setOcupado(false);
-			setError(OPENING_PROMPT_FAILURE);
+			setError(error instanceof ErrorConcesiones ? error.message : OPENING_PROMPT_FAILURE);
 		}
 	};
 
