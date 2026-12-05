@@ -2,6 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
 import { createWebTools } from "../tools/web.ts";
 import { createPdfReadTools } from "../tools/pdf-read.ts";
+import { ProcedenciaDeUrl } from "../tools/url-provenance.ts";
 import type { SearchProvider } from "../../core/search.ts";
 import type { PiEngine } from "../models.ts";
 import { runSubagent } from "./pi-run.ts";
@@ -33,6 +34,8 @@ Process:
 3. Read the results. Identify what's well-covered and what has gaps. If the first round
    doesn't fully answer the question, search again with refined queries targeting the gaps.
 4. For the 2-3 most promising source URLs, use web_fetch to get the full page content.
+   web_fetch and web_fetch_pdf only open URLs that came from web_search results, from links in pages you already fetched,
+   or from the learner; any other URL is refused — search for it instead.
 5. PDF sources: when web_fetch says a URL is a PDF, call web_fetch_pdf on it — it downloads
    and triages the document (page count, size class, flagged pages). Then read it with
    pdf_extract — for long ones, pdf_search first and extract only the pages that hit.
@@ -79,6 +82,9 @@ export interface ResearcherRunOptions {
 	 *  to this per-job temp dir — PDFs from the web, read page-level. The
 	 *  runner owns its lifecycle (mkdtemp before, rm after). */
 	pdfDir?: string;
+	/** URLs escritas por el alumno en la conversacion del job (role user): una de las tres fuentes de
+	 *  procedencia de URL (agent/tools/url-provenance.ts). Las lee el runner del registro del chat. */
+	learnerUrls?: readonly string[];
 	abortSignal?: AbortSignal;
 	onUsage?: (usage: Usage) => void;
 	onToolStart?: (toolName: string, args: unknown) => void;
@@ -92,8 +98,11 @@ export interface ResearcherRunOptions {
  * the loop scripted.
  */
 export async function runResearcherAgent(prompt: string, opts: ResearcherRunOptions = {}): Promise<string> {
-	const tools = Object.values(createWebTools(opts.search ?? (() => null)));
-	if (opts.pdfDir) tools.push(...Object.values(createPdfReadTools(opts.pdfDir)));
+	// Procedencia de URL por job (H1): web_fetch y web_fetch_pdf solo abren URLs vistas en busquedas de este
+	// job, en paginas que ya leyo o en mensajes del alumno; lo que solo diga la pregunta o el modelo, no.
+	const procedencia = new ProcedenciaDeUrl(opts.learnerUrls);
+	const tools = Object.values(createWebTools(opts.search ?? (() => null), procedencia));
+	if (opts.pdfDir) tools.push(...Object.values(createPdfReadTools(opts.pdfDir, procedencia)));
 	const { text } = await runSubagent(tools, {
 		role: "researcher",
 		prompt,

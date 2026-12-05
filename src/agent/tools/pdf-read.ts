@@ -5,6 +5,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute } from "../tool-execute.ts";
 import { pdfExtract, pdfInfo, pdfProbe, pdfSearch } from "../subagents/pdf-ops.ts";
 import { safeFetch } from "./safe-fetch.ts";
+import { type ProcedenciaDeUrl, rechazoPorProcedencia } from "./url-provenance.ts";
 
 /**
  * PDF reading tools for the RESEARCHER sub-agent (owner design B,
@@ -76,7 +77,8 @@ export interface PdfFetchSummary {
 	flagged_pages: number[];
 }
 
-export function createPdfReadTools(dir: string): Record<string, AgentTool<any>> {
+/** `procedencia`: la del job (url-provenance.ts); web_fetch_pdf solo descarga URLs que ya tiene. */
+export function createPdfReadTools(dir: string, procedencia: ProcedenciaDeUrl): Record<string, AgentTool<any>> {
 	const pdfFetchInput = Type.Object({
 		url: Type.String({ description: "The PDF URL to download" }),
 	});
@@ -111,8 +113,10 @@ export function createPdfReadTools(dir: string): Record<string, AgentTool<any>> 
 				} catch {
 					return `web_fetch_pdf failed: invalid URL "${url}"`;
 				}
+				const verificada = procedencia.comprobar(url);
+				if (verificada === null) return rechazoPorProcedencia("web_fetch_pdf", url);
 				try {
-					const resp = await safeFetch(url, {
+					const resp = await safeFetch(verificada, {
 						headers: {
 							"User-Agent": USER_AGENT,
 							Accept: "application/pdf,application/octet-stream,*/*",

@@ -33,6 +33,7 @@ import { runResearcherAgent } from "./researcher.ts";
 import { runVisualMaker } from "./visual-maker.ts";
 import { loadLearnerImage, type LearnerImage } from "../tools/learner-image.ts";
 import { enChat } from "../tools/concesiones-chat.ts";
+import { urlsDeMensajesDelAlumno } from "../tools/url-provenance.ts";
 
 /**
  * The background job runner (contracts.ts "THE ASYNC PROTOCOL" §2–3), created
@@ -377,6 +378,8 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 				engine: model,
 				search: deps.searchProvider,
 				pdfDir,
+				// Procedencia de URL (H1): lo que el alumno escribio en este chat, leido al arrancar el job.
+				learnerUrls: urlsDeMensajesDelAlumno(chatStore.getChat(job.chatId)?.messages),
 				abortSignal: loop.abortSignal,
 				chatId: loop.chatId,
 				// Money channel: each agent step is one model call — fold its
