@@ -3,6 +3,7 @@ import { cpSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, wri
 import { createRequire } from "node:module";
 import { basename, join, sep } from "node:path";
 import { listPackage } from "@electron/asar";
+import { comprobarFusibles } from "./electron-fuses.mjs";
 
 if (process.platform !== "win32" || process.arch !== "x64") {
 	throw new Error("desktop:dist:win requiere Node x64 en Windows");
@@ -110,6 +111,7 @@ for (const file of [installer, runtime, join(resources, "app.asar"), join(payloa
 if (readFileSync(join(payload, "build-commit.txt"), "utf8").trim() !== commit) {
 	throw new Error("El paquete no contiene el commit compilado");
 }
+await comprobarFusibles(runtime);
 rejectLocalFiles(resources);
 for (const file of listPackage(join(resources, "app.asar"))) checkName(file);
 run("Comprobar avisos de terceros del paquete", node, ["scripts/verify-third-party.mjs", join(root, "dist", "win-unpacked")]);
