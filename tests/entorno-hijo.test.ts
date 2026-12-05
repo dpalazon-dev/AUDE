@@ -225,6 +225,8 @@ describe("los flujos reales lanzan sus hijos con la lista blanca", () => {
 		const plataforma = Object.getOwnPropertyDescriptor(process, "platform")!;
 		Object.defineProperty(process, "platform", { value: "win32" });
 		t.after(() => Object.defineProperty(process, "platform", plataforma));
+		// En un anfitrion que no es Windows (CI en Linux) no hay SystemRoot que heredar; afterEach restaura el entorno.
+		process.env.SystemRoot ??= "C:\\Windows";
 		const llamadas = espiar(t, () => hijoInerte());
 		killTree({ pid: 4321, kill() {} } as unknown as childProcess.ChildProcess);
 		assert.equal(llamadas.length, 1);
