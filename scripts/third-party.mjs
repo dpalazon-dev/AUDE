@@ -291,6 +291,32 @@ function npmInventory() {
 // Política y excepciones
 // ---------------------------------------------------------------------------------------------
 
+/** Plataformas, arquitecturas y ABI de los paquetes de binario nativo (`-win32-x64-msvc`, `-linux-arm-gnueabihf`, `-linuxmusl-x64`…). */
+const PLATFORMS = "win32|darwin|linux|linuxmusl|android|freebsd";
+const ARCH_ABI = "(?:x64|arm64|arm|ia32|ppc64|riscv64|s390x|wasm32)(?:-(?:msvc|gnu|musl|gnueabihf|eabi))?";
+
+/** Expresión regular de un `namePattern` de excepción: un prefijo literal terminado en «-» y un único «*» final,
+ *  que solo casa con un sufijo de plataforma conocido (plataforma, arquitectura y ABI; solo arquitectura y ABI si el prefijo ya acaba en una plataforma). `@napi-rs/canvas-*` casa con `@napi-rs/canvas-linux-x64-gnu`
+ *  y no con `@napi-rs/canvas`, `@napi-rs/canvas-extra` ni `@napi-rs/canvas-linux-x64-gnu-extra`. Lanza si el patrón no es válido. */
+export function platformNameRegex(pattern) {
+	const match = /^((?:@[a-z0-9._-]+\/)?[a-z0-9._-]*-)\*$/.exec(String(pattern));
+	if (!match) throw new Error(`namePattern no válido: «${pattern}» (se espera prefijo terminado en «-» y un solo «*» final)`);
+	const prefix = match[1].replace(/[\^$.*+?()[\]{}|/-]/g, "\\$&");
+	// Si el prefijo ya fija la plataforma (`@img/sharp-win32-*`), el comodín es solo arquitectura y ABI.
+	const fixesPlatform = new RegExp(`-(?:${PLATFORMS})-$`).test(match[1]);
+	return new RegExp(`^${prefix}${fixesPlatform ? "" : `(?:${PLATFORMS})-`}${ARCH_ABI}$`);
+}
+
+/** La excepción de un paquete: la de clave exacta `nombre@version` o, si no, la de un `namePattern` de la misma versión exacta. */
+export function exceptionFor(exceptions, name, version) {
+	const exact = exceptions[`${name}@${version}`];
+	if (exact) return exact;
+	for (const item of Object.values(exceptions)) {
+		if (item.namePattern !== undefined && item.version === version && platformNameRegex(item.namePattern).test(name)) return item;
+	}
+	return null;
+}
+
 /** Carga las excepciones y los textos de licencia verificados que aportan (scripts/third-party-texts).
  *  @returns {Record<string, any>} */
 export function loadExceptions() {
@@ -306,6 +332,12 @@ export function loadExceptions() {
 			if (sha256(normalizeText(text)) !== t.sha256) throw new Error(`Excepción ${key}: ${t.path} no coincide con el sha256 verificado`);
 			return { name: `(verified text: ${basename(t.path)})`, text };
 		});
+		if (item.namePattern !== undefined) {
+			platformNameRegex(item.namePattern);
+			if (typeof item.version !== "string" || key !== `${item.namePattern}@${item.version}`) {
+				throw new Error(`Excepción ${key}: con namePattern la clave es namePattern@version y version es obligatoria (versión exacta)`);
+			}
+		}
 		if (texts.length === 0 && !item.noText && !item.buildOnly && item.packageLicenseSha256 === undefined) {
 			throw new Error(`Excepción ${key}: sin texts, sin packageLicenseSha256 y sin noText ni buildOnly que expliquen la ausencia`);
 		}
@@ -343,7 +375,7 @@ export function applyPolicy(packages, exceptions) {
 	const errors = [];
 	const resolved = packages.map((pkg) => {
 		const key = keyOf(pkg);
-		const exception = exceptions[key] ?? null;
+		const exception = exceptionFor(exceptions, pkg.name, pkg.version);
 		const files = [];
 		if (pkg.dir) {
 			for (const name of licenseFileNames(readdirSync(pkg.dir))) {
@@ -891,6 +923,7 @@ export async function generate({ offlineOk = false } = {}) {
 	} catch (error) {
 		if (!offlineOk) {
 			console.error(`[third-party] No se pudieron generar los SBOM de KBOL: ${error.message}`);
+			if (/ENOENT/.test(error.message)) console.error("[third-party] uv no está disponible: ejecuta `node scripts/tools-fetch.mjs` (deja vendor/tools/uv) o instala uv en el PATH (versión fijada en UV de scripts/tools-fetch.mjs; en CI, astral-sh/setup-uv).");
 			console.error("[third-party] Hace falta red (GitHub) y uv. Solo en desarrollo local: --offline-ok (nunca en una compilación de publicación).");
 			process.exit(1);
 		}

@@ -1,5 +1,5 @@
 {
-	"_comment": "Excepciones a la politica de licencias de scripts/third-party.mjs. Clave: nombre@version exactos (una version nueva exige verificar de nuevo). Cada entrada necesita license (SPDX verificada), verified.on y verified.source (URL del fichero de licencia en el repositorio, a la version exacta); licenseSha256 fija el texto verificado, y licenseText aporta el texto si el paquete no trae fichero. Entradas de crates de Rust (clave nombre@version): corrigen o completan la licencia que declara el sbom.cdx.json interno de un binario nativo; buildOnly explica por qué una crate sin licencia en el SBOM no se enlaza en el binario.",
+	"_comment": "Excepciones a la politica de licencias de scripts/third-party.mjs. Clave: nombre@version exactos (una version nueva exige verificar de nuevo). Variantes por plataforma de un mismo paquete de binario: namePattern (prefijo terminado en guion y un solo asterisco final, que solo casa con sufijos de plataforma conocidos: win32|darwin|linux|linuxmusl|android|freebsd mas arquitectura y ABI) y version exacta, con clave namePattern@version; solo vale si todas las variantes declaran la misma licencia en el package-lock. Cada entrada necesita license (SPDX verificada), verified.on y verified.source (URL del fichero de licencia en el repositorio, a la version exacta); licenseSha256 fija el texto verificado, y licenseText aporta el texto si el paquete no trae fichero. Entradas de crates de Rust (clave nombre@version): corrigen o completan la licencia que declara el sbom.cdx.json interno de un binario nativo; buildOnly explica por qué una crate sin licencia en el SBOM no se enlaza en el binario.",
 	"@aws-sdk/credential-provider-http@3.972.86": {
 		"license": "Apache-2.0",
 		"texts": [
@@ -98,6 +98,26 @@
 			"note": "Monorepo: una sola licencia en la raíz; los paquetes declaran MIT en package.json."
 		}
 	},
+	"@img/sharp-libvips-*@1.3.4": {
+		"namePattern": "@img/sharp-libvips-*",
+		"version": "1.3.4",
+		"license": "LGPL-3.0-or-later",
+		"texts": [
+			{
+				"path": "third-party-texts/LGPL-3.0-or-later.txt",
+				"sha256": "6a6609aa2ab575dfd896d395b3bebc4c06937b10fcfdc818c9de25bb7def157b"
+			},
+			{
+				"path": "third-party-texts/GPL-3.0-or-later.txt",
+				"sha256": "e56ffee41741b12ec9e6f4da56d3f46c88bda6ca3016b5b0c0c8f6f7439142c9"
+			}
+		],
+		"verified": {
+			"on": "2026-12-05",
+			"source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0/text/LGPL-3.0-or-later.txt",
+			"note": "Variantes por plataforma de libvips precompilada (darwin, linux, linuxmusl); misma versión y misma licencia declarada (LGPL-3.0-or-later, comprobada en el package-lock de todas las variantes). Los paquetes no traen fichero de licencia; su README lista las bibliotecas enlazadas y sus licencias, las mismas que las de @img/sharp-win32-*. Se adjuntan los textos oficiales de la LGPL-3.0 y de la GPL-3.0 que esta incorpora (SPDX license-list-data v3.27.0; GPL: https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0/text/GPL-3.0-or-later.txt). Fuente de libvips: https://github.com/libvips/libvips; receta de la compilación: https://github.com/lovell/sharp-libvips."
+		}
+	},
 	"@img/sharp-wasm32@0.35.5": {
 		"license": "Apache-2.0 AND LGPL-3.0-or-later AND MIT",
 		"texts": [
@@ -116,7 +136,9 @@
 			"note": "El paquete trae solo el Apache-2.0 de sharp y no el texto de la LGPL de libvips y las bibliotecas que enlaza (lista y licencias en su README; versions.json). Se adjuntan los textos oficiales de la LGPL-3.0 y de la GPL-3.0 que esta incorpora (SPDX license-list-data v3.27.0; GPL: https://raw.githubusercontent.com/spdx/license-list-data/v3.27.0/text/GPL-3.0-or-later.txt). Fuente de libvips: https://github.com/libvips/libvips; receta de la compilación: https://github.com/lovell/sharp-libvips."
 		}
 	},
-	"@img/sharp-win32-x64@0.35.5": {
+	"@img/sharp-win32-*@0.35.5": {
+		"namePattern": "@img/sharp-win32-*",
+		"version": "0.35.5",
 		"license": "Apache-2.0 AND LGPL-3.0-or-later",
 		"texts": [
 			{
@@ -148,7 +170,9 @@
 			"note": "Monorepo: licencia en la raíz."
 		}
 	},
-	"@napi-rs/canvas-win32-x64-msvc@1.2.1": {
+	"@napi-rs/canvas-*@1.2.1": {
+		"namePattern": "@napi-rs/canvas-*",
+		"version": "1.2.1",
 		"license": "MIT",
 		"texts": [
 			{
@@ -159,7 +183,7 @@
 		"verified": {
 			"on": "2026-12-02",
 			"source": "https://raw.githubusercontent.com/Brooooooklyn/canvas/68cfe062d037aac0d1597e9cc6ea30dc00ccb389/LICENSE",
-			"note": "Binario nativo de @napi-rs/canvas; mismo repositorio y licencia que el paquete principal. El binario enlaza además Skia y otras bibliotecas: el sbom.cdx.json de dentro del propio paquete las lista."
+			"note": "Binarios nativos de @napi-rs/canvas (una variante por plataforma: win32, darwin, linux, android); misma versión, repositorio y licencia (MIT, comprobada en el campo license del package-lock de todas las variantes) que el paquete principal. El binario enlaza además Skia y otras bibliotecas: el sbom.cdx.json de dentro del propio paquete las lista."
 		}
 	},
 	"@next/env@16.4.6": {
@@ -176,7 +200,9 @@
 			"note": "Paquetes del monorepo de Next.js; licencia en la raíz."
 		}
 	},
-	"@next/swc-win32-x64-msvc@16.4.6": {
+	"@next/swc-*@16.4.6": {
+		"namePattern": "@next/swc-*",
+		"version": "16.4.6",
 		"license": "MIT",
 		"texts": [
 			{
@@ -187,7 +213,7 @@
 		"verified": {
 			"on": "2026-12-02",
 			"source": "https://raw.githubusercontent.com/vercel/next.js/dbc0bef022b75d2ed5e5060e7d512acb6fcc3806/license.md",
-			"note": "Paquetes del monorepo de Next.js; licencia en la raíz."
+			"note": "Paquetes del monorepo de Next.js; licencia en la raíz. @next/swc-* son los binarios nativos de cada plataforma (misma versión y licencia MIT en el package-lock)."
 		}
 	},
 	"@puppeteer/browsers@3.3.0": {
@@ -204,7 +230,9 @@
 			"note": "Monorepo: licencia en la raíz."
 		}
 	},
-	"@resvg/resvg-js-win32-x64-msvc@2.6.2": {
+	"@resvg/resvg-js-*@2.6.2": {
+		"namePattern": "@resvg/resvg-js-*",
+		"version": "2.6.2",
 		"license": "MPL-2.0",
 		"texts": [
 			{
@@ -215,7 +243,7 @@
 		"verified": {
 			"on": "2026-12-02",
 			"source": "https://raw.githubusercontent.com/yisibl/resvg-js/9de8ddd9dd62293006d849dd846a3b91ba992f23/LICENSE",
-			"note": "Binario nativo de @resvg/resvg-js; mismo repositorio y licencia. Fuente: https://github.com/yisibl/resvg-js (y resvg, https://github.com/linebender/resvg)."
+			"note": "Binarios nativos de @resvg/resvg-js (una variante por plataforma); misma versión, repositorio y licencia (MPL-2.0, comprobada en el campo license del package-lock de todas las variantes). Fuente: https://github.com/yisibl/resvg-js (y resvg, https://github.com/linebender/resvg)."
 		}
 	},
 	"anstyle@1.0.14": {

@@ -1,10 +1,10 @@
 /** Política de licencias, deduplicación de textos y detección de ausentes de scripts/third-party.mjs. Sin red ni build. */
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { applyNativePolicy, applyPolicy, dedupeTexts, embeddedComponents, FREETYPE_CREDIT, ICU, IJG_STATEMENT, installedPackages, isAllowed, licenseFileNames, licenseIds, licenseOfComponent, loadExceptions, loadSpdxTexts, missingFromNotices, parseSpdx, renderNotices, specialLicenses } from "../scripts/third-party.mjs";
+import { applyNativePolicy, applyPolicy, dedupeTexts, embeddedComponents, exceptionFor, FREETYPE, FREETYPE_CREDIT, ICU, IJG_STATEMENT, installedPackages, isAllowed, licenseFileNames, licenseIds, licenseOfComponent, loadExceptions, loadSpdxTexts, missingFromNotices, parseSpdx, platformNameRegex, renderNotices, specialLicenses } from "../scripts/third-party.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "third-party-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -178,6 +178,86 @@ describe("aplicación de la política a paquetes", () => {
 		assert.match(applyPolicy([pkg(lib, "lib", "1.0.0", "Apache-2.0 AND LGPL-3.0-or-later")], {}).errors[0] ?? "", /LGPL/);
 		const withText = fakePackage(base, "withtext", "1.0.0", { COPYING: "GNU LESSER GENERAL PUBLIC LICENSE Version 3" });
 		assert.deepEqual(applyPolicy([pkg(lib, "lib", "1.0.0", "Apache-2.0 AND LGPL-3.0-or-later"), pkg(withText, "withtext", "1.0.0", "LGPL-3.0-or-later")], {}).errors, []);
+	});
+});
+
+describe("excepciones por familia de plataforma (namePattern)", () => {
+	const names = (pattern: string, candidates: string[]) => candidates.filter((n) => platformNameRegex(pattern).test(n));
+
+	it("el patrón casa con las variantes por plataforma y con ningún otro paquete", () => {
+		assert.deepEqual(names("@napi-rs/canvas-*", [
+			"@napi-rs/canvas-linux-x64-gnu", "@napi-rs/canvas-darwin-arm64", "@napi-rs/canvas-win32-x64-msvc", "@napi-rs/canvas-linux-arm-gnueabihf",
+			"@napi-rs/canvas-android-arm64", "@napi-rs/canvas", "@napi-rs/canvas-extra", "@napi-rs/canvas-linux-x64-gnu-extra", "@napi-rs/canvas-linux",
+			"@napi-rs/canvasXlinux-x64-gnu", "@other/canvas-linux-x64-gnu", "canvas-linux-x64-gnu",
+		]), ["@napi-rs/canvas-linux-x64-gnu", "@napi-rs/canvas-darwin-arm64", "@napi-rs/canvas-win32-x64-msvc", "@napi-rs/canvas-linux-arm-gnueabihf", "@napi-rs/canvas-android-arm64"]);
+		assert.deepEqual(names("@img/sharp-libvips-*", ["@img/sharp-libvips-linuxmusl-x64", "@img/sharp-libvips-darwin-arm64", "@img/sharp-linux-x64", "@img/sharp-libvips", "@img/sharp-libvipsXlinux-x64"]), ["@img/sharp-libvips-linuxmusl-x64", "@img/sharp-libvips-darwin-arm64"]);
+		assert.deepEqual(names("@next/swc-*", ["@next/swc-linux-x64-gnu", "@next/swc-wasm-nodejs", "@next/swc-win32-ia32-msvc", "@next/env"]), ["@next/swc-linux-x64-gnu", "@next/swc-win32-ia32-msvc"]);
+	});
+
+	it("si el prefijo ya fija la plataforma, el comodín es solo arquitectura y ABI", () => {
+		assert.deepEqual(names("@img/sharp-win32-*", ["@img/sharp-win32-x64", "@img/sharp-win32-arm64", "@img/sharp-win32-ia32", "@img/sharp-win32-win32-x64", "@img/sharp-win32", "@img/sharp-win32-extra", "@img/sharp-linux-x64"]), ["@img/sharp-win32-x64", "@img/sharp-win32-arm64", "@img/sharp-win32-ia32"]);
+	});
+
+	it("el prefijo se toma literal: un punto no es un comodín", () => {
+		assert.deepEqual(names("pkg.name-*", ["pkg.name-linux-x64-gnu", "pkgXname-linux-x64-gnu"]), ["pkg.name-linux-x64-gnu"]);
+	});
+
+	it("rechaza patrones que no sean prefijo terminado en guion y un solo asterisco final", () => {
+		for (const bad of ["*", "@napi-rs/*", "@napi-rs/canvas*", "@napi-rs/canvas-*-gnu", "@napi-rs/*-*", "@napi-rs/canvas-**", "@napi-rs/canvas-", "canvas-?"]) {
+			assert.throws(() => platformNameRegex(bad), /namePattern/, bad);
+		}
+	});
+
+	it("una excepción con patrón sirve solo para la versión exacta y para los nombres que casan", () => {
+		const item = { namePattern: "@x/native-*", version: "1.0.0", license: "MIT", verified: { on: "2026-01-01", source: "https://example.invalid/LICENSE" }, texts: [] };
+		const exceptions = { "@x/native-*@1.0.0": item };
+		assert.equal(exceptionFor(exceptions, "@x/native-linux-x64-gnu", "1.0.0"), item);
+		assert.equal(exceptionFor(exceptions, "@x/native-linux-x64-gnu", "1.0.1"), null);
+		assert.equal(exceptionFor(exceptions, "@x/native", "1.0.0"), null);
+		assert.equal(exceptionFor(exceptions, "@x/native-extra", "1.0.0"), null);
+		const dir = fakePackage(join(scratch, "pattern"), "@x/native-darwin-arm64", "1.0.0", { LICENSE: "text" });
+		const pkg = { name: "@x/native-darwin-arm64", version: "1.0.0", dir, license: "Totally-Free-1.0", repository: null, tarball: null };
+		assert.deepEqual(applyPolicy([pkg], exceptions).errors, []);
+		assert.equal(applyPolicy([{ ...pkg, version: "1.0.1" }], exceptions).errors.length, 1);
+	});
+
+	it("el SBOM interno del binario de canvas instalado en esta plataforma lleva los commits de FreeType e ICU verificados", () => {
+		const scope = new URL("../node_modules/@napi-rs/", import.meta.url);
+		const installed = readdirSync(scope).filter((n) => n.startsWith("canvas-") && existsSync(new URL(`${n}/sbom.cdx.json`, scope)));
+		assert.ok(installed.length > 0, "hay un binario de canvas con sbom.cdx.json para esta plataforma");
+		for (const name of installed) {
+			const components: { name: string; version: string }[] = embeddedComponents(JSON.parse(readFileSync(new URL(`${name}/sbom.cdx.json`, scope), "utf8")));
+			assert.deepEqual(components.filter((c) => c.name === "freetype").map((c) => c.version), [FREETYPE.commit], name);
+			assert.deepEqual(components.filter((c) => c.name === "icu").map((c) => c.version), [ICU.commit], name);
+		}
+	});
+
+	it("las excepciones del repositorio con patrón declaran la versión exacta y su clave", () => {
+		const patterns = Object.entries(loadExceptions()).filter(([, e]) => e.namePattern);
+		assert.deepEqual(patterns.map(([, e]) => e.namePattern).sort(), ["@img/sharp-libvips-*", "@img/sharp-win32-*", "@napi-rs/canvas-*", "@next/swc-*", "@resvg/resvg-js-*"]);
+		for (const [key, e] of patterns) assert.equal(key, `${e.namePattern}@${e.version}`);
+	});
+
+	it("todas las variantes del package-lock (win32, darwin, linux...) pasan la política con la licencia verificada", () => {
+		const lock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta.url), "utf8")) as { packages: Record<string, { version?: string; license?: string }> };
+		const exceptions = loadExceptions();
+		const base = join(scratch, "lock");
+		const covered: { name: string; version: string; license: string | undefined }[] = [];
+		for (const [path, entry] of Object.entries(lock.packages)) {
+			const name = path.replace(/^node_modules\//, "");
+			if (!path.startsWith("node_modules/") || !entry.version) continue;
+			const exception = exceptionFor(exceptions, name, entry.version);
+			if (exception?.namePattern) covered.push({ name, version: entry.version, license: entry.license });
+		}
+		// Linux, macOS y Windows, y las demás plataformas que el lock enumera.
+		for (const name of ["@napi-rs/canvas-linux-x64-gnu", "@napi-rs/canvas-darwin-arm64", "@next/swc-linux-x64-gnu", "@next/swc-darwin-arm64", "@resvg/resvg-js-linux-x64-gnu", "@resvg/resvg-js-darwin-arm64", "@img/sharp-libvips-linux-x64", "@img/sharp-libvips-darwin-arm64", "@napi-rs/canvas-win32-x64-msvc", "@img/sharp-win32-x64"]) {
+			assert.ok(covered.some((c) => c.name === name), `${name} está en el lock y lo cubre un patrón`);
+		}
+		const packages = covered.map((c) => ({ name: c.name, version: c.version, dir: fakePackage(base, c.name, c.version), license: c.license ?? null, repository: null, tarball: null }));
+		const { errors } = applyPolicy(packages, exceptions);
+		assert.deepEqual(errors, []);
+		// La licencia que declara cada variante coincide con la verificada: el patrón no tapa una licencia distinta.
+		for (const c of covered) assert.equal(c.license, exceptionFor(exceptions, c.name, c.version)?.license, `${c.name}: licencia del lock distinta de la verificada`);
 	});
 });
 
