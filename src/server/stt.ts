@@ -15,12 +15,13 @@
  * Vulkan backend by itself when a driver and device exist and falls back to
  * the best CPU variant otherwise. No choice happens here.
  */
-import { spawn } from "node:child_process";
+import childProcess from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { DICTADO_MODELO, FALTA_DICTADO } from "../core/dictado-modelo.ts";
+import { entornoDeHijo } from "../core/entorno-hijo.ts";
 import { modeloGestionado } from "./stt-modelo.ts";
 
 export const STT_MODEL_FILE = DICTADO_MODELO.file;
@@ -100,8 +101,9 @@ export function parakeetTranscriber(engine: SttEngine): Transcriber {
 		try {
 			await writeFile(wav, pcmToWav(pcm));
 			return await new Promise<string>((resolve, reject) => {
-				const child = spawn(engine.cli, ["-m", engine.model, "-f", wav, "-t", String(threadCount()), "-np"], {
+				const child = childProcess.spawn(engine.cli, ["-m", engine.model, "-f", wav, "-t", String(threadCount()), "-np"], {
 					cwd: path.dirname(engine.cli),
+					env: entornoDeHijo("stt"),
 					windowsHide: true,
 					stdio: ["ignore", "pipe", "pipe"],
 				});

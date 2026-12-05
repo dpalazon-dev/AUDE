@@ -20,6 +20,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { carpetaLocal } = require("./migracion-nombre.cjs");
+const { entornoDeHijo } = require("./entorno-hijo.cjs");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 
@@ -75,10 +76,11 @@ async function descargar(destino) {
 /** bsdtar lee zip (Windows 10+, macOS); en Windows se usa el del sistema, porque el tar de Git no lee zip. */
 function descomprimir(zip, destino) {
 	const tar = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\Windows", "System32", "tar.exe") : "tar";
-	return ejecutar(tar, ["-xf", zip, "-C", destino], destino);
+	return ejecutar(tar, ["-xf", zip, "-C", destino], destino, entornoDeHijo("minimo"));
 }
 
-function ejecutar(comando, args, cwd, env = process.env) {
+/** `env` es obligatorio: ningún hijo hereda el entorno entero (H4, ./entorno-hijo.cjs). */
+function ejecutar(comando, args, cwd, env) {
 	return new Promise((resolve, reject) => {
 		const hijo = childProcess.spawn(comando, args, { cwd, env, windowsHide: true });
 		let salida = "";
@@ -124,7 +126,7 @@ async function prepararKbol({ base, uv, log }) {
 			}
 		}
 		fase("preparando el entorno de KBOL con uv");
-		await ejecutar(uv, ["sync", "--locked", "--no-dev"], dir, { ...process.env, UV_NO_PROGRESS: "1" });
+		await ejecutar(uv, ["sync", "--locked", "--no-dev"], dir, entornoDeHijo("uv-sync", { UV_NO_PROGRESS: "1" }));
 		fs.writeFileSync(path.join(dir, MARCA), `${KBOL.version}\n`, "utf8");
 		escribirEstado(base, { estado: "listo" });
 		log(`kbol: ${KBOL.version} lista en ${dir}`);
