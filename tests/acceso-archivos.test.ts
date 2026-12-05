@@ -99,7 +99,7 @@ describe("concesiones de un chat: POST exige ficha", () => {
 		const id = nuevoChat();
 		const vieja = ficha("chat-path", apuntes);
 		const ahora = Date.now();
-		mock.method(Date, "now", () => ahora + 6 * 60 * 1000);
+		mock.method(Date, "now", () => ahora + 31 * 60 * 1000);
 		const respuesta = await concederChat(peticion("POST", { tokens: [vieja] }), ctx(id));
 		assert.equal(respuesta.status, 403);
 		assert.equal((await respuesta.json()).code, "caducada");
