@@ -1,4 +1,4 @@
-"""Small read-only filesystem helpers for the LearnHarness skill.
+"""Small read-only filesystem helpers for the Aude skill.
 
 No application imports, discovery scans, migrations, caches, or writes. Paths
 inside the selected data folder may not resolve outside it. Imported-note paths
@@ -22,28 +22,32 @@ class DataError(Exception):
 
 
 def data_root(override: str | None = None) -> Path:
-    """Resolve an explicit data directory or the normal desktop location.
+    """Resolve an explicit data directory or the Aude installation's one.
 
+    The packaged app (Windows x64 only) keeps no data under its profile: the
+    folder the user chose is recorded as "datos" in %APPDATA%/Aude/rutas.json.
     Never create a missing directory or try a different installation. For a
     development copy or an app launched with LH_DATA_DIR, pass --data-dir.
     """
     if override is not None:
         root = Path(override).expanduser()
-    elif sys.platform == "darwin":
-        root = Path.home() / "Library" / "Application Support" / "LearnHarness" / "data"
     elif sys.platform == "win32":
         roaming = os.environ.get("APPDATA")
         if not roaming:
             raise DataError("APPDATA is not set; specify the learning data folder with --data-dir.")
-        root = Path(roaming) / "LearnHarness" / "data"
-    elif sys.platform.startswith("linux"):
-        configured = os.environ.get("XDG_CONFIG_HOME")
-        base = Path(configured) if configured else Path.home() / ".config"
-        if configured and not base.is_absolute():
-            raise DataError("XDG_CONFIG_HOME is relative; specify an absolute --data-dir instead.")
-        root = base / "LearnHarness" / "data"
+        paths_file = Path(roaming) / "Aude" / "rutas.json"
+        try:
+            with paths_file.open("r", encoding="utf-8") as source:
+                chosen = json.load(source).get("datos")
+        except FileNotFoundError:
+            raise DataError(f"{paths_file} not found; specify the learning data folder with --data-dir.") from None
+        except (OSError, UnicodeError, ValueError, AttributeError) as exc:
+            raise DataError(f"Cannot read {paths_file}: {exc}; specify --data-dir instead.") from exc
+        if not isinstance(chosen, str) or not chosen:
+            raise DataError(f'{paths_file} has no "datos" folder; specify --data-dir.')
+        root = Path(chosen)
     else:
-        raise DataError("Unknown desktop data location on this OS; specify --data-dir.")
+        raise DataError("Aude is only released for Windows; specify --data-dir.")
     try:
         root = root.resolve()
         if not root.is_dir():
@@ -116,7 +120,7 @@ def read_chat(root: Path, session_id: str) -> dict[str, Any]:
 
 def add_common_arguments(parser: argparse.ArgumentParser) -> None:
     """Common CLI options precede the subcommand, as shown in SKILL.md."""
-    parser.add_argument("--data-dir", metavar="PATH", help="LearnHarness data root (contains chats/ and/or graph/); default: normal desktop location")
+    parser.add_argument("--data-dir", metavar="PATH", help="Aude data folder (contains chats/ and/or graph/); default: the 'datos' folder in %%APPDATA%%/Aude/rutas.json")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown", help="Output format (default: markdown)")
 
 

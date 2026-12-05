@@ -1,6 +1,6 @@
 # Primeros pasos
 
-[English](first-steps.md) · [Vídeo completo (MP4, 86 s)](assets/primeros-pasos/primeros-pasos.mp4)
+[English](first-steps.md) · [Vídeo completo (MP4, 92 s)](assets/primeros-pasos/primeros-pasos.mp4)
 
 Del instalador a tu primera práctica, en cinco pasos. Las animaciones están hechas a partir de la interfaz real; los datos son de ejemplo. Los detalles de instalación, carpetas y ajustes están en [Primer uso](first-run.md).
 
@@ -29,7 +29,7 @@ Si usas [Claude Code](claude-code.md), actívalo en **Ajustes**. Después elige 
 
 ## 3. Crea un espacio y su plan
 
-![Un espacio nuevo desde el menú de espacios, «Crear plan» con el objetivo y las unidades que propone el tutor](assets/primeros-pasos/3-plan.gif)
+![Un espacio nuevo desde el menú de espacios, «Crear plan» con el objetivo y los temas que propone el tutor, aplicados desde «Por decidir»](assets/primeros-pasos/3-plan.gif)
 
 Crea un espacio por materia desde el menú de la barra lateral. En Inicio, pulsa **Crear plan** y escribe qué quieres poder hacer al final. Después pide al tutor una ruta: sus unidades llegan como propuestas y no entran en el plan hasta que las confirmas en **Por decidir**.
 

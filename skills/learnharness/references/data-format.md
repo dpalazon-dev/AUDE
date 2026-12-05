@@ -1,4 +1,4 @@
-# LearnHarness data: a field reference
+# Aude data: a field reference
 
 The files are the user's record, not an import format to rewrite. Work read-only.
 The bundled readers make common views convenient; they are not required for custom
@@ -24,7 +24,7 @@ jobs/<job-id>.json        Background work records; delivered artifacts also appe
 ```
 
 `settings.json`, downloaded models, caches, and provider debug logs are not needed
-to interpret learning history. `auth.json` is normally one directory above data;
+to interpret learning history. `auth.json` lives in `%APPDATA%\Aude`, outside the data folder;
 do not read it. Imported-note paths, research URLs, and artifact references are not
 automatically followed by the readers.
 
