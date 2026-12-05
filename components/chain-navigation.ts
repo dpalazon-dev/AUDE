@@ -66,11 +66,11 @@ export function useChainNavigation(rootRef: RefObject<HTMLDivElement | null>, se
 			const target = event.target instanceof Element ? event.target : null;
 			if (target && !root?.contains(target) && target !== document.body && target !== document.documentElement) return;
 			const fromSearch = target === searchRef.current;
-			if (fromSearch ? event.key !== "ArrowDown" : target?.closest('input:not([type="checkbox"]),textarea,[contenteditable="true"]')) return;
+			if (fromSearch ? event.key !== "ArrowDown" : target?.closest('input,textarea,[contenteditable="true"]')) return;
 			if (event.key === " ") {
 				if (target?.closest('button,a[href],[role="button"]') && !target.closest("[data-chain-nav-row]")) return;
 				const row = readRows().find((row) => row.key === active.current);
-				const checkbox = row?.element.querySelector<HTMLInputElement>('input[type="checkbox"]');
+				const checkbox = row?.element.querySelector<HTMLButtonElement>('button[role="checkbox"]');
 				if (!row || !checkbox || checkbox.disabled) return;
 				event.preventDefault(); event.stopPropagation(); checkbox.click(); highlight(row.key, true);
 				return;

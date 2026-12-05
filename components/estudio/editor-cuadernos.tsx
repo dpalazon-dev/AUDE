@@ -56,6 +56,7 @@ import {
 } from "./pagina";
 import { EditorMarkdown } from "./editor-markdown";
 import type { ComandoBarra } from "./editor-markdown-nucleo";
+import { useConfirmar } from "@/components/use-confirmar";
 import {
 	aEditor, comandosDeInsertables, dentroDeEnvoltorio, deEditor, hayTextoAntes, hayTextoDespues, offsetDePos, parrafosSueltos, partirEn, posDeOffset, REGLAS_CUADERNO, serializarMd, tramosDeNota,
 } from "./editor-cuaderno-nucleo";
@@ -874,6 +875,7 @@ const RETARDO_GUARDADO = 700;
 /** El editor conectado: guarda poco después de cada cambio, en orden, con la revisión que devolvió el último guardado. */
 export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: { id: string; nuevo?: boolean; insertar?: InsertarAlAbrir; truncado?: number; nota?: string }) {
 	const router = useRouter();
+	const { confirmar, dialogo } = useConfirmar();
 	const [cuaderno, setCuaderno] = useState<Cuaderno | null>(null);
 	/** Escuchar al tutor (ticket 12j): cada comentario o respuesta nueva se lee si quien estudia lo encendió; escribir y Escape la cortan. */
 	const voz = useEscuchar(cuaderno);
@@ -1329,10 +1331,17 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 						if (out.count) descargar(out.filename, out.text); else setGuardado({ tipo: "aviso", texto: "No hay preguntas completas que exportar." });
 					}),
 					borrar: () => {
-						if (!window.confirm(`¿Mover «${cuaderno.title}» a la papelera? Sale de Cuadernos y de su unidad; el archivo queda en la papelera de los datos de Estudio.`)) return;
-						void trasGuardar(async () => {
-							await llamarEstudio("borrar-cuaderno", { id, expectedRevision: revision.current });
-							router.push(RUTA_CUADERNOS);
+						void confirmar({
+							titulo: `¿Mover «${cuaderno.title}» a la papelera?`,
+							descripcion: "Sale de Cuadernos y de su unidad; el archivo queda en la papelera de los datos de Estudio.",
+							confirmar: "Mover a la papelera",
+							destructiva: true,
+						}).then(acepta => {
+							if (!acepta) return;
+							void trasGuardar(async () => {
+								await llamarEstudio("borrar-cuaderno", { id, expectedRevision: revision.current });
+								router.push(RUTA_CUADERNOS);
+							});
 						});
 					},
 					practicar: (bloqueId) => {
@@ -1344,6 +1353,7 @@ export function EditorCuaderno({ id, nuevo = false, insertar, truncado, nota }: 
 					},
 				}}
 			/>
+			{dialogo}
 		</div>
 	);
 }

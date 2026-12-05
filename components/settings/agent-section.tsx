@@ -79,6 +79,7 @@ import { prettyModel } from "@/components/usage-format";
 import { cn } from "@/lib/utils";
 import { SettingsGroup, SettingsRow, SettingsMenuTrigger, Toggle, CommitInput } from "./controls.tsx";
 import { ModelMenuList, ThinkingMenuList, thinkingLevelLabel } from "./model-menu";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ChatGPTBackgroundAccess } from "./chatgpt-connection";
 import { NativeSubscriptionBackgroundAccess } from "./subscription-connections";
 import { AYUDA_INSTRUCCIONES, cadenaDeAgente, fichaInstruccion } from "@/components/estudio/instrucciones-sistema";
@@ -913,31 +914,19 @@ export function AgentSection({
 							hint="Cómo comprueban lo que entiendes el tutor y el sondeador"
 							testid="quiz-mechanics-row"
 						>
-							<div
-								role="radiogroup"
+							<RadioGroup
+								value={free ? "free" : "choice"}
+								onValueChange={(m) => onSectionChange(composeQuizMechanics(agent, m as "choice" | "free"))}
 								aria-label="Tipo de preguntas de comprobación"
-								className="flex rounded-lg border border-border/60 bg-muted/30 p-0.5"
-								>
-								{(["choice", "free"] as const).map((m) => {
-									const active = m === "free" ? free : !free;
-									return (
-										<button
-											key={m}
-											type="button"
-											role="radio"
-											aria-checked={active}
-											data-testid={`quiz-mechanics-${m}`}
-											onClick={() => onSectionChange(composeQuizMechanics(agent, m))}
-											className={cn(
-												"anillo-foco h-8 rounded-md px-3 text-sm font-medium transition-colors",
-												active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-											)}
-										>
-											{m === "choice" ? "Opción múltiple" : "Recuerdo libre"}
-										</button>
-									);
-								})}
-							</div>
+								className="flex gap-4"
+							>
+								{(["choice", "free"] as const).map((m) => (
+									<label key={m} className="flex cursor-pointer items-center gap-2 text-sm">
+										<RadioGroupItem value={m} data-testid={`quiz-mechanics-${m}`} />
+										{m === "choice" ? "Opción múltiple" : "Recuerdo libre"}
+									</label>
+								))}
+							</RadioGroup>
 						</SettingsRow>
 					);
 				})()}

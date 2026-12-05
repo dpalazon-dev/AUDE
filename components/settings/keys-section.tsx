@@ -43,6 +43,7 @@ import { useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers
 import { isInteractionScopeEligible } from "@/components/interaction-scope";
 import { MenuShell } from "@/components/menu-shell";
 import { notifySettingsSaved } from "@/components/settings-signal";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /** One pi-ai provider with plain API-key auth (the Platform seam —
  *  derived from pi-ai's own env-key table; no drift possible). */
@@ -916,7 +917,7 @@ function CustomEndpointEditor({
 				</Select>
 			</label>
 			{authMode === "apiKey" && keySource === "env" && <p className="text-xs text-muted-foreground" data-testid="custom-env-owned">La clave en uso viene de una variable de entorno. Para sustituirla, cambia esa variable.</p>}
-			{authMode === "apiKey" && keyPresent && (changedTarget || keyReuseRequired) && <label className="text-xs"><input type="checkbox" data-testid="custom-reuse-key" checked={reuseKey} onChange={(e) => setReuseKey(e.target.checked)} /> Usar con esta URL la clave que ya está en uso</label>}
+			{authMode === "apiKey" && keyPresent && (changedTarget || keyReuseRequired) && <label className="flex items-center gap-2 text-xs"><Checkbox data-testid="custom-reuse-key" checked={reuseKey} onCheckedChange={(next) => setReuseKey(next === true)} /> Usar con esta URL la clave que ya está en uso</label>}
 			<div className="flex items-center gap-2">
 				{authMode === "apiKey" && <input
 					type="password"

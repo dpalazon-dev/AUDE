@@ -74,7 +74,7 @@ async function montar(s: Servidor, insertar?: "nota" | "pregunta", nota?: string
 	w.localStorage = { getItem: (k: string) => almacenLocal.get(k) ?? null, setItem: (k: string, v: string) => { almacenLocal.set(k, v); }, removeItem: (k: string) => { almacenLocal.delete(k); } };
 	const globals: Record<string, unknown> = {
 		window: dom.window, document: dom.document, HTMLElement: w.HTMLElement, Element: w.Element, Node: w.Node, SVGElement: w.SVGElement,
-		IS_REACT_ACT_ENVIRONMENT: true, ResizeObserver: Observador,
+		IS_REACT_ACT_ENVIRONMENT: true, ResizeObserver: Observador, HTMLFormElement: w.HTMLFormElement,
 		// Lo que usan el desplegable de Radix (recorrer el foco) y cmdk, y linkedom no trae.
 		HTMLInputElement: (dom.window as unknown as { HTMLInputElement: unknown }).HTMLInputElement,
 		NodeFilter: (dom.window as unknown as { NodeFilter?: unknown }).NodeFilter ?? { SHOW_ELEMENT: 1, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 }, HTMLIFrameElement: class {}, ...instalarProseMirror(dom),

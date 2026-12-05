@@ -1,7 +1,9 @@
 "use client";
 
-import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ComponentProps, CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { ChevronRightIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /** Private presentation only. Callers retain hierarchy, identity and behavior. */
 type RowVariant = "branch" | "compact" | "detail";
@@ -46,8 +48,8 @@ export function TreeSelectionSpacer() {
 	return <span aria-hidden="true" className="size-3.5 shrink-0" />;
 }
 
-export function TreeCheckbox({ indeterminate = false, className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { indeterminate?: boolean }) {
-	return <input {...props} type="checkbox" ref={element => { if (element) element.indeterminate = indeterminate; }} className={classes("size-3.5 shrink-0 accent-primary", className)} />;
+export function TreeCheckbox({ indeterminate = false, checked, className, ...props }: Omit<ComponentProps<typeof Checkbox>, "checked"> & { checked: boolean; indeterminate?: boolean }) {
+	return <Checkbox {...props} checked={indeterminate ? "indeterminate" : checked} className={cn("size-3.5", className)} />;
 }
 
 export function TreeDisclosure({ open, plain = false, className, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-expanded"> & { open: boolean; plain?: boolean }) {

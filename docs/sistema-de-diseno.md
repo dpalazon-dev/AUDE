@@ -49,15 +49,15 @@ No se migra a otra librería de componentes. Lo que falte se añade a `component
 | Acciones de un mensaje | Botones `ghost` `icon-sm` con `Hint`, visibles al pasar el ratón o con el foco | `components/acciones-mensaje.tsx` | Como Claude Code: solo iconos (Copiar, Bifurcar desde aquí, Fijar) con su nombre al pasar |
 | Acción | `Button` | Existe | Variantes en «Jerarquía de botones». Nunca un `<button>` nativo con clases propias |
 | Acción solo con icono | `Button size="icon-sm"` (o `icon-xs`) + `Hint` | Existen | El `Hint` lleva el nombre y el atajo. `aria-label` obligatorio |
-| Encender o apagar algo con efecto inmediato | `Switch` + texto visible | **A crear** (Radix Switch) | Sustituye a `Toggle` de `components/settings/controls.tsx` y a las píldoras con punto de Cuadernos (`modo-proactivo.tsx`, `escuchar-cuaderno.tsx`). La etiqueta va al lado, nunca solo en `title` |
+| Encender o apagar algo con efecto inmediato | `Switch` + texto visible | Existe (`components/ui/switch.tsx`, Radix Switch) | Sustituye a `Toggle` de `components/settings/controls.tsx` y a las píldoras con punto de Cuadernos (`modo-proactivo.tsx`, `escuchar-cuaderno.tsx`). La etiqueta va al lado, nunca solo en `title` |
 | Elegir una opción entre 2 y 4, visibles a la vez | `ToggleGroup type="single"` con forma segmentada | **A crear** (Radix ToggleGroup) | Rangos de la agenda, valoración del intento. Navegación con flechas de Radix |
 | Elegir una opción entre muchas | `Select` | Existe (`components/ui/select.tsx`, Radix Select) | Sustituye a los 11 `<select>` nativos y a `ThinSelect`. Con buscador si pasan de ~12 opciones: `Command` dentro de `Popover` |
-| Elegir un color o una apariencia | `RadioGroup` con muestras | **A crear** (Radix RadioGroup) | Tintas, personajes. Cada muestra con nombre visible o `aria-label` |
+| Elegir un color o una apariencia | `RadioGroup` con muestras | Existe (`components/ui/radio-group.tsx`, Radix RadioGroup); las muestras de color siguen pendientes | Tintas, personajes. Cada muestra con nombre visible o `aria-label` |
 | Lista de acciones sobre un objeto | `DropdownMenu` | Existe | Menú «⋯», clic derecho de las filas |
 | Contenido o ajustes flotantes, con controles dentro | `Popover` | **A crear** (Radix Popover) | La barra del margen de Cuadernos, la futura entrada «Tutor: …». Escape cierra y el foco vuelve al disparador |
 | Buscar y ejecutar | `Command` (en `Dialog` o `Popover`) | Existe | Paleta ⌘K, menú «/» del editor |
 | Explicar un control | `Hint` (tooltip) | Existe | Solo información extra. Lo imprescindible se ve sin pasar el ratón |
-| Confirmar algo que no se puede deshacer | `AlertDialog` | **A crear** (Radix AlertDialog) | Prohibido `window.confirm`. Botón con el verbo («Mover a la papelera»), no «Aceptar» |
+| Confirmar algo que no se puede deshacer | `AlertDialog` | Existe (`components/ui/alert-dialog.tsx`, Radix AlertDialog; `useConfirmar()` en `components/use-confirmar.tsx` devuelve una promesa) | Prohibido `window.confirm`. Botón con el verbo («Mover a la papelera»), no «Aceptar» |
 | Ventana con un formulario o una tarea | `Dialog` / `Sheet` | Existen | `Sheet` para paneles laterales (Propiedades) |
 | Texto de una línea / de varias | `Input` / `Textarea` | Existen | Hace falta añadir `size="sm"` y la variante `ghost` (sin borde, para títulos y campos en línea). El contorno de un campo va en `--lh-linea-control`. Ningún archivo define su propia constante `campo` |
 | Etiqueta de estado o recuento, no interactiva | `Badge` | **A crear** (cva) | Absorbe `StatusBadge`. El color de un estado viene de los tokens `--lh-error/success/warning` o de `--lh-accent` |
