@@ -50,38 +50,40 @@ class DataHelpersTest(unittest.TestCase):
             _data.data_root(str(target))
         self.assertFalse(target.exists())
 
-    def test_mac_standard_root(self):
-        expected = self.base / "Library" / "Application Support" / "LearnHarness" / "data"
-        expected.mkdir(parents=True)
-        with patch.object(_data.sys, "platform", "darwin"), patch.object(Path, "home", return_value=self.base):
-            self.assertEqual(_data.data_root(), expected.resolve())
+    def write_rutas(self, content):
+        folder = self.base / "roaming" / "Aude"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "rutas.json").write_text(content, encoding="utf-8")
 
-    def test_windows_standard_root(self):
-        expected = self.base / "roaming" / "LearnHarness" / "data"
-        expected.mkdir(parents=True)
+    def windows_root(self):
         with patch.object(_data.sys, "platform", "win32"), patch.dict(os.environ, {"APPDATA": str(self.base / "roaming")}):
-            self.assertEqual(_data.data_root(), expected.resolve())
+            return _data.data_root()
+
+    def test_windows_root_comes_from_rutas_json(self):
+        self.write_rutas(json.dumps({"datos": str(self.root)}))
+        self.assertEqual(self.windows_root(), self.root.resolve())
+
+    def test_windows_without_rutas_json_requires_explicit_root(self):
+        with self.assertRaisesRegex(_data.DataError, "--data-dir"):
+            self.windows_root()
+
+    def test_windows_invalid_rutas_json_requires_explicit_root(self):
+        for content in ("{", "[]", json.dumps({"conocimiento": "x"}), json.dumps({"datos": 3})):
+            with self.subTest(content=content):
+                self.write_rutas(content)
+                with self.assertRaisesRegex(_data.DataError, "--data-dir"):
+                    self.windows_root()
 
     def test_windows_missing_appdata_requires_explicit_root(self):
         with patch.object(_data.sys, "platform", "win32"), patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(_data.DataError, "--data-dir"):
                 _data.data_root()
 
-    def test_linux_xdg_and_fallback(self):
-        xdg = self.base / "config"
-        expected = xdg / "LearnHarness" / "data"
-        expected.mkdir(parents=True)
-        with patch.object(_data.sys, "platform", "linux"), patch.dict(os.environ, {"XDG_CONFIG_HOME": str(xdg)}):
-            self.assertEqual(_data.data_root(), expected.resolve())
-        fallback = self.base / ".config" / "LearnHarness" / "data"
-        fallback.mkdir(parents=True)
-        with patch.object(_data.sys, "platform", "linux"), patch.object(Path, "home", return_value=self.base), patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(_data.data_root(), fallback.resolve())
-
-    def test_relative_xdg_is_explicit_error(self):
-        with patch.object(_data.sys, "platform", "linux"), patch.dict(os.environ, {"XDG_CONFIG_HOME": "relative"}):
-            with self.assertRaisesRegex(_data.DataError, "relative"):
-                _data.data_root()
+    def test_other_platforms_require_explicit_root(self):
+        for platform in ("darwin", "linux"):
+            with self.subTest(platform=platform), patch.object(_data.sys, "platform", platform):
+                with self.assertRaisesRegex(_data.DataError, "--data-dir"):
+                    _data.data_root()
 
     def test_explicit_root_works_on_unknown_os(self):
         with patch.object(_data.sys, "platform", "unknown"):
