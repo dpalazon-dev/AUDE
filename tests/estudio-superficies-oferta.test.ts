@@ -58,7 +58,7 @@ test('la oferta pendiente: surfaceId con el id del registro, contenido, ocupado/
 
   const s = await f.superficie(idDe(nb, 'p1'));
   assert.equal(s!.createSurface.surfaceId, `OfertaDelMargen:${nb.id}:c1:p1`);
-  assert.equal(s!.createSurface.catalogId, 'harnessacademico.app:estudio/v1');
+  assert.equal(s!.createSurface.catalogId, 'aude.app:estudio/v1');
   assert.deepEqual(s!.createSurface.dataModel, { ocupado: false, error: '' });
   const r = raiz(s);
   assert.deepEqual([r.component, r.estado, r.tipo, r.pregunta, r.respuesta], ['OfertaDelMargen', 'pendiente', 'recuperacion', '¿Por qué uno?', 'Porque es el primero.']);

@@ -125,7 +125,7 @@ try {
         $manifest = Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json
         if (-not $manifest.scripts.'desktop:dist:win') { throw 'Este commit no incluye desktop:dist:win.' }
         $signature = (Get-FileHash -LiteralPath 'package-lock.json').Hash
-        $stamp = Join-Path $build 'node_modules\.harnessacademico-locks'
+        $stamp = Join-Path $build 'node_modules\.aude-locks'
         $existing = if (Test-Path -LiteralPath $stamp) { (Get-Content -LiteralPath $stamp -Raw).Trim() }
         if ($signature -ne $existing -or -not (Test-Path -LiteralPath 'node_modules\electron\package.json')) {
             $step = 'Instalar las dependencias fijadas en el lockfile'
@@ -166,7 +166,7 @@ try {
     Write-Host "Instalado $sha en $($timer.Elapsed)."
     if (-not $SinPrecalentar) {
         $step = 'Precalentar el primer arranque'
-        Invoke-Precalentamiento -Directorio (Join-Path $env:LOCALAPPDATA 'Programs\harnessacademico')
+        Invoke-Precalentamiento -Directorio (Join-Path $env:LOCALAPPDATA 'Programs\aude')
         Write-Host "Listo en $($timer.Elapsed)."
     }
 } catch {

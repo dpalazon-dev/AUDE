@@ -11,7 +11,7 @@ import { GUIA_KBOL, comprobarKbol, errorDeUv, type RequisitosKbol } from './kbol
  * la primera vez que se convierte un PDF (Hugging Face). Sin Docling la app funciona; solo incorporar un PDF lo necesita. */
 const DI = ['tools', 'di'];
 /** Existe mientras una preparación no ha terminado, también si el proceso murió a medias. */
-const INCOMPLETO = '.harnessacademico-preparando';
+const INCOMPLETO = '.aude-preparando';
 
 /** ¿Está preparada la lectura de PDF? El entorno de `tools/di` existe y ninguna preparación quedó a medias.
  * Un entorno que alguien sincronizó a mano también cuenta. */

@@ -95,7 +95,7 @@ describe("una superficie que no valida", () => {
 	it("pinta la alternativa", async () => {
 		const corrupta: A2uiCreateSurface = {
 			version: "1.0",
-			createSurface: { surfaceId: "call-1", catalogId: "harnessacademico.app:nucleo/v1", components: [{ id: "root", component: "Pregunta" }] },
+			createSurface: { surfaceId: "call-1", catalogId: "aude.app:nucleo/v1", components: [{ id: "root", component: "Pregunta" }] },
 		};
 		const host = await sinRuidoDeConsola(() =>
 			montar(<Superficie mensaje={corrupta} surfaceId="call-1" activa onAction={async () => true} fallback={<p>alternativa</p>} />),
@@ -118,7 +118,7 @@ describe("respaldo de una pendiente que no se puede pintar", () => {
 	it("una superficie pendiente que no valida cae al respaldo y se puede descartar", async () => {
 		const corrupta: A2uiCreateSurface = {
 			version: "1.0",
-			createSurface: { surfaceId: "call-1", catalogId: "harnessacademico.app:nucleo/v1", components: [{ id: "root", component: "Pregunta" }] },
+			createSurface: { surfaceId: "call-1", catalogId: "aude.app:nucleo/v1", components: [{ id: "root", component: "Pregunta" }] },
 		};
 		let descartes = 0;
 		const host = await sinRuidoDeConsola(() =>
