@@ -50,7 +50,7 @@ test('el resultado de la herramienta lleva solo el id del registro, y de ahí sa
   assert.deepEqual(registroDeHerramienta('estudio_proponer_plan', details), { componente: 'PropuestaDePlan', id: details.planId });
   const s = await f.superficie('PropuestaDePlan', details.planId);
   assert.equal(s!.createSurface.surfaceId, `PropuestaDePlan:${details.planId}`);
-  assert.equal(s!.createSurface.catalogId, 'harnessacademico.app:estudio/v1');
+  assert.equal(s!.createSurface.catalogId, 'aude.app:estudio/v1');
   const r = raiz(s);
   assert.deepEqual([r.component, r.estado, r.objetivo], ['PropuestaDePlan', 'pendiente', 'Cálculo']);
   assert.deepEqual(r.elementos, [{ tipo: 'tema', titulo: 'Regla de la cadena' }, { tipo: 'hito', titulo: 'Parcial', fecha: '2027-01-15' }]);

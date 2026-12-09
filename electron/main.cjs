@@ -55,7 +55,7 @@ const DISPLAY_NAME = PRODUCT_NAME;
 
 // APP NAME → userData (owner, 2026-10-10): the Application Support dir is
 // exactly the product name in dev AND packaged. Packaged Electron would
-// otherwise derive it from package.json "name" (lowercase "harnessacademico"),
+// otherwise derive it from package.json "name" (lowercase "aude"),
 // and productName metadata alone doesn't reach app.name.
 // Main.log: every line goes through the redactor (secrets and personal paths) before it leaves (H12). It is built on the
 // first log() with the home, userData and app paths and refreshed in main() once the data, knowledge, store and uv paths
@@ -206,7 +206,7 @@ let subscriptionChild = null;
 let desktopAPISecret = null;
 let reopenWindow = null;
 const trustedAppWindows = new Set();
-// Fork HarnessAcademico (2026-11): local session log (registro.cjs). Null when
+// Fork Aude (2026-11): local session log (registro.cjs). Null when
 // disabled (off by default when packaged; HA_REGISTRO / "registro" in rutas.json override) or before main().
 let registro = null;
 let observadorVentanas = null;
@@ -273,7 +273,7 @@ function log(line) {
 		const dir = path.join(app.getPath("userData"), "logs");
 		fs.mkdirSync(dir, { recursive: true });
 		const file = path.join(dir, "main.log");
-		// Fork HarnessAcademico: rotate at 5 MB, keeping one previous copy.
+		// Fork Aude: rotate at 5 MB, keeping one previous copy.
 		try {
 			if (fs.statSync(file).size > 5 * 1024 * 1024) fs.renameSync(file, `${file}.1`);
 		} catch { /* no file yet */ }
@@ -567,7 +567,7 @@ function createWindow(url) {
  * lights, is impossible without rebuilding the window). */
 const ZOOM_LADDER = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 
-/* ── Actualizaciones (fork HarnessAcademico) ──────────────────────────────
+/* ── Actualizaciones (fork Aude) ──────────────────────────────
  *
  * Única conexión que la app hace por su cuenta: mirar si hay una versión
  * nueva publicada y bajarla. Sin telemetría. electron-updater solo pide
@@ -941,7 +941,7 @@ async function main() {
 	}
 	if (!cerrojo.ok) {
 		log(`already open in ${cerrojo.modo} mode (pid ${cerrojo.pid}) — exiting`);
-		if (!cerrojo.pid) dialog.showErrorBox("Cerrojo de datos incompleto", `Cierra ambas versiones de Aude. Si el problema continúa, revisa el archivo harnessacademico.lock de ${dataDir} antes de retirarlo manualmente.`);
+		if (!cerrojo.pid) dialog.showErrorBox("Cerrojo de datos incompleto", `Cierra ambas versiones de Aude. Si el problema continúa, revisa el archivo aude.lock de ${dataDir} antes de retirarlo manualmente.`);
 		else dialog.showErrorBox("Aude ya está abierto", `Aude ya está abierto en modo ${cerrojo.modo ?? "desconocido"} (PID ${cerrojo.pid}).\n\nCiérralo antes de abrir otro: comparten la carpeta de datos.`);
 		app.exit(1);
 		return;
@@ -955,7 +955,7 @@ async function main() {
 	// userData/logs/sesiones, summary written on quit. Never blocks startup.
 	iniciarRegistro(dataDir);
 
-	// Fork HarnessAcademico: which KBOL checkout the server will use, with its
+	// Fork Aude: which KBOL checkout the server will use, with its
 	// commit and versions, so the log says which revision wrote the base.
 	// Same resolution as Estudio (rutas.json/env, else the copy this app manages).
 	try {

@@ -261,7 +261,7 @@ function npmInventory() {
 	if (absent.length > 0) throw new Error(`Paquetes que npm sbom no lista: ${absent.join(", ")}`);
 	const components = full.components.filter((c) => dirs.has(`${nameOf(c)}@${c.version}`)).map((c) => {
 		if (!swept.has(`${nameOf(c)}@${c.version}`)) return c;
-		return { ...c, properties: [...(c.properties ?? []), { name: "harnessacademico:note", value: "development dependency carried into the server payload by Next's file tracing" }] };
+		return { ...c, properties: [...(c.properties ?? []), { name: "aude:note", value: "development dependency carried into the server payload by Next's file tracing" }] };
 	});
 	const refs = new Set(components.map((c) => c["bom-ref"]));
 	const rootPackage = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -457,8 +457,8 @@ export function applyNativePolicy(native, exceptions) {
 /** El componente tal como lo declara el SBOM del paquete, con la licencia verificada si hay excepción. */
 function embeddedBomComponent(c) {
 	if (!c.exception) return c.component;
-	const properties = [...(c.component.properties ?? []), { name: "harnessacademico:license-verified", value: c.exception.verified.source }];
-	if (c.buildOnly) properties.push({ name: "harnessacademico:distribution", value: "build-time-only, not linked into the binary" });
+	const properties = [...(c.component.properties ?? []), { name: "aude:license-verified", value: c.exception.verified.source }];
+	if (c.buildOnly) properties.push({ name: "aude:distribution", value: "build-time-only, not linked into the binary" });
 	return { ...c.component, licenses: [{ expression: c.license }], properties };
 }
 
@@ -466,7 +466,7 @@ function embeddedBomComponent(c) {
 export function componentsBom(rootPackage, native) {
 	const electronVersion = JSON.parse(readFileSync(join(root, "node_modules", "electron", "package.json"), "utf8")).version;
 	const engineVersion = /-(b\d+)-/.exec(ENGINE.name)?.[1] ?? "unknown";
-	const property = (value) => [{ name: "harnessacademico:distribution", value }];
+	const property = (value) => [{ name: "aude:distribution", value }];
 	const components = [
 		{
 			type: "framework", name: "Electron", version: electronVersion, purl: `pkg:generic/electron@${electronVersion}`,

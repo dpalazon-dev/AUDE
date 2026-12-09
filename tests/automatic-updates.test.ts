@@ -289,7 +289,7 @@ describe("empaquetado con feed de actualizaciones", () => {
 	it("electron-builder.yml declara la identidad del fork y el feed de GitHub Releases del repo público", () => {
 		const text = readFileSync(new URL("../electron-builder.yml", import.meta.url), "utf8");
 		assert.match(text, /^productName: Aude\s*$/m);
-		assert.match(text, /^appId: com\.harnessacademico\.app\s*$/m);
+		assert.match(text, /^appId: com\.aude\.app\s*$/m);
 		assert.match(text, /^publish:\s*\r?\n\s+provider: github\s*\r?\n\s+owner: dpalazon-dev\s*\r?\n\s+repo: AUDE\s*\r?\n\s+releaseType: release\s*$/m);
 		assert.doesNotMatch(text, /amosblomqvist/);
 	});

@@ -36,7 +36,7 @@ const KBOL = {
 	raiz: "KBOL-0.13.1",
 };
 /** Existe solo cuando la copia está completa (descargada, verificada y sincronizada). */
-const MARCA = ".harnessacademico-listo";
+const MARCA = ".aude-listo";
 const ESTADO = "estado.json";
 
 /** `%LOCALAPPDATA%\Aude\kbol` (en otros sistemas, `~/.local/share/Aude/kbol`). Si solo hay una copia lista bajo el nombre

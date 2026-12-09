@@ -4,7 +4,7 @@ const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const { randomUUID } = require("node:crypto");
 
-const NOMBRE_CERROJO = "harnessacademico.lock";
+const NOMBRE_CERROJO = "aude.lock";
 
 function estaVivo(pid) {
 	try {

@@ -284,9 +284,9 @@ describe("desktop packaging policy", () => {
 			{ target: "AppImage", arch: ["x64"] }, { target: "deb", arch: ["x64"] },
 		]);
 		assert.equal(config.linux.syncDesktopName, true);
-		// Own identity (Aude) and its own update feed (public GitHub Releases); appId stays so installs upgrade in place.
+		// Own identity (Aude) and its own update feed (public GitHub Releases); appId is Aude's own.
 		assert.equal(config.productName, "Aude");
-		assert.equal(config.appId, "com.harnessacademico.app");
+		assert.equal(config.appId, "com.aude.app");
 		assert.notEqual(config.appId, "com.learnharness.LearnHarness");
 		assert.deepEqual(config.publish, { provider: "github", owner: "dpalazon-dev", repo: "AUDE", releaseType: "release" });
 	});
@@ -295,7 +295,7 @@ describe("desktop packaging policy", () => {
 		const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 		assert.equal(pkg.author.name, "Amos Blomqvist");
 		assert.equal(pkg.author.email, "255718537+amosblomqvist@users.noreply.github.com");
-		// Fork HarnessAcademico: the homepage is the fork's public repository.
+		// Fork Aude: the homepage is the fork's public repository.
 		assert.equal(pkg.homepage, "https://github.com/dpalazon-dev/AUDE");
 		assert.equal(pkg.desktopName, "learnharness.desktop");
 	});
@@ -425,14 +425,14 @@ describe("desktop release workflow", () => {
 			assert.ok(native);
 			assert.ok(native.run?.startsWith("npx electron --import tsx --test "));
 			assert.equal(native.env?.ELECTRON_RUN_AS_NODE, "1");
-			// Fork HarnessAcademico: release.yml packages through desktop:dist:win, which runs smoke-server --electron itself.
+			// Fork Aude: release.yml packages through desktop:dist:win, which runs smoke-server --electron itself.
 			const smoke = filename === "ci.yml" ? "node scripts/smoke-server.mjs --electron" : "npm run desktop:dist:win";
 			assert.ok(steps.some(step => step.run === smoke));
 		}
 	});
 
 	it("packages only the Windows x64 installer and uploads it with its SHA-256 to the draft", () => {
-		// Fork HarnessAcademico: no macOS or Linux packaging, no signing secrets.
+		// Fork Aude: no macOS or Linux packaging, no signing secrets.
 		assert.equal(packaging["runs-on"], "windows-2025");
 		assert.equal(packaging.strategy, undefined);
 		assert.ok(!packaging.steps.some(step => step.uses === "maxim-lobanov/setup-xcode@v1"));

@@ -64,7 +64,7 @@ test('sin entorno en tools/di está «falta»; con uno que alguien sincronizó a
   assert.deepEqual({ estado: e.estado, puede: e.puede, mensaje: e.mensaje }, { estado: 'falta', puede: true, mensaje: null });
   entornoSincronizado(f.di);
   assert.equal(f.service.estado().estado, 'listo');
-  fs.writeFileSync(path.join(f.di, '.harnessacademico-preparando'), 'x');
+  fs.writeFileSync(path.join(f.di, '.aude-preparando'), 'x');
   assert.equal(f.service.estado().estado, 'falta');
 });
 
@@ -74,10 +74,10 @@ test('preparar ejecuta `uv sync --locked --no-dev` en tools/di, avisa de cada ca
   assert.equal(inicial.estado, 'preparando');
   assert.equal(inicial.puede, false);
   assert.deepEqual(f.llamadas.map(l => [l.command, l.args, l.cwd]), [[UV_FALSO, ['sync', '--locked', '--no-dev'], f.di]]);
-  assert.ok(fs.existsSync(path.join(f.di, '.harnessacademico-preparando')), 'mientras dura, una marca dice que el entorno está a medias');
+  assert.ok(fs.existsSync(path.join(f.di, '.aude-preparando')), 'mientras dura, una marca dice que el entorno está a medias');
   await esperar(() => f.service.estado().estado === 'listo');
   assert.ok(f.avisos.length >= 2 && f.avisos.every(a => a === DOCLING_TEMA));
-  assert.equal(fs.existsSync(path.join(f.di, '.harnessacademico-preparando')), false);
+  assert.equal(fs.existsSync(path.join(f.di, '.aude-preparando')), false);
 });
 
 test('mientras prepara muestra la fase en español y la última línea de uv', async t => {
@@ -99,7 +99,7 @@ test('es idempotente: ya preparándose o ya lista, preparar no lanza otro proces
   f.service.cancelar();
   await esperar(() => f.service.estado().estado !== 'preparando');
   entornoSincronizado(f.di);
-  fs.rmSync(path.join(f.di, '.harnessacademico-preparando'), { force: true });
+  fs.rmSync(path.join(f.di, '.aude-preparando'), { force: true });
   assert.equal(f.service.preparar().estado, 'listo');
   assert.equal(f.llamadas.length, 1);
 });
