@@ -216,7 +216,7 @@ test('sin el entorno de Docling el documento falla con el aviso que ofrece prepa
 
 test('una preparación de Docling que quedó a medias cuenta como sin preparar', async t => {
   const f = setup(t, sha => ({ stdout: OUTPUT(sha) }));
-  fs.writeFileSync(path.join(f.kbol, 'tools', 'di', '.harnessacademico-preparando'), 'x');
+  fs.writeFileSync(path.join(f.kbol, 'tools', 'di', '.aude-preparando'), 'x');
   const s = f.service();
   const doc = s.incorporate({ path: f.pdf });
   await s.idle();

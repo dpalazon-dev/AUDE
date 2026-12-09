@@ -1185,7 +1185,7 @@ export function AgentSection({
 				) : (
 					<div className="flex flex-col gap-4">
 						<p className="text-xs text-muted-foreground/70" data-testid="prompts-help">{AYUDA_INSTRUCCIONES}</p>
-						{/* HarnessAcademico (maqueta 23-nov-2026, variante C): una tarjeta por agente con su cadena de
+						{/* Aude (maqueta 23-nov-2026, variante C): una tarjeta por agente con su cadena de
 						    instrucciones en el orden en que las recibe, las de Estudio al final; el detalle, al abrirla. */}
 						{PROMPT_CARDS.map(({ id, label }) => {
 							const estudio = aportacion !== null && "aportacion" in aportacion ? aportacion.aportacion.instrucciones : [];

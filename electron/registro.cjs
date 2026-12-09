@@ -1,5 +1,5 @@
 "use strict";
-/** Registro local de sesión de HarnessAcademico (fork, 2026-11).
+/** Registro local de sesión de Aude (fork, 2026-11).
  *
  * Cada arranque crea `<userData>\logs\sesiones\AAAA-MM-DD_HHMMSS\` con
  * `eventos.jsonl` (una línea JSON por evento) y, al cerrar, `resumen.json` y

@@ -6,10 +6,22 @@
  */
 
 /** Identificador del catálogo `nucleo` (versionado). */
-export const NUCLEO_CATALOG_ID = "harnessacademico.app:nucleo/v1";
+export const NUCLEO_CATALOG_ID = "aude.app:nucleo/v1";
 
 /** Identificador del catálogo `estudio` (versionado, propio: no reutiliza el de `nucleo`). */
-export const ESTUDIO_CATALOG_ID = "harnessacademico.app:estudio/v1";
+export const ESTUDIO_CATALOG_ID = "aude.app:estudio/v1";
+
+/** Identificadores de catálogo anteriores al cambio de nombre (HarnessAcademico → Aude) → los actuales. Se conservan para
+ *  que las superficies guardadas en conversaciones existentes sigan validando y pintándose. Solo se leen: no se escriben. */
+export const CATALOG_IDS_ANTERIORES: Readonly<Record<string, string>> = {
+	"harnessacademico.app:nucleo/v1": NUCLEO_CATALOG_ID,
+	"harnessacademico.app:estudio/v1": ESTUDIO_CATALOG_ID,
+};
+
+/** El `catalogId` vigente de uno posiblemente anterior; cualquier otro valor pasa tal cual. */
+export function catalogIdActual(catalogId: string): string {
+	return CATALOG_IDS_ANTERIORES[catalogId] ?? catalogId;
+}
 
 /** v1.0 `createSurface` autocontenido: componentes y modelo de datos en línea. */
 export interface A2uiCreateSurface {

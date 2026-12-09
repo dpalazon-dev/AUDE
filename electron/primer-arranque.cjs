@@ -1,5 +1,5 @@
 "use strict";
-/** Aviso de espera del compilado (fork HarnessAcademico, ticket 07).
+/** Aviso de espera del compilado (fork Aude, ticket 07).
  *
  * Tras instalar, Windows comprueba por primera vez los archivos nuevos y el
  * servidor puede tardar medio minuto en responder. Sin ventana, parece que la

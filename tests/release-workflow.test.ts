@@ -1,5 +1,5 @@
 /**
- * Wiring of .github/workflows/release.yml (HarnessAcademico): only the Windows
+ * Wiring of .github/workflows/release.yml (Aude): only the Windows
  * x64 installer and its SHA-256, uploaded to a draft and verified read-only.
  * These tests fail if the workflow loses a gate, the checksum or the check.
  */
@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 describe("release workflow wiring", () => {
-	// Fork HarnessAcademico: no macOS/Linux, update feed files (latest.yml, blockmap) travel with the draft, no 11-asset gate.
+	// Fork Aude: no macOS/Linux, update feed files (latest.yml, blockmap) travel with the draft, no 11-asset gate.
 	const yaml = require("js-yaml") as { load(source: string): any };
 	const workflow = yaml.load(fs.readFileSync(path.join(repoRoot, ".github", "workflows", "release.yml"), "utf8"));
 	const quality = workflow.jobs.quality;

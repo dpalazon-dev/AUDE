@@ -67,7 +67,7 @@ import { PlanBlock, PlanPopup, latestTree } from "@/components/plan-block";
 import { PlanMarginalia, planExists } from "@/components/plan-window";
 import { MermaidOverlay, SessionMermaidContext, type SessionImage } from "@/components/session-overlay";
 import { AbortTurnDialog, type AbortMode } from "@/components/abort-turn-dialog";
-// Harness conversacional (HarnessAcademico): cola de mensajes, acciones del mensaje y bifurcar.
+// Harness conversacional (Aude): cola de mensajes, acciones del mensaje y bifurcar.
 import { AccionesMensaje, AvisoRama, FijadosConversacion, textoDeMensaje } from "@/components/acciones-mensaje";
 import { ColaMensajes, colaLista, encolar, quitar, textoDeCola, type MensajeEnCola } from "@/components/cola-mensajes";
 import { ArrowRightIcon, DumbbellIcon, MessageCircleQuestionIcon, WaypointsIcon } from "lucide-react";
@@ -130,9 +130,9 @@ import { currentUserThinkingOpen, setAllUserThinkingOpen } from "@/components/th
  * deliberately narrower (~46rem centered) per the reference. Same ELEMENT,
  * same place — width polish only.
  */
-// HarnessAcademico (estilo «papel tranquilo»): columna de lectura del ancho de la caja de texto.
+// Aude (estilo «papel tranquilo»): columna de lectura del ancho de la caja de texto.
 const COLUMN = "mx-auto w-full max-w-[47rem] px-6";
-// HarnessAcademico (chat estilo assistant-ui, variante B): columna y caja de 47 rem.
+// Aude (chat estilo assistant-ui, variante B): columna y caja de 47 rem.
 const DOCK = "mx-auto w-full max-w-[47rem] px-4";
 // The DOCK container's fixed width (46rem) and the plan marginalia's
 // geometry (owner, plan-placement round): the bare diagram sits in the
@@ -1799,7 +1799,7 @@ ${m.texto}` : m.texto);
 										    transparent prose). The "You" label stays — one register
 										    with the thinking labels. */
 										data-mensaje-id={m.id}
-										// HarnessAcademico (chat estilo assistant-ui): tus mensajes, en burbuja a la derecha.
+										// Aude (chat estilo assistant-ui): tus mensajes, en burbuja a la derecha.
 										className="group/mensaje my-2 ml-auto flex w-fit max-w-[80%] flex-col items-end"
 									>
 											<div className="rounded-3xl bg-(--lh-realce) px-5 py-2.5">
@@ -1814,7 +1814,7 @@ ${m.texto}` : m.texto);
 									) : (
 									<Message from="assistant" className="group/mensaje max-w-full" data-parada-mensaje="" data-mensaje-id={m.id}>
 									<MessageContent className="w-full">
-											{/* HarnessAcademico: el agente que atiende esta respuesta, en el registro de «Tú». */}
+											{/* Aude: el agente que atiende esta respuesta, en el registro de «Tú». */}
 											<div>
 												<span data-testid="agent-label" className="inline-block rounded-full border border-border/80 px-2.5 py-0.5 font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
 													{agenteDelMensaje(phases, mi, kind)}
@@ -2081,7 +2081,7 @@ ${m.texto}` : m.texto);
 							{(status === "submitted" || turnInFlight) && (
 								<PendingTurnIndicator />
 							)}
-							{/* HarnessAcademico: la charla de una conversación libre termina con «Empezar» (o pidiéndolo con palabras). */}
+							{/* Aude: la charla de una conversación libre termina con «Empezar» (o pidiéndolo con palabras). */}
 							{empezarListo && (
 								<div className="flex flex-wrap justify-start gap-2" data-testid="acciones-charla">
 									<Button variant="outline" size="xs" data-testid="empezar" onClick={() => { void prepareText(MENSAJE_EMPEZAR); }}>

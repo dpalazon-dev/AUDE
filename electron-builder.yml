@@ -14,12 +14,12 @@
 # see `publish` below). Only the Windows NSIS target is built here; the
 # mac/linux sections are upstream's, untouched.
 #
-# appId stays com.harnessacademico.app on purpose: the NSIS GUID (uninstall
-# registry key) and the AppUserModelID derive from it, so an Aude installer
-# upgrades an install made under the previous name instead of living beside it.
-# The per-user install folder (%LOCALAPPDATA%\Programs\harnessacademico) derives
-# from package.json "name" in one-click per-user mode: keep both as they are.
-appId: com.harnessacademico.app
+# appId is Aude's own (com.aude.app): there is no earlier public release, so no
+# install made under another identity has to be upgraded. The NSIS GUID (uninstall
+# registry key) and the AppUserModelID derive from it, and the per-user install
+# folder (%LOCALAPPDATA%\Programs\aude) derives from package.json "name" in
+# one-click per-user mode: change neither once a release is out.
+appId: com.aude.app
 productName: Aude
 directories:
   output: dist

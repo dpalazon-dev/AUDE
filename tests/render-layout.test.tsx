@@ -60,7 +60,7 @@ describe("first paint follows the theme", () => {
 		assert.match(out, /--lh-warning:#123456/);
 	});
 
-	// HarnessAcademico: el tema de fábrica es Aude (claro).
+	// Aude: el tema de fábrica es Aude (claro).
 	it("no record = the Aude light theme", () => {
 		fs.rmSync(path.join(TMP_DATA, "settings.json"), { force: true });
 		const out = html();

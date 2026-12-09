@@ -1,5 +1,5 @@
 "use strict";
-/** Rutas de trabajo del compilado de HarnessAcademico (fork, 2026-11).
+/** Rutas de trabajo del compilado de Aude (fork, 2026-11).
  *
  * `<userData>\rutas.json` dice dónde viven los datos de quien estudia. La carcasa las
  * pasa al servidor como variables de entorno. Una variable ya definida gana a

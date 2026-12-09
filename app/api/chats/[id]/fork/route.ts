@@ -1,5 +1,5 @@
 // POST /api/chats/[id]/fork — bifurcar desde una respuesta del tutor
-// (HarnessAcademico, diseño 4A aprobado por el proyecto el 23-nov-2026). Crea una
+// (Aude, diseño 4A aprobado por el proyecto el 23-nov-2026). Crea una
 // conversación nueva con el historial hasta el final de esa respuesta, los
 // mismos ajustes de modelo y la marca `forkedFrom`; Estudio la registra en el
 // mismo espacio y unidad que el original. Cuerpo: { messageId }.

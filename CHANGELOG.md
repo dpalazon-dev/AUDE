@@ -6,7 +6,7 @@ All notable changes to Aude (formerly HarnessAcademico). The format follows [Kee
 
 ### Changed
 
-- The app is now called Aude: installer `Aude-<version>-x64-setup.exe`, program and shortcuts "Aude", settings in `%APPDATA%\Aude`, default study folder `Documents\Aude`. It upgrades an install made under the previous name in place; on the first launch it moves its settings folder (and the downloaded dictation model) to the new name, never deletes anything, and does not move the study folders you chose.
+- The app is now called Aude: installer `Aude-<version>-x64-setup.exe`, program and shortcuts "Aude", settings in `%APPDATA%\Aude`, default study folder `Documents\Aude`. It installs as a separate app (own install folder and uninstall entry), so a build made under the previous name is not upgraded in place; on the first launch it moves its settings folder (and the downloaded dictation model) to the new name, never deletes anything, and does not move the study folders you chose.
 - The pinned KBOL is now v0.13.1, which fixes security advisories in `pypdf` and `soupsieve` (KBOL's PDF reading dependencies).
 
 ### Security
@@ -122,5 +122,5 @@ HarnessAcademico numbers its own releases from 0.1.0. Plugin compatibility still
 
 - Security fixes from LearnHarness 0.7.0: hardened desktop IPC, a restricted environment for spawned CLI providers, and stricter handling of ChatGPT credentials.
 
-[0.1.1]: https://github.com/dpalazon-dev/harness-academico/releases/tag/v0.1.1
-[0.1.0]: https://github.com/dpalazon-dev/harness-academico/releases/tag/v0.1.0
+[0.1.1]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.1.1
+[0.1.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.1.0

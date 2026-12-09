@@ -4,7 +4,7 @@ This guide covers installing Aude, choosing where your data lives, the optional 
 
 ## 1. Install
 
-Download `Aude-<version>-x64-setup.exe` from [Releases](https://github.com/dpalazon-dev/AUDE/releases) and run it. It installs for your user only, in `%LOCALAPPDATA%\Programs\harnessacademico`, without asking for administrator rights.
+Download `Aude-<version>-x64-setup.exe` from [Releases](https://github.com/dpalazon-dev/AUDE/releases) and run it. It installs for your user only, in `%LOCALAPPDATA%\Programs\aude`, without asking for administrator rights.
 
 The installer is not signed. SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. You can check the download against the SHA-256 listed in the release notes:
 
@@ -97,17 +97,17 @@ The installer is unsigned, so Windows SmartScreen may warn again on an update, a
 
 ## Only one copy at a time
 
-The app writes `datos\harnessacademico.lock` while it is open and refuses to start a second copy on the same data. If the app was closed abruptly, the next launch replaces the stale lock. If you back up or sync the `datos` folder, leave that file out.
+The app writes `datos\aude.lock` while it is open and refuses to start a second copy on the same data. If the app was closed abruptly, the next launch replaces the stale lock. If you back up or sync the `datos` folder, leave that file out.
 
 ## Updating from a version installed under the previous name
 
-The app used to be called HarnessAcademico. The Aude installer upgrades that install in place (same install folder, same uninstall entry) and renames the Start menu and desktop shortcuts. On the first launch afterwards, the app moves its settings folder from the old name to `%APPDATA%\Aude` (renaming it; if it cannot, because the old version is still open or a file is locked, it copies it and leaves the old one untouched), and the downloaded dictation model folder to `%LOCALAPPDATA%\Aude\dictado` (if that cannot be moved, the app keeps reading it from the old place). The study data folders you chose are not moved or renamed: `rutas.json` still points to them. The managed KBOL copy is not moved either (its Python environment cannot be relocated): the app keeps using it where it is until a new one exists. Nothing is deleted; once everything works you can remove the old folders by hand.
+The app used to be called HarnessAcademico. The Aude installer is a separate install (its own folder and uninstall entry), so a build made under the old name stays where it is until you uninstall it. On the first launch of Aude, the app moves its settings folder from the old name to `%APPDATA%\Aude` (renaming it; if it cannot, because the old version is still open or a file is locked, it copies it and leaves the old one untouched), and the downloaded dictation model folder to `%LOCALAPPDATA%\Aude\dictado` (if that cannot be moved, the app keeps reading it from the old place). The study data folders you chose are not moved or renamed: `rutas.json` still points to them. The managed KBOL copy is not moved either (its Python environment cannot be relocated): the app keeps using it where it is until a new one exists. Nothing is deleted; once everything works you can remove the old folders by hand.
 
 ## Where things are
 
 | Path | Contents |
 |---|---|
-| `%LOCALAPPDATA%\Programs\harnessacademico` | The installed app. |
+| `%LOCALAPPDATA%\Programs\aude` | The installed app. |
 | `%LOCALAPPDATA%\Aude\kbol` | The KBOL copy the app manages, with its `estado.json` (on a machine upgraded from the previous name, it may still be under `%LOCALAPPDATA%\HarnessAcademico\kbol`). Safe to delete: it is downloaded again. |
 | `%APPDATA%\Aude` | `rutas.json`, window state, logs (`logs\main.log`) and account credentials (`auth.json`). Not your study data. |
 | Your data folder | `datos`, `conocimiento`, `almacen`. |

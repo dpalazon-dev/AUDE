@@ -1,5 +1,5 @@
 /**
- * Registro local de sesión, lado servidor (fork HarnessAcademico, 2026-11).
+ * Registro local de sesión, lado servidor (fork Aude, 2026-11).
  *
  * El servidor no escribe archivos de registro: manda cada evento a la carcasa
  * por stdout, una línea `@@registro {json}`, y electron/registro.cjs lo guarda

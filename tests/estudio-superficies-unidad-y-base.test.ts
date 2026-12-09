@@ -56,7 +56,7 @@ test('la capacidad propuesta lleva solo el id de la unidad en el resultado; de a
 
   const s = await f.superficie('PropuestaDeCapacidad', u.id);
   assert.equal(s!.createSurface.surfaceId, `PropuestaDeCapacidad:${u.id}`);
-  assert.equal(s!.createSurface.catalogId, 'harnessacademico.app:estudio/v1');
+  assert.equal(s!.createSurface.catalogId, 'aude.app:estudio/v1');
   assert.deepEqual(s!.createSurface.dataModel, { ocupado: false, error: '' });
   const r = raiz(s);
   const revision = f.store.getUnit(u.id)!.revision;

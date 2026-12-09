@@ -217,7 +217,7 @@ export const ReasoningContent = memo(
   )
 );
 
-/* EMPTY THINKING HIDDEN (HarnessAcademico fork, 2026-11-12): some providers
+/* EMPTY THINKING HIDDEN (Aude fork, 2026-11-12): some providers
    (claude-code with Opus) close a thinking block that carries a signature
    but no text. Once the block has settled, a toggle that opens onto nothing
    is noise, so the row is not drawn. While streaming it stays: the spinner
@@ -232,7 +232,7 @@ export type ReasoningPartProps = Omit<ReasoningProps, "children"> & { text: stri
 export const ReasoningPart = memo(({ text, isStreaming = false, className, ...props }: ReasoningPartProps) => {
   const { appearance } = useAppearance();
   if (!appearance.showReasoning) {
-    // Hidden reasoning (HarnessAcademico setting): the streaming row is also the
+    // Hidden reasoning (Aude setting): the streaming row is also the
     // turn's working signal (the placeholder hands over to it), so keep the
     // spinner while the turn runs, without toggle or content; settled, nothing.
     return isStreaming ? <ReasoningWorking className={className} /> : null;

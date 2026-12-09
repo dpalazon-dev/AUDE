@@ -39,7 +39,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 	const { id } = await params;
 	if (!getChat(id)) return Response.json({ error: "Not found" }, { status: 404 });
 	const body = (await req.json().catch(() => null)) as { title?: unknown; pinned?: unknown; archived?: unknown; pinnedMessages?: unknown } | null;
-	// HarnessAcademico (harness conversacional): mensajes fijados de la conversación.
+	// Aude (harness conversacional): mensajes fijados de la conversación.
 	if (body && body.title === undefined && body.pinnedMessages !== undefined) {
 		const ids = body.pinnedMessages;
 		if (!Array.isArray(ids) || ids.length > 200 || !ids.every((x) => typeof x === "string" && x.length > 0 && x.length <= 200)) {
@@ -48,7 +48,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 		const record = stores.chatStore.setPinnedMessages(id, ids as string[]);
 		return Response.json({ pinnedMessages: record.pinnedMessages ?? [] });
 	}
-	// HarnessAcademico (harness conversacional): fijar y archivar, sin título.
+	// Aude (harness conversacional): fijar y archivar, sin título.
 	if (body && body.title === undefined && (body.pinned !== undefined || body.archived !== undefined)) {
 		if ((body.pinned !== undefined && typeof body.pinned !== "boolean") || (body.archived !== undefined && typeof body.archived !== "boolean")) {
 			return Response.json({ error: "pinned and archived must be booleans" }, { status: 400 });

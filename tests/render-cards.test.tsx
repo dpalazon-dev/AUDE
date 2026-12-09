@@ -196,7 +196,7 @@ describe("render smoke tests", () => {
 		assert.ok(!yourRow.slice(0, 400).includes("bg-card") && !yourRow.slice(0, 400).includes("bg-accent"), "no band inside the card");
 		// THE RAIL GROUPS (owner correction): the label sits INSIDE the rail —
 		// ownership readable from the rail alone, collapsed or expanded.
-		// HarnessAcademico (guía de diseño): sin raya izquierda; la fila agrupa etiqueta y texto.
+		// Aude (guía de diseño): sin raya izquierda; la fila agrupa etiqueta y texto.
 		const rowAt = html.indexOf('data-testid="your-thinking"');
 		const trigAt = html.indexOf("your-thinking-trigger");
 		assert.ok(rowAt !== -1 && rowAt < trigAt, "the row opens before the label (same quote)");
