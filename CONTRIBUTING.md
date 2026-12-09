@@ -1,6 +1,6 @@
 # Contributing to Aude
 
-Bug reports, focused fixes, documentation, translations, reviews and testing are welcome. Aude is maintained by one person, David Palazón, with a deliberate teaching method: the tutor critiques what the learner produces instead of producing it. English and Spanish are both fine everywhere.
+Bug reports, focused fixes, documentation, translations, reviews and testing are welcome. Aude is maintained by one person, David Palazón, with a deliberate teaching method: the tutor critiques what the learner produces instead of producing it. Issues and discussions can be in English or Spanish. Commit messages, pull request titles and descriptions, and public documentation are in English; interface text is in Spanish from Spain.
 
 ## Where to start
 
