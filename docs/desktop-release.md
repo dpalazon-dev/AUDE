@@ -40,7 +40,7 @@ The release workflow also checks providers from the **packaged** payload under h
 
 ### Local packages
 
-`npm run desktop:dist` is the local **signed macOS** path using the `LH_NOTARY` keychain profile and Xcode `DEVELOPER_DIR`. It clears `dist` and `.next/standalone`, builds, checks the fresh provider trace, curates, runs the server smoke under **host Node**, and packages. It does not itself run the Electron-Node/post-package gates or the tag-upload workflow.
+`npm run desktop:dist` is the local **macOS** packaging path; it sets Xcode `DEVELOPER_DIR`. Signing and notarization need your own Apple credentials, supplied through the environment (`APPLE_KEYCHAIN_PROFILE`, `APPLE_TEAM_ID`); none are bundled. It clears `dist` and `.next/standalone`, builds, checks the fresh provider trace, curates, runs the server smoke under **host Node**, and packages. It does not itself run the Electron-Node/post-package gates or the tag-upload workflow.
 
 For Windows/Linux, perform steps 1–6 on that OS, then:
 
