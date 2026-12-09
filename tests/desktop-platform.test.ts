@@ -362,7 +362,7 @@ describe("workflow action versions", () => {
 
 describe("desktop release workflow", () => {
 	type Step = {
-		if?: string; run?: string; uses?: string; env?: Record<string, string>;
+		id?: string; if?: string; run?: string; uses?: string; env?: Record<string, string>;
 		with?: { script?: string; "xcode-version"?: string };
 	};
 	type Workflow = {
