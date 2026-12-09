@@ -66,6 +66,10 @@ test('sin entorno en tools/di está «falta»; con uno que alguien sincronizó a
   assert.equal(f.service.estado().estado, 'listo');
   fs.writeFileSync(path.join(f.di, '.aude-preparando'), 'x');
   assert.equal(f.service.estado().estado, 'falta');
+  fs.rmSync(path.join(f.di, '.aude-preparando'), { force: true });
+  assert.equal(f.service.estado().estado, 'listo');
+  fs.writeFileSync(path.join(f.di, '.harnessacademico-preparando'), 'x');
+  assert.equal(f.service.estado().estado, 'falta', 'la marca de antes del cambio de nombre también cuenta como a medias');
 });
 
 test('preparar ejecuta `uv sync --locked --no-dev` en tools/di, avisa de cada cambio y termina en «listo»', async t => {

@@ -12,12 +12,15 @@ import { GUIA_KBOL, comprobarKbol, errorDeUv, type RequisitosKbol } from './kbol
 const DI = ['tools', 'di'];
 /** Existe mientras una preparación no ha terminado, también si el proceso murió a medias. */
 const INCOMPLETO = '.aude-preparando';
+/** La marca de antes del cambio de nombre: si quedó una a medias, el entorno sigue contando como incompleto. Solo se lee. */
+const INCOMPLETO_ANTERIOR = '.harnessacademico-preparando';
+const marcasIncompleto = (di: string): string[] => [INCOMPLETO, INCOMPLETO_ANTERIOR].map(m => path.join(/*turbopackIgnore: true*/ di, m));
 
 /** ¿Está preparada la lectura de PDF? El entorno de `tools/di` existe y ninguna preparación quedó a medias.
  * Un entorno que alguien sincronizó a mano también cuenta. */
 export function doclingPreparado(kbolDir: string): boolean {
   const di = path.join(/*turbopackIgnore: true*/ kbolDir, ...DI);
-  return fs.existsSync(path.join(/*turbopackIgnore: true*/ di, '.venv', 'pyvenv.cfg')) && !fs.existsSync(path.join(/*turbopackIgnore: true*/ di, INCOMPLETO));
+  return fs.existsSync(path.join(/*turbopackIgnore: true*/ di, '.venv', 'pyvenv.cfg')) && !marcasIncompleto(di).some(m => fs.existsSync(m));
 }
 
 /** Lo que `incorporar` comprueba antes de lanzar Document Intelligence: el error empieza por `FALTA_DOCLING`. */
@@ -79,7 +82,7 @@ export function createDoclingService(config: RequisitosKbol, deps: { avisar(tema
     child = null;
     if (pendiente) { clearTimeout(pendiente); pendiente = null; }
     if (cancelando) { cancelando = false; fallo = null; }
-    else if (codigo === 0) { fallo = null; fs.rmSync(path.join(/*turbopackIgnore: true*/ diDir(), INCOMPLETO), { force: true }); }
+    else if (codigo === 0) { fallo = null; for (const m of marcasIncompleto(diDir())) fs.rmSync(m, { force: true }); }
     else fallo = `uv terminó con código ${codigo}${salida ? `:\n${salida}` : ''}`;
     fase = null; linea = null;
     avisar();
