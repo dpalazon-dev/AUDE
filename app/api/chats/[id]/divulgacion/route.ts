@@ -4,8 +4,7 @@
 //          ESTE chat). En modo navegador (sin secreto de escritorio) se acepta sin ficha: modelo de confianza documentado.
 //   DELETE          quita el permiso (estrechar: no necesita ficha)
 // Ver src/server/divulgacion.ts.
-import { conRespuesta, json } from "@/src/server/acceso-archivos";
-import { concederDivulgacion, estadoDeDivulgacionHttp, revocarDivulgacion } from "@/src/server/divulgacion";
+import { concederDivulgacion, conRespuesta, estadoDeDivulgacionHttp, json, revocarDivulgacion } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 

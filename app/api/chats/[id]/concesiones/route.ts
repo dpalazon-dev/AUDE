@@ -4,7 +4,7 @@
 //          (selector de ficheros o arrastre). Adjunta la ruta (su realpath) al chat. Sin ficha valida no se guarda nada.
 //   DELETE {ruta}              revoca (estrechar: no necesita ficha)
 // Sin secreto de escritorio (modo navegador) POST responde 404. Ver src/server/acceso-archivos.ts.
-import { concederRutasAlChat, conRespuesta, cuerpoJson, json, listarConcesionesDelChat, revocarConcesionDelChat } from "@/src/server/acceso-archivos";
+import { concederRutasAlChat, conRespuesta, cuerpoJson, json, listarConcesionesDelChat, revocarConcesionDelChat } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
