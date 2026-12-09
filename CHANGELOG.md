@@ -2,12 +2,44 @@
 
 All notable changes to Aude (formerly HarnessAcademico). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
 
-## Unreleased
+## [0.3.0] - 2026-12-09
+
+The first public release under the name Aude. Version 0.2.0 was prepared but never published; its changes are part of this release.
+
+### Added
+
+- Inline visuals in the lesson and in free conversation ([ADR 0010](docs/adr/0010-genui-politica-widget-y-explorador.md)). `widget`: the tutor draws an SVG or HTML fragment that renders in place, in a sandboxed frame with the app's theme (no access to the app, its data or the network; scripts only from the local KaTeX and Chart.js copies under /vendor/). `explore_function`: for a quantity that depends on a parameter, the tutor describes the function as data, the server compiles it with a safe expression interpreter and computes the initial readouts, and the learner moves sliders without a new turn.
+
+- The installer ships `uv` and a portable git (MinGit), pinned by SHA-256 (`scripts/tools-fetch.mjs`), so a new machine needs nothing installed by hand. The app uses your own git when it finds one, and a `uv` set in `rutas.json` wins over the bundled one.
+- The app downloads the pinned KBOL (v0.13.1, about 15 MB) by itself in the background, checks its SHA-256 and prepares it in `%LOCALAPPDATA%\Aude\kbol\0.13.1`. A failure is logged and retried at the next launch; it never blocks the app.
+- *Preparar la lectura de PDF (≈1,3 GB)* ("Prepare PDF reading"), in Settings and where importing a PDF says it is missing, installs Docling only on request, with progress, cancellation and retry. The rest of the app works without it.
+- On a machine with no knowledge base, the app installs the `pre-commit` hook itself in the new repository.
+- Local dictation in the chat and in notebooks, with the Parakeet speech model run through whisper.cpp on your machine (no audio leaves it); the engine ships in the installer and the model (about 670 MB) is downloaded on request, see below. It replaces the previous dictation through a cloud service.
+- *Preparar el dictado (≈670 MB)* ("Prepare dictation"), in Settings → General and in the dialog that opens when you press the microphone or Ctrl+D without the speech model, downloads the model only on request, as PDF reading does: to `%LOCALAPPDATA%\Aude\dictado\parakeet-tdt-0.6b-v3-q8_0`, outside your data, checking its size and SHA-256, with progress, cancellation, retry and resume (a cancelled or interrupted download keeps its partial file; a file that does not match is discarded). Pressing the microphone without the model no longer records: it offers the download. The model is fetched from a pinned Hugging Face revision, not from `main`, so its hash cannot change over time.
+- Automatic updates: the app checks the public GitHub Releases page on start and every 6 hours, downloads the new installer in the background and installs it when you close the app. It sends nothing about you and can be turned off in Settings → General (*Actualizaciones automáticas*, "Automatic updates"). This reverses the 0.1.0 removal of automatic updates.
+- Guided interactive tutorial on first launch: it highlights the real interface (the rest is dimmed) and moves on when you actually do each thing: connect a model, optionally prepare PDF reading and voice dictation, create a space and a plan, ask the tutor in a notebook, and practise. Steps already done are skipped. After the plan, a "Conoce la app" ("Get to know the app") tour navigates to each sidebar section (spaces, search, *Por decidir* ("To decide"), *Inicio* (Home), *Planes* (Plans), *Biblioteca* (Library), *Cuadernos* (Notebooks), *Conversaciones* (Conversations), *Conocimiento* (Knowledge), *Progreso* (Progress), *Recomendaciones* (Recommendations), Settings; Conocimiento has five steps on how knowledge is managed: what the base holds, where it comes from, where you confirm it and how to read the graph and a node), highlights its most significant element and explains it in up to three sentences; it moves with Next/Previous, "Saltar el recorrido" ("Skip the tour") skips the block, and it counts as "Conoce la app · n de 16" apart from "Paso n de 7". It opens a folded sidebar and, if a section's element is not found in time, shows the step centred. "Recorrer la app" ("Tour the app"; Settings → General, the palette and Help in the app menu) launches only the tour. Repeat the whole tutorial from Settings → General or Help → Repeat the tutorial; its state is saved in `general.tutorial`.
 
 ### Changed
 
 - The app is now called Aude: installer `Aude-<version>-x64-setup.exe`, program and shortcuts "Aude", settings in `%APPDATA%\Aude`, default study folder `Documents\Aude`. It installs as a separate app (own install folder and uninstall entry), so a build made under the previous name is not upgraded in place; on the first launch it moves its settings folder (and the downloaded dictation model) to the new name, never deletes anything, and does not move the study folders you chose.
-- The pinned KBOL is now v0.13.1, which fixes security advisories in `pypdf` and `soupsieve` (KBOL's PDF reading dependencies).
+- The installer no longer carries the Parakeet speech model: it drops from about 0.9 GB to about 230 MB. The dictation engine (about 18 MB) still ships in it; the model is downloaded when you ask (see *Preparar el dictado* above). `scripts/stt-fetch.mjs --engine` fetches only the engine, which is what packaging uses; without the flag it still fills `vendor/stt` for development.
+- The tutor and the prober follow a communication policy with reference examples: the first sentence is the answer, length follows the content (a definition gets two or three sentences), and the medium follows the question (draw a mechanism, prose for a "why", an explorer for "how does it change with…", mermaid for parts or steps). Questions to the learner still go through the question cards only. The free conversation before «Empezar» ("Start") no longer asks for plain text. Function plots move from `visual` to `explore_function`.
+- The first run no longer looks for `uv` or writes it into `rutas.json`, and the default KBOL is no longer `%USERPROFILE%\KBOL`.
+- The pre-commit hook starts with `#!/bin/sh` and POSIX syntax: with `#!/bin/bash`, Git for Windows ran the WSL `bash.exe` when it was installed.
+- The app works only with the public KBOL (`dpalazon-dev/KBOL` 0.13 or later, in English): commands (`validate`, `citations`, `integrity`, `di add`), record format, ID prefixes (`SRC`, `FACT`, `ROLE`, `SYN`), the `structure-v1` structure and the store metadata. Data written with the Spanish KBOL is migrated once with `scripts/conocimiento/migrar-a-kbol-publico.mjs`.
+- The pre-commit hook no longer treats a tree with records KBOL omits (unrecognised format) as an empty base.
+- Removing the plugin system: the startup migration deletes `plugins/`, `plugins-state.json` and the data of plugins in `core-plugin-data/*` except `estudio` (for example flashcard decks), per [ADR 0009](docs/adr/0009-sin-sistema-de-plugins-estudio-en-el-nucleo.md).
+- Tutor recommendations ship switched off by default; turn them on in Settings.
+- Tutor recommendations move to their own page in the sidebar; the tutor character, the spotlight, the notebook margin card and the chat side column are gone.
+- Background agents (visual maker, PDF reader, researcher, demo builder, extraction, compaction) no longer stop at an implicit turn limit; they run until they finish or are cancelled. From LearnHarness 0.7.0.
+
+### Fixed
+
+Brought forward from LearnHarness (0.7.0 and `main` after it), for the Claude Code provider:
+
+- A turn no longer fails with *ended the message without a stop reason* when the Claude CLI retries a stream that broke off mid-response; the app waits for the retried answer ([amosblomqvist/learnharness#423](https://github.com/amosblomqvist/learnharness/pull/423)).
+- A Claude process parked waiting for tool results is handed off correctly between background-agent requests and closed when the agent ends.
+- A late error from a Claude process that was already retired can no longer bring back its cancelled continuation.
 
 ### Security
 
@@ -29,42 +61,6 @@ All notable changes to Aude (formerly HarnessAcademico). The format follows [Kee
 - `git` and `uv` are always launched by absolute path, found on `PATH` ignoring the current directory and relative entries (on Windows a bare name is searched in the working directory first, which is a user folder), and the shell now sets `ESTUDIO_UV` and `ESTUDIO_GIT` also when the executable comes from `PATH`. A name without a path is never launched: the app says `uv` or `git` is missing instead.
 - The sources of a research job (and the links of its card) now hold only URLs the researcher's `web_fetch` or `web_fetch_pdf` actually opened; a URL they refused for lacking provenance, such as one built with text from a private file, is no longer recorded. Found by the adversarial canary battery (`tests/adversarial-canarios.test.ts`).
 - Developer tools exist only in development: the installed app has no "Toggle Developer Tools" menu entry, creates its windows with `devTools` disabled and cancels F12 and Ctrl/Cmd+Shift+I/J/C. The unpackaged development run is unchanged.
-
-## [0.2.0] - 2026-12-02
-
-### Added
-
-- Inline visuals in the lesson and in free conversation ([ADR 0010](docs/adr/0010-genui-politica-widget-y-explorador.md)). `widget`: the tutor draws an SVG or HTML fragment that renders in place, in a sandboxed frame with the app's theme (no access to the app, its data or the network; scripts only from the local KaTeX and Chart.js copies under /vendor/). `explore_function`: for a quantity that depends on a parameter, the tutor describes the function as data, the server compiles it with a safe expression interpreter and computes the initial readouts, and the learner moves sliders without a new turn.
-
-- The installer ships `uv` and a portable git (MinGit), pinned by SHA-256 (`scripts/tools-fetch.mjs`), so a new machine needs nothing installed by hand. The app uses your own git when it finds one, and a `uv` set in `rutas.json` wins over the bundled one.
-- The app downloads the pinned KBOL (v0.13.0, about 15 MB) by itself in the background, checks its SHA-256 and prepares it in `%LOCALAPPDATA%\HarnessAcademico\kbol\0.13.0`. A failure is logged and retried at the next launch; it never blocks the app.
-- *Preparar la lectura de PDF (≈1,3 GB)* ("Prepare PDF reading"), in Settings and where importing a PDF says it is missing, installs Docling only on request, with progress, cancellation and retry. The rest of the app works without it.
-- On a machine with no knowledge base, the app installs the `pre-commit` hook itself in the new repository.
-- Local dictation in the chat and in notebooks, with the Parakeet speech model run through whisper.cpp on your machine (no audio leaves it); the engine ships in the installer and the model (about 670 MB) is downloaded on request, see below. It replaces the previous dictation through a cloud service.
-- *Preparar el dictado (≈670 MB)* ("Prepare dictation"), in Settings → General and in the dialog that opens when you press the microphone or Ctrl+D without the speech model, downloads the model only on request, as PDF reading does: to `%LOCALAPPDATA%\HarnessAcademico\dictado\parakeet-tdt-0.6b-v3-q8_0`, outside your data, checking its size and SHA-256, with progress, cancellation, retry and resume (a cancelled or interrupted download keeps its partial file; a file that does not match is discarded). Pressing the microphone without the model no longer records: it offers the download. The model is fetched from a pinned Hugging Face revision, not from `main`, so its hash cannot change over time.
-- Automatic updates: the app checks the public GitHub Releases page on start and every 6 hours, downloads the new installer in the background and installs it when you close the app. It sends nothing about you and can be turned off in Settings → General (*Actualizaciones automáticas*, "Automatic updates"). This reverses the 0.1.0 removal of automatic updates.
-- Guided interactive tutorial on first launch: it highlights the real interface (the rest is dimmed) and moves on when you actually do each thing: connect a model, optionally prepare PDF reading and voice dictation, create a space and a plan, ask the tutor in a notebook, and practise. Steps already done are skipped. After the plan, a "Conoce la app" ("Get to know the app") tour navigates to each sidebar section (spaces, search, *Por decidir* ("To decide"), *Inicio* (Home), *Planes* (Plans), *Biblioteca* (Library), *Cuadernos* (Notebooks), *Conversaciones* (Conversations), *Conocimiento* (Knowledge), *Progreso* (Progress), *Recomendaciones* (Recommendations), Settings; Conocimiento has five steps on how knowledge is managed: what the base holds, where it comes from, where you confirm it and how to read the graph and a node), highlights its most significant element and explains it in up to three sentences; it moves with Next/Previous, "Saltar el recorrido" ("Skip the tour") skips the block, and it counts as "Conoce la app · n de 16" apart from "Paso n de 7". It opens a folded sidebar and, if a section's element is not found in time, shows the step centred. "Recorrer la app" ("Tour the app"; Settings → General, the palette and Help in the app menu) launches only the tour. Repeat the whole tutorial from Settings → General or Help → Repeat the tutorial; its state is saved in `general.tutorial`.
-
-### Changed
-
-- The installer no longer carries the Parakeet speech model: it drops from about 0.9 GB to about 230 MB. The dictation engine (about 18 MB) still ships in it; the model is downloaded when you ask (see *Preparar el dictado* above). `scripts/stt-fetch.mjs --engine` fetches only the engine, which is what packaging uses; without the flag it still fills `vendor/stt` for development.
-- The tutor and the prober follow a communication policy with reference examples: the first sentence is the answer, length follows the content (a definition gets two or three sentences), and the medium follows the question (draw a mechanism, prose for a "why", an explorer for "how does it change with…", mermaid for parts or steps). Questions to the learner still go through the question cards only. The free conversation before «Empezar» ("Start") no longer asks for plain text. Function plots move from `visual` to `explore_function`.
-- The first run no longer looks for `uv` or writes it into `rutas.json`, and the default KBOL is no longer `%USERPROFILE%\KBOL`.
-- The pre-commit hook starts with `#!/bin/sh` and POSIX syntax: with `#!/bin/bash`, Git for Windows ran the WSL `bash.exe` when it was installed.
-- The app works only with the public KBOL (`dpalazon-dev/KBOL` 0.13 or later, in English): commands (`validate`, `citations`, `integrity`, `di add`), record format, ID prefixes (`SRC`, `FACT`, `ROLE`, `SYN`), the `structure-v1` structure and the store metadata. Data written with the Spanish KBOL is migrated once with `scripts/conocimiento/migrar-a-kbol-publico.mjs`.
-- The pre-commit hook no longer treats a tree with records KBOL omits (unrecognised format) as an empty base.
-- Removing the plugin system: the startup migration deletes `plugins/`, `plugins-state.json` and the data of plugins in `core-plugin-data/*` except `estudio` (for example flashcard decks), per [ADR 0009](docs/adr/0009-sin-sistema-de-plugins-estudio-en-el-nucleo.md).
-- Tutor recommendations ship switched off by default; turn them on in Settings.
-- Tutor recommendations move to their own page in the sidebar; the tutor character, the spotlight, the notebook margin card and the chat side column are gone.
-- Background agents (visual maker, PDF reader, researcher, demo builder, extraction, compaction) no longer stop at an implicit turn limit; they run until they finish or are cancelled. From LearnHarness 0.7.0.
-
-### Fixed
-
-Brought forward from LearnHarness (0.7.0 and `main` after it), for the Claude Code provider:
-
-- A turn no longer fails with *ended the message without a stop reason* when the Claude CLI retries a stream that broke off mid-response; the app waits for the retried answer ([amosblomqvist/learnharness#423](https://github.com/amosblomqvist/learnharness/pull/423)).
-- A Claude process parked waiting for tool results is handed off correctly between background-agent requests and closed when the agent ends.
-- A late error from a Claude process that was already retired can no longer bring back its cancelled continuation.
 
 ## [0.1.1] - 2026-11-23
 
@@ -122,5 +118,6 @@ HarnessAcademico numbers its own releases from 0.1.0. Plugin compatibility still
 
 - Security fixes from LearnHarness 0.7.0: hardened desktop IPC, a restricted environment for spawned CLI providers, and stricter handling of ChatGPT credentials.
 
+[0.3.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.3.0
 [0.1.1]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.1.1
 [0.1.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.1.0
