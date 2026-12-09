@@ -321,7 +321,7 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
     const enPlan = [...new Set(planes.flatMap(p => p.elementos.flatMap(e => (e.unitId ? [e.unitId] : []))))]
       .map(id => byId.get(id)).filter((u): u is StudyUnit => !!u && u.status !== 'archivada');
     const sinPlan = units.filter(u => u.status !== 'archivada' && !enlazadas.has(u.id))
-      .sort((a, b) => Number(a.status !== 'propuesta') - Number(b.status !== 'propuesta') || a.createdAt.localeCompare(b.createdAt));
+      .sort((a, b) => Number(a.status !== 'propuesta') - Number(b.status !== 'propuesta') || a.createdAt.localeCompare(b.createdAt) || a.title.localeCompare(b.title, 'es') || a.id.localeCompare(b.id));
     return { planes, enPlan, sinPlan };
   }
 
