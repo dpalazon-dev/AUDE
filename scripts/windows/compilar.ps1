@@ -1,20 +1,17 @@
-# Compila el instalador de Windows desde un commit de este repositorio, en un
-# worktree aparte, y por defecto lo instala y precalienta el primer arranque.
+# Compila el instalador de Windows desde lo que esté desprendido en este clon
+# (haz antes el checkout del commit o la etiqueta que quieras), y por defecto lo
+# instala y precalienta el primer arranque. Compila en el propio clon: rechaza
+# cambios sin confirmar (para que el commit que registra el instalador sea exacto)
+# y deja el instalador en dist\, que git ignora.
 param(
-    [Parameter(Position = 0)]
-    [ValidateNotNullOrEmpty()]
-    [string]$Commit = 'refs/heads/main',
-    # Worktree de compilación; por defecto, la carpeta «compilado» junto al repositorio.
-    [string]$Compilado,
     [switch]$SoloCompilar,
     [switch]$SinPrecalentar
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$build = if ($Compilado) { [IO.Path]::GetFullPath($Compilado) } else { Join-Path (Split-Path -Parent $repo) 'compilado' }
 $timer = [Diagnostics.Stopwatch]::StartNew()
-$step = 'Preparar el worktree'
+$step = 'Comprobar el clon'
 $locked = $false
 $mutex = [Threading.Mutex]::new($false, 'Local\Aude-Compilar')
 
@@ -100,32 +97,18 @@ try {
     catch [Threading.AbandonedMutexException] { $locked = $true }
     if (-not $locked) { throw 'Ya hay una compilación en marcha.' }
 
-    $sha = Invoke-Git -C $repo rev-parse --verify --end-of-options "${Commit}^{commit}"
-    if (-not (Test-Path -LiteralPath $build)) {
-        Invoke-Git -C $repo worktree add --detach $build $sha
+    $sha = Invoke-Git -C $repo rev-parse HEAD
+    if (Invoke-Git -C $repo status --porcelain) {
+        throw 'Hay cambios sin confirmar en el clon: confírmalos o descártalos antes de compilar.'
     }
-    $buildItem = Get-Item -LiteralPath $build
-    if ($buildItem.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-        throw "El worktree es un enlace: $build."
-    }
-    $actualRoot = Invoke-Git -C $build rev-parse --show-toplevel
-    $actualCommon = Invoke-Git -C $build rev-parse --path-format=absolute --git-common-dir
-    $expectedCommon = Invoke-Git -C $repo rev-parse --path-format=absolute --git-common-dir
-    if ([IO.Path]::GetFullPath($actualRoot) -ne [IO.Path]::GetFullPath($build) -or $actualCommon -ne $expectedCommon) {
-        throw "La carpeta no es el worktree de compilación de este repositorio: $build."
-    }
-    if (Invoke-Git -C $build status --porcelain) {
-        throw "Hay cambios sin confirmar en $build."
-    }
-    Invoke-Git -C $build switch --detach $sha
 
-    Push-Location -LiteralPath $build
+    Push-Location -LiteralPath $repo
     try {
         $step = 'Comprobar las dependencias'
         $manifest = Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json
         if (-not $manifest.scripts.'desktop:dist:win') { throw 'Este commit no incluye desktop:dist:win.' }
         $signature = (Get-FileHash -LiteralPath 'package-lock.json').Hash
-        $stamp = Join-Path $build 'node_modules\.aude-locks'
+        $stamp = Join-Path $repo 'node_modules\.aude-locks'
         $existing = if (Test-Path -LiteralPath $stamp) { (Get-Content -LiteralPath $stamp -Raw).Trim() }
         if ($signature -ne $existing -or -not (Test-Path -LiteralPath 'node_modules\electron\package.json')) {
             $step = 'Instalar las dependencias fijadas en el lockfile'
@@ -135,7 +118,7 @@ try {
 
         $step = 'Compilar y comprobar el instalador'
         Invoke-Npm run desktop:dist:win
-        $installer = Join-Path $build "dist\Aude-$($manifest.version)-x64-setup.exe"
+        $installer = Join-Path $repo "dist\Aude-$($manifest.version)-x64-setup.exe"
         if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Falta $installer." }
     } finally {
         Pop-Location

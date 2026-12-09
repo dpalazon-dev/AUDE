@@ -107,7 +107,7 @@ npm run build       # Next.js production build
 
 Run the tests with `npm test`, not by calling `tsx` directly. The script `scripts/run-tests.mjs` caps memory and concurrency and preloads a guard that stops a failing assertion between DOM nodes from freezing the machine.
 
-To build the Windows installer, run `npm run desktop:dist:win`. It writes to `dist/` and needs a clean git tree. See [Desktop builds and releases](docs/desktop-release.md).
+To build the Windows installer, run `npm run desktop:dist:win`. It writes to `dist/` and needs a clean git tree. On Windows, `scripts/windows/compilar.ps1 -SoloCompilar` does it from the checked-out commit, and `scripts/windows/arrancar.ps1` opens the development window with data folders outside the checkout. See [Desktop builds and releases](docs/desktop-release.md).
 
 Without `LH_DATA_DIR`, development data goes to `data/` in the checkout. More in [Development](docs/development.md).
 

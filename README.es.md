@@ -107,7 +107,7 @@ npm run build       # compilación de producción de Next.js
 
 Lanza los tests con `npm test`, no llamando a `tsx` directamente. El script `scripts/run-tests.mjs` limita la memoria y la concurrencia y precarga una guarda que evita que un assert fallido entre nodos DOM cuelgue el equipo.
 
-Para generar el instalador de Windows, ejecuta `npm run desktop:dist:win`. Escribe en `dist/` y necesita un árbol git limpio. Véase [Desktop builds and releases](docs/desktop-release.md) (en inglés).
+Para generar el instalador de Windows, ejecuta `npm run desktop:dist:win`. Escribe en `dist/` y necesita un árbol git limpio. En Windows, `scripts/windows/compilar.ps1 -SoloCompilar` lo hace desde el commit que tengas desprendido, y `scripts/windows/arrancar.ps1` abre la ventana de desarrollo con las carpetas de datos fuera del repositorio. Véase [Desktop builds and releases](docs/desktop-release.md) (en inglés).
 
 Sin `LH_DATA_DIR`, los datos de desarrollo van a `data/` dentro del repositorio. Más en [Development](docs/development.md) (en inglés).
 
