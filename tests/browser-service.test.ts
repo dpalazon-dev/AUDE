@@ -33,6 +33,37 @@ describe("browser-service helper (pure halves)", () => {
 		assert.equal(env.PATH, "/usr/bin");
 	});
 
+	it("spawn env: a canary API key and the desktop secret never reach the helper (it loads untrusted demo pages)", () => {
+		const env = browserServiceSpawnEnv({
+			FOO_API_KEY: "canario-clave",
+			OPENAI_API_KEY: "canario-openai",
+			LH_DESKTOP_API_SECRET: "canario-secreto",
+			LH_DESKTOP_SERVER: "1",
+			NODE_OPTIONS: "--require ajeno.js",
+			PATH: "/usr/bin",
+		});
+		assert.equal("FOO_API_KEY" in env, false);
+		assert.equal("OPENAI_API_KEY" in env, false);
+		assert.equal("LH_DESKTOP_API_SECRET" in env, false);
+		assert.equal("LH_DESKTOP_SERVER" in env, false);
+		assert.equal("NODE_OPTIONS" in env, false);
+		assert.ok(!Object.values(env).some((v) => String(v).includes("canario")));
+		assert.equal(env.PATH, "/usr/bin");
+	});
+
+	it("spawn env keeps what Electron needs to start on Windows, macOS and Linux", () => {
+		const env = browserServiceSpawnEnv({
+			SystemRoot: "C:\Windows", TEMP: "t", APPDATA: "a", LOCALAPPDATA: "l", USERPROFILE: "u", ComSpec: "c",
+			HOME: "/home/u", TMPDIR: "/tmp", LANG: "es_ES.UTF-8",
+			DISPLAY: ":0", WAYLAND_DISPLAY: "wayland-0", XAUTHORITY: "/x", XDG_RUNTIME_DIR: "/run/user/1000", DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/bus",
+			ELECTRON_ENABLE_LOGGING: "1", ELECTRON_RUN_AS_NODE: "1",
+		});
+		for (const name of ["SystemRoot", "TEMP", "APPDATA", "LOCALAPPDATA", "USERPROFILE", "HOME", "TMPDIR", "LANG", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "ELECTRON_ENABLE_LOGGING"]) {
+			assert.ok(name in env, name);
+		}
+		assert.equal("ELECTRON_RUN_AS_NODE" in env, false);
+	});
+
 	it("spawn env never mutates the caller's env object", () => {
 		const original = { ELECTRON_RUN_AS_NODE: "1", KEEP: "yes" };
 		browserServiceSpawnEnv(original);

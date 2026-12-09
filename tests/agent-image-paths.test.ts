@@ -20,6 +20,9 @@ import {
 import type { PiEngine } from "../src/agent/models.ts";
 import type { ModelImageResizeOptions } from "../src/agent/image-processing/index.ts";
 import type { HeadlessApi } from "../src/agent/subagents/headless.ts";
+import { setFileAccessPolicy } from "../src/agent/tools/file-access.ts";
+// Estos tests ejercitan las herramientas sobre rutas sinteticas: abren la politica de forma explicita (por defecto se deniega).
+setFileAccessPolicy(() => ({ restricted: false, folders: [] }));
 
 // Install storage/auth seams BEFORE importing the agent composition root.
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-agent-image-paths-"));

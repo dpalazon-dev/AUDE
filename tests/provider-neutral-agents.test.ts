@@ -21,6 +21,9 @@ import { runPdfReaderAgent } from "../src/agent/subagents/pdf-reader.ts";
 import type { HeadlessApi } from "../src/agent/subagents/headless.ts";
 import { AUTH_PROVIDER_KEYS } from "../src/core/auth-keys.ts";
 import { providerEventsDir } from "../src/agent/provider-events.ts";
+import { setFileAccessPolicy } from "../src/agent/tools/file-access.ts";
+// Estos tests ejercitan las herramientas sobre rutas sinteticas: abren la politica de forma explicita (por defecto se deniega).
+setFileAccessPolicy(() => ({ restricted: false, folders: [] }));
 
 const OR_KEY = "dummy-openrouter-MUST-NOT-REACH-other-endpoints";
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><rect width="20" height="20" fill="white"/></svg>';

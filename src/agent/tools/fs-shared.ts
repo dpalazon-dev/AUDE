@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { AUTH_FILE } from "../../../config.ts";
-import { comparisonPath, guardSourcePath, isWithin, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
+import { AccesoDenegado, comparisonPath, fileAccessPolicy, guardSourcePath, isUncPath, isWithin, lexicalSourcePath, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
 
 /**
  * Shared plumbing for the learner-filesystem tools (ls / find / grep) —
@@ -52,6 +52,7 @@ const EXCLUDED_DIR_NAMES = new Set(["node_modules", ".git", "Library", ".Trash"]
 const SENSITIVE_HOME_PATHS = [
 	".claude",
 	".codex",
+	".pi",
 	".cursor",
 	".gemini",
 	".ssh",
@@ -59,6 +60,8 @@ const SENSITIVE_HOME_PATHS = [
 	".aws",
 	".azure",
 	".config/gcloud",
+	".config/gh",
+	".gitconfig",
 	".kube",
 	".docker",
 	".netrc",
@@ -81,7 +84,22 @@ const SENSITIVE_HOME_PATHS = [
 	"AppData/Local/BraveSoftware",
 	"AppData/Local/Microsoft/Edge",
 	"AppData/Roaming/Mozilla",
+	// Almacenes de credenciales de Windows (DPAPI, Credential Manager) y el historial de PowerShell, que guarda
+	// lo que el usuario tecleo, contrasenas y tokens incluidos.
+	"AppData/Roaming/Microsoft/Credentials",
+	"AppData/Roaming/Microsoft/Protect",
+	"AppData/Roaming/Microsoft/Vault",
+	"AppData/Local/Microsoft/Credentials",
+	"AppData/Local/Microsoft/Vault",
+	"AppData/Roaming/Microsoft/Windows/PowerShell/PSReadLine",
 ];
+
+/**
+ * Nombres que delatan material de claves en CUALQUIER carpeta: certificados y claves privadas, bolsas PKCS#12
+ * y bases de contrasenas. Se compara el nombre completo sin distinguir mayusculas: la extension ha de ser exactamente
+ * esa (`notes.key.md` o `monkey` no coinciden) y las claves SSH se reconocen por su prefijo (`id_rsa`, `id_rsa.pub`...).
+ */
+const SENSITIVE_NAME = /(?:\.(?:pem|key|p12|pfx|kdbx)|^id_(?:rsa|ed25519|ecdsa).*)$/i;
 
 /** Templates are deliberately included: their names do not guarantee safe contents. */
 const ENV_FILE = /^\.env(\..*)?$/i;
@@ -108,7 +126,7 @@ function isCredentialTemp(absolute: string, directory: string, authBasename: str
  *  Only credentials are app-private denials: learning data remains readable. */
 export function isSensitivePath(absolute: string, home: string = os.homedir(), authFile: string = AUTH_FILE): boolean {
 	const file = comparisonPath(absolute);
-	return ENV_FILE.test(path.basename(file)) ||
+	return ENV_FILE.test(path.basename(file)) || SENSITIVE_NAME.test(path.basename(file)) ||
 		SENSITIVE_HOME_PATHS.some((p) => isWithin(file, path.join(home, p), true)) ||
 		credentialFiles(authFile).some((p) => isWithin(file, p)) ||
 		isCredentialTemp(file, path.dirname(authFile), path.basename(comparisonPath(authFile)));
@@ -163,17 +181,42 @@ function sourcePathCheck(home = os.homedir()): (absolute: string) => boolean {
 		files.some((p) => isWithin(absolute, p)) || isCredentialTemp(absolute, credentialDir, path.basename(comparisonPath(AUTH_FILE)));
 }
 
-function checkedSourcePath(absolute: string, denied: (absolute: string) => boolean): string {
+function checkedSourcePath(absolute: string, denied: (absolute: string) => boolean, uncAllowed: (real: string) => boolean): string {
 	const refuse = () => {
-		throw new Error(
+		throw new AccesoDenegado("ubicacion-protegida", absolute,
 			`Access denied: ${absolute} is a protected location. Learner file tools cannot open it. ` +
 			"Do not paste credentials or private transcripts into chat. Use another source or a manually reviewed, non-sensitive excerpt.",
 		);
 	};
 	if (denied(absolute)) refuse();
 	const real = realOrMissing(absolute);
+	// A mapped drive letter or a link can lead to a network share: the lexical check cannot see it.
+	if (isUncPath(real) && !uncAllowed(real)) {
+		throw new AccesoDenegado("destino-de-red", absolute, `Access denied: ${absolute} resolves to a network location. Learner file tools only open local paths or a network folder added in Settings → Agent → Tools → File access.`);
+	}
 	if (denied(real)) refuse();
 	return real;
+}
+
+/** Network folders chosen by the learner, compared as text (no filesystem call). The configured
+ *  list is used when no resolved snapshot is at hand. */
+function configuredFolders(policy?: ResolvedFileAccessPolicy): () => readonly string[] {
+	return () => {
+		if (policy) return policy.folders;
+		const current = fileAccessPolicy();
+		return current.restricted ? current.folders : [];
+	};
+}
+
+/** A real network location is acceptable only inside a folder the learner added in Settings whose
+ *  own canonical path is a network path, or inside the user's home directory when that itself lives
+ *  on a share (roaming or redirected profiles). The home exception is deliberate: the profile is the
+ *  OS user's own location, not something the agent can choose, and without it every file tool would
+ *  fail for those users. A link inside home that leads to ANOTHER share still resolves outside home
+ *  and is denied. */
+function uncAllowedFor(home: string, policy?: ResolvedFileAccessPolicy): (real: string) => boolean {
+	return (real) => (isUncPath(home) && isWithin(real, home)) ||
+		(policy ?? resolvePolicy()).folders.some((folder) => isUncPath(folder) && isWithin(real, folder));
 }
 
 /** Relative/absent → home; leading ~ expands, ~user stays literal. Return
@@ -181,10 +224,25 @@ function checkedSourcePath(absolute: string, denied: (absolute: string) => boole
  *  These path checks are not protection against a hostile concurrent OS user. */
 export function resolveSourcePath(p?: string, policy?: ResolvedFileAccessPolicy): string {
 	const home = os.homedir();
-	const resolved = !p ? home : p === "~" || p.startsWith("~/") || p.startsWith(`~${path.sep}`)
-		? path.join(home, p.slice(1))
-		: path.resolve(home, p);
-	return guardSourcePath(checkedSourcePath(resolved, sourcePathCheck(home)), policy);
+	// Before ANY filesystem call: realpath on a network or device path already opens SMB (NTLM leak).
+	const text = p === undefined || p === "" ? p : lexicalSourcePath(p, configuredFolders(policy));
+	const resolved = !text ? home : text === "~" || text.startsWith("~/") || text.startsWith(`~${path.sep}`)
+		? path.join(home, text.slice(1))
+		: path.resolve(home, text);
+	return guardSourcePath(checkedSourcePath(resolved, sourcePathCheck(home), uncAllowedFor(home, policy)), policy);
+}
+
+/**
+ * Valida y resuelve una ruta que el usuario eligio con un gesto nativo y que se va a CONCEDER (adjuntar a un
+ * chat o anadir como carpeta). Mismo orden que las herramientas: rechazo lexico de UNC, dispositivos y nombres
+ * reservados ANTES de tocar el disco, realpath, rechazo de un destino de red y lista de denegacion (sobre la
+ * ruta y sobre el realpath). Devuelve el realpath, que es lo que se guarda. No aplica la politica de carpetas:
+ * conceder es justo lo que la amplia.
+ */
+export function realpathConcedible(raw: string): string {
+	const home = os.homedir();
+	const text = lexicalSourcePath(raw, () => []);
+	return checkedSourcePath(path.resolve(home, text), sourcePathCheck(home), uncAllowedFor(home));
 }
 
 /** Explicit paths retain their HOME meaning. Only an omitted directory in
@@ -199,7 +257,7 @@ export function sourceSearchRoots(p?: string, policy: ResolvedFileAccessPolicy =
 		catch { protectedRoots++; }
 	}
 	if (protectedRoots) notices.push(`Skipped ${protectedRoots} protected allowed folder(s); sensitive-location denials cannot be overridden`);
-	if (!roots.length) throw new Error("Access denied: no accessible allowed folders. Add or repair folders in Settings → Agent → Tools → File access.");
+	if (!roots.length) throw new AccesoDenegado("sin-carpetas", "", "Access denied: no accessible allowed folders. Add or repair folders in Settings → Agent → Tools → File access.");
 	return { roots, notices, multiRoot: true };
 }
 
@@ -299,6 +357,7 @@ export async function walkFiles(
 	signal?: AbortSignal,
 	options: { policy?: ResolvedFileAccessPolicy; deadline?: number } = {},
 ): Promise<{ timedOut: boolean; aborted: boolean }> {
+	const lexicalRoot = lexicalSourcePath(root, configuredFolders(options.policy));
 	const deadline = options.deadline ?? Date.now() + WALK_TIMEOUT_MS;
 	let timedOut = false;
 	let aborted = false;
@@ -306,7 +365,7 @@ export async function walkFiles(
 	const denied = sourcePathCheck();
 	// A caller may supply an alias of home as its root. Start from the real
 	// root and compare descendants against the same canonical protected roots.
-	const realRoot = guardSourcePath(checkedSourcePath(path.resolve(root), denied), options.policy);
+	const realRoot = guardSourcePath(checkedSourcePath(path.resolve(lexicalRoot), denied, uncAllowedFor(os.homedir(), options.policy)), options.policy);
 
 	const walkDir = async (dir: string): Promise<boolean> => {
 		if (Date.now() > deadline) {

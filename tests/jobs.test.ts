@@ -79,6 +79,9 @@ import { projectView as projectNative } from "../src/core/view.ts";
 import { subscribe } from "../src/core/events.ts";
 import type { LhMessage } from "../src/core/native-messages.ts";
 import type { SteerInput, TurnInput } from "../src/core/input-events.ts";
+import { setFileAccessPolicy } from "../src/agent/tools/file-access.ts";
+// Estos tests ejercitan las herramientas sobre rutas sinteticas: abren la politica de forma explicita (por defecto se deniega).
+setFileAccessPolicy(() => ({ restricted: false, folders: [] }));
 
 const JOBS_DIR = path.join(PATHS.data, "jobs");
 
@@ -662,7 +665,7 @@ describe("research runner (async protocol §3)", () => {
 		const input = { question: `Verify ${url}` };
 		const chat = chatStore.createChat("Test: keyless fetch-only research");
 		trackChat(chat.id);
-		chatStore.saveMessages(chat.id, nativeToolMessages("verify supplied URL", "research", "call-keyless", input));
+		chatStore.saveMessages(chat.id, nativeToolMessages(`verify supplied URL ${url}`, "research", "call-keyless", input));
 		const job = jobStore.createJob({ kind: "research", chatId: chat.id, toolCallId: "call-keyless" });
 		trackJob(job.id);
 		const delivery = fakeDeliver();

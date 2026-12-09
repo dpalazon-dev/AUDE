@@ -69,10 +69,17 @@ declare global {
 		lh?: {
 			/** Read-only host OS; determines the native-control gutter. */
 			platform?: string;
-			/** Resolve an OS-backed File without copying/uploading its contents. */
-			getPathForFile?: (file: File) => string;
+			/** Native-gesture grants (H1/H3): real Files in, {path, token} out; tokens are redeemed over HTTP. */
+			concederArchivos?: (files: File[]) => Promise<Array<{ path: string; token: string }>>;
 			/** Choose one original directory path, without reading its contents. */
-			chooseAttachmentFolder?: () => Promise<string | null>;
+			chooseAttachmentFolder?: () => Promise<{ path: string; token: string } | null>;
+			/** Settings: native folder dialog, {path, token} (settings-folder) or null on cancel. */
+			elegirCarpetaPermitida?: () => Promise<{ path: string; token: string } | null>;
+			/** Settings: native warning dialog; {token} (unrestrict) only when the user confirms. */
+			confirmarAccesoAmplio?: () => Promise<{ token: string } | null>;
+			/** Native warning dialog to let the tutor research on the internet in ONE conversation holding private
+			 *  data (H1); {token} (research-disclosure) only when the user confirms. Takes the conversation id only. */
+			permitirInvestigar?: (chatId: string) => Promise<{ token: string } | null>;
 			/** External Next desktop-dev uses the server's web connections. */
 			subscriptionTransport?: "desktop" | "web";
 			openSubscriptionBrowser?: (action: string) => Promise<void>;

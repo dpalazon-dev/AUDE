@@ -2,30 +2,16 @@
 
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactElement, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { PaperclipIcon } from "lucide-react";
-import { directoryReferencePath, quoteFilePath } from "@/src/core";
+import { PaperclipIcon, XIcon } from "lucide-react";
+import { directoryReferencePath } from "@/src/core";
 import { Hint } from "@/components/ui/hint";
 import { INSERT_FILE_PATHS_EVENT } from "@/components/path-input";
 import { BROWSER_NOTICE } from "@/components/file-path-drop-zone";
 import { InteractionLayerOwner, useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers } from "./interaction-layers";
 import { INTERACTION_LAYER_Z_BASE } from "./host-dialog";
 import { isInteractionScopeEligible } from "./interaction-scope";
-
-/** Picked files → the rooted paths an editor chips (issue #285), via the
- *  desktop bridge. Same validity rule as drops: a file without a usable
- *  path is skipped, never guessed. */
-export function pathsForFiles(files: Iterable<File>, resolve: (file: File) => string): { paths: string[]; skipped: number } {
-	const paths: string[] = [];
-	let skipped = 0;
-	for (const file of files) {
-		try {
-			const path = resolve(file);
-			quoteFilePath(path);
-			paths.push(path);
-		} catch { skipped++; }
-	}
-	return { paths, skipped };
-}
+import { EstadoDeDivulgacion } from "./aviso-divulgacion";
+import { adjuntarFichas, ErrorConcesiones, listarConcesionesDeChat, revocarConcesionDeChat, useIdDeChatActual, type ConcesionDeChat, type FichaDeRuta } from "./concesiones-cliente";
 
 /** Center over the paperclip, but clear the whole visible composer, not just
  * its bottom-aligned button. Clamp horizontally and scroll above the dock. */
@@ -46,7 +32,7 @@ const noSubscribe = () => () => {};
 /** The bridge is fixed for the window's life; the server render is always
  *  the browser case, so hydration never mismatches. */
 function useDesktopPaths(): boolean {
-	return useSyncExternalStore(noSubscribe, () => Boolean(window.lh?.getPathForFile), () => false);
+	return useSyncExternalStore(noSubscribe, () => Boolean(window.lh?.concederArchivos), () => false);
 }
 
 /** The choice menu owns Escape with the same layer law as MenuShell, while
@@ -76,7 +62,9 @@ function AttachmentPopup({ anchorRef, rootRef, open, close, children }: {
  * The attach button (issue #285): the picker's twin of a file drop — files
  * stay where they are and only their quoted paths enter the draft, at the
  * caret of `editorRef` (a PathInput root). Any file type; the agent reads
- * what it can. Desktop only: a browser File has no local path, so there the
+ * what it can. Attaching is also the user's grant (H1/H3): the native bridge
+ * returns one signed token per path, redeemed for THIS conversation before the
+ * path enters the draft (or kept with the draft until the conversation exists). Desktop only: a browser File has no local path, so there the
  * button explains instead (the drop zone's notice). The separate native
  * folder choice returns the directory itself, including an empty directory.
  * aria-disabled, not disabled, so the tooltip still shows.
@@ -88,6 +76,8 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const popupRef = useRef<HTMLDivElement>(null);
 	const choosingFolder = useRef(false);
+	const chatId = useIdDeChatActual();
+	const [concesiones, setConcesiones] = useState<ConcesionDeChat[]>([]);
 	const [open, setOpen] = useState(false);
 	const [notice, setNotice] = useState("");
 	const [placement, setPlacement] = useState<ReturnType<typeof attachmentPopupPlacement> | null>(null);
@@ -124,6 +114,12 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 		document.addEventListener("pointerdown", dismissOutside);
 		return () => document.removeEventListener("pointerdown", dismissOutside);
 	}, [open, notice, controller]);
+	/** Canjea (o guarda con el borrador) las fichas del gesto nativo y, solo si hubo permiso, inserta las rutas. */
+	const adjuntar = async (fichas: FichaDeRuta[], rutas: string[], editor: HTMLDivElement | null | undefined) => {
+		try { await adjuntarFichas(chatId, fichas); }
+		catch (error) { setNotice(error instanceof ErrorConcesiones ? error.message : "No se pudo adjuntar. Inténtalo de nuevo."); return; }
+		if (editor?.isConnected && editor === editorRef.current) editor.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: rutas }));
+	};
 	const chooseFolder = async () => {
 		if (choosingFolder.current) return;
 		const editor = editorRef.current;
@@ -135,10 +131,30 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 		try {
 			const chosen = await choose();
 			if (chosen === null) return; // Native cancellation leaves the draft intact.
-			const path = directoryReferencePath(chosen);
-			if (editor?.isConnected && editor === editorRef.current) editor.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: [path] }));
+			await adjuntar([chosen], [directoryReferencePath(chosen.path)], editor);
 		} catch { setNotice("No se pudo elegir la carpeta. Inténtalo de nuevo."); }
 		finally { choosingFolder.current = false; }
+	};
+	const alElegirArchivos = async (files: File[]) => {
+		const editor = editorRef.current;
+		const concede = window.lh?.concederArchivos;
+		if (!concede || files.length === 0) return;
+		try {
+			const fichas = await concede(files);
+			if (fichas.length > 0) await adjuntar(fichas, fichas.map((f) => f.path), editor);
+		} catch { setNotice("No se pudo adjuntar. Inténtalo de nuevo."); }
+	};
+	// Lo ya permitido en esta conversacion, con su «Quitar» (revocar estrecha: sin ficha). Se lee al abrir el menu.
+	useEffect(() => {
+		if (!open || !chatId) { setConcesiones([]); return; }
+		let vigente = true;
+		listarConcesionesDeChat(chatId).then((lista) => { if (vigente) setConcesiones(lista); }, () => { /* sin lista: el menu sigue usable */ });
+		return () => { vigente = false; };
+	}, [open, chatId]);
+	const quitar = async (ruta: string) => {
+		if (!chatId) return;
+		try { setConcesiones(await revocarConcesionDeChat(chatId, ruta)); }
+		catch { setOpen(false); setNotice("No se pudo quitar el permiso. Inténtalo de nuevo."); }
 	};
 	return (
 		<div className="relative shrink-0"
@@ -150,10 +166,9 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 				hidden
 				data-testid="attach-files-input"
 				onChange={(e) => {
-					const resolve = window.lh?.getPathForFile;
-					const { paths } = resolve ? pathsForFiles(Array.from(e.currentTarget.files ?? []), resolve) : { paths: [] };
-					if (paths.length > 0) editorRef.current?.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: paths }));
+					const files = Array.from(e.currentTarget.files ?? []);
 					e.currentTarget.value = ""; // allow re-picking the same file
+					void alElegirArchivos(files);
 				}}
 			/>
 			<Hint label={desktop ? "Adjuntar archivos o una carpeta" : BROWSER_NOTICE}>
@@ -187,6 +202,16 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 						onClick={() => { setOpen(false); pickerRef.current?.click(); }}>Archivos</button>
 					<button type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
 						onClick={() => { void chooseFolder(); }}>Carpeta</button>
+					{concesiones.length > 0 && <div role="group" aria-label="Archivos permitidos en esta conversación" className="mt-1 border-t pt-1">
+						<div className="px-2 py-1 text-xs text-muted-foreground">Archivos permitidos en esta conversación</div>
+						{concesiones.map((c) => <div key={c.ruta} className="flex items-center gap-1 px-2 py-0.5 text-xs">
+							<span className="max-w-64 truncate" title={c.ruta}>{c.ruta}</span>
+							<button type="button" aria-label={`Quitar ${c.ruta}`} className="ml-auto flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+								onClick={() => { void quitar(c.ruta); }}><XIcon className="size-3" aria-hidden />Quitar</button>
+						</div>)}
+					</div>}
+					{/* Investigar en internet (H1): solo se muestra si el tutor ha leido archivos de esta conversacion. */}
+					<EstadoDeDivulgacion chatId={chatId} className="mt-1 max-w-72 border-t px-2 pb-1 pt-1.5" />
 				</> : notice}
 			</div></AttachmentPopup>}
 		</div>

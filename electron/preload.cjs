@@ -37,6 +37,23 @@
  *   (theme wave, 2026-11-04): main sets nativeTheme.themeSource and
  *   repaints the native window background / control overlay to match.
  *
+ *   Acceso a ficheros (H1/H3). El preload NO expone ninguna funcion que acepte rutas como texto para
+ *   conceder acceso: solo funciones respaldadas por un gesto nativo, que devuelven fichas ({path, token})
+ *   firmadas por el proceso principal. El renderer las canjea por HTTP; sin ficha, el servidor no amplia nada.
+ *     window.lh.concederArchivos(files) — recibe objetos File reales (selector o arrastre), resuelve su ruta
+ *       aqui con webUtils.getPathForFile (un File construido en JS da "" y se descarta) y pide a main una
+ *       ficha "chat-path" por cada uno. No lee el contenido.
+ *     window.lh.chooseAttachmentFolder() — dialogo nativo de carpeta; {path, token} "chat-path" o null.
+ *     window.lh.elegirCarpetaPermitida() — dialogo nativo de carpeta para Ajustes; {path, token}
+ *       "settings-folder" o null.
+ *     window.lh.confirmarAccesoAmplio() — confirmacion nativa para quitar la restriccion; {token}
+ *       "unrestrict" solo si el usuario confirma, o null.
+ *     window.lh.permitirInvestigar(chatId) — confirmacion nativa para que el tutor investigue en internet en una
+ *       conversacion con datos privados; {token} "research-disclosure" de ese chat solo si el usuario confirma,
+ *       o null. Recibe solo el id de la conversacion.
+ *   getPathForFile ya no se expone: nadie necesita una ruta sin ficha, y la ruta que llega a la interfaz es
+ *   la que devuelve concederArchivos.
+ *
  * Channel names are mirrored in electron/main.cjs — keep them in sync.
  */
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
@@ -64,10 +81,23 @@ ipcRenderer.on("lh:tutorial-recorrido", () => {
 
 contextBridge.exposeInMainWorld("lh", {
 	platform: process.platform,
-	// Resolve only a renderer-supplied, OS-backed File. No filesystem API,
-	// uploads, copies, or DOM File IPC to main; sandbox/isolation stay on.
-	getPathForFile: (file) => webUtils.getPathForFile(file),
+	// Solo funciones con gesto nativo detras; ninguna acepta una ruta como texto para conceder.
+	// Un File construido en JS no tiene ruta de sistema: getPathForFile devuelve "" y se descarta.
+	concederArchivos: async (files) => {
+		const rutas = [];
+		for (const file of Array.from(files ?? [])) {
+			try {
+				const ruta = webUtils.getPathForFile(file);
+				if (typeof ruta === "string" && ruta !== "") rutas.push(ruta);
+			} catch { /* no es un File: se descarta */ }
+		}
+		return rutas.length > 0 ? ipcRenderer.invoke("lh:concesiones:archivos", rutas) : [];
+	},
 	chooseAttachmentFolder: () => ipcRenderer.invoke("lh:attachment:pick", "folder"),
+	elegirCarpetaPermitida: () => ipcRenderer.invoke("lh:concesiones:carpeta"),
+	confirmarAccesoAmplio: () => ipcRenderer.invoke("lh:concesiones:amplio"),
+	// Solo el id de la conversacion (nunca una ruta): el dialogo nativo explica que sale y a quien.
+	permitirInvestigar: (chatId) => ipcRenderer.invoke("lh:concesiones:investigar", chatId),
 	...(process.argv?.includes("--lh-web-subscriptions") ? {
 		subscriptionTransport: "web",
 		openSubscriptionBrowser: (action) => ipcRenderer.invoke("lh:subscriptions:web-browser", action),

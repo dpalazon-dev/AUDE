@@ -54,7 +54,7 @@ async function arrancar(rutasJson: unknown, env: Record<string, string> = {}, oc
 		app, BrowserWindow: FakeWindow, nativeTheme: { themeSource: "system" },
 		ipcMain: { handle() {}, on() {} },
 		Menu: { buildFromTemplate() {}, setApplicationMenu() {} },
-		session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, webRequest: { onBeforeSendHeaders() {} } } },
+		session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, webRequest: { onBeforeRequest() {}, onBeforeSendHeaders() {} } } },
 		shell: { openExternal() {} },
 		dialog: {
 			showErrorBox: (title: string, content: string) => dialogs.push({ title, content }),

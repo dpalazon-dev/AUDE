@@ -46,7 +46,7 @@ export { handleModelo } from "./stt-modelo.ts";
 export * from "./search.ts";
 export { authStore } from "../store/auth.ts";
 export * from "./settings-body.ts";
-export { fileAccessConfigurationError } from "./file-access.ts";
+export { fileAccessConfigurationError, fileAccessUnrestricted, conversationFileGrants } from "./file-access.ts";
 export * from "./turn-liveness.ts";
 export * from "./turn-runs.ts";
 export * from "./dismissal-park.ts";
@@ -63,3 +63,18 @@ export { claudeCodeInstallationResponse } from "./claude-code.ts";
 // No import side effects; the boot sync lives in stores.ts.
 export * from "./custom-provider.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";
+export {
+	ampliacionDeAccesoRechazada,
+	anadirCarpetaGlobal,
+	concederRutasAlChat,
+	conRespuesta,
+	cuerpoJson,
+	estadoAccesoArchivos,
+	json,
+	listarConcesionesDelChat,
+	quitarCarpetaGlobal,
+	quitarRestriccion,
+	restringir,
+	revocarConcesionDelChat,
+} from "./acceso-archivos.ts";
+export { concederDivulgacion, estadoDeDivulgacionHttp, revocarDivulgacion } from "./divulgacion.ts";

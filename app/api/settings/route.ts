@@ -14,11 +14,16 @@
  * (core/settings-resolution.ts resolveSettings — browser-safe).
  */
 
-import { settingsStore, fileAccessConfigurationError } from "@/src/server";
+import { settingsStore, fileAccessConfigurationError, fileAccessUnrestricted } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
 	const fileAccessError = fileAccessConfigurationError();
-	return Response.json({ settings: settingsStore.readSettings(), ...(fileAccessError ? { fileAccessError } : {}) });
+	return Response.json({
+		settings: settingsStore.readSettings(),
+		...(fileAccessError ? { fileAccessError } : {}),
+		// `restricted: false` explicito guardado: la UI muestra un aviso permanente (el valor por defecto ya deniega).
+		...(fileAccessUnrestricted() ? { fileAccessUnrestricted: true } : {}),
+	});
 }

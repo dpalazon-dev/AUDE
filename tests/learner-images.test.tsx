@@ -51,6 +51,9 @@ import { VisualOutputCard } from "../components/artifacts/visual-card.tsx";
 import { imagenResuelta } from "../src/core/a2ui/imagen.ts";
 import { ImageCard, ImagePresentation, imageDownloadName, imageSvgDocument } from "../components/artifacts/image-card.tsx";
 import { artifactRenderers } from "../components/artifacts/index.ts";
+import { setFileAccessPolicy } from "../src/agent/tools/file-access.ts";
+// Estos tests ejercitan las herramientas sobre rutas sinteticas: abren la politica de forma explicita (por defecto se deniega).
+setFileAccessPolicy(() => ({ restricted: false, folders: [] }));
 
 // The key-presence gate (see demos.test.tsx): the runner's model checks
 // read env-first truth.

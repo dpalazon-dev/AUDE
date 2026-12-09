@@ -8,6 +8,18 @@ import { openKbRepo, type KbRepo } from '../src/estudio/kb/repo.ts';
 const realSpawn = childProcess.spawn;
 
 /**
+ * El uv de mentira: una ruta ABSOLUTA que existe. El código ya no lanza `uv` por nombre (H10) ni acepta un nombre sin ruta, así que
+ * las pruebas dan una ruta de verdad (un archivo vacío en una carpeta temporal) y el espía de `spawn` la reconoce por ella.
+ */
+export const UV_FALSO = (() => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-uv-falso-'));
+  const ruta = path.join(dir, process.platform === 'win32' ? 'uv.exe' : 'uv');
+  fs.writeFileSync(ruta, '');
+  process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
+  return ruta;
+})();
+
+/**
  * Replaces only `uv` (KBOL's validator, the external boundary) with a script that prints KBOL's envelope;
  * git runs for real. A record whose text contains `INVALIDO` is rejected, like a schema error.
  */
@@ -26,7 +38,7 @@ export function fakeKbol(t: TestContext): { calls: string[][] } {
   `);
   const calls: string[][] = [];
   const fake = (command: string, args: string[], options: childProcess.SpawnOptions) => {
-    if (command !== 'uv') return realSpawn(command, args, options);
+    if (command !== UV_FALSO) return realSpawn(command, args, options);
     calls.push(args);
     return realSpawn(process.execPath, [script, ...args], { ...options, cwd: dir });
   };
@@ -37,7 +49,7 @@ export function fakeKbol(t: TestContext): { calls: string[][] } {
 export async function tempKb(t: TestContext): Promise<KbRepo> {
   const kbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-kb-'));
   t.after(() => fs.rmSync(kbDir, { recursive: true, force: true }));
-  const repo = openKbRepo({ kbDir, kbolDir: kbDir, uv: 'uv' }, () => '2026-11-11T10:00:00.000Z');
+  const repo = openKbRepo({ kbDir, kbolDir: kbDir, uv: UV_FALSO }, () => '2026-11-11T10:00:00.000Z');
   await repo.ensureInitialized();
   return repo;
 }

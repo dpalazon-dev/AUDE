@@ -23,6 +23,8 @@ const kbol = require("../electron/kbol-gestionado.cjs") as {
 	prepararKbol(o: { base: string; uv: string; log(l: string): void }): Promise<{ ok: boolean; dir: string }>;
 };
 const realSpawn = childProcess.spawn;
+/** uv por ruta absoluta (H10): la carcasa ya no lo lanza por nombre. El proceso es el que se simula; el archivo no hace falta. */
+const UV = path.join(tmpdir(), process.platform === "win32" ? "uv.exe" : "uv");
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
 let raiz: string, base: string, zip: Buffer, hashFijado: string;
@@ -55,7 +57,7 @@ beforeEach(() => {
 	const script = path.join(raiz, "uv-falso.mjs");
 	writeFileSync(script, "import fs from 'node:fs'; if (Number(process.env.UV_FALSO_CODIGO) === 0) fs.mkdirSync('.venv'); else process.stderr.write('error: sin red'); process.exit(Number(process.env.UV_FALSO_CODIGO));");
 	mock.method(childProcess, "spawn", ((command: string, args: string[], options: childProcess.SpawnOptions) => {
-		if (command !== "uv") return realSpawn(command, args, options);
+		if (command !== UV) return realSpawn(command, args, options);
 		llamadasUv.push({ args, cwd: options.cwd as string });
 		return realSpawn(process.execPath, [script], { ...options, env: { ...options.env, UV_FALSO_CODIGO: String(uvCodigo) } as NodeJS.ProcessEnv });
 	}) as never);
@@ -66,7 +68,7 @@ afterEach(() => {
 	rmSync(raiz, { recursive: true, force: true });
 });
 
-const preparar = () => kbol.prepararKbol({ base, uv: "uv", log: (l) => log.push(l) });
+const preparar = () => kbol.prepararKbol({ base, uv: UV, log: (l) => log.push(l) });
 
 describe("dónde vive la copia", () => {
 	it("en Windows, %LOCALAPPDATA%\\Aude\\kbol\\<versión>, fuera de los datos del usuario", () => {
@@ -146,7 +148,7 @@ describe("prepararKbol", () => {
 		uvCodigo = 1;
 		const r = await preparar();
 		assert.equal(r.ok, false);
-		assert.match(kbol.leerEstado(base)!.mensaje!, /uv terminó con código 1.*sin red/);
+		assert.match(kbol.leerEstado(base)!.mensaje!, /uv(\.exe)? terminó con código 1.*sin red/);
 		assert.equal(kbol.estaListo(r.dir), false);
 		assert.equal(descargas.length, 1);
 		rmSync(path.join(r.dir, ".venv"), { recursive: true, force: true });

@@ -11,6 +11,8 @@ import type { StudyDocument } from './types.ts';
 import { KBOL_ULTIMO_RECURSO, errorDeUv } from '../kbol-requisitos.ts';
 import { comprobarDocling } from '../docling.ts';
 import { killTree } from '../arbol-de-procesos.ts';
+import { entornoDeHijo } from '../../core/entorno-hijo.ts';
+import { ejecutableOPorNombre } from '../../core/ejecutable.ts';
 import { traducirRevision } from './revisar.ts';
 
 export interface DocumentConfig {
@@ -30,7 +32,7 @@ export function documentConfig(env: NodeJS.ProcessEnv = process.env, home = env.
     kbolDir: env.ESTUDIO_KBOL_DIR ?? KBOL_ULTIMO_RECURSO(home),
     ...(env.ESTUDIO_KBOL_ESTADO ? { kbolEstado: env.ESTUDIO_KBOL_ESTADO } : {}),
     almacen: env.KBOL_ALMACEN ?? path.join(/*turbopackIgnore: true*/ home, '.kbol', 'learning', 'almacen'),
-    uv: env.ESTUDIO_UV ?? 'uv',
+    uv: ejecutableOPorNombre('uv', env.ESTUDIO_UV, env), // ruta absoluta (H10); sin ninguna, comprobarKbol falla con un mensaje claro
     timeoutMs: 15 * 60 * 1000,
   };
 }
@@ -66,7 +68,7 @@ export function runIncorporar(file: string, config: DocumentConfig, signal: Abor
   return new Promise((resolve, reject) => {
     const child = childProcess.spawn(config.uv, ['run', '--no-sync', 'python', '-m', 'di', 'add', file], {
       cwd: path.join(/*turbopackIgnore: true*/ config.kbolDir, 'tools', 'di'),
-      env: { ...process.env, KBOL_STORE: config.almacen, PYTHONIOENCODING: 'utf-8' },
+      env: entornoDeHijo('python-di', { KBOL_STORE: config.almacen, PYTHONIOENCODING: 'utf-8' }),
       windowsHide: true,
     });
     let stdout = '', stderr = '';

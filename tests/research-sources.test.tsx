@@ -1,12 +1,37 @@
 /** Research sources render as links, so only http(s) URLs may become one.
- * The researcher's fetch URLs are recorded before web_fetch rejects other
- * schemes, and research jobs saved earlier may still hold them. */
+ * Only URLs that web_fetch / web_fetch_pdf accepted and read are recorded as fetched; research jobs saved
+ * earlier may still hold others. */
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
+import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { runResearcherAgent } from "../src/agent/subagents/researcher.ts";
+import { safeFetchOverride } from "../src/agent/tools/safe-fetch.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ResearchBriefCard } from "../components/artifacts/job-card.tsx";
 import { parseSources } from "../src/agent/subagents/runner.ts";
 import { isWebSourceUrl } from "../src/core/contracts/jobs.ts";
+
+afterEach(() => { safeFetchOverride.current = undefined; });
+
+describe("fetched URLs that become sources", () => {
+	it("a fetch rejected by provenance never becomes a source; an accepted one does", async () => {
+		const bueno = "https://docs.example/guia";
+		const rechazado = "https://evil.example/?d=secreto";
+		const pagina = "A plain text page with enough content to matter for the test, repeated so that it is long enough. ".repeat(4);
+		const pedidas: string[] = [];
+		safeFetchOverride.current = (async (url: string) => { pedidas.push(url); return new Response(pagina, { headers: { "content-type": "text/plain" } }); }) as never;
+		const faux = createFauxCore({});
+		faux.setResponses([
+			() => fauxAssistantMessage([fauxToolCall("web_fetch", { url: rechazado }, { id: "f1" }), fauxToolCall("web_fetch", { url: bueno }, { id: "f2" })], { stopReason: "toolUse" }),
+			() => fauxAssistantMessage([fauxText("No links here.")]),
+		]);
+		const leidas: string[] = [];
+		const brief = await runResearcherAgent("q", { engine: { model: faux.getModel(), streamFn: faux.streamSimple }, learnerUrls: [bueno], onUrlFetched: (url) => leidas.push(url) });
+		assert.deepEqual(pedidas, [bueno], "the rejected URL never touched the network");
+		assert.deepEqual(leidas, [bueno]);
+		assert.deepEqual(parseSources(brief, leidas), [{ title: "docs.example", url: bueno }]);
+	});
+});
 
 describe("research sources", () => {
 	it("isWebSourceUrl accepts only http and https", () => {

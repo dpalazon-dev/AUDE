@@ -6,13 +6,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createWebTools } from "../src/agent/tools/web.ts";
+import { ProcedenciaDeUrl } from "../src/agent/tools/url-provenance.ts";
 import { safeFetchOverride } from "../src/agent/tools/safe-fetch.ts";
 import { jobTools } from "../src/agent/tools/jobs.ts";
+import { setEstadoDeDivulgacion } from "../src/agent/tools/divulgacion.ts";
 import { runResearcherAgent } from "../src/agent/subagents/researcher.ts";
 import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall, type FauxResponseStep } from "@earendil-works/pi-ai";
 import type { JobStore } from "../src/core/ports.ts";
 import type { JobRecord } from "../src/core/contracts.ts";
 import type { SearchHit, SearchProvider } from "../src/core/search.ts";
+
+// Como la composicion real: sin proveedor instalado research falla cerrado (H1); estas pruebas parten de un chat sin datos privados.
+setEstadoDeDivulgacion({ leer: () => ({ datosPrivados: false, investigacionConcedida: false }), marcar: () => {} });
 
 function stubProvider(hits: SearchHit[] = [{ title: "t", url: "https://e.com/", snippet: "s" }]): SearchProvider {
 	return {
@@ -25,7 +30,7 @@ function stubProvider(hits: SearchHit[] = [{ title: "t", url: "https://e.com/", 
 
 describe("web_search on the injected port (web.ts)", () => {
 	it("null provider → the honest unavailability string, never a crash", async () => {
-		const { web_search } = createWebTools(() => null);
+		const { web_search } = createWebTools(() => null, new ProcedenciaDeUrl(["https://example.com/page"]));
 		assert.ok(web_search, "web_search is still exposed without a provider");
 		const out = await web_search!.execute!("c1", { query: "anything" });
 		const missing = "web_search is not available: no search engine is configured. " +
@@ -44,7 +49,7 @@ describe("web_search on the injected port (web.ts)", () => {
 				return [{ title: "sigma.js", url: "https://www.sigmajs.org/", snippet: "v3 released" }];
 			},
 		};
-		const { web_search } = createWebTools(() => provider);
+		const { web_search } = createWebTools(() => provider, new ProcedenciaDeUrl());
 		const out = await web_search!.execute!("c1", { query: "sigma.js latest version" });
 		assert.deepEqual(seen, [{ query: "sigma.js latest version", count: 5 }]);
 		assert.deepEqual(out.details, [{ title: "sigma.js", url: "https://www.sigmajs.org/", snippet: "v3 released" }]);
@@ -57,14 +62,14 @@ describe("web_search on the injected port (web.ts)", () => {
 				throw new Error("Brave search API 429: rate limited");
 			},
 		};
-		const { web_search } = createWebTools(() => provider);
+		const { web_search } = createWebTools(() => provider, new ProcedenciaDeUrl());
 		const out = await web_search!.execute!("c1", { query: "q" });
 		assert.match(String(out.details), /web_search failed: Brave search API 429: rate limited/);
 	});
 
 	it("the resolution is FRESH per call — a key appearing mid-session takes effect", async () => {
 		let provider: SearchProvider | null = null;
-		const { web_search } = createWebTools(() => provider);
+		const { web_search } = createWebTools(() => provider, new ProcedenciaDeUrl());
 		const first = await web_search!.execute!("c1", { query: "q" });
 		assert.match(String(first.details), /not available/);
 		provider = stubProvider();
@@ -73,7 +78,7 @@ describe("web_search on the injected port (web.ts)", () => {
 	});
 
 	it("web_fetch needs no search engine — it stays independent", async () => {
-		const { web_fetch } = createWebTools(() => null);
+		const { web_fetch } = createWebTools(() => null, new ProcedenciaDeUrl(["https://example.com/page"]));
 		assert.ok(web_fetch, "web_fetch present with no provider");
 		// (Full fetch behavior is out of scope here — no network in tests.)
 		const out = await web_fetch!.execute!("c1", { url: "not a url" });
@@ -87,7 +92,7 @@ describe("web_search on the injected port (web.ts)", () => {
 		// its life (owner-reported via OpenRouter logs). This pin stubs fetch
 		// so the happy path runs hermetically: a VALID url must REACH the
 		// fetch stage.
-		const { web_fetch } = createWebTools(() => null);
+		const { web_fetch } = createWebTools(() => null, new ProcedenciaDeUrl(["https://example.com/page"]));
 		safeFetchOverride.current = (async () =>
 			new Response("A plain text page with enough content to matter for the test.", {
 				headers: { "content-type": "text/plain" },
@@ -172,6 +177,7 @@ describe("keyless researcher loop", () => {
 			try {
 				assert.equal(await runResearcherAgent(`Verify ${url}`, {
 					engine: { model: faux.getModel(), streamFn: faux.streamSimple },
+					learnerUrls: [url], // H1: la URL la dio el alumno
 					// No search seam: this is the keyless backstop, not a search stub.
 				}), brief);
 				assert.deepEqual(fetched, [url]);
