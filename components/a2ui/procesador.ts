@@ -2,7 +2,7 @@
 
 import { MessageProcessor } from "@a2ui/web_core";
 import type { ReactCatalogComponent } from "@a2ui/react";
-import type { A2uiActionMessage, A2uiCreateSurface } from "@/src/core";
+import { catalogIdActual, type A2uiActionMessage, type A2uiCreateSurface } from "@/src/core";
 import { estudio } from "./catalogo-estudio";
 import { nucleo } from "./catalogo-nucleo";
 
@@ -41,7 +41,7 @@ export function crearProcesador(
 	// Una superficie guardada que ya no valida (catálogo cambiado, registro editado) no puede tumbar la conversación:
 	// `processMessages` lanza, así que se captura aquí y el anfitrión cae a su alternativa.
 	try {
-		processor.processMessages([{ ...mensaje, createSurface: { ...mensaje.createSurface, surfaceId } }] as never);
+		processor.processMessages([{ ...mensaje, createSurface: { ...mensaje.createSurface, surfaceId, catalogId: catalogIdActual(mensaje.createSurface.catalogId) } }] as never);
 	} catch (error) {
 		console.error("[a2ui] superficie no válida", surfaceId, error);
 		return undefined;
