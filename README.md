@@ -20,6 +20,13 @@
 </p>
 
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/aude-overview-dark.svg">
+    <img alt="Aude overview: a study workspace whose tutor questions and critiques your work. Agents, knowledge with citations, your folders (read only with permission) and the tutor run on your computer; only model requests leave, to the provider you choose or a local server." src="docs/assets/aude-overview-light.svg" width="100%">
+  </picture>
+</p>
+
+<p align="center">
   <strong>AI that sharpens your judgment instead of replacing it.</strong><br>
   Aude is a desktop study app with an AI tutor that asks, contrasts and points out gaps while you write, recall and explain. Nothing it proposes enters your notes until you accept it.
 </p>
