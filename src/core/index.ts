@@ -121,13 +121,13 @@ export * from "./session-markdown.ts";
 // side-chat.ts (shared side conversations): ask-input validation,
 // thread lookup and the side model's lesson document. Pure, browser-safe.
 export * from "./side-chat.ts";
-// HarnessAcademico: corte del historial para bifurcar una conversación.
+// Aude: corte del historial para bifurcar una conversación.
 export * from "./bifurcar.ts";
 // Imágenes que la persona adjunta a una respuesta o a su razonamiento.
 export * from "./answer-images.ts";
-// HarnessAcademico: estado de la lectura de PDF (Docling), compartido entre servidor y renderer.
+// Aude: estado de la lectura de PDF (Docling), compartido entre servidor y renderer.
 export * from "./docling-estado.ts";
-// HarnessAcademico: estado del modelo de dictado (Parakeet), que se descarga a petición.
+// Aude: estado del modelo de dictado (Parakeet), que se descarga a petición.
 export * from "./dictado-modelo.ts";
 // Aislamiento de widgets y demos: CSP sin red y reescritura de URLs antiguas de CDN a /vendor/ (H1/H7).
 export * from "./sandbox-html.ts";

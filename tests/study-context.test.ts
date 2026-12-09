@@ -1,5 +1,5 @@
 /**
- * CONVERSACIONES CON CONTEXTO (HarnessAcademico, ADR 0003, ticket 03): una
+ * CONVERSACIONES CON CONTEXTO (Aude, ADR 0003, ticket 03): una
  * conversación abierta desde una unidad, un pasaje o un intento nace con
  * un mensaje de contexto ANTES del primer mensaje de quien estudia, como el
  * contexto del grafo (tests/graph-context.test.ts). El contexto viaja en

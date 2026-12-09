@@ -110,7 +110,7 @@ export function ThinkingBlock({
 			data-testid={testId}
 			data-commit={dataCommit === undefined ? undefined : dataCommit ? "true" : "false"}
 			className={cn(
-				// HarnessAcademico (guía de diseño): sin raya izquierda; la banda es
+				// Aude (guía de diseño): sin raya izquierda; la banda es
 				// un fondo redondeado. In-card rows take NO band (owner round five).
 				"lh-card-enter my-2 w-full rounded-lg px-4 py-2 font-ui text-xs",
 				inCard ? "" : "bg-card",

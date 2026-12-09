@@ -37,7 +37,7 @@ describe("resolveAppearance — delta over factory", () => {
 		assert.equal(a.fontFamily, null);
 		assert.equal(a.proseFontSize, 17); // guía de diseño: prosa a 17 px
 		assert.equal(a.sessionNameSerif, true);
-		assert.deepEqual(a.mdRendering, { headingWeight: 700, boldColor: null, italicColor: null }); // HarnessAcademico
+		assert.deepEqual(a.mdRendering, { headingWeight: 700, boldColor: null, italicColor: null }); // Aude
 	});
 
 	it("explicit deltas win field-by-field", () => {

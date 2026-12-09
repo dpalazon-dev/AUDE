@@ -23,7 +23,7 @@
  * it). In a plain dev browser the API is absent → a small curated list
  * + a footer that says exactly that — never a fabricated system list.
  * The custom-family input inside the menu is the manual escape path.
- * Empty/unset keeps meaning the factory family (Inter in HarnessAcademico).
+ * Empty/unset keeps meaning the factory family (Inter in Aude).
  *
  * Overrides live in two homes by design: `background` and
  * `mdRendering.boldColor/italicColor` keep their pre-theme keys (existing
@@ -96,8 +96,8 @@ export function composeFontFamily(
 }
 
 /** The title default (the bundled "lh-cmu" face) and the pick that
- *  follows the reading font (HarnessAcademico, ux2 ticket 08). */
-export const DEFAULT_TITLE_FONT = "Inter"; // HarnessAcademico: títulos sin serifa
+ *  follows the reading font (Aude, ux2 ticket 08). */
+export const DEFAULT_TITLE_FONT = "Inter"; // Aude: títulos sin serifa
 /** Its installed name (the curated list has it): left out of the title
  *  menu, where the default row already is that face. */
 const CMU_FAMILY = "CMU Serif";
@@ -172,7 +172,7 @@ function useInstalledFonts() {
 	return { fonts, footer, load };
 }
 
-/** One font dropdown row (the reading font; since HarnessAcademico, the
+/** One font dropdown row (the reading font; since Aude, the
  *  title font too). The dropdown contract (agent-section's, mirrored): any
  *  click outside the open menu — or an Esc — closes it. Esc is CLAIMED with
  *  stopPropagation so the settings dialog behind does NOT also close. */
@@ -480,7 +480,7 @@ export function AppearanceSection({
 					onChange={(on) => onSectionChange({ ...appearance, showReasoning: on })}
 				/>
 			</SettingsRow>
-			{/* Letra de títulos (HarnessAcademico, ux2 ticket 08): replaces the
+			{/* Letra de títulos (Aude, ux2 ticket 08): replaces the
 			    "Session names in serif" toggle. The section went Spanish in
 			    ux2 ticket 11b. */}
 			<FontPickerRow

@@ -1,5 +1,5 @@
 /**
- * Letra de títulos in Settings > Appearance (HarnessAcademico, ux2 ticket
+ * Letra de títulos in Settings > Appearance (Aude, ux2 ticket
  * 08): the row that replaces "Session names in serif", what each pick
  * writes, and what the trigger shows for old records.
  */
@@ -48,7 +48,7 @@ describe("the «Letra de títulos» row", () => {
 		assert.ok(html.includes('data-testid="font-trigger"'), "the reading picker stays");
 	});
 
-	// HarnessAcademico: el título por defecto es Inter.
+	// Aude: el título por defecto es Inter.
 	it("shows the default (Inter) for a record without the toggle or with it on", () => {
 		assert.match(triggerText(undefined), /Inter/);
 		assert.match(triggerText({ sessionNameSerif: true }), /Inter/);

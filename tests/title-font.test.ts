@@ -1,5 +1,5 @@
 /**
- * Letra de títulos (HarnessAcademico, ux2 ticket 08): the title-font pick
+ * Letra de títulos (Aude, ux2 ticket 08): the title-font pick
  * replaces the "Session names in serif" toggle. Seams: the appearance →
  * CSS-variable mapping (what lands on --font-title) and the readers of
  * stored settings (sanitizer, PUT body), with old records read as-is.
@@ -15,7 +15,7 @@ const titleVar = (delta: Parameters<typeof resolveAppearance>[0]) =>
 	appearanceVars(resolveAppearance(delta), DEFAULT_THEME)["--font-title"];
 
 describe("--font-title from the title-font pick", () => {
-	it("an installed family: that family first, Inter as fallback (HarnessAcademico)", () => {
+	it("an installed family: that family first, Inter as fallback (Aude)", () => {
 		assert.equal(titleVar({ titleFont: "Georgia" }), `"Georgia", var(--font-inter), ui-sans-serif, system-ui, sans-serif`);
 	});
 
@@ -35,7 +35,7 @@ describe("old records (toggle only) read without rewriting", () => {
 		assert.equal(titleVar({ sessionNameSerif: false, titleFont: null }), "var(--font-prose)");
 	});
 
-	it("toggle on → the stylesheet default (Inter in HarnessAcademico), no override", () => {
+	it("toggle on → the stylesheet default (Inter in Aude), no override", () => {
 		assert.equal(titleVar({ sessionNameSerif: true }), undefined);
 	});
 

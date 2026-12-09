@@ -286,7 +286,7 @@ export function customFamilyFor(
 	return fontMenuResults(query, families, defaultLabel).length === 0 ? trimmed : null;
 }
 
-/** Whether the fixed extra row shows for a query (HarnessAcademico): on an
+/** Whether the fixed extra row shows for a query (Aude): on an
  *  empty search, or when its own label matches — so typing «igual» finds
  *  «Igual que la lectura» instead of offering it as a custom family. */
 export function extraRowMatches(query: string, label: string): boolean {
@@ -318,11 +318,11 @@ export function FontMenuList({
 	onPick: (family: string | null) => void;
 	/** Quiet footer note under the list. */
 	footer?: string;
-	/** The default row's family name (HarnessAcademico: the title picker's
+	/** The default row's family name (Aude: the title picker's
 	 *  default is Computer Modern). */
 	defaultLabel?: string;
 	/** One fixed choice above the default row, searchable by its label and
-	 *  first in the arrow walk (HarnessAcademico: «Igual que la lectura»
+	 *  first in the arrow walk (Aude: «Igual que la lectura»
 	 *  for titles). */
 	extraRow?: { label: string; selected: boolean; onPick: () => void };
 }) {
