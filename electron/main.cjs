@@ -91,7 +91,7 @@ const AUTH_FILE = () => path.join(app.getPath("userData"), "auth.json");
 // Packaged server paths (LH_DATA_DIR, ESTUDIO_KB_DIR, KBOL_ALMACEN, ESTUDIO_UV),
 // resolved by main() from <userData>/rutas.json (rutas.cjs). There is NO
 // default under userData: a missing file or path stops the launch. Dev
-// (LH_DEV_URL) leaves this null — Arrancar.ps1 sets the variables itself.
+// (LH_DEV_URL) leaves this null — scripts/windows/arrancar.ps1 sets the variables itself.
 let rutasServidor = null;
 // KBOL gestionado por la app (kbol-gestionado.cjs): {base, uv} cuando ni rutas.json ni el entorno fijan uno.
 let kbolAGestionar = null;
@@ -924,7 +924,7 @@ async function main() {
 
 	// The data folder (JSON files, no write arbitration) is shared by the
 	// packaged app and the dev shell, so only one may be open: a lock file
-	// with our PID (cerrojo.cjs; Arrancar.ps1 reads the same file). Taken
+	// with our PID (cerrojo.cjs; scripts/windows/arrancar.ps1 reads the same file). Taken
 	// before any server is spawned or reached; released when the process exits.
 	const dataDir = serverDataDir({
 		devUrl: development, env: process.env,
