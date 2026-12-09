@@ -18,7 +18,7 @@ import { renderRecord } from '../src/estudio/kb/records.ts';
 import type { KbEntity } from '../src/estudio/kb/types.ts';
 import { createGrafoService } from '../src/estudio/grafo/servicio.ts';
 import type { StoredRecord } from '../src/estudio/kb/repo.ts';
-import { fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
+import { UV_FALSO, fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
 
 const TZ = 'Europe/Madrid';
 const at = (days: number, hour = 10) => new Date(Date.UTC(2026, 10, 1 + days, hour)).toISOString();
@@ -170,7 +170,7 @@ test('corregir un intento invalida la lectura', async t => {
   process.env.ESTUDIO_KBOL_DIR = kbDir;
   process.env.KBOL_ALMACEN = almacenDir;
   fakeKbol(t);
-  const repo = openKbRepo({ kbDir, kbolDir: kbDir, uv: 'uv' }, () => at(0));
+  const repo = openKbRepo({ kbDir, kbolDir: kbDir, uv: UV_FALSO }, () => at(0));
   await repo.ensureInitialized();
   await repo.commit([
     { path: 'kb/hechos/HE-1.md', text: renderRecord(hecho('HE-1', 'Uno') as never, '# Uno') },

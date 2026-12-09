@@ -1,5 +1,6 @@
 import { BlockList, isIP } from "node:net";
 import { Agent, buildConnector, fetch as undiciFetch } from "undici";
+import { registrarDecision } from "../../core/decision-seguridad.ts";
 
 /**
  * Fetch for model-chosen URLs (research web_fetch / web_fetch_pdf): only
@@ -92,15 +93,58 @@ const publicOnly = createAddressCheckedAgent();
  *  reaches these tools, which use undici's own fetch). */
 export const safeFetchOverride: { current?: (url: string, init: RequestInit) => Promise<Response> } = {};
 
-/** fetch() limited to public addresses. A refusal surfaces as its own
- *  message instead of undici's generic "fetch failed". */
-export async function safeFetch(url: string, init: RequestInit = {}, dispatcher: Agent = publicOnly): Promise<Response> {
-	if (safeFetchOverride.current) return safeFetchOverride.current(url, init);
+/** Saltos de redireccion que se siguen como maximo. */
+export const MAX_REDIRECTS = 5;
+const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308]);
+
+/** Una peticion, sin seguir redirecciones: la respuesta 3xx llega tal cual. */
+async function fetchOnce(url: string, init: RequestInit, dispatcher: Agent): Promise<Response> {
+	if (safeFetchOverride.current) return safeFetchOverride.current(url, { ...init, redirect: "manual" });
 	try {
-		return (await undiciFetch(url, { ...(init as object), dispatcher })) as unknown as Response;
+		return (await undiciFetch(url, { ...(init as object), redirect: "manual", dispatcher })) as unknown as Response;
 	} catch (err) {
 		const cause = (err as { cause?: unknown }).cause;
-		if (cause instanceof BlockedAddressError) throw new Error(cause.message);
+		if (cause instanceof BlockedAddressError) {
+			registrarDecision({ area: "url", decision: "denegada", motivo: "direccion-no-publica", url });
+			throw new Error(cause.message);
+		}
 		throw err;
+	}
+}
+
+/** La respuesta con la URL final (Response.url es de solo lectura y vale "" en las respuestas sinteticas). */
+function conUrlFinal(response: Response, url: string): Response {
+	if (response.url === url) return response;
+	Object.defineProperty(response, "url", { value: url, configurable: true });
+	return response;
+}
+
+/**
+ * fetch() limited to public addresses. A refusal surfaces as its own
+ * message instead of undici's generic "fetch failed".
+ *
+ * Las redirecciones se siguen a mano (H1): como mucho MAX_REDIRECTS saltos, solo http(s), y cada salto
+ * pasa por el mismo dispatcher con la comprobacion de peer, asi que un salto a una direccion privada se
+ * rechaza antes de enviar nada. El destino no tiene que estar en la procedencia de URL del investigador:
+ * lo elige el servidor remoto, no el modelo. Se registra cada salto (solo el host, nunca la consulta).
+ */
+export async function safeFetch(url: string, init: RequestInit = {}, dispatcher: Agent = publicOnly): Promise<Response> {
+	let actual = url;
+	for (let saltos = 0; ; saltos++) {
+		const response = await fetchOnce(actual, init, dispatcher);
+		const destino = REDIRECT_STATUS.has(response.status) ? response.headers.get("location") : null;
+		if (!destino) return conUrlFinal(response, actual);
+		await response.body?.cancel().catch(() => undefined);
+		const negar = (motivo: string, mensaje: string): never => {
+			registrarDecision({ area: "url", decision: "denegada", motivo, url: actual });
+			throw new Error(mensaje);
+		};
+		if (saltos >= MAX_REDIRECTS) negar("demasiadas-redirecciones", `Too many redirects (more than ${MAX_REDIRECTS})`);
+		let siguiente: URL;
+		try { siguiente = new URL(destino, actual); }
+		catch { return negar("redireccion-invalida", "Redirect to an invalid URL refused"); }
+		if (siguiente.protocol !== "http:" && siguiente.protocol !== "https:") negar("redireccion-no-http", `Redirect to a non-http(s) URL refused (${siguiente.protocol})`);
+		registrarDecision({ area: "url", decision: "permitida", motivo: "redireccion", salto: saltos + 1, url: actual, urlDestino: siguiente.href });
+		actual = siguiente.href;
 	}
 }

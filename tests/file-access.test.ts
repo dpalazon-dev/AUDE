@@ -272,18 +272,21 @@ describe("live policy and all learner-source surfaces", () => {
 	it("the researcher's job-scoped PDF tools retain their own independent boundary", async () => {
 		policy = { restricted: true, folders: [] };
 		const { createPdfReadTools } = await import("../src/agent/tools/pdf-read.ts");
-		const tools = createPdfReadTools(outside);
+		const { ProcedenciaDeUrl } = await import("../src/agent/tools/url-provenance.ts");
+		const tools = createPdfReadTools(outside, new ProcedenciaDeUrl());
 		assert.match(await text(tools.pdf_info!, { path: path.join(outside, "sample.pdf") }), /"page_count":\s*3/);
 		assert.match(await text(tools.pdf_info!, { path: path.join(a, "sample.pdf") }), /path must stay inside this job/);
 	});
 });
 
 describe("settings parsing and UI", () => {
-	it("normalizes explicit mode/folders, preserves default OFF and rejects malformed policy", () => {
+	it("normalizes explicit mode/folders, defaults to restricted (an explicit false is preserved) and rejects malformed policy", () => {
 		const parsed = parseAgentSettingsBody({ fileAccess: { restricted: true, folders: [" ~/Study ", a, "~/Study"] } });
 		assert.ok(parsed.ok);
 		assert.deepEqual(parsed.settings.fileAccess, { restricted: true, folders: ["~/Study", a] });
-		assert.deepEqual(parseAgentSettingsBody({ fileAccess: { folders: [a] } }), { ok: true, settings: { fileAccess: { restricted: false, folders: [a] } } });
+		// Default deny (H1): a list without `restricted` is restricted; only an explicit false opens the disk.
+		assert.deepEqual(parseAgentSettingsBody({ fileAccess: { folders: [a] } }), { ok: true, settings: { fileAccess: { restricted: true, folders: [a] } } });
+		assert.deepEqual(parseAgentSettingsBody({ fileAccess: { restricted: false, folders: [a] } }), { ok: true, settings: { fileAccess: { restricted: false, folders: [a] } } });
 		for (const bad of [null, [], "on", { restricted: "yes" }, { folders: "~/Study" }, { folders: ["Study"] }, { folders: [3] }, { restricted: true, folders: [a, "bad"] }, { restrictd: true }]) {
 			assert.equal(parseAgentSettingsBody({ fileAccess: bad }).ok, false);
 			assert.deepEqual(sanitizeUserSettings({ version: 1, agent: { fileAccess: bad } })?.agent?.fileAccess, { restricted: true, folders: [] });
@@ -295,7 +298,7 @@ describe("settings parsing and UI", () => {
 	it("UI composition preserves the switch, saved roots and unrelated agent preferences", () => {
 		assert.ok(isFolderEntry("~/Study")); assert.ok(isFolderEntry("C:\\Users\\learner")); assert.ok(!isFolderEntry("relative"));
 		const one = composeAddFolder({ tools: { pdf: false }, graphTools: { enabled: false } }, " ~/Study ");
-		assert.deepEqual(one.fileAccess, { restricted: false, folders: ["~/Study"] });
+		assert.deepEqual(one.fileAccess, { restricted: true, folders: ["~/Study"] }, "sin ajuste guardado, anadir una carpeta no abre el disco");
 		const on = composeFileRestriction(one, true);
 		assert.deepEqual(composeAddFolder(on, "~/Study"), on);
 		assert.deepEqual(composeAddFolder(on, "relative"), on);
@@ -307,14 +310,17 @@ describe("settings parsing and UI", () => {
 	});
 	it("SSR makes OFF, empty ON, editable folders and fail-closed errors explicit", () => {
 		const render = (agent?: Parameters<typeof AgentSection>[0]["agent"], fileAccessError?: string) => renderToStaticMarkup(React.createElement(AgentSection, { agent, fileAccessError, models: undefined, graph: undefined, compaction: undefined, onSectionChange: () => true, onModelsChange: () => {}, onCompactionChange: () => true }));
-		const off = render();
+		const off = render({ fileAccess: { restricted: false, folders: [] } });
 		assert.match(off, /Acceso amplio a los archivos del equipo/);
 		assert.match(off, /aria-checked="false"[^>]*aria-label="Limitar a las carpetas de la lista"/);
+		const byDefault = render();
+		assert.match(byDefault, /Por defecto el agente no lee ningún archivo/);
+		assert.match(byDefault, /aria-checked="true"[^>]*aria-label="Limitar a las carpetas de la lista"/);
 		const empty = render({ fileAccess: { restricted: true, folders: [] } });
-		assert.match(empty, /Restringido y sin carpetas permitidas/);
+		assert.match(empty, /Añade una carpeta aquí o adjunta archivos a una conversación/);
 		assert.match(empty, /aria-checked="true"[^>]*aria-label="Limitar a las carpetas de la lista"/);
 		const populated = render({ fileAccess: { restricted: true, folders: [a] } });
-		assert.match(populated, />Solo las carpetas de la lista y sus subcarpetas\.<\/span>/);
+		assert.match(populated, />Solo las carpetas de la lista y sus subcarpetas, más lo que adjuntes a una conversación\.<\/span>/);
 		assert.doesNotMatch(populated, /Protected locations remain blocked/);
 		assert.match(populated, /aria-checked="true"[^>]*aria-label="Limitar a las carpetas de la lista"/);
 		assert.match(render({ fileAccess: { restricted: false, folders: [a] } }), /file-access-remove/);

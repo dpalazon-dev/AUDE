@@ -21,7 +21,7 @@ test('sin KBOL o sin el uv indicado, el error dice qué falta y qué hacer', () 
   assert.throws(() => comprobarKbol('Incorporar un PDF', { kbolDir: 'C:/no/KBOL', uv: 'uv' }, 'tools', () => false),
     (e: Error) => /Incorporar un PDF necesita KBOL y uv/.test(e.message) && /KBOL en/.test(e.message) && /La app descarga y prepara KBOL sola/.test(e.message));
   assert.throws(() => comprobarKbol('Guardar', { kbolDir: 'C:/KBOL', uv: uvAbsoluto }, '.', f => !String(f).includes('uv.exe')), (e: Error) => e.message.includes(`uv en ${uvAbsoluto}`));
-  assert.doesNotThrow(() => comprobarKbol('Guardar', { kbolDir: 'C:/KBOL', uv: 'uv' }, '.', () => true));
+  assert.doesNotThrow(() => comprobarKbol('Guardar', { kbolDir: 'C:/KBOL', uv: uvAbsoluto }, '.', () => true));
 });
 
 test('un uv o un git sin ruta que no están en el PATH dan una guía; otros errores no se traducen', () => {
@@ -50,5 +50,5 @@ test('con la copia lista, sin archivo de estado o con uno ilegible, solo cuenta 
   assert.equal(kbolNoListo(estadoKbol(t, { estado: 'listo' })), null);
   assert.equal(kbolNoListo(undefined), null);
   assert.equal(kbolNoListo(path.join(os.tmpdir(), 'no-existe', 'estado.json')), null);
-  assert.doesNotThrow(() => comprobarKbol('Guardar', { kbolDir: 'C:/KBOL', uv: 'uv', kbolEstado: estadoKbol(t, { estado: 'listo' }) }, '.', () => true));
+  assert.doesNotThrow(() => comprobarKbol('Guardar', { kbolDir: 'C:/KBOL', uv: uvAbsoluto, kbolEstado: estadoKbol(t, { estado: 'listo' }) }, '.', () => true));
 });

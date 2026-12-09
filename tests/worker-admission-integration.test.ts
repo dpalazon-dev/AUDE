@@ -10,6 +10,9 @@ import { createFauxCore, fauxAssistantMessage, fauxToolCall, normalizeContext, t
 import type { PiEngine } from "../src/agent/models.ts";
 import type { GraphStore } from "../src/core/ports.ts";
 import type { HeadlessApi } from "../src/agent/subagents/headless.ts";
+import { setFileAccessPolicy } from "../src/agent/tools/file-access.ts";
+// Estos tests ejercitan las herramientas sobre rutas sinteticas: abren la politica de forma explicita (por defecto se deniega).
+setFileAccessPolicy(() => ({ restricted: false, folders: [] }));
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-worker-admission-integration-"));
 const originalEnv = process.env;

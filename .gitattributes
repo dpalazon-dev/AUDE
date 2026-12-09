@@ -1,1 +1,4 @@
 scripts/conocimiento/pre-commit text eol=lf
+
+# Copias de node_modules servidas tal cual: sin conversion de fin de linea, para que la comparacion byte a byte sea estable
+public/vendor/** -text

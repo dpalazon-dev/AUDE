@@ -12,6 +12,7 @@
 import type { LhMessage } from "./native-messages.ts";
 import type {
 	ChatFlags,
+	ConcesionChat,
 	ChatRecord,
 	ImageSnapshot,
 	ChatSettings,
@@ -87,6 +88,22 @@ export interface ChatStore {
 	/** HarnessAcademico: guarda los mensajes fijados. Silencioso y sin tocar
 	 *  updatedAt: no cambia la lista ni es actividad. Una lista vacía borra el campo. */
 	setPinnedMessages(id: string, messageIds: string[]): ChatRecord;
+	/** Concesiones de lectura de ficheros de esta conversacion (H1/H3). Lectura saneada: una entrada mal
+	 *  formada se descarta, nunca amplia nada. Chat desconocido = lista vacia. */
+	listFileGrants(id: string): ConcesionChat[];
+	/** Anade una concesion (sin duplicados por ruta; repetir la misma ruta no cambia la lista). Silencioso
+	 *  y sin tocar updatedAt: no es actividad. Devuelve la lista resultante. */
+	addFileGrant(id: string, grant: ConcesionChat): ConcesionChat[];
+	/** Quita la concesion de una ruta (estrechar: no necesita ficha). Devuelve la lista resultante. */
+	removeFileGrant(id: string, ruta: string): ConcesionChat[];
+	/** Pone la marca pegajosa «datos privados» (H1). Idempotente, silencioso y sin tocar updatedAt. Chat
+	 *  desconocido (borrado a mitad de turno) = nada que marcar. */
+	markPrivateData(id: string): void;
+	/** Estado de divulgacion de la conversacion: la marca y el instante del permiso de investigar (ISO), si
+	 *  hay. Lectura saneada; los registros viejos no tienen ninguno. Chat desconocido = sin marca ni permiso. */
+	researchDisclosure(id: string): { privateData: boolean; granted?: string };
+	/** Fija (ISO) o retira (null) el permiso de investigar. Silencioso y sin tocar updatedAt. */
+	setResearchDisclosure(id: string, granted: string | null): void;
 }
 
 // ─── GraphStore — the append-only evidence ledgers (data/graph) ──────────────

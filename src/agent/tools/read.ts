@@ -1,10 +1,10 @@
-import * as fs from "node:fs/promises";
 import { Type } from "typebox";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute, type ImageFileResult } from "../tool-execute.ts";
 import { resolveSourcePath } from "./fs-shared.ts";
-import { detectSupportedImageMimeTypeFromFile, processImage } from "../image-processing/index.ts";
+import { openCheckedFile } from "./open-checked.ts";
+import { detectSupportedImageMimeType, processImage } from "../image-processing/index.ts";
 
 /**
  * The read tool — sources v0 (2026-09): a Node port of pi's read semantics
@@ -31,6 +31,8 @@ import { detectSupportedImageMimeTypeFromFile, processImage } from "../image-pro
 
 const MAX_LINES = 2000;
 const MAX_BYTES = 50 * 1024;
+/** Bytes iniciales que basta mirar para reconocer una imagen (los mismos que antes leia el sniff por ruta). */
+const IMAGE_SNIFF_BYTES = 4100;
 
 const readInput = Type.Object({
 	path: Type.String({ minLength: 1, description: "Path to the file to read (relative or absolute)" }),
@@ -99,8 +101,13 @@ export function createReadTool(model?: ReadModel): AgentTool<typeof readInput> {
 		parameters: readInput,
 		execute: serverExecute("read", readInput, async ({ path: rawPath, offset, limit }, { signal }): Promise<string | ImageFileResult> => {
 			const absolute = resolveSourcePath(rawPath);
-			const mime = await detectSupportedImageMimeTypeFromFile(absolute);
-			const buffer = await fs.readFile(absolute, { signal });
+			// Se abre el descriptor del fichero comprobado y se lee de el (H3): ni el tipo ni el contenido vuelven a
+			// abrir la ruta, asi que una sustitucion posterior a la comprobacion no desvia la lectura.
+			const { handle } = await openCheckedFile(absolute);
+			let buffer: Buffer;
+			try { buffer = await handle.readFile({ signal }); }
+			finally { await handle.close(); }
+			const mime = detectSupportedImageMimeType(buffer.subarray(0, IMAGE_SNIFF_BYTES));
 			if (mime) {
 				const processed = await processImage(buffer, mime, { resizeOptions: model?.inputLimits?.images?.resize });
 				signal?.throwIfAborted();

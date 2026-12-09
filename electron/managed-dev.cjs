@@ -5,11 +5,13 @@ const readline = require("node:readline");
 
 // Next binds port zero itself. Its local URL comes from the child's stdout
 // after listen(), so a listener on port 3000 cannot be selected by mistake.
-async function startManagedDev(root, node, log, supervise) {
+// `desktopEnv` is the per-launch desktop capability (LH_DESKTOP_SERVER and
+// LH_DESKTOP_API_SECRET, plus LH_SUSCRIPCIONES_WEB when the child has no IPC): it travels in the child's environment, like the packaged server's.
+async function startManagedDev(root, node, log, supervise, desktopEnv) {
 	const cli = require.resolve("next/dist/bin/next", { paths: [root] });
 	const child = spawn(node, [cli, "dev", "-H", "127.0.0.1", "-p", "0"], {
 		cwd: root, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
-		env: { ...process.env, FORCE_COLOR: "0" },
+		env: { ...process.env, FORCE_COLOR: "0", ...desktopEnv },
 	});
 	supervise(child);
 	const lines = readline.createInterface({ input: child.stdout });

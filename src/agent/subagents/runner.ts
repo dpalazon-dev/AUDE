@@ -32,6 +32,8 @@ import { runPdfReaderAgent } from "./pdf-reader.ts";
 import { runResearcherAgent } from "./researcher.ts";
 import { runVisualMaker } from "./visual-maker.ts";
 import { loadLearnerImage, type LearnerImage } from "../tools/learner-image.ts";
+import { enChat } from "../tools/concesiones-chat.ts";
+import { urlsDeMensajesDelAlumno } from "../tools/url-provenance.ts";
 
 /**
  * The background job runner (contracts.ts "THE ASYNC PROTOCOL" §2–3), created
@@ -376,16 +378,18 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 				engine: model,
 				search: deps.searchProvider,
 				pdfDir,
+				// Procedencia de URL (H1): lo que el alumno escribio en este chat, leido al arrancar el job.
+				learnerUrls: urlsDeMensajesDelAlumno(chatStore.getChat(job.chatId)?.messages),
 				abortSignal: loop.abortSignal,
 				chatId: loop.chatId,
 				// Money channel: each agent step is one model call — fold its
 				// usage into the record as it completes (progress write).
 				onUsage: (usage) => loop.onUsage(piUsageToStep(usage)),
-					onToolStart: (toolName, args) => {
+				// Solo las URL que una herramienta abrio de verdad son fuentes: onToolStart avisa antes de validar y
+				// una URL rechazada por procedencia (con lo que el modelo quisiera sacar en la consulta) acabaria en un enlace.
+				onUrlFetched: (url) => { fetchedUrls.push(url); },
+				onToolStart: (toolName, args) => {
 					const input = args as { query?: string; url?: string } | undefined;
-					if (typeof input?.url === "string" && (toolName === "web_fetch" || toolName === "web_fetch_pdf")) {
-						fetchedUrls.push(input.url);
-					}
 					jobStore.updateJob(jobId, { activity: activityLine(toolName, input) });
 				},
 			});
@@ -464,7 +468,8 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 			let image: LearnerImage | undefined;
 			if (imagePath !== undefined) {
 				jobStore.updateJob(jobId, { activity: "loading image" });
-				image = await loadLearnerImage(imagePath, loop.abortSignal);
+				// Job en segundo plano: la conversacion del job se fija aqui (concesiones de ese chat).
+				image = await enChat(job.chatId, () => loadLearnerImage(imagePath, loop.abortSignal));
 			}
 			jobStore.updateJob(jobId, { activity: image ? "annotating image" : "drawing figure" });
 			const result = await runVisualMaker(
@@ -564,8 +569,8 @@ function hostOf(url: string | undefined): string {
 }
 
 /** Sources for the result: markdown links cited in the brief, else fetched
- * URLs. Fetched URLs are recorded before the fetch tool validates their scheme;
- * only http(s) sources may become links, including in previously saved jobs. */
+ * URLs. `fetchedUrls` holds only URLs that web_fetch / web_fetch_pdf accepted and read (ProcedenciaDeUrl.registrarLectura),
+ * never one they refused. Only http(s) sources may become links, including in previously saved jobs. */
 export function parseSources(brief: string, fetchedUrls: string[]): ResearchResult["sources"] {
 	const sources: ResearchResult["sources"] = [];
 	const seen = new Set<string>();

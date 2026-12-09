@@ -163,6 +163,18 @@ dmg:
       y: 190
       type: link
       path: /Applications
+# Fusibles de Electron, fijados en el exe al empaquetar. scripts/desktop-dist-win.mjs
+# los lee del binario final y falla si alguno difiere (tests/electron-fuses.test.ts
+# comprueba que esta tabla y la del script son la misma). runAsNode sigue en true:
+# el servidor de Next se lanza con ELECTRON_RUN_AS_NODE=1 (electron/main.cjs).
+electronFuses:
+  runAsNode: true
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
 afterPack: scripts/after-pack.cjs
 # Update feed: published (non-draft) releases of the public repo. This block
 # makes electron-builder write app-update.yml into the package and

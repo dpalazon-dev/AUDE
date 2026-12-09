@@ -12,7 +12,8 @@ import { afterEach, describe, it } from "node:test";
 import { parseHTML } from "linkedom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Composer } from "../components/composer.tsx";
-import { attachmentPopupPlacement, pathsForFiles } from "../components/attach-files-button.tsx";
+import { attachmentPopupPlacement } from "../components/attach-files-button.tsx";
+import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
 import { restorePathSelection } from "../components/path-input-dom.ts";
 import { quoteFilePath } from "../src/core/file-paths.ts";
 import { InteractionLayersProvider, useInteractionLayers, type InteractionLayersController } from "../components/interaction-layers.tsx";
@@ -20,7 +21,8 @@ import { InteractionLayersProvider, useInteractionLayers, type InteractionLayers
 let cleanup: (() => Promise<void>) | undefined;
 afterEach(async () => { await cleanup?.(); cleanup = undefined; });
 
-async function fixture({ desktop = true } = {}) {
+interface FetchCall { url: string; method: string; body: unknown }
+async function fixture({ desktop = true, chatId = null as string | null } = {}) {
 	const { window: win, document: doc } = parseHTML("<html><body><div id='root'></div></body></html>");
 	let active: Element = doc.body;
 	Object.defineProperty(doc, "activeElement", { get: () => active });
@@ -40,10 +42,19 @@ async function fixture({ desktop = true } = {}) {
 	let byteReads = 0;
 	let sends = 0;
 	let value = "readthis";
+	const concederCalls: File[][] = [];
+	const fetchCalls: FetchCall[] = [];
+	let fetchResponder: (call: FetchCall) => { ok: boolean; body: unknown } = () => ({ ok: true, body: { concesiones: [] } });
 	const previous = new Map<string, PropertyDescriptor | undefined>();
 	for (const [name, next] of Object.entries({
 		React, window: win, document: doc, Node: win.Node, HTMLElement: win.HTMLElement, Element: win.Element,
 		Event: win.Event, CustomEvent: win.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true, innerWidth: 1000, innerHeight: 800,
+		fetch: async (url: string, init?: { method?: string; body?: string }) => {
+			const call = { url: String(url), method: init?.method ?? "GET", body: init?.body ? JSON.parse(init.body) : undefined };
+			fetchCalls.push(call);
+			const r = fetchResponder(call);
+			return { ok: r.ok, json: async () => r.body };
+		},
 	})) {
 		previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
 		Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: next });
@@ -51,8 +62,12 @@ async function fixture({ desktop = true } = {}) {
 	Object.defineProperty(win, "lh", {
 		configurable: true,
 		value: desktop ? {
-			getPathForFile: (file: File) => backingPaths.get(file) ?? "",
-			chooseAttachmentFolder: async () => { folderCalls++; if (folderResult instanceof Error) throw folderResult; return folderResult; },
+			// Como el preload + main: sin ruta de sistema (o no absoluta) el File se descarta; el resto recibe una ficha.
+			concederArchivos: async (files: File[]) => {
+				concederCalls.push(files);
+				return files.map((file) => backingPaths.get(file) ?? "").filter((path) => path.startsWith("/")).map((path) => ({ path, token: `ficha:${path}` }));
+			},
+			chooseAttachmentFolder: async () => { folderCalls++; if (folderResult instanceof Error) throw folderResult; return folderResult === null ? null : { path: folderResult, token: `ficha:${folderResult}` }; },
 		} : undefined,
 	});
 	const { createRoot } = await import("react-dom/client");
@@ -62,7 +77,7 @@ async function fixture({ desktop = true } = {}) {
 		controller = useInteractionLayers();
 		return <div data-testid="clipping-dock" data-attachment-composer="" style={{ overflow: "hidden" }}><Composer busy={false} value={value} onChange={(next) => { value = next; draw(); }} onSend={() => { sends++; }} onStop={() => {}} canSend /></div>;
 	}
-	function draw() { root.render(<InteractionLayersProvider><Harness /></InteractionLayersProvider>); }
+	function draw() { root.render(<PathnameContext.Provider value={chatId ? `/chat/${chatId}` : "/chat/new"}><InteractionLayersProvider><Harness /></InteractionLayersProvider></PathnameContext.Provider>); }
 	await act(async () => { draw(); });
 	const picker = doc.querySelector<HTMLInputElement>('[data-testid="attach-files-input"]')!;
 	picker.click = () => { pickerClicks++; };
@@ -82,6 +97,8 @@ async function fixture({ desktop = true } = {}) {
 		get pickerClicks() { return pickerClicks; },
 		get folderCalls() { return folderCalls; },
 		get sends() { return sends; },
+		concederCalls, fetchCalls,
+		respondWith(responder: typeof fetchResponder) { fetchResponder = responder; },
 		setFolderResult(result: typeof folderResult) { folderResult = result; },
 		async choice(label: string) {
 			await act(async () => { Array.from(doc.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find((button) => button.textContent === label)!.click(); });
@@ -161,19 +178,6 @@ describe("composer attach button", () => {
 		modal.remove();
 	});
 
-	it("pathsForFiles keeps rooted paths and skips files the bridge can't place", () => {
-		const a = new File([""], "a.pdf");
-		const b = new File([""], "b.png");
-		const c = new File([""], "c.txt");
-		const paths = new Map<File, string>([[a, "/notes/a.pdf"], [b, "relative/b.png"]]);
-		const result = pathsForFiles([a, b, c], (file) => {
-			const path = paths.get(file);
-			if (!path) throw new Error("no path");
-			return path;
-		});
-		assert.deepEqual(result, { paths: ["/notes/a.pdf"], skipped: 2 });
-	});
-
 	it("server render is the browser case: a disabled-looking paperclip between the input and Send", () => {
 		const html = renderToStaticMarkup(<Composer busy={false} value="" onChange={() => {}} onSend={() => {}} onStop={() => {}} canSend={false} />);
 		assert.match(html, /aria-label="Adjuntar archivos"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*aria-label="Adjuntar archivos"/);
@@ -197,6 +201,93 @@ describe("composer attach button", () => {
 		await f.pick([f.file("week 3.pdf", paths[0]), f.file("board.jpg", paths[1]), f.file("virtual.pdf")]);
 		assert.equal(f.value, `read ${paths.map(quoteFilePath).join(" ")} this`);
 		assert.equal(f.byteReads, 0, "paths only — file contents are never read");
+	});
+
+	it("con conversacion abierta: canjea las fichas en /api/chats/<id>/concesiones y SOLO entonces inserta las rutas", async () => {
+		const f = await fixture({ chatId: "chat-1" });
+		f.caret(4);
+		await f.pick([f.file("a.pdf", "/course/a.pdf"), f.file("virtual.pdf")]);
+		assert.deepEqual(f.fetchCalls, [{ url: "/api/chats/chat-1/concesiones", method: "POST", body: { tokens: ["ficha:/course/a.pdf"] } }]);
+		assert.equal(f.concederCalls.length, 1);
+		assert.equal(f.value, `read ${quoteFilePath("/course/a.pdf")} this`);
+	});
+
+	it("si el canje falla (ficha caducada o usada) no se inserta nada y se avisa de que hay que adjuntar de nuevo", async () => {
+		const f = await fixture({ chatId: "chat-1" });
+		f.respondWith(() => ({ ok: false, body: { code: "caducada" } }));
+		await f.pick([f.file("a.pdf", "/course/a.pdf")]);
+		assert.equal(f.value, "readthis");
+		assert.match(f.doc.querySelector('[role="status"]')!.textContent!, /Adjúntalos de nuevo/);
+	});
+
+	it("una carpeta tambien se canjea antes de insertarse", async () => {
+		const f = await fixture({ chatId: "chat-1" });
+		f.caret(4);
+		f.setFolderResult("/course/empty folder");
+		await act(async () => { f.button.click(); });
+		await f.choice("Carpeta");
+		assert.deepEqual(f.fetchCalls.filter((c) => c.method === "POST").map((c) => c.body), [{ tokens: ["ficha:/course/empty folder"] }]);
+		assert.equal(f.value, "read `/course/empty folder/` this");
+	});
+
+	it("sin conversacion (borrador) no hay red: las fichas esperan al canje del primer envio y la ruta se inserta igualmente", async () => {
+		const f = await fixture({ chatId: null });
+		f.caret(4);
+		await f.pick([f.file("a.pdf", "/course/draft-a.pdf")]);
+		assert.equal(f.fetchCalls.length, 0);
+		assert.equal(f.value, `read ${quoteFilePath("/course/draft-a.pdf")} this`);
+		const { canjearFichasPendientes } = await import("../components/concesiones-cliente.ts");
+		await canjearFichasPendientes("chat-9", f.value, fetch);
+		assert.equal(f.fetchCalls.length, 1);
+		assert.deepEqual(f.fetchCalls[0]!.body, { tokens: ["ficha:/course/draft-a.pdf"] });
+	});
+
+	it("el menu muestra el estado de investigar solo si el tutor ha leido archivos, y permite o quita sin salir del menu", async () => {
+		const f = await fixture({ chatId: "chat-7" });
+		let estado: Record<string, unknown> = { datosPrivados: false, gestoNativo: false };
+		f.respondWith((call) => call.url.endsWith("/divulgacion")
+			? { ok: true, body: call.method === "DELETE" ? { datosPrivados: true, gestoNativo: false } : call.method === "POST" ? (estado = { datosPrivados: true, concedida: "2026-12-05T10:00:00.000Z", gestoNativo: false }) : estado }
+			: { ok: true, body: { concesiones: [] } });
+		await act(async () => { f.button.click(); });
+		assert.equal(f.doc.querySelector('[data-testid="aviso-divulgacion"]'), null, "sin datos privados no hay aviso");
+		await act(async () => { f.button.click(); });
+		estado = { datosPrivados: true, gestoNativo: false };
+		await act(async () => { f.button.click(); });
+		const aviso = f.doc.querySelector('[data-testid="aviso-divulgacion"]')!;
+		assert.equal(aviso.getAttribute("data-estado"), "bloqueada");
+		assert.match(aviso.textContent!, /Investigación en internet bloqueada en esta conversación porque el tutor ha leído tus archivos/);
+		const permitir = Array.from(aviso.querySelectorAll("button")).find((b) => b.textContent === "Permitir…")!;
+		await act(async () => { permitir.click(); });
+		assert.deepEqual(f.fetchCalls.filter((c) => c.method === "POST" && c.url.endsWith("/divulgacion")).map((c) => c.body), [{}], "modo navegador: sin ficha");
+		assert.equal(f.doc.querySelector('[data-testid="aviso-divulgacion"]')!.getAttribute("data-estado"), "permitida");
+	});
+
+	it("el menu lista los archivos permitidos de la conversacion y «Quitar» revoca por DELETE sin ficha", async () => {
+		const f = await fixture({ chatId: "chat-1" });
+		let lista = [{ ruta: "/course/a.pdf", tipo: "archivo", concedida: "2026-12-05T10:00:00.000Z" }, { ruta: "/course/dir", tipo: "carpeta", concedida: "2026-12-05T10:01:00.000Z" }];
+		f.respondWith((call) => {
+			if (call.method === "DELETE") lista = lista.filter((c) => c.ruta !== (call.body as { ruta: string }).ruta);
+			return { ok: true, body: { concesiones: lista } };
+		});
+		await act(async () => { f.button.click(); });
+		const grupo = f.doc.querySelector('[role="group"]')!;
+		assert.match(grupo.getAttribute("aria-label")!, /Archivos permitidos en esta conversación/);
+		// El menu tambien pregunta por el estado de investigar (otra ruta); aqui solo importan las concesiones.
+		const deConcesiones = () => f.fetchCalls.filter((c) => c.url.endsWith("/concesiones"));
+		assert.deepEqual(deConcesiones().map((c) => [c.method, c.url]), [["GET", "/api/chats/chat-1/concesiones"]]);
+		assert.ok(grupo.textContent!.includes("/course/a.pdf"));
+		const quitar = f.doc.querySelector<HTMLButtonElement>('button[aria-label="Quitar /course/a.pdf"]')!;
+		await act(async () => { quitar.click(); });
+		assert.deepEqual(deConcesiones()[1], { url: "/api/chats/chat-1/concesiones", method: "DELETE", body: { ruta: "/course/a.pdf" } });
+		assert.equal(f.doc.querySelector('button[aria-label="Quitar /course/a.pdf"]'), null);
+		assert.ok(f.doc.querySelector('button[aria-label="Quitar /course/dir"]'));
+	});
+
+	it("sin conversacion el menu no consulta ni lista concesiones", async () => {
+		const f = await fixture({ chatId: null });
+		await act(async () => { f.button.click(); });
+		assert.deepEqual(f.fetchCalls, []);
+		assert.equal(f.doc.querySelector('[role="group"]'), null);
 	});
 
 	it("Folder inserts exactly one directory path (including empty folders) at the saved caret, without file selection or submits", async () => {

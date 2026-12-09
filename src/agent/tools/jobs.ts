@@ -2,9 +2,11 @@ import { Type, type Static } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute } from "../tool-execute.ts";
 import type { JobRecord } from "../../core/contracts.ts";
+import { registrarDecision } from "../../core/decision-seguridad.ts";
 import type { JobStore } from "../../core/ports.ts";
 import { checkLearnerImage } from "./learner-image.ts";
 import { resolveSourcePath } from "./fs-shared.ts";
+import { INVESTIGACION_BLOQUEADA, estadoDeDivulgacion } from "./divulgacion.ts";
 
 /**
  * Async sub-agent job tools (vision §2.5; W2/W6 kinds + the pi-model
@@ -88,6 +90,18 @@ function dispatch(
 	input: ResearchInput | DemoInput | VisualInput | PdfInput,
 ): string {
 	const existing = ctx.jobStore.findJobByToolCallId(ctx.chatId, toolCallId);
+	// Leer no es divulgar (H1): con datos privados en la conversacion y sin el permiso del alumno, la pregunta
+	// no sale: no se crea el job y el modelo recibe un error de herramienta. Un job ya creado (reintento de la
+	// misma llamada) no se toca.
+	if (!existing && kind === "research") {
+		const estado = estadoDeDivulgacion(ctx.chatId);
+		const bloqueada = estado.datosPrivados && !estado.investigacionConcedida;
+		registrarDecision({
+			area: "research", decision: bloqueada ? "denegada" : "permitida", herramienta: "research", chat: ctx.chatId,
+			motivo: bloqueada ? "datos-privados-sin-permiso" : estado.datosPrivados ? "permiso-del-alumno" : "sin-datos-privados",
+		});
+		if (bloqueada) throw new Error(INVESTIGACION_BLOQUEADA);
+	}
 	const job = existing ?? ctx.jobStore.createJob({ kind, chatId: ctx.chatId, toolCallId, input });
 	if (!existing) ctx.spawn(job, input);
 	return `Dispatched (job ${job.id}). ${ack}`;
@@ -110,7 +124,9 @@ const RESEARCH_DESCRIPTION =
 	"Dispatch a background web-research agent: fact verification, current data, or niche specifics you are not certain about. " +
 	"The call is ASYNC and fire-and-forget — it resolves immediately and your turn continues; the research brief arrives later " +
 	"as a new message and the lesson resumes from it. Cite the brief's sources when you use them. " +
-	"NEVER use it for things you know cold, internal reasoning, or math.";
+	"NEVER use it for things you know cold, internal reasoning, or math. " +
+	"In a conversation where the learner's files were read, research needs the learner's permission; " +
+	"if the call is refused for that reason, ask the learner to allow it.";
 const DEMO_DESCRIPTION =
 	"Dispatch a background sub-agent that BUILDS and headlessly TESTS an interactive teaching instrument — a single-file HTML " +
 	"demo (parameter sweep, simulation, animation, sampling) rendered live in the lesson. Use it when the concept is DYNAMIC: " +
