@@ -7,7 +7,7 @@ Aude puede guardar, en tu equipo, un registro de cada sesión de uso: cuánto ti
 | App | Por defecto | Para cambiarlo |
 |---|---|---|
 | Instalada | **Apagado** | `HA_REGISTRO=1` o `{ "registro": true }` en `%APPDATA%\Aude\rutas.json` |
-| Desarrollo (`Arrancar.ps1`, `--lh-managed-dev`) | Encendido | `HA_REGISTRO=0` o `{ "registro": false }` en `rutas.json` |
+| Desarrollo (`scripts\windows\arrancar.ps1`, `--lh-managed-dev`) | Encendido | `HA_REGISTRO=0` o `{ "registro": false }` en `rutas.json` |
 
 La variable de entorno manda sobre `rutas.json`. Con el registro apagado no se crea la carpeta `logs\sesiones` ni se escribe nada en ella; `main.log` (el registro de texto de la carcasa) sigue como siempre. El interruptor se lee al arrancar.
 
@@ -16,7 +16,7 @@ La variable de entorno manda sobre `rutas.json`. Con el registro apagado no se c
 | App | Carpeta |
 |---|---|
 | Instalada | `%APPDATA%\Aude\logs\sesiones\` |
-| Desarrollo (`Arrancar.ps1`, `--lh-managed-dev`) | `%APPDATA%\Aude-dev\logs\sesiones\` |
+| Desarrollo (`scripts\windows\arrancar.ps1`, `--lh-managed-dev`) | `%APPDATA%\Aude-dev\logs\sesiones\` |
 
 Una subcarpeta por arranque, `AAAA-MM-DD_HHMMSS\`, con:
 

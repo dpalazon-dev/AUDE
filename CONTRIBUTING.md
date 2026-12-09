@@ -22,7 +22,9 @@ $env:LH_DEV_URL="http://localhost:3000"; npx electron .   # terminal 2
 
 In development, usage data goes to `data/` in the checkout unless `LH_DATA_DIR` is set. The knowledge base defaults to `%USERPROFILE%\Learning` and imported PDFs to `%USERPROFILE%\.kbol\learning\almacen`; point `ESTUDIO_KB_DIR` and `KBOL_ALMACEN` at test folders in terminal 1 to keep them apart from any real data.
 
-Alternatively, `scripts/windows/arrancar.ps1 -Datos <dir> -Conocimiento <dir> -Almacen <dir>` opens the managed development window in one step (Electron starts and stops its own Next server). `scripts/windows/compilar.ps1 [commit] [-SoloCompilar]` builds the Windows installer in a separate worktree (by default `../compilado`) and, unless `-SoloCompilar` is given, installs it and warms up the first launch with a temporary profile.
+Alternatively, `scripts/windows/arrancar.ps1 -Datos <dir> -Conocimiento <dir> -Almacen <dir>` opens the managed development window in one step (Electron starts and stops its own Next server). Keep the three data folders outside the checkout.
+
+To build the Windows installer, check out the commit or tag you want and run `scripts/windows/compilar.ps1 -SoloCompilar`. It builds in the clone itself (it refuses uncommitted changes, so the recorded commit is exact), runs `npm ci` and leaves `Aude-<version>-x64-setup.exe` in the git-ignored `dist\`. Without `-SoloCompilar` it also installs the result and warms up the first launch with a temporary profile (`-SinPrecalentar` skips that last step).
 
 (`npm run desktop:dev` uses POSIX environment syntax and only works in a POSIX shell.) To stop the dev server completely on Windows, close every `node.exe` started from your checkout; see "Arranque en Windows" in [divergencias.md](docs/sistema-comun/divergencias.md).
 
@@ -42,7 +44,13 @@ Where things are:
 - `GLOSSARY.md`: the domain vocabulary (Spanish). Use these terms in code and interface text.
 - `docs/sistema-comun/divergencias.md`: what differs from LearnHarness and why.
 
+## Releases
+
+Releases are cut by the maintainer: bump the version in `package.json` and `package-lock.json` and add the CHANGELOG entry in a pull request; once merged, push the tag `vX.Y.Z`. The Desktop release workflow then creates a draft release with the installer, its `.sha256`, its `.blockmap` and `latest.yml`; a human publishes it. Details in [Desktop builds and releases](docs/desktop-release.md).
+
 ## Pull requests
+
+`main` only accepts pull requests whose four CI checks are green (Typecheck/tests/lint, and Standalone for windows, linux and mac), merged with a merge commit; release tags cannot be moved or deleted.
 
 Keep each pull request focused on one problem, with the tests and documentation that change needs. Leave unrelated refactors, formatting and dependency updates for separate pull requests.
 
