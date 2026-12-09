@@ -7,6 +7,7 @@ All notable changes to Aude (formerly HarnessAcademico). The format follows [Kee
 ### Changed
 
 - The app is now called Aude: installer `Aude-<version>-x64-setup.exe`, program and shortcuts "Aude", settings in `%APPDATA%\Aude`, default study folder `Documents\Aude`. It upgrades an install made under the previous name in place; on the first launch it moves its settings folder (and the downloaded dictation model) to the new name, never deletes anything, and does not move the study folders you chose.
+- The pinned KBOL is now v0.13.1, which fixes security advisories in `pypdf` and `soupsieve` (KBOL's PDF reading dependencies).
 
 ### Security
 
