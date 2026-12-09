@@ -27,7 +27,7 @@
 	outline: none;
 }
 
-/* HarnessAcademico (revisión de UI, 23-nov-2026): el anillo de foco común de los controles hechos a mano (botones,
+/* Aude (revisión de UI, 23-nov-2026): el anillo de foco común de los controles hechos a mano (botones,
    enlaces y <summary> que no son el Button de shadcn). La ley de arriba sigue: nunca el contorno del navegador; el
    anillo es el del token --ring del tema activo, como el de los botones de shadcn, y solo con :focus-visible. */
 @utility anillo-foco {
@@ -221,13 +221,13 @@ body {
    400, a whisper next to CMU's bold-only face. Request 900: the variable
    font takes it, and CMU (a single 700 face) snaps to its nearest
    available weight — the same rendering it already had.
-   Title-font pick (HarnessAcademico, ux2 ticket 08): an installed family
+   Title-font pick (Aude, ux2 ticket 08): an installed family
    with a single regular face would get a SYNTHETIC bold from the 900 —
    smeared strokes. No weight synthesis: real bold/black faces still win
    the 900 match, a single-weight family draws as designed. */
 .font-title {
 	font-weight: 700;
-	/* HarnessAcademico (aspecto «limpio»): títulos con el interletrado ajustado de Inter. */
+	/* Aude (aspecto «limpio»): títulos con el interletrado ajustado de Inter. */
 	letter-spacing: -0.02em;
 	font-synthesis-weight: none;
 }
@@ -670,7 +670,7 @@ body {
 	--sidebar-ring: var(--ring);
 }
 
-/* HarnessAcademico (aspecto «limpio», 24-nov-2026): iconos de trazo fino, como en la referencia elegida por el proyecto. */
+/* Aude (aspecto «limpio», 24-nov-2026): iconos de trazo fino, como en la referencia elegida por el proyecto. */
 svg.lucide {
 	stroke-width: 1.75;
 }

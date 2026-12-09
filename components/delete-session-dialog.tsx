@@ -18,7 +18,7 @@ export const TRACES_COPY = {
 
 /** Los rechazos conocidos del servidor (server/chats.ts), en español: el
  *  servidor los escribe en inglés y el diálogo los mostraba tal cual
- *  (HarnessAcademico). Un código desconocido conserva el texto del servidor. */
+ *  (Aude). Un código desconocido conserva el texto del servidor. */
 export const DELETE_FAILURE_COPY: Record<string, string> = {
 	turn_in_flight: "Hay un turno en marcha en esta conversación. Inténtalo cuando termine.",
 	jobs_running: "Aún hay tareas en segundo plano en esta conversación. Inténtalo cuando terminen.",

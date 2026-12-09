@@ -242,10 +242,10 @@ export const BUILTIN_THEMES: readonly Theme[] = [
 		accent: "#4f8a46", bold: "#4f8a46", italic: "#8a5cb5", code: "#b8623b",
 		error: "#c0533f", success: "#4f8a46", warning: "#b8862c",
 	}),
-	// HarnessAcademico (guía de diseño, estilo «papel tranquilo» elegido por el proyecto
+	// Aude (guía de diseño, estilo «papel tranquilo» elegido por el proyecto
 	// el 23-nov-2026): el tema por defecto de la app. Venía como archivo
 	// importable en docs/sistema-comun/temas/papel.json.
-	// HarnessAcademico (24-nov-2026, fondo blanco desde el 27-nov como la referencia): «Limpio», el tema de fábrica: fondo blanco, tarjetas blancas, bordes muy
+	// Aude (24-nov-2026, fondo blanco desde el 27-nov como la referencia): «Limpio», el tema de fábrica: fondo blanco, tarjetas blancas, bordes muy
 	// suaves y acento violeta, como la referencia que se eligió.
 	builtin("Limpio", "light", {
 		background: "#ffffff", surface: "#ffffff", border: "#ebebef", text: "#18181b", textMuted: "#6b6b76",

@@ -241,7 +241,7 @@ function SessionStatus({ busy }: { busy: boolean }) {
  *  — trivial, a format function swap). Pure — exported for tests. */
 export function timeAgo(iso: string, now = new Date()): string {
 	const ms = now.getTime() - new Date(iso).getTime();
-	// En español (HarnessAcademico): «ahora mismo», «hace 5 min», «hace 3 h», «hace 2 d».
+	// En español (Aude): «ahora mismo», «hace 5 min», «hace 3 h», «hace 2 d».
 	if (ms < 60_000) return "ahora mismo";
 	const min = Math.floor(ms / 60_000);
 	if (min < 60) return `hace ${min} min`;

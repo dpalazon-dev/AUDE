@@ -1,5 +1,5 @@
 "use strict";
-/** Qué `uv`, qué `git` y qué gancho usa el compilado (fork HarnessAcademico).
+/** Qué `uv`, qué `git` y qué gancho usa el compilado (fork Aude).
  *
  * El instalador lleva `uv` y una git portátil (MinGit) en `resources/tools`
  * (`scripts/tools-fetch.mjs`), para que nadie tenga que instalarlos a mano. La

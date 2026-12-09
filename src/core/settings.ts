@@ -166,7 +166,7 @@ export interface ProviderKeyMissing {
  * (the label prefix varies by provider). */
 const PROVIDER_KEY_MISSING_TAIL = "key is set — add one in Settings → Keys";
 const CLAUDE_CODE_UNAVAILABLE = "Claude Code is unavailable. Enable and set it up in Settings → Providers.";
-/** HarnessAcademico: los proveedores sin clave (ChatGPT y las suscripciones) se conectan con una cuenta; decirles «añade una
+/** Aude: los proveedores sin clave (ChatGPT y las suscripciones) se conectan con una cuenta; decirles «añade una
  * clave» mandaba a quien estudia a un sitio equivocado. Cola fija para el comparador, como la de arriba. */
 const SIN_CONEXION_TAIL = "no está conectado. Conéctalo en Ajustes › Proveedores.";
 const NOMBRE_CONEXION: Record<string, string> = { chatgpt: "ChatGPT", "github-copilot": "GitHub Copilot", xai: "Grok" };
@@ -427,12 +427,12 @@ export interface AppearanceSettings {
 	/** Show the agent's reasoning rows in the Conversación (default true). Display only. */
 	showReasoning?: boolean;
 	/** Session names in CMU Serif (default true — today's look). Since
-	 *  titleFont (HarnessAcademico): only read while titleFont is unset —
+	 *  titleFont (Aude): only read while titleFont is unset —
 	 *  false = titles follow the reading font. */
 	sessionNameSerif?: boolean;
 	/** The title font (every `.font-title`), by name. null/absent = the
 	 *  sessionNameSerif reading: Computer Modern, or the reading font when
-	 *  that toggle is off (HarnessAcademico, ux2 ticket 08). */
+	 *  that toggle is off (Aude, ux2 ticket 08). */
 	titleFont?: string | null;
 	mdRendering?: MdRenderingSettings;
 }
@@ -559,13 +559,13 @@ export const FACTORY_SETTINGS: FactorySettings = {
 		theme: "aude",
 		background: null, // null = the active theme's background
 		colors: {}, // no overrides: every color is the theme's
-		fontFamily: null, // Atkinson Hyperlegible Next (HarnessAcademico)
+		fontFamily: null, // Atkinson Hyperlegible Next (Aude)
 		proseFontSize: 17, // Aude (guía de diseño, `prosa`): 17 px, interlineado 1,7
 		codeLigatures: false,
 		showReasoning: true,
 		sessionNameSerif: true,
 		titleFont: null, // Computer Modern (or the reading font, toggle off)
-		mdRendering: { headingWeight: 700, boldColor: null, italicColor: null }, // HarnessAcademico: encabezados en negrita, no en Black
+		mdRendering: { headingWeight: 700, boldColor: null, italicColor: null }, // Aude: encabezados en negrita, no en Black
 	},
 	graph: { enabled: true, rendering: true, extractionChunkTokens: 4096 },
 	compaction: { thresholdTokens: 150_000, includeReasoning: false },

@@ -239,7 +239,7 @@ export function Composer({
 						aria-label={busy && !canSend ? "Detener" : "Enviar"}
 						disabled={!busy && !canSend}
 						className={cn(
-							// HarnessAcademico (estilo assistant-ui): botón circular.
+							// Aude (estilo assistant-ui): botón circular.
 							"flex size-10 shrink-0 items-center justify-center rounded-full transition-colors",
 							busy && !canSend
 								? "bg-secondary text-foreground hover:bg-accent"

@@ -21,7 +21,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
 	const body = (await req.json().catch(() => ({}))) as { title?: unknown; kind?: unknown; graphContext?: unknown; studyContext?: unknown };
-	// HarnessAcademico (ADR 0003): a study context — a unit, a passage or an
+	// Aude (ADR 0003): a study context — a unit, a passage or an
 	// attempt, by id — is resolved by Estudio, which composes the
 	// context message and records the conversation in its space and unit.
 	const studyContext = body.studyContext;

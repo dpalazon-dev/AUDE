@@ -4,7 +4,7 @@ import { FACTORY_SETTINGS, resolveSettings, sanitizeUserSettings } from "../src/
 import { parseAppearanceSettingsBody } from "../src/server/settings-body.ts";
 import { resolveAppearance } from "../components/settings/appearance.tsx";
 
-// HarnessAcademico: «Mostrar el razonamiento del tutor». Model: tests/code-ligatures.test.tsx.
+// Aude: «Mostrar el razonamiento del tutor». Model: tests/code-ligatures.test.tsx.
 
 it("showReasoning defaults ON in factory, existing records, and both resolution paths", () => {
 	assert.equal(FACTORY_SETTINGS.appearance.showReasoning, true);
