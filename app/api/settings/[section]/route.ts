@@ -32,9 +32,9 @@
  */
 
 import { FACTORY_THEME_ID, isBuiltinThemeId, type AgentSettings, type AppearanceSettings, type ChatSettings, type ModelsSettings } from "@/src/core";
-import { ampliacionDeAccesoRechazada } from "@/src/server/acceso-archivos";
 import {
 	SETTINGS_SECTIONS,
+	ampliacionDeAccesoRechazada,
 	allSegmentPaths,
 	clampChatLevel,
 	clampModelsLevels,

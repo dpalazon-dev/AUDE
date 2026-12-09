@@ -2,7 +2,7 @@
 //   POST   {token}    ficha "settings-folder" (selector nativo de carpeta en main). Anade la carpeta (su realpath).
 //   DELETE {carpeta}  la quita (estrechar: no necesita ficha)
 // Respuesta: el estado ({restricted, folders, sinRestriccion, ...}). Sin secreto de escritorio POST responde 404.
-import { anadirCarpetaGlobal, conRespuesta, cuerpoJson, json, quitarCarpetaGlobal } from "@/src/server/acceso-archivos";
+import { anadirCarpetaGlobal, conRespuesta, cuerpoJson, json, quitarCarpetaGlobal } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
