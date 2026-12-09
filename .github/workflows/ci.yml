@@ -17,8 +17,51 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      matrix: ${{ steps.filter.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          code=true
+          if [ "$EVENT" = "pull_request" ]; then
+            # Pull requests build only the required platform; macOS and Linux run on push to main.
+            matrix='[{"os":"windows-2025","platform":"windows-x64"}]'
+            # code=false only when the diff is non-empty and every file is documentation.
+            if files=$(git diff --name-only "$BASE...$HEAD") && [ -n "$files" ]; then
+              code=false
+              while IFS= read -r f; do
+                case "$f" in
+                  docs/compaction-accounting.md) code=true ;; # bundled by electron-builder
+                  docs/* | .github/ISSUE_TEMPLATE/* | .github/pull_request_template.md) ;;
+                  */*) code=true ;; # other nested paths, including src/**/*.md (tests read them)
+                  *.md) ;; # root-level Markdown only
+                  *) code=true ;;
+                esac
+              done <<< "$files"
+            fi
+          else
+            # Standard macos-15 runners are Apple Silicon (not macos-15-intel).
+            matrix='[{"os":"macos-15","platform":"mac-arm64"},{"os":"windows-2025","platform":"windows-x64"},{"os":"ubuntu-24.04","platform":"linux-x64"}]'
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   quality:
     name: Typecheck, tests, lint
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -34,17 +77,11 @@ jobs:
 
   standalone:
     name: Standalone (${{ matrix.platform }})
+    needs: changes
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Standard macos-15 runners are Apple Silicon (not macos-15-intel).
-          - os: macos-15
-            platform: mac-arm64
-          - os: windows-2025
-            platform: windows-x64
-          - os: ubuntu-24.04
-            platform: linux-x64
+        include: ${{ fromJSON(needs.changes.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     defaults:
@@ -52,24 +89,33 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.code == 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.changes.outputs.code == 'true'
         with:
           node-version: "24"
           cache: npm
       - run: npm ci
+        if: needs.changes.outputs.code == 'true'
       # build-server.mjs generates the KBOL SBOMs with `uv export`. The release job fetches uv
       # (scripts/tools-fetch.mjs); here it comes from the official action, at the pinned version.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: needs.changes.outputs.code == 'true'
         with:
           version: "0.13.10"
           enable-cache: false
       - name: Native renderer tests on this OS
+        if: needs.changes.outputs.code == 'true'
         run: npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts tests/svg-native-render.test.ts tests/browser-service.test.ts
         env:
           NODE_ENV: test
           ELECTRON_RUN_AS_NODE: "1"
       - run: npm run build
+        if: needs.changes.outputs.code == 'true'
       # Check the fresh trace before any static copying/curation.
       - run: node scripts/smoke-provider-runtime.mjs
+        if: needs.changes.outputs.code == 'true'
       - run: node scripts/build-server.mjs
+        if: needs.changes.outputs.code == 'true'
       - run: node scripts/smoke-server.mjs --electron
+        if: needs.changes.outputs.code == 'true'

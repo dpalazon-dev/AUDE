@@ -362,7 +362,7 @@ describe("workflow action versions", () => {
 
 describe("desktop release workflow", () => {
 	type Step = {
-		if?: string; run?: string; uses?: string; env?: Record<string, string>;
+		id?: string; if?: string; run?: string; uses?: string; env?: Record<string, string>;
 		with?: { script?: string; "xcode-version"?: string };
 	};
 	type Workflow = {
@@ -446,8 +446,10 @@ describe("desktop release workflow", () => {
 		assert.equal(workflow.jobs.verify, undefined);
 
 		const ci = yaml.load(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
-		const ciMac = ci.jobs.standalone?.strategy?.matrix.include.find(entry => entry.platform === "mac-arm64");
-		assert.equal(ciMac?.os, "macos-15", "ordinary CI keeps older macOS build/boot coverage");
+		// The standalone matrix comes from the changes job: Windows only on pull requests, all three on push to main.
+		assert.equal(ci.jobs.standalone?.strategy?.matrix.include, "${{ fromJSON(needs.changes.outputs.matrix) }}");
+		const filter = ci.jobs.changes?.steps.find(step => step.id === "filter")?.run ?? "";
+		assert.ok(filter.includes('{"os":"macos-15","platform":"mac-arm64"}'), "push to main keeps macOS build/boot coverage");
 	});
 
 	it("creates exactly one unpublished draft when none matches", async () => {
