@@ -50,7 +50,7 @@ Releases are cut by the maintainer: bump the version in `package.json` and `pack
 
 ## Pull requests
 
-`main` only accepts pull requests whose four CI checks are green (Typecheck/tests/lint, and Standalone for windows, linux and mac), merged with a merge commit; release tags cannot be moved or deleted.
+`main` only accepts pull requests with two required CI checks green (Typecheck, tests, lint; and Standalone windows-x64), merged with a merge commit; release tags cannot be moved or deleted. The macOS and Linux standalone builds run on every push to `main` as an early warning, not on pull requests, and documentation-only pull requests skip the builds.
 
 Keep each pull request focused on one problem, with the tests and documentation that change needs. Leave unrelated refactors, formatting and dependency updates for separate pull requests.
 
