@@ -29,7 +29,7 @@ const ui = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
 const prose = Source_Sans_3({ subsets: ["latin"], variable: "--font-sans3" });
 
 export const metadata: Metadata = {
-	// HarnessAcademico (ux2 ticket 11b): the app's name in GLOSSARY.md.
+	// Aude (ux2 ticket 11b): the app's name in GLOSSARY.md.
 	title: "Estudio",
 	description: "Estudiar cualquier tema con un tutor de IA que critica lo que produces.",
 };

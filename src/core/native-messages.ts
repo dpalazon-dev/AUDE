@@ -343,7 +343,7 @@ export function newGraphContextMessage(picks: readonly GraphContextPick[], chain
 	};
 }
 
-/** The study-context marker's UI payload (HarnessAcademico, ADR 0003):
+/** The study-context marker's UI payload (Aude, ADR 0003):
  *  what the conversation was opened about — a unit, a passage or an
  *  attempt — with its title and the lines its card shows. */
 export interface StudyContextDetails {
@@ -359,7 +359,7 @@ export interface StudyContextDetails {
 }
 
 /** A conversation opened from a unit, a passage or an attempt
- *  (HarnessAcademico, ADR 0003): like the graph-context marker, a
+ *  (Aude, ADR 0003): like the graph-context marker, a
  *  SEPARATE custom message BEFORE the learner's first user message. Estudio
  *  composes `content` (model-facing, bracketed as injected
  *  context) and `details`; the core only writes them. */

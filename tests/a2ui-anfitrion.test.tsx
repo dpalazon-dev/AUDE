@@ -20,6 +20,7 @@ import { esHerramientaDeSuperficie } from "../src/core/a2ui/propietarios.ts";
 import { preguntaPendiente } from "../src/core/a2ui/pregunta.ts";
 import { PreguntaRota } from "../components/a2ui/pregunta-rota.tsx";
 import type { A2uiCreateSurface } from "../src/core/a2ui/protocolo.ts";
+import { crearProcesador } from "../components/a2ui/procesador.ts";
 
 const { window, document } = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window, document, Element: window.Element, HTMLElement: window.HTMLElement, Event: window.Event });
@@ -91,11 +92,21 @@ describe("límite de error de la superficie", () => {
 	});
 });
 
+describe("identificadores de catálogo anteriores al cambio de nombre", () => {
+	it("una superficie guardada con el identificador antiguo valida igual que con el actual", () => {
+		const actual = preguntaPendiente("quiz", "call-1", QUIZ)!;
+		assert.equal(actual.createSurface.catalogId, "aude.app:nucleo/v1");
+		const antigua: A2uiCreateSurface = { ...actual, createSurface: { ...actual.createSurface, catalogId: "harnessacademico.app:nucleo/v1" } };
+		assert.ok(crearProcesador(actual, "call-1", () => {}));
+		assert.ok(crearProcesador(antigua, "call-1", () => {}));
+	});
+});
+
 describe("una superficie que no valida", () => {
 	it("pinta la alternativa", async () => {
 		const corrupta: A2uiCreateSurface = {
 			version: "1.0",
-			createSurface: { surfaceId: "call-1", catalogId: "harnessacademico.app:nucleo/v1", components: [{ id: "root", component: "Pregunta" }] },
+			createSurface: { surfaceId: "call-1", catalogId: "aude.app:nucleo/v1", components: [{ id: "root", component: "Pregunta" }] },
 		};
 		const host = await sinRuidoDeConsola(() =>
 			montar(<Superficie mensaje={corrupta} surfaceId="call-1" activa onAction={async () => true} fallback={<p>alternativa</p>} />),
@@ -118,7 +129,7 @@ describe("respaldo de una pendiente que no se puede pintar", () => {
 	it("una superficie pendiente que no valida cae al respaldo y se puede descartar", async () => {
 		const corrupta: A2uiCreateSurface = {
 			version: "1.0",
-			createSurface: { surfaceId: "call-1", catalogId: "harnessacademico.app:nucleo/v1", components: [{ id: "root", component: "Pregunta" }] },
+			createSurface: { surfaceId: "call-1", catalogId: "aude.app:nucleo/v1", components: [{ id: "root", component: "Pregunta" }] },
 		};
 		let descartes = 0;
 		const host = await sinRuidoDeConsola(() =>

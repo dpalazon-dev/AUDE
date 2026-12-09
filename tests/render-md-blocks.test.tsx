@@ -259,7 +259,7 @@ describe("md-blocks — the restored plain blockquote (owner round, 2026-10-07)"
 		const html = renderToStaticMarkup(
 			<MessageResponse mode="static">{"Before.\n\n> An ordinary quote.\n\nAfter."}</MessageResponse>,
 		);
-		// HarnessAcademico (guía de diseño): sin raya izquierda; la cita es un fondo redondeado.
+		// Aude (guía de diseño): sin raya izquierda; la cita es un fondo redondeado.
 		assert.ok(!html.includes("border-l-4") && html.includes("rounded-lg bg-card"), "quote band, no left border");
 		assert.ok(html.includes("text-muted-foreground italic"), "muted italic — the quote register");
 		assert.ok(!html.includes("md-callout"), "a plain quote is not a callout box");
@@ -270,10 +270,10 @@ describe("ThinkingBlock — the document band + ⌘T sync (owner rounds, 2026-10
 	it("the row is the document band — round four geometry (owner, 2026-10-07)", () => {
 		const html = renderToStaticMarkup(<ThinkingBlock text="banded" defaultOpen />);
 		assert.ok(html.includes("bg-card"), "the card-color band");
-		// HarnessAcademico: sin raya izquierda; banda redondeada con su relleno.
+		// Aude: sin raya izquierda; banda redondeada con su relleno.
 		assert.ok(!html.includes("border-l-"), "no left rail");
 		assert.ok(html.includes("rounded-lg") && html.includes("px-4 py-2"), "rounded band padding");
-		assert.ok(html.includes("px-4"), "air at both band edges (HarnessAcademico)");
+		assert.ok(html.includes("px-4"), "air at both band edges (Aude)");
 		assert.ok(html.includes("w-full"), "full width — no chat side");
 		assert.match(html, /aria-expanded="true"/);
 		assert.ok(html.includes("banded"), "text visible on arrival");
@@ -282,7 +282,7 @@ describe("ThinkingBlock — the document band + ⌘T sync (owner rounds, 2026-10
 	it("in-card rows take no band — the accent step read too light (owner round five)", () => {
 		const html = renderToStaticMarkup(<ThinkingBlock text="in card" inCard />);
 		assert.ok(!html.includes("bg-accent") && !html.includes("bg-card"), "transparent on the card");
-		assert.ok(!html.includes("border-l-"), "no rail either (HarnessAcademico)");
+		assert.ok(!html.includes("border-l-"), "no rail either (Aude)");
 	});
 
 	it("⌘T sets every row — explicit sets stomp individual state, late mounts honor the last set", () => {

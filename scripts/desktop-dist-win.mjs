@@ -32,7 +32,7 @@ if (git("status", "--porcelain")) throw new Error("Compila desde un commit con e
 function checkName(file, source = false) {
 	const name = basename(file);
 	if (source && /^\.env(?:\..+)?\.example$/i.test(name)) return;
-	if (/^\.env(?:\.|$)|^auth\.json(?:\.|$)|-credentials\.json(?:\.|$)|^rutas\.json$|^harnessacademico\.lock(?:\.|$)|^\.npmrc$/i.test(name)) {
+	if (/^\.env(?:\.|$)|^auth\.json(?:\.|$)|-credentials\.json(?:\.|$)|^rutas\.json$|^(?:aude|harnessacademico)\.lock(?:\.|$)|^\.npmrc$/i.test(name)) {
 		throw new Error(`Contenido local en la compilación: ${file}`);
 	}
 }

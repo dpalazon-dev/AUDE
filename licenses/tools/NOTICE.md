@@ -12,4 +12,4 @@ Aude ships, in `resources/tools`, two programs so that whoever installs the app 
 
 The app uses this Git only if the computer has no other one on the PATH, and its `sh` to run the knowledge base's `pre-commit` hook.
 
-**Source code.** The source of Git for Windows is at <https://github.com/git-for-windows/git> (tag `v2.56.1.windows.1`), and that of the accompanying MSYS2 packages at <https://github.com/msys2> (the list of packages and versions is `tools/git/etc/package-versions.txt`). Anyone who wants the source of what this installer ships and cannot obtain it there can ask for it in the repository's [issues](https://github.com/dpalazon-dev/harness-academico/issues).
+**Source code.** The source of Git for Windows is at <https://github.com/git-for-windows/git> (tag `v2.56.1.windows.1`), and that of the accompanying MSYS2 packages at <https://github.com/msys2> (the list of packages and versions is `tools/git/etc/package-versions.txt`). Anyone who wants the source of what this installer ships and cannot obtain it there can ask for it in the repository's [issues](https://github.com/dpalazon-dev/AUDE/issues).

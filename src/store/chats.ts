@@ -204,7 +204,7 @@ function renameChat(id: string, title: string): ChatRecord {
 	return record;
 }
 
-/** HarnessAcademico (harness conversacional): fijar y archivar. Como
+/** Aude (harness conversacional): fijar y archivar. Como
  *  renombrar, no es actividad: updatedAt no cambia y la lista no se reordena.
  *  Un `false` borra la marca en lugar de guardarla. */
 function setChatFlags(id: string, flags: ChatFlags): ChatRecord {
@@ -219,7 +219,7 @@ function setChatFlags(id: string, flags: ChatFlags): ChatRecord {
 	return record;
 }
 
-/** HarnessAcademico: una rama nueva con un prefijo del historial del
+/** Aude: una rama nueva con un prefijo del historial del
  *  original (core/bifurcar.ts lo corta). Copia lo que el historial necesita
  *  para seguir igual (tipo, ajustes de modelo, árbol del plan e imágenes);
  *  el uso, las extracciones y los hilos al margen se quedan en el original. */
@@ -247,7 +247,7 @@ function forkChat(sourceId: string, messages: LhMessage[], messageId: string): C
 	return { ...record, version: CURRENT_CHAT_VERSION };
 }
 
-/** HarnessAcademico: los mensajes fijados de la conversación (ids de la vista). */
+/** Aude: los mensajes fijados de la conversación (ids de la vista). */
 function setPinnedMessages(id: string, messageIds: string[]): ChatRecord {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);

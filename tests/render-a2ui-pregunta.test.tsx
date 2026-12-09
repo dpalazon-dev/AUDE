@@ -191,7 +191,7 @@ describe("la plantilla compartida", () => {
 	it("el surfaceId es el id de la llamada y el catálogo es nucleo", () => {
 		const s = preguntaPendiente("quiz", "toolu_abc", INPUT)!;
 		assert.equal(s.createSurface.surfaceId, "toolu_abc");
-		assert.equal(s.createSurface.catalogId, "harnessacademico.app:nucleo/v1");
+		assert.equal(s.createSurface.catalogId, "aude.app:nucleo/v1");
 		assert.equal(s.version, "1.0");
 	});
 
@@ -241,7 +241,7 @@ describe("el outboundListener", () => {
 });
 
 describe("una superficie guardada que no valida no tumba la conversación", () => {
-	const corrupta = { version: "1.0", createSurface: { surfaceId: "call-1", catalogId: "harnessacademico.app:nucleo/v1", components: [{ id: "root", component: "Pregunta", modo: "inexistente" }] } } as never;
+	const corrupta = { version: "1.0", createSurface: { surfaceId: "call-1", catalogId: "aude.app:nucleo/v1", components: [{ id: "root", component: "Pregunta", modo: "inexistente" }] } } as never;
 
 	it("crearProcesador devuelve undefined en vez de lanzar", () => {
 		const origError = console.error;

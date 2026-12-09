@@ -32,7 +32,7 @@ const cache = join(root, "vendor", "stt-cache");
  *  Visual C++ runtime next to them, so a clean Windows needs nothing else. */
 export const ENGINE = {
 	name: "parakeet-win-x64-b5907-vulkan.zip",
-	url: "https://github.com/dpalazon-dev/harness-academico/releases/download/stt-b5907/parakeet-win-x64-b5907-vulkan.zip",
+	url: "https://github.com/dpalazon-dev/AUDE/releases/download/stt-b5907/parakeet-win-x64-b5907-vulkan.zip",
 	sha256: "0a4de211a6d0498840bb974da5306d0ee155b9ba083c9e2eb28bac9966123dd2",
 	/** The zip holds only what parakeet-cli needs. */
 	keep: /\.(exe|dll)$/i,

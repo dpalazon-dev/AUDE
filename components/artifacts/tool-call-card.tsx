@@ -75,7 +75,7 @@ export function ToolCallCard({ part }: ArtifactPartProps) {
 			className="group my-1 w-full max-w-2xl select-none"
 		>
 			<summary className="flex cursor-pointer list-none items-center gap-2 text-xs text-muted-foreground [&::-webkit-details-marker]:hidden">
-				{/* HarnessAcademico (harness conversacional, diseño 2A con el tick de 2C):
+				{/* Aude (harness conversacional, diseño 2A con el tick de 2C):
 				    una línea por herramienta con su estado: ✓ hecha, giro mientras corre, aviso si falló.
 				    Nombre en español (components/actividad.ts), sin mayúsculas. */}
 				{failed ? (

@@ -1,5 +1,5 @@
 /**
- * Bifurcar una conversación desde un mensaje del tutor (HarnessAcademico,
+ * Bifurcar una conversación desde un mensaje del tutor (Aude,
  * diseño 4A aprobado por el proyecto el 23-nov-2026): la rama es una conversación
  * nueva con el historial hasta el final de esa respuesta. El registro de
  * mensajes no cambia de forma: es una copia recortada.

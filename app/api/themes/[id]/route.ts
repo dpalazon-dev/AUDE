@@ -18,7 +18,7 @@ export async function DELETE(_request: Request, ctx: { params: Promise<{ id: str
 	themeStore.deleteTheme(id);
 	const record = readSettingsRecord();
 	if (record?.appearance?.theme === id) {
-		writeSettingsRecord({ ...record, appearance: { ...record.appearance, theme: FACTORY_THEME_ID } }); // HarnessAcademico: tema de fábrica
+		writeSettingsRecord({ ...record, appearance: { ...record.appearance, theme: FACTORY_THEME_ID } }); // Aude: tema de fábrica
 	}
 	return Response.json({ theme });
 }

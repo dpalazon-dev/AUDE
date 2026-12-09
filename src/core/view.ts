@@ -167,7 +167,7 @@ export function projectView(messages: readonly LhMessage[], live?: LiveTurnState
 	// user (full history is never hidden); only the MODEL's context jumps.
 	const compaction = activeCompactionOf(messages);
 
-	// HarnessAcademico (27-nov-2026): once a turn has DELIVERED prose through
+	// Aude (27-nov-2026): once a turn has DELIVERED prose through
 	// send_to_user, ordinary text in a LATER step of that same turn is the model
 	// restating it (Opus via the CLI sends the answer, then writes it again).
 	// It folds into a reasoning part (collapsed, still readable) instead of
@@ -409,7 +409,7 @@ function projectMarker(marker: LhMarkerMessage, out: LhViewMessage[]): void {
 			return;
 		}
 		case "study-context": {
-			// HarnessAcademico (ADR 0003): the conversation's study
+			// Aude (ADR 0003): the conversation's study
 			// context — a card above the first user message, like the
 			// graph context; never a text bubble.
 			out.push({

@@ -89,7 +89,7 @@ One or two sentences on what this release is about.
 
 ## Install
 
-Download `Aude-X.Y.Z-x64-setup.exe`. It is unsigned: SmartScreen warns, choose *More info → Run anyway*. Install over the previous version; your data stays where it is. If the previous version was installed under the old name (HarnessAcademico), the installer upgrades it in place, and on first launch the app moves its settings folder to the new name; the study data folders you chose are not moved.
+Download `Aude-X.Y.Z-x64-setup.exe`. It is unsigned: SmartScreen warns, choose *More info → Run anyway*. Install over the previous version; your data stays where it is. If you have a build made under the app's former name (HarnessAcademico), Aude installs beside it (it is a separate install, with its own uninstall entry), and on first launch it moves the old settings folder to the new name; the study data folders you chose are not moved. Uninstall the old build by hand once everything works.
 
 SHA-256: `<from the .sha256 asset>`
 ```

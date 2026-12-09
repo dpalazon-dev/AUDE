@@ -49,7 +49,7 @@ test('el dibujo: surfaceId con el id del registro, el código y la firma, ocupad
   const nb = await f.cuaderno();
   const s = await f.superficie(`${nb.id}:c1:d1`);
   assert.equal(s!.createSurface.surfaceId, `DibujoDelTutor:${nb.id}:c1:d1`);
-  assert.equal(s!.createSurface.catalogId, 'harnessacademico.app:estudio/v1');
+  assert.equal(s!.createSurface.catalogId, 'aude.app:estudio/v1');
   assert.deepEqual(s!.createSurface.dataModel, { ocupado: false, error: '' });
   const r = raiz(s);
   assert.deepEqual([r.component, r.codigo, r.firma], ['DibujoDelTutor', GRAFO, 'Profesor']);

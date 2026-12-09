@@ -78,14 +78,14 @@ export interface ChatStore {
 	 *  side-chat service announces its own changes. Not conversation
 	 *  activity — updatedAt stays put. */
 	updateSideChats(id: string, update: (threads: SideChatThread[]) => SideChatThread[]): SideChatThread[] | null;
-	/** HarnessAcademico: fija o archiva una conversación. Como renombrar, no es
+	/** Aude: fija o archiva una conversación. Como renombrar, no es
 	 *  actividad (updatedAt no cambia) y anuncia chats-changed. */
 	setChatFlags(id: string, flags: ChatFlags): ChatRecord;
-	/** HarnessAcademico: crea una rama con los mensajes dados (un prefijo del
+	/** Aude: crea una rama con los mensajes dados (un prefijo del
 	 *  original), sus ajustes, su tipo, su árbol y sus imágenes, y la marca
 	 *  forkedFrom. Sin uso, hilos al margen ni extracciones. */
 	forkChat(sourceId: string, messages: LhMessage[], messageId: string): ChatRecord;
-	/** HarnessAcademico: guarda los mensajes fijados. Silencioso y sin tocar
+	/** Aude: guarda los mensajes fijados. Silencioso y sin tocar
 	 *  updatedAt: no cambia la lista ni es actividad. Una lista vacía borra el campo. */
 	setPinnedMessages(id: string, messageIds: string[]): ChatRecord;
 	/** Concesiones de lectura de ficheros de esta conversacion (H1/H3). Lectura saneada: una entrada mal

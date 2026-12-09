@@ -74,7 +74,7 @@ export const BUNDLED_READING_FONTS: Readonly<Record<string, string>> = {
 	"Atkinson Hyperlegible Next": "var(--font-atkinson)",
 };
 
-/** Title fonts the app ships (HarnessAcademico): the reading ones plus
+/** Title fonts the app ships (Aude): the reading ones plus
  *  Source Sans 3, which is not the title default. Computer Modern is the
  *  default row itself (the "lh-cmu" face in globals.css). */
 export const BUNDLED_TITLE_FONTS: Readonly<Record<string, string>> = {
