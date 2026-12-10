@@ -37,6 +37,10 @@ const BASE: LecturaUnidad = {
 		{ id: "a1", fecha: "2026-11-05T09:00:00.000Z", tarea: "aplicada", estado: "abandoned", fidelidad: null },
 	],
 	proximoRepaso: "2026-11-19",
+	traza: [
+		{ attemptId: "a2", at: "2026-11-12T09:00:00.000Z", day: "2026-11-12", taskKind: "libre", confidence: 60, access: 3, fidelity: 3, modelFidelity: null, failureType: null, eligible: true, success: true, effect: "intervalo", days: 7, nextTaskKind: "libre" },
+		{ attemptId: "a0", at: "2026-11-05T09:00:00.000Z", day: "2026-11-05", taskKind: "guiada", confidence: 80, access: 3, fidelity: 3, modelFidelity: null, failureType: null, eligible: false, success: true, effect: "practica", days: null, nextTaskKind: "libre" },
+	],
 	conversaciones: [{
 		id: "c1", title: "Dudas de Dijkstra", updatedAt: "2026-11-12T10:00:00.000Z",
 		resumen: { tema: "Dijkstra con pesos negativos", abierto: ["¿Y Bellman-Ford?"], siguiente: "Probarlo con pesos negativos" }, resumenAntiguo: false, resumenError: null,
@@ -54,6 +58,45 @@ describe("entrada a Conocimiento", () => {
 	it("la página de la unidad ofrece verla en Conocimiento, también archivada", () => {
 		assert.ok(pagina().includes("Ver en Conocimiento"));
 		assert.ok(pagina({ estado: "archivada" }).includes("Ver en Conocimiento"));
+	});
+});
+
+describe("Origen de cada bloque de la Unidad", () => {
+	const origenes = (html: string) => [...html.matchAll(/<h2[^>]*>([^<]+)<\/h2>\s*<span[^>]*data-origen="([^"]+)"[^>]*>([^<]+)<\/span>/g)].map(m => [m[1], m[2], m[3]]);
+
+	it("cabecera: el objetivo y el criterio son tuyos", () => {
+		assert.match(pagina(), /<b[^>]*>Objetivo:<\/b>[\s\S]*?data-origen="tuyo"[^>]*>Tuyo</);
+	});
+
+	it("orientar, exponer y mantener rotulan cada bloque", () => {
+		assert.deepEqual(origenes(en("orientar", { volcado: { texto: "Sé", fecha: "2026-11-12T09:00:00.000Z", origen: "pagina" } })), [["1. Lo que sabía antes", "tuyo", "Tuyo"]]);
+		assert.deepEqual(origenes(en("orientar")), [["1. Lo que sabía antes", "tuyo", "Tuyo"]]);
+		assert.deepEqual(origenes(en("exponer")), [["Fuentes", "tuyo", "Tuyo"], ["Cuadernos", "tuyo", "Tuyo"]]);
+		assert.deepEqual(origenes(en("reconstruir")), [["Pendiente de reconstruir", "calculado", "Calculado"]]);
+		assert.deepEqual(origenes(en("mantener")), [["Evidencia", "calculado", "Calculado"], ["Preguntas de recuperación", "tuyo", "Tuyo"], ["Intentos", "tuyo", "Tuyo"]]);
+	});
+
+	it("lo calculado fuera de la evidencia lleva también su regla plegada", () => {
+		assert.match(en("reconstruir"), /Pendiente de reconstruir<\/h2>\s*<span[^>]*data-origen="calculado"[\s\S]*data-como-se-calcula/);
+	});
+
+	it("la sugerencia y la propuesta del tutor son lectura del modelo, con su autoría", () => {
+		const html = pagina({ sugerencia: { capacidad: "Resolver caminos", criterio: "Lo hago sin mirar" } });
+		assert.match(html, /data-testid="sugerencia"[\s\S]*?data-origen="lectura-del-modelo"[^>]*>Lectura del modelo · del tutor</);
+		assert.match(pagina({ estado: "propuesta" }), /El tutor propuso esta unidad[\s\S]*?data-origen="lectura-del-modelo"[^>]*>Lectura del modelo · del tutor</);
+	});
+
+	it("el siguiente paso es calculado", () => {
+		const paso = { tipo: "reconstruir" as const, accion: "Reconstruye sin mirar", motivo: "Capturaste 4 notas", boton: "Empezar reconstrucción" };
+		assert.match(pagina({ paso }), /data-paso="reconstruir"[\s\S]*?data-origen="calculado"/);
+	});
+
+	it("el panel de contexto rotula sus grupos: lo tuyo y el resumen de las conversaciones, del tutor", () => {
+		const html = panel(pagina());
+		for (const grupo of ["Fuentes", "Cuadernos", "Notas", "Preguntas"]) {
+			assert.match(html, new RegExp(`data-grupo-panel="${grupo}"[^>]*>[\\s\\S]*?<span[^>]*data-origen="tuyo"`), grupo);
+		}
+		assert.match(html, /data-grupo-panel="Conversaciones"[^>]*>[\s\S]*?<span[^>]*data-origen="lectura-del-modelo"[^>]*>Lectura del modelo · del tutor</);
 	});
 });
 
@@ -169,11 +212,37 @@ describe("PaginaUnidadEstudio", () => {
 		assert.doesNotMatch(enCurso, /pesos negativos\?<\/span><button/);
 	});
 
-	it("mantener: evidencia, próximo repaso, forma de practicar e intentos", () => {
+	it("mantener: la etapa como descripción de la evidencia, con su Origen, su regla y el próximo repaso", () => {
 		const html = en("mantener");
-		assert.match(html, /Evidencia<\/dt><dd[^>]*>Recuperada · intervalo de 7 días/);
-		assert.match(html, /data-testid="proximo-repaso">19 nov</);
-		assert.match(html, /Se practica<\/dt><dd[^>]*>Según el tipo: ejecutar/);
+		const bloque = html.slice(html.indexOf('data-bloque="evidencia"'), html.indexOf('data-bloque="practica"'));
+		assert.match(bloque, /Evidencia<\/h2>\s*<span[^>]*data-origen="calculado"[^>]*>Calculado<\/span>/);
+		assert.match(bloque, /data-testid="etapa-unidad">Recuperada · intervalo de 7 días/);
+		assert.match(bloque, /data-testid="proximo-repaso">19 nov</);
+		assert.match(bloque, /<details[^>]*data-como-se-calcula[^>]*><summary[^>]*>Cómo se calcula<\/summary>/);
+		assert.doesNotMatch(bloque, /<details[^>]* open/, "plegado");
+	});
+
+	it("mantener: la traza del regulador dice el efecto de cada intento y la escalera es una hipótesis ajustable", () => {
+		const html = en("mantener");
+		const calculo = html.slice(html.indexOf("data-como-se-calcula"));
+		assert.match(calculo, /12 nov · Reconstrucción libre<\/span>: contó como evidencia: sube a 7 días[\s\S]*5 nov · Pregunta guiada<\/span>: fue práctica: solo adelanta/);
+		assert.match(calculo, /Escalera de intervalos 2 \/ 7 \/ 21 \/ 60 días: hipótesis ajustable/);
+		assert.doesNotMatch(calculo.slice(0, calculo.indexOf("</details>")), /probabilidad|dominio|%/i, "ninguna cifra de dominio ni probabilidad de recuerdo");
+	});
+
+	it("mantener: sin intentos valorados dice «sin evidencia» y no un nivel ni una fecha", () => {
+		const html = en("mantener", { intentos: [], preguntas: [], etapa: { kind: "nueva", label: "Sin practicar", days: null }, proximoRepaso: null, traza: [] });
+		const bloque = html.slice(html.indexOf('data-bloque="evidencia"'), html.indexOf('data-bloque="practica"'));
+		assert.match(bloque, /data-testid="etapa-unidad">Sin evidencia</);
+		assert.doesNotMatch(bloque, /Sin practicar|proximo-repaso|data-traza/);
+		assert.match(bloque, /Sin intentos valorados todavía/);
+	});
+
+	it("mantener: forma de practicar e intentos, con su Origen", () => {
+		const html = en("mantener");
+		assert.match(html, /Se practica<span[^>]*data-origen="tuyo"[^>]*>Tuyo<\/span><\/dt><dd[^>]*>Según el tipo: ejecutar/);
+		assert.match(html, /data-bloque="practica"[\s\S]*data-origen="tuyo"/);
+		assert.match(html, /Intentos<\/h2>\s*<span[^>]*data-origen="tuyo"/);
 		assert.match(html, /Reconstrucción libre, <span[^>]*>Completo/);
 		assert.match(html, /Caso aplicado, <span[^>]*>Abandonado/);
 	});
@@ -181,7 +250,7 @@ describe("PaginaUnidadEstudio", () => {
 	it("mantener: sin intentos ni repaso lo dice", () => {
 		const html = en("mantener", { intentos: [], preguntas: [], proximoRepaso: null });
 		assert.match(html, /Sin intentos todavía/);
-		assert.match(html, /Próximo repaso<\/dt><dd[^>]*>Sin programar/);
+		assert.match(html, /Sin programar/);
 		assert.match(html, /Ninguna pregunta todavía/);
 	});
 
@@ -319,7 +388,7 @@ describe("PaginaUnidadEstudio", () => {
 	it("el panel de contexto reúne fuentes, cuadernos, notas, preguntas y conversaciones, con su recuento", () => {
 		const html = panel(pagina());
 		for (const [grupo, n] of [["Fuentes", 1], ["Cuadernos", 2], ["Notas", 1], ["Preguntas", 1], ["Conversaciones", 1]] as const) {
-			assert.match(html, new RegExp(`data-grupo-panel="${grupo}"[\\s\\S]*?${grupo}</span><span[^>]*>${n}<`), grupo);
+			assert.match(html, new RegExp(`data-grupo-panel="${grupo}"[\\s\\S]*?${grupo}</span><span[^>]*data-origen[^>]*>[^<]*</span><span[^>]*>${n}<`), grupo);
 		}
 		assert.match(html, /Relaja aristas por distancia/);
 		assert.match(html, /Vincular fuente[\s\S]*Nuevo cuaderno[\s\S]*Abrir conversación/);
@@ -353,7 +422,7 @@ describe("PaginaUnidadEstudio", () => {
 		];
 		const html = panel(pagina({ abiertas }));
 		assert.ok(html.indexOf('data-grupo-panel="Abiertas"') < html.indexOf('data-grupo-panel="Fuentes"'), "va encima de Fuentes");
-		assert.match(html, /data-grupo-panel="Abiertas"[\s\S]*?Abiertas<\/span><span[^>]*>2</);
+		assert.match(html, /data-grupo-panel="Abiertas"[\s\S]*?Abiertas<\/span><span[^>]*data-origen[^>]*>[^<]*<\/span><span[^>]*>2</);
 		const etiqueta = (grupo: string) => html.match(new RegExp(`<details[^>]*data-grupo-panel="${grupo}"[^>]*>`))?.[0] ?? "";
 		assert.ok(/\sopen(=""|\s|>)/.test(etiqueta("Abiertas")), "«Abiertas» nace desplegado");
 		assert.ok(!/\sopen(=""|\s|>)/.test(etiqueta("Fuentes")), "«Fuentes» sigue plegado");
