@@ -47,10 +47,36 @@ test('a PDF larger than one chunk arrives whole, is kept in the library and hand
   assert.deepEqual(fs.readdirSync(path.join(u.root, 'subidas')), []);
 });
 
-test('an upload that is not a PDF, or arrives out of order, is refused and leaves nothing behind', async t => {
+test('a text, Markdown or code file is kept under its own extension and handed over without a PDF check', async t => {
+  const u = uploads(t);
+  await u.subir(new File(['# Notas\n'], 'Notas: scheduler.MD'), () => {});
+  await u.subir(new File(['print(1)\n'], 'queue.py'), () => {});
+  await u.subir(new File(['sin extensión\n'], 'LEEME'), () => {});
+  assert.deepEqual(u.incorporated.map(i => [path.basename(i.file), i.title]), [
+    ['00000000-Notas_ scheduler.md', 'Notas: scheduler'], ['00000000-queue.py', 'queue'], ['00000000-LEEME.txt', 'LEEME'],
+  ]);
+  assert.equal(fs.readFileSync(u.incorporated[1]!.file, 'utf8'), 'print(1)\n');
+});
+
+test('a file the document service refuses is not left in the library', t => {
+  const u = uploads(t);
+  const refusing = createUploadService({
+    partsDir: path.join(u.root, 'p2'), libraryDir: path.join(u.root, 'l2'), newId: () => '00000000-0000-4000-8000-000000000009',
+    incorporate: () => { throw new Error('no es un texto UTF-8'); },
+  });
+  const { uploadId } = refusing.start({ name: 'a.bin', bytes: 2 });
+  refusing.chunk({ uploadId, index: 0, data: Buffer.from([0xff, 0xfe]).toString('base64') });
+  assert.throws(() => refusing.finish({ uploadId }), /no es un texto UTF-8/);
+  assert.deepEqual(fs.readdirSync(path.join(u.root, 'l2')), []);
+  assert.deepEqual(fs.readdirSync(path.join(u.root, 'p2')), []);
+});
+
+test('an upload that is not a PDF though it says so, a format not taken in yet, or one out of order, is refused and leaves nothing behind', async t => {
   const u = uploads(t);
   await assert.rejects(u.subir(new File(['hola'], 'notas.pdf'), () => {}), /no es un PDF/);
-  assert.throws(() => u.service.start({ name: 'notas.txt', bytes: 4 }), /Solo se incorporan archivos PDF/);
+  assert.throws(() => u.service.start({ name: 'memo.docx', bytes: 4 }), /aún no se incorpora/);
+  assert.throws(() => u.service.start({ name: 'pagina.html', bytes: 4 }), /aún no se incorpora/);
+  assert.throws(() => u.service.start({ name: 'notas.txt', bytes: 6 * 1024 * 1024 }), /supera 5 MiB/);
   const { uploadId } = u.service.start({ name: 'a.pdf', bytes: 10 });
   assert.throws(() => u.service.chunk({ uploadId, index: 1, data: 'AAAA' }), /Se esperaba el trozo 0/);
   assert.throws(() => u.service.chunk({ uploadId, index: 0, data: Buffer.alloc(11).toString('base64') }), /no cuadra/);

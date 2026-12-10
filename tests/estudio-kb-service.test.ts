@@ -72,7 +72,7 @@ test('registering a paper commits its two source records once', async t => {
   const first = await f.kb.registerDocument({ documentId: 'd1' });
   const again = await f.kb.registerDocument({ documentId: 'd1' });
   assert.deepEqual(again, first);
-  assert.equal(f.repo.get(first.derivada)?.header.derived_from instanceof Array, true);
+  assert.equal(f.repo.get(first.derivada!)?.header.derived_from instanceof Array, true);
   assert.equal(f.log().filter(m => m.startsWith('Registra el paper')).length, 1);
 });
 

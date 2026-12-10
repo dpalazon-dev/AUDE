@@ -18,6 +18,21 @@ export function readArtifact(almacen: string, sha256: string): Buffer {
   return bytes;
 }
 
+/** Stores bytes by their hash, as `di` does (`<almacen>/sha256/<hex>`): never overwritten, written whole or not at all. */
+export function writeArtifact(almacen: string, bytes: Buffer): string {
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const dir = path.join(/*turbopackIgnore: true*/ almacen, 'sha256');
+  const target = path.join(/*turbopackIgnore: true*/ dir, sha256);
+  fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(target)) {
+    const temporary = `${target}.tmp`;
+    fs.writeFileSync(temporary, bytes);
+    fs.renameSync(temporary, target);
+  }
+  readArtifact(almacen, sha256);
+  return sha256;
+}
+
 export function readEstructura(almacen: string, sha256: string): EstructuraV1 {
   return parseEstructura(JSON.parse(readArtifact(almacen, sha256).toString('utf8')));
 }

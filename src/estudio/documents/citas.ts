@@ -42,7 +42,11 @@ export function formatPdfAnchor(page: number): string {
   return `pdf-v1:p=${page}`;
 }
 
-export interface QuoteCheck { estado: 'resuelta' | 'rota' | 'no_comprobable'; coincidencia?: Match; motivo: string }
+export interface QuoteCheck {
+  estado: 'resuelta' | 'rota' | 'no_comprobable'; coincidencia?: Match; motivo: string;
+  /** The quote was checked against a conversion of the original (Word, spreadsheet, HTML), whose fidelity is not contrasted with it. */
+  convertida?: true;
+}
 
 /** Whether a literal quote is on the given page of the representation. The original's own hash is checked by the caller. */
 export function verifyQuote(estructura: EstructuraV1, page: number, quote: string): QuoteCheck {

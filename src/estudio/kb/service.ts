@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { parsePdfAnchor } from '../documents/citas.ts';
+import { formatPdfAnchor, parsePdfAnchor } from '../documents/citas.ts';
 import type { DocumentService } from '../documents/incorporar.ts';
-import type { StudyDocument } from '../documents/types.ts';
+import { formatLinesAnchor, parseLinesAnchor, placeOf } from '../documents/lineas.ts';
+import { isConverted, type StudyDocument } from '../documents/types.ts';
 import { fields, id, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { StudyError } from '../study/types.ts';
@@ -13,7 +14,8 @@ import { tipoApp, type KbFact, type KbRecord } from './types.ts';
 import { nombreEstudiante } from '../identidad.ts';
 import { parseNacimiento, type ContextoNacimiento } from '../grafo/nacimiento.ts';
 
-export interface RegisteredSources { original: string; derivada: string }
+/** `derivada` is the representation citations resolve against; a text cited by lines against itself has none. */
+export interface RegisteredSources { original: string; derivada: string | null }
 
 export interface KbService {
   registerDocument(input: unknown): Promise<RegisteredSources>;
@@ -73,6 +75,8 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
       created.push(built);
       original = built.record.id;
     }
+    // A text that is its own representation (not a conversion) is cited by lines against the original: no derived source.
+    if (doc.texto && !isConverted(doc)) return { original, derivada: null, created };
     // A paper incorporated again with a different structure gets a new derived source: citations resolve against what was verified.
     let derivada = fuentes.find(h => h.subtype === 'derived' && h.sha256 === doc.estructuraSha256 && Array.isArray(h.derived_from) && (h.derived_from as string[]).includes(original!))?.id as string | undefined;
     if (!derivada) {
@@ -177,12 +181,16 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
     for (const { record } of records) {
       if (record.type !== 'fact') continue;
       const source = (record as KbFact).sources[0];
-      if (!source?.representation_id || !source.anchor || !source.context) continue;
-      const derivada = local.get(source.representation_id) ?? repo.get(source.representation_id)?.header;
+      if (!source?.anchor || !source.context) continue;
+      const lines = parseLinesAnchor(source.anchor);
+      // By lines the representation is the original itself unless the source names one (a conversion): the document has the text it was cited against.
+      if (!lines && !source.representation_id) continue;
+      const derivada = source.representation_id ? local.get(source.representation_id) ?? repo.get(source.representation_id)?.header : undefined;
       const page = parsePdfAnchor(source.anchor)?.p;
-      const doc = store.listDocuments().find(d => d.status === 'listo' && d.original?.sha256 === source.hash && d.estructuraSha256 === derivada?.sha256);
-      if (!doc || page === undefined) throw new StudyError('INVALID_TRANSITION', `La cita de «${record.title}» ya no se puede comprobar: el paper no está incorporado con la estructura citada. Vuelve a capturarla.`);
-      const check = documents.verify({ documentId: doc.id, page, quote: source.context });
+      const doc = store.listDocuments().find(d => d.status === 'listo' && d.original?.sha256 === source.hash
+        && (lines ? d.texto?.sha256 === (derivada ? derivada.sha256 : source.hash) : d.estructuraSha256 === derivada?.sha256));
+      if (!doc || (!lines && page === undefined)) throw new StudyError('INVALID_TRANSITION', `La cita de «${record.title}» ya no se puede comprobar: el documento no está incorporado con la representación citada. Vuelve a capturarla.`);
+      const check = documents.verify({ documentId: doc.id, ...(lines ? { lines } : { page }), quote: source.context });
       if (check.estado !== 'resuelta') throw new StudyError('INVALID_TRANSITION', `La cita de «${record.title}» ya no se verifica: ${check.motivo}`);
     }
   }
@@ -211,21 +219,23 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
     },
 
     captureFact(input, origin, contexto) {
-      const r = fields(input, ['documentId', 'page', 'quote', 'afirmacion', 'titulo', 'fecha', 'entidades'], 'input');
+      const r = fields(input, ['documentId', 'page', 'lines', 'quote', 'afirmacion', 'titulo', 'fecha', 'entidades'], 'input');
       const documentId = id(r.documentId, 'input.documentId');
+      const place = placeOf(r);
       const quote = text(r.quote, 2000, 'input.quote', { required: true });
       const afirmacion = text(r.afirmacion, 4000, 'input.afirmacion', { required: true });
       const fecha = r.fecha === undefined || r.fecha === '' ? now().slice(0, 10) : text(r.fecha, 10, 'input.fecha');
       if (!DATE.test(fecha)) throw new StudyError('INVALID_INPUT', 'fecha debe ser AAAA, AAAA-MM o AAAA-MM-DD');
       return serial(async () => {
-        const check = documents.verify({ documentId, page: r.page, quote });
+        const check = documents.verify({ documentId, ...('lines' in place ? { lines: place.lines } : { page: place.page }), quote });
         if (check.estado !== 'resuelta') throw new StudyError('INVALID_INPUT', `La cita no se verifica: ${check.motivo}`);
         const doc = store.getDocument(documentId);
         if (!doc || doc.status !== 'listo' || !doc.original) throw new StudyError('INVALID_TRANSITION', 'Solo se capturan hechos de documentos ya incorporados');
         const { ids, created } = resolveEntities(r.entidades);
         const sources = sourcesFor(doc, defaults(doc));
         const hecho = hechoFromQuote({
-          original: sources.original, derivada: sources.derivada, originalSha256: doc.original.sha256, page: r.page as number, quote, afirmacion,
+          original: sources.original, derivada: sources.derivada, originalSha256: doc.original.sha256,
+          anchor: 'lines' in place ? formatLinesAnchor(place.lines) : formatPdfAnchor(place.page), quote, afirmacion,
           titulo: r.titulo === undefined || r.titulo === '' ? afirmacion : text(r.titulo, 300, 'input.titulo'),
           // KBOL wants a full date; a year or month is that period's first day with the matching precision.
           fecha: fecha.length === 4 ? `${fecha}-01-01` : fecha.length === 7 ? `${fecha}-01` : fecha,
