@@ -9,7 +9,7 @@ import { StudyError } from '../study/types.ts';
 import { entidad, fuenteDerivada, fuenteOriginal, hechoFromQuote, pregunta, sintesis, type Built } from './builder.ts';
 import type { KbDraft } from './drafts.ts';
 import { recordPath, renderRecord } from './records.ts';
-import type { KbRepo } from './repo.ts';
+import type { KbRepo, StoredRecord } from './repo.ts';
 import { tipoApp, type KbFact, type KbRecord } from './types.ts';
 import { cierraCiclo, sucesoresPorAnterior, sustituyeA } from './vigencia.ts';
 import { nombreEstudiante } from '../identidad.ts';
@@ -17,6 +17,21 @@ import { parseNacimiento, type ContextoNacimiento } from '../grafo/nacimiento.ts
 
 /** `derivada` is the representation citations resolve against; a text cited by lines against itself has none. */
 export interface RegisteredSources { original: string; derivada: string | null }
+
+/** A record as the learner sees it in a list of dependents. `tipo` is the app's own name for the type. */
+export interface RegistroListado { id: string; tipo: string; titulo: string }
+export interface Dependientes {
+  registro: RegistroListado;
+  /** Committed records that cite it. */
+  registros: RegistroListado[];
+  /** Pending drafts that cite it, by their summary. */
+  borradores: { id: string; resumen: string }[];
+  /** Tasks that declare it in `registros`: they never block a Retirada and are not touched. */
+  tareas: { id: string; unidadId: string }[];
+  /** No records and no pending drafts cite it. */
+  retirable: boolean;
+}
+export interface Retirada { commit: string; tareas: Dependientes['tareas'] }
 
 export interface KbService {
   registerDocument(input: unknown): Promise<RegisteredSources>;
@@ -27,6 +42,10 @@ export interface KbService {
   drafts(): KbDraft[];
   confirm(input: unknown): Promise<string>;
   discard(input: unknown): Promise<KbDraft>;
+  /** What cites a committed record, before retiring it. */
+  dependents(input: unknown): Dependientes;
+  /** The Retirada: refused while records or pending drafts cite the record; tasks that declared it are not touched and come back flagged. */
+  retire(input: unknown): Promise<Retirada>;
   entities(): { id: string; nombre: string; alias: string[]; clase: string }[];
 }
 
@@ -225,6 +244,18 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
     }
   }
 
+  /** What cites a committed record, for its Retirada: records and pending drafts block it; the tasks that declare it do not (they are not touched). */
+  function dependentsOf(recordId: string): { stored: StoredRecord; dependents: Dependientes } {
+    const stored = repo.get(recordId);
+    if (!stored) throw new StudyError('NOT_FOUND', `${recordId} no existe en la base`);
+    if (!NODOS.includes(String(stored.header.type))) throw new StudyError('INVALID_INPUT', `${recordId} es ${tipoApp(stored.header.type)}: solo se retira un hecho, una entidad, una pregunta o una síntesis`);
+    const row = (h: Record<string, unknown>) => ({ id: h.id as string, tipo: tipoApp(h.type), titulo: typeof h.title === 'string' && h.title ? h.title : (h.id as string) });
+    const registros = repo.list().filter(r => r.header.id !== recordId && referencesOf(r.header).includes(recordId)).map(r => row(r.header)).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const borradores = pendingDrafts().filter(d => d.records.some(x => referencesOf(x.record as unknown as Record<string, unknown>).includes(recordId))).map(d => ({ id: d.id, resumen: d.summary }));
+    const tareas = store.listTasks().filter(t => t.registros?.includes(recordId)).map(t => ({ id: t.id, unidadId: t.unitId }));
+    return { stored, dependents: { registro: row(stored.header), registros, borradores, tareas, retirable: registros.length === 0 && borradores.length === 0 } };
+  }
+
   return {
     entities: knownEntities,
     drafts: () => pendingDrafts().sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
@@ -320,6 +351,28 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
         const sha = await repo.commit(files, replaced.length ? [subject, '', ...replaced].join('\n') : subject);
         for (const d of drafts) { const current = store.getDraft(d.id)!; store.saveDraft({ ...current, revision: current.revision + 1, status: 'confirmado', commit: sha }, current.revision); }
         return sha;
+      });
+    },
+
+    dependents: input => dependentsOf(id(fields(input, ['id'], 'input').id, 'input.id')).dependents,
+
+    /** A Retirada is the learner's own action (never the tutor's): the record's file is deleted with a commit of its own and its Nacimiento goes with it. */
+    retire(input) {
+      const recordId = id(fields(input, ['id'], 'input').id, 'input.id');
+      return serial(async () => {
+        const { stored, dependents } = dependentsOf(recordId);
+        if (!dependents.retirable) {
+          const registros = dependents.registros.map(x => `${x.id} (${x.tipo} «${x.titulo}»)`);
+          const borradores = dependents.borradores.map(x => `«${x.resumen.slice(0, 80)}»`);
+          throw new StudyError('INVALID_TRANSITION', `No se puede retirar ${recordId} mientras lo cita otro registro o un borrador: ${[
+            registros.length ? `registros: ${registros.join(', ')}` : '', borradores.length ? `borradores pendientes: ${borradores.join(', ')}` : ''].filter(Boolean).join('; ')}. Retira o cambia esos registros, o confirma o descarta esos borradores, y vuelve a intentarlo.`);
+        }
+        const { registro } = dependents;
+        const commit = await repo.remove(stored.path, `Retira el ${registro.tipo} ${recordId}\n\n«${registro.titulo}»`);
+        // Its Nacimiento is a datum of the record: it goes too (to the store's bin, like any removed record).
+        const nacimiento = store.getNacimiento(recordId);
+        if (nacimiento) store.trashNacimiento(recordId, nacimiento.revision);
+        return { commit, tareas: dependents.tareas };
       });
     },
 
