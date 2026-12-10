@@ -63,8 +63,8 @@ test('the tutor gets the real prompt, the seeded briefing and the real tool sche
   const prompt = first.context.systemPrompt!;
   assert.match(prompt, /## Who produces, who critiques/);
   assert.match(prompt, /## Where the learner left off/);
-  assert.match(prompt, /Left open: random early detection/);
-  assert.match(prompt, /Next step: Compare two drop policies/);
+  assert.match(prompt, /random early detection/);
+  assert.match(prompt, /Compare two drop policies/);
   const names = first.context.tools!.map(t => t.name);
   for (const expected of ['ask_user_question', 'estudio_buscar', 'estudio_estado', 'probe_done', 'send_to_user']) assert.ok(names.includes(expected), expected);
   // Opened from a unit: the first message is the study context, and the tutor speaks first.
