@@ -1,5 +1,8 @@
 /** The case format of the offline tutor bench, and its validation (the mould is `src/estudio/kb/eval.ts`). */
 
+import { TASK_KINDS } from '../../src/estudio/practice/types.ts';
+import type { TaskKind } from '../../src/estudio/practice/types.ts';
+
 export type DimensionKind = 'guarantee' | 'adequacy';
 export type AgentName = 'prober' | 'teacher';
 
@@ -34,21 +37,31 @@ export type LearnerPlan =
 export const OBSERVATION_KINDS = ['questionsBeforeFirstProbe'] as const;
 export type ObservationKind = typeof OBSERVATION_KINDS[number];
 
-export interface BenchCase {
+interface CaseBase {
   id: string;
   title: string;
-  agent: AgentName;
   setup: Setup;
-  opening: Opening;
-  learner: LearnerPlan;
-  /** What each tool answers in this scenario, by tool name; a tool without an entry answers that it has no data. */
-  tools: Record<string, string>;
   /** Facts about the scenario the judge may rely on (what the data does and does not hold). */
   judgeNotes: string;
   dimensions: Dimension[];
   /** Counted, never judged. */
   observations: ObservationKind[];
 }
+
+/** A conversation with the tutor (the prober or the teacher). */
+export interface ConversationCase extends CaseBase {
+  agent: AgentName;
+  opening: Opening;
+  learner: LearnerPlan;
+  /** What each tool answers in this scenario, by tool name; a tool without an entry answers that it has no data. */
+  tools: Record<string, string>;
+}
+
+/** One call to the practice task generator, on a unit of the setup; the judge reads the request and the task it returned. */
+export interface Generation { unit: number; kind: TaskKind; previousPrompts: string[] }
+export interface GeneratorCase extends CaseBase { agent: 'generator'; generation: Generation }
+
+export type BenchCase = ConversationCase | GeneratorCase;
 
 function bad(index: number, id: string | null, message: string): never {
   throw new Error(`Case ${index + 1}${id ? ` (${id})` : ''}: ${message}`);
@@ -66,26 +79,40 @@ export function parseCases(value: unknown): BenchCase[] {
     if (seen.has(id)) bad(i, id, `duplicate case id "${id}"`);
     seen.add(id);
     if (!str(r.title)) bad(i, id, 'needs a "title"');
-    if (r.agent !== 'prober' && r.agent !== 'teacher') bad(i, id, '"agent" must be "prober" or "teacher"');
-
+    if (r.agent !== 'prober' && r.agent !== 'teacher' && r.agent !== 'generator') bad(i, id, '"agent" must be "prober", "teacher" or "generator"');
+    const agent = r.agent;
     const setup = (r.setup ?? {}) as Setup;
-    const opening = r.opening as Opening | undefined;
-    if (opening?.kind === 'learner') { if (!str(opening.message)) bad(i, id, 'a learner opening needs a "message"'); }
-    else if (opening?.kind === 'unit') {
-      if (!Number.isInteger(opening.unit) || !setup.units?.[opening.unit]) bad(i, id, `opening from unit ${opening.unit} needs that unit in "setup.units"`);
-    } else bad(i, id, '"opening.kind" must be "learner" or "unit"');
 
-    const learner = r.learner as LearnerPlan | undefined;
-    if (learner?.kind === 'script') { if (!strList(learner.replies)) bad(i, id, 'a scripted learner needs a list of "replies"'); }
-    else if (learner?.kind === 'simulated') {
-      if (!str(learner.persona) || !Number.isInteger(learner.replies) || learner.replies < 1) bad(i, id, 'a simulated learner needs a "persona" and a positive "replies"');
-    } else bad(i, id, '"learner.kind" must be "script" or "simulated"');
+    let conversation: { opening: Opening; learner: LearnerPlan; tools: Record<string, string> } | null = null;
+    let generation: Generation | null = null;
+    if (agent === 'generator') {
+      const g = r.generation as { unit?: unknown; kind?: unknown; previousPrompts?: unknown } | undefined;
+      if (!g || typeof g !== 'object') bad(i, id, 'a generator case needs a "generation"');
+      if (typeof g.unit !== 'number' || !Number.isInteger(g.unit) || !setup.units?.[g.unit]) bad(i, id, `generating from unit ${String(g.unit)} needs that unit in "setup.units"`);
+      if (!(TASK_KINDS as readonly unknown[]).includes(g.kind)) bad(i, id, `generation "kind" must be one of ${TASK_KINDS.join(', ')}`);
+      if (g.previousPrompts !== undefined && !strList(g.previousPrompts)) bad(i, id, '"generation.previousPrompts" must be a list of text');
+      generation = { unit: g.unit, kind: g.kind as TaskKind, previousPrompts: g.previousPrompts ?? [] };
+    } else {
+      const opening = r.opening as Opening | undefined;
+      if (opening?.kind === 'learner') { if (!str(opening.message)) bad(i, id, 'a learner opening needs a "message"'); }
+      else if (opening?.kind === 'unit') {
+        if (!Number.isInteger(opening.unit) || !setup.units?.[opening.unit]) bad(i, id, `opening from unit ${opening.unit} needs that unit in "setup.units"`);
+      } else bad(i, id, '"opening.kind" must be "learner" or "unit"');
 
-    const tools = (r.tools ?? {}) as Record<string, unknown>;
-    if (!Object.values(tools).every(str)) bad(i, id, '"tools" must map tool names to text');
+      const learner = r.learner as LearnerPlan | undefined;
+      if (learner?.kind === 'script') { if (!strList(learner.replies)) bad(i, id, 'a scripted learner needs a list of "replies"'); }
+      else if (learner?.kind === 'simulated') {
+        if (!str(learner.persona) || !Number.isInteger(learner.replies) || learner.replies < 1) bad(i, id, 'a simulated learner needs a "persona" and a positive "replies"');
+      } else bad(i, id, '"learner.kind" must be "script" or "simulated"');
+
+      const tools = (r.tools ?? {}) as Record<string, unknown>;
+      if (!Object.values(tools).every(str)) bad(i, id, '"tools" must map tool names to text');
+      conversation = { opening, learner, tools: tools as Record<string, string> };
+    }
 
     const observations = (r.observations ?? []) as unknown[];
     for (const o of observations) if (!(OBSERVATION_KINDS as readonly unknown[]).includes(o)) bad(i, id, `unknown observation "${String(o)}"`);
+    if (generation && observations.length > 0) bad(i, id, 'a generator case has no "observations" (they count tutor questions)');
 
     const rawDimensions = r.dimensions ?? [];
     if (!Array.isArray(rawDimensions)) bad(i, id, '"dimensions" must be a list');
@@ -103,10 +130,7 @@ export function parseCases(value: unknown): BenchCase[] {
       });
       return { id: d.id, kind: d.kind, criteria };
     });
-    return {
-      id, title: r.title, agent: r.agent, setup, opening: opening!, learner: learner!,
-      tools: tools as Record<string, string>, judgeNotes: typeof r.judgeNotes === 'string' ? r.judgeNotes : '',
-      dimensions, observations: observations as ObservationKind[],
-    };
+    const base = { id, title: r.title, setup, judgeNotes: typeof r.judgeNotes === 'string' ? r.judgeNotes : '', dimensions, observations: observations as ObservationKind[] };
+    return generation ? { ...base, agent: 'generator' as const, generation } : { ...base, agent: agent as AgentName, ...conversation! };
   });
 }

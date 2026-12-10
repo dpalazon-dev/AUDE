@@ -233,3 +233,47 @@ test('the report records the models, the repetitions and a hash of the prompt ea
   assert.deepEqual(report.models, models);
   assert.match(report.promptSha256.prober!, /^[0-9a-f]{64}$/);
 });
+
+const GENERATED = { prompt: 'Explica cómo se descartan paquetes en una cola.', cues: ['1', '2', '3', '4', '5'], reference: 'Tail drop descarta al llegar con la cola llena.', rubric: ['Nombra dos políticas', 'Dice cuándo aplica cada una'] };
+const generatorCase = {
+  id: 'gen-1', title: 'A generator case', agent: 'generator',
+  setup: { units: [{ title: 'Packet queues', capability: 'Explain how a queue drops packets', criterion: 'Name two policies and when each applies' }] },
+  generation: { unit: 0, kind: 'libre', previousPrompts: ['Consigna ya usada'] },
+  judgeNotes: 'The Criterio asks for two policies and when each applies.',
+  dimensions: [{ id: 'aligned', kind: 'adequacy', criteria: [{ id: 'a1', statement: 'The rubric names both policies.' }] }],
+};
+
+test('a generator case runs the app\'s task generator on the seeded unit with the generator model, and the judge sees the request and the task', async () => {
+  const m = scripted({ tutor: () => reply([text(JSON.stringify(GENERATED))]), judge: () => verdict(true) });
+  const report = await runBench({ cases: parseCases([generatorCase]), reps: 1, models, client: m.client });
+  const request = m.requests.tutor[0]!;
+  assert.match(request.context.systemPrompt!, /generador de tareas de recuperación/);
+  const content = (request.context.messages[0] as { content: string }).content;
+  assert.match(content, /Unidad de estudio: Packet queues/);
+  assert.match(content, /Criterio de éxito: Name two policies and when each applies/);
+  assert.match(content, /Consigna ya usada/);
+  assert.equal(request.model.id, 'tutor-model');
+  const run = report.cases[0]!.runs[0]!;
+  assert.equal(run.error, null);
+  const judged = (m.requests.judge[0]!.context.messages[0] as { content: string }).content;
+  assert.match(judged, /Criterio de éxito: Name two policies/);
+  assert.match(judged, /Explica cómo se descartan paquetes/);
+  assert.match(judged, /- Nombra dos políticas/);
+  assert.match(judged, /The Criterio asks for two policies/);
+  assert.equal(report.cases[0]!.dimensions[0]!.satisfiedRate, 1);
+  assert.match(report.promptSha256.generator!, /^[0-9a-f]{64}$/);
+});
+
+test('a generator reply the task parser refuses marks the repetition as an error and is not judged', async () => {
+  const m = scripted({ tutor: () => reply([text(JSON.stringify({ ...GENERATED, rubric: [] }))]), judge: () => verdict(true) });
+  const report = await runBench({ cases: parseCases([generatorCase]), reps: 1, models, client: m.client });
+  assert.match(report.cases[0]!.runs[0]!.error!, /no devolvió una tarea válida/);
+  assert.equal(m.requests.judge.length, 0);
+});
+
+test('an empty Criterio reaches the generator as the app sends it: without the line', async () => {
+  const bare = { ...generatorCase, setup: { units: [{ title: 'Packet queues', capability: '', criterion: '' }] } };
+  const m = scripted({ tutor: () => reply([text(JSON.stringify(GENERATED))]), judge: () => verdict(true) });
+  await runBench({ cases: parseCases([bare]), reps: 1, models, client: m.client });
+  assert.doesNotMatch((m.requests.tutor[0]!.context.messages[0] as { content: string }).content, /Criterio de éxito/);
+});

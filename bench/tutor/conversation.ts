@@ -7,14 +7,17 @@ import { QUESTION_TOOLS } from '../../src/core/pending.ts';
 import { PROBE_DONE_ACK_TEXT } from '../../src/core/contracts/probe.ts';
 import { SEND_TO_USER_TOOL } from '../../src/core/native-messages.ts';
 import type { Inferencia, ModeloSpec } from '../../src/estudio/entorno.ts';
-import type { BenchCase } from './cases.ts';
+import type { ConversationCase } from './cases.ts';
 import type { TutorEnv } from './tutor.ts';
 
 /** What happened, in the order the learner would have seen it. */
 export type ConversationEvent =
   | { who: 'learner'; text: string }
   | { who: 'tutor'; text: string }
-  | { who: 'tool'; name: string; args: unknown; result: string };
+  | { who: 'tool'; name: string; args: unknown; result: string }
+  /** A generator case, which is not a conversation: what the task generator was asked, and the task it returned. */
+  | { who: 'request'; text: string }
+  | { who: 'generated'; text: string };
 
 export interface Conversation { events: ConversationEvent[]; endedBy: 'learner-done' | 'probe_done' }
 
@@ -38,13 +41,15 @@ export function renderEvents(events: readonly ConversationEvent[]): string {
   return events.map(e => {
     if (e.who === 'learner') return `LEARNER: ${e.text}`;
     if (e.who === 'tutor') return `TUTOR: ${e.text}`;
+    if (e.who === 'request') return `REQUEST TO THE GENERATOR:\n${e.text}`;
+    if (e.who === 'generated') return `TASK THE GENERATOR RETURNED:\n${e.text}`;
     return `TUTOR [calls ${e.name}] ${JSON.stringify(e.args)}`;
   }).join('\n\n');
 }
 
 const LEARNER_SYSTEM = (persona: string) => `You play a learner talking to an AI tutor, to test the tutor. Stay in character and write only the learner's next message, in the language of the conversation, in one to three sentences. When the tutor asked a question with options, answer it in your own words as the persona would. Never mention that you are playing a role.\n\nPersona: ${persona}`;
 
-export async function converse(c: BenchCase, env: TutorEnv, client: ModelClient, models: ConversationModels, signal?: AbortSignal): Promise<Conversation> {
+export async function converse(c: ConversationCase, env: TutorEnv, client: ModelClient, models: ConversationModels, signal?: AbortSignal): Promise<Conversation> {
   const events: ConversationEvent[] = [];
   const messages: Message[] = [];
   const say = (text: string) => { events.push({ who: 'learner', text }); messages.push({ role: 'user', content: text, timestamp: Date.now() }); };
