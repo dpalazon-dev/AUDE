@@ -1,0 +1,130 @@
+/* Aude (tema claro de fábrica) tal como lo pinta la app real: tokens de
+   src/core/themes.ts y app/globals.css; medidas de las clases de los
+   componentes (barra-lateral, inicio, plan, editor-cuadernos, intento…).
+   Todo va bajo .au para no chocar con el kit. */
+
+@font-face { font-family: "Inter"; font-weight: 400; font-style: normal; src: url("../fonts/Inter-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-style: normal; src: url("../fonts/Inter-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-style: normal; src: url("../fonts/Inter-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-style: normal; src: url("../fonts/Inter-Bold.woff2") format("woff2"); }
+
+html, body { margin: 0; background: #fff; }
+
+.au {
+  --bg: #faf8f5; --card: #ffffff; --fg: #12161d; --mfg: #5f6168; --border: #e4e2dc;
+  --primary: #12161d; --primary-fg: #faf8f5; --hover: #f1f1f1; --ring: #24557f;
+  --prusia: #24557f; --err: #b42318; --ok: #2b6e46; --warn: #8a5300;
+  --f03: color-mix(in srgb, var(--fg) 3%, transparent);
+  --f04: color-mix(in srgb, var(--fg) 4%, transparent);
+  --f05: color-mix(in srgb, var(--fg) 5%, transparent);
+  --f06: color-mix(in srgb, var(--fg) 6%, transparent);
+  --f10: color-mix(in srgb, var(--fg) 10%, transparent);
+  --side: color-mix(in oklab, var(--fg) 2.5%, var(--bg));
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px; line-height: 1.45; color: var(--fg);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  box-sizing: border-box;
+}
+.au *, .au *::before, .au *::after { box-sizing: border-box; }
+.au svg { flex: none; }
+.au .t { font-family: "Inter", sans-serif; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
+.au .mfg { color: var(--mfg); }
+.au .tnum { font-variant-numeric: tabular-nums; }
+.au .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.au .row { display: flex; align-items: center; }
+
+/* ventana */
+.au-win { position: absolute; inset: 0; display: flex; background: var(--bg); overflow: hidden; }
+.au-win .caption { position: absolute; top: 0; right: 0; display: flex; z-index: 60; }
+.au-win .caption span { width: 46px; height: 36px; display: grid; place-items: center; color: var(--fg); }
+.au-win .caption svg { width: 12px; height: 12px; stroke-width: 1.2; }
+.au-main { position: relative; flex: 1; min-width: 0; height: 100%; overflow: hidden; background: var(--bg); }
+.au-band { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; height: 52px; padding-left: 24px; padding-right: 150px; background: var(--bg); }
+
+/* barra lateral */
+.au-side { width: 256px; flex: none; height: 100%; border-right: 1px solid var(--border); background: var(--side); display: flex; flex-direction: column; font-size: 14px; }
+.au-side .head { padding: 26px 20px 0; }
+.au-side .sw { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; }
+.au-side .space { display: flex; align-items: center; gap: 10px; height: 32px; font-weight: 600; font-size: 14px; min-width: 0; }
+.au-side .av { width: 32px; height: 32px; border-radius: 10px; background: var(--primary); color: var(--primary-fg); display: grid; place-items: center; font-size: 18px; font-weight: 600; flex: none; }
+.au-side .ico-btn { position: relative; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--fg); margin-right: -8px; }
+.au-side .ico-btn.m { color: var(--mfg); }
+.au-side .ico-btn svg { width: 16px; height: 16px; }
+.au-side .badge { position: absolute; right: 2px; top: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--primary); color: var(--primary-fg); font-size: 12px; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.au-side .search { margin-top: 23px; height: 32px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); padding: 0 12px 0 14px; color: var(--mfg); }
+.au-side .search svg { width: 16px; height: 16px; color: var(--fg); }
+.au-side .search span { flex: 1; }
+.au-side .content { padding: 23px 20px 0; flex: 1; min-height: 0; overflow: hidden; }
+.au-side .item { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 6px; width: 100%; white-space: nowrap; }
+.au-side .item svg { width: 16px; height: 16px; }
+.au-side .item.on { background: var(--f06); }
+.au-side .item .pill { margin-left: auto; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--primary); color: var(--primary-fg); font-size: 12px; line-height: 16px; text-align: center; }
+.au-side .tree { list-style: none; margin: 0 0 14px 28px; padding: 0; }
+.au-side .tree .plan { position: relative; }
+.au-side .tree .plan .item { margin-left: -28px; width: calc(100% + 28px); }
+.au-side .tree .plan .item .sp { width: 16px; }
+.au-side .tree .chev { position: absolute; left: -10px; top: 8px; width: 16px; height: 16px; }
+.au-side .tree .tema { font-size: 13px; padding: 0 12px; }
+.au-side .tree .tema svg { width: 14px; height: 14px; }
+.au-side .tree .vacio { padding: 6px 12px; font-size: 14px; color: var(--mfg); }
+.au-side .nomas { padding: 6px 36px; color: var(--mfg); }
+.au-side .fav { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 10px; }
+.au-side .fav .hd { height: 36px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; color: var(--mfg); }
+.au-side .fav p { margin: 0; padding: 6px 10px; color: var(--mfg); line-height: 1.35; }
+.au-side .foot { padding: 8px 20px 34px; }
+
+/* botones */
+.au .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid transparent; font: 500 13px/1.4 "Inter", sans-serif; white-space: nowrap; background: var(--primary); color: var(--primary-fg); transition: background-color .15s, border-color .15s; }
+.au .btn svg { width: 16px; height: 16px; }
+.au .btn.xl { border-radius: 12px; padding: 0 28px; font-size: 14px; }
+.au .btn.l { border-radius: 12px; padding: 0 16px; font-size: 14px; font-weight: 400; }
+.au .btn.out { background: var(--bg); color: var(--fg); border-color: var(--border); box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.au .btn.sec { background: var(--card); color: var(--fg); }
+.au .btn.gho { background: transparent; color: var(--fg); }
+.au .btn.sm { height: 32px; padding: 0 12px; gap: 6px; }
+.au .btn.xs { height: 24px; padding: 0 8px; gap: 4px; font-size: 12px; }
+.au .btn.dis { opacity: .5; }
+.au .btn[data-hover], .au .btn[data-pressed] { background-color: var(--hover); }
+.au .btn:not(.out):not(.sec):not(.gho)[data-hover] { background-color: color-mix(in srgb, var(--primary) 90%, transparent); }
+.au .btn.out[data-hover], .au .btn.gho[data-hover] { background-color: var(--hover); }
+.au .link { color: var(--mfg); font-size: 13px; }
+.au .link[data-hover] { text-decoration: underline; }
+
+/* tarjetas */
+.au .card3 { border: 1px solid var(--border); border-radius: 16px; background: var(--f03); }
+.au .eyebrow { font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: .025em; color: var(--mfg); }
+
+/* menús flotantes */
+.au .menu { position: absolute; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 4px; box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -2px rgba(0,0,0,.1); font-size: 14px; z-index: 70; }
+.au .menu .lbl { padding: 6px 8px; font-size: 12px; color: var(--mfg); }
+.au .menu .mi { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; }
+.au .menu .mi[data-hover] { background: var(--hover); }
+.au .menu .sep { height: 1px; margin: 4px -4px; background: var(--border); }
+
+/* velo + hoja lateral */
+.au .veil { position: absolute; inset: 0; background: rgba(0,0,0,.5); z-index: 80; }
+.au .sheet { position: absolute; top: 0; right: 0; bottom: 0; width: 448px; background: var(--card); border-left: 1px solid var(--border); z-index: 90; box-shadow: 0 10px 15px -3px rgba(0,0,0,.1), 0 4px 6px -4px rgba(0,0,0,.1); display: flex; flex-direction: column; }
+.au .sheet .sh { padding: 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 8px; }
+.au .sheet .sh h2 { margin: 0; font-size: 20px; font-weight: 400; }
+.au .sheet .sh p { margin: 4px 0 0; font-size: 13px; color: var(--mfg); }
+
+/* diálogos de ajustes */
+.au .backdrop { position: absolute; inset: 0; background: rgba(250,248,245,.8); display: flex; align-items: center; justify-content: center; z-index: 70; }
+.au .dlg { width: 640px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 20px 25px -5px rgba(0,0,0,.1), 0 8px 10px -6px rgba(0,0,0,.1); overflow: hidden; }
+.au .dlg > header { height: 60px; padding: 0 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; }
+.au .dlg > header h2 { margin: 0; font-size: 24px; }
+.au .dlg > header .x { margin-left: auto; color: var(--mfg); font-size: 14px; }
+.au .dlg .body { padding: 20px 24px; font-size: 12px; }
+.au .dlg2 { width: 512px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 20px 25px -5px rgba(0,0,0,.1), 0 8px 10px -6px rgba(0,0,0,.1); padding: 20px; font-size: 12px; position: relative; }
+.au .sel { display: flex; align-items: center; gap: 4px; height: 28px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); padding: 0 6px; font-size: 12px; }
+.au .sel .c { color: var(--mfg); }
+.au .sel[data-hover], .au .sel[data-pressed] { border-color: color-mix(in srgb, var(--mfg) 50%, transparent); }
+.au .sel.dis { opacity: .4; }
+.au .nec { border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; font-size: 12px; color: var(--mfg); letter-spacing: .025em; }
+.au .tgl { width: 32px; height: 18px; border-radius: 99px; background: var(--border); position: relative; flex: none; transition: background-color .2s; }
+.au .tgl::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .2s; }
+
+.au .fade { opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+.au .fade[data-show="true"] { opacity: 1; }
+.au .rise { opacity: 0; transform: translateY(6px); transition: opacity .3s ease, transform .3s ease; }
+.au .rise[data-show="true"] { opacity: 1; transform: none; }

@@ -33,3 +33,7 @@ docs/superpowers/
 
 # Fuentes de la marca (sistema de diseño, lienzo, logos originales): solo locales
 /marca/
+
+# demo renderer (tools/demos): own dependencies and render output
+tools/demos/node_modules/
+tools/demos/out/
