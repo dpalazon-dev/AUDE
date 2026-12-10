@@ -9,7 +9,7 @@ import { entidad, fuenteDerivada, fuenteOriginal, hechoFromQuote, pregunta, sint
 import type { KbDraft } from './drafts.ts';
 import { recordPath, renderRecord } from './records.ts';
 import type { KbRepo } from './repo.ts';
-import { ENTITY_CLASSES, tipoApp, type EntityClass, type KbFact, type KbRecord } from './types.ts';
+import { tipoApp, type KbFact, type KbRecord } from './types.ts';
 import { nombreEstudiante } from '../identidad.ts';
 import { parseNacimiento, type ContextoNacimiento } from '../grafo/nacimiento.ts';
 
@@ -108,17 +108,17 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
       }
       const nombre = text(r.nombre, 300, `entidades[${i}].nombre`, { required: true });
       const alias = r.alias === undefined ? [] : (Array.isArray(r.alias) ? r.alias : [r.alias]).map((a, j) => text(a, 300, `entidades[${i}].alias[${j}]`));
-      if (r.clase_entidad !== undefined && !ENTITY_CLASSES.includes(r.clase_entidad as EntityClass)) throw new StudyError('INVALID_INPUT', `clase_entidad debe ser una de: ${ENTITY_CLASSES.join(', ')}`);
-      const clase = r.clase_entidad as EntityClass | undefined;
+      // The class is an open label: lower case, no accents; none (or blank) means `concepto`.
+      const clase = r.clase_entidad === undefined ? '' : fold(text(r.clase_entidad, 100, `entidades[${i}].clase_entidad`));
       const names = [nombre, ...alias].map(fold);
       const candidates = [...known, ...created.map(c => ({ id: c.record.id, nombre: (c.record as { name: string }).name, alias: (c.record as { aliases: string[] }).aliases, clase: (c.record as { entity_class: string }).entity_class }))];
       const match = candidates.find(e => [e.nombre, ...e.alias].map(fold).some(n => names.includes(n)));
       if (match) {
-        if (clase && match.clase !== clase) throw new StudyError('INVALID_INPUT', `«${nombre}» ya existe como ${match.clase} (${match.id}): usa ese ID o un nombre distinto`);
+        if (clase && fold(match.clase) !== clase) throw new StudyError('INVALID_INPUT', `«${nombre}» ya existe como ${match.clase} (${match.id}): usa ese ID o un nombre distinto`);
         ids.push(match.id);
         continue;
       }
-      const built = entidad({ nombre, clase_entidad: clase ?? 'concepto', alias });
+      const built = entidad({ nombre, clase_entidad: clase || 'concepto', alias });
       created.push(built);
       ids.push(built.record.id);
     }

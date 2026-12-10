@@ -205,4 +205,8 @@ describe("entidadesDe", () => {
 			{ nombre: "AlphaSet", clase_entidad: "dataset" }, { nombre: "ModeloA", clase_entidad: "metodo" }, { nombre: "F1", clase_entidad: "metrica" }, { nombre: "atención" },
 		]);
 	});
+
+	it("una clase de una sola palabra fuera de las seis históricas también se reconoce, normalizada", () => {
+		assert.deepEqual(entidadesDe("Protocolo: Raft\nlatencia"), [{ nombre: "Raft", clase_entidad: "protocolo" }, { nombre: "latencia" }]);
+	});
 });
