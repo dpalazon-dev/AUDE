@@ -59,6 +59,8 @@ export interface KbFact extends Common {
   date: string;
   based_on: string[];
   affects?: string[];
+  /** The confirmed facts this one replaces (KBOL admits `supersedes` on facts, not on entities, questions or syntheses). */
+  supersedes?: string[];
 }
 
 export interface KbEntity extends Common {

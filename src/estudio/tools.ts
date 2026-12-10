@@ -113,6 +113,7 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
         afirmacion: { type: 'string', minLength: 1, maxLength: 4000, description: 'What the paper claims, in Spanish, with its conditions.' },
         titulo: { type: 'string', maxLength: 300 },
         fecha: { type: 'string', description: 'Publication date of the paper: YYYY, YYYY-MM or YYYY-MM-DD.' },
+        sustituyeA: { type: 'array', maxItems: 20, items: { type: 'string' }, description: 'Only to replace a claim the learner already confirmed (read the wrong thing, or a better quote): the id of that confirmed claim. It stays as the previous one; the new claim waits as a draft like any other. Do not use it for sources that disagree.' },
         entidades: { type: 'array', maxItems: 20, description: 'Entities the claim is about. Give `id` to reuse a known entity, or `nombre` (an existing name or alias is reused; a new one needs `clase_entidad`, default concepto).', items: { type: 'object', properties: { id: { type: 'string' }, nombre: { type: 'string' }, clase_entidad: { type: 'string', maxLength: 100, description: claseEntidad(kb) }, alias: { type: 'array', items: { type: 'string' } } }, additionalProperties: false } },
       },
       required: ['documentId', 'page', 'quote', 'afirmacion'],

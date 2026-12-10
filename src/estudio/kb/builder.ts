@@ -68,6 +68,8 @@ export interface FactInput {
   precision: 'dia' | 'mes' | 'anio';
   entidades: string[];
   origen: 'estudiante' | 'tutor';
+  /** The confirmed facts this one replaces; none, a new claim. */
+  sustituye?: string[];
 }
 
 const PRECISION = { dia: 'day', mes: 'month', anio: 'year' } as const;
@@ -79,9 +81,11 @@ export function hechoFromQuote(input: FactInput): Built<KbFact> {
     sources: [{ id: 's1', resource: input.original, representation_id: input.derivada, hash: input.originalSha256, anchor: formatPdfAnchor(input.page), context: quoteContext(input.quote) }],
     state: 'proposed', claim: input.afirmacion.trim(), evidence_class: 'declared', precision: PRECISION[input.precision], date: input.fecha,
     based_on: [input.original], ...(input.entidades.length ? { affects: input.entidades } : {}),
+    ...(input.sustituye?.length ? { supersedes: input.sustituye } : {}),
   };
   const who = input.origen === 'tutor' ? `Propuesta del tutor, confirmada por ${nombreEstudiante()}.` : `Capturada por ${nombreEstudiante()}.`;
-  return { record, body: escapeBody(`# ${record.title}\n\nLo que declara la fuente \`${input.original}\`. ${who}\n\n- \`${formatPdfAnchor(input.page)}\`: «${record.sources[0]!.context}»`) };
+  const sustituye = input.sustituye?.length ? `\n\nSustituye a ${input.sustituye.map(id => `\`${id}\``).join(', ')}.` : '';
+  return { record, body: escapeBody(`# ${record.title}\n\nLo que declara la fuente \`${input.original}\`. ${who}\n\n- \`${formatPdfAnchor(input.page)}\`: «${record.sources[0]!.context}»${sustituye}`) };
 }
 
 const SUBTIPO = { incognita: 'unknown', discrepancia: 'discrepancy' } as const;
