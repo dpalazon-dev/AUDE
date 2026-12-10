@@ -221,7 +221,9 @@ export interface LecturaProgreso {
 export type Peldano = "capturado" | "producido" | "consolidado";
 export type TipoNodoGrafo = "hecho" | "sintesis" | "pregunta" | "entidad";
 export type CampoAristaGrafo = "basada_en" | "afecta_a" | "dependencias";
-export interface NodoGrafo { id: string; tipo: TipoNodoGrafo; titulo: string; texto: string; citas: string[]; anteriores: string[]; apoyaEn: string[]; peldano: Peldano;
+export interface NodoGrafo { id: string; tipo: TipoNodoGrafo; titulo: string; texto: string; citas: string[]; anteriores: string[]; apoyaEn: string[];
+	/** «Discutido» (derivado por regla): las preguntas de discrepancia abiertas que afectan al registro, y las que afectaban a un hecho al que sustituye. */
+	discutidoPor: string[]; discutidoAntes: string[]; peldano: Peldano;
 	/** Las unidades relacionadas con el registro y el cuaderno donde nació: lo que filtra la vista. */
 	unidades: string[]; cuadernoId: string | null }
 export interface AristaGrafo { desde: string; hacia: string; campo: CampoAristaGrafo }
@@ -248,6 +250,8 @@ export interface PruebaGrafo {
 export interface ContextoNacimiento { chatId?: string; cuadernoId?: string; documentoId?: string; unidadId?: string }
 /** Un hecho sustituido (`Sustituido` en `src/estudio/grafo/servicio.ts`); `sustituidoEl` es un instante, o null si no se sabe. */
 export interface HechoSustituido { id: string; titulo: string; sustituidoEl: string | null }
+/** Una pregunta de discrepancia (`PreguntaDiscrepancia` en `src/estudio/grafo/servicio.ts`). */
+export interface PreguntaDiscrepancia { id: string; titulo: string }
 /** La operación `kb-dependientes` (`Dependientes` en `src/estudio/kb/service.ts`): lo que cita un registro antes de retirarlo. `tipo` es el nombre de la aplicación. */
 export interface DependientesRetirada {
 	registro: { id: string; tipo: string; titulo: string };
@@ -266,6 +270,8 @@ export interface DetalleNodo {
 	nodo: Omit<NodoGrafo, "peldano" | "unidades" | "cuadernoId">;
 	/** Los hechos a los que este sustituye, y los hechos sustituidos en que se apoya: «sustituido» no dice que sea erróneo, solo que ya no se sostiene. */
 	anteriores: HechoSustituido[]; apoyaEn: HechoSustituido[];
+	/** «Discutido»: las preguntas de discrepancia abiertas que afectan al registro, y las que afectaban a un hecho al que sustituye (se ofrece retirarlas). */
+	discutidoPor: PreguntaDiscrepancia[]; discutidoAntes: PreguntaDiscrepancia[];
 	peldano: Peldano; pruebas: PruebaGrafo[]; nacimiento: ContextoNacimiento | null;
 	unidades: { id: string; titulo: string }[];
 	cita: { documentoId: string; pagina: number } | null;

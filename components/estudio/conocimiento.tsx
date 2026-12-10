@@ -373,8 +373,8 @@ function Leyenda() {
 
 /** Lo que se sabe de un nodo sin pedir su detalle: se usa si `kb-nodo` no lo devuelve. */
 const resumen = (n: NodoGrafo): DetalleNodo => ({
-	nodo: { id: n.id, tipo: n.tipo, titulo: n.titulo, texto: n.texto, citas: n.citas, anteriores: n.anteriores, apoyaEn: n.apoyaEn },
-	anteriores: [], apoyaEn: [], peldano: n.peldano, pruebas: [], nacimiento: null, unidades: [], cita: null, siguiente: null,
+	nodo: { id: n.id, tipo: n.tipo, titulo: n.titulo, texto: n.texto, citas: n.citas, anteriores: n.anteriores, apoyaEn: n.apoyaEn, discutidoPor: n.discutidoPor, discutidoAntes: n.discutidoAntes },
+	anteriores: [], apoyaEn: [], discutidoPor: [], discutidoAntes: [], peldano: n.peldano, pruebas: [], nacimiento: null, unidades: [], cita: null, siguiente: null,
 });
 
 const dos = (n: number) => String(n).padStart(2, "0");
@@ -422,8 +422,10 @@ export function DependientesLista({ dependientes: d }: { dependientes: Dependien
 	);
 }
 
-/** Retirar el registro abierto: lista antes lo que lo cita y, si nada, pide confirmación. Nunca la propone el tutor. */
-function RetirarRegistro({ id, tipo, cerrar }: { id: string; tipo: TipoNodoGrafo; cerrar: () => void }) {
+/** Retirar un registro: lista antes lo que lo cita y, si nada, pide confirmación. Nunca la propone el tutor. Por defecto es el registro abierto y
+ * `cerrar` es lo que se hace al retirarlo: para el registro abierto, cerrar su panel; para una pregunta de discrepancia que se ofrece desde otro
+ * registro, nada (el panel se relee solo, porque Estudio avisa del cambio). */
+function RetirarRegistro({ id, tipo, cerrar, etiqueta = "Retirar de la base", conBorde = true }: { id: string; tipo: TipoNodoGrafo; cerrar: () => void; etiqueta?: string; conBorde?: boolean }) {
 	const { confirmar, dialogo } = useConfirmar();
 	const [bloqueado, setBloqueado] = useState<DependientesRetirada | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -451,10 +453,10 @@ function RetirarRegistro({ id, tipo, cerrar }: { id: string; tipo: TipoNodoGrafo
 		}
 	};
 	return (
-		<section aria-label="Retirar" className="space-y-2 border-t border-border pt-3">
+		<section aria-label="Retirar" className={conBorde ? "space-y-2 border-t border-border pt-3" : "space-y-2"}>
 			{bloqueado && <DependientesLista dependientes={bloqueado} />}
 			{error && <p role="alert" className="text-destructive">{error}</p>}
-			<Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={() => void retirar()}>Retirar de la base</Button>
+			<Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={() => void retirar()}>{etiqueta}</Button>
 			{dialogo}
 		</section>
 	);
@@ -570,6 +572,26 @@ export function PanelNodo({ detalle: d, sinDetalle = false, hoy, navegar, cerrar
 					{d.apoyaEn.map(h => <li key={`apoya-${h.id}`}>Se apoya en un hecho sustituido{h.sustituidoEl ? ` el ${fechaCorta(h.sustituidoEl)}` : ""}: «{h.titulo}».</li>)}
 					{d.anteriores.map(h => <li key={`antes-${h.id}`}>Anterior: «{h.titulo}», sustituido{h.sustituidoEl ? ` el ${fechaCorta(h.sustituidoEl)}` : ""}.</li>)}
 				</ul>
+			)}
+			{d.discutidoPor.length > 0 && (
+				<section aria-label="Discutido" className="space-y-1">
+					<p className="font-medium">Discutido</p>
+					<p className="text-muted-foreground">Hay una pregunta de discrepancia abierta que afecta a este registro. Las fuentes que discrepan conviven: Aude no decide cuál sostienes.</p>
+					<ul className="space-y-0.5 text-muted-foreground">{d.discutidoPor.map(p => <li key={p.id}>«{p.titulo}»</li>)}</ul>
+				</section>
+			)}
+			{d.discutidoAntes.length > 0 && (
+				<section aria-label="Discusión anterior" className="space-y-1">
+					<p className="text-muted-foreground">Este hecho sustituye a otro que discutía una pregunta de discrepancia. Si la discusión ya está resuelta, puedes retirar la pregunta.</p>
+					<ul className="space-y-1.5">
+						{d.discutidoAntes.map(p => (
+							<li key={p.id} className="space-y-1">
+								<p>«{p.titulo}»</p>
+								<RetirarRegistro id={p.id} tipo="pregunta" cerrar={() => {}} etiqueta="Retirar la pregunta" conBorde={false} />
+							</li>
+						))}
+					</ul>
+				</section>
 			)}
 			<section aria-label="Evidencia del registro">
 				<p className="font-medium">{peldano.titulo}</p>

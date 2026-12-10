@@ -38,7 +38,7 @@ const documento = (id: string, sha256: string | null): StudyDocument => ({
   id, revision: 1, title: id, path: `C:/${id}.pdf`, status: 'listo', error: null, startedAt: AT, finishedAt: AT,
   original: sha256 ? { sha256, bytes: 1 } : null, doclingSha256: null, estructuraSha256: null, paginas: 1, contraste: null, revisar: [], areaId: null,
 });
-const nodo = (id: string, citas: string[] = []): NodoGrafo => ({ id, tipo: 'hecho', titulo: id, texto: id, citas, anteriores: [], apoyaEn: [] });
+const nodo = (id: string, citas: string[] = []): NodoGrafo => ({ id, tipo: 'hecho', titulo: id, texto: id, citas, anteriores: [], apoyaEn: [], discutidoPor: [], discutidoAntes: [] });
 const nacido = (id: string, contexto: Nacimiento['contexto']): Nacimiento => ({ id, revision: 1, creadoEn: AT, contexto });
 
 test('capturar con contexto guarda el nacimiento de cada registro de conocimiento del borrador, no el de las fuentes', async t => {
