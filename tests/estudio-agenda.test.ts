@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { crearEstudio } from '../src/estudio/estudio.ts';
-import { addDays, localDate } from '../src/estudio/assessment/calendar.ts';
+import { addDays, localDate } from '../src/estudio/calendar.ts';
 import { openStudyStore, type StudyStore } from '../src/estudio/study/store.ts';
 import { answerHash } from '../src/estudio/practice/schema.ts';
 

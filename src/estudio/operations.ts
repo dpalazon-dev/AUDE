@@ -193,7 +193,7 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
       const at = now();
       const unit = store.saveUnit({
         id: newId(), revision: 1, createdAt: at, updatedAt: at, status: 'activa', title: tema.titulo, capability: '', criterion: '',
-        kind: null, policy: null, graphNodeIds: [], sources: [], checkIds: [], origin: { kind: 'manual' }, notes: '', areaId: plan.areaId,
+        kind: null, policy: null, sources: [], origin: { kind: 'manual' }, notes: '', areaId: plan.areaId,
       }, null);
       savePlan(plan, { elementos: plan.elementos.map(e => (e.id === elementoId ? { ...e, unitId: unit.id } : e)) });
       return unit;
@@ -207,9 +207,9 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
         title: text(r.title, LIMITS.title, 'input.title', { required: true }),
         capability: r.capability === undefined ? '' : text(r.capability, LIMITS.capability, 'input.capability'),
         criterion: r.criterion === undefined ? '' : text(r.criterion, LIMITS.criterion, 'input.criterion'),
-        kind: kind(r.kind), policy: policy(r.policy), graphNodeIds: [],
+        kind: kind(r.kind), policy: policy(r.policy),
         sources: r.sources === undefined ? [] : (Array.isArray(r.sources) ? r.sources : [r.sources]).map((s, i) => parseSource(s, `input.sources[${i}]`)),
-        checkIds: [], origin, notes: r.notes === undefined ? '' : text(r.notes, LIMITS.notes, 'input.notes'), areaId,
+        origin, notes: r.notes === undefined ? '' : text(r.notes, LIMITS.notes, 'input.notes'), areaId,
       }, null);
     },
 

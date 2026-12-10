@@ -145,7 +145,7 @@ No toca el núcleo: todo está en `components/estudio/`, `src/estudio/` y sus pr
 - **Fallos seguidos (12e).** La cuenta pasa de memoria a `proactivo-fallos.json` en la carpeta de datos de Estudio.
 - **Respuesta sin leer (12c).** Vive en memoria, no en el cuaderno: se pierde al recargar.
 - **Atajos nuevos.** Ctrl+Mayús+Retroceso quita el bloque con foco; Alt con las flechas también mueve las tarjetas; Retroceso quita una tarjeta sin nada escrito.
-- **Mensajes.** Solo se tradujeron los de `operations.ts`, `armazon.ts` y los límites de la página de cuadernos. Siguen en inglés los de `assessment/`, `practice/` y `documents/`, y las validaciones de entrada que solo ve el modelo o un programador.
+- **Mensajes.** Solo se tradujeron los de `operations.ts`, `armazon.ts` y los límites de la página de cuadernos. Siguen en inglés los de `practice/` y `documents/`, y las validaciones de entrada que solo ve el modelo o un programador.
 - **Sin cambiar, como se pidió:** el riesgo de reloj del orden de cambios del plan. La deducción de símbolo con «I » o «X » se resolvió el 27-nov-2026 (ver «Estabilización 1»).
 - **Pruebas DOM.** linkedom no vuelca el `value` de React en los campos nuevos y React cree que no hay evento `input`: las pruebas usan el camino `focusin` + `keyup` y fijan el valor a mano (`tests/editor-cuaderno-dom-estudio.test.tsx`).
 - **Arranque de `next dev`.** Su salida sugirió ejecutar `next upgrade --agent=security`; no se hizo, por no ser una orden de quien estudia.

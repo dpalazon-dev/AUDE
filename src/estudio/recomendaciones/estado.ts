@@ -3,7 +3,7 @@ import type { Aprendizaje } from '../entorno.ts';
 import type { AreaFilter } from '../study/areas.ts';
 import type { FailureType, PracticeAttempt } from '../practice/types.ts';
 import type { PlanProposal, StudyPlan, StudyUnit, TipoElemento } from '../study/types.ts';
-import { localDate } from '../assessment/calendar.ts';
+import { localDate } from '../calendar.ts';
 import { sugerenciaDeUnaRecomendacion, type RecomendacionTutor } from './registro.ts';
 
 /** El resumen de estado sobre el que el tutor recomienda (spec, «Qué observa»): derivado por código al leer y nunca

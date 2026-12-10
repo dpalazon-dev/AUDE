@@ -1,4 +1,4 @@
-import { addDays, localDate } from './assessment/calendar.ts';
+import { addDays, localDate } from './calendar.ts';
 import type { AreaFilter } from './study/areas.ts';
 import type { TraceEntry } from './practice/policy.ts';
 import type { LeerHecho } from './agenda.ts';
