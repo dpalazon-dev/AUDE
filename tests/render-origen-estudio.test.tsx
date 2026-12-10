@@ -14,7 +14,7 @@ import type { EfectoTraza, EntradaTraza } from "../components/estudio/tipos.ts";
 
 const entrada = (cambios: Partial<EntradaTraza>): EntradaTraza => ({
 	attemptId: "a1", at: "2026-11-12T09:00:00.000Z", day: "2026-11-12", taskKind: "libre", confidence: 60, access: 3, fidelity: 3, modelFidelity: null,
-	failureType: null, eligible: true, success: true, effect: "intervalo", days: 7, nextTaskKind: "libre", ...cambios,
+	failureType: null, corrected: false, eligible: true, success: true, effect: "intervalo", days: 7, nextTaskKind: "libre", ...cambios,
 });
 
 describe("Origen", () => {
@@ -63,6 +63,18 @@ describe("TrazaRegulador", () => {
 		assert.equal(dicho("reaprender", { days: 1 }), "fallo o pistas: vuelve a 1 día");
 		assert.equal(dicho("verificar", { days: 1 }), "tu valoración y la del modelo difieren: se verifica en 1 día");
 		assert.equal(dicho("mantenimiento", { days: 90 }), "mantenimiento por uso: 90 días");
+	});
+
+	it("marca «corregida» el intento cuya última valoración es una Corrección, y solo ese", () => {
+		const html = renderToStaticMarkup(<TrazaRegulador entradas={[
+			entrada({ attemptId: "a2", day: "2026-11-12", corrected: true }),
+			entrada({ attemptId: "a1", day: "2026-11-05" }),
+		]} />);
+		assert.deepEqual(lineas(html).map(([, texto]) => texto), [
+			"12 nov · Reconstrucción libre: contó como evidencia: sube a 7 días · corregida",
+			"5 nov · Reconstrucción libre: contó como evidencia: sube a 7 días",
+		]);
+		assert.equal((html.match(/data-corregida/g) ?? []).length, 1);
 	});
 
 	it("sin entradas no pinta lista", () => {

@@ -134,6 +134,15 @@ test('failed practice does not raise the verification flag, which is reserved fo
   assert.equal(regulate(reconstruct(), [graded(0), graded(2, { fidelity: 1 })], [at(2, 9)], at(2), TZ).needsVerification, false);
 });
 
+test('the regulator replays the latest grade of an attempt, and the trace marks it as corrected', () => {
+  const original = graded(0, { fidelity: 1 });
+  const corrected: PracticeAttempt = { ...original, grades: [...original.grades, { fidelity: 3, use: null, failureType: null, gradedAt: at(0, 12), correction: true }] };
+  const trace: TraceEntry[] = [];
+  const r = regulate(reconstruct(), [corrected, graded(2)], [], at(2), TZ, trace);
+  assert.deepEqual(trace.map(t => [t.fidelity, t.corrected, t.effect]), [[3, true, 'intervalo'], [3, false, 'intervalo']]);
+  assert.equal(r.step, 1);
+});
+
 test('the trace says what the regulator did with each attempt, and it matches the regulation', () => {
   const trace: TraceEntry[] = [];
   const exposures = [at(9, 2)];
