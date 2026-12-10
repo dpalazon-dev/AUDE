@@ -1,3 +1,4 @@
+import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,4 +34,21 @@ export function tempAlmacen(t: TestContext, e: EstructuraV1 = estructura()): { a
   fs.writeFileSync(path.join(almacen, 'sha256', ORIGINAL_SHA), ORIGINAL);
   fs.writeFileSync(path.join(almacen, 'sha256', estructuraSha), bytes);
   return { almacen, estructuraSha };
+}
+
+const realSpawn = childProcess.spawn;
+
+/** Replaces `uv` with a Node script that behaves like `python -m di add`: the external process is the boundary mocked. */
+export function fakeDi(t: TestContext, behaviour: { stdout?: string; stderr?: string; code?: number }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-fakedi-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const script = path.join(dir, 'di.mjs');
+  fs.writeFileSync(script, `process.stdout.write(${JSON.stringify(behaviour.stdout ?? '')}); process.stderr.write(${JSON.stringify(behaviour.stderr ?? '')}); process.exit(${behaviour.code ?? 0});`);
+  const calls: { command: string; args: string[]; cwd: string; almacen: string }[] = [];
+  const fake = (command: string, args: string[], options: { cwd: string; env: Record<string, string> }) => {
+    calls.push({ command, args, cwd: options.cwd, almacen: options.env.KBOL_STORE! });
+    return realSpawn(process.execPath, [script], { ...options, cwd: dir } as childProcess.SpawnOptions);
+  };
+  t.mock.method(childProcess, 'spawn', fake as never);
+  return calls;
 }

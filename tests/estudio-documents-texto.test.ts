@@ -76,16 +76,10 @@ test('a network address is refused as a source, a missing file, an empty one or 
   assert.throws(() => f.service.incorporate({ path: '//server/share/notes.md' }), /rutas de red/);
   assert.throws(() => f.service.incorporate({ path: path.join(f.files, 'missing.md') }), /No existe/);
   assert.throws(() => f.service.incorporate({ path: f.write('empty.md', '') }), /vacío/);
-  assert.throws(() => f.service.incorporate({ path: f.write('image.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00])) }), /no es un texto UTF-8/);
+  assert.throws(() => f.service.incorporate({ path: f.write('image.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00])) }), /imágenes no se incorporan/);
+  assert.throws(() => f.service.incorporate({ path: f.write('blob.bin', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00])) }), /no es un texto UTF-8/);
   assert.throws(() => f.service.incorporate({ path: f.write('latin1.txt', Buffer.from([0x63, 0x61, 0x66, 0xe9])) }), /no es un texto UTF-8/);
   assert.equal(f.store.listDocuments().length, 0, 'a refused file leaves no record behind');
-});
-
-test('Word, spreadsheets, PowerPoint and HTML are not text sources yet and say so', t => {
-  const f = setup(t);
-  for (const name of ['a.docx', 'a.xlsx', 'a.pptx', 'a.html', 'a.htm']) {
-    assert.throws(() => f.service.incorporate({ path: f.write(name, 'x') }), /aún no se incorpora/, name);
-  }
 });
 
 test('a quote is resolved in its lines, and broken in others, past the end, or when the text or its hash was altered', t => {

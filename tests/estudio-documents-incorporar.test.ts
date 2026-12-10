@@ -1,31 +1,13 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createDocumentService, documentConfig } from '../src/estudio/documents/incorporar.ts';
 import { FALTA_DOCLING } from '../src/core/docling-estado.ts';
-import { ORIGINAL_SHA, tempAlmacen } from './estudio-documents-fixtures.ts';
+import { ORIGINAL_SHA, fakeDi, tempAlmacen } from './estudio-documents-fixtures.ts';
 import { tempStore } from './estudio-study-fixtures.ts';
 import { UV_FALSO } from './estudio-kb-fixtures.ts';
-
-const realSpawn = childProcess.spawn;
-
-/** Replaces `uv` with a Node script that behaves like `python -m di add`: the external process is the boundary mocked. */
-function fakeDi(t: TestContext, behaviour: { stdout?: string; stderr?: string; code?: number }) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-fakedi-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const script = path.join(dir, 'di.mjs');
-  fs.writeFileSync(script, `process.stdout.write(${JSON.stringify(behaviour.stdout ?? '')}); process.stderr.write(${JSON.stringify(behaviour.stderr ?? '')}); process.exit(${behaviour.code ?? 0});`);
-  const calls: { command: string; args: string[]; cwd: string; almacen: string }[] = [];
-  const fake = (command: string, args: string[], options: { cwd: string; env: Record<string, string> }) => {
-    calls.push({ command, args, cwd: options.cwd, almacen: options.env.KBOL_STORE! });
-    return realSpawn(process.execPath, [script], { ...options, cwd: dir } as childProcess.SpawnOptions);
-  };
-  t.mock.method(childProcess, 'spawn', fake as never);
-  return calls;
-}
 
 function setup(t: TestContext, behaviour: Parameters<typeof fakeDi>[1] | ((estructuraSha: string) => Parameters<typeof fakeDi>[1])) {
   const { almacen, estructuraSha } = tempAlmacen(t);
@@ -134,7 +116,7 @@ test('only absolute paths to existing local files are accepted', async t => {
   const s = f.service();
   assert.throws(() => s.incorporate({ path: 'paper.pdf' }), /ruta completa/);
   assert.throws(() => s.incorporate({ path: 'https://example.org/paper.pdf' }), /archivos locales, no direcciones de red/);
-  assert.throws(() => s.incorporate({ path: f.pdf.replace('.pdf', '.docx') }), /aún no se incorpora/);
+  assert.throws(() => s.incorporate({ path: f.pdf.replace('.pdf', '.png') }), /imágenes no se incorporan/);
   assert.throws(() => s.incorporate({ path: path.join(path.dirname(f.pdf), 'missing.pdf') }), /No existe/);
   assert.equal(s.incorporate({ path: `"${f.pdf}"` }).path, f.pdf);
   await s.idle();

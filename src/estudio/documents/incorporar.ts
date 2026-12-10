@@ -8,7 +8,7 @@ import { readArtifact, readEstructura, writeArtifact } from './almacen.ts';
 import { verifyQuote, type QuoteCheck } from './citas.ts';
 import { sectionLabel, unitKind, type EstructuraUnit, type EstructuraV1, type PartType } from './estructura.ts';
 import { decodeText, markdownHeadings, parseLinesLocator, placeOf, splitLines, verifyLines, type Heading, type LineRange } from './lineas.ts';
-import { isConverted, MAX_TEXT_BYTES, NOT_YET_FORMATS, type StudyDocument } from './types.ts';
+import { citedByPages, formatOf, isConverted, MAX_TEXT_BYTES, outOfScope, type StudyDocument } from './types.ts';
 import { KBOL_ULTIMO_RECURSO, errorDeUv } from '../kbol-requisitos.ts';
 import { comprobarDocling } from '../docling.ts';
 import { killTree } from '../arbol-de-procesos.ts';
@@ -38,14 +38,18 @@ export function documentConfig(env: NodeJS.ProcessEnv = process.env, home = env.
   };
 }
 
-/** What `python -m di add` prints on stdout (KBOL tools/di/di/add.py). Only the fields used here. */
+/** What `python -m di add` prints on stdout (KBOL tools/di/di/add.py). Only the fields used here. A PDF and a PowerPoint file bring
+ * their structure (pages); Word and a spreadsheet bring their Markdown too, and HTML only its Markdown. */
 interface IncorporarOutput {
   original: { sha256: string; bytes: number };
   docling?: { sha256?: string; pages?: number };
-  structure: { sha256: string };
+  structure?: { sha256: string };
+  markdown?: { sha256: string };
   crosscheck?: { summary?: { document_recall?: number; document_support?: number; pages_without_text_layer?: number[] } };
   review?: string[];
 }
+
+const SHA256 = /^[0-9a-f]{64}$/;
 
 const tail = (s: string) => s.trim().split(/\r?\n/).slice(-6).join('\n');
 
@@ -58,7 +62,8 @@ export function parseIncorporarStdout(stdout: string): IncorporarOutput {
     if (start === -1) throw new Error('no hay JSON en la salida');
     out = JSON.parse(stdout.slice(start));
   }
-  if (!/^[0-9a-f]{64}$/.test(out?.original?.sha256 ?? '') || !/^[0-9a-f]{64}$/.test(out?.structure?.sha256 ?? '')) throw new Error('faltan las huellas');
+  const present = [out?.structure?.sha256, out?.markdown?.sha256].filter(sha => sha !== undefined);
+  if (!SHA256.test(out?.original?.sha256 ?? '') || present.length === 0 || !present.every(sha => SHA256.test(sha!))) throw new Error('faltan las huellas');
   return out;
 }
 
@@ -178,20 +183,39 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
     return { doc, estructura };
   }
 
+  /** What `di add` produced for the document, as the record keeps it. A PDF and a PowerPoint file are read by the pages of their structure,
+   * checked to derive from the original; Word, a spreadsheet and HTML by the lines of their Markdown, which must be UTF-8 text. */
+  function readyFrom(doc: StudyDocument, out: IncorporarOutput): StudyDocument {
+    const resumen = out.crosscheck?.summary;
+    const ready: StudyDocument = {
+      ...doc, status: 'listo', finishedAt: now(), error: null,
+      original: { sha256: out.original.sha256, bytes: out.original.bytes },
+      doclingSha256: out.docling?.sha256 ?? null, estructuraSha256: null, paginas: null,
+      contraste: resumen ? { recuerdo: resumen.document_recall ?? 0, respaldo: resumen.document_support ?? 0, paginasSinTexto: resumen.pages_without_text_layer ?? [] } : null,
+      revisar: (out.review ?? []).map(line => traducirRevision(String(line)).slice(0, 2000)),
+    };
+    if (citedByPages(formatOf(doc.path))) {
+      if (!out.structure) throw new Error('Document Intelligence no devolvió la estructura del documento');
+      if (readEstructura(config.almacen, out.structure.sha256).original_sha256 !== out.original.sha256) throw new Error('la representación no deriva de este original');
+      ready.estructuraSha256 = out.structure.sha256;
+      ready.paginas = out.docling?.pages ?? null;
+      const sinTexto = ready.contraste?.paginasSinTexto.length ?? 0;
+      if (ready.paginas && sinTexto >= ready.paginas) throw new Error('El PDF no tiene capa de texto (¿es un escaneo?): Aude solo lee PDF con texto');
+      return ready;
+    }
+    if (!out.markdown) throw new Error('Document Intelligence no devolvió el texto del documento');
+    const text = decodeText(readArtifact(config.almacen, out.markdown.sha256));
+    if (text === null) throw new Error('La conversión a texto no es UTF-8');
+    const lines = splitLines(text);
+    if (lines.every(line => line.trim() === '')) throw new Error('El documento no tiene texto que leer');
+    ready.texto = { sha256: out.markdown.sha256, markdown: true, lineas: lines.length };
+    return ready;
+  }
+
   async function incorporateNow(doc: StudyDocument): Promise<void> {
     let next: StudyDocument;
-    try {
-      const out = await runIncorporar(doc.path, config, signal);
-      const resumen = out.crosscheck?.summary;
-      next = {
-        ...doc, status: 'listo', finishedAt: now(), error: null,
-        original: { sha256: out.original.sha256, bytes: out.original.bytes },
-        doclingSha256: out.docling?.sha256 ?? null, estructuraSha256: out.structure.sha256, paginas: out.docling?.pages ?? null,
-        contraste: resumen ? { recuerdo: resumen.document_recall ?? 0, respaldo: resumen.document_support ?? 0, paginasSinTexto: resumen.pages_without_text_layer ?? [] } : null,
-        revisar: (out.review ?? []).map(line => traducirRevision(String(line)).slice(0, 2000)),
-      };
-      if (readEstructura(config.almacen, out.structure.sha256).original_sha256 !== out.original.sha256) throw new Error('la representación no deriva de este original');
-    } catch (error) {
+    try { next = readyFrom(doc, await runIncorporar(doc.path, config, signal)); }
+    catch (error) {
       next = { ...doc, status: 'error', finishedAt: now(), error: (error as Error).message.slice(0, 4000) };
     }
     if (signal.aborted) return;
@@ -213,7 +237,7 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
     if (size > MAX_TEXT_BYTES) throw new StudyError('INVALID_INPUT', `El archivo supera ${MAX_TEXT_BYTES / 1024 / 1024} MiB`);
     const bytes = fs.readFileSync(file);
     const content = decodeText(bytes);
-    if (content === null || content.includes('\0')) throw new StudyError('INVALID_INPUT', 'El archivo no es un texto UTF-8 ni un PDF');
+    if (content === null || content.includes('\0')) throw new StudyError('INVALID_INPUT', 'El archivo no es un texto UTF-8 ni un documento que Aude lea (PDF, PowerPoint, Word, hoja de cálculo o HTML)');
     const sha256 = writeArtifact(config.almacen, bytes);
     const at = now();
     return store.saveDocument({
@@ -262,11 +286,11 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
       if (NETWORK_ADDRESS.test(file)) throw new StudyError('INVALID_INPUT', 'Solo se incorporan archivos locales, no direcciones de red: guarda la página o el documento en tu equipo y declara su origen al registrarlo');
       if (!path.isAbsolute(file)) throw new StudyError('INVALID_INPUT', 'Indica la ruta completa del archivo');
       if (/^[\\/]{2}/.test(file)) throw new StudyError('INVALID_INPUT', 'Solo se incorporan archivos locales, no rutas de red');
-      const pdf = /\.pdf$/i.test(file);
-      if (!pdf && NOT_YET_FORMATS.test(file)) throw new StudyError('INVALID_INPUT', `El formato ${path.extname(file).toLowerCase()} aún no se incorpora`);
+      const rejected = outOfScope(file);
+      if (rejected) throw new StudyError('INVALID_INPUT', rejected);
       if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new StudyError('NOT_FOUND', `No existe el archivo ${file}`);
       const title = r.title === undefined || String(r.title).trim() === '' ? path.basename(file, path.extname(file)) : text(r.title, 500, 'input.title');
-      if (!pdf) return incorporateText(file, title);
+      if (formatOf(file) === 'text') return incorporateText(file, title);
       const doc = store.saveDocument({
         id: newId(), revision: 1, title, path: file, status: 'procesando', error: null, startedAt: now(), finishedAt: null,
         original: null, doclingSha256: null, estructuraSha256: null, paginas: null, contraste: null, revisar: [], areaId: options.area?.() ?? null,
