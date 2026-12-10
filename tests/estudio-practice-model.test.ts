@@ -33,6 +33,16 @@ test('a valid reply becomes a task with the strong model recorded', async () => 
   assert.match(request.context.messages[0]!.content, /Consigna antigua/);
 });
 
+test('the generator is told to align with the Criterio, and to keep deducing from the title when there is none', async () => {
+  const { service, requests } = inference(JSON.stringify(TASK_JSON));
+  await generateTask(service, unit(), 'libre', [], signal);
+  const system = (requests[0] as { context: { systemPrompt: string } }).context.systemPrompt;
+  assert.match(system, /la rúbrica sale de sus puntos/);
+  assert.match(system, /la consigna pide lo que el criterio dice/);
+  assert.match(system, /la rúbrica no exige lo que el criterio no pide/);
+  assert.match(system, /Si no llega criterio de éxito, deduce lo que se pide de la capacidad y, si tampoco hay, del título de la unidad/);
+});
+
 test('JSON wrapped in prose or code fences is still read', async () => {
   const { service } = inference('Aquí tienes:\n```json\n' + JSON.stringify(TASK_JSON) + '\n```');
   assert.equal((await generateTask(service, unit(), 'libre', [], signal)).reference, TASK_JSON.reference);
