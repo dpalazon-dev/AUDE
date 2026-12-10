@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fields, id, text } from '../study/schema.ts';
 import { StudyError } from '../study/types.ts';
-import { MAX_TEXT_BYTES, NOT_YET_FORMATS } from './types.ts';
+import { MAX_TEXT_BYTES, formatOf, outOfScope, type DocumentFormat } from './types.ts';
 
 /** Estudio calls are JSON bodies with a size cap, so a PDF travels in base64 chunks well under it. */
 export const CHUNK_BYTES = 4 * 1024 * 1024;
@@ -13,7 +13,7 @@ const STALE_MS = 24 * 60 * 60 * 1000;
 export interface UploadOptions {
   /** Where partial uploads live while they arrive. */
   partsDir: string;
-  /** Where finished files are kept; Document Intelligence (PDF) and the document service (text) read them from here. */
+  /** Where finished files are kept; Document Intelligence (PDF, PowerPoint, Word, spreadsheet, HTML) and the document service (text) read them from here. */
   libraryDir: string;
   newId: () => string;
   /** Hands the finished file to the document service. */
@@ -29,7 +29,23 @@ export interface UploadService {
 
 interface Pending { name: string; bytes: number; received: number; next: number }
 
-const EXTENSION = /\.([A-Za-z0-9]{1,10})$/;
+/** What the first bytes of a file must be: a PDF starts with its header and an Office file is a zip. */
+const ZIP = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+const MAGIC: Partial<Record<DocumentFormat, { bytes: Buffer; what: string }>> = {
+  pdf: { bytes: Buffer.from('%PDF-', 'latin1'), what: 'un PDF' },
+  docx: { bytes: ZIP, what: 'un archivo .docx' },
+  xlsx: { bytes: ZIP, what: 'un archivo .xlsx' },
+  pptx: { bytes: ZIP, what: 'un archivo .pptx' },
+};
+
+function startsWith(file: string, bytes: Buffer): boolean {
+  const head = Buffer.alloc(bytes.length);
+  const fd = fs.openSync(file, 'r');
+  try { fs.readSync(fd, head, 0, bytes.length, 0); } finally { fs.closeSync(fd); }
+  return head.equals(bytes);
+}
+
+const EXTENSION =/\.([A-Za-z0-9]{1,10})$/;
 
 /** A file name that is safe on Windows and still recognisable. It keeps its extension (lower case), which decides how it is read; none means text. */
 export function safeName(name: string): string {
@@ -66,10 +82,11 @@ export function createUploadService(options: UploadOptions): UploadService {
     start(input) {
       const r = fields(input, ['name', 'bytes'], 'input');
       const name = text(r.name, 500, 'input.name', { required: true });
-      const pdf = /\.pdf$/i.test(name);
-      if (!pdf && NOT_YET_FORMATS.test(name)) throw new StudyError('INVALID_INPUT', `El formato ${path.extname(name).toLowerCase()} aún no se incorpora`);
+      const rejected = outOfScope(name);
+      if (rejected) throw new StudyError('INVALID_INPUT', rejected);
       if (!Number.isSafeInteger(r.bytes) || (r.bytes as number) <= 0) throw new StudyError('INVALID_INPUT', 'El archivo está vacío');
-      const max = pdf ? MAX_UPLOAD_BYTES : MAX_TEXT_BYTES;
+      // A text is read whole; everything else is converted by Document Intelligence.
+      const max = formatOf(name) === 'text' ? MAX_TEXT_BYTES : MAX_UPLOAD_BYTES;
       if ((r.bytes as number) > max) throw new StudyError('INVALID_INPUT', `El archivo supera ${max / 1024 / 1024} MiB`);
       const uploadId = newId();
       fs.writeFileSync(partPath(uploadId), '');
@@ -97,12 +114,8 @@ export function createUploadService(options: UploadOptions): UploadService {
       const part = partPath(uploadId);
       try {
         if (upload.received !== upload.bytes) throw new StudyError('INVALID_INPUT', 'La subida está incompleta; vuelve a subir el archivo');
-        if (/\.pdf$/i.test(upload.name)) {
-          const head = Buffer.alloc(5);
-          const fd = fs.openSync(part, 'r');
-          try { fs.readSync(fd, head, 0, 5, 0); } finally { fs.closeSync(fd); }
-          if (head.toString('latin1') !== '%PDF-') throw new StudyError('INVALID_INPUT', 'El archivo no es un PDF');
-        }
+        const magic = MAGIC[formatOf(upload.name)];
+        if (magic && !startsWith(part, magic.bytes)) throw new StudyError('INVALID_INPUT', `El archivo no es ${magic.what}`);
         fs.mkdirSync(libraryDir, { recursive: true });
         const file = path.join(/*turbopackIgnore: true*/ libraryDir, `${uploadId.slice(0, 8)}-${safeName(upload.name)}`);
         fs.renameSync(part, file);

@@ -58,6 +58,31 @@ test('a text, Markdown or code file is kept under its own extension and handed o
   assert.equal(fs.readFileSync(u.incorporated[1]!.file, 'utf8'), 'print(1)\n');
 });
 
+test('Word, a spreadsheet, PowerPoint and HTML are kept under their extension and handed to Document Intelligence; the office ones must be a zip', async t => {
+  const u = uploads(t);
+  const zip = (extra: string) => Buffer.from(`PK${extra}`, 'latin1');
+  for (const name of ['memo.DOCX', 'hoja.xlsx', 'deck.pptx']) await u.subir(new File([zip(name)], name), () => {});
+  await u.subir(new File(['<html><body><p>Hola</p></body></html>'], 'pagina.HTML'), () => {});
+  assert.deepEqual(u.incorporated.map(i => [path.basename(i.file), i.title]), [
+    ['00000000-memo.docx', 'memo'], ['00000000-hoja.xlsx', 'hoja'], ['00000000-deck.pptx', 'deck'], ['00000000-pagina.html', 'pagina'],
+  ]);
+  // A text that says it is a Word file is not one.
+  await assert.rejects(u.subir(new File(['solo texto'], 'falso.docx'), () => {}), /no es un archivo .docx/);
+  assert.equal(u.incorporated.length, 4);
+  assert.deepEqual(fs.readdirSync(path.join(u.root, 'subidas')), []);
+  assert.deepEqual(fs.readdirSync(path.join(u.root, 'biblioteca')).length, 4, 'a refused file is not kept');
+  // They are converted, not read whole, so the 5 MiB cap of a text does not apply to them.
+  assert.doesNotThrow(() => u.service.start({ name: 'libro.docx', bytes: 20 * 1024 * 1024 }));
+});
+
+test('audio, video, images, binary data and the old Office formats are refused when the upload starts, each with its reason', t => {
+  const u = uploads(t);
+  for (const [name, reason] of [['voz.mp3', /audios/], ['clip.mov', /vídeos/], ['foto.JPG', /imágenes/], ['datos.parquet', /datos no se incorporan/], ['viejo.doc', /guárdalo como .docx/]] as const) {
+    assert.throws(() => u.service.start({ name, bytes: 4 }), reason, name);
+  }
+  assert.deepEqual(fs.readdirSync(path.join(u.root, 'subidas')), []);
+});
+
 test('a file the document service refuses is not left in the library', t => {
   const u = uploads(t);
   const refusing = createUploadService({
@@ -71,11 +96,10 @@ test('a file the document service refuses is not left in the library', t => {
   assert.deepEqual(fs.readdirSync(path.join(u.root, 'p2')), []);
 });
 
-test('an upload that is not a PDF though it says so, a format not taken in yet, or one out of order, is refused and leaves nothing behind', async t => {
+test('an upload that is not a PDF though it says so, a format out of scope, or one out of order, is refused and leaves nothing behind', async t => {
   const u = uploads(t);
   await assert.rejects(u.subir(new File(['hola'], 'notas.pdf'), () => {}), /no es un PDF/);
-  assert.throws(() => u.service.start({ name: 'memo.docx', bytes: 4 }), /aún no se incorpora/);
-  assert.throws(() => u.service.start({ name: 'pagina.html', bytes: 4 }), /aún no se incorpora/);
+  assert.throws(() => u.service.start({ name: 'foto.png', bytes: 4 }), /imágenes no se incorporan/);
   assert.throws(() => u.service.start({ name: 'notas.txt', bytes: 6 * 1024 * 1024 }), /supera 5 MiB/);
   const { uploadId } = u.service.start({ name: 'a.pdf', bytes: 10 });
   assert.throws(() => u.service.chunk({ uploadId, index: 1, data: 'AAAA' }), /Se esperaba el trozo 0/);

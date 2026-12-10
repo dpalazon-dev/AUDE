@@ -50,7 +50,7 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-ES", { hour: 
 function datos(d: DocumentoEstudio): string {
 	// Un texto, un Markdown o un programa se lee y se cita por líneas, no por páginas.
 	if (d.texto) return `${d.texto.lineas} ${d.texto.lineas === 1 ? "línea" : "líneas"}`;
-	const partes = [`${d.paginas ?? "?"} páginas`];
+	const partes = [`${d.paginas ?? "?"} ${/\.pptx$/i.test(d.path) ? "diapositivas" : "páginas"}`];
 	if (d.contraste) partes.push(`texto recuperado: ${String(Math.round(d.contraste.recuerdo * 1000) / 10).replace(".", ",")} %`);
 	if (d.contraste?.paginasSinTexto.length) partes.push(`${d.contraste.paginasSinTexto.length} páginas sin capa de texto`);
 	if (d.revisar.length) partes.push(`${d.revisar.length} avisos que revisar`);
@@ -122,9 +122,9 @@ export function BibliotecaEstudio({ documentos, subiendo, detalle, unidades, ocu
 				) : (
 					<>
 						<UploadIcon className="mx-auto size-5 text-muted-foreground" />
-						<p className="mt-2 font-medium">Arrastra aquí tus PDF, textos y programas</p>
+						<p className="mt-2 font-medium">Arrastra aquí tus documentos</p>
 						<p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-							Libros, apuntes, artículos o manuales. De un PDF se extraen su texto y su estructura por páginas; un texto, un Markdown o un programa se lee por líneas numeradas. Quedan listos para leer, buscar y citar.
+							Libros, apuntes, artículos o manuales: PDF, PowerPoint, Word, hojas de cálculo, HTML, textos y programas. De un PDF o una presentación se extraen su texto y su estructura por páginas (una diapositiva es una página); un Word, una hoja, una página HTML, un texto, un Markdown o un programa se lee por líneas numeradas. Quedan listos para leer, buscar y citar. No se incorporan audio, vídeo ni imágenes.
 						</p>
 						<Button ref={elegir} data-tutorial="elegir-archivos" className="mt-4" size="sm" disabled={ocupado} onClick={() => selector.current?.click()}>Elegir archivos</Button>
 					</>
@@ -204,7 +204,7 @@ export function BibliotecaEstudio({ documentos, subiendo, detalle, unidades, ocu
 	);
 }
 
-/** Para un archivo (PDF, texto o programa) que ya está en el disco: se incorpora sin subirlo. Una dirección de red no se incorpora. */
+/** Para un archivo (PDF, presentación, Word, hoja, HTML, texto o programa) que ya está en el disco: se incorpora sin subirlo. Una dirección de red no se incorpora. */
 function FormularioRuta({ ocupado, incorporar }: { ocupado: boolean; incorporar(ruta: string, titulo: string): void }) {
 	const [ruta, setRuta] = useState("");
 	const [titulo, setTitulo] = useState("");
@@ -305,7 +305,7 @@ async function confirmarBorrado(d: DocumentoEstudio, confirmar: ReturnType<typeo
 	].filter(Boolean).join("\n");
 	return confirmar({
 		titulo: `¿Borrar «${d.title}» de la Biblioteca?`,
-		descripcion: `${usos ? `${usos}\n\n` : ""}El registro y el PDF subido van a la papelera de los datos de Estudio. Los hechos ya confirmados en tu base no cambian.`,
+		descripcion: `${usos ? `${usos}\n\n` : ""}El registro y el archivo subido van a la papelera de los datos de Estudio. Los hechos ya confirmados en tu base no cambian.`,
 		confirmar: "Borrar documento",
 		destructiva: true,
 	});

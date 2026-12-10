@@ -40,11 +40,12 @@ const biblioteca = (props: Partial<React.ComponentProps<typeof BibliotecaEstudio
 );
 
 describe("BibliotecaEstudio", () => {
-	it("pinta el título en serifa, la zona para arrastrar PDF, textos y programas y la incorporación desde una ruta", () => {
+	it("pinta el título en serifa, la zona para arrastrar documentos, con los formatos que lee, y la incorporación desde una ruta", () => {
 		const html = biblioteca();
 		assert.match(html, /<h1[^>]*font-title[^>]*>Biblioteca<\/h1>/);
 		assert.match(html, /role="group" aria-label="Añadir documentos"/);
-		assert.match(html, /Arrastra aquí tus PDF, textos y programas/);
+		assert.match(html, /Arrastra aquí tus documentos/);
+		assert.match(html, /PDF, PowerPoint, Word, hojas de cálculo, HTML, textos y programas/);
 		assert.match(html, /Elegir archivos/);
 		assert.doesNotMatch(html, /accept="/, "cualquier archivo local puede elegirse: un texto, un Markdown o un programa no tienen una sola extensión");
 		assert.match(html, /Desde una ruta del disco/);
@@ -58,6 +59,13 @@ describe("BibliotecaEstudio", () => {
 		assert.match(html, />5 líneas</);
 		assert.doesNotMatch(html.slice(html.indexOf("<li ")), /páginas/);
 		assert.match(html, />Leer</);
+	});
+
+	it("una presentación cuenta diapositivas, no páginas; un Word, una hoja o un HTML, convertidos a texto, enseñan sus líneas", () => {
+		const presentacion: DocumentoEstudio = { ...DOC, id: "d6", title: "Clase 3", path: "C:\clases\clase3.pptx", paginas: 24, contraste: null, revisar: [] };
+		assert.match(biblioteca({ documentos: [presentacion] }), />24 diapositivas</);
+		const word: DocumentoEstudio = { ...DOC, id: "d7", title: "Informe", path: "C:\informe.docx", paginas: null, contraste: null, revisar: [], texto: { markdown: true, lineas: 80 } };
+		assert.match(biblioteca({ documentos: [word] }), />80 líneas</);
 	});
 
 	it("la zona de subir lleva el ancla a la que salta «Añadir material» del inicio (ticket 04, segunda ronda)", () => {

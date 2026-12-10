@@ -103,20 +103,24 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
   }] : [];
   const kbTools: AgentTool[] = kb ? [{
     name: 'estudio_proponer_hecho', label: 'Propose a document claim',
-    description: 'Propose a claim made by an incorporated document, with the literal quote and its physical page. The quote is verified against the page; the claim waits as a draft until the learner confirms it into the knowledge base.',
+    description: 'Propose a claim made by an incorporated document, with the literal quote and where it is: its physical page (a PDF, or a PowerPoint slide) or, in a text, Markdown, code, Word, spreadsheet or HTML file, its range of lines. Give `page` or `lines`, never both. The quote is verified there; the claim waits as a draft until the learner confirms it into the knowledge base.',
     parameters: {
       type: 'object',
       properties: {
         documentId: { type: 'string' },
-        page: { type: 'integer', minimum: 1 },
-        quote: { type: 'string', minLength: 1, maxLength: 2000, description: 'Exact text as it appears on that page.' },
+        page: { type: 'integer', minimum: 1, description: 'Physical page of a PDF, or slide of a PowerPoint file.' },
+        lines: {
+          type: 'object', description: 'Range of lines of a document read by lines (a text, Markdown, code, Word, spreadsheet or HTML file), counted from 1, as the reader numbers them; `end` omitted means the single line `start`.',
+          properties: { start: { type: 'integer', minimum: 1 }, end: { type: 'integer', minimum: 1 } }, required: ['start'], additionalProperties: false,
+        },
+        quote: { type: 'string', minLength: 1, maxLength: 2000, description: 'Exact text as it appears on that page or in those lines.' },
         afirmacion: { type: 'string', minLength: 1, maxLength: 4000, description: 'What the document claims, in Spanish, with its conditions.' },
         titulo: { type: 'string', maxLength: 300 },
         fecha: { type: 'string', description: 'Publication date of the document: YYYY, YYYY-MM or YYYY-MM-DD.' },
         sustituyeA: { type: 'array', maxItems: 20, items: { type: 'string' }, description: 'Only to replace a claim the learner already confirmed (read the wrong thing, or a better quote): the id of that confirmed claim. It stays as the previous one; the new claim waits as a draft like any other. Do not use it for sources that disagree.' },
         entidades: { type: 'array', maxItems: 20, description: 'Entities the claim is about. Give `id` to reuse a known entity, or `nombre` (an existing name or alias is reused; a new one needs `clase_entidad`, default concepto).', items: { type: 'object', properties: { id: { type: 'string' }, nombre: { type: 'string' }, clase_entidad: { type: 'string', maxLength: 100, description: claseEntidad(kb) }, alias: { type: 'array', items: { type: 'string' } } }, additionalProperties: false } },
       },
-      required: ['documentId', 'page', 'quote', 'afirmacion'],
+      required: ['documentId', 'quote', 'afirmacion'],
       additionalProperties: false,
     } as never,
     execute: async (_id, input, signal) => {

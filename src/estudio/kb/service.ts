@@ -85,7 +85,7 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
     ];
   }
 
-  /** The two source records of a paper, reused when they exist (committed or pending) and built otherwise. */
+  /** The two source records of a document, reused when they exist (committed or pending) and built otherwise. */
   function sourcesFor(doc: StudyDocument, extra: { origen: string; acceso: string }): RegisteredSources & { created: Built<KbRecord>[] } {
     const fuentes = allHeaders().map(x => x.header).filter(h => h.type === 'source');
     const created: Built<KbRecord>[] = [];
@@ -97,8 +97,8 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
     }
     // A text that is its own representation (not a conversion) is cited by lines against the original: no derived source.
     if (doc.texto && !isConverted(doc)) return { original, derivada: null, created };
-    // A paper incorporated again with a different structure gets a new derived source: citations resolve against what was verified.
-    let derivada = fuentes.find(h => h.subtype === 'derived' && h.sha256 === doc.estructuraSha256 && Array.isArray(h.derived_from) && (h.derived_from as string[]).includes(original!))?.id as string | undefined;
+    // A document incorporated again with a different structure or Markdown gets a new derived source: citations resolve against what was verified.
+    let derivada = fuentes.find(h => h.subtype === 'derived' && h.sha256 === (doc.texto?.sha256 ?? doc.estructuraSha256) && Array.isArray(h.derived_from) && (h.derived_from as string[]).includes(original!))?.id as string | undefined;
     if (!derivada) {
       const built = fuenteDerivada(doc, original, extra.acceso);
       created.push(built);
