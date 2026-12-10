@@ -38,8 +38,9 @@ async function fixture(t: TestContext) {
     settle: (chatId: string) => estudio.alTerminarTurno(chatId),
     tools: (agent: Agente = 'teacher') => estudio.herramientas({ chatId: 'chat-1', agent }),
     instrucciones,
-    /** Las instrucciones fijas: la del estudio, la del sondeador y la del tutor (la última de cada lista es el informe de la conversación). */
-    study: () => instrucciones('teacher')[0]!, probe: () => instrucciones('prober')[1]!, teach: () => instrucciones('teacher')[1]!,
+    /** Las instrucciones fijas: la precedencia (siempre la primera), la del estudio, la del sondeador y la del tutor (la última de cada lista es el informe de la conversación). */
+    precedence: (agent: Agente) => instrucciones(agent)[0]!,
+    study: () => instrucciones('teacher')[1]!, probe: () => instrucciones('prober')[2]!, teach: () => instrucciones('teacher')[2]!,
     briefing: (c: { chatId: string; agent: Agente }) => instrucciones(c.agent, c.chatId).at(-1)!,
   };
 }
@@ -112,8 +113,8 @@ test('a refused tool call reports an error result instead of throwing', async t 
 
 test('instructions and tools go to the prober and teacher only', async t => {
   const f = await fixture(t);
-  assert.equal(f.instrucciones('prober').length, 3);
-  assert.equal(f.instrucciones('teacher').length, 3);
+  assert.equal(f.instrucciones('prober').length, 4);
+  assert.equal(f.instrucciones('teacher').length, 4);
   assert.deepEqual(f.instrucciones('practice'), []);
   assert.deepEqual(f.tools('practice'), []);
   assert.match(f.study(), /estudio_estado/);
@@ -123,6 +124,27 @@ test('instructions and tools go to the prober and teacher only', async t => {
   assert.match(f.teach(), /Closing a block[\s\S]*reconstruct the block without scrolling back/);
   assert.match(f.study(), /ask him to state it in his own words/);
   assert.doesNotMatch(f.study(), /paper/i);
+});
+
+// Ticket 37 (stories 43 to 45, 49 and 50): who wins when instructions clash is written down, first, for both agents.
+test('the precedence rule opens the Study instructions of both agents, and no line asserts the cause of an error', async t => {
+  const f = await fixture(t);
+  for (const agent of ['prober', 'teacher'] as const) {
+    const first = f.precedence(agent);
+    assert.ok(first.startsWith('## Which instructions win'), agent);
+    assert.match(first, /You are Aude's tutor[^\n]*never present yourself as the agent of another product/, agent);
+    assert.match(first, /1\. The study context[\s\S]*2\. These Study instructions[\s\S]*3\. The native teaching doctrine/, agent);
+    assert.match(first, /the reading that leaves production and decision with the learner wins/, agent);
+    for (const rule of [/Declared time bounds the scope/, /Whose material decides the sequence/, /The click is not learning/, /What failed, and why/, /Absence is activity/, /His state/, /Readings stay readings/]) assert.match(first, rule, agent);
+    assert.match(first, /«Model's summary», «Model's contrast» or «Model's reading»/, agent);
+  }
+  // The line that told the tutor to state the likely cause of an error contradicts ADR 0012 and is gone.
+  for (const text of [f.probe(), f.teach()]) {
+    assert.doesNotMatch(text, /likely cause/);
+    assert.match(text, /\*\*Errors are evidence\.\*\* When he gets something wrong, name what failed against the source or the reference/);
+  }
+  // It goes once, in its own entry, not repeated in the others.
+  assert.doesNotMatch(f.study(), /Which instructions win/);
 });
 
 // Ticket 07 of the second UX round (story 22): the prober takes every new conversation's first turn (the core builds the teacher only after probe_done),
@@ -165,8 +187,9 @@ test('a free conversation chats briefly until he asks to start, then frames it',
 // Punto 4: Ajustes › Estudio shows what Estudio gives the tutor; the catalog follows the real tools.
 test('aporta lists every instruction it registers and a Spanish line for every tool it gives', async t => {
   const f = await fixture(t);
-  const aporta = await f.call('aporta') as { instrucciones: { agentes: string[] }[]; herramientas: { nombre: string; descripcion: string }[] };
-  assert.deepEqual(aporta.instrucciones.map(i => i.agentes), [['prober', 'teacher'], ['prober'], ['teacher'], ['prober', 'teacher']]);
+  const aporta = await f.call('aporta') as { instrucciones: { id: string; agentes: string[] }[]; herramientas: { nombre: string; descripcion: string }[] };
+  assert.deepEqual(aporta.instrucciones.map(i => i.agentes), [['prober', 'teacher'], ['prober', 'teacher'], ['prober'], ['teacher'], ['prober', 'teacher']]);
+  assert.equal(aporta.instrucciones[0]!.id, 'precedencia');
   assert.deepEqual(aporta.herramientas.map(h => h.nombre), f.tools().map(tool => tool.name));
   for (const h of aporta.herramientas) assert.doesNotMatch(h.descripcion, /\b(the|learner)\b/i, h.nombre);
 });

@@ -23,6 +23,12 @@ export interface Aportacion {
 
 export const INSTRUCCIONES: readonly InstruccionAportada[] = [
   {
+    id: 'precedencia',
+    nombre: 'Quién manda si las instrucciones chocan',
+    proposito: 'El tutor se presenta como Aude. Manda primero el contexto de la conversación, luego las instrucciones de Estudio y por último la doctrina nativa; si nada lo resuelve, gana lo que te deja producir y decidir a ti. El tiempo que digas acota cuánto se avanza, no el ritmo ni las comprobaciones; lo que falló se nombra contra la fuente y el porqué se te pregunta; la falta de intentos se dice como actividad, nunca como que no sabes; el tutor no da nada por aprendido y trata como lectura lo que escribió un modelo.',
+    agentes: ['prober', 'teacher'],
+  },
+  {
     id: 'plan-y-conocimiento',
     nombre: 'Plan de estudio y base de conocimiento',
     proposito: 'Lee tu plan al empezar, propone unidades y cambios sin aplicarlos, y busca en tus fuentes, cuadernos y conversaciones antes de explicar.',
