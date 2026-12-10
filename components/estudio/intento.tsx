@@ -52,6 +52,10 @@ const conVuelta = (ruta: string, volver?: string, otros: Record<string, string> 
 	return consulta ? `${ruta}?${consulta}` : ruta;
 };
 
+/** Lo que dice la pantalla, en la unidad y junto a la rúbrica, mientras la unidad no tenga Capacidad y Criterio. Se calcula
+ * del estado actual (`sinDefinir` de la lectura) y no se guarda. */
+export const AVISO_SIN_DEFINIR = "sin criterio declarado: la rúbrica la dedujo el modelo del título";
+
 /** Una pregunta de recuperación de un cuaderno (ticket 09): se practica en vez de la tarea que prepara el modelo. */
 export interface PreguntaCuaderno { cuaderno: string; bloque: string }
 
@@ -323,6 +327,12 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 							{intento.rubric!.map((r, i) => <li key={i}><TextoConMates className="[--lh-prose-size:14px] [&_p]:inline">{r}</TextoConMates></li>)}
 						</ul>
 					)}
+					{(intento.rubric?.length ?? 0) > 0 && intento.sinDefinir && (
+						<p data-aviso="sin-definir" className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+							<span>{AVISO_SIN_DEFINIR}</span>
+							<Origen origen="calculado" />
+						</p>
+					)}
 				</section>
 			</div>
 			{aviso && <p role="alert" className="mt-4 text-sm text-destructive">{aviso}</p>}
@@ -516,7 +526,7 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 	const pintar = (r: IntentoPublico | { attempt: IntentoPublico; warning: string | null }) => {
 		const publico = "warning" in r ? r.attempt : r;
 		setAviso("warning" in r ? r.warning : null);
-		setIntento(prev => ({ ...publico, titulo: prev?.titulo ?? "" }));
+		setIntento(prev => ({ ...publico, titulo: prev?.titulo ?? "", sinDefinir: prev?.sinDefinir ?? false }));
 	};
 	const operar = async (operacion: string, entrada: Record<string, unknown> = {}, espera: string | null = null) => {
 		setOcupado(true);

@@ -16,7 +16,7 @@ const nada = () => {};
 const acciones = { escribir: nada, congelar: nada, pista: nada, verReferencia: nada, abandonar: nada, autoevaluar: nada, discutir: nada, salir: nada };
 
 const ABIERTO: LecturaIntento = {
-	titulo: "Caminos mínimos",
+	titulo: "Caminos mínimos", sinDefinir: false,
 	attempt: { id: "a1", unitId: "u1", taskKind: "libre", status: "open", confidence: 60, cueLevel: 1, answer: "Usa una cola", judgments: [], grades: [] },
 	prompt: "Explica por qué Dijkstra no admite pesos negativos.",
 	cues: ["Piensa en cuándo se fija una distancia."],
@@ -110,6 +110,17 @@ describe("PantallaIntentoEstudio", () => {
 		assert.doesNotMatch(html, /<textarea/);
 		assert.match(html, />.*Discutir con el tutor<\/button>/);
 		sinFuentes(html);
+	});
+
+	it("junto a la rúbrica avisa de que el modelo la dedujo del título mientras la unidad esté sin definir, y no antes de verla ni después", () => {
+		const aviso = /data-aviso="sin-definir"[^>]*><span>sin criterio declarado: la rúbrica la dedujo el modelo del título<\/span>/;
+		const html = intento({ ...CONGELADO, sinDefinir: true });
+		assert.match(html, /aria-label="Rúbrica"[\s\S]*Contraejemplo[\s\S]*data-aviso="sin-definir"/, "va tras la rúbrica, dentro de la referencia");
+		assert.match(html, aviso);
+		assert.match(html.slice(html.indexOf("data-aviso")), /data-origen="calculado"/);
+		assert.doesNotMatch(intento(CONGELADO), /sin-definir|sin criterio declarado/, "con la unidad definida, nada");
+		assert.doesNotMatch(intento({ ...ABIERTO, sinDefinir: true }), /sin criterio declarado/, "sin rúbrica a la vista, nada");
+		assert.match(intento({ ...CONGELADO, sinDefinir: true }), /<h2[^>]*>Contraste del modelo<\/h2>\s*<span[^>]*data-origen="lectura-del-modelo"/, "el contraste sigue siendo lectura del modelo");
 	});
 
 	it("indica el Origen de cada bloque y pone la lectura del modelo junto al selector, sin rellenarlo", () => {

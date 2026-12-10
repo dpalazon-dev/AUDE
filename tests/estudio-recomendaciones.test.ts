@@ -936,9 +936,10 @@ test('no repite el paso propuesto ni los repasos de hoy', async t => {
   const f = await fixture(t);
   await conRitmo(f);
   const p = await planConFechas(f, 'Plan', ['tema:Paso', 'tema:Repaso', 'tema:Libre', `hito:Parcial@${fechaEn(6)}`]);
-  // El primero no tiene volcado: es el paso propuesto principal. El segundo tiene volcado y un fallo antiguo: su repaso vence hoy.
+  // El primero no está definido ni tiene volcado: es el paso propuesto principal. El segundo, definido, con volcado y un fallo antiguo: su repaso vence hoy.
   await trabajar(f, p, 'Paso');
   const repaso = await trabajar(f, p, 'Repaso');
+  await f.call('editar-unidad', { id: repaso.id, expectedRevision: repaso.revision, capability: 'Repasar vectores', criterion: 'Los repaso sin mirar' });
   await f.call('guardar-volcado', { unitId: repaso.id, texto: 'Lo que sabía' });
   await sembrar(f, repaso.id, [{ fidelidad: 0, haceDias: 5 }]);
   const inicio = await f.call<{ paso: { titulo: string } | null; repasos: { titulo: string }[] }>('inicio');

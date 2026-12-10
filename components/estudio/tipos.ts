@@ -101,12 +101,14 @@ export interface LecturaUnidad {
 		createdAt?: string;
 		resumen: { tema: string; abierto: string[]; siguiente: string } | null; resumenAntiguo: boolean; resumenError: string | null;
 	}[];
+	/** Falta la Capacidad o el Criterio (tras recortar espacios); del estado actual, no se guarda. */
+	sinDefinir: boolean;
 	/** El paso propuesto de la unidad (ADR 0004), o null si no hay ninguno. */
 	paso: Paso | null;
 }
 
 /** Qué hace un paso propuesto; el armazón decide a dónde lleva (`components/estudio/paso.ts`). */
-export type TipoPaso = "decidir" | "volcado" | "reconstruir" | "repasar" | "tutor";
+export type TipoPaso = "decidir" | "definir" | "volcado" | "reconstruir" | "repasar" | "tutor";
 export interface Paso { tipo: TipoPaso; accion: string; motivo: string; boton: string }
 export interface PasoDeUnidad extends Paso { unitId: string; titulo: string }
 
@@ -182,8 +184,9 @@ export interface IntentoPublico {
 	rubric: string[] | null;
 }
 
-/** La lectura `intento`: el intento y el título de su unidad. */
-export interface LecturaIntento extends IntentoPublico { titulo: string }
+/** La lectura `intento`: el intento, el título de su unidad y si esta sigue sin Capacidad o Criterio (del estado actual
+ * de la unidad: mientras sea así, la Rúbrica la dedujo el modelo del título). */
+export interface LecturaIntento extends IntentoPublico { titulo: string; sinDefinir: boolean }
 
 /** Etapas del regulador (`src/estudio/practice/stage.ts`): describen la evidencia, no son un veredicto. */
 export type TipoEtapa = "nueva" | "practicada" | "reaprendiendo" | "intervalo" | "mantenimiento" | "fuera";

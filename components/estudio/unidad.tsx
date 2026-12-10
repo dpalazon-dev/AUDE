@@ -46,7 +46,8 @@ import { llamarEstudio } from "./llamar";
 import { fechaDeSesion, textosDeSesion } from "./conversaciones";
 import { rutaPlan } from "./plan";
 import { useAbrirConversacion } from "./abrir-conversacion";
-import { FIDELIDAD, TAREA, rutaIntento, rutaPracticar } from "./intento";
+import { AVISO_SIN_DEFINIR, FIDELIDAD, TAREA, rutaIntento, rutaPracticar } from "./intento";
+import { DefinirUnidad } from "./definir";
 import type { CicloUnidad, EstadoGrupo, LecturaUnidad, Paso, PracticaUnidad, TipoUnidad } from "./tipos";
 import { ANCLA_VOLCADO, destinoDelPaso } from "./paso";
 import { RUTA_BIBLIOTECA, rutaLector } from "./documentos";
@@ -83,6 +84,10 @@ export interface AccionesUnidad {
 	guardarVolcado(texto: string): void;
 	/** Ejecuta el paso propuesto de la unidad (el del volcado lo resuelve la página: lleva a su pestaña). */
 	paso(paso: Paso): void;
+	/** Guarda la Capacidad y el Criterio que quien estudia escribió en el paso «definir». */
+	definir(definicion: { capacidad: string; criterio: string }): void;
+	/** Abre una conversación nueva con la unidad como contexto y le pide al tutor una Propuesta de Capacidad y Criterio. */
+	pedirPropuesta(): void;
 	/** Crea un cuaderno vinculado a la unidad y lo abre. */
 	nuevoCuaderno(): void;
 	/** Abre el cuaderno más reciente de la unidad (o crea uno) con una nota nueva al final, lista para escribir. */
@@ -116,7 +121,7 @@ const preguntas = (n: number) => (n === 1 ? "1 pregunta" : `${n} preguntas`);
  * sin empezar. No marca nada: solo elige qué se ve. */
 export function pestanaInicial(u: Pick<LecturaUnidad, "paso" | "ciclo">): Grupo {
 	switch (u.paso?.tipo) {
-		case "volcado": case "decidir": return "orientar";
+		case "volcado": case "decidir": case "definir": return "orientar";
 		case "tutor": return "exponer";
 		case "reconstruir": return "reconstruir";
 		case "repasar": return "mantener";
@@ -313,6 +318,14 @@ export function PaginaUnidadEstudio({
 						<div className="min-w-0 flex-1">
 							{error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
 
+							{/* Mientras no haya Capacidad y Criterio, lo que se practique se contrasta con una Rúbrica que dedujo el modelo del título. */}
+							{activa && u.sinDefinir && (
+								<Aviso testid="sin-definir">
+									<p className="min-w-0 flex-1 text-sm text-muted-foreground">{AVISO_SIN_DEFINIR}</p>
+									<Origen origen="calculado" />
+								</Aviso>
+							)}
+
 							{u.estado === "propuesta" && (
 								<Aviso>
 									<p className="min-w-0 flex-1 text-sm">El tutor propuso esta unidad. Confírmala para trabajarla o archívala.</p>
@@ -339,7 +352,9 @@ export function PaginaUnidadEstudio({
 										<p className="font-medium">{u.paso.accion}</p>
 										<p className="text-sm text-muted-foreground">{u.paso.motivo}</p>
 									</div>
-									<Button disabled={ocupado} onClick={() => ejecutarPaso(u.paso!)}>{u.paso.boton}</Button>
+									{u.paso.tipo === "definir"
+										? <DefinirUnidad capacidad={u.capacidad} criterio={u.criterio} ocupado={ocupado} escribir={acciones.definir} pedirPropuesta={acciones.pedirPropuesta} />
+										: <Button disabled={ocupado} onClick={() => ejecutarPaso(u.paso!)}>{u.paso.boton}</Button>}
 								</div>
 							)}
 
@@ -450,6 +465,9 @@ function enfocarVolcado() {
 }
 
 const dia = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", year: "numeric" });
+
+/** El primer mensaje que «Pedir una Propuesta al tutor» manda en la conversación nueva de la unidad. */
+export const PEDIR_PROPUESTA = "Propón una Capacidad y un Criterio para esta unidad.";
 
 /** El borrador del volcado vive solo en este equipo: el modelo no guarda borradores y el volcado confirmado no se cambia. */
 const claveBorrador = (unitId: string) => `estudio:volcado:${unitId}`;
@@ -1136,6 +1154,8 @@ export function PaginaUnidad({ id, initialConfigured }: { id: string; initialCon
 							if (destino.tipo === "tutor") void conversacion.abrir(unidad.titulo, { tipo: "unidad", unitId: unidad.id });
 							else if (p.tipo !== "volcado") router.push(destino.ruta);
 						},
+						definir: ({ capacidad, criterio }) => void operar("editar-unidad", { capability: capacidad, criterion: criterio }),
+						pedirPropuesta: () => void conversacion.abrir(unidad.titulo, { tipo: "unidad", unitId: unidad.id }, PEDIR_PROPUESTA),
 						ajustar: (cambios) => void operar("editar-unidad", cambios),
 						confirmar: () => void operar("confirmar-unidad", {}),
 						archivar: () => void operar("archivar-unidad", {}),

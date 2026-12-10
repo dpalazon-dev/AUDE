@@ -73,6 +73,19 @@ test('un intento hecho desde la pantalla llega al regulador como antes', async t
   assert.equal(revisado.reference, TAREA.reference);
 });
 
+test('la lectura de intento dice si su unidad está sin definir, del estado actual de la unidad', async t => {
+  const call = await fixture(t);
+  const unidad = await call<{ id: string; revision: number }>('crear-unidad', { title: 'Caminos mínimos' });
+  const abierto = await call<Publico>('empezar', { unitId: unidad.id, confidence: 60 });
+  const leer = async () => (await call<Publico & { sinDefinir: boolean }>('intento', { attemptId: abierto.attempt.id })).sinDefinir;
+  assert.equal(await leer(), true, 'se puede practicar sin definir, y la pantalla lo dice');
+
+  const media = await call<{ revision: number }>('editar-unidad', { id: unidad.id, expectedRevision: unidad.revision, capability: 'Explicar Dijkstra' });
+  assert.equal(await leer(), true, 'con solo la Capacidad sigue sin definir');
+  await call('editar-unidad', { id: unidad.id, expectedRevision: media.revision, criterion: 'Lo explico sin mirar' });
+  assert.equal(await leer(), false, 'definida la unidad, la advertencia desaparece aunque el intento ya existiera');
+});
+
 test('la lectura de intento rechaza un intento que no existe y entradas extrañas', async t => {
   const call = await fixture(t);
   await assert.rejects(async () => call('intento', { attemptId: 'nope' }), /does not exist/);

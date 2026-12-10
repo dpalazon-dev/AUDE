@@ -15,7 +15,9 @@ export const rutaVolcado = (unitId: string) => `/unidad/${unitId}#${ANCLA_VOLCAD
 
 export function destinoDelPaso(paso: Paso, unitId: string, desde: "inicio" | "unidad"): DestinoPaso {
 	switch (paso.tipo) {
-		case "decidir": return { tipo: "ruta", ruta: `/unidad/${unitId}` };
+		// Una propuesta se decide en su página; definir se escribe en ella o se le pide al tutor desde ella.
+		case "decidir":
+		case "definir": return { tipo: "ruta", ruta: `/unidad/${unitId}` };
 		case "volcado": return { tipo: "ruta", ruta: rutaVolcado(unitId) };
 		case "reconstruir":
 		case "repasar": return { tipo: "ruta", ruta: rutaPracticar(unitId, desde === "inicio" ? { volver: "/" } : {}) };

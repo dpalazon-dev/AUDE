@@ -264,7 +264,7 @@ const ACTIVIDAD: Record<TipoActividad, { nombre: string; Icono: ComponentType<{ 
 	volcado: { nombre: "Volcado", Icono: NotebookPenIcon, color: "#4f7fd6" },
 	estudiar: { nombre: "Estudiar", Icono: BookOpenIcon, color: "#3f9a72" },
 };
-const DEL_PASO: Record<PasoDeUnidad["tipo"], TipoActividad> = { repasar: "repaso", reconstruir: "reconstruir", volcado: "volcado", tutor: "estudiar", decidir: "estudiar" };
+const DEL_PASO: Record<PasoDeUnidad["tipo"], TipoActividad> = { repasar: "repaso", reconstruir: "reconstruir", volcado: "volcado", tutor: "estudiar", decidir: "estudiar", definir: "estudiar" };
 /** Qué hacer, en lenguaje llano, según la tarea que fija el regulador. */
 export const QUE_HACER: Record<Tarea, string> = {
 	guiada: "recuperar con preguntas guía", libre: "recuperar sin mirar", estructural: "explicar la estructura con tus palabras",

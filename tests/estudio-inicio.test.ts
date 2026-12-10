@@ -41,7 +41,7 @@ async function fixture(t: TestContext) {
 type F = Awaited<ReturnType<typeof fixture>>;
 
 type Unit = { id: string; revision: number; title: string };
-type TipoPaso = 'decidir' | 'volcado' | 'reconstruir' | 'repasar' | 'tutor';
+type TipoPaso = 'decidir' | 'definir' | 'volcado' | 'reconstruir' | 'repasar' | 'tutor';
 interface Paso { tipo: TipoPaso; accion: string; motivo: string; boton: string; unitId: string; titulo: string }
 interface Inicio {
   paso: Paso | null;
@@ -91,7 +91,7 @@ async function planCon(f: F, titulos: string[]): Promise<Unit[]> {
   const units: Unit[] = [];
   for (const e of f.store.getPlan(plan.id)!.elementos) {
     const u = await f.call<Unit>('trabajar-tema', { planId: plan.id, elementoId: e.id });
-    units.push(await f.call<Unit>('editar-unidad', { id: u.id, expectedRevision: u.revision, capability: `Explicar ${e.titulo}` }));
+    units.push(await f.call<Unit>('editar-unidad', { id: u.id, expectedRevision: u.revision, capability: `Explicar ${e.titulo}`, criterion: `Lo explico sin mirar: ${e.titulo}` }));
   }
   return units;
 }
@@ -113,18 +113,26 @@ async function fuente(f: F, u: Unit, docId: string, area: string, capturas: numb
 // La prioridad, sobre la lectura de la unidad: cada caso deja de aplicar el anterior.
 type Entrada = Parameters<typeof pasoDe>[0];
 const base: Entrada = {
-  estado: 'activa', volcado: { texto: 'x', fecha: '2026-11-01T10:00:00Z', origen: 'pagina' },
+  estado: 'activa', capacidad: 'Explicar Dijkstra', criterio: 'Lo explico sin mirar', sugerenciaPendiente: false, volcado: { texto: 'x', fecha: '2026-11-01T10:00:00Z', origen: 'pagina' },
   fuentes: [{ path: 'documento:d', documentoId: 'd', titulo: 'Cormen', paginas: 1, localizador: null, capturas: 0, ultimaCaptura: null, reconstruida: false }],
   proximoRepaso: null, etapa: { kind: 'intervalo', label: 'Recuperada · intervalo de 4 días', days: 4 } as LecturaUnidad['etapa'],
 };
 const HOY = '2026-11-13';
 
-test('el paso propuesto sigue la prioridad de la spec: propuesta, sin volcado, fuente sin reconstruir, repaso vencido, sin fuentes, nada', () => {
+test('el paso propuesto sigue la prioridad de la spec: propuesta, sin definir, sin volcado, fuente sin reconstruir, repaso vencido, sin fuentes, nada', () => {
   const capturada = { ...base.fuentes[0]!, capturas: 5 };
-  const todo: Entrada = { ...base, estado: 'propuesta', volcado: null, fuentes: [capturada], proximoRepaso: '2026-11-10' };
+  const definida = { capacidad: base.capacidad, criterio: base.criterio };
+  const todo: Entrada = { ...base, estado: 'propuesta', capacidad: '', criterio: '', volcado: null, fuentes: [capturada], proximoRepaso: '2026-11-10' };
   assert.equal(pasoDe(todo, HOY)?.tipo, 'decidir');
-  assert.equal(pasoDe({ ...todo, estado: 'activa' }, HOY)?.tipo, 'volcado');
-  const reconstruir = pasoDe({ ...todo, estado: 'activa', volcado: base.volcado }, HOY);
+  const definir = pasoDe({ ...todo, estado: 'activa' }, HOY);
+  assert.deepEqual([definir?.tipo, definir?.accion, definir?.boton], ['definir', 'Define qué quieres poder hacer y cómo lo comprobarás', 'Definir']);
+  assert.equal(definir?.motivo, 'Esta unidad no dice qué persigues ni cómo lo reconocerías. Puedes practicar igualmente; el modelo deducirá la rúbrica del título.');
+  assert.equal(pasoDe({ ...todo, estado: 'activa', capacidad: base.capacidad }, HOY)?.tipo, 'definir', 'basta con que falte el criterio');
+  assert.equal(pasoDe({ ...todo, estado: 'activa', criterio: base.criterio }, HOY)?.tipo, 'definir', 'basta con que falte la capacidad');
+  assert.equal(pasoDe({ ...todo, estado: 'activa', capacidad: '  \n ', criterio: base.criterio }, HOY)?.tipo, 'definir', 'los espacios no cuentan');
+  assert.equal(pasoDe({ ...todo, estado: 'activa', sugerenciaPendiente: true }, HOY)?.tipo, 'volcado', 'con una Propuesta pendiente, la decide quien estudia: no se pide definir');
+  assert.equal(pasoDe({ ...todo, estado: 'activa', ...definida }, HOY)?.tipo, 'volcado', 'definida, sigue el volcado');
+  const reconstruir = pasoDe({ ...todo, estado: 'activa', ...definida, volcado: base.volcado }, HOY);
   assert.equal(reconstruir?.tipo, 'reconstruir');
   assert.equal(reconstruir?.motivo, 'Capturaste 5 notas de «Cormen» y aún no lo has reconstruido.');
   const repaso = pasoDe({ ...base, proximoRepaso: '2026-11-10' }, HOY);
@@ -148,6 +156,39 @@ test('la lectura de unidad lleva su paso propuesto', async t => {
   await fuente(f, u!, 'doc-1', area, 3);
   const paso = (await f.call<{ paso: Paso | null }>('unidad', { id: u!.id })).paso;
   assert.deepEqual([paso?.tipo, paso?.motivo], ['reconstruir', 'Capturaste 3 notas de «Libro doc-1» y aún no lo has reconstruido.']);
+});
+
+test('una unidad sin Capacidad o Criterio propone definir, también en el inicio; la advertencia sale del estado actual y no se guarda', async t => {
+  const f = await fixture(t);
+  await espacio(f, 'Grafos');
+  const plan = await f.call<{ id: string }>('crear-plan', { goal: 'Dominar grafos' });
+  await f.call('cambiar-plan', { id: plan.id, expectedRevision: 1, ops: [{ op: 'add', tipo: 'tema', titulo: 'Recorridos' }] });
+  const tema = f.store.getPlan(plan.id)!.elementos[0]!;
+  const nacida = await f.call<Unit>('trabajar-tema', { planId: plan.id, elementoId: tema.id });
+  const leer = () => f.call<{ revision: number; sinDefinir: boolean; paso: Paso | null }>('unidad', { id: nacida.id });
+
+  const sin = await leer();
+  assert.deepEqual([sin.paso?.tipo, sin.sinDefinir], ['definir', true], 'una unidad nacida de un tema nace sin definir');
+  const inicio = await f.call<Inicio>('inicio');
+  assert.deepEqual([inicio.paso?.unitId, inicio.paso?.tipo], [nacida.id, 'definir']);
+
+  // Una Propuesta pendiente la decide quien estudia: no se pide definir, pero la unidad sigue sin definir.
+  const unidad = f.store.getUnit(nacida.id)!;
+  f.store.saveUnit({ ...unidad, revision: unidad.revision + 1, sugerencia: { capability: 'Recorrer un grafo', criterion: 'Sin mirar', chatId: 'c-x', createdAt: hace(1), estado: 'pendiente' } }, unidad.revision);
+  assert.deepEqual([(await leer()).paso?.tipo, (await leer()).sinDefinir], ['volcado', true]);
+  const conPropuesta = f.store.getUnit(nacida.id)!;
+  f.store.saveUnit({ ...conPropuesta, revision: conPropuesta.revision + 1, sugerencia: { ...conPropuesta.sugerencia!, estado: 'descartada' } }, conPropuesta.revision);
+  assert.equal((await leer()).paso?.tipo, 'definir', 'descartada la Propuesta, vuelve a faltar la definición');
+
+  // Escribir solo la Capacidad no basta; con las dos, el paso y la advertencia desaparecen.
+  const media = await f.call<{ revision: number }>('editar-unidad', { id: nacida.id, expectedRevision: (await leer()).revision, capability: 'Recorrer un grafo' });
+  assert.deepEqual([(await leer()).paso?.tipo, (await leer()).sinDefinir], ['definir', true]);
+  await f.call('editar-unidad', { id: nacida.id, expectedRevision: media.revision, criterion: 'Lo recorro sin mirar y en orden' });
+  assert.deepEqual([(await leer()).paso?.tipo, (await leer()).sinDefinir], ['volcado', false]);
+  assert.ok(!JSON.stringify(f.store.getUnit(nacida.id)).includes('sinDefinir'), 'la advertencia no se guarda');
+  // Vaciar el Criterio la vuelve a levantar: se calcula del estado actual.
+  await f.call('editar-unidad', { id: nacida.id, expectedRevision: (await leer()).revision, criterion: '  ' });
+  assert.deepEqual([(await leer()).paso?.tipo, (await leer()).sinDefinir], ['definir', true]);
 });
 
 test('el inicio lee el espacio activo: paso principal de la primera unidad del plan con uno, demás pasos, repasos, semana y lo abierto; lo pendiente de decidir va aparte', async t => {

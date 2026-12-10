@@ -11,7 +11,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SetupDialog } from "@/components/setup-dialog";
 import { openModelPicker, selectedModelUnavailable, useModelSetup } from "@/components/setup-cta";
-import { stashOpeningPrompt } from "@/components/opening-prompt";
+import { OPENING_PROMPT_FAILURE, stashOpeningPrompt } from "@/components/opening-prompt";
 
 /** Lo que quien estudia quiere del tutor sobre un pasaje del lector; sin intención, el tutor empieza preguntándole qué entiende. */
 export type IntencionLector = "entender" | "contrastar" | "contradiccion";
@@ -51,7 +51,8 @@ export function useAbrirConversacion(initialConfigured: boolean) {
 	const [abriendo, setAbriendo] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
-	const abrir = async (titulo: string, contexto: ContextoEstudio) => {
+	/** Con `mensaje`, la conversación nace con ese primer mensaje ya enviado; sin él, deja la plantilla escrita para retocarla. */
+	const abrir = async (titulo: string, contexto: ContextoEstudio, mensaje?: string) => {
 		if (!configured || zeroKeys) { setConfigurar(true); return; }
 		const strong = catalog?.slots.strong?.model;
 		if (selectedModelUnavailable(catalog, strong ? `${strong.provider}:${strong.id}` : undefined)) { openModelPicker(); return; }
@@ -61,8 +62,12 @@ export function useAbrirConversacion(initialConfigured: boolean) {
 			const id = await crearConversacion(titulo, contexto);
 			// La plantilla queda escrita en la caja del chat, sin enviar: `attempted` hace que el chat la ponga en el
 			// compositor en vez de mandarla (components/chat.tsx, apertura interrumpida).
-			const texto = plantillaDe(titulo, contexto);
-			if (texto) stashOpeningPrompt(id, texto, true);
+			if (mensaje) {
+				if (!stashOpeningPrompt(id, mensaje)) throw new Error(OPENING_PROMPT_FAILURE);
+			} else {
+				const texto = plantillaDe(titulo, contexto);
+				if (texto) stashOpeningPrompt(id, texto, true);
+			}
 			router.push(`/chat/${id}`);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : "No se pudo abrir la conversación.");
