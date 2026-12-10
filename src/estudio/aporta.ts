@@ -57,7 +57,7 @@ export const INSTRUCCIONES: readonly InstruccionAportada[] = [
 /** La frase en español de cada herramienta, por su nombre. */
 export const HERRAMIENTAS: Readonly<Record<string, string>> = {
   estudio_buscar: 'Busca en lo que ya confirmaste, en el texto de tus fuentes (con página), en conversaciones anteriores y en tus cuadernos.',
-  estudio_proponer_hecho: 'Propone una afirmación de una fuente con su cita literal y su página; espera a que la confirmes.',
+  estudio_proponer_hecho: 'Propone una afirmación de una fuente con su cita literal y su página o sus líneas; espera a que la confirmes.',
   estudio_estado: 'Lee tu plan de estudio: objetivo, unidades y propuestas pendientes.',
   estudio_proponer_plan: 'Propone un plan completo (objetivo y elementos: temas, tareas e hitos); queda propuesto hasta que lo aceptes.',
   estudio_cambiar_plan: 'Propone añadir, quitar o reordenar elementos de un plan activo; nada cambia hasta que lo apliques.',
