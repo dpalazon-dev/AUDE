@@ -53,6 +53,7 @@ interface Lectura {
   preguntas: { pregunta: string; cuaderno: string }[];
   intentos: { id: string; fecha: string; tarea: string; estado: string; fidelidad: number | null }[];
   proximoRepaso: string | null;
+  traza: { attemptId: string; effect: string; days: number | null; eligible: boolean; success: boolean }[];
   conversaciones: { id: string; title: string }[];
 }
 interface ElementoLeido { id: string; tipo: string; titulo: string; hecho: boolean; fecha: string | null; unidad: { id: string; titulo: string; estado: string; ciclo: Lectura['ciclo'] } | null }
@@ -152,6 +153,17 @@ test('la lectura de una unidad trae capacidad, criterio, tipo, etapa, ciclo, fue
   assert.match(u.proximoRepaso ?? '', /^\d{4}-\d{2}-\d{2}$/);
   assert.deepEqual(u.conversaciones.map(c => [c.id, c.title]), [['chat-u', 'Dudas de Dijkstra']]);
   assert.deepEqual(u.ciclo, { orientar: 'pendiente', exponer: 'hecho', reconstruir: 'hecho', mantener: 'hecho' });
+});
+
+test('la lectura de una unidad trae la traza del regulador, del intento más reciente al más antiguo, con el efecto de cada uno', async t => {
+  const f = await fixture(t);
+  await espacio(f, 'Grafos');
+  const [unit] = await planCon(f, ['Caminos mínimos']);
+  assert.deepEqual((await f.call<Lectura>('unidad', { id: unit!.id })).traza, [], 'sin intentos no hay traza');
+  intento(f.store, unit!.id, 'a1', hace(3000), true);
+  intento(f.store, unit!.id, 'a2', hace(1000), true);
+  const u = await f.call<Lectura>('unidad', { id: unit!.id });
+  assert.deepEqual(u.traza.map(e => [e.attemptId, e.effect, e.days, e.eligible, e.success]), [['a2', 'intervalo', 7, true, true], ['a1', 'intervalo', 2, true, true]]);
 });
 
 test('una unidad de otro espacio no se lee mientras ese espacio no está activo; con «Todos», sí', async t => {
