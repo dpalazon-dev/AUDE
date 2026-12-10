@@ -6,6 +6,7 @@ import { BRIEFING_MAX, composeBriefing } from '../src/estudio/sessions/briefing.
 import { CATCH_UP_MAX, createSessionService, IDLE_MS } from '../src/estudio/sessions/service.ts';
 import { clip, transcriptText } from '../src/estudio/sessions/transcript.ts';
 import type { ChatRecord } from '../src/estudio/probe.ts';
+import { answerHash } from '../src/estudio/practice/schema.ts';
 import { plan, tema, tempStore, unit } from './estudio-study-fixtures.ts';
 import type { StudyArea } from '../src/estudio/study/types.ts';
 import { nombreEstudiante } from '../src/estudio/identidad.ts';
@@ -218,4 +219,36 @@ test('in a space, the briefing names it and carries only its plan, units and con
   assert.equal(f.store.getConversation('now')!.areaId, 'a-fis');
   assert.deepEqual(f.sessions.list('a-fis').map(v => v.id).sort(), ['fis', 'now']);
   assert.deepEqual(f.sessions.list().map(v => v.id).sort(), ['fis', 'mat', 'now']);
+});
+
+test('the briefing cites only the failure type the learner chose; one the model read comes apart, as the model\'s reading', () => {
+  const text = composeBriefing({
+    area: null, plans: [], withoutPlan: [], due: [], openAttempts: 0, questions: [], drafts: 0, summariesOff: false, previous: [],
+    recent: [
+      { title: 'Chosen', taskKind: 'libre', fidelity: 2, failureType: 'precision', modelFailureType: 'estructural', at: '2026-11-10T10:00:00.000Z' },
+      { title: 'Only model', taskKind: 'libre', fidelity: 1, failureType: null, modelFailureType: 'acceso', at: '2026-11-09T10:00:00.000Z' },
+      { title: 'Only learner', taskKind: 'libre', fidelity: 3, failureType: 'aplicacion', modelFailureType: null, at: '2026-11-08T10:00:00.000Z' },
+      { title: 'Neither', taskKind: 'libre', fidelity: 3, failureType: null, modelFailureType: null, at: '2026-11-07T10:00:00.000Z' },
+    ],
+  });
+  const line = (title: string) => text.split('\n').find(l => l.includes(` ${title}:`));
+  assert.equal(line('Chosen'), '- 2026-11-10 Chosen: libre, fidelity 2, failure precision; Model\'s reading: failure estructural');
+  assert.equal(line('Only model'), '- 2026-11-09 Only model: libre, fidelity 1; Model\'s reading: failure acceso');
+  assert.equal(line('Only learner'), '- 2026-11-08 Only learner: libre, fidelity 3, failure aplicacion');
+  assert.equal(line('Neither'), '- 2026-11-07 Neither: libre, fidelity 3');
+});
+
+test('an attempt the learner graded without a failure type reaches the briefing without one, though the model read one', t => {
+  const first = { ...chat('now', '2026-11-11T11:59:00.000Z'), messages: [{ id: 'm1', role: 'user', content: 'Seguimos', timestamp: 1 }] } as unknown as ChatRecord;
+  const f = setup(t, { chats: [first] });
+  f.store.saveUnit(unit({ id: 'u-a', title: 'Unidad A' }), null);
+  f.store.saveTask({ id: 't-a', revision: 1, unitId: 'u-a', kind: 'libre', prompt: 'Explica', cues: ['1', '2', '3', '4', '5'], reference: 'r', rubric: ['r'], createdAt: NOW, model: { provider: 'p', id: 'm' } }, null);
+  f.store.saveAttempt({
+    id: 'at-a', revision: 1, unitId: 'u-a', taskId: 't-a', taskKind: 'libre', openedAt: NOW, confidence: 50, cueLevel: 0, cueLevelAtFreeze: 0, answer: 'a',
+    answerHash: answerHash('a'), frozenAt: NOW, status: 'graded', contextLabel: 'libre',
+    judgments: [{ fidelity: 1, failureType: 'discriminacion', rationale: 'Confunde.', judgedAt: NOW, model: { provider: 'p', id: 'm' } }],
+    grades: [{ fidelity: 2, use: null, failureType: null, gradedAt: NOW, correction: false }],
+  }, null);
+  const line = f.sessions.briefingFor({ chatId: 'now', agent: 'teacher' }).split('\n').find(l => l.includes('Unidad A: libre'));
+  assert.equal(line, '- 2026-11-11 Unidad A: libre, fidelity 2; Model\'s reading: failure discriminacion');
 });
