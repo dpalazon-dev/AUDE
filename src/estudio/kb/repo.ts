@@ -72,6 +72,8 @@ export interface KbRepo {
   owner(): { persona: string; rol: string };
   list(): StoredRecord[];
   get(id: string): StoredRecord | null;
+  /** For each fact a commit message says was replaced («Sustituye X por Y»), the commit date as an ISO instant. Empty when there is no history. */
+  sustituciones(): Map<string, string>;
   validate(files: readonly KbFile[]): Promise<string[]>;
   commit(files: readonly KbFile[], message: string, alsoAdd?: readonly string[]): Promise<string>;
 }
@@ -188,6 +190,22 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
     owner,
     list: readAll,
     get: id => readAll().find(r => r.header.id === id) ?? null,
+    sustituciones() {
+      const out = new Map<string, string>();
+      let log: string;
+      try {
+        log = childProcess.execFileSync(gitAbsoluto(config.git ?? ejecutableOPorNombre('git', undefined)), ['-c', 'core.autocrlf=false', 'log', '--format=%cI%x1f%B%x1e'], {
+          cwd: config.kbDir, env: entornoDeHijo('git'), encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+        });
+      } catch { return out; } // no repository or no commits yet: nothing was replaced
+      // Newest first, so the latest commit that names a fact wins.
+      for (const entry of log.split('\x1e')) {
+        const [date, message = ''] = entry.trim().split('\x1f');
+        if (!date) continue;
+        for (const m of message.matchAll(/^Sustituye (\S+) por (\S+)$/gm)) if (!out.has(m[1]!)) out.set(m[1]!, date);
+      }
+      return out;
+    },
     validate,
     commit,
 

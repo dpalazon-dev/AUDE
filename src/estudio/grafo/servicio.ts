@@ -1,6 +1,5 @@
 import { parsePdfAnchor } from '../documents/citas.ts';
 import type { StoredRecord } from '../kb/repo.ts';
-import { sucesoresPorAnterior } from '../kb/vigencia.ts';
 import { regulate } from '../practice/policy.ts';
 import type { UnitStage } from '../practice/stage.ts';
 import type { PracticeTask } from '../practice/types.ts';
@@ -25,8 +24,8 @@ export interface AreaLectura extends Omit<Area, 'hijas'> {
 /** `unidades` son las unidades relacionadas con el registro y `cuadernoId` el cuaderno donde nació: lo que filtra la vista. */
 export interface NodoLectura extends NodoGrafo { peldano: Peldano; unidades: string[]; cuadernoId: string | null }
 export interface LecturaGrafo { nodos: NodoLectura[]; aristas: AristaGrafo[]; areas: AreaLectura[] }
-/** Un hecho sustituido: lo que quien estudia ya no sostiene, no lo que sea falso. `sustituidoEl` es el instante en que se creó el borrador
- * que lo sustituyó, o null si la Sustitución se escribió sin borrador. */
+/** Un hecho sustituido: lo que quien estudia ya no sostiene, no lo que sea falso. `sustituidoEl` es la fecha del commit de la Sustitución,
+ * o null si ese commit no la dice (una Sustitución escrita a mano). */
 export interface Sustituido { id: string; titulo: string; sustituidoEl: string | null }
 export interface DetalleNodo {
   nodo: NodoGrafo;
@@ -47,7 +46,9 @@ export interface GrafoService { lectura(): LecturaGrafo; nodo(id: string): Detal
 
 export interface DepsGrafo {
   registros: () => StoredRecord[];
-  store: Pick<StudyStore, 'listUnits' | 'listDocuments' | 'listNacimientos' | 'listDrafts' | 'listTasks' | 'listAttempts' | 'getExposures' | 'getHechos'>;
+  /** Para cada hecho sustituido, la fecha del commit que lo sustituyó (`KbRepo.sustituciones`). */
+  sustituciones: () => ReadonlyMap<string, string>;
+  store: Pick<StudyStore, 'listUnits' | 'listDocuments' | 'listNacimientos' | 'listTasks' | 'listAttempts' | 'getExposures' | 'getHechos'>;
   now: () => string;
   timeZone: string;
 }
@@ -173,12 +174,10 @@ export function createGrafoService(deps: DepsGrafo): GrafoService {
       });
       return fechas.sort()[0] ?? null;
     };
-    // Un hecho sustituido se dice «sustituido el …» con el día del borrador confirmado de su sucesor directo (los registros de KBOL no guardan cuándo se escribieron).
-    const sucesores = sucesoresPorAnterior(registros.map(r => r.header));
-    const borradorDe = new Map<string, string>();
-    for (const d of deps.store.listDrafts()) if (d.status === 'confirmado') for (const x of d.records) borradorDe.set(x.record.id, d.createdAt);
+    // Un hecho sustituido se dice «sustituido el …» con la fecha del commit de la Sustitución; el historial se lee solo si se pide un detalle.
+    let fechas: ReadonlyMap<string, string> | null = null;
     const titulos = new Map(registros.flatMap(r => (typeof r.header.id === 'string' ? [[r.header.id, typeof r.header.title === 'string' ? r.header.title : r.header.id] as const] : [])));
-    const sustituido = (id: string): Sustituido => ({ id, titulo: titulos.get(id) ?? id, sustituidoEl: borradorDe.get(sucesores.get(id)?.[0] ?? '') ?? null });
+    const sustituido = (id: string): Sustituido => ({ id, titulo: titulos.get(id) ?? id, sustituidoEl: (fechas ??= deps.sustituciones()).get(id) ?? null });
     const detalle = (id: string): DetalleNodo | null => {
       const nodo = nodos.find(n => n.id === id);
       if (!nodo) return null;

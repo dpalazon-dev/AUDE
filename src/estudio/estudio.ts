@@ -117,7 +117,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const kbCache = createKbCache(kbRepo);
   invalidateKb = () => kbCache.invalidate();
   const kbRecords = () => { try { return kbCache.list(); } catch { return []; } };
-  const grafo = createGrafoService({ registros: kbRecords, store: study, now, timeZone: TIME_ZONE });
+  const grafo = createGrafoService({ registros: kbRecords, sustituciones: () => kbRepo.sustituciones(), store: study, now, timeZone: TIME_ZONE });
   invalidateGrafo = () => grafo.invalidate();
   const libraryDir = path.join(/*turbopackIgnore: true*/ deps.dataDirectory, 'biblioteca');
   const uploads = createUploadService({

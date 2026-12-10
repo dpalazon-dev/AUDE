@@ -167,8 +167,8 @@ test('contextosParaAreas omite la clave presente en más de la mitad de los nodo
 
 test('el grafo ignora nacimientos de ids que no están en la base', () => {
   const registros = Array.from({ length: 3 }, (_, i) => ({ path: `kb/HE-${i}.md`, header: { id: `HE-${i}`, type: 'fact', title: `HE-${i}`, description: 'x' }, body: '' }));
-  const base = { listUnits: () => [], listDocuments: () => [], listDrafts: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
-  const reloj = { now: () => '2026-11-11T10:00:00.000Z', timeZone: 'Europe/Madrid' };
+  const base = { listUnits: () => [], listDocuments: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
+  const reloj = { now: () => '2026-11-11T10:00:00.000Z', timeZone: 'Europe/Madrid', sustituciones: () => new Map<string, string>() };
   const sin = createGrafoService({ registros: () => registros, store: { ...base, listNacimientos: () => [] }, ...reloj }).lectura();
   const con = createGrafoService({
     registros: () => registros,
@@ -183,10 +183,10 @@ test('el grafo ignora nacimientos de ids que no están en la base', () => {
 test('la lectura lleva en cada nodo sus unidades relacionadas y el cuaderno donde nació', () => {
   const registros = [0, 1].map(i => ({ path: `kb/HE-${i}.md`, header: { id: `HE-${i}`, type: 'fact', title: `HE-${i}`, description: 'x' }, body: '' }));
   const unidad = unit({ id: 'U1', title: 'Vectores' });
-  const base = { listUnits: () => [unidad], listDocuments: () => [], listDrafts: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
+  const base = { listUnits: () => [unidad], listDocuments: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
   const { nodos } = createGrafoService({
     registros: () => registros, store: { ...base, listNacimientos: () => [nacido('HE-0', { unidadId: 'U1', cuadernoId: 'N1' })] },
-    now: () => '2026-11-11T10:00:00.000Z', timeZone: 'Europe/Madrid',
+    now: () => '2026-11-11T10:00:00.000Z', timeZone: 'Europe/Madrid', sustituciones: () => new Map(),
   }).lectura();
   assert.deepEqual(nodos.map(n => [n.id, n.unidades, n.cuadernoId]), [['HE-0', ['U1'], 'N1'], ['HE-1', [], null]]);
 });

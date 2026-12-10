@@ -18,7 +18,6 @@ import { renderRecord } from '../src/estudio/kb/records.ts';
 import type { KbEntity } from '../src/estudio/kb/types.ts';
 import { createGrafoService } from '../src/estudio/grafo/servicio.ts';
 import type { StoredRecord } from '../src/estudio/kb/repo.ts';
-import type { KbDraft } from '../src/estudio/kb/drafts.ts';
 import { UV_FALSO, fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
 
 const TZ = 'Europe/Madrid';
@@ -26,8 +25,8 @@ const at = (days: number, hour = 10) => new Date(Date.UTC(2026, 10, 1 + days, ho
 const NOW = at(40);
 
 /** Sin unidades, documentos ni nacimientos: lo que ve la base antes de que quien estudia estudie nada. */
-const store = { listUnits: () => [], listDocuments: () => [], listNacimientos: () => [], listDrafts: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
-const reloj = { now: () => NOW, timeZone: TZ };
+const store = { listUnits: () => [], listDocuments: () => [], listNacimientos: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
+const reloj = { now: () => NOW, timeZone: TZ, sustituciones: () => new Map<string, string>() };
 
 const entidad = (id: string, nombre: string): KbEntity => ({
   id, type: 'entity', class: 'record', title: nombre, description: `${nombre}.`, scope: 'estudio', author: 'human:ana',
@@ -95,9 +94,9 @@ function intento(day: number, o: { taskId?: string; unitId?: string; nota?: 0 | 
 }
 const nacido = (id: string, unidadId: string): Nacimiento => ({ id, revision: 1, creadoEn: at(0), contexto: { unidadId } });
 const registro = (id: string, extra: Record<string, unknown> = {}): StoredRecord => ({ path: `kb/${id}.md`, header: { id, type: 'fact', title: id, description: id, ...extra }, body: '' });
-function almacen(o: { drafts?: KbDraft[]; units?: StudyUnit[]; tasks?: PracticeTask[]; attempts?: PracticeAttempt[]; documents?: StudyDocument[]; nacimientos?: Nacimiento[]; hechosPedidos?: string[] }) {
+function almacen(o: { units?: StudyUnit[]; tasks?: PracticeTask[]; attempts?: PracticeAttempt[]; documents?: StudyDocument[]; nacimientos?: Nacimiento[]; hechosPedidos?: string[] }) {
   return {
-    listDrafts: () => o.drafts ?? [], listUnits: () => o.units ?? [], listDocuments: () => o.documents ?? [], listNacimientos: () => o.nacimientos ?? [],
+    listUnits: () => o.units ?? [], listDocuments: () => o.documents ?? [], listNacimientos: () => o.nacimientos ?? [],
     listTasks: () => o.tasks ?? [], listAttempts: () => o.attempts ?? [], getExposures: () => null, getHechos: (unidadId: string) => { o.hechosPedidos?.push(unidadId); return null; },
   };
 }
@@ -108,7 +107,7 @@ test('una unidad aparece en cada área con sus registros', () => {
   const B = ['B1', 'B2', 'B3', 'B4'];
   const enlazados = (ids: string[]) => ids.map((id, i) => registro(id, { title: `Bomba ${id}`, affects: ids.slice(i + 1) }));
   const servicio = createGrafoService({
-    registros: () => [...enlazados(A), ...enlazados(B)], now: () => NOW, timeZone: TZ,
+    registros: () => [...enlazados(A), ...enlazados(B)], ...reloj,
     store: almacen({ units: [unit({ id: 'U1', title: 'Bombas', createdAt: at(0) })], nacimientos: [nacido('A1', 'U1'), nacido('A2', 'U1'), nacido('B1', 'U1')] }),
   });
   const areas = aplanar(servicio.lectura().areas);
@@ -123,7 +122,7 @@ test('una unidad aparece en cada área con sus registros', () => {
 test('registros sin unidad no reciben evidencia de unidad', () => {
   const registros = ['HE-1', 'HE-2', 'HE-3'].map(id => registro(id));
   const lectura = createGrafoService({
-    registros: () => registros, now: () => NOW, timeZone: TZ,
+    registros: () => registros, ...reloj,
     store: almacen({ units: [unit({ id: 'U1', createdAt: at(0) })], tasks: [task({ registros: ['HE-1'] })], attempts: [intento(0)] }),
   }).lectura();
   assert.equal(lectura.nodos.find(n => n.id === 'HE-1')!.peldano, 'producido', 'su práctica cuenta para el peldaño');
@@ -135,7 +134,7 @@ test('kb-nodo devuelve las pruebas con fecha, la cita, la unidad y el siguiente 
   const doc = { id: 'D1', original: { sha256: 'abc', bytes: 1 } } as StudyDocument;
   const servicio = createGrafoService({
     registros: () => [registro('HE-1', { sources: [{ resource: 'SRC-1', hash: 'otro', anchor: 'pdf-v1:p=9' }, { resource: 'SRC-2', hash: 'abc', anchor: 'pdf-v1:p=3' }] }), registro('HE-2')],
-    now: () => NOW, timeZone: TZ,
+    ...reloj,
     store: almacen({
       units: [unit({ id: 'U1', title: 'Bombas', createdAt: at(0) })], documents: [doc], nacimientos: [nacido('HE-1', 'U1')],
       tasks: [task({ registros: ['HE-1'] })], attempts: [intento(0), intento(INTERVALS[0])],
@@ -174,32 +173,28 @@ test('sustituir un hecho: el sucesor empieza en capturado, la práctica sobre el
   assert.deepEqual(etapas(despues), etapas(antes), 'la etapa de la unidad sale de sus Intentos, no de los registros');
 });
 
-test('kb-nodo dice cuándo se sustituyó lo que un registro cita y cuándo lo que un hecho reemplaza, con la fecha del borrador que lo confirmó', () => {
-  const borrador = (id: string, createdAt: string): KbDraft => ({
-    id: `B-${id}`, revision: 1, kind: 'hecho', summary: id, origin: 'estudiante', status: 'confirmado', createdAt, commit: 'abc',
-    records: [{ record: { id, type: 'fact' } as never, body: '' }],
-  });
+test('kb-nodo dice cuándo se sustituyó lo que un registro cita y cuándo lo que un hecho reemplaza, con la fecha de la Sustitución', () => {
   const registros = [
     registro('HE-1', { title: 'Umbral fijo de 0,5' }),
     registro('HE-2', { supersedes: ['HE-1'] }),
     registro('SYN-1', { type: 'synthesis', dependencies: ['HE-1'] }),
     registro('HE-3', { based_on: ['HE-2'] }),
   ];
-  const lee = (drafts: KbDraft[]) => createGrafoService({ registros: () => registros, store: almacen({ drafts }), ...reloj });
-  const servicio = lee([borrador('HE-2', at(3)), borrador('HE-3', at(5))]);
+  const lee = (sustituciones: Map<string, string>) => createGrafoService({ registros: () => registros, store: almacen({}), ...reloj, sustituciones: () => sustituciones });
+  const servicio = lee(new Map([['HE-1', at(3)]]));
   const viejo = { id: 'HE-1', titulo: 'Umbral fijo de 0,5', sustituidoEl: at(3) };
   assert.deepEqual(servicio.nodo('SYN-1')!.apoyaEn, [viejo]);
   assert.deepEqual(servicio.nodo('HE-2')!.anteriores, [viejo]);
   assert.deepEqual(servicio.nodo('HE-2')!.apoyaEn, []);
   assert.deepEqual(servicio.nodo('HE-3')!.apoyaEn, [], 'citar al sucesor no es apoyarse en lo sustituido');
   assert.deepEqual(servicio.lectura().nodos.find(n => n.id === 'SYN-1')!.apoyaEn, ['HE-1']);
-  // Sin el borrador (un commit a mano) la sustitución se señala igual, sin fecha.
-  assert.equal(lee([]).nodo('SYN-1')!.apoyaEn[0]!.sustituidoEl, null);
+  // Sin commit que lo diga (una Sustitución escrita a mano) se señala igual, sin fecha.
+  assert.equal(lee(new Map()).nodo('SYN-1')!.apoyaEn[0]!.sustituidoEl, null);
 });
 
 test('una unidad archivada no tiene siguiente repaso', () => {
   const servicio = createGrafoService({
-    registros: () => [registro('HE-1')], now: () => NOW, timeZone: TZ,
+    registros: () => [registro('HE-1')], ...reloj,
     store: almacen({ units: [unit({ id: 'U1', createdAt: at(0), status: 'archivada' })], tasks: [task({ registros: ['HE-1'] })], attempts: [intento(0)] }),
   });
   assert.equal(servicio.nodo('HE-1')!.siguiente, null);
@@ -252,7 +247,7 @@ test('corregir un intento invalida la lectura', async t => {
 test('la etapa de una unidad practicada no es nueva, y a evidenciaUnidad solo llegan los hechos de su unidad', () => {
   const pedidos: string[] = [];
   const lectura = createGrafoService({
-    registros: () => ['HE-1', 'HE-2', 'HE-3'].map(id => registro(id)), now: () => NOW, timeZone: TZ,
+    registros: () => ['HE-1', 'HE-2', 'HE-3'].map(id => registro(id)), ...reloj,
     store: almacen({
       units: [unit({ id: 'U1', title: 'Bombas', createdAt: at(0) }), unit({ id: 'U2', title: 'Otra', createdAt: at(0) })],
       nacimientos: [nacido('HE-1', 'U1'), nacido('HE-2', 'U1'), nacido('HE-3', 'U1')],
@@ -266,7 +261,7 @@ test('la etapa de una unidad practicada no es nueva, y a evidenciaUnidad solo ll
 
 test('una unidad localizar no tiene siguiente repaso', () => {
   const servicio = createGrafoService({
-    registros: () => [registro('HE-1')], now: () => NOW, timeZone: TZ,
+    registros: () => [registro('HE-1')], ...reloj,
     store: almacen({ units: [unit({ id: 'U1', createdAt: at(0), policy: 'localizar' })], tasks: [task({ registros: ['HE-1'] })], attempts: [intento(0)] }),
   });
   assert.equal(servicio.nodo('HE-1')!.siguiente, null);
@@ -274,7 +269,7 @@ test('una unidad localizar no tiene siguiente repaso', () => {
 
 test('pruebasSinRegistro cuenta solo las pruebas de la unidad que no declaran registros', () => {
   const lectura = (tasks: PracticeTask[]) => aplanar(createGrafoService({
-    registros: () => ['HE-1', 'HE-2'].map(id => registro(id)), now: () => NOW, timeZone: TZ,
+    registros: () => ['HE-1', 'HE-2'].map(id => registro(id)), ...reloj,
     store: almacen({
       units: [unit({ id: 'U1', title: 'Bombas', createdAt: at(0) })], nacimientos: [nacido('HE-1', 'U1'), nacido('HE-2', 'U1')],
       tasks, attempts: [intento(0, { taskId: 't1' }), intento(1, { taskId: 't2' })],
