@@ -1,9 +1,9 @@
-import { AssessmentError } from './types.ts';
+import { StudyError } from './study/types.ts';
 
 const DAY_MS = 86_400_000;
 
 function invalid(message: string): never {
-  throw new AssessmentError('INVALID_INPUT', message);
+  throw new StudyError('INVALID_INPUT', message);
 }
 
 /** Canonical UTC instants, with millisecond precision and a four-digit CE year. */
@@ -39,7 +39,7 @@ export function localDate(instant: string, timeZone: string): string {
     dateMillis(date);
     return date;
   } catch (error) {
-    if (error instanceof AssessmentError) throw error;
+    if (error instanceof StudyError) throw error;
     invalid('Unsupported time zone');
   }
 }

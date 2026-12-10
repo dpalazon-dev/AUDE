@@ -1,4 +1,4 @@
-import { addDays, instantMillis, localDate } from '../assessment/calendar.ts';
+import { addDays, instantMillis, localDate } from '../calendar.ts';
 import type { StudyUnit, UnitPolicy } from '../study/types.ts';
 import { SOURCE_OPENED, type FailureType, type PracticeAttempt, type TaskKind } from './types.ts';
 

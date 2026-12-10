@@ -1,5 +1,5 @@
 import type { Inferencia } from '../entorno.ts';
-import { localDate } from '../assessment/calendar.ts';
+import { localDate } from '../calendar.ts';
 import { fields, id, idList, MAX_REGISTROS, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { StudyError, type StudyUnit } from '../study/types.ts';

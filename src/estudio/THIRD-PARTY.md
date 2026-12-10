@@ -8,15 +8,15 @@ Estudio se distribuye bajo AGPL-3.0-only, la misma licencia que LearnHarness (v�
 - Commit revisado: `fd6eb70a035ac6014ae00862c3bea5e589fabda5`
 - Licencia: MIT, Copyright (c) 2026 Ihjas-tk
 
-Tres archivos de `src/assessment/` adaptan lógica de StudyHarness, traducida de Python a TypeScript:
+Tres archivos de un módulo de evaluación (`src/assessment/`, después `src/estudio/assessment/`) adaptaron lógica de StudyHarness, traducida de Python a TypeScript:
 
-| Archivo de Estudio | Origen en StudyHarness | Qué se adapta |
+| Archivo retirado | Origen en StudyHarness | Qué adaptaba |
 | --- | --- | --- |
-| `src/assessment/calibration.ts` | `learn/src/learn/ladder.py` | Puntuación de Brier |
-| `src/assessment/policy.ts` | `learn/src/learn/ladder.py` | Vocabulario de la política y escalera de repaso |
-| `src/assessment/queue.ts` | `learn/src/learn/queue.py` | Orden de la cola de vencidos |
+| `calibration.ts` | `learn/src/learn/ladder.py` | Puntuación de Brier |
+| `policy.ts` | `learn/src/learn/ladder.py` | Vocabulario de la política y escalera de repaso |
+| `queue.ts` | `learn/src/learn/queue.py` | Orden de la cola de vencidos |
 
-Cada uno conserva en su cabecera el aviso de copyright y el texto íntegro de la licencia MIT. El resto de `src/assessment/` (almacén, copias de seguridad, bloqueo, esquema, servicio, proyecciones, transiciones, calendario y tipos) es código propio del fork.
+Ese módulo no tenía ningún importador de producción y se retiró entero; el código adaptado ya no está en el árbol. Las versiones publicadas antes del retiro sí lo distribuyeron, con el aviso de copyright y la licencia MIT en la cabecera de cada archivo; por eso se conserva aquí la atribución y el texto de la licencia. El resto del módulo (almacén, copias de seguridad, bloqueo, esquema, servicio, proyecciones, transiciones, calendario y tipos) era código propio del fork; solo el calendario sigue en uso, en `src/estudio/calendar.ts`.
 
 Nota de procedencia: `docs/integration/upstreams.json`, en la rama anterior `prep/t01-s01`, describe StudyHarness como «reference only; no code imported». Esa anotación es del 24 de octubre de 2026 y quedó superada por la adaptación descrita aquí.
 

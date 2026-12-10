@@ -18,7 +18,7 @@ export function unit(overrides: Partial<StudyUnit> = {}): StudyUnit {
   return {
     id: 'u1', revision: 1, createdAt: NOW, updatedAt: NOW, status: 'activa', title: 'Derivada como límite',
     capability: 'Explicar por qué la derivada es un límite', criterion: 'Lo explico sin mirar', kind: 'concepto',
-    policy: 'reconstruir', graphNodeIds: [], sources: [], checkIds: [], origin: { kind: 'manual' }, notes: '', areaId: null,
+    policy: 'reconstruir', sources: [], origin: { kind: 'manual' }, notes: '', areaId: null,
     ...overrides,
   };
 }

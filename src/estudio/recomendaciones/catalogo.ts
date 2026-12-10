@@ -1,4 +1,4 @@
-import { daysBetween } from '../assessment/calendar.ts';
+import { daysBetween } from '../calendar.ts';
 import { accessFromCue } from '../practice/policy.ts';
 import type { FailureType } from '../practice/types.ts';
 import { VENTANA_DIAS } from './estado.ts';

@@ -9,7 +9,7 @@ import { esDeLaRecomendacion } from './recomendaciones/registro.ts';
 import { propuestaDeCapacidad } from '../core/a2ui/propuesta-de-capacidad.ts';
 import { cambioDelPlan, esComponenteDeRegistro, propuestaDePlan } from '../core/a2ui/propuestas-del-plan.ts';
 import type { A2uiCreateSurface } from '../core/a2ui/protocolo.ts';
-import { localDate } from './assessment/calendar.ts';
+import { localDate } from './calendar.ts';
 import { parsePdfAnchor } from './documents/citas.ts';
 import { describirOp } from './study/proposals.ts';
 import { fields, id, text } from './study/schema.ts';
