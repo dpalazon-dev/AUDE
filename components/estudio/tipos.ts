@@ -37,6 +37,29 @@ export interface UnidadSinPlan { id: string; titulo: string; propuesta: boolean;
 /** Los planes vivos del espacio activo (propuestos y activos, el último actualizado primero) y las unidades sin plan. */
 export interface LecturaPlanes { planes: PlanLeido[]; sinPlan: UnidadSinPlan[] }
 
+/** Qué hizo el regulador con un intento (`TraceEffect` de `src/estudio/practice/policy.ts`). */
+export type EfectoTraza = "practica" | "reaprender" | "intervalo" | "repetir" | "verificar" | "mantenimiento";
+/** Una entrada de la traza del regulador (`TraceEntry` de `src/estudio/practice/policy.ts`). */
+export interface EntradaTraza {
+	attemptId: string;
+	at: string;
+	/** Fecha local `AAAA-MM-DD` en que se congeló el intento. */
+	day: string;
+	taskKind: Tarea;
+	confidence: number;
+	access: 0 | 1 | 2 | 3;
+	fidelity: number;
+	modelFidelity: number | null;
+	failureType: TipoFallo | null;
+	/** Falso: el intento fue práctica (hubo exposición a la unidad en las 24 horas previas). */
+	eligible: boolean;
+	success: boolean;
+	effect: EfectoTraza;
+	/** Días hasta el repaso que fijó el intento; en una práctica, solo si lo adelantó. */
+	days: number | null;
+	nextTaskKind: Tarea;
+}
+
 export interface LecturaUnidad {
 	id: string;
 	revision: number;
@@ -67,6 +90,8 @@ export interface LecturaUnidad {
 	cuadernos: { id: string; titulo: string; tipo: "fuente" | "conocimiento" | "sintesis" | "libre"; notas: number; preguntas: number; actualizado: string }[];
 	intentos: { id: string; fecha: string; tarea: Tarea; estado: "open" | "frozen" | "graded" | "abandoned"; fidelidad: number | null }[];
 	proximoRepaso: string | null;
+	/** Lo que el regulador hizo con cada intento valorado, del más reciente al más antiguo (`traza` de `src/estudio/armazon.ts`). */
+	traza: EntradaTraza[];
 	/** Con lo que dejó su resumen; `resumenAntiguo` si es anterior a los últimos mensajes. */
 	conversaciones: {
 		id: string; title: string; updatedAt: string;

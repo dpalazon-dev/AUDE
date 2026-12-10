@@ -1,5 +1,5 @@
 import { localDate } from './calendar.ts';
-import { effectivePolicy, regulate } from './practice/policy.ts';
+import { effectivePolicy, regulate, type TraceEntry } from './practice/policy.ts';
 import { DOCUMENT_PREFIX } from './practice/prompts.ts';
 import { unitStage, type UnitStage } from './practice/stage.ts';
 import { SOURCE_OPENED, type AttemptStatus, type Fidelity, type PracticeAttempt, type TaskKind } from './practice/types.ts';
@@ -99,6 +99,8 @@ export interface LecturaUnidad {
   intentos: IntentoUnidad[];
   /** Fecha local del próximo repaso, si el regulador lo fija. */
   proximoRepaso: string | null;
+  /** Lo que el regulador hizo con cada intento valorado, del más reciente al más antiguo: explica por qué el repaso cae donde cae. */
+  traza: TraceEntry[];
   conversaciones: ConversacionUnidad[];
   /** El siguiente paso que la aplicación propone para la unidad (ADR 0004), o null si no hay ninguno. */
   paso: Paso | null;
@@ -251,7 +253,8 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
   /** Con `completa` falso basta el ciclo: la barra lateral no necesita conversaciones. */
   function leer(unit: StudyUnit, cuadernosTodos: Notebook[], filter: AreaFilter, completa: boolean): LecturaUnidad {
     const attempts = store.listAttempts(unit.id).sort((a, b) => b.openedAt.localeCompare(a.openedAt));
-    const regulation = regulate(unit, attempts, store.getExposures(unit.id)?.instants ?? [], now(), timeZone);
+    const trace: TraceEntry[] = [];
+    const regulation = regulate(unit, attempts, store.getExposures(unit.id)?.instants ?? [], now(), timeZone, trace);
     const valorados = attempts.filter(valorado).length;
     const etapa = unitStage(regulation, valorados);
     // Sin evidencia valorada, la fecha del regulador es la de la primera práctica, no un repaso.
@@ -297,7 +300,7 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
         notas: nb.blocks.filter(b => b.kind === 'nota').length, preguntas: nb.blocks.filter(b => b.kind === 'recuperacion').length,
       })),
       intentos: attempts.map(a => ({ id: a.id, fecha: a.openedAt, tarea: a.taskKind, estado: a.status, fidelidad: a.grades.at(-1)?.fidelity ?? null })),
-      proximoRepaso,
+      proximoRepaso, traza: trace.reverse(),
       conversaciones: completa
         ? options.conversaciones(filter).filter(c => c.links.some(l => l.kind === 'unidad' && l.id === unit.id)).map(c => ({
           id: c.id, title: c.title, createdAt: c.createdAt, updatedAt: c.updatedAt,

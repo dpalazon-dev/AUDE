@@ -22,6 +22,7 @@ import { llamarEstudio } from "./llamar";
 import { useAbrirConversacion } from "./abrir-conversacion";
 import { TextoConMates } from "./texto-con-mates";
 import { EditorMarkdown } from "./editor-markdown";
+import { Origen } from "./origen";
 import type { IntentoPublico, LecturaIntento, LecturaUnidad, Tarea, TipoFallo } from "./tipos";
 import { useConfirmar } from "@/components/use-confirmar";
 
@@ -350,12 +351,6 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 			{pie}
 		</Marco>
 	);
-}
-
-/** De dónde viene lo que se muestra de quien estudia (GLOSSARY, «Origen»): se indica por bloque. */
-const ORIGEN = { tuyo: "Tuyo", "lectura-del-modelo": "Lectura del modelo" } as const;
-function Origen({ origen }: { origen: keyof typeof ORIGEN }) {
-	return <span data-origen={origen} className="rounded-md border border-border px-1.5 py-0.5 text-xs text-muted-foreground">{ORIGEN[origen]}</span>;
 }
 
 /** El tipo de fallo que quien estudia aún no ha elegido; «ninguno» es elegir expresamente «Sin fallo». Ambos llegan a Estudio como `null`. */
