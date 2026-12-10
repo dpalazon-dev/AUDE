@@ -36,6 +36,10 @@ _Avoid_: objetivo de aprendizaje
 **Criterio**:
 La actuación observable que demostraría que la capacidad existe.
 
+**Requisito**:
+Una unidad que conviene trabajar antes que otra. Lo propone el tutor y lo confirma quien estudia como cualquier Propuesta; informa el orden y nunca bloquea (ADR 0011).
+_Avoid_: prerrequisito, dependencia
+
 **Fuente**:
 Un documento de la biblioteca que una unidad usa para exponerse; se lee por páginas y se cita.
 _Avoid_: paper (como término general)
@@ -110,3 +114,15 @@ Un hecho para la base de conocimiento, formulado por quien estudia con su cita, 
 
 **Hecho del ciclo**:
 Constancia de que algo del ciclo ocurrió en una unidad, como el volcado inicial, una fuente trabajada pendiente de reconstruir o un cierre de bloque. Junto con la evidencia de práctica, es de donde sale el paso propuesto.
+
+**Derivado**:
+Lo que la aplicación calcula al leer a partir de los registros, los intentos y los requisitos, como la etapa, las áreas del grafo o los peldaños. Puede salir de una regla (la etapa, el calendario) o de una estimación (la calibración). Se muestra como lectura: nunca como hecho confirmado ni se guarda como registro de conocimiento (ADR 0011). Sin intentos no hay derivado que mostrar: se dice «sin evidencia», no un nivel.
+_Avoid_: inferido, modelo del estudiante
+
+**Interpretación**:
+Lo que el modelo de lenguaje lee o propone sobre algo de quien estudia, como el juicio de una respuesta, la clase de fallo que atribuye o el borrador de una capacidad. Se muestra con su autoría y como lectura, no como hecho. Solo informa o adelanta práctica y verificación: nunca avanza por sí sola el estado de quien estudia, y solo se vuelve declarada si él la confirma.
+_Avoid_: inferencia, diagnóstico
+
+**Declarado**:
+Lo que quien estudia ha escrito él o ha confirmado, y con cita literal verificada cuando es un hecho. «Validado» solo significa eso: no garantiza corrección factual ni pedagógica (ADR 0011).
+_Avoid_: validado, inferido
