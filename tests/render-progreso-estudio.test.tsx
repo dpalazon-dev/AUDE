@@ -188,7 +188,15 @@ describe("ProgresoEstudio", () => {
 	it("con un solo intento que cuenta tampoco hay veredicto", () => {
 		const html = pintar({ progreso: { ...PROGRESO, calibration: { attempts: 1, brier: 0.01, meanConfidence: 0.9, successRate: 1 } } });
 		assert.match(html, /Pocos intentos para leer la calibración/);
-		assert.match(html, /Brier 0,01/);
+		assert.match(html, /Brier 0,01<\/span><span[^>]*> en 1 intento que cuenta como evidencia\./);
+	});
+
+	it("el número de intentos se ve junto a las cifras, fuera del plegado, con o sin veredicto", () => {
+		for (const [attempts, dicho] of [[1, "1 intento que cuenta como evidencia"], [4, "4 intentos que cuentan como evidencia"], [5, "5 intentos que cuentan como evidencia"]] as const) {
+			const html = pintar({ progreso: { ...PROGRESO, calibration: { attempts, brier: 0.1, meanConfidence: 0.7, successRate: 0.6 } } });
+			const visible = bloqueDe(html, "Calibración").split("<details")[0]!;
+			assert.match(visible, new RegExp(`data-n-calibracion[^>]*>${dicho}`));
+		}
 	});
 
 	it("ordena los fallos de más a menos y explica cada tipo", () => {

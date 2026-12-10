@@ -294,6 +294,9 @@ function Etapas({ unidades, abrirUnidad }: { unidades: LecturaProgreso["units"];
 	);
 }
 
+/** El n de la calibración, dicho con su número: «4 intentos que cuentan como evidencia». */
+const sobreIntentos = (n: number) => `${intentos(n)} ${n === 1 ? "que cuenta" : "que cuentan"} como evidencia`;
+
 const REGLA_DE_LA_CALIBRACION =
 	"Antes de cada intento declaras tu confianza. El Brier es la media de (confianza − resultado)², con resultado 1 si recuperaste completo y sin ayuda y 0 si no. " +
 	"0 es una calibración perfecta; 0,25 es lo que se obtiene declarando siempre 50 %, como quien tira una moneda; por encima, tu confianza orienta peor que ese 50 % fijo.";
@@ -320,11 +323,12 @@ function Calibracion({ c }: { c: LecturaProgreso["calibration"] }) {
 					</div>
 				))}
 			</dl>
+			<p className="mt-2 text-sm text-muted-foreground" data-n-calibracion>{sobreIntentos(c.attempts)}</p>
 			{/* El cálculo, plegado: el veredicto y las barras bastan para leer la calibración. */}
 			<ComoSeCalcula regla={REGLA_DE_LA_CALIBRACION}>
 				<p className="mt-2">
 					<span className="font-medium">Brier {coma(c.brier)}</span>
-					<span className="text-muted-foreground"> en {intentos(c.attempts)} que cuentan como evidencia.</span>
+					<span className="text-muted-foreground">{` en ${sobreIntentos(c.attempts)}.`}</span>
 				</p>
 			</ComoSeCalcula>
 		</div>
