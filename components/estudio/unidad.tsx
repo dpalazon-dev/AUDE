@@ -56,6 +56,8 @@ import { tintaDe } from "./pagina";
 import { EditorMarkdown, editarEnlace } from "./editor-markdown";
 import { TextoConMates } from "./texto-con-mates";
 import { BandaSuperior, MenuMas, Migas, PanelLateral, Vacio, useConfirmar, type Miga } from "./marco";
+import { ComoSeCalcula, EscaleraDeIntervalos, Origen } from "./origen";
+import { TrazaRegulador } from "./traza";
 
 export const TIPO: Record<TipoUnidad, string> = { concepto: "Concepto", procedimiento: "Procedimiento", argumento: "Argumento", modelo: "Modelo o sistema" };
 export const PRACTICA: Record<PracticaUnidad, string> = {
@@ -301,6 +303,7 @@ export function PaginaUnidadEstudio({
 							<p className="flex items-start gap-2.5 text-base leading-relaxed">
 								<TargetIcon aria-hidden="true" className="mt-[3px] size-5 shrink-0" />
 								<span><b className="font-semibold">Objetivo:</b> {u.capacidad || <span className="text-muted-foreground">sin escribir</span>}</span>
+								<Origen origen="tuyo" />
 							</p>
 							{u.criterio && <p className="pl-[30px] text-sm text-muted-foreground">Sabrás que puedes cuando: {u.criterio}</p>}
 						</div>
@@ -313,6 +316,7 @@ export function PaginaUnidadEstudio({
 							{u.estado === "propuesta" && (
 								<Aviso>
 									<p className="min-w-0 flex-1 text-sm">El tutor propuso esta unidad. Confírmala para trabajarla o archívala.</p>
+									<Origen origen="lectura-del-modelo" autoria="del tutor" />
 									<Button size="sm" disabled={ocupado} onClick={acciones.confirmar}>Confirmar</Button>
 									<Button size="sm" variant="ghost" disabled={ocupado} onClick={acciones.archivar}>Archivar</Button>
 								</Aviso>
@@ -321,6 +325,7 @@ export function PaginaUnidadEstudio({
 								<Aviso testid="sugerencia">
 									{/* La capacidad propuesta es el componente de A2UI, el mismo que en el chat y en «Por decidir» (ticket 23). */}
 									<div className="min-w-0 flex-1 text-sm"><SuperficieDeRegistro componente="PropuestaDeCapacidad" id={u.id} /></div>
+										<Origen origen="lectura-del-modelo" autoria="del tutor" />
 								</Aviso>
 							)}
 
@@ -330,7 +335,7 @@ export function PaginaUnidadEstudio({
 								<div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-border bg-card px-4 py-3" data-paso={u.paso.tipo}>
 									<ArrowRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
 									<div className="min-w-0 flex-1">
-										<p className="text-sm text-muted-foreground">Siguiente paso</p>
+										<p className="flex items-center gap-2 text-sm text-muted-foreground">Siguiente paso <Origen origen="calculado" /></p>
 										<p className="font-medium">{u.paso.accion}</p>
 										<p className="text-sm text-muted-foreground">{u.paso.motivo}</p>
 									</div>
@@ -422,12 +427,16 @@ function PestanasCiclo({ ciclo, actual, elegir }: { ciclo: CicloUnidad; actual: 
 	);
 }
 
-function Seccion({ titulo, accion, children, className, grande }: { titulo: string; accion?: ReactNode; children: ReactNode; className?: string; grande?: boolean }) {
+/** Un bloque de la página con su título y, si lo lleva, su Origen justo a su lado (`origen.tsx`). */
+function Seccion({ titulo, accion, children, className, grande, origen, bloque }: {
+	titulo: string; accion?: ReactNode; children: ReactNode; className?: string; grande?: boolean; origen?: ReactNode; bloque?: string;
+}) {
 	return (
-		<section className={cn("mt-8 first:mt-0", className)} aria-label={titulo}>
+		<section className={cn("mt-8 first:mt-0", className)} aria-label={titulo} data-bloque={bloque}>
 			<div className="mb-2 flex items-center gap-2">
-				<h2 className={cn("mr-auto tracking-tight", grande ? "text-xl font-bold leading-tight" : "text-base font-semibold")}>{titulo}</h2>
-				{accion}
+				<h2 className={cn("tracking-tight", grande ? "text-xl font-bold leading-tight" : "text-base font-semibold")}>{titulo}</h2>
+				{origen}
+				{accion && <div className="ml-auto">{accion}</div>}
 			</div>
 			{children}
 		</section>
@@ -531,7 +540,7 @@ function Orientar({ unidad: u, ocupado, editable, confirmarYContinuar }: {
 
 	if (u.volcado) {
 		return (
-			<Seccion titulo={TITULO_ORIENTAR} grande>
+			<Seccion titulo={TITULO_ORIENTAR} grande origen={<Origen origen="tuyo" />}>
 				<div className="rounded-xl border border-border bg-card px-7 py-5"><TextoConMates className="[--lh-prose-size:17px]">{u.volcado.texto}</TextoConMates></div>
 				<p className="mt-3 text-base text-muted-foreground">
 					Escrito el {dia.format(new Date(u.volcado.fecha))}{u.volcado.origen === "sondeo" ? ", al pedírtelo el tutor" : ""}. Es el «antes» con el que comparar lo que aprendas.
@@ -543,7 +552,7 @@ function Orientar({ unidad: u, ocupado, editable, confirmarYContinuar }: {
 	const vacio = texto.trim() === "";
 	const guardarBorrador = () => { escribirBorrador(u.id, texto); setBorrador("guardado"); };
 	return (
-		<Seccion titulo={TITULO_ORIENTAR} grande>
+		<Seccion titulo={TITULO_ORIENTAR} grande origen={<Origen origen="tuyo" />}>
 			<p className="mb-5 text-base text-muted-foreground">Escribe sin ayuda qué sabes, qué crees, qué no sabes y qué te preguntas sobre el tema.</p>
 			<div className="flex h-72 flex-col overflow-hidden rounded-xl border border-border bg-background focus-within:ring-2 focus-within:ring-ring">
 				<BarraFormato editor={editor} disabled={ocupado} />
@@ -634,7 +643,7 @@ function ListaFuentes({ unidad: u, acciones, soloPendientes = false, ocupado = f
 function Exponer({ unidad: u, ocupado, generando, acciones }: { unidad: LecturaUnidad; ocupado: boolean; generando: string | null; acciones: AccionesUnidad }) {
 	return (
 		<>
-			<Seccion titulo="Fuentes" accion={<Button size="sm" variant="ghost" onClick={() => acciones.navegar(RUTA_BIBLIOTECA)}><LibraryIcon className="size-4" />Biblioteca</Button>}>
+			<Seccion titulo="Fuentes" origen={<Origen origen="tuyo" />} accion={<Button size="sm" variant="ghost" onClick={() => acciones.navegar(RUTA_BIBLIOTECA)}><LibraryIcon className="size-4" />Biblioteca</Button>}>
 				{u.fuentes.length === 0 ? (
 					<Vacio accion={<Button size="sm" variant="secondary" onClick={() => acciones.navegar(RUTA_BIBLIOTECA)}>Ir a la Biblioteca</Button>}>
 						Ninguna fuente todavía. Vincula un documento a esta unidad desde la Biblioteca para exponerte a él.
@@ -647,7 +656,7 @@ function Exponer({ unidad: u, ocupado, generando, acciones }: { unidad: LecturaU
 				)}
 			</Seccion>
 			<Seccion
-				titulo="Cuadernos"
+				titulo="Cuadernos" origen={<Origen origen="tuyo" />}
 				accion={u.estado === "activa" && <Button size="sm" variant="ghost" disabled={ocupado} onClick={acciones.nuevoCuaderno}><PlusIcon className="size-4" />Nuevo cuaderno</Button>}
 			>
 				{u.cuadernos.length === 0 ? <Vacio>Ningún cuaderno vinculado a esta unidad.</Vacio> : (
@@ -690,12 +699,13 @@ function Reconstruir({ unidad: u, ocupado, enCurso, textoPracticar, practicar, s
 					<EyeOffIcon className="size-4" />{sinAyudas ? "Mostrar ayudas" : "Ocultar ayudas"}
 				</Button>
 			</div>
-			<Seccion titulo="Pendiente de reconstruir" className="mt-8">
+			<Seccion titulo="Pendiente de reconstruir" className="mt-8" origen={<Origen origen="calculado" />}>
 				{pendientes.length === 0 ? (
 					<Vacio>Nada capturado pendiente de reconstruir. Lo que captures de una fuente aparece aquí hasta que lo reconstruyas.</Vacio>
 				) : sinAyudas ? (
 					<p className="text-sm text-muted-foreground">{pendientes.length === 1 ? "1 fuente" : `${pendientes.length} fuentes`} con notas sin reconstruir.</p>
 				) : <ListaFuentes unidad={u} acciones={acciones} soloPendientes />}
+				<ComoSeCalcula regla="Una fuente queda pendiente cuando capturaste notas de ella y después no hubo un cierre de bloque ni un Intento hecho sin abrir la fuente." />
 			</Seccion>
 			{u.estado === "activa" && (
 				<Seccion titulo="Práctica">
@@ -715,12 +725,11 @@ function Reconstruir({ unidad: u, ocupado, enCurso, textoPracticar, practicar, s
 function Mantener({ unidad: u, ahora, ocupado, enCurso, acciones }: { unidad: LecturaUnidad; ahora: Date; ocupado: boolean; enCurso: boolean; acciones: AccionesUnidad }) {
 	return (
 		<>
-			<dl className="grid gap-3 sm:grid-cols-3">
-				<Dato titulo="Evidencia">{u.etapa.label}</Dato>
-				<Dato titulo="Próximo repaso">{u.proximoRepaso ? <span data-testid="proximo-repaso">{cuando(u.proximoRepaso, ahora)}</span> : "Sin programar"}</Dato>
-				<Dato titulo="Se practica">{u.practica ? PRACTICA[u.practica] : `Según el tipo: ${u.practicaEfectiva}`}</Dato>
+			<EvidenciaCalculada unidad={u} ahora={ahora} />
+			<dl className="mt-8 grid gap-3 sm:max-w-xs">
+				<Dato titulo="Se practica" bloque="practica" origen={<Origen origen="tuyo" />}>{u.practica ? PRACTICA[u.practica] : `Según el tipo: ${u.practicaEfectiva}`}</Dato>
 			</dl>
-			<Seccion titulo="Preguntas de recuperación" className="mt-8">
+			<Seccion titulo="Preguntas de recuperación" className="mt-8" origen={<Origen origen="tuyo" />}>
 				{u.preguntas.length === 0 ? (
 					<Vacio>Ninguna pregunta todavía. Escríbelas en un cuaderno de la unidad con «/» y «Pregunta de recuperación».</Vacio>
 				) : (
@@ -738,7 +747,7 @@ function Mantener({ unidad: u, ahora, ocupado, enCurso, acciones }: { unidad: Le
 					</ul>
 				)}
 			</Seccion>
-			<Seccion titulo="Intentos">
+			<Seccion titulo="Intentos" origen={<Origen origen="tuyo" />}>
 				{u.intentos.length === 0 ? <Vacio>Sin intentos todavía.</Vacio> : (
 					<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
 						{u.intentos.map(i => (
@@ -761,10 +770,34 @@ function Mantener({ unidad: u, ahora, ocupado, enCurso, acciones }: { unidad: Le
 	);
 }
 
-function Dato({ titulo, children }: { titulo: string; children: ReactNode }) {
+/** La regla con la que el regulador pasa de los intentos a la etapa y al calendario (`regulate` en `src/estudio/practice/policy.ts`). */
+const REGLA_DE_LA_ETAPA = "Se repasan tus Intentos valorados, del más antiguo al más reciente. Un Intento sin pistas, con la fuente cerrada y con tu valoración «Completo» cuenta como evidencia y sube un peldaño de la escalera. Con tres o más pistas, o con la fuente abierta, el repaso vuelve a 1 día. Un Intento hecho habiendo visto la unidad desde 24 horas antes de abrirlo es práctica: solo puede adelantar el repaso. Si tu valoración y la del modelo difieren en dos o más puntos, el repaso se adelanta a 1 día para verificarlo.";
+
+/** La etapa de la unidad como descripción de su evidencia: Calculado, con su regla y la traza de lo que hizo con cada Intento.
+ * Sin Intentos valorados no hay nada que describir: se dice «sin evidencia» y no un nivel ni una fecha. */
+function EvidenciaCalculada({ unidad: u, ahora }: { unidad: LecturaUnidad; ahora: Date }) {
+	const sinEvidencia = u.etapa.kind === "nueva";
 	return (
-		<div className="rounded-xl border border-border bg-card px-4 py-3">
-			<dt className="text-sm text-muted-foreground">{titulo}</dt>
+		<Seccion titulo="Evidencia" bloque="evidencia" origen={<Origen origen="calculado" />}>
+			<div className="rounded-xl border border-border bg-card px-4 py-3">
+				<p className="text-base" data-testid="etapa-unidad">{sinEvidencia ? "Sin evidencia" : u.etapa.label}</p>
+				<p className="mt-0.5 text-sm text-muted-foreground">
+					{sinEvidencia ? "Sin intentos valorados todavía."
+						: <>Próximo repaso: {u.proximoRepaso ? <span data-testid="proximo-repaso">{cuando(u.proximoRepaso, ahora)}</span> : "Sin programar"}</>}
+				</p>
+				<ComoSeCalcula regla={REGLA_DE_LA_ETAPA}>
+					<TrazaRegulador entradas={u.traza} />
+					<EscaleraDeIntervalos />
+				</ComoSeCalcula>
+			</div>
+		</Seccion>
+	);
+}
+
+function Dato({ titulo, children, origen, bloque }: { titulo: string; children: ReactNode; origen?: ReactNode; bloque?: string }) {
+	return (
+		<div className="rounded-xl border border-border bg-card px-4 py-3" data-bloque={bloque}>
+			<dt className="flex items-center gap-2 text-sm text-muted-foreground">{titulo}{origen}</dt>
 			<dd className="mt-0.5 text-base">{children}</dd>
 		</div>
 	);
@@ -777,20 +810,20 @@ function PanelContexto({ unidad: u, ahora, ocupado, acciones, cerrar }: { unidad
 		<PanelLateral titulo="Contexto" idTitulo="contexto-unidad" data-testid="panel-contexto" cerrar={cerrar} etiquetaCerrar="Cerrar el panel de contexto">
 			<div className="px-5 pb-5">
 				{u.abiertas.length > 0 && (
-					<GrupoPanel icono={CircleAlertIcon} titulo="Abiertas" n={u.abiertas.length} abierto>
+					<GrupoPanel icono={CircleAlertIcon} titulo="Abiertas" origen={<Origen origen="tuyo" />} n={u.abiertas.length} abierto>
 						{u.abiertas.map(a => <FilaAbierta key={`${a.notebookId}/${a.blockId}`} abierta={a} unidadId={u.id} navegar={acciones.navegar} />)}
 					</GrupoPanel>
 				)}
-				<GrupoPanel icono={FileTextIcon} titulo="Fuentes" n={u.fuentes.length} vacio="Ninguna fuente todavía.">
+				<GrupoPanel icono={FileTextIcon} titulo="Fuentes" origen={<Origen origen="tuyo" />} n={u.fuentes.length} vacio="Ninguna fuente todavía.">
 					{u.fuentes.map(f => (
 						<ItemPanel key={`${f.path}#${f.localizador ?? ""}`} ruta={f.documentoId ? rutaLector(f.documentoId, { unidad: u.id }) : undefined} navegar={acciones.navegar}
 							titulo={f.titulo} detalle={f.localizador ?? undefined} />
 					))}
 				</GrupoPanel>
-				<GrupoPanel icono={NotebookPenIcon} titulo="Cuadernos" n={u.cuadernos.length} vacio="Ningún cuaderno vinculado a esta unidad.">
+				<GrupoPanel icono={NotebookPenIcon} titulo="Cuadernos" origen={<Origen origen="tuyo" />} n={u.cuadernos.length} vacio="Ningún cuaderno vinculado a esta unidad.">
 					{u.cuadernos.map(c => <ItemPanel key={c.id} ruta={rutaCuaderno(c.id)} navegar={acciones.navegar} titulo={c.titulo} />)}
 				</GrupoPanel>
-				<GrupoPanel icono={StickyNoteIcon} titulo="Notas" n={u.notas.length} vacio="Sin notas vinculadas a esta unidad.">
+				<GrupoPanel icono={StickyNoteIcon} titulo="Notas" origen={<Origen origen="tuyo" />} n={u.notas.length} vacio="Sin notas vinculadas a esta unidad.">
 					{u.notas.map(n => (
 						<li key={`${n.cuadernoId}/${n.id}`} className="px-2 py-1.5 text-sm leading-snug">
 							{n.simbolo && <span className="mr-1.5 text-muted-foreground">{n.simbolo}</span>}{n.texto}
@@ -799,10 +832,10 @@ function PanelContexto({ unidad: u, ahora, ocupado, acciones, cerrar }: { unidad
 						</li>
 					))}
 				</GrupoPanel>
-				<GrupoPanel icono={HelpCircleIcon} titulo="Preguntas" n={u.preguntas.length} vacio="Sin preguntas de recuperación.">
+				<GrupoPanel icono={HelpCircleIcon} titulo="Preguntas" origen={<Origen origen="tuyo" />} n={u.preguntas.length} vacio="Sin preguntas de recuperación.">
 					{u.preguntas.map(q => <ItemPanel key={`${q.cuadernoId}/${q.id}`} ruta={rutaCuaderno(q.cuadernoId)} navegar={acciones.navegar} titulo={q.pregunta} />)}
 				</GrupoPanel>
-				<GrupoPanel icono={MessageCircleIcon} titulo="Conversaciones" n={u.conversaciones.length} vacio="Ninguna conversación sobre esta unidad todavía.">
+				<GrupoPanel icono={MessageCircleIcon} titulo="Conversaciones" origen={<Origen origen="lectura-del-modelo" autoria="del tutor" />} n={u.conversaciones.length} vacio="Ninguna conversación sobre esta unidad todavía.">
 					{u.conversaciones.map(c => {
 						// Como en la lista de conversaciones: si el título es el de la unidad, lo principal es la fecha de la sesión.
 						const t = textosDeSesion({ ...c, origen: "unidad", unidad: { id: u.id, titulo: u.titulo }, plan: u.plan }, ahora);
@@ -834,12 +867,15 @@ function PanelContexto({ unidad: u, ahora, ocupado, acciones, cerrar }: { unidad
 }
 
 /** Sin `vacio`, el grupo es de los que no se enseñan vacíos: quien lo pinta ya lo omite con n = 0. */
-function GrupoPanel({ icono: Icono, titulo, n, vacio, abierto, children }: { icono: typeof CircleIcon; titulo: string; n: number; vacio?: string; abierto?: boolean; children: ReactNode }) {
+function GrupoPanel({ icono: Icono, titulo, n, vacio, abierto, origen, children }: {
+	icono: typeof CircleIcon; titulo: string; n: number; vacio?: string; abierto?: boolean; origen: ReactNode; children: ReactNode;
+}) {
 	return (
 		<details className="group/panel border-b border-border" data-grupo-panel={titulo} open={abierto}>
 			<summary className="anillo-foco -mx-1 flex min-h-10 cursor-pointer list-none items-center gap-3.5 rounded-md px-1 text-base hover:bg-accent/60 [&::-webkit-details-marker]:hidden">
 				<Icono aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
 				<span className="flex-1 font-medium">{titulo}</span>
+				{origen}
 				<span className="min-w-6 rounded-md bg-muted px-1.5 text-center text-sm tabular-nums text-muted-foreground">{n}</span>
 				<ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open/panel:rotate-90" />
 			</summary>

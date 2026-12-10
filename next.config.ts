@@ -57,6 +57,8 @@ const nextConfig: NextConfig = {
 			"github-copilot-credentials.json*",
 			"xai-credentials.json*",
 			".env*",
+			// tools/ holds development tooling (the demo renderer and its scenes), never part of the server.
+			"tools/**/*",
 			// sharp is Next's optional dependency for the image optimizer
 			// (next/dist/server/image-optimizer/transform.js, a lazy require inside
 			// getSharp()). The app uses neither next/image nor `images` here, so the
