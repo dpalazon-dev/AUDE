@@ -51,6 +51,8 @@ export interface EntradaTraza {
 	fidelity: number;
 	modelFidelity: number | null;
 	failureType: TipoFallo | null;
+	/** Verdadero: la valoración que usó el regulador es una Corrección de otra anterior, que se conserva. */
+	corrected: boolean;
 	/** Falso: el intento fue práctica (hubo exposición a la unidad en las 24 horas previas). */
 	eligible: boolean;
 	success: boolean;

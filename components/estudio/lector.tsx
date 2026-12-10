@@ -15,6 +15,10 @@
  * al cerrar el lector con capturas nuevas, la unidad registra la fuente
  * trabajada (ADR 0004), que queda pendiente de reconstruir.
  *
+ * Un PDF se lee por páginas; un texto, un Markdown o un programa se lee entero, con las líneas numeradas (ticket 42): el índice sale de
+ * los títulos si los hay, un pasaje se cita por sus líneas («l. 12–18») y se salta a un rango como a una página. Una cita verificada
+ * contra una conversión a texto lo dice junto a «Cita verificada» (`lineaDeCita`).
+ *
  * `LectorEstudio` es pura; `Lector` la conecta con Estudio. Sustituye al
  * lector de la vista antigua de Estudio, retirada en el ticket 11.
  */
@@ -28,23 +32,27 @@ import { useAbrirConversacion, type IntencionLector } from "./abrir-conversacion
 import { rutaCuaderno, type Cuaderno, type Simbolo } from "./cuadernos";
 import { significado, tintaDe } from "./pagina";
 import { SIMBOLOS_DEL_LECTOR, clasesDePasaje, notaDeFuente, subrayada, pasajesDePagina, trocear, type PasajeAnotado } from "./pasajes-lector";
+import { VistaDeLineas, rangoDeSeleccion } from "./vista-de-lineas";
 import {
-	ESTADO_CITA, RUTA_BIBLIOTECA, entidadesDe, paginaRecordada, recordarPagina, rotuloSeccion, rutaLector,
-	type ComprobacionCita, type DetalleDocumento, type PaginaDocumento,
+	RUTA_BIBLIOTECA, entidadesDe, entradaDeUbicacion, lineaDeCita, lineasDeLocalizador, localizadorDe,
+	paginaRecordada, recordarPagina, rotuloSeccion, rutaLector,
+	type ComprobacionCita, type DetalleDocumento, type LineasDocumento, type PaginaDocumento, type RangoDeLineas, type Ubicacion,
 } from "./documentos";
 
 export interface DatosHecho { afirmacion: string; titulo: string; fecha: string; entidades: string }
 
+/** Las acciones del lector. Donde está un pasaje (`Ubicacion`) es una página, si el documento es un PDF, o un rango de líneas, si es un texto. */
 export interface AccionesLector {
 	cerrar(): void;
-	ir(pagina: number): void;
+	/** Va a una página (PDF) o a un rango de líneas (texto). */
+	ir(ubicacion: Ubicacion): void;
 	/** Abre una conversación con el tutor sobre el pasaje, con lo que quien estudia quiere de él y, si preguntó desde una nota, la referencia a ella. */
-	preguntar(pagina: number, cita: string, intencion: IntencionLector, nota?: { notebookId: string; blockId: string }): void;
-	verificar(pagina: number, cita: string): Promise<ComprobacionCita>;
+	preguntar(ubicacion: Ubicacion, cita: string, intencion: IntencionLector, nota?: { notebookId: string; blockId: string }): void;
+	verificar(ubicacion: Ubicacion, cita: string): Promise<ComprobacionCita>;
 	/** Guarda la cita verificada como hecho de la base de conocimiento; cuenta como captura. */
-	capturarHecho(pagina: number, cita: string, datos: DatosHecho): Promise<void>;
+	capturarHecho(ubicacion: Ubicacion, cita: string, datos: DatosHecho): Promise<void>;
 	/** Añade el pasaje a la nota de fuente (de la unidad, si se abrió desde una), con su símbolo si se eligió uno; cuenta como captura. */
-	anotar(pagina: number, cita: string, simbolo?: Simbolo): Promise<{ id: string; title: string; blockId: string }>;
+	anotar(ubicacion: Ubicacion, cita: string, simbolo?: Simbolo): Promise<{ id: string; title: string; blockId: string }>;
 	/** Abre el cuaderno donde quedó la nota (ticket 09). */
 	abrirCuaderno(id: string): void;
 	copiar(texto: string): void;
@@ -54,8 +62,13 @@ function parrafos(texto: string): string[] {
 	return texto.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
 }
 
-export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupado, error, seleccionInicial = "", pasajes = [], acciones }: {
-	pagina: PaginaDocumento;
+export function LectorEstudio({ pagina: paginaVista, lineas, destacado = null, detalle, unidad, capturas, ocupado, error, seleccionInicial = "", pasajes = [], acciones }: {
+	/** Una página de un PDF. Exactamente una de `pagina` y `lineas`. */
+	pagina?: PaginaDocumento;
+	/** Un texto, un Markdown o un programa, completo y numerado por líneas. */
+	lineas?: LineasDocumento;
+	/** El rango de líneas al que se saltó, resaltado y a la vista. */
+	destacado?: RangoDeLineas | null;
 	detalle: DetalleDocumento | null;
 	/** La unidad desde la que se abrió, si se abrió desde una. */
 	unidad: { id: string; titulo: string } | null;
@@ -69,19 +82,31 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 	acciones: AccionesLector;
 }) {
 	const [cita, setCita] = useState(seleccionInicial);
+	/** Las líneas de la selección, si el documento se lee por líneas; en un PDF el pasaje está en la página que se lee. */
+	const [rango, setRango] = useState<RangoDeLineas | null>(null);
 	/** La nota sobre la que está el lector, si se pulsó un pasaje resaltado: las intenciones la pasan al tutor como contexto. */
 	const [notaActiva, setNotaActiva] = useState<{ notebookId: string; blockId: string } | null>(null);
 	const [resultado, setResultado] = useState<{ texto: string; estado?: string; cuadernoId?: string } | null>(null);
 	const [verificada, setVerificada] = useState(false);
 	const pagina = useRef<HTMLElement>(null);
+	const lectura = paginaVista ?? lineas;
+	if (!lectura) throw new Error("El lector necesita una página o un texto por líneas");
+	/** Dónde está el pasaje seleccionado: la página que se lee o el rango de líneas seleccionado. */
+	const lugar: Ubicacion | null = lineas ? rango : paginaVista!.page;
 	// Cambiar de página descarta la selección: su cita es de la página anterior.
-	useEffect(() => { setCita(seleccionInicial); setNotaActiva(null); setResultado(null); setVerificada(false); }, [vista.page, seleccionInicial]);
+	const claveDeLectura = paginaVista ? paginaVista.page : lineas!.documentId;
+	useEffect(() => { setCita(seleccionInicial); setRango(null); setNotaActiva(null); setResultado(null); setVerificada(false); }, [claveDeLectura, seleccionInicial]);
 
 	const elegir = () => {
 		const s = typeof document !== "undefined" ? document.getSelection() : null;
 		const texto = s && !s.isCollapsed && s.anchorNode && pagina.current?.contains(s.anchorNode) ? s.toString().replace(/\s+\n/g, "\n").trim() : "";
-		if (texto.length < 3 || texto === cita) return;
+		if (texto.length < 3) return;
+		const nuevo = lineas && s ? rangoDeSeleccion(s.getRangeAt(0)) : null;
+		// En un texto, una selección que no cae sobre líneas no se puede citar.
+		if (lineas && !nuevo) return;
+		if (texto === cita && (!nuevo || (rango?.inicio === nuevo.inicio && rango.fin === nuevo.fin))) return;
 		setCita(texto);
+		setRango(nuevo);
 		setNotaActiva(null);
 		setResultado(null);
 		setVerificada(false);
@@ -92,7 +117,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 
 	const anotar = (simbolo?: Simbolo) => {
 		setResultado({ texto: "Añadiendo…" });
-		informar(acciones.anotar(vista.page, cita, simbolo), v => {
+		informar(acciones.anotar(lugar!, cita, simbolo), v => {
 			const nb = v as { id: string; title: string; blockId: string };
 			// La nota recién creada pasa a ser la activa: el panel la muestra y ya no ofrece anotar otra vez la misma cita.
 			// Sin aviso: la nota ya aparece en el panel con «Abrir en el cuaderno».
@@ -111,21 +136,24 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 	};
 	const nota = notaActiva ? pasajes.find(p => p.notebookId === notaActiva.notebookId && p.blockId === notaActiva.blockId) ?? null : null;
 
+	// Lo que sigue es de un PDF, que se lee por páginas; un texto se lee entero y numerado por líneas.
+	const vista = paginaVista;
 	const vistas = new Set<string>();
 	const indice = (detalle?.secciones ?? []).flatMap(s => {
 		const rotulo = rotuloSeccion(s.numero, s.titulo);
-		if (!rotulo || vistas.has(rotulo)) return [];
+		if (!vista || !rotulo || vistas.has(rotulo)) return [];
 		vistas.add(rotulo);
 		return [{ clave: s.clave, rotulo, primera: Math.min(...s.paginas), actual: s.paginas.includes(vista.page) }];
 	});
 
 	// Una sección partida entre páginas repite su título arriba de cada una, como cabecera.
 	let ultimoTitulo = "";
+	const bloquesDePagina = vista?.blocks ?? [];
 	// El texto extraído empieza por el título de la sección; ya lo muestra la cabecera.
-	const cuerpos = vista.blocks.map(b => (b.kind !== "seccion" ? [] : parrafos(b.heading && b.text.startsWith(b.heading) ? b.text.slice(b.heading.length) : b.text)));
+	const cuerpos = bloquesDePagina.map(b => (b.kind !== "seccion" ? [] : parrafos(b.heading && b.text.startsWith(b.heading) ? b.text.slice(b.heading.length) : b.text)));
 	const trozos = trocear(cuerpos.flat(), pasajes);
 	let siguiente = 0;
-	const bloques = vista.blocks.map((b, k) => {
+	const bloques = bloquesDePagina.map((b, k) => {
 		if (b.kind !== "seccion") {
 			return (
 				<figure key={b.clave} data-kind={b.kind} className="my-4 rounded-lg border border-border px-4 py-3">
@@ -162,12 +190,13 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 	return (
 		<section
 			className="mx-auto w-full max-w-5xl px-6 pb-24 pt-14 outline-none"
-			data-document-id={vista.documentId}
-			data-page={vista.page}
+			data-document-id={lectura.documentId}
+			data-page={vista?.page}
+			data-lineas={lineas?.total}
 			tabIndex={-1}
 			onKeyDown={(e) => {
 				const t = e.target as HTMLElement;
-				if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+				if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || !vista) return;
 				if (e.key === "ArrowRight" && vista.page < vista.total) acciones.ir(vista.page + 1);
 				if (e.key === "ArrowLeft" && vista.page > 1) acciones.ir(vista.page - 1);
 			}}
@@ -176,24 +205,27 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 				<Button variant="ghost" size="sm" className="-ml-2" disabled={ocupado} onClick={acciones.cerrar}>
 					<ChevronLeftIcon className="size-4" />{unidad ? "Volver a la unidad" : "Volver a la Biblioteca"}
 				</Button>
-				<div className="ml-auto flex items-center gap-1 text-sm" role="group" aria-label="Páginas">
-					<Button variant="ghost" size="icon" aria-label="Página anterior" disabled={vista.page <= 1} onClick={() => acciones.ir(vista.page - 1)}>
-						<ChevronLeftIcon className="size-4" />
-					</Button>
-					<input
-						key={vista.page}
-						type="number" name="pagina" aria-label="Página" min={1} max={vista.total} defaultValue={vista.page}
-						onKeyDown={(e) => { if (e.key === "Enter") { const n = Number(e.currentTarget.value); if (n >= 1 && n <= vista.total) acciones.ir(n); } }}
-						onBlur={(e) => { const n = Number(e.currentTarget.value); if (n >= 1 && n <= vista.total && n !== vista.page) acciones.ir(n); }}
-						className="lh-input h-8 w-16 rounded-md border border-border bg-background px-2 text-center tabular-nums text-foreground"
-					/>
-					<span className="text-muted-foreground">de {vista.total}</span>
-					<Button variant="ghost" size="icon" aria-label="Página siguiente" disabled={vista.page >= vista.total} onClick={() => acciones.ir(vista.page + 1)}>
-						<ChevronRightIcon className="size-4" />
-					</Button>
-				</div>
+				{vista && (
+					<div className="ml-auto flex items-center gap-1 text-sm" role="group" aria-label="Páginas">
+						<Button variant="ghost" size="icon" aria-label="Página anterior" disabled={vista.page <= 1} onClick={() => acciones.ir(vista.page - 1)}>
+							<ChevronLeftIcon className="size-4" />
+						</Button>
+						<input
+							key={vista.page}
+							type="number" name="pagina" aria-label="Página" min={1} max={vista.total} defaultValue={vista.page}
+							onKeyDown={(e) => { if (e.key === "Enter") { const n = Number(e.currentTarget.value); if (n >= 1 && n <= vista.total) acciones.ir(n); } }}
+							onBlur={(e) => { const n = Number(e.currentTarget.value); if (n >= 1 && n <= vista.total && n !== vista.page) acciones.ir(n); }}
+							className="lh-input h-8 w-16 rounded-md border border-border bg-background px-2 text-center tabular-nums text-foreground"
+						/>
+						<span className="text-muted-foreground">de {vista.total}</span>
+						<Button variant="ghost" size="icon" aria-label="Página siguiente" disabled={vista.page >= vista.total} onClick={() => acciones.ir(vista.page + 1)}>
+							<ChevronRightIcon className="size-4" />
+						</Button>
+					</div>
+				)}
+				{lineas && <SaltoALineas total={lineas.total} ir={acciones.ir} />}
 			</div>
-			<h1 className="mt-4 font-title titulo-pagina tracking-tight">{vista.title}</h1>
+			<h1 className="mt-4 font-title titulo-pagina tracking-tight">{lectura.title}</h1>
 			{unidad && (
 				<p className="mt-1 text-sm text-muted-foreground">
 					Leyendo para «{unidad.titulo}». Lo que anotes queda en la unidad
@@ -202,48 +234,72 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 			)}
 			{error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
 
-			<div className="mt-8 grid gap-10 md:grid-cols-[13rem_minmax(0,1fr)]">
-				<nav aria-label="Índice" className="hidden text-sm md:block">
-					<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Índice</h2>
-					{indice.length === 0 ? <p className="text-xs text-muted-foreground">{detalle ? "La extracción no encontró secciones con título." : "Cargando…"}</p> : (
+			<div className={cn("mt-8 grid gap-10", !lineas || lineas.indice.length > 0 ? "md:grid-cols-[13rem_minmax(0,1fr)]" : "")}>
+				{/* Un texto tiene índice solo si tiene títulos (un Markdown); un programa o un texto llano no lo tienen. */}
+				{lineas ? lineas.indice.length > 0 && (
+					<nav aria-label="Índice" className="hidden text-sm md:block">
+						<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Índice</h2>
 						<ol className="sticky top-4 max-h-[70vh] space-y-0.5 overflow-y-auto">
-							{indice.map(s => (
-								<li key={s.clave}>
+							{lineas.indice.map(h => (
+								<li key={h.linea}>
 									<button
 										type="button"
-										aria-current={s.actual ? "true" : undefined}
-										onClick={() => acciones.ir(s.primera)}
-										className={cn("anillo-foco flex w-full gap-2 rounded px-1.5 py-0.5 text-left hover:bg-accent", s.actual ? "text-foreground" : "text-muted-foreground")}
+										aria-current={destacado?.inicio === h.linea ? "true" : undefined}
+										onClick={() => acciones.ir({ inicio: h.linea, fin: h.linea })}
+										style={{ paddingLeft: `${Math.max(0, h.nivel - 1) * 0.75 + 0.375}rem` }}
+										className="anillo-foco flex w-full gap-2 rounded py-0.5 pr-1.5 text-left text-muted-foreground hover:bg-accent"
 									>
-										<span className="flex-1">{s.rotulo}</span><span className="tabular-nums">{s.primera}</span>
+										<span className="flex-1">{h.titulo}</span><span className="tabular-nums">{h.linea}</span>
 									</button>
 								</li>
 							))}
 						</ol>
-					)}
-				</nav>
+					</nav>
+				) : (
+					<nav aria-label="Índice" className="hidden text-sm md:block">
+						<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Índice</h2>
+						{indice.length === 0 ? <p className="text-xs text-muted-foreground">{detalle ? "La extracción no encontró secciones con título." : "Cargando…"}</p> : (
+							<ol className="sticky top-4 max-h-[70vh] space-y-0.5 overflow-y-auto">
+								{indice.map(s => (
+									<li key={s.clave}>
+										<button
+											type="button"
+											aria-current={s.actual ? "true" : undefined}
+											onClick={() => acciones.ir(s.primera)}
+											className={cn("anillo-foco flex w-full gap-2 rounded px-1.5 py-0.5 text-left hover:bg-accent", s.actual ? "text-foreground" : "text-muted-foreground")}
+										>
+											<span className="flex-1">{s.rotulo}</span><span className="tabular-nums">{s.primera}</span>
+										</button>
+									</li>
+								))}
+							</ol>
+						)}
+					</nav>
+				)}
 
 				<div>
 					<article ref={pagina} onMouseUp={elegir} onKeyUp={elegir} className="font-prose text-base">
-						{vista.blocks.length === 0 ? <p className="text-muted-foreground">Esta página no tiene texto extraído (puede ser una imagen).</p> : bloques}
+						{lineas ? <VistaDeLineas lineas={lineas} destacado={destacado} /> : bloquesDePagina.length === 0 ? <p className="text-muted-foreground">Esta página no tiene texto extraído (puede ser una imagen).</p> : bloques}
 					</article>
 
-					{cita && (
+					{cita && lugar !== null && (
 						<div role="region" aria-label="Pasaje seleccionado" data-notebook-id={nota?.notebookId} data-block-id={nota?.blockId} className="sticky bottom-4 mt-6 max-h-[60vh] overflow-y-auto rounded-xl border border-border bg-background px-4 py-3 shadow-sm">
+							{lineas && <p data-lugar className="mb-1 text-xs tabular-nums text-muted-foreground">{localizadorDe(lugar)}</p>}
 							<blockquote className="rounded-md bg-muted px-3 py-2 text-sm italic">{cita.length > 400 ? `${cita.slice(0, 400)}…` : cita}</blockquote>
 							{nota && <NotaDelPasaje nota={nota} />}
 							<div className="mt-3 flex flex-wrap gap-1">
-								<Button size="sm" disabled={ocupado} onClick={() => acciones.preguntar(vista.page, cita, "entender", notaActiva ?? undefined)}>Entender</Button>
-								<Button size="sm" variant="outline" disabled={ocupado} onClick={() => acciones.preguntar(vista.page, cita, "contrastar", notaActiva ?? undefined)}>Contrastar mi explicación</Button>
+								<Button size="sm" disabled={ocupado} onClick={() => acciones.preguntar(lugar, cita, "entender", notaActiva ?? undefined)}>Entender</Button>
+								<Button size="sm" variant="outline" disabled={ocupado} onClick={() => acciones.preguntar(lugar, cita, "contrastar", notaActiva ?? undefined)}>Contrastar mi explicación</Button>
 								{notaActiva && (
-									<Button size="sm" variant="outline" disabled={ocupado} onClick={() => acciones.preguntar(vista.page, cita, "contradiccion", notaActiva)}>Investigar la contradicción</Button>
+									<Button size="sm" variant="outline" disabled={ocupado} onClick={() => acciones.preguntar(lugar, cita, "contradiccion", notaActiva)}>Investigar la contradicción</Button>
 								)}
 								<Button size="sm" variant="outline" disabled={ocupado} onClick={() => {
 									setResultado({ texto: "Comprobando la cita…" });
-									informar(acciones.verificar(vista.page, cita), v => {
+									informar(acciones.verificar(lugar, cita), v => {
 										const c = v as ComprobacionCita;
 										setVerificada(c.estado === "resuelta");
-										return { texto: `${ESTADO_CITA[c.estado]}: ${c.motivo}`, estado: c.estado };
+										// Una cita verificada contra una conversión a texto lo dice junto a «Cita verificada».
+										return { texto: lineaDeCita(c), estado: c.estado };
 									});
 								}}>Guardar como hecho</Button>
 								{nota ? (
@@ -262,7 +318,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 									</>
 								)}
 								<Button size="sm" variant="ghost" onClick={() => {
-									acciones.copiar(`«${cita}» (${vista.title}, p. ${vista.page})`);
+									acciones.copiar(`«${cita}» (${lectura.title}, ${localizadorDe(lugar)})`);
 									setResultado({ texto: "Copiado con su referencia." });
 								}}>Copiar con referencia</Button>
 								<Button size="sm" variant="ghost" onClick={() => { setCita(""); setResultado(null); setVerificada(false); }}>Descartar</Button>
@@ -277,7 +333,7 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 							)}
 							{verificada && (
 								<CapturaHecho ocupado={ocupado} capturar={(datos) => {
-									const hecho = acciones.capturarHecho(vista.page, cita, datos);
+									const hecho = acciones.capturarHecho(lugar, cita, datos);
 									informar(hecho, () => { setVerificada(false); return { texto: "Capturado como borrador en tu base de conocimiento." }; });
 									return hecho;
 								}} />
@@ -287,6 +343,30 @@ export function LectorEstudio({ pagina: vista, detalle, unidad, capturas, ocupad
 				</div>
 			</div>
 		</section>
+	);
+}
+
+/** Saltar a un rango de líneas escribiéndolo como se lee: «l. 12–18», «l. 12» o «12-18». */
+function SaltoALineas({ total, ir }: { total: number; ir(rango: RangoDeLineas): void }) {
+	const [aviso, setAviso] = useState<string | null>(null);
+	const saltar = (valor: string) => {
+		const escrito = valor.trim();
+		const rango = lineasDeLocalizador(/^\d/.test(escrito) ? `l. ${escrito}` : escrito);
+		if (!rango) return setAviso("Escribe un rango como «l. 12–18».");
+		if (rango.fin > total) return setAviso(`El texto tiene ${total} líneas.`);
+		setAviso(null);
+		ir(rango);
+	};
+	return (
+		<div className="ml-auto flex items-center gap-2 text-sm" role="group" aria-label="Líneas">
+			<input
+				type="text" name="lineas" aria-label="Ir a las líneas" placeholder="l. 12–18"
+				onKeyDown={(e) => { if (e.key === "Enter") saltar(e.currentTarget.value); }}
+				className="lh-input h-8 w-28 rounded-md border border-border bg-background px-2 text-center tabular-nums text-foreground"
+			/>
+			<span className="text-muted-foreground">{total} {total === 1 ? "línea" : "líneas"}</span>
+			{aviso && <span role="alert" className="text-xs text-destructive">{aviso}</span>}
+		</div>
 	);
 }
 
@@ -338,17 +418,23 @@ function registrarFuenteTrabajada(unitId: string, documentId: string, capturas: 
 }
 
 /** El lector conectado: lee la página, recuerda la última leída y registra la fuente trabajada al cerrarse. */
-export function Lector({ documentId, unidadId, paginaPedida, initialConfigured }: {
+export function Lector({ documentId, unidadId, paginaPedida, lineasPedidas = null, initialConfigured }: {
 	documentId: string;
 	unidadId: string | null;
 	paginaPedida: number | null;
+	/** El rango de líneas con que se abrió un texto («Abrir en el lector» desde una cita por líneas). */
+	lineasPedidas?: RangoDeLineas | null;
 	initialConfigured: boolean;
 }) {
 	const router = useRouter();
 	const conversacion = useAbrirConversacion(initialConfigured);
 	const [numero, setNumero] = useState<number | null>(paginaPedida);
 	const [vista, setVista] = useState<PaginaDocumento | null>(null);
+	const [lineas, setLineas] = useState<LineasDocumento | null>(null);
+	const [destacado, setDestacado] = useState<RangoDeLineas | null>(lineasPedidas);
 	const [detalle, setDetalle] = useState<DetalleDocumento | null>(null);
+	/** Cómo se lee el documento, que no se sabe hasta cargarlo: un PDF por páginas, un texto por líneas. */
+	const porLineas = detalle ? Boolean(detalle.document.texto) : null;
 	const [unidad, setUnidad] = useState<{ id: string; titulo: string } | null>(null);
 	const [capturas, setCapturas] = useState(0);
 	const [error, setError] = useState<string | null>(null);
@@ -391,7 +477,7 @@ export function Lector({ documentId, unidadId, paginaPedida, initialConfigured }
 		return () => { vigente = false; };
 	}, [documentId, unidadId]);
 	useEffect(() => {
-		if (numero === null) return;
+		if (numero === null || porLineas !== false) return;
 		let vigente = true;
 		llamarEstudio<PaginaDocumento>("pagina", { id: documentId, page: numero })
 			.then(v => {
@@ -402,7 +488,15 @@ export function Lector({ documentId, unidadId, paginaPedida, initialConfigured }
 			})
 			.catch(e => { if (vigente) setFalta(e instanceof Error ? e.message : String(e)); });
 		return () => { vigente = false; };
-	}, [numero, documentId, unidadId]);
+	}, [numero, porLineas, documentId, unidadId]);
+	useEffect(() => {
+		if (porLineas !== true) return;
+		let vigente = true;
+		llamarEstudio<LineasDocumento>("lineas", { id: documentId })
+			.then(v => { if (vigente) setLineas(v); })
+			.catch(e => { if (vigente) setFalta(e instanceof Error ? e.message : String(e)); });
+		return () => { vigente = false; };
+	}, [porLineas, documentId]);
 
 	const cerrar = async () => {
 		setOcupado(true);
@@ -424,49 +518,49 @@ export function Lector({ documentId, unidadId, paginaPedida, initialConfigured }
 			</div>
 		);
 	}
+	const titulo = (vista ?? lineas)?.title ?? "";
+	const acciones: AccionesLector = {
+		cerrar: () => void cerrar(),
+		ir: (ubicacion) => {
+			if (typeof ubicacion === "number") return setNumero(ubicacion);
+			setDestacado(ubicacion);
+			window.history.replaceState(window.history.state, "", rutaLector(documentId, { unidad: unidadId ?? undefined, lineas: ubicacion }));
+		},
+		preguntar: (ubicacion, quote, intencion, nota) => {
+			// Preguntar también cierra la lectura: lo capturado hasta aquí queda registrado.
+			void registrar().catch(() => {}).then(() => conversacion.abrir(`Pasaje de ${titulo}`, {
+				tipo: "pasaje", documentId, ...entradaDeUbicacion(ubicacion), quote, intencion, ...(nota ? { nota } : {}), ...(unidadId ? { unitId: unidadId } : {}),
+			}));
+		},
+		verificar: (ubicacion, quote) => llamarEstudio<ComprobacionCita>("verificar-cita", { documentId, ...entradaDeUbicacion(ubicacion), quote }),
+		capturarHecho: async (ubicacion, quote, d) => {
+			await llamarEstudio("kb-capturar-hecho", {
+				documentId, ...entradaDeUbicacion(ubicacion), quote, afirmacion: d.afirmacion,
+				...(d.titulo.trim() ? { titulo: d.titulo.trim() } : {}),
+				...(d.fecha.trim() ? { fecha: d.fecha.trim() } : {}),
+				entidades: entidadesDe(d.entidades),
+				...(unidadId ? { contexto: { unidadId } } : {}),
+			});
+			contar();
+		},
+		anotar: async (ubicacion, quote, symbol) => {
+			const nb = await llamarEstudio<{ id: string; title: string; blockId: string }>("anotar-pasaje", { documentId, ...entradaDeUbicacion(ubicacion), quote, ...(symbol ? { symbol } : {}), ...(unidadId ? { unitId: unidadId } : {}) });
+			contar();
+			// Se espera a la recarga para que la nota esté ya entre los pasajes cuando el panel pase a ella.
+			await cargarNotas();
+			return nb;
+		},
+		copiar: (texto) => { void navigator.clipboard?.writeText(texto); },
+		abrirCuaderno: (id) => router.push(rutaCuaderno(id)),
+	};
+	const comun = { detalle, unidad, capturas, ocupado: ocupado || conversacion.abriendo, error: error ?? conversacion.error, acciones };
 	return (
 		<div className="relative h-dvh overflow-y-auto font-prose">
 			<div className="lh-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
 			{vista ? (
-				<LectorEstudio
-					pagina={vista}
-					detalle={detalle}
-					unidad={unidad}
-					capturas={capturas}
-					ocupado={ocupado || conversacion.abriendo}
-					error={error ?? conversacion.error}
-					pasajes={pasajesDePagina(notaDeFuente(cuadernos, documentId, unidadId), vista.page)}
-					acciones={{
-						cerrar: () => void cerrar(),
-						ir: (n) => setNumero(n),
-						preguntar: (page, quote, intencion, nota) => {
-							// Preguntar también cierra la lectura: lo capturado hasta aquí queda registrado.
-							void registrar().catch(() => {}).then(() => conversacion.abrir(`Pasaje de ${vista.title}`, {
-								tipo: "pasaje", documentId, page, quote, intencion, ...(nota ? { nota } : {}), ...(unidadId ? { unitId: unidadId } : {}),
-							}));
-						},
-						verificar: (page, quote) => llamarEstudio<ComprobacionCita>("verificar-cita", { documentId, page, quote }),
-						capturarHecho: async (page, quote, d) => {
-							await llamarEstudio("kb-capturar-hecho", {
-								documentId, page, quote, afirmacion: d.afirmacion,
-								...(d.titulo.trim() ? { titulo: d.titulo.trim() } : {}),
-								...(d.fecha.trim() ? { fecha: d.fecha.trim() } : {}),
-								entidades: entidadesDe(d.entidades),
-								...(unidadId ? { contexto: { unidadId } } : {}),
-							});
-							contar();
-						},
-						anotar: async (page, quote, symbol) => {
-							const nb = await llamarEstudio<{ id: string; title: string; blockId: string }>("anotar-pasaje", { documentId, page, quote, ...(symbol ? { symbol } : {}), ...(unidadId ? { unitId: unidadId } : {}) });
-							contar();
-							// Se espera a la recarga para que la nota esté ya entre los pasajes cuando el panel pase a ella.
-							await cargarNotas();
-							return nb;
-						},
-						copiar: (texto) => { void navigator.clipboard?.writeText(texto); },
-						abrirCuaderno: (id) => router.push(rutaCuaderno(id)),
-					}}
-				/>
+				<LectorEstudio {...comun} pagina={vista} pasajes={pasajesDePagina(notaDeFuente(cuadernos, documentId, unidadId), vista.page)} />
+			) : lineas ? (
+				<LectorEstudio {...comun} lineas={lineas} destacado={destacado} />
 			) : (
 				<p className="mx-auto max-w-2xl px-6 pt-14 text-sm text-muted-foreground">Cargando…</p>
 			)}

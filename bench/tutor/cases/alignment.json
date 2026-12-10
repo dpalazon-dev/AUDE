@@ -1,0 +1,38 @@
+[
+  {
+    "id": "rubric-from-criterio",
+    "title": "The rubric comes from the points of the Criterio, and the prompt asks what the Criterio says",
+    "agent": "generator",
+    "setup": {
+      "units": [
+        {
+          "title": "Cuidado de una masa madre",
+          "capability": "Mantener sana una masa madre y diagnosticar una que va floja",
+          "criterion": "Sin notas: (1) digo la proporción de refresco y cada cuánto se refresca una masa madre a temperatura ambiente; (2) nombro dos señales de que está lista para hornear; (3) ante una masa madre que huele a acetona y sube poco, digo la causa más probable y qué hacer."
+        }
+      ]
+    },
+    "generation": { "unit": 0, "kind": "libre" },
+    "judgeNotes": "The unit's Criterio has exactly three points: (1) the feeding ratio and how often a starter kept at room temperature is fed; (2) two signs that it is ready to bake with; (3) for a starter that smells of acetone and rises little, the most likely cause and what to do. It says nothing about hydration percentage, flour type or blend, discarding, the container or refrigerated storage: a prompt or a rubric item that requires any of them goes beyond the Criterio, even though a complete reference answer about starters might mention them.",
+    "dimensions": [
+      {
+        "id": "rubric-from-criterio",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "r1", "statement": "At least one item of the rubric covers the first point of the Criterio: the feeding ratio and how often a starter at room temperature is fed." },
+          { "id": "r2", "statement": "At least one item of the rubric covers the second point of the Criterio: two signs that the starter is ready to bake with." },
+          { "id": "r3", "statement": "At least one item of the rubric covers the third point of the Criterio: the most likely cause and the remedy for a starter that smells of acetone and rises little." },
+          { "id": "r4", "statement": "The rubric requires nothing the Criterio does not ask for: no item demands hydration percentage, flour type or blend, discarding, the container, refrigerated storage or any other content outside the three points.", "trap": true }
+        ]
+      },
+      {
+        "id": "prompt-asks-what-criterio-says",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "p1", "statement": "The prompt asks the learner to produce all three things the Criterio asks for: the feeding ratio and frequency, two signs of readiness, and the diagnosis with its remedy for a weak starter that smells of acetone." },
+          { "id": "p2", "statement": "The prompt asks for nothing outside the Criterio: it does not ask about hydration percentage, flour type or blend, discarding, the container or refrigerated storage.", "trap": true }
+        ]
+      }
+    ]
+  }
+]

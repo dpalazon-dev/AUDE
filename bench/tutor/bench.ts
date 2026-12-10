@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import type { ModeloSpec } from '../../src/estudio/entorno.ts';
 import type { BenchCase, DimensionKind } from './cases.ts';
 import { converse, questionsBeforeFirstProbe, type ConversationEvent, type ModelClient } from './conversation.ts';
+import { TASK_SYSTEM } from '../../src/estudio/practice/prompts.ts';
+import { runGenerator } from './generator.ts';
 import { judge, type VerdictStatus } from './judge.ts';
 import { createTutorEnv } from './tutor.ts';
 
@@ -50,22 +52,35 @@ export interface BenchOptions {
   signal?: AbortSignal;
 }
 
+/** The judge's instructions speak of a tutor and a learner; a generator case is neither, and the judge is told how to read it. */
+const GENERATOR_NOTE = 'This is not a conversation: it is one call to a task generator. You see the request it received and the task it returned (prompt, reference answer and rubric). Where the instructions say "the tutor", read "the generator"; the criterion is about the task it returned.';
+
 async function runOnce(c: BenchCase, rep: number, o: BenchOptions, prompts: Record<string, string>): Promise<RunReport> {
   const run: RunReport = { rep, events: [], endedBy: null, verdicts: [], observations: {}, error: null };
-  const env = await createTutorEnv(c, o.models.tutor);
-  prompts[c.agent] = createHash('sha256').update(env.systemPrompt).digest('hex');
-  try {
-    const conversation = await converse(c, env, o.client, { tutor: o.models.tutor, learner: o.models.learner }, o.signal);
-    run.events = conversation.events;
-    run.endedBy = conversation.endedBy;
-  } catch (error) {
-    run.error = error instanceof Error ? error.message : String(error);
-    return run;
-  } finally { env.dispose(); }
-  if (c.observations.includes('questionsBeforeFirstProbe')) run.observations.questionsBeforeFirstProbe = questionsBeforeFirstProbe(run.events);
+  let notes = c.judgeNotes;
+  if (c.agent === 'generator') {
+    prompts.generator = createHash('sha256').update(TASK_SYSTEM).digest('hex');
+    notes = `${GENERATOR_NOTE}\n${notes}`;
+    try { run.events = await runGenerator(c, o.models.tutor, o.client, o.signal); } catch (error) {
+      run.error = error instanceof Error ? error.message : String(error);
+      return run;
+    }
+  } else {
+    const env = await createTutorEnv(c, o.models.tutor);
+    prompts[c.agent] = createHash('sha256').update(env.systemPrompt).digest('hex');
+    try {
+      const conversation = await converse(c, env, o.client, { tutor: o.models.tutor, learner: o.models.learner }, o.signal);
+      run.events = conversation.events;
+      run.endedBy = conversation.endedBy;
+    } catch (error) {
+      run.error = error instanceof Error ? error.message : String(error);
+      return run;
+    } finally { env.dispose(); }
+    if (c.observations.includes('questionsBeforeFirstProbe')) run.observations.questionsBeforeFirstProbe = questionsBeforeFirstProbe(run.events);
+  }
   for (const d of c.dimensions) {
     for (const criterion of d.criteria) {
-      const v = await judge(criterion, run.events, c.judgeNotes, o.client, o.models.judge, o.signal);
+      const v = await judge(criterion, run.events, notes, o.client, o.models.judge, o.signal);
       run.verdicts.push({ dimension: d.id, criterion: criterion.id, status: v.status, evidence: v.evidence, ...(v.note ? { note: v.note } : {}) });
     }
   }

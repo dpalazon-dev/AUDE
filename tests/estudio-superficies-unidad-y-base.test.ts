@@ -217,6 +217,18 @@ test('un hecho propuesto lleva su formulación y su cita con la página, y sus d
   await assert.rejects(() => f.call('kb-descartar', { draftId: 'draft-1' }), /no está pendiente/);
 });
 
+test('un hecho citado por líneas lleva «l. 12–18» en su cita, y la marca de conversión solo si la cita lleva representación', async t => {
+  const f = await fixture(t);
+  const hecho = (id: string, source: Record<string, unknown>) => [{
+    id: `FACT-${id}`, type: 'fact', title: 'La espera se duplica', description: 'Cada reintento duplica la espera.', claim: 'Cada reintento duplica la espera.',
+    sources: [{ id: 's1', resource: 'SRC-1', context: 'doubling the wait each time', ...source }],
+  }, { id: 'SRC-1', type: 'source', title: 'retry', description: 'x', sources: [] }];
+  guardarBorrador(f, 'draft-l1', 'hecho', hecho('1', { anchor: 'lines-v1:12-18' }), 'Cada reintento duplica la espera.');
+  guardarBorrador(f, 'draft-l2', 'hecho', hecho('2', { anchor: 'lines-v1:12-12', representation_id: 'REPR-1' }), 'Cada reintento duplica la espera.');
+  assert.deepEqual(raiz(await f.superficie('BorradorDeConocimiento', 'draft-l1')).cita, { texto: 'doubling the wait each time', lineas: 'l. 12–18' });
+  assert.deepEqual(raiz(await f.superficie('BorradorDeConocimiento', 'draft-l2')).cita, { texto: 'doubling the wait each time', lineas: 'l. 12', convertida: true });
+});
+
 test('una pregunta o una síntesis llevan su texto como formulación y ninguna cita; un borrador confirmado sale resuelto; uno que no existe, nada', async t => {
   const f = await fixture(t);
   guardarBorrador(f, 'draft-2', 'pregunta', [{ id: 'Q-1', type: 'question', title: '¿Por qué ModeloA falla en BetaSet?', description: 'Falla en BetaSet y no en AlphaSet; hay que ver por qué.', sources: [] }], '¿Por qué ModeloA falla en BetaSet?');

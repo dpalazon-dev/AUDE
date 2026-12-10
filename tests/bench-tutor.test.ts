@@ -21,7 +21,7 @@ test('a well-formed case parses with defaults filled in', () => {
   const [parsed] = parseCases([minimal]);
   assert.equal(parsed!.id, 'case-1');
   assert.deepEqual(parsed!.setup, {});
-  assert.deepEqual(parsed!.tools, {});
+  assert.deepEqual((parsed as { tools: unknown }).tools, {});
   assert.deepEqual(parsed!.observations, []);
   assert.equal(parsed!.dimensions[0]!.criteria[0]!.trap, false);
 });
@@ -60,4 +60,34 @@ test('the shipped precedence cases are the six of the ticket, with a rubric, abs
   assert.ok(cases.some(c => c.dimensions.some(d => d.criteria.some(x => x.trap))), 'at least one abstention trap');
   assert.deepEqual(cases.find(c => c.id === 'startup-question-stack')!.observations, ['questionsBeforeFirstProbe']);
   assert.ok(cases.find(c => c.id === 'cause-asserted-vs-asked')!.dimensions.some(d => d.kind === 'guarantee'));
+});
+
+const generatorCase = {
+  id: 'gen-1', title: 'A generator case', agent: 'generator',
+  setup: { units: [{ title: 'Packet queues', capability: 'Explain queue policies', criterion: 'Name two policies and when each applies' }] },
+  generation: { unit: 0, kind: 'libre' },
+  dimensions: [dimension],
+};
+
+test('a generator case names the unit and the task kind to generate, and needs no opening, learner or tools', () => {
+  const [parsed] = parseCases([generatorCase]);
+  assert.equal(parsed!.agent, 'generator');
+  assert.deepEqual((parsed as { generation: unknown }).generation, { unit: 0, kind: 'libre', previousPrompts: [] });
+});
+
+test('a malformed generator case is refused with its position and the problem', () => {
+  assert.throws(() => parseCases([{ ...generatorCase, generation: undefined }]), /Case 1 \(gen-1\).*generation/);
+  assert.throws(() => parseCases([{ ...generatorCase, generation: { unit: 1, kind: 'libre' } }]), /unit 1.*setup/);
+  assert.throws(() => parseCases([{ ...generatorCase, generation: { unit: 0, kind: 'vibes' } }]), /kind/);
+  assert.throws(() => parseCases([{ ...generatorCase, generation: { unit: 0, kind: 'libre', previousPrompts: [3] } }]), /previousPrompts/);
+  assert.throws(() => parseCases([{ ...generatorCase, observations: ['questionsBeforeFirstProbe'] }]), /observations/);
+});
+
+test('the shipped alignment case drives the task generator on a unit with a multi-point Criterio, with an abstention trap', () => {
+  const file = path.join(import.meta.dirname, '..', 'bench', 'tutor', 'cases', 'alignment.json');
+  const [c] = parseCases(JSON.parse(fs.readFileSync(file, 'utf8')));
+  assert.equal(c!.id, 'rubric-from-criterio');
+  assert.equal(c!.agent, 'generator');
+  assert.ok(c!.dimensions.every(d => d.kind === 'adequacy'));
+  assert.ok(c!.dimensions.some(d => d.criteria.some(x => x.trap)), 'an abstention trap');
 });

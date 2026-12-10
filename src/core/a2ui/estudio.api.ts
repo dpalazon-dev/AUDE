@@ -73,7 +73,7 @@ export const BorradorDeConocimientoApi = {
 		origen: z.enum(["estudiante", "tutor"]).optional(),
 		resumen: z.string(),
 		formulacion: z.string().optional(),
-		cita: z.object({ texto: z.string(), pagina: z.number().optional() }).optional(),
+		cita: z.object({ texto: z.string(), pagina: z.number().optional(), lineas: z.string().optional(), convertida: z.literal(true).optional() }).optional(),
 		...INTERACCION,
 		confirmar: CommonSchemas.Action.optional(),
 		descartar: CommonSchemas.Action.optional(),

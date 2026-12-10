@@ -10,6 +10,7 @@
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
+import { CAUTELA_DE_CONVERSION } from "@/components/estudio/documentos";
 import { FOCO } from "./pregunta-vista";
 
 export interface BorradorDeConocimientoVistaProps {
@@ -18,7 +19,7 @@ export interface BorradorDeConocimientoVistaProps {
 	origen?: "estudiante" | "tutor";
 	resumen: string;
 	formulacion?: string;
-	cita?: { texto: string; pagina?: number };
+	cita?: { texto: string; pagina?: number; lineas?: string; convertida?: true };
 	ocupado?: boolean;
 	error?: string;
 	confirmar?: () => unknown;
@@ -32,7 +33,12 @@ function Detalle({ formulacion, cita }: Pick<BorradorDeConocimientoVistaProps, "
 	return (
 		<div className="flex flex-col gap-0.5 text-sm" data-detalle="">
 			{formulacion && <p>{formulacion}</p>}
-			{cita && <p className="text-muted-foreground">«{cita.texto}»{cita.pagina ? ` · p. ${cita.pagina}` : ""}</p>}
+			{cita && (
+				<p className="text-muted-foreground">
+					«{cita.texto}»{cita.pagina ? ` · p. ${cita.pagina}` : ""}{cita.lineas ? ` · ${cita.lineas}` : ""}
+					{cita.convertida && <span data-cautela=""> ({CAUTELA_DE_CONVERSION})</span>}
+				</p>
+			)}
 		</div>
 	);
 }

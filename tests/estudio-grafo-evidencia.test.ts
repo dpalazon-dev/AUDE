@@ -67,6 +67,16 @@ test('un éxito con pista no consolida', () => {
   assert.deepEqual(r.pruebas.map(p => [p.pista, p.exito]), [[3, false], [3, false]]);
 });
 
+test('una Corrección recalcula el peldaño con la última valoración, y la anterior no desaparece', () => {
+  const fallado = intento(INTERVALS[0], { nota: 1 });
+  const corregido: PracticeAttempt = { ...fallado, grades: [...fallado.grades, { fidelity: 3, use: null, failureType: null, gradedAt: at(INTERVALS[0], 12), correction: true }] };
+  assert.equal(peldanoRegistro('r1', deps({ intentos: [intento(0), fallado] })).peldano, 'producido', 'con la valoración original solo hay un éxito');
+  const r = peldanoRegistro('r1', deps({ intentos: [intento(0), corregido] }));
+  assert.equal(r.peldano, 'consolidado');
+  assert.deepEqual(r.pruebas.map(p => [p.nota, p.exito]), [[3, true], [3, true]]);
+  assert.deepEqual(corregido.grades.map(g => g.fidelity), [1, 3]);
+});
+
 test('las pruebas se devuelven por fecha', () => {
   const r = peldanoRegistro('r1', deps({ intentos: [intento(5), intento(1)] }));
   assert.deepEqual(r.pruebas.map(p => p.fecha), [at(1, 11), at(5, 11)]);

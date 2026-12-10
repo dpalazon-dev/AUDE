@@ -2,7 +2,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Inferencia, Instrucciones, Aprendizaje, ContextoHerramientas, Herramientas } from './entorno.ts';
 import { aportacion } from './aporta.ts';
-import { PROBE_INSTRUCTIONS, STUDY_INSTRUCTIONS, TEACH_INSTRUCTIONS } from './instructions.ts';
+import { PRECEDENCE, PROBE_INSTRUCTIONS, STUDY_INSTRUCTIONS, TEACH_INSTRUCTIONS } from './instructions.ts';
 import { createOperations } from './operations.ts';
 import { createLecturas } from './armazon.ts';
 import { leerInicio, leerPorDecidir } from './inicio.ts';
@@ -255,6 +255,8 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'ruta': () => { assertActive(); return practice.overview(filter()); },
     'progreso': () => { assertActive(); return practice.progress(filter()); },
     'pagina': input => { assertActive(); return documents.page(input); },
+    // A text, Markdown or code file has no pages: the reader gets all its lines, numbered by position.
+    'lineas': input => { assertActive(); return documents.lines(input); },
     'documento-vinculos': input => { assertActive(); return documentLinks(study, id(fields(input, ['id'], 'input').id, 'input.id')); },
     'borrar-documento': write(input => removeDocument(study, input, { libraryDir, now })),
     'cuadernos': () => { assertActive(); const f = filter(); return notebooks.list().filter(n => inArea(n, f)); },
@@ -353,7 +355,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'aporta': () => aportacion(herramientas({ chatId: '', agent: 'teacher' })),
   };
 
+  // La precedencia va la primera (la ficha `precedencia` de aporta.ts, también): el orden de esta lista es el del prompt.
   const instrucciones: Instrucciones[] = [
+    { agents: ['prober', 'teacher'], text: PRECEDENCE },
     { agents: ['prober', 'teacher'], text: STUDY_INSTRUCTIONS },
     { agents: ['prober'], text: PROBE_INSTRUCTIONS },
     { agents: ['teacher'], text: TEACH_INSTRUCTIONS },

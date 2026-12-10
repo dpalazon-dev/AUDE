@@ -87,14 +87,14 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
   const guard = (signal?: AbortSignal) => { if (signal?.aborted) throw new Error('Cancelled'); active(); };
   const searchTools: AgentTool[] = searchKb ? [{
     name: 'estudio_buscar', label: 'Search study knowledge',
-    description: "Search the learner's knowledge base (confirmed claims, entities, questions, syntheses) and the text of incorporated papers. Returns hits with their page locator, related records one hop away, and what was covered. Use it before teaching or proposing claims about a paper.",
+    description: "Search the learner's knowledge base (confirmed claims, entities, questions, syntheses) and the text of incorporated documents. Returns hits with their page locator, related records one hop away, and what was covered. Use it before teaching or proposing claims about a document.",
     parameters: { type: 'object', properties: { consulta: { type: 'string', maxLength: 1000 }, entidad: { type: 'string', description: 'Entity id to restrict to.' }, tipos: { type: 'array', items: { type: 'string' } }, k: { type: 'integer', minimum: 1, maximum: 20 } }, additionalProperties: false } as never,
     execute: async (_id, input, signal) => {
       guard(signal);
       try {
         const r = searchKb(input);
         const line = (h: SearchResult['hits'][number]) => `- [${h.id}] (${h.kind}${h.locator ? `, ${h.locator}` : ''}${h.via ? `, via ${h.via}` : ''}) ${h.title}: ${h.snippet}`;
-        const parts = [r.vacio === 'base_vacia' ? 'The knowledge base and paper index are empty.' : r.vacio === 'sin_coincidencias' ? 'No matches.' : r.vacio === 'consulta_vacia' ? 'The query has only stopwords; use content words.' : r.hits.map(line).join('\n')];
+        const parts = [r.vacio === 'base_vacia' ? 'The knowledge base and document index are empty.' : r.vacio === 'sin_coincidencias' ? 'No matches.' : r.vacio === 'consulta_vacia' ? 'The query has only stopwords; use content words.' : r.hits.map(line).join('\n')];
         if (r.relacionados.length) parts.push(`Related:\n${r.relacionados.map(line).join('\n')}`);
         parts.push(`Coverage: ${r.cobertura.registros} records, ${r.cobertura.secciones} source sections, ${r.cobertura.conversaciones} past conversations, ${r.cobertura.notas ?? 0} of his notebooks, ${r.cobertura.coincidencias} matches${r.cobertura.truncado ? ' (truncated)' : ''}${r.cobertura.documentosNoListos ? `, ${r.cobertura.documentosNoListos} sources not searchable yet` : ''}.`);
         return ok(parts.join('\n\n'), { ok: true, hits: r.hits.length });
@@ -102,17 +102,17 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
     },
   }] : [];
   const kbTools: AgentTool[] = kb ? [{
-    name: 'estudio_proponer_hecho', label: 'Propose a paper claim',
-    description: 'Propose a claim made by an incorporated paper, with the literal quote and its physical page. The quote is verified against the page; the claim waits as a draft until the learner confirms it into the knowledge base.',
+    name: 'estudio_proponer_hecho', label: 'Propose a document claim',
+    description: 'Propose a claim made by an incorporated document, with the literal quote and its physical page. The quote is verified against the page; the claim waits as a draft until the learner confirms it into the knowledge base.',
     parameters: {
       type: 'object',
       properties: {
         documentId: { type: 'string' },
         page: { type: 'integer', minimum: 1 },
         quote: { type: 'string', minLength: 1, maxLength: 2000, description: 'Exact text as it appears on that page.' },
-        afirmacion: { type: 'string', minLength: 1, maxLength: 4000, description: 'What the paper claims, in Spanish, with its conditions.' },
+        afirmacion: { type: 'string', minLength: 1, maxLength: 4000, description: 'What the document claims, in Spanish, with its conditions.' },
         titulo: { type: 'string', maxLength: 300 },
-        fecha: { type: 'string', description: 'Publication date of the paper: YYYY, YYYY-MM or YYYY-MM-DD.' },
+        fecha: { type: 'string', description: 'Publication date of the document: YYYY, YYYY-MM or YYYY-MM-DD.' },
         sustituyeA: { type: 'array', maxItems: 20, items: { type: 'string' }, description: 'Only to replace a claim the learner already confirmed (read the wrong thing, or a better quote): the id of that confirmed claim. It stays as the previous one; the new claim waits as a draft like any other. Do not use it for sources that disagree.' },
         entidades: { type: 'array', maxItems: 20, description: 'Entities the claim is about. Give `id` to reuse a known entity, or `nombre` (an existing name or alias is reused; a new one needs `clase_entidad`, default concepto).', items: { type: 'object', properties: { id: { type: 'string' }, nombre: { type: 'string' }, clase_entidad: { type: 'string', maxLength: 100, description: claseEntidad(kb) }, alias: { type: 'array', items: { type: 'string' } } }, additionalProperties: false } },
       },

@@ -129,11 +129,12 @@ test('a page lists its sections, tables and figures in order, with headings, and
   assert.throws(() => s.page({ id: doc.id, page: 3 }), /entre 1 y 2/);
 });
 
-test('only absolute paths to existing PDF files are accepted', async t => {
+test('only absolute paths to existing local files are accepted', async t => {
   const f = setup(t, { stdout: '' });
   const s = f.service();
   assert.throws(() => s.incorporate({ path: 'paper.pdf' }), /ruta completa/);
-  assert.throws(() => s.incorporate({ path: f.pdf.replace('.pdf', '.docx') }), /Solo se incorporan archivos PDF/);
+  assert.throws(() => s.incorporate({ path: 'https://example.org/paper.pdf' }), /archivos locales, no direcciones de red/);
+  assert.throws(() => s.incorporate({ path: f.pdf.replace('.pdf', '.docx') }), /aún no se incorpora/);
   assert.throws(() => s.incorporate({ path: path.join(path.dirname(f.pdf), 'missing.pdf') }), /No existe/);
   assert.equal(s.incorporate({ path: `"${f.pdf}"` }).path, f.pdf);
   await s.idle();
