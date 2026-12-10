@@ -9,7 +9,8 @@ export interface BriefingInput {
   withoutPlan: string[];
   due: { title: string; taskKind: string; lastFailure: string | null; needsVerification: boolean }[];
   openAttempts: number;
-  recent: { title: string; taskKind: string; fidelity: number | null; failureType: string | null; at: string }[];
+  /** `failureType` is the one the learner chose; `modelFailureType` is what the model read, kept apart so it is never taken for his. */
+  recent: { title: string; taskKind: string; fidelity: number | null; failureType: string | null; modelFailureType: string | null; at: string }[];
   questions: string[];
   drafts: number;
   previous: { date: string; title: string; summary: ConversationSummary | null }[];
@@ -50,7 +51,7 @@ export function composeBriefing(input: BriefingInput): string {
 
   if (input.recent.length) {
     out.push('', 'Recent graded attempts (fidelity 0–3, as the learner judged it):',
-      ...bullets(input.recent.map(r => `${r.at.slice(0, 10)} ${r.title}: ${r.taskKind}, fidelity ${r.fidelity ?? '?'}${r.failureType ? `, failure ${r.failureType}` : ''}`)));
+      ...bullets(input.recent.map(r => `${r.at.slice(0, 10)} ${r.title}: ${r.taskKind}, fidelity ${r.fidelity ?? '?'}${r.failureType ? `, failure ${r.failureType}` : ''}${r.modelFailureType ? `; Model's reading: failure ${r.modelFailureType}` : ''}`)));
   }
   if (input.questions.length) out.push('', 'Open questions in the knowledge base:', ...bullets(input.questions));
   if (input.drafts) out.push('', `${input.drafts} knowledge draft(s) wait for the learner's confirmation.`);

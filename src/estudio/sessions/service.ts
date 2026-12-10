@@ -206,7 +206,7 @@ export function createSessionService(deps: SessionDeps): SessionService {
       const today = deps.today(filter);
       const recent = store.listAttempts().filter(a => a.status === 'graded' && a.grades.length > 0 && titles.has(a.unitId))
         .map(a => ({ a, grade: a.grades.at(-1)! })).sort((x, y) => y.grade.gradedAt.localeCompare(x.grade.gradedAt)).slice(0, RECENT_ATTEMPTS)
-        .map(({ a, grade }) => ({ title: titles.get(a.unitId) ?? a.unitId, taskKind: a.taskKind, fidelity: grade.fidelity, failureType: grade.failureType ?? a.judgments.at(-1)?.failureType ?? null, at: grade.gradedAt }));
+        .map(({ a, grade }) => ({ title: titles.get(a.unitId) ?? a.unitId, taskKind: a.taskKind, fidelity: grade.fidelity, failureType: grade.failureType, modelFailureType: a.judgments.at(-1)?.failureType ?? null, at: grade.gradedAt }));
       let questions: string[] = [];
       try { questions = deps.kbRecords().filter(r => r.header.type === 'question' && r.header.state === 'open').map(r => String(r.header.title)); }
       catch { /* an unreadable base must not cost the conversation its briefing */ }
