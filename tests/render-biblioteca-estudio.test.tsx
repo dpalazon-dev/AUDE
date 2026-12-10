@@ -40,14 +40,24 @@ const biblioteca = (props: Partial<React.ComponentProps<typeof BibliotecaEstudio
 );
 
 describe("BibliotecaEstudio", () => {
-	it("pinta el título en serifa, la zona para arrastrar PDF y la incorporación desde una ruta", () => {
+	it("pinta el título en serifa, la zona para arrastrar PDF, textos y programas y la incorporación desde una ruta", () => {
 		const html = biblioteca();
 		assert.match(html, /<h1[^>]*font-title[^>]*>Biblioteca<\/h1>/);
 		assert.match(html, /role="group" aria-label="Añadir documentos"/);
-		assert.match(html, /Arrastra aquí tus PDF/);
+		assert.match(html, /Arrastra aquí tus PDF, textos y programas/);
 		assert.match(html, /Elegir archivos/);
-		assert.match(html, /accept="application\/pdf,.pdf"/);
+		assert.doesNotMatch(html, /accept="/, "cualquier archivo local puede elegirse: un texto, un Markdown o un programa no tienen una sola extensión");
 		assert.match(html, /Desde una ruta del disco/);
+		assert.match(html, /aria-label="Ruta del archivo"/);
+	});
+
+	it("un texto, un Markdown o un programa enseña sus líneas, no páginas", () => {
+		const texto: DocumentoEstudio = { ...DOC, id: "d5", title: "retry", paginas: null, contraste: null, revisar: [], texto: { markdown: false, lineas: 5 } };
+		const html = biblioteca({ documentos: [texto] });
+		assert.match(html, /data-document-id="d5" data-status="listo"/);
+		assert.match(html, />5 líneas</);
+		assert.doesNotMatch(html.slice(html.indexOf("<li ")), /páginas/);
+		assert.match(html, />Leer</);
 	});
 
 	it("la zona de subir lleva el ancla a la que salta «Añadir material» del inicio (ticket 04, segunda ronda)", () => {
@@ -95,7 +105,7 @@ describe("BibliotecaEstudio", () => {
 	});
 
 	it("un espacio sin documentos dice qué hacer", () => {
-		assert.match(biblioteca({ documentos: [] }), /Todavía no hay documentos en este espacio\. Arrastra un PDF/);
+		assert.match(biblioteca({ documentos: [] }), /Todavía no hay documentos en este espacio\. Arrastra un documento/);
 	});
 
 	it("la estructura enseña las secciones sin repetir y deja vincular el documento a una unidad activa", () => {

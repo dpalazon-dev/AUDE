@@ -49,6 +49,17 @@ test('a passage from the reader goes to the source note of its document, with it
   assert.deepEqual(second.blocks.map(b => b.kind === 'nota' && [b.locator, b.quote, b.text]), [['p. 2', 'Los embeddings capturan similitud.', ''], ['p. 3', 'El producto escalar mide afinidad.', '']]);
 });
 
+test('a passage of a text document is noted by its lines, with the locator «l. 12–18»', t => {
+  const { store, s } = service(t);
+  store.saveDocument({ ...doc(), status: 'listo', original: { sha256: 'a'.repeat(64), bytes: 10 }, texto: { sha256: 'a'.repeat(64), markdown: false, lineas: 40 } }, null);
+  const range = s.notePassage({ documentId: 'd1', lines: { start: 12, end: 18 }, quote: 'Un pasaje de varias líneas' });
+  const single = s.notePassage({ documentId: 'd1', lines: { start: 7 }, quote: 'Una línea' });
+  assert.deepEqual(single.blocks.map(b => b.kind === 'nota' && [b.locator, b.quote]), [['l. 12–18', 'Un pasaje de varias líneas'], ['l. 7', 'Una línea']]);
+  assert.equal(range.id, single.id);
+  assert.throws(() => s.notePassage({ documentId: 'd1', page: 2, lines: { start: 1 }, quote: 'x' }), /either page or lines/);
+  assert.throws(() => s.notePassage({ documentId: 'd1', quote: 'x' }), /either page or lines/);
+});
+
 test('a passage returns the notebook and the id of the block it created', t => {
   const { store, s } = service(t);
   store.saveDocument(doc(), null);

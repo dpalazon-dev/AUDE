@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fields, id, text } from '../study/schema.ts';
 import { StudyError } from '../study/types.ts';
+import { MAX_TEXT_BYTES, NOT_YET_FORMATS } from './types.ts';
 
 /** Estudio calls are JSON bodies with a size cap, so a PDF travels in base64 chunks well under it. */
 export const CHUNK_BYTES = 4 * 1024 * 1024;
@@ -12,7 +13,7 @@ const STALE_MS = 24 * 60 * 60 * 1000;
 export interface UploadOptions {
   /** Where partial uploads live while they arrive. */
   partsDir: string;
-  /** Where finished PDFs are kept; Document Intelligence reads them from here. */
+  /** Where finished files are kept; Document Intelligence (PDF) and the document service (text) read them from here. */
   libraryDir: string;
   newId: () => string;
   /** Hands the finished file to the document service. */
@@ -28,10 +29,14 @@ export interface UploadService {
 
 interface Pending { name: string; bytes: number; received: number; next: number }
 
-/** A file name that is safe on Windows and still recognisable. */
+const EXTENSION = /\.([A-Za-z0-9]{1,10})$/;
+
+/** A file name that is safe on Windows and still recognisable. It keeps its extension (lower case), which decides how it is read; none means text. */
 export function safeName(name: string): string {
-  const base = path.basename(name).replace(/\.pdf$/i, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').slice(0, 120);
-  return `${base || 'documento'}.pdf`;
+  const file = path.basename(name);
+  const extension = (EXTENSION.exec(file)?.[1] ?? 'txt').toLowerCase();
+  const base = file.replace(EXTENSION, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').slice(0, 120);
+  return `${base || 'documento'}.${extension}`;
 }
 
 export function createUploadService(options: UploadOptions): UploadService {
@@ -61,9 +66,11 @@ export function createUploadService(options: UploadOptions): UploadService {
     start(input) {
       const r = fields(input, ['name', 'bytes'], 'input');
       const name = text(r.name, 500, 'input.name', { required: true });
-      if (!/\.pdf$/i.test(name)) throw new StudyError('INVALID_INPUT', 'Solo se incorporan archivos PDF');
+      const pdf = /\.pdf$/i.test(name);
+      if (!pdf && NOT_YET_FORMATS.test(name)) throw new StudyError('INVALID_INPUT', `El formato ${path.extname(name).toLowerCase()} aún no se incorpora`);
       if (!Number.isSafeInteger(r.bytes) || (r.bytes as number) <= 0) throw new StudyError('INVALID_INPUT', 'El archivo está vacío');
-      if ((r.bytes as number) > MAX_UPLOAD_BYTES) throw new StudyError('INVALID_INPUT', `El archivo supera ${MAX_UPLOAD_BYTES / 1024 / 1024} MiB`);
+      const max = pdf ? MAX_UPLOAD_BYTES : MAX_TEXT_BYTES;
+      if ((r.bytes as number) > max) throw new StudyError('INVALID_INPUT', `El archivo supera ${max / 1024 / 1024} MiB`);
       const uploadId = newId();
       fs.writeFileSync(partPath(uploadId), '');
       pending.set(uploadId, { name, bytes: r.bytes as number, received: 0, next: 0 });
@@ -90,16 +97,20 @@ export function createUploadService(options: UploadOptions): UploadService {
       const part = partPath(uploadId);
       try {
         if (upload.received !== upload.bytes) throw new StudyError('INVALID_INPUT', 'La subida está incompleta; vuelve a subir el archivo');
-        const head = Buffer.alloc(5);
-        const fd = fs.openSync(part, 'r');
-        try { fs.readSync(fd, head, 0, 5, 0); } finally { fs.closeSync(fd); }
-        if (head.toString('latin1') !== '%PDF-') throw new StudyError('INVALID_INPUT', 'El archivo no es un PDF');
+        if (/\.pdf$/i.test(upload.name)) {
+          const head = Buffer.alloc(5);
+          const fd = fs.openSync(part, 'r');
+          try { fs.readSync(fd, head, 0, 5, 0); } finally { fs.closeSync(fd); }
+          if (head.toString('latin1') !== '%PDF-') throw new StudyError('INVALID_INPUT', 'El archivo no es un PDF');
+        }
         fs.mkdirSync(libraryDir, { recursive: true });
         const file = path.join(/*turbopackIgnore: true*/ libraryDir, `${uploadId.slice(0, 8)}-${safeName(upload.name)}`);
         fs.renameSync(part, file);
         pending.delete(uploadId);
         const title = typeof r.title === 'string' && r.title.trim() ? r.title.trim().slice(0, 500) : path.basename(upload.name, path.extname(upload.name));
-        return options.incorporate(file, title);
+        // A text is read as soon as it arrives, so a refusal (not UTF-8) must not leave the file in the library.
+        try { return options.incorporate(file, title); }
+        catch (error) { fs.rmSync(file, { force: true }); throw error; }
       } catch (error) {
         drop(uploadId);
         throw error;

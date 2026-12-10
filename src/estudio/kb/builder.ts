@@ -1,5 +1,5 @@
 import type { StudyDocument } from '../documents/types.ts';
-import { formatPdfAnchor, LINE_BREAK_HYPHEN } from '../documents/citas.ts';
+import { LINE_BREAK_HYPHEN } from '../documents/citas.ts';
 import { newKbId } from './records.ts';
 import { AMBITO, AUTHOR } from './repo.ts';
 import type { KbEntity, KbFact, KbQuestion, KbSourceDerived, KbSourceOriginal, KbSynthesis } from './types.ts';
@@ -16,15 +16,18 @@ export const escapeBody = (text: string) => text.replace(/(?<!\\)<(\/?)(clause|f
 /** The quote as KBOL compares it: words split at a line break are joined first, as `kbol citations` does, then spaces collapse. */
 export const quoteContext = (quote: string) => quote.replace(LINE_BREAK_HYPHEN, '$1$2').replace(/\s+/g, ' ').trim();
 
-/** The PDF of an incorporated paper, identified by its own hash. */
+/** The original of an incorporated document (a PDF, or a text cited by lines against itself), identified by its own hash. */
 export function fuenteOriginal(doc: StudyDocument, extra: { origen: string; acceso: string }): Built<KbSourceOriginal> {
   if (doc.status !== 'listo' || !doc.original) throw new Error('Solo se registran documentos ya incorporados');
+  const text = !!doc.texto;
   const record: KbSourceOriginal = {
-    ...common, id: newKbId('source'), type: 'source', title: line(doc.title), description: line(`PDF incorporado al estudio (${doc.paginas ?? '?'} páginas).`),
+    ...common, id: newKbId('source'), type: 'source', title: line(doc.title),
+    description: line(text ? `Texto incorporado al estudio (${doc.texto!.lineas} líneas).` : `PDF incorporado al estudio (${doc.paginas ?? '?'} páginas).`),
     sources: [], state: 'registered', subtype: 'original', origin: line(extra.origen, 1000),
-    location: `store:sha256/${doc.original.sha256}`, format: 'application/pdf', sha256: doc.original.sha256, access: line(extra.acceso, 500),
+    location: `store:sha256/${doc.original.sha256}`, format: text ? (doc.texto!.markdown ? 'text/markdown' : 'text/plain') : 'application/pdf',
+    sha256: doc.original.sha256, access: line(extra.acceso, 500),
   };
-  return { record, body: escapeBody(`# ${record.title}\n\nPDF original del estudio, en el almacén de Document Intelligence por su huella. Ruta al incorporarlo: \`${doc.path}\`.`) };
+  return { record, body: escapeBody(`# ${record.title}\n\n${text ? 'Texto' : 'PDF'} original del estudio, en el almacén de Document Intelligence por su huella. Ruta al incorporarlo: \`${doc.path}\`.`) };
 }
 
 /** The structure-v1 representation of a paper's PDF, against which its citations resolve. */
@@ -57,10 +60,12 @@ export function entidad(input: { nombre: string; clase_entidad: string; alias?: 
 
 export interface FactInput {
   original: string;
-  derivada: string;
-  /** SHA-256 of the original PDF: `kbol citations` compares the citation hash with the source's own hash. */
+  /** The representation the anchor resolves against; none when it resolves against the original itself (a text cited by lines). */
+  derivada: string | null;
+  /** SHA-256 of the original: `kbol citations` compares the citation hash with the source's own hash. */
   originalSha256: string;
-  page: number;
+  /** `pdf-v1:p=N` or `lines-v1:<ini>-<fin>`. */
+  anchor: string;
   quote: string;
   afirmacion: string;
   titulo: string;
@@ -74,18 +79,18 @@ export interface FactInput {
 
 const PRECISION = { dia: 'day', mes: 'month', anio: 'year' } as const;
 
-/** A claim of a paper, with its literal quote at a physical page; the date is that of the paper's statement. */
+/** A claim of a document, with its literal quote at a physical page or in a range of lines; the date is that of the document's statement. */
 export function hechoFromQuote(input: FactInput): Built<KbFact> {
   const record: KbFact = {
     ...common, id: newKbId('fact'), type: 'fact', title: line(input.titulo), description: line(input.afirmacion),
-    sources: [{ id: 's1', resource: input.original, representation_id: input.derivada, hash: input.originalSha256, anchor: formatPdfAnchor(input.page), context: quoteContext(input.quote) }],
+    sources: [{ id: 's1', resource: input.original, ...(input.derivada ? { representation_id: input.derivada } : {}), hash: input.originalSha256, anchor: input.anchor, context: quoteContext(input.quote) }],
     state: 'proposed', claim: input.afirmacion.trim(), evidence_class: 'declared', precision: PRECISION[input.precision], date: input.fecha,
     based_on: [input.original], ...(input.entidades.length ? { affects: input.entidades } : {}),
     ...(input.sustituye?.length ? { supersedes: input.sustituye } : {}),
   };
   const who = input.origen === 'tutor' ? `Propuesta del tutor, confirmada por ${nombreEstudiante()}.` : `Capturada por ${nombreEstudiante()}.`;
   const sustituye = input.sustituye?.length ? `\n\nSustituye a ${input.sustituye.map(id => `\`${id}\``).join(', ')}.` : '';
-  return { record, body: escapeBody(`# ${record.title}\n\nLo que declara la fuente \`${input.original}\`. ${who}\n\n- \`${formatPdfAnchor(input.page)}\`: «${record.sources[0]!.context}»${sustituye}`) };
+  return { record, body: escapeBody(`# ${record.title}\n\nLo que declara la fuente \`${input.original}\`. ${who}\n\n- \`${input.anchor}\`: «${record.sources[0]!.context}»${sustituye}`) };
 }
 
 const SUBTIPO = { incognita: 'unknown', discrepancia: 'discrepancy' } as const;

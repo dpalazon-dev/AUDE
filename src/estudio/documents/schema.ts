@@ -13,7 +13,7 @@ const number = (v: unknown, p: string) => (typeof v === 'number' && Number.isFin
 
 export function parseDocument(value: unknown): StudyDocument {
   const r = fields(value, ['id', 'revision', 'title', 'path', 'status', 'error', 'startedAt', 'finishedAt', 'original', 'doclingSha256',
-    'estructuraSha256', 'paginas', 'contraste', 'revisar', 'areaId'], 'document');
+    'estructuraSha256', 'paginas', 'contraste', 'revisar', 'areaId', 'texto'], 'document');
   if (!['procesando', 'listo', 'error'].includes(r.status as string)) invalid('document.status has an unsupported value');
   if (!Array.isArray(r.revisar)) invalid('document.revisar must be a list');
   const doc: StudyDocument = {
@@ -39,7 +39,14 @@ export function parseDocument(value: unknown): StudyDocument {
     }),
     revisar: r.revisar.map((x, i) => text(x, 2000, `document.revisar[${i}]`)),
     areaId: areaRef(r.areaId, 'document.areaId'),
+    ...(r.texto === undefined ? {} : {
+      texto: nullable(r.texto, v => {
+        const t = fields(v, ['sha256', 'markdown', 'lineas'], 'document.texto');
+        if (typeof t.markdown !== 'boolean') invalid('document.texto.markdown must be true or false');
+        return { sha256: sha(t.sha256, 'document.texto.sha256'), markdown: t.markdown, lineas: number(t.lineas, 'document.texto.lineas') };
+      }),
+    }),
   };
-  if (doc.status === 'listo' && (doc.original === null || doc.estructuraSha256 === null)) invalid('a ready document needs its original and structure hashes');
+  if (doc.status === 'listo' && (doc.original === null || (doc.estructuraSha256 === null && !doc.texto))) invalid('a ready document needs its original and its structure or text hashes');
   return doc;
 }

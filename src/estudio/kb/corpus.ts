@@ -1,4 +1,5 @@
-import { readEstructura } from '../documents/almacen.ts';
+import { readArtifact, readEstructura } from '../documents/almacen.ts';
+import { decodeText, formatLinesAnchor, markdownHeadings, splitLines, type LineRange } from '../documents/lineas.ts';
 import { unitKind } from '../documents/estructura.ts';
 import { formatPdfAnchor } from '../documents/citas.ts';
 import type { StudyDocument } from '../documents/types.ts';
@@ -19,8 +20,48 @@ export function recordDoc(r: StoredRecord): SearchDoc {
   };
 }
 
+/** A text has no units: it is searched in runs of lines, cut at a blank line once a run is long enough and at the length cap otherwise. */
+const CHUNK_SOFT = 600, CHUNK_HARD = 1200;
+
+function lineChunks(lines: readonly string[]): LineRange[] {
+  const chunks: LineRange[] = [];
+  let start = 0, size = 0;
+  const close = (end: number) => {
+    // A chunk is cited by its first and last lines with something on them.
+    let a = start, b = end;
+    while (a <= b && lines[a]!.trim() === '') a++;
+    while (b >= a && lines[b]!.trim() === '') b--;
+    if (a <= b) chunks.push({ start: a + 1, end: b + 1 });
+    start = end + 1;
+    size = 0;
+  };
+  lines.forEach((line, i) => {
+    size += line.length + 1;
+    if (size >= CHUNK_HARD || (size >= CHUNK_SOFT && line.trim() === '')) close(i);
+  });
+  if (start < lines.length) close(lines.length - 1);
+  return chunks;
+}
+
+/** Every chunk of a ready text is searchable with its lines, so a hit can be cited and opened. */
+function textDocs(doc: StudyDocument, almacen: string): SearchDoc[] {
+  const text = decodeText(readArtifact(almacen, doc.texto!.sha256));
+  if (text === null) throw new Error('El texto no es UTF-8');
+  const lines = splitLines(text);
+  const headings = doc.texto!.markdown ? markdownHeadings(lines) : [];
+  return lineChunks(lines).map(range => {
+    const anchor = formatLinesAnchor(range);
+    const heading = headings.filter(h => h.linea <= range.start).at(-1)?.titulo ?? '';
+    return {
+      id: `documento:${doc.id}#${anchor}`, kind: 'seccion', title: [doc.title, heading].filter(Boolean).join(' › '),
+      text: lines.slice(range.start - 1, range.end).join('\n'), locator: anchor, links: [],
+    };
+  });
+}
+
 /** Every unit of a ready paper is searchable with its physical page, so a hit can be cited and opened. */
 export function sectionDocs(doc: StudyDocument, almacen: string): SearchDoc[] {
+  if (doc.texto) return textDocs(doc, almacen);
   const estructura = readEstructura(almacen, doc.estructuraSha256!);
   return estructura.units.filter(u => u.text.trim() !== '').map(u => ({
     id: `documento:${doc.id}#${u.key}`,

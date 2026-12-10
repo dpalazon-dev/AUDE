@@ -81,7 +81,7 @@ const README = `# Learning
 Base de conocimiento de estudio de ${nombreEstudiante()}, en formato KBOL (registros en modo propuesta, validados con \`kbol validate\`).
 Sin gobernanza: sin arranque, integración ni aprobaciones. Cada lote confirmado en la app Estudio es un commit.
 
-- \`kb/fuentes\`: papers (original y estructura de Document Intelligence); los PDF están en el almacén, fuera de git.
+- \`kb/fuentes\`: documentos (el original y, de un PDF, su estructura de Document Intelligence); los archivos están en el almacén, fuera de git.
 - \`kb/hechos\`: lo que afirma una fuente, con cita literal verificada.
 - \`kb/entidades\`: tareas, métodos, datasets, métricas, conceptos y familias de modelos.
 - \`kb/preguntas\`, \`kb/hipotesis\`, \`kb/sintesis\`: interpretación propia.

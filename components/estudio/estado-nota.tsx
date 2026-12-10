@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { rutaCuaderno, type EnlaceNota, type Pasaje } from "./cuadernos";
-import { rutaLector } from "./documentos";
+import { lineasDeLocalizador, rutaLector } from "./documentos";
 import { estadoDeNota, type Nota } from "./pagina";
 
 /** Lo que quien estudia puede hacer con el estado de una nota; el editor conectado llama al servidor. `true`: se hizo; `false`: falló y el indicador de guardado dice por qué. */
@@ -36,10 +36,13 @@ export function paginaDeLocalizador(localizador: string): number | null {
 	return m && Number(m[1]) > 0 ? Number(m[1]) : null;
 }
 
-/** Dónde abre un pasaje: el lector de su documento en su página; sin página o sin documento, su cuaderno. */
+/** Dónde abre un pasaje: el lector de su documento en su página o en sus líneas («p. 4», «l. 12–18»); sin lugar o sin documento, su cuaderno. */
 export function rutaDePasaje(p: Pasaje): string {
 	const pagina = paginaDeLocalizador(p.localizador);
-	return p.documentId && pagina ? rutaLector(p.documentId, { pagina }) : rutaCuaderno(p.notebookId);
+	const lineas = lineasDeLocalizador(p.localizador);
+	if (!p.documentId) return rutaCuaderno(p.notebookId);
+	if (pagina) return rutaLector(p.documentId, { pagina });
+	return lineas ? rutaLector(p.documentId, { lineas }) : rutaCuaderno(p.notebookId);
 }
 
 /**

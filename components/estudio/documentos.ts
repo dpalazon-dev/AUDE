@@ -8,7 +8,7 @@ import { llamarEstudio } from "./llamar";
 
 export type EstadoDocumento = "procesando" | "listo" | "error";
 
-/** `StudyDocument`: un PDF incorporado con Document Intelligence de KBOL. */
+/** `StudyDocument`: un PDF incorporado con Document Intelligence de KBOL, o un texto, un Markdown o un programa, que se lee y se cita por líneas. */
 export interface DocumentoEstudio {
 	id: string;
 	revision: number;
@@ -22,6 +22,8 @@ export interface DocumentoEstudio {
 	contraste: { recuerdo: number; respaldo: number; paginasSinTexto: number[] } | null;
 	revisar: string[];
 	areaId: string | null;
+	/** Presente si el documento se lee por líneas (`texto` de Estudio); ausente en un PDF. */
+	texto?: { markdown: boolean; lineas: number } | null;
 }
 
 /** `DocumentDetail`: la estructura extraída del documento. */
@@ -38,11 +40,55 @@ export interface DetalleDocumento {
 export interface BloquePagina { clave: string; kind: "seccion" | "tabla" | "figura"; heading: string | null; text: string }
 export interface PaginaDocumento { documentId: string; title: string; page: number; total: number; blocks: BloquePagina[] }
 
-/** `QuoteCheck`: si una cita literal está en la página. */
-export interface ComprobacionCita { estado: "resuelta" | "rota" | "no_comprobable"; motivo: string }
+/** `LinesView`: un texto tal como lo pinta el lector, línea a línea; la línea `n` es `lines[n - 1]`. El índice sale de los títulos de un Markdown. */
+export interface LineasDocumento {
+	documentId: string;
+	title: string;
+	total: number;
+	lines: string[];
+	indice: { titulo: string; nivel: number; linea: number }[];
+	/** El texto es una conversión del original (Word, hoja, HTML), cuya fidelidad no se contrasta con él. */
+	convertida: boolean;
+}
+
+/** Un rango de líneas, ambas incluidas y contadas desde 1; una sola línea tiene `inicio === fin`. */
+export interface RangoDeLineas { inicio: number; fin: number }
+/** Dónde está un pasaje: un número es una página (de un PDF) y un rango son líneas (de un texto). */
+export type Ubicacion = number | RangoDeLineas;
+
+/** `QuoteCheck`: si una cita literal está en la página, o en las líneas, del documento. */
+export interface ComprobacionCita { estado: "resuelta" | "rota" | "no_comprobable"; motivo: string; convertida?: true }
 
 export const ESTADO_DOCUMENTO: Record<EstadoDocumento, string> = { procesando: "Incorporando", listo: "Listo", error: "Error" };
 export const ESTADO_CITA: Record<ComprobacionCita["estado"], string> = { resuelta: "Cita verificada", rota: "Cita rota", no_comprobable: "No comprobable" };
+
+/** La cautela de una cita contra una conversión a texto (Word, hoja, HTML): se dice junto a cada «Cita verificada», nunca se oculta. */
+export const CAUTELA_DE_CONVERSION = "verificada en la conversión a texto, sin contraste con el original";
+
+/** Lo que se dice de una cita comprobada: su estado y el motivo y, si es «Cita verificada» contra una conversión, la cautela. */
+export function lineaDeCita(c: ComprobacionCita): string {
+	return `${ESTADO_CITA[c.estado]}: ${c.motivo}${c.estado === "resuelta" && c.convertida ? ` (${CAUTELA_DE_CONVERSION})` : ""}`;
+}
+
+/** Lo que se lee de un rango de líneas: «l. 12–18», o «l. 12» si es una. Paralelo a «p. 4». */
+export function localizadorDeLineas({ inicio, fin }: RangoDeLineas): string {
+	return inicio === fin ? `l. ${inicio}` : `l. ${inicio}–${fin}`;
+}
+
+/** El rango de un localizador escrito «l. 12–18», «l. 12-18» o «l. 12»; null si no lo es o el rango está vacío o al revés. */
+export function lineasDeLocalizador(localizador: string): RangoDeLineas | null {
+	const m = /^l\.\s*(\d+)(?:\s*[-–—]\s*(\d+))?$/i.exec(localizador.trim());
+	if (!m) return null;
+	const inicio = Number(m[1]), fin = m[2] === undefined ? inicio : Number(m[2]);
+	return inicio >= 1 && fin >= inicio ? { inicio, fin } : null;
+}
+
+/** El localizador de una ubicación: «p. 41» o «l. 12–18». */
+export const localizadorDe = (u: Ubicacion): string => (typeof u === "number" ? `p. ${u}` : localizadorDeLineas(u));
+
+/** La ubicación como la piden las operaciones de Estudio: `page` o `lines`. */
+export const entradaDeUbicacion = (u: Ubicacion): { page: number } | { lines: { start: number; end: number } } =>
+	typeof u === "number" ? { page: u } : { lines: { start: u.inicio, end: u.fin } };
 
 /** El rótulo de una sección: número y título sin repetir (`sectionLabel` de Estudio). */
 export function rotuloSeccion(numero: string | null | undefined, titulo: string | null | undefined): string {
@@ -58,10 +104,11 @@ export const RUTA_BIBLIOTECA = "/biblioteca";
 export const ANCLA_SUBIR = "subir";
 
 /** El lector de un documento; abierto desde una unidad, lleva la unidad para vincular lo que se capture. */
-export function rutaLector(documentId: string, opciones: { unidad?: string; pagina?: number } = {}): string {
+export function rutaLector(documentId: string, opciones: { unidad?: string; pagina?: number; lineas?: RangoDeLineas } = {}): string {
 	const q = new URLSearchParams();
 	if (opciones.unidad) q.set("unidad", opciones.unidad);
 	if (opciones.pagina) q.set("pagina", String(opciones.pagina));
+	if (opciones.lineas) q.set("lineas", `${opciones.lineas.inicio}-${opciones.lineas.fin}`);
 	const consulta = q.toString();
 	return `${RUTA_BIBLIOTECA}/${encodeURIComponent(documentId)}${consulta ? `?${consulta}` : ""}`;
 }
@@ -88,7 +135,7 @@ function aBase64(bytes: Uint8Array): string {
 	return btoa(binario);
 }
 
-/** Envía un PDF por trozos (las llamadas a Estudio son JSON con tope de tamaño) y lo pasa a Document Intelligence. */
+/** Envía un archivo por trozos (las llamadas a Estudio son JSON con tope de tamaño): un PDF pasa a Document Intelligence y un texto se incorpora tal cual. */
 export async function subirArchivo(archivo: ArchivoSubida, alAvanzar: (p: ProgresoSubida) => void): Promise<DocumentoEstudio> {
 	const { uploadId, chunkBytes } = await llamarEstudio<{ uploadId: string; chunkBytes: number }>("subir-inicio", { name: archivo.name, bytes: archivo.size });
 	try {

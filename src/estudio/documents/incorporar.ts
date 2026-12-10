@@ -4,10 +4,11 @@ import path from 'node:path';
 import { fields, id, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { StudyError } from '../study/types.ts';
-import { readArtifact, readEstructura } from './almacen.ts';
+import { readArtifact, readEstructura, writeArtifact } from './almacen.ts';
 import { verifyQuote, type QuoteCheck } from './citas.ts';
 import { sectionLabel, unitKind, type EstructuraUnit, type EstructuraV1, type PartType } from './estructura.ts';
-import type { StudyDocument } from './types.ts';
+import { decodeText, markdownHeadings, parseLinesLocator, placeOf, splitLines, verifyLines, type Heading, type LineRange } from './lineas.ts';
+import { isConverted, MAX_TEXT_BYTES, NOT_YET_FORMATS, type StudyDocument } from './types.ts';
 import { KBOL_ULTIMO_RECURSO, errorDeUv } from '../kbol-requisitos.ts';
 import { comprobarDocling } from '../docling.ts';
 import { killTree } from '../arbol-de-procesos.ts';
@@ -103,11 +104,18 @@ export interface DocumentDetail {
 export interface PageBlock { clave: string; kind: 'seccion' | 'tabla' | 'figura'; heading: string | null; text: string }
 export interface PageView { documentId: string; title: string; page: number; total: number; blocks: PageBlock[] }
 
+/** A text document as the reader shows it: every line, in order, numbered from 1 by its position. The index is the Markdown headings, if any. */
+export interface LinesView { documentId: string; title: string; total: number; lines: string[]; indice: Heading[]; convertida: boolean }
+
 export interface DocumentService {
   list(): StudyDocument[];
   page(input: unknown): PageView;
+  /** The text of a document cited by lines (a text, Markdown or code file). */
+  lines(input: unknown): LinesView;
   incorporate(input: unknown): StudyDocument;
   detail(input: unknown): DocumentDetail;
+  /** Whether the literal quote is on the page (`page`) or in the lines (`lines: { start, end? }`) of the document, with the same
+   * normalization and states for both. */
   verify(input: unknown): QuoteCheck;
   /** Text of the cited sections, or of the abstract, introduction and conclusions, capped for a model prompt.
    * Throws when the document is unavailable or the locator matches nothing: a task must never silently lose its grounding. */
@@ -115,7 +123,7 @@ export interface DocumentService {
   /** All the text of the document, or of the sections a locator names, without references or acknowledgements, capped for a
    * model prompt; says whether the cap cut something. Throws like `excerpt`. */
   fullText(documentId: string, locator: string | undefined, max: number): { text: string; truncated: boolean };
-  /** Throws when a locator (section number or key, or a page as "p. N") matches no section of a readable document.
+  /** Throws when a locator (section number or key, or a page as "p. N"; for a text, its lines as "l. N–M") matches nothing in a readable document.
    * An unreadable document is not judged here: practising reports it. */
   checkLocator(documentId: string, locator: string): void;
   /** Resolves once queued incorporations have finished; for orderly shutdown and tests. */
@@ -128,6 +136,8 @@ export interface DocumentOptions {
   area?: () => string | null;
 }
 
+/** `https://…`, `ftp://…`: an address, not a file. Two letters at least, so that a drive (`C://`) is not one. */
+const NETWORK_ADDRESS = /^[a-z][a-z0-9+.-]+:\/\//i;
 const NOT_TEACHING = new Set<PartType>(['references', 'acknowledgments']);
 const SUMMARY_TYPES = new Set<PartType>(['abstract', 'introduction', 'conclusions']);
 
@@ -140,10 +150,29 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
     store.saveDocument({ ...doc, revision: doc.revision + 1, status: 'error', error: 'Incorporación interrumpida: vuelve a incorporarlo.', finishedAt: now() }, doc.revision);
   }
 
-  function ready(documentId: string): { doc: StudyDocument; estructura: EstructuraV1 } {
+  function listo(documentId: string): StudyDocument {
     const doc = store.getDocument(documentId);
     if (!doc) throw new StudyError('NOT_FOUND', `Document ${documentId} does not exist`);
     if (doc.status !== 'listo') throw new StudyError('INVALID_TRANSITION', `El documento está ${doc.status}`);
+    return doc;
+  }
+
+  /** The lines of a text document, read from the store and checked against its hash. */
+  function readLines(doc: StudyDocument): string[] {
+    const text = decodeText(readArtifact(config.almacen, doc.texto!.sha256));
+    if (text === null) throw new StudyError('CORRUPT_DATA', 'El texto del almacén no es UTF-8');
+    return splitLines(text);
+  }
+
+  /** A text document's lines for the tutor and the practice; a missing one never yields an ungrounded excerpt. */
+  function linesForTask(documentId: string): string[] {
+    try { return readLines(listo(documentId)); }
+    catch (error) { throw new StudyError('INVALID_TRANSITION', `El documento vinculado no está disponible (${(error as Error).message}); vuelve a incorporarlo o quítalo de la unidad.`); }
+  }
+
+  function ready(documentId: string): { doc: StudyDocument; estructura: EstructuraV1 } {
+    const doc = listo(documentId);
+    if (doc.texto) throw new StudyError('INVALID_INPUT', 'Este documento se lee por líneas, no por páginas');
     const estructura = readEstructura(config.almacen, doc.estructuraSha256!);
     if (estructura.original_sha256 !== doc.original!.sha256) throw new StudyError('CORRUPT_DATA', 'La representación no deriva del original de este documento');
     return { doc, estructura };
@@ -176,17 +205,68 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
     onChange();
   }
 
+  /** A text, Markdown or code file needs no Document Intelligence: the file itself, stored by its hash, is read and cited by lines
+   * (KBOL resolves `lines-v1` against the original), so it is ready as soon as it is stored. */
+  function incorporateText(file: string, title: string): StudyDocument {
+    const size = fs.statSync(file).size;
+    if (size === 0) throw new StudyError('INVALID_INPUT', 'El archivo está vacío');
+    if (size > MAX_TEXT_BYTES) throw new StudyError('INVALID_INPUT', `El archivo supera ${MAX_TEXT_BYTES / 1024 / 1024} MiB`);
+    const bytes = fs.readFileSync(file);
+    const content = decodeText(bytes);
+    if (content === null || content.includes('\0')) throw new StudyError('INVALID_INPUT', 'El archivo no es un texto UTF-8 ni un PDF');
+    const sha256 = writeArtifact(config.almacen, bytes);
+    const at = now();
+    return store.saveDocument({
+      id: newId(), revision: 1, title, path: file, status: 'listo', error: null, startedAt: at, finishedAt: at,
+      original: { sha256, bytes: bytes.length }, doclingSha256: null, estructuraSha256: null, paginas: null, contraste: null, revisar: [],
+      areaId: options.area?.() ?? null, texto: { sha256, markdown: /\.(md|markdown)$/i.test(file), lineas: splitLines(content).length },
+    }, null);
+  }
+
+  /** The literal quote in the lines of a text document, against the text in the store (and, for a conversion, the original). */
+  function verifyInLines(doc: StudyDocument, range: LineRange, quote: string): QuoteCheck {
+    const texto = doc.texto!;
+    let bytes: Buffer;
+    try { bytes = readArtifact(config.almacen, texto.sha256); }
+    catch (error) {
+      if (/no está en el almacén/.test((error as Error).message)) return { estado: 'no_comprobable', motivo: 'el texto no está en el almacén' };
+      if (/no coincide con su huella/.test((error as Error).message)) return { estado: 'rota', motivo: 'el texto del almacén no coincide con la huella de la fuente' };
+      throw error;
+    }
+    const content = decodeText(bytes);
+    if (content === null) return { estado: 'rota', motivo: 'el texto no es UTF-8' };
+    const check = verifyLines(content, range, quote);
+    if (check.estado !== 'resuelta' || !isConverted(doc)) return check;
+    try { readArtifact(config.almacen, doc.original!.sha256); }
+    catch (error) {
+      const missing = /no está en el almacén/.test((error as Error).message);
+      return { estado: missing ? 'no_comprobable' : 'rota', motivo: missing ? 'texto conforme; original no disponible' : 'el original del almacén no tiene la huella de la fuente' };
+    }
+    return { ...check, convertida: true };
+  }
+
   return {
     list: () => store.listDocuments().sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+
+    lines(input) {
+      const r = fields(input, ['id'], 'input');
+      const doc = listo(id(r.id, 'input.id'));
+      if (!doc.texto) throw new StudyError('INVALID_INPUT', 'Este documento se lee por páginas, no por líneas');
+      const lines = readLines(doc);
+      return { documentId: doc.id, title: doc.title, total: lines.length, lines, indice: doc.texto.markdown ? markdownHeadings(lines) : [], convertida: isConverted(doc) };
+    },
 
     incorporate(input) {
       const r = fields(input, ['path', 'title'], 'input');
       const file = text(r.path, 2000, 'input.path', { required: true }).trim().replace(/^"(.*)"$/, '$1');
-      if (!path.isAbsolute(file)) throw new StudyError('INVALID_INPUT', 'Indica la ruta completa del PDF');
+      if (NETWORK_ADDRESS.test(file)) throw new StudyError('INVALID_INPUT', 'Solo se incorporan archivos locales, no direcciones de red: guarda la página o el documento en tu equipo y declara su origen al registrarlo');
+      if (!path.isAbsolute(file)) throw new StudyError('INVALID_INPUT', 'Indica la ruta completa del archivo');
       if (/^[\\/]{2}/.test(file)) throw new StudyError('INVALID_INPUT', 'Solo se incorporan archivos locales, no rutas de red');
-      if (!/\.pdf$/i.test(file)) throw new StudyError('INVALID_INPUT', 'Solo se incorporan archivos PDF');
+      const pdf = /\.pdf$/i.test(file);
+      if (!pdf && NOT_YET_FORMATS.test(file)) throw new StudyError('INVALID_INPUT', `El formato ${path.extname(file).toLowerCase()} aún no se incorpora`);
       if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new StudyError('NOT_FOUND', `No existe el archivo ${file}`);
       const title = r.title === undefined || String(r.title).trim() === '' ? path.basename(file, path.extname(file)) : text(r.title, 500, 'input.title');
+      if (!pdf) return incorporateText(file, title);
       const doc = store.saveDocument({
         id: newId(), revision: 1, title, path: file, status: 'procesando', error: null, startedAt: now(), finishedAt: null,
         original: null, doclingSha256: null, estructuraSha256: null, paginas: null, contraste: null, revisar: [], areaId: options.area?.() ?? null,
@@ -213,7 +293,10 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
 
     detail(input) {
       const r = fields(input, ['id'], 'input');
-      const { doc, estructura } = ready(id(r.id, 'input.id'));
+      const found = listo(id(r.id, 'input.id'));
+      // A text has no extracted structure: its index, if it has one, is what `lines` returns.
+      if (found.texto) return { document: found, secciones: [], tablas: [], figuras: [], referencias: [], avisos: [] };
+      const { doc, estructura } = ready(found.id);
       const secciones: SectionSummary[] = [], tablas: FloatSummary[] = [], figuras: FloatSummary[] = [];
       for (const u of estructura.units) {
         const kind = unitKind(u.key);
@@ -224,10 +307,17 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
     },
 
     verify(input) {
-      const r = fields(input, ['documentId', 'page', 'quote'], 'input');
-      const { doc, estructura } = ready(id(r.documentId, 'input.documentId'));
-      if (!Number.isSafeInteger(r.page) || (r.page as number) < 1) throw new StudyError('INVALID_INPUT', 'page must be a positive integer');
-      const check = verifyQuote(estructura, r.page as number, text(r.quote, 4000, 'input.quote'));
+      const r = fields(input, ['documentId', 'page', 'lines', 'quote'], 'input');
+      const found = listo(id(r.documentId, 'input.documentId'));
+      const place = placeOf(r);
+      const quote = text(r.quote, 4000, 'input.quote');
+      if ('lines' in place) {
+        if (!found.texto) throw new StudyError('INVALID_INPUT', 'Este documento se cita por páginas, no por líneas');
+        return verifyInLines(found, place.lines, quote);
+      }
+      if (found.texto) throw new StudyError('INVALID_INPUT', 'Este documento se cita por líneas, no por páginas');
+      const { doc, estructura } = ready(found.id);
+      const check = verifyQuote(estructura, place.page, quote);
       if (check.estado !== 'resuelta') return check;
       try { readArtifact(config.almacen, doc.original!.sha256); }
       catch (error) {
@@ -238,6 +328,10 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
     },
 
     excerpt(documentId, locator, max) {
+      if (store.getDocument(documentId)?.texto) {
+        const joined = textOf(linesForTask(documentId), locator);
+        return joined.length > max ? `${joined.slice(0, max)}\n[…]` : joined;
+      }
       let estructura: EstructuraV1;
       try { estructura = ready(documentId).estructura; }
       catch (error) { throw new StudyError('INVALID_TRANSITION', `El documento vinculado no está disponible (${(error as Error).message}); vuelve a incorporarlo o quítalo de la unidad.`); }
@@ -249,6 +343,10 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
     },
 
     fullText(documentId, locator, max) {
+      if (store.getDocument(documentId)?.texto) {
+        const joined = textOf(linesForTask(documentId), locator);
+        return joined.length > max ? { text: joined.slice(0, max), truncated: true } : { text: joined, truncated: false };
+      }
       let estructura: EstructuraV1;
       try { estructura = ready(documentId).estructura; }
       catch (error) { throw new StudyError('INVALID_TRANSITION', `El documento vinculado no está disponible (${(error as Error).message}); vuelve a incorporarlo o quítalo de la unidad.`); }
@@ -259,6 +357,13 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
     },
 
     checkLocator(documentId, locator) {
+      const found = store.getDocument(documentId);
+      if (found?.texto) {
+        let lines: string[];
+        try { lines = readLines(found); } catch { return; }
+        linesLocated(lines, locator);
+        return;
+      }
       let estructura: EstructuraV1;
       try { estructura = ready(documentId).estructura; } catch { return; }
       located(estructura.units.filter(u => unitKind(u.key) === 'seccion'), locator);
@@ -266,6 +371,21 @@ export function createDocumentService(store: StudyStore, options: DocumentOption
 
     idle: () => queue,
   };
+}
+
+/** The range a locator names in a text of `lines.length` lines: "l. 12–18" as the reader shows it. Throws when it names none. */
+function linesLocated(lines: string[], locator: string): LineRange {
+  const range = parseLinesLocator(locator);
+  if (!range) throw new StudyError('INVALID_INPUT', `El localizador ${locator} no es de un documento por líneas: usa «l. 12–18»`);
+  if (range.end > lines.length) throw new StudyError('INVALID_INPUT', `Las líneas ${range.start}-${range.end} están fuera del texto (${lines.length} líneas)`);
+  return range;
+}
+
+/** The text of a document cited by lines: all of it, or the lines a locator names. */
+function textOf(lines: string[], locator: string | undefined): string {
+  if (!locator) return lines.join('\n');
+  const { start, end } = linesLocated(lines, locator);
+  return lines.slice(start - 1, end).join('\n');
 }
 
 /** A page as the reader shows it: "p. 2", "pág. 2", "página 2". */
