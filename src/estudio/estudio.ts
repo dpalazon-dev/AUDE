@@ -2,7 +2,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Inferencia, Instrucciones, Aprendizaje, ContextoHerramientas, Herramientas } from './entorno.ts';
 import { aportacion } from './aporta.ts';
-import { PRECEDENCE, PROBE_INSTRUCTIONS, STUDY_INSTRUCTIONS, TEACH_INSTRUCTIONS } from './instructions.ts';
+import { LENSES, PRECEDENCE, PROBE_INSTRUCTIONS, STUDY_INSTRUCTIONS, TEACH_INSTRUCTIONS } from './instructions.ts';
 import { createOperations } from './operations.ts';
 import { createLecturas } from './armazon.ts';
 import { leerInicio, leerPorDecidir } from './inicio.ts';
@@ -364,6 +364,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     { agents: ['prober', 'teacher'], text: STUDY_INSTRUCTIONS },
     { agents: ['prober'], text: PROBE_INSTRUCTIONS },
     { agents: ['teacher'], text: TEACH_INSTRUCTIONS },
+    { agents: ['prober', 'teacher'], text: LENSES },
     { agents: ['prober', 'teacher'], text: context => sessions.briefingFor(context) },
   ];
 
