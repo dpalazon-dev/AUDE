@@ -33,7 +33,7 @@ export function TrazaRegulador({ entradas }: { entradas: readonly EntradaTraza[]
 		<ul className="mt-3 space-y-1" data-traza>
 			{entradas.map(e => (
 				<li key={e.attemptId} data-efecto={e.effect} data-intento={e.attemptId}>
-					<span className="tabular-nums text-muted-foreground">{diaCorto(e.day)} · {TAREA[e.taskKind]}</span>: {efectoDeEntrada(e)}
+					<span className="tabular-nums text-muted-foreground">{diaCorto(e.day)} · {TAREA[e.taskKind]}</span>: {efectoDeEntrada(e)}{e.corrected && <span data-corregida> · corregida</span>}
 				</li>
 			))}
 		</ul>

@@ -105,3 +105,35 @@ test('el tipo de fallo que lee el modelo no llega a los datos si quien estudia n
   progreso = await call<Progreso>('progreso');
   assert.deepEqual(progreso.failures, { estructural: 1 }, 'solo cuenta el que quien estudia eligió, no el del modelo');
 });
+
+test('una Corrección añade una valoración a un intento valorado: la última manda y la anterior se conserva', async t => {
+  const call = await fixture(t);
+  type Progreso = { units: { unitId: string; trace: { attemptId: string; corrected: boolean; effect: string; days: number | null }[] }[]; calibration: { attempts: number; brier: number } | null };
+  type Leido = Publico & { attempt: { grades: { fidelity: number; correction: boolean }[] } };
+  type Lectura = Unidad & { etapa: { kind: string } };
+  const unidad = await call<{ id: string }>('crear-unidad', { title: 'Caminos mínimos' });
+  const abierto = await call<Publico & { attempt: { taskKind: string } }>('empezar', { unitId: unidad.id, confidence: 60 });
+  const uso = abierto.attempt.taskKind === 'aplicada' ? { use: 1 } : {};
+  const attemptId = abierto.attempt.id;
+  await call('guardar-respuesta', { attemptId, answer: 'Porque una vez fijada una distancia no se revisa.' });
+  await call('congelar', { attemptId });
+
+  await call('autoevaluar', { attemptId, fidelity: 0, ...uso });
+  const antes = await call<Lectura>('unidad', { id: unidad.id });
+  const progresoAntes = await call<Progreso>('progreso');
+  assert.equal(antes.etapa.kind, 'reaprendiendo');
+  assert.deepEqual(progresoAntes.units[0]?.trace.map(e => [e.corrected, e.effect]), [[false, 'verificar']], 'sin Corrección la traza no marca nada');
+
+  await call('autoevaluar', { attemptId, fidelity: 3, ...uso });
+  const despues = await call<Lectura>('unidad', { id: unidad.id });
+  const progresoDespues = await call<Progreso>('progreso');
+  assert.deepEqual(despues.intentos.map(i => i.fidelidad), [3], 'la última valoración manda');
+  assert.equal(despues.etapa.kind, 'intervalo', 'la etapa se recalcula');
+  assert.notEqual(despues.proximoRepaso, antes.proximoRepaso, 'el calendario se recalcula');
+  assert.deepEqual(progresoDespues.units[0]?.trace.map(e => [e.corrected, e.effect, e.days]), [[true, 'intervalo', 2]], 'la traza marca la Corrección');
+  assert.ok(progresoAntes.calibration && progresoDespues.calibration);
+  assert.ok(Math.abs(progresoAntes.calibration.brier - 0.36) < 1e-9 && Math.abs(progresoDespues.calibration.brier - 0.16) < 1e-9, 'la calibración se recalcula');
+
+  const leido = await call<Leido>('intento', { attemptId });
+  assert.deepEqual(leido.attempt.grades.map(g => [g.fidelity, g.correction]), [[0, false], [3, true]], 'la valoración anterior se conserva');
+});

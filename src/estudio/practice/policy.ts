@@ -49,6 +49,8 @@ export interface TraceEntry {
   fidelity: number;
   modelFidelity: number | null;
   failureType: FailureType | null;
+  /** The grade used is a Corrección: the learner replaced an earlier self-grade of this attempt, which is kept. */
+  corrected: boolean;
   eligible: boolean;
   success: boolean;
   effect: TraceEffect;
@@ -106,7 +108,7 @@ export function regulate(unit: StudyUnit, attempts: readonly PracticeAttempt[], 
     if (grade.failureType) state.lastFailure = grade.failureType;
     const entry = (eligible: boolean, effect: TraceEffect, days: number | null) => trace?.push({
       attemptId: attempt.id, at: attempt.frozenAt!, day, taskKind: attempt.taskKind, confidence: attempt.confidence, access, fidelity: grade.fidelity,
-      modelFidelity: judgment?.fidelity ?? null, failureType: grade.failureType, eligible, success, effect, days, nextTaskKind: state.nextTaskKind,
+      modelFidelity: judgment?.fidelity ?? null, failureType: grade.failureType, corrected: grade.correction, eligible, success, effect, days, nextTaskKind: state.nextTaskKind,
     });
 
     if (!isEligible(attempt, exposures)) {
