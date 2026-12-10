@@ -18,7 +18,7 @@ export type IntencionLector = "entender" | "contrastar" | "contradiccion";
 
 export type ContextoEstudio =
 	| { tipo: "unidad"; unitId: string }
-	| { tipo: "pasaje"; documentId: string; page: number; quote: string; unitId?: string; intencion?: IntencionLector; nota?: { notebookId: string; blockId: string } }
+	| { tipo: "pasaje"; documentId: string; page?: number; lines?: { start: number; end?: number }; quote: string; unitId?: string; intencion?: IntencionLector; nota?: { notebookId: string; blockId: string } }
 	| { tipo: "intento"; attemptId: string }
 	| { tipo: "recomendacion"; recomendacionId: string };
 

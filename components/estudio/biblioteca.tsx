@@ -48,6 +48,8 @@ const mib = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1).replace(".", 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 
 function datos(d: DocumentoEstudio): string {
+	// Un texto, un Markdown o un programa se lee y se cita por líneas, no por páginas.
+	if (d.texto) return `${d.texto.lineas} ${d.texto.lineas === 1 ? "línea" : "líneas"}`;
 	const partes = [`${d.paginas ?? "?"} páginas`];
 	if (d.contraste) partes.push(`texto recuperado: ${String(Math.round(d.contraste.recuerdo * 1000) / 10).replace(".", ",")} %`);
 	if (d.contraste?.paginasSinTexto.length) partes.push(`${d.contraste.paginasSinTexto.length} páginas sin capa de texto`);
@@ -120,9 +122,9 @@ export function BibliotecaEstudio({ documentos, subiendo, detalle, unidades, ocu
 				) : (
 					<>
 						<UploadIcon className="mx-auto size-5 text-muted-foreground" />
-						<p className="mt-2 font-medium">Arrastra aquí tus PDF</p>
+						<p className="mt-2 font-medium">Arrastra aquí tus PDF, textos y programas</p>
 						<p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-							Libros, apuntes, artículos o manuales. Se extraen su texto y su estructura por páginas, y quedan listos para leer, buscar y citar.
+							Libros, apuntes, artículos o manuales. De un PDF se extraen su texto y su estructura por páginas; un texto, un Markdown o un programa se lee por líneas numeradas. Quedan listos para leer, buscar y citar.
 						</p>
 						<Button ref={elegir} data-tutorial="elegir-archivos" className="mt-4" size="sm" disabled={ocupado} onClick={() => selector.current?.click()}>Elegir archivos</Button>
 					</>
@@ -131,7 +133,6 @@ export function BibliotecaEstudio({ documentos, subiendo, detalle, unidades, ocu
 					ref={selector}
 					type="file"
 					name="archivo"
-					accept="application/pdf,.pdf"
 					multiple
 					hidden
 					onChange={(e) => { const f = e.target.files; if (f?.length) acciones.subir([...f]); e.target.value = ""; }}
@@ -147,7 +148,7 @@ export function BibliotecaEstudio({ documentos, subiendo, detalle, unidades, ocu
 				{documentos === null ? (
 					!errorLectura && <p className="text-sm text-muted-foreground">Cargando…</p>
 				) : documentos.length === 0 ? (
-					<p className="text-sm text-muted-foreground">Todavía no hay documentos en este espacio. Arrastra un PDF arriba o incorpóralo desde su ruta.</p>
+					<p className="text-sm text-muted-foreground">Todavía no hay documentos en este espacio. Arrastra un documento arriba o incorpóralo desde su ruta.</p>
 				) : (
 					<ul className="divide-y divide-border">
 						{documentos.map(d => (
@@ -203,7 +204,7 @@ export function BibliotecaEstudio({ documentos, subiendo, detalle, unidades, ocu
 	);
 }
 
-/** Para un PDF que ya está en el disco: se incorpora sin subirlo. */
+/** Para un archivo (PDF, texto o programa) que ya está en el disco: se incorpora sin subirlo. Una dirección de red no se incorpora. */
 function FormularioRuta({ ocupado, incorporar }: { ocupado: boolean; incorporar(ruta: string, titulo: string): void }) {
 	const [ruta, setRuta] = useState("");
 	const [titulo, setTitulo] = useState("");
@@ -215,8 +216,8 @@ function FormularioRuta({ ocupado, incorporar }: { ocupado: boolean; incorporar(
 				onSubmit={(e) => { e.preventDefault(); if (ruta.trim()) { incorporar(ruta.trim(), titulo.trim()); setRuta(""); setTitulo(""); } }}
 			>
 				<input
-					name="path" aria-label="Ruta del PDF" value={ruta} onChange={(e) => setRuta(e.target.value)}
-					placeholder="Ruta completa del PDF, por ejemplo C:\Libros\manual.pdf"
+					name="path" aria-label="Ruta del archivo" value={ruta} onChange={(e) => setRuta(e.target.value)}
+					placeholder="Ruta completa del archivo, por ejemplo C:\Libros\manual.pdf"
 					className="lh-input h-9 rounded-md border border-border bg-background px-3 text-foreground"
 				/>
 				<input

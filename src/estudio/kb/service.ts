@@ -212,7 +212,7 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
           acceso: r.acceso === undefined || r.acceso === '' ? d.acceso : text(r.acceso, 500, 'input.acceso'),
         });
         if (sources.created.length > 0) {
-          await repo.commit(sources.created.map(b => ({ path: recordPath(b.record), text: renderRecord(b.record, b.body) })), `Registra el paper «${doc.title}»`);
+          await repo.commit(sources.created.map(b => ({ path: recordPath(b.record), text: renderRecord(b.record, b.body) })), `Registra el documento «${doc.title}»`);
         }
         return { original: sources.original, derivada: sources.derivada };
       });

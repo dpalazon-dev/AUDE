@@ -22,8 +22,11 @@ export interface DatosDeBorradorDeConocimiento {
 	resumen: string;
 	/** Solo si dice algo más que el resumen (una pregunta o una síntesis, con su texto). */
 	formulacion?: string;
-	/** Solo un hecho: la cita literal de la fuente y, si se conoce, su página. */
-	cita?: { texto: string; pagina?: number };
+	/**
+	 * Solo un hecho: la cita literal de la fuente y, si se conoce, su página o, en un texto, sus líneas («l. 12–18»). `convertida`:
+	 * la cita se verificó contra una conversión a texto del original (Word, hoja, HTML), no contra el original.
+	 */
+	cita?: { texto: string; pagina?: number; lineas?: string; convertida?: true };
 }
 
 const funcion = (nombre: string, args: Record<string, unknown>) => ({ functionCall: { "@call": nombre, args } });
@@ -37,7 +40,14 @@ export function borradorDeConocimiento(d: DatosDeBorradorDeConocimiento): A2uiCr
 		...(d.origen ? { origen: d.origen } : {}),
 		resumen: d.resumen,
 		...(d.formulacion && d.formulacion !== d.resumen ? { formulacion: d.formulacion } : {}),
-		...(d.cita ? { cita: { texto: d.cita.texto, ...(d.cita.pagina ? { pagina: d.cita.pagina } : {}) } } : {}),
+		...(d.cita ? {
+			cita: {
+				texto: d.cita.texto,
+				...(d.cita.pagina ? { pagina: d.cita.pagina } : {}),
+				...(d.cita.lineas ? { lineas: d.cita.lineas } : {}),
+				...(d.cita.convertida ? { convertida: true } : {}),
+			},
+		} : {}),
 	};
 	return {
 		version: "1.0",

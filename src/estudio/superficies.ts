@@ -11,6 +11,7 @@ import { cambioDelPlan, esComponenteDeRegistro, propuestaDePlan } from '../core/
 import type { A2uiCreateSurface } from '../core/a2ui/protocolo.ts';
 import { localDate } from './calendar.ts';
 import { parsePdfAnchor } from './documents/citas.ts';
+import { formatLinesLocator, parseLinesAnchor } from './documents/lineas.ts';
 import { describirOp } from './study/proposals.ts';
 import { fields, id, text } from './study/schema.ts';
 import type { StudyStore } from './study/store.ts';
@@ -72,13 +73,18 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
   function borrador(draftId: string): A2uiCreateSurface | null {
     const draft = store.getDraft(draftId);
     if (!draft) return null;
-    const principal = draft.records[0]!.record as { description?: unknown; sources?: { context?: string; anchor?: string }[] };
+    const principal = draft.records[0]!.record as { description?: unknown; sources?: { context?: string; anchor?: string; representation_id?: string }[] };
     const fuente = draft.kind === 'hecho' ? principal.sources?.find(s => s.context) : undefined;
     const pagina = fuente?.anchor ? parsePdfAnchor(fuente.anchor)?.p : undefined;
+    const lineas = fuente?.anchor ? parseLinesAnchor(fuente.anchor) : null;
     return borradorDeConocimiento({
       id: draft.id, tipo: draft.kind, origen: draft.origin, estado: draft.status, resumen: draft.summary,
       formulacion: draft.kind !== 'hecho' && typeof principal.description === 'string' ? principal.description : undefined,
-      cita: fuente?.context ? { texto: fuente.context, pagina } : undefined,
+      cita: fuente?.context ? {
+        texto: fuente.context, pagina,
+        // Un texto se cita por líneas; si la cita lleva representación, el texto es una conversión del original y se avisa.
+        ...(lineas ? { lineas: formatLinesLocator(lineas), ...(fuente.representation_id ? { convertida: true as const } : {}) } : {}),
+      } : undefined,
     });
   }
 

@@ -73,7 +73,7 @@ test('registering a paper commits its two source records once', async t => {
   const again = await f.kb.registerDocument({ documentId: 'd1' });
   assert.deepEqual(again, first);
   assert.equal(f.repo.get(first.derivada!)?.header.derived_from instanceof Array, true);
-  assert.equal(f.log().filter(m => m.startsWith('Registra el paper')).length, 1);
+  assert.equal(f.log().filter(m => m.startsWith('Registra el documento')).length, 1);
 });
 
 test('capturing a fact verifies the quote and leaves one draft with the fact, the paper sources and new entities; nothing is committed', async t => {
@@ -82,7 +82,7 @@ test('capturing a fact verifies the quote and leaves one draft with the fact, th
   assert.equal(draft.status, 'pendiente');
   assert.deepEqual(draft.records.map(x => x.record.type), ['fact', 'source', 'source', 'entity']);
   const [hecho, , , ent] = draft.records;
-  assert.equal(f.log().some(m => m.startsWith('Registra el paper')), false, 'the tutor commits nothing');
+  assert.equal(f.log().some(m => m.startsWith('Registra el documento')), false, 'the tutor commits nothing');
   assert.equal(hecho!.record.type, 'fact');
   assert.equal((hecho!.record as { sources: { anchor: string }[] }).sources[0]!.anchor, 'pdf-v1:p=1');
   assert.equal(ent!.record.type, 'entity');
