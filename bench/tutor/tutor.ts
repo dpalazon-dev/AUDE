@@ -15,7 +15,7 @@ import { narrationGuardApplies, SEND_TO_USER_DELIVERY_RULE } from '../../src/age
 import { sendToUserApplies, sendToUserTool } from '../../src/agent/tools/send-to-user.ts';
 import { crearEstudio } from '../../src/estudio/estudio.ts';
 import { openStudyStore } from '../../src/estudio/study/store.ts';
-import type { BenchCase } from './cases.ts';
+import type { ConversationCase } from './cases.ts';
 
 const CHAT_ID = 'bench-chat';
 
@@ -32,7 +32,7 @@ type Seeded = { id: string };
 /** Teacher tools close over a chat store, a job store and a spawn seam; only their schemas are used here. */
 const unused = {} as never;
 
-export async function createTutorEnv(c: BenchCase, model: ModeloSpec): Promise<TutorEnv> {
+export async function createTutorEnv(c: ConversationCase, model: ModeloSpec): Promise<TutorEnv> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aude-bench-tutor-'));
   const dataDirectory = path.join(root, 'data');
   const sessions: { id: string; title: string; createdAt: string; updatedAt: string; kind: string; messageCount: number; busy: boolean }[] = [];

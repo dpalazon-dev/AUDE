@@ -35,3 +35,7 @@ The report (`report.md`, `report.json` with the full transcripts, and `usage.jso
 ## Cases
 
 `cases/*.json` hold lists of cases (format and validation: `cases.ts`). Every case is synthetic and invented: no real learner, source or data. Real sources belong to the learner and live only in their own installation. No external benchmark data is included.
+
+### Generator cases
+
+A case with `"agent": "generator"` does not run a conversation: it calls the app's task generator (`generateTask`: its prompt, its request and its parser) once per repetition on a unit of the setup, and the judge reads the request the generator received and the task it returned. The case carries `generation: { unit, kind, previousPrompts? }` (the unit by position in `setup.units`, the task kind to generate) and needs no `opening`, `learner` or `tools`. The model under test is the one `--tutor` names (the strong slot by default, as in the app); there is no simulated learner. A task the parser refuses counts as a failed repetition, as in the app. The report's prompt hash for `generator` is the hash of the generator's system prompt, so two reports show whether the generator's prompt changed between them. The alignment cases live in `cases/alignment.json`.
