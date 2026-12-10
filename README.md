@@ -41,7 +41,7 @@ The name comes from the Latin *sapere aude*: dare to know, dare to think for you
 
 Study is organised around what you want to be able to *do*. Each subject becomes a plan of units, and each unit names a capability and the observable criterion that shows you have it. Practice attempts and spaced reviews come from your own evidence, not from flashcards you did not write.
 
-![A notebook in Aude: you select your own sentence, the tutor answers in the margin with a question, and its retrieval question enters the page only when you accept it](docs/assets/primeros-pasos/4-cuaderno.gif)
+![A notebook in Aude: you select your own sentence, the tutor answers in the margin with a question, and its retrieval question enters the page only when you accept it](docs/assets/first-steps/4-notebook.gif)
 
 ## Features
 
@@ -88,7 +88,7 @@ macOS and Linux targets are inherited from LearnHarness but have not been built 
 
 ### First steps
 
-[First steps](docs/first-steps.md) walks through the first use in five animated steps, from the installer to your first practice attempt ([full video](docs/assets/primeros-pasos/primeros-pasos.mp4), 86 s). Day-to-day usage is in [Getting started](docs/getting-started.md). Shortcuts and appearance are in [Keyboard shortcuts](docs/keyboard.md) and [Themes](docs/themes.md).
+[First steps](docs/first-steps.md) walks through the first use in five animated steps, from the installer to your first practice attempt ([full video](docs/assets/first-steps/first-steps.mp4), 92 s). Day-to-day usage is in [Getting started](docs/getting-started.md). Shortcuts and appearance are in [Keyboard shortcuts](docs/keyboard.md) and [Themes](docs/themes.md).
 
 ## Build from source
 
