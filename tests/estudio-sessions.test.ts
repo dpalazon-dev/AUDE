@@ -134,7 +134,7 @@ test('the briefing labels everything that comes from a conversation summary as a
     previous: [{ date: '2026-11-10', title: 'Charla A', summary: SUMMARY }, { date: '2026-11-09', title: 'Charla B', summary: null }],
   });
   const lines = text.split('\n');
-  for (const content of [SUMMARY.tema, SUMMARY.abierto[0], SUMMARY.siguiente]) {
+  for (const content of [SUMMARY.tema, ...SUMMARY.abierto, SUMMARY.siguiente]) {
     const line = lines.find(l => l.includes(content));
     assert.ok(line, `the briefing carries «${content}»`);
     assert.match(line, /Model's summary/, `«${content}» is labelled as the model's reading`);
