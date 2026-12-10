@@ -10,6 +10,7 @@ import type { StudyStore } from './study/store.ts';
 import { StudyError, type PlanEstado, type PlanProposal, type StudyPlan, type StudyUnit, type TipoElemento, type UnitKind, type UnitPolicy, type UnitStatus } from './study/types.ts';
 import { sugerenciaDeUnaRecomendacion } from './recomendaciones/registro.ts';
 import { describirOp } from './study/proposals.ts';
+import { cadenaDelCiclo } from './study/requisito.ts';
 import type { ConversationView } from './sessions/types.ts';
 import { volcadoDe, type HechoCiclo } from './study/hechos.ts';
 
@@ -67,6 +68,8 @@ export interface ConversacionUnidad {
   resumenError: string | null;
 }
 
+export interface UnidadRequerida { id: string; titulo: string; estado: UnitStatus }
+
 export interface LecturaUnidad {
   id: string;
   revision: number;
@@ -110,6 +113,12 @@ export interface LecturaUnidad {
   /** Falta la Capacidad o el Criterio (tras recortar espacios). Se calcula del estado actual y no se guarda: la
    * pantalla lo dice mientras dure, porque la Rúbrica la dedujo entonces el modelo del título. */
   sinDefinir: boolean;
+  /** El Requisito que quien estudia declaró (ADR 0011): lo que conviene trabajar antes. Informa y nunca bloquea. */
+  requiere: UnidadRequerida[];
+  /** Las unidades que se pueden añadir al Requisito sin cerrar un ciclo, por título. */
+  candidatas: UnidadRequerida[];
+  /** Las unidades que el tutor propuso añadir al Requisito, pendientes de que quien estudia las acepte o descarte. */
+  propuestaRequisito: { requiere: UnidadRequerida[]; motivo: string } | null;
   /** El siguiente paso que la aplicación propone para la unidad (ADR 0004), o null si no hay ninguno. */
   paso: Paso | null;
 }
@@ -135,11 +144,21 @@ const motivoDefinir = () => 'Esta unidad no dice qué persigues ni cómo lo reco
 
 /** El paso propuesto de una unidad, con la prioridad de la spec (variante A del prototipo): propuesta, sin definir,
  * sin volcado, fuente capturada sin reconstruir, repaso vencido, sin fuentes. Nunca bloquea otras acciones: solo las
- * ordena. `sugerenciaPendiente`: la unidad tiene una Propuesta de Capacidad y Criterio sin decidir (la decide quien estudia). */
+ * ordena. `sugerenciaPendiente`: la unidad tiene una Propuesta de Capacidad y Criterio sin decidir (la decide quien estudia).
+ * Si la unidad tiene un Requisito y aún no tiene Intentos, el motivo de cualquier paso lo menciona: nada más cambia (ADR 0012). */
 export function pasoDe(
-  u: Pick<LecturaUnidad, 'estado' | 'capacidad' | 'criterio' | 'volcado' | 'fuentes' | 'proximoRepaso' | 'etapa'> & { sugerenciaPendiente: boolean },
+  u: Pick<LecturaUnidad, 'estado' | 'capacidad' | 'criterio' | 'volcado' | 'fuentes' | 'proximoRepaso' | 'etapa' | 'requiere' | 'intentos'> & { sugerenciaPendiente: boolean },
   hoy: string,
 ): Paso | null {
+  const paso = pasoBase(u, hoy);
+  const antes = u.intentos.length === 0 ? u.requiere.filter(r => r.estado !== 'archivada') : [];
+  return paso && antes.length > 0 ? { ...paso, motivo: paso.motivo + motivoRequisito(antes) } : paso;
+}
+
+/** Lo que conviene trabajar antes, dicho como motivo. Solo lo que sigue vivo: una unidad archivada ya no es una recomendación. */
+const motivoRequisito = (antes: readonly UnidadRequerida[]) => ` Conviene antes: ${antes.map(r => `«${r.titulo}»`).join(', ')}.`;
+
+function pasoBase(u: Parameters<typeof pasoDe>[0], hoy: string): Paso | null {
   if (u.estado === 'archivada') return null;
   if (u.estado === 'propuesta') return { tipo: 'decidir', accion: 'Decide si entra en tu plan', motivo: 'El tutor la propuso; no cambia nada hasta que la confirmes.', boton: 'Revisar propuesta' };
   if (faltaDefinir(u.capacidad, u.criterio) && !u.sugerenciaPendiente) return { tipo: 'definir', accion: 'Define qué quieres poder hacer y cómo lo comprobarás', motivo: motivoDefinir(), boton: 'Definir' };
@@ -306,6 +325,14 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
       repasoVencido: proximoRepaso !== null && proximoRepaso <= hoy,
     });
 
+    const requerida = (id: string): UnidadRequerida[] => { const u = store.getUnit(id); return u ? [{ id: u.id, titulo: u.title, estado: u.status }] : []; };
+    const requiere = (unit.requiere ?? []).flatMap(requerida);
+    const propuesta = unit.sugerenciaRequisito?.estado === 'pendiente' && unit.status !== 'archivada' ? unit.sugerenciaRequisito : null;
+    // Las que se pueden añadir sin cerrar un ciclo: solo las pide la página de la unidad.
+    const todas = completa ? store.listUnits() : [];
+    const candidatas = todas.filter(c => c.id !== unit.id && c.status !== 'archivada' && !unit.requiere?.includes(c.id) && inArea(c, filter) && !cadenaDelCiclo(unit.id, [c.id], todas))
+      .sort((a, b) => a.title.localeCompare(b.title, 'es') || a.id.localeCompare(b.id)).map(c => ({ id: c.id, titulo: c.title, estado: c.status }));
+
     const plan = completa ? options.planes(null).find(p => p.elementos.some(e => e.unitId === unit.id)) ?? null : null;
     const lectura: LecturaUnidad = {
       id: unit.id, revision: unit.revision, titulo: unit.title, estado: unit.status, areaId: unit.areaId,
@@ -329,6 +356,7 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
         }))
         : [],
       sinDefinir: faltaDefinir(unit.capability, unit.criterion),
+      requiere, candidatas, propuestaRequisito: propuesta && { requiere: propuesta.requiere.flatMap(requerida), motivo: propuesta.motivo },
       paso: null,
     };
     lectura.paso = pasoDe({ ...lectura, sugerenciaPendiente: unit.sugerencia?.estado === 'pendiente' }, hoy);

@@ -47,17 +47,19 @@ export function describeState(ops: StudyOperations, filter: string | null = null
   const { units, proposals } = ops.state(filter);
   const byId = new Map(units.map(u => [u.id, u]));
   const linked = new Set(ops.plans(null).flatMap(p => p.elementos.flatMap(e => (e.unitId ? [e.unitId] : []))));
+  // The learner's Requisito of a unit (never a block): what he declared worth working on first.
+  const requires = (u: { requiere?: string[] }) => (u.requiere?.length ? `; requires first: ${u.requiere.map(r => `[${r}]${byId.has(r) ? ` ${byId.get(r)!.title}` : ''}`).join(', ')}` : '');
   const parts: string[] = [];
   if (plans.length === 0) parts.push('No study plan yet.');
   for (const plan of plans) {
     const lines = plan.elementos.map(e => {
       const u = e.unitId ? byId.get(e.unitId) : undefined;
-      return `- [${e.id}] ${e.tipo}: ${e.titulo}${e.fecha ? ` (${e.fecha})` : ''}${e.hecho ? ' (done)' : ''}${u ? ` → unit [${u.id}] (${u.status})${u.capability ? `: ${u.capability}` : ''}` : ''}`;
+      return `- [${e.id}] ${e.tipo}: ${e.titulo}${e.fecha ? ` (${e.fecha})` : ''}${e.hecho ? ' (done)' : ''}${u ? ` → unit [${u.id}] (${u.status})${u.capability ? `: ${u.capability}` : ''}${requires(u)}` : ''}`;
     });
     parts.push(`Plan [${plan.id}] (${plan.estado === 'propuesto' ? 'proposed, awaiting the learner' : 'active'}) goal: ${plan.goal}\n${lines.length ? lines.join('\n') : '(no elements yet)'}`);
   }
   const loose = units.filter(u => u.status === 'activa' && !linked.has(u.id));
-  if (loose.length) parts.push(`Units not in any plan:\n${loose.map(u => `- [${u.id}] ${u.title}${u.capability ? `: ${u.capability}` : ''}`).join('\n')}`);
+  if (loose.length) parts.push(`Units not in any plan:\n${loose.map(u => `- [${u.id}] ${u.title}${u.capability ? `: ${u.capability}` : ''}${requires(u)}`).join('\n')}`);
   const open = proposals.filter(p => p.status === 'pendiente');
   if (open.length) {
     parts.push(`Pending plan changes awaiting the learner:\n${open.map(p => `- [${p.id}] on plan [${p.planId}]: ${p.ops.map(o => (o.op === 'add' ? `add ${o.tipo} "${o.titulo}"` : `${o.op} ${o.elementoId}`)).join(', ')}${p.rationale ? ` — ${p.rationale}` : ''}`).join('\n')}`);
@@ -202,6 +204,29 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
         if (typeof unitId !== 'string') return refused(new StudyError('INVALID_INPUT', 'This conversation is not about a unit: give its unitId'));
         try {
           ops.suggestCapability(unitId, rest, context.chatId);
+          return ok('Suggestion recorded on the unit. The learner will accept or discard it.', { ok: true, unitId });
+        } catch (error) { return refused(error); }
+      },
+    } as AgentTool, {
+      name: 'estudio_proponer_requisito', label: 'Suggest a prerequisite unit',
+      description: "Suggest study units that are worth working on before this one (its Requisito), by unit id as estudio_estado lists them. It only informs: it never blocks anything and the learner decides when to work on what. It waits on the unit until the learner accepts or discards it; accepting adds the units to the ones he already declared. A new suggestion replaces the previous one. A suggestion that would make a unit require itself, even through other units, is refused. Without unitId it applies to the unit of this conversation.",
+      parameters: {
+        type: 'object',
+        properties: {
+          requiere: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'string' }, description: 'Ids of the units that are worth working on first.' },
+          motivo: { type: 'string', maxLength: 4000, description: 'Why, in Spanish and in a sentence.' },
+          unitId: { type: 'string' },
+        },
+        required: ['requiere'],
+        additionalProperties: false,
+      } as never,
+      execute: async (_id: string, input: unknown, signal?: AbortSignal) => {
+        guard(signal);
+        const { unitId: given, ...rest } = (input ?? {}) as { unitId?: unknown };
+        const unitId = given ?? cierre.unidad();
+        if (typeof unitId !== 'string') return refused(new StudyError('INVALID_INPUT', 'This conversation is not about a unit: give its unitId'));
+        try {
+          ops.suggestRequisito(unitId, rest, context.chatId);
           return ok('Suggestion recorded on the unit. The learner will accept or discard it.', { ok: true, unitId });
         } catch (error) { return refused(error); }
       },

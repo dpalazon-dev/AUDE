@@ -41,7 +41,7 @@ _Avoid_: objetivo de aprendizaje, competencia
 La actuación observable que demostraría que la capacidad existe. Es observable si dice qué produce quien estudia sin la fuente y a qué se reconocería, y no es un estado interno como «entender» o «saber».
 
 **Requisito**:
-Una unidad que conviene trabajar antes que otra. Lo propone el tutor y lo confirma quien estudia como cualquier Propuesta; informa el orden y nunca bloquea (ADR 0011).
+Una unidad que conviene trabajar antes que otra. Lo declara quien estudia, o lo propone el tutor y lo confirma quien estudia como cualquier Propuesta; nunca bloquea (ADR 0011). Informa solo como motivo: el del paso propuesto de una unidad sin intentos («conviene antes: …») y el contexto del tutor; no cambia la acción que se sugiere ni reordena la cola diaria (ADR 0012). Un ciclo, incluida una unidad que se requiere a sí misma, se rechaza al guardar.
 _Avoid_: prerrequisito, dependencia
 
 **Fuente**:

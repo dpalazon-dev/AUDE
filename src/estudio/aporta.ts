@@ -68,6 +68,7 @@ export const HERRAMIENTAS: Readonly<Record<string, string>> = {
   estudio_proponer_plan: 'Propone un plan completo (objetivo y elementos: temas, tareas e hitos); queda propuesto hasta que lo aceptes.',
   estudio_cambiar_plan: 'Propone añadir, quitar o reordenar elementos de un plan activo; nada cambia hasta que lo apliques.',
   estudio_proponer_capacidad: 'Sugiere la capacidad y el criterio de una unidad; espera a que los aceptes o los descartes.',
+  estudio_proponer_requisito: 'Sugiere qué unidades conviene trabajar antes que otra; nunca bloquea nada y espera a que lo aceptes o lo descartes.',
   estudio_cerrar_bloque: 'Registra en una unidad el cierre de un bloque de trabajo.',
 };
 

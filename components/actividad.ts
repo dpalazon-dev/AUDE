@@ -30,6 +30,7 @@ const NOMBRES: Record<string, Nombre> = {
 	estudio_estado: { hecho: "Consultar tu plan", enCurso: "Consultando tu plan" },
 	estudio_proponer_hecho: { hecho: "Proponer un hecho", enCurso: "Proponiendo un hecho" },
 	estudio_proponer_capacidad: { hecho: "Proponer una capacidad", enCurso: "Proponiendo una capacidad" },
+	estudio_proponer_requisito: { hecho: "Proponer un requisito", enCurso: "Proponiendo un requisito" },
 	estudio_proponer_plan: { hecho: "Proponer un plan", enCurso: "Proponiendo un plan" },
 	estudio_cambiar_plan: { hecho: "Proponer un cambio en el plan", enCurso: "Proponiendo un cambio en el plan" },
 	estudio_cerrar_bloque: { hecho: "Cerrar el bloque", enCurso: "Cerrando el bloque" },

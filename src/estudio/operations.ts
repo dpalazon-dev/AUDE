@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { applyOps, applyProposal, rejectProposal, staleReason } from './study/proposals.ts';
-import { fields, id, LIMITS, parseCambioPlan, parsePlanOp, parseSource, text } from './study/schema.ts';
+import { fields, id, idList, LIMITS, MAX_REGISTROS, parseCambioPlan, parsePlanOp, parseSource, text } from './study/schema.ts';
+import { comprobarRequisito } from './study/requisito.ts';
 import type { StudyStore } from './study/store.ts';
 import { inArea, type AreaFilter } from './study/areas.ts';
 import {
@@ -46,6 +47,11 @@ export interface StudyOperations {
   suggestCapability(unitId: unknown, input: unknown, chatId: string): StudyUnit;
   acceptSuggestion(input: unknown): StudyUnit;
   discardSuggestion(input: unknown): StudyUnit;
+  /** Units the tutor proposes to add to the Requisito of a unit; a new proposal replaces the previous. Nothing is applied until the learner accepts. */
+  suggestRequisito(unitId: unknown, input: unknown, chatId: string): StudyUnit;
+  /** Adds the proposed units to the Requisito; refused like any save when they would close a cycle. */
+  acceptRequisito(input: unknown): StudyUnit;
+  discardRequisito(input: unknown): StudyUnit;
 }
 
 function kind(value: unknown): UnitKind | null {
@@ -108,6 +114,24 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
     const next: StudyUnit = { ...unit, revision: expected + 1, updatedAt: now(), sugerencia: { ...sugerencia, estado: keep ? 'aceptada' : 'descartada' } };
     if (keep) { next.capability = sugerencia.capability; next.criterion = sugerencia.criterion; }
     return store.saveUnit(next, expected);
+  }
+
+  function requisitoSugerido(input: unknown, keep: boolean): StudyUnit {
+    const r = fields(input, ['id', 'expectedRevision'], 'input');
+    const unit = existingUnit(id(r.id, 'input.id'));
+    const expected = revisionOf(r.expectedRevision);
+    if (unit.status === 'archivada') throw new StudyError('INVALID_TRANSITION', `«${unit.title}» is archived`);
+    const sugerencia = unit.sugerenciaRequisito;
+    if (!sugerencia || sugerencia.estado !== 'pendiente') throw new StudyError('INVALID_TRANSITION', 'Esta unidad no tiene ninguna propuesta de requisito pendiente');
+    const next: StudyUnit = { ...unit, revision: expected + 1, updatedAt: now(), sugerenciaRequisito: { ...sugerencia, estado: keep ? 'aceptada' : 'descartada' } };
+    if (keep) withRequisito(next, [...new Set([...(unit.requiere ?? []), ...sugerencia.requiere])]);
+    return store.saveUnit(next, expected);
+  }
+
+  /** Sets the Requisito of `unit` (a copy about to be saved) after checking it against the other units; an empty list clears it. */
+  function withRequisito(unit: StudyUnit, requiere: readonly string[]): void {
+    const checked = comprobarRequisito(unit.id, requiere, store.listUnits());
+    if (checked.length > 0) unit.requiere = checked; else delete unit.requiere;
   }
 
   return {
@@ -214,7 +238,7 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
     },
 
     editUnit(input) {
-      const r = fields(input, ['id', 'expectedRevision', 'title', 'capability', 'criterion', 'kind', 'policy', 'notes'], 'input');
+      const r = fields(input, ['id', 'expectedRevision', 'title', 'capability', 'criterion', 'kind', 'policy', 'notes', 'requiere'], 'input');
       const unit = existingUnit(id(r.id, 'input.id'));
       const expected = revisionOf(r.expectedRevision);
       const next: StudyUnit = { ...unit, revision: expected + 1, updatedAt: now() };
@@ -224,6 +248,7 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
       if (r.kind !== undefined) next.kind = kind(r.kind);
       if (r.policy !== undefined) next.policy = policy(r.policy);
       if (r.notes !== undefined) next.notes = text(r.notes, LIMITS.notes, 'input.notes');
+      if (r.requiere !== undefined) withRequisito(next, idList(r.requiere, MAX_REGISTROS, 'input.requiere'));
       return store.saveUnit(next, expected);
     },
 
@@ -284,5 +309,22 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
     },
     acceptSuggestion: input => suggestion(input, true),
     discardSuggestion: input => suggestion(input, false),
+
+    suggestRequisito(unitId, input, chatId) {
+      const r = fields(input, ['requiere', 'motivo'], 'input');
+      const unit = existingUnit(id(unitId, 'input.unitId'));
+      if (unit.status === 'archivada') throw new StudyError('INVALID_TRANSITION', `«${unit.title}» is archived`);
+      const requiere = [...new Set(idList(r.requiere, MAX_REGISTROS, 'input.requiere'))];
+      if (requiere.length === 0) throw new StudyError('INVALID_INPUT', 'input.requiere must not be empty');
+      // Se comprueba ya, con lo que se sumaría: una propuesta que cerraría un ciclo no llega a quien estudia.
+      comprobarRequisito(unit.id, [...new Set([...(unit.requiere ?? []), ...requiere])], store.listUnits());
+      const at = now();
+      return store.saveUnit({
+        ...unit, revision: unit.revision + 1, updatedAt: at,
+        sugerenciaRequisito: { requiere, motivo: r.motivo === undefined ? '' : text(r.motivo, LIMITS.rationale, 'input.motivo'), chatId, createdAt: at, estado: 'pendiente' },
+      }, unit.revision);
+    },
+    acceptRequisito: input => requisitoSugerido(input, true),
+    discardRequisito: input => requisitoSugerido(input, false),
   };
 }

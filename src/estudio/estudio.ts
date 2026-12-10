@@ -240,6 +240,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'mostrada-recomendacion': write(recomendaciones.mostrada),
     'aceptar-sugerencia': write(ops.acceptSuggestion),
     'descartar-sugerencia': write(ops.discardSuggestion),
+    // El Requisito que propone el tutor (ticket 27): sumarlo al de la unidad o descartarlo. Declararlo o quitarlo es `editar-unidad`.
+    'aceptar-requisito': write(ops.acceptRequisito),
+    'descartar-requisito': write(ops.discardRequisito),
     'crear-unidad': write(input => ops.createUnit(input, undefined, undefined, filter())),
     'editar-unidad': write(ops.editUnit),
     'confirmar-unidad': write(ops.confirmUnit),

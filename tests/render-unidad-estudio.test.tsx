@@ -13,7 +13,7 @@ import { destinoDelPaso } from "../components/estudio/paso.ts";
 import type { LecturaUnidad } from "../components/estudio/tipos.ts";
 
 const nada = () => {};
-const acciones = { definir: nada, pedirPropuesta: nada, ajustar: nada, confirmar: nada, archivar: nada, moverAEspacio: nada, estudiar: nada, discutir: nada, guardarVolcado: nada, paso: nada, nuevoCuaderno: nada, nuevaNota: nada, nuevaPregunta: nada, generarPreguntas: nada, navegar: nada };
+const acciones = { definir: nada, pedirPropuesta: nada, guardarRequisito: nada, decidirRequisito: nada, ajustar: nada, confirmar: nada, archivar: nada, moverAEspacio: nada, estudiar: nada, discutir: nada, guardarVolcado: nada, paso: nada, nuevoCuaderno: nada, nuevaNota: nada, nuevaPregunta: nada, generarPreguntas: nada, navegar: nada };
 const AHORA = new Date("2026-11-13T10:00:00");
 
 const BASE: LecturaUnidad = {
@@ -56,6 +56,7 @@ const BASE: LecturaUnidad = {
 		resumen: { tema: "Dijkstra con pesos negativos", abierto: ["¿Y Bellman-Ford?"], siguiente: "Probarlo con pesos negativos" }, resumenAntiguo: false, resumenError: null,
 	}],
 	sinDefinir: false,
+	requiere: [], candidatas: [], propuestaRequisito: null,
 	paso: null,
 };
 
@@ -69,6 +70,14 @@ describe("entrada a Conocimiento", () => {
 	it("la página de la unidad ofrece verla en Conocimiento, también archivada", () => {
 		assert.ok(pagina().includes("Ver en Conocimiento"));
 		assert.ok(pagina({ estado: "archivada" }).includes("Ver en Conocimiento"));
+	});
+});
+
+describe("el Requisito en la página de la unidad (ticket 27)", () => {
+	it("aparece en una unidad activa y propuesta, y no en una archivada", () => {
+		assert.match(pagina(), /data-testid="requisito"/);
+		assert.match(pagina({ estado: "propuesta" }), /data-testid="requisito"/);
+		assert.doesNotMatch(pagina({ estado: "archivada" }), /data-testid="requisito"/);
 	});
 });
 

@@ -75,7 +75,7 @@ test('operations validate input and reject unknown fields', async t => {
 test('the tutor drafts a whole plan in one call and proposes changes; only the learner accepting or applying changes the plan', async t => {
   const f = await fixture(t);
   assert.deepEqual(f.tools().map(tool => tool.name).filter(n => n !== 'estudio_buscar' && n !== 'estudio_proponer_hecho'),
-    ['estudio_estado', 'estudio_proponer_plan', 'estudio_cambiar_plan', 'estudio_proponer_capacidad', 'estudio_cerrar_bloque']);
+    ['estudio_estado', 'estudio_proponer_plan', 'estudio_cambiar_plan', 'estudio_proponer_capacidad', 'estudio_proponer_requisito', 'estudio_cerrar_bloque']);
   const tool = (name: string) => f.tools().find(x => x.name === name)!;
   const drafted = await tool('estudio_proponer_plan').execute('t1', { goal: 'Cálculo', elementos: [{ tipo: 'tema', titulo: 'Regla de la cadena' }, { tipo: 'hito', titulo: 'Parcial', fecha: '2027-01-15' }] });
   const planId = (drafted.details as { planId: string }).planId;

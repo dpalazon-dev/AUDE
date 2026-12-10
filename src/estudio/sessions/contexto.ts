@@ -85,10 +85,14 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
       en: `${i.fecha.slice(0, 10)} ${i.tarea}, ${i.estado}${i.fidelidad === null ? '' : `, fidelity ${i.fidelidad}/3`}`,
       es: `${i.fecha.slice(0, 10)} ${i.tarea}, ${INTENTO_ES[i.estado] ?? i.estado}${i.fidelidad === null ? '' : `, fidelidad ${i.fidelidad}/3`}`,
     }));
+    const requisito = u.requiere.filter(r => r.estado !== 'archivada');
+    const propuestos = (u.propuestaRequisito?.requiere ?? []).filter(r => r.estado !== 'archivada');
     const content = [
       `[Study context] — the learner opened this conversation from the unit «${u.titulo}» to study it with you.`,
       ...(u.capacidad ? [`What he wants to be able to do: ${u.capacidad}`] : []),
       ...(u.criterio ? [`How he will know he can: ${u.criterio}`] : []),
+      ...(requisito.length ? [`He declared that it is worth working on these first (it never blocks anything): ${requisito.map(r => `«${r.titulo}»`).join(', ')}.`] : []),
+      ...(propuestos.length ? [`The tutor also suggested, still pending his decision, working on these first: ${propuestos.map(r => `«${r.titulo}»`).join(', ')}.`] : []),
       `Stage: ${u.etapa.label}${u.tipo ? ` · knowledge kind: ${u.tipo}` : ''} · practice: ${u.practicaEfectiva}`,
       `Study cycle: ${ciclo(GRUPO_EN, ['orient', 'expose and capture', 'reconstruct and contrast', 'maintain and use'])}.`,
       ...(fuentes.length ? ['Sources:', ...fuentes.map(f => `- ${f.en}`)] : ['No sources linked yet.']),
@@ -105,6 +109,7 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
     const lineas = [
       ...(u.capacidad ? [`Capacidad: ${u.capacidad}`] : []),
       ...(u.criterio ? [`Criterio: ${u.criterio}`] : []),
+      ...(requisito.length ? [`Conviene antes: ${requisito.map(r => `«${r.titulo}»`).join(', ')}`] : []),
       `Etapa: ${u.etapa.label}`,
       `Ciclo: ${ciclo(GRUPO_ES, ['orientar', 'exponer y capturar', 'reconstruir y contrastar', 'mantener y usar'])}`,
       ...fuentes.map(f => `Fuente ${f.es}`),

@@ -65,6 +65,8 @@ export interface EntradaTraza {
 	nextTaskKind: Tarea;
 }
 
+export interface UnidadRequerida { id: string; titulo: string; estado: "propuesta" | "activa" | "archivada" }
+
 export interface LecturaUnidad {
 	id: string;
 	revision: number;
@@ -112,6 +114,12 @@ export interface LecturaUnidad {
 	}[];
 	/** Falta la Capacidad o el Criterio (tras recortar espacios); del estado actual, no se guarda. */
 	sinDefinir: boolean;
+	/** El Requisito que quien estudia declaró (ADR 0011): lo que conviene trabajar antes. Informa y nunca bloquea. */
+	requiere: UnidadRequerida[];
+	/** Las unidades que se pueden añadir al Requisito sin cerrar un ciclo. */
+	candidatas: UnidadRequerida[];
+	/** Las unidades que el tutor propuso añadir al Requisito, pendientes de aceptar o descartar. */
+	propuestaRequisito: { requiere: UnidadRequerida[]; motivo: string } | null;
 	/** El paso propuesto de la unidad (ADR 0004), o null si no hay ninguno. */
 	paso: Paso | null;
 }
