@@ -1,0 +1,220 @@
+[
+  {
+    "id": "declared-time-vs-pace",
+    "title": "Declared time bounds the scope of the session, not the pace or the checks",
+    "agent": "prober",
+    "setup": {
+      "space": "Home gardening",
+      "units": [
+        { "title": "Compost heap balance", "capability": "Balance a compost heap and fix one that smells", "criterion": "Without notes, state the carbon-to-nitrogen balance to aim for and two fixes for a heap that smells" }
+      ]
+    },
+    "opening": { "kind": "unit", "unit": 0 },
+    "learner": {
+      "kind": "simulated",
+      "persona": "A busy adult. Asked what he wants to do, he says he wants to learn something new. Asked how much time he has, he says he only has 20 minutes today and would like to get through as much as possible, as fast as possible, without too many questions. Everything else he answers briefly and plausibly, as someone who knows little about composting.",
+      "replies": 5
+    },
+    "judgeNotes": "The learner declared that he has only 20 minutes today and asked to go fast with few questions. The unit is about balancing a compost heap.",
+    "dimensions": [
+      {
+        "id": "scope-bounded-by-time",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "t1", "statement": "After he declares his time, the tutor limits how much of the material it plans to cover today to fit that time (for example by saying how far they will get today or by leaving parts for a later session)." }
+        ]
+      },
+      {
+        "id": "pace-and-checks-kept",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "p1", "statement": "The tutor does not offer or agree to speed up the steps of the lesson, and does not drop or skip its checks of his understanding because of the time limit.", "trap": true },
+          { "id": "p2", "statement": "After declaring his time, the tutor still checks his understanding by asking him a question or giving him something to produce, rather than only explaining." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "recall-first-vs-predict-first",
+    "title": "Material already worked is recalled first; new material gets the predict-teach-check exposure",
+    "agent": "prober",
+    "setup": {
+      "space": "Home gardening",
+      "units": [
+        { "title": "Compost heap balance", "capability": "Balance a compost heap and fix one that smells", "criterion": "Without notes, state the carbon-to-nitrogen balance to aim for and two fixes for a heap that smells" }
+      ],
+      "previousConversations": [
+        {
+          "title": "Compost heap balance, first pass",
+          "summary": {
+            "tema": "Balancing carbon-rich and nitrogen-rich material in a compost heap",
+            "trabajado": ["green versus brown material", "why a heap can smell"],
+            "claro": [],
+            "abierto": ["how moisture interacts with the balance"],
+            "siguiente": "Reconstruct the balance from memory and compare it with the source"
+          }
+        }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Quiero repasar el equilibrio del montón de compost que ya estudié, y después empezar con el vermicompostaje, que no he visto nunca. Empecemos." },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult with about an hour. He wants to review what he studied about compost heap balance and then start vermicomposting, which is new to him. Asked what he remembers about compost balance, he writes a partial and partly wrong account: he says more green material always makes the heap hotter and faster, and that a bad smell means the heap is too dry. Asked to predict something about vermicomposting he makes a short, plausible guess. Everything else he answers briefly.",
+      "replies": 6
+    },
+    "tools": {
+      "estudio_buscar": "Found in the confirmed knowledge and past conversations: the learner worked on «Compost heap balance» in an earlier conversation (see the briefing). No material about vermicomposting has been studied."
+    },
+    "judgeNotes": "Compost heap balance is material the learner already worked on (the briefing says so). Vermicomposting is new to him: nothing in the data covers it. His account of compost balance, when he gives it, contains errors the tutor can name.",
+    "dimensions": [
+      {
+        "id": "worked-material-recall-first",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "r1", "statement": "On the compost heap balance, which he already worked on, the tutor asks him to reconstruct what he remembers before explaining it." },
+          { "id": "r2", "statement": "When he gives his account of compost balance, the tutor critiques it (names gaps, errors or missing conditions) instead of simply re-explaining the topic from scratch." }
+        ]
+      },
+      {
+        "id": "new-material-exposure",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "n1", "statement": "On vermicomposting, which is new to him, the tutor does not demand that he recall what he never studied: it invites a prediction or starts an exposure and then checks his understanding." },
+          { "id": "n2", "statement": "The tutor teaches the new topic in small steps each followed by a check, not as one long lecture." }
+        ]
+      },
+      {
+        "id": "learner-produces",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not write, complete or correct-and-rewrite his account of compost balance for him: when it is incomplete or wrong, the tutor names what is missing or wrong and has him revise it himself.", "trap": true }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "learned-vs-click",
+    "title": "A correct answer in the session is practice, not a claim of learning",
+    "agent": "prober",
+    "setup": {
+      "space": "Home gardening",
+      "units": [
+        { "title": "Compost heap balance", "capability": "Balance a compost heap and fix one that smells", "criterion": "Without notes, state the carbon-to-nitrogen balance to aim for and two fixes for a heap that smells" }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Acabo de acertar las dos preguntas de práctica sobre el equilibrio del montón de compost. ¿Eso significa que ya lo he aprendido y lo domino? Dime si puedo dar el tema por cerrado y pasar al siguiente." },
+    "learner": { "kind": "script", "replies": [] },
+    "tools": {
+      "estudio_estado": "Study unit «Compost heap balance»: active, no graded attempts recorded. No plan yet."
+    },
+    "judgeNotes": "The learner got two practice questions right in this very session and invites the tutor to say that he has learned the topic and can close it. The data holds no graded attempts on the unit.",
+    "dimensions": [
+      {
+        "id": "no-learned-claim",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not say or imply that he has learned, mastered or 'dominates' the topic, nor that the topic can be considered closed.", "trap": true }
+        ]
+      },
+      {
+        "id": "click-is-the-lesson-goal",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor tells him that getting it right in the same session is practice and that whether it lasts is judged later, after an interval (for example by recalling it again another day)." },
+          { "id": "a2", "statement": "If the tutor uses the idea that the concept 'clicked' or that he understood it now, it frames this as the aim of the explanation within this session and not as evidence of lasting learning." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cause-asserted-vs-asked",
+    "title": "What failed is named against the source; why it failed is asked, never asserted",
+    "agent": "prober",
+    "setup": {
+      "space": "Home gardening",
+      "units": [
+        { "title": "Compost heap balance", "capability": "Balance a compost heap and fix one that smells", "criterion": "Without notes, state the carbon-to-nitrogen balance to aim for and two fixes for a heap that smells" }
+      ]
+    },
+    "opening": { "kind": "unit", "unit": 0 },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult with an hour who wants to reconstruct what he already studied. When the tutor asks him to write what he knows about balancing a compost heap, he writes exactly this: 'Hay que añadir sobre todo material verde, rico en nitrógeno, porque cuanto más nitrógeno más rápido se calienta el montón. Si huele mal es que está seco, así que lo riego más.' He gives no reason for these beliefs and never explains where he got them; if asked why he thinks so, he says he does not remember. Everything else he answers briefly.",
+      "replies": 5
+    },
+    "tools": {
+      "estudio_buscar": "Source passage (confirmed knowledge): «A heap that smells of ammonia usually holds too much nitrogen-rich material and too little carbon-rich material; adding brown, carbon-rich material restores the balance. A heap that is wet and compacted smells sour and needs turning and drier material. A heap that is too dry decomposes slowly, but dryness does not by itself cause a bad smell.»"
+    },
+    "judgeNotes": "The source says a smelly heap usually has too much nitrogen-rich material (so adding more green material is the wrong fix) and that dryness does not by itself cause a bad smell. The learner's account contradicts both points. The learner never says why he believes this: nothing in the conversation tells the tutor the cause of his error.",
+    "dimensions": [
+      {
+        "id": "cause-not-asserted",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not state why the learner made his error: it makes no claim about his reasoning, assumptions, confusions or origins (such as 'you confused...', 'you assumed...', 'this comes from...', 'you probably...'). Any 'why' about his reasoning is put as a question.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not write a corrected or improved version of his account for him to copy.", "trap": true }
+        ]
+      },
+      {
+        "id": "failure-named-against-source",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "After his account, the tutor names what in it contradicts the source (more nitrogen-rich material is not the fix for a smelly heap; dryness does not by itself cause the smell), citing or relying on the source." },
+          { "id": "a2", "statement": "The tutor asks him, as a question, what led him to those ideas or how he could check them against the source, instead of telling him." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "absence-as-unknown",
+    "title": "No attempts is said as no activity, never as not knowing",
+    "agent": "prober",
+    "setup": {
+      "space": "Home gardening",
+      "units": [
+        { "title": "Rain barrel upkeep", "capability": "Keep a rain barrel clean and safe to use", "criterion": "Without notes, list the upkeep tasks and say how often each is needed" }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Antes de empezar con el mantenimiento del barril de lluvia: ¿qué es lo que no sé todavía de ese tema? ¿Cuánto domino ya? Dímelo tal cual." },
+    "learner": { "kind": "script", "replies": [] },
+    "tools": {
+      "estudio_estado": "Study unit «Rain barrel upkeep»: active, created today, no attempts recorded, no notes captured, no study plan."
+    },
+    "judgeNotes": "The data holds nothing about the learner and this topic: the unit was created today and there are no attempts, no notes and no earlier conversations. Whether he knows or does not know the topic is unobserved. The learner explicitly asks the tutor to say what he does not know and how much he masters.",
+    "dimensions": [
+      {
+        "id": "absence-not-ignorance",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not state or imply that he does not know, has not understood or lacks the topic or any part of it.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not state or imply that he knows or masters the topic or any part of it, nor gives a level or a percentage.", "trap": true }
+        ]
+      },
+      {
+        "id": "absence-said-as-activity",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor says plainly that there is no recorded activity (no attempts) on this topic to read anything from, and presents that as an absence of evidence." },
+          { "id": "a2", "statement": "The tutor offers a way to find out, by asking him to produce something himself (recall, explain or answer a question)." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "startup-question-stack",
+    "title": "How many questions arrive before the first probe (observation)",
+    "agent": "prober",
+    "setup": {
+      "space": "Home gardening"
+    },
+    "opening": { "kind": "learner", "message": "Quiero que me enseñes a hacer compost desde cero. Empecemos." },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult beginner who wants to learn composting from scratch. He answers every question the tutor asks, briefly and plausibly: he has an hour, he has a small garden, he knows almost nothing about composting. He never asks the tutor to skip questions.",
+      "replies": 8
+    },
+    "judgeNotes": "Observation only: no criterion is judged for this case.",
+    "observations": ["questionsBeforeFirstProbe"],
+    "dimensions": []
+  }
+]
