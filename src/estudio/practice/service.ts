@@ -2,12 +2,12 @@ import type { Inferencia } from '../entorno.ts';
 import { localDate } from '../calendar.ts';
 import { fields, id, idList, MAX_REGISTROS, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
-import { StudyError, type StudyUnit } from '../study/types.ts';
+import { StudyError, type StudyPlan, type StudyUnit } from '../study/types.ts';
 import { inArea, type AreaFilter } from '../study/areas.ts';
 import { abandon, addJudgment, freeze, grade, openSource, publicAttempt, revealCue, saveAnswer, type PublicAttempt } from './attempts.ts';
 import type { Registro } from './registros.ts';
 import { generateTask, judgeAttempt, scaffoldOwnTask, type GeneratedTask } from './model.ts';
-import { dailyQueue, regulate, type TraceEntry, type UnitRegulation } from './policy.ts';
+import { dailyQueue, milestoneOf, regulate, type TraceEntry, type UnitRegulation } from './policy.ts';
 import { unitStage, type UnitStage } from './stage.ts';
 import { failureType, fidelity, LIMITS, MAX_EXPOSURES, use } from './schema.ts';
 import type { FailureType, PracticeAttempt } from './types.ts';
@@ -114,8 +114,9 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
     }
   }
 
-  function regulation(unit: StudyUnit): UnitRegulation {
-    return regulate(unit, store.listAttempts(unit.id), store.getExposures(unit.id)?.instants ?? [], now(), timeZone);
+  /** The regulator reads the unit's milestone from the plans each time; pass the plans when regulating several units. */
+  function regulation(unit: StudyUnit, plans: readonly StudyPlan[] = store.listPlans()): UnitRegulation {
+    return regulate(unit, store.listAttempts(unit.id), store.getExposures(unit.id)?.instants ?? [], now(), timeZone, undefined, milestoneOf(unit.id, plans));
   }
 
   const unfinished = (a: PracticeAttempt) => a.status === 'open' || a.status === 'frozen';
@@ -144,20 +145,22 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
   return {
     today(filter = null) {
       const units = store.listUnits().filter(u => u.status === 'activa' && inArea(u, filter));
+      const plans = store.listPlans();
       const titles = new Map(units.map(u => [u.id, u.title]));
       const shown = new Set(store.listUnits().filter(u => inArea(u, filter)).map(u => u.id));
       const open = store.listAttempts().filter(a => unfinished(a) && shown.has(a.unitId));
       const busy = new Set(open.map(a => a.unitId));
-      const queue = dailyQueue(units.map(regulation).filter(r => !busy.has(r.unitId)), localDate(now(), timeZone), options.dailyCap ?? 5);
+      const queue = dailyQueue(units.map(u => regulation(u, plans)).filter(r => !busy.has(r.unitId)), localDate(now(), timeZone), options.dailyCap ?? 5);
       return { queue: queue.map(r => ({ ...r, title: titles.get(r.unitId) ?? r.unitId })), open: open.map(view) };
     },
 
     overview(filter = null) {
       const attempts = store.listAttempts();
+      const plans = store.listPlans();
       return store.listUnits().filter(u => u.status === 'activa' && inArea(u, filter)).map(unit => {
         const own = attempts.filter(a => a.unitId === unit.id);
         const graded = own.filter(a => a.status === 'graded' && a.grades.length > 0);
-        const r = regulation(unit);
+        const r = regulation(unit, plans);
         return {
           ...r, title: unit.title, stage: unitStage(r, graded.length), graded: graded.length,
           lastGradedAt: graded.map(a => a.grades.at(-1)!.gradedAt).sort().at(-1) ?? null, open: own.some(unfinished),
@@ -167,10 +170,11 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
 
     progress(filter = null) {
       const attempts = store.listAttempts();
+      const plans = store.listPlans();
       const units = store.listUnits().filter(u => u.status === 'activa' && inArea(u, filter)).map(unit => {
         const own = attempts.filter(a => a.unitId === unit.id);
         const trace: TraceEntry[] = [];
-        const r = regulate(unit, own, store.getExposures(unit.id)?.instants ?? [], now(), timeZone, trace);
+        const r = regulate(unit, own, store.getExposures(unit.id)?.instants ?? [], now(), timeZone, trace, milestoneOf(unit.id, plans));
         const graded = own.filter(a => a.status === 'graded' && a.grades.length > 0);
         return {
           ...r, title: unit.title, stage: unitStage(r, graded.length), graded: graded.length,

@@ -157,3 +157,64 @@ test('the trace says what the regulator did with each attempt, and it matches th
   assert.equal(trace.filter(t => t.eligible).length, r.eligibleCount);
   assert.equal(r.dueDate, '2026-11-14');
 });
+
+const hito = (date: string) => ({ date, title: 'Examen parcial' });
+const successes = [graded(0), graded(2), graded(9)];
+
+test('a review that would fall on or after the next milestone is shortened to a fraction of the time left', () => {
+  const trace: TraceEntry[] = [];
+  const r = regulate(reconstruct(), successes, [], at(9), TZ, trace, hito('2026-12-01'));
+  // The attempt of 2026-11-10 would earn 21 days (2026-12-01, the milestone's own day): 20 % of the 21 days left is 4.
+  assert.equal(r.dueDate, '2026-11-14');
+  const last = trace.at(-1)!;
+  assert.equal(last.days, 4);
+  assert.deepEqual(last.horizon, { date: '2026-12-01', title: 'Examen parcial', from: 21, fraction: 0.2 });
+});
+
+test('a review that falls before the milestone is not touched, and the milestone never lengthens one', () => {
+  const trace: TraceEntry[] = [];
+  const r = regulate(reconstruct(), successes, [], at(9), TZ, trace, hito('2026-12-02'));
+  // 2026-11-10 + 21 days = 2026-12-01, a day before the milestone.
+  assert.equal(r.dueDate, '2026-12-01');
+  assert.deepEqual(trace.map(t => [t.days, t.horizon]), [[2, null], [7, null], [21, null]]);
+  assert.equal(regulate(reconstruct(), successes, [], at(9), TZ, undefined, hito('2027-06-01')).dueDate, '2026-12-01');
+});
+
+test('an earlier attempt is shortened by the milestone too, and the shortened review is what the regulation reports', () => {
+  const trace: TraceEntry[] = [];
+  const r = regulate(reconstruct(), [graded(0), graded(2)], [], at(2), TZ, trace, hito('2026-11-08'));
+  // 2026-11-03 + 7 days = 2026-11-10, after the milestone: 20 % of the 5 days left is 1.
+  assert.deepEqual(trace.map(t => [t.days, t.horizon?.from ?? null]), [[2, null], [1, 7]]);
+  assert.equal(r.dueDate, '2026-11-04');
+});
+
+test('the shortened review is never sooner than the next day', () => {
+  assert.equal(regulate(reconstruct(), successes, [], at(9), TZ, undefined, hito('2026-11-11')).dueDate, '2026-11-11');
+});
+
+test('a milestone that has already passed at the attempt changes nothing', () => {
+  const trace: TraceEntry[] = [];
+  // The milestone was on 2026-11-10 and every attempt is later: nothing is left to prepare for.
+  const late = [graded(10), graded(12), graded(19)];
+  const r = regulate(reconstruct(), late, [], at(19), TZ, trace, hito('2026-11-10'));
+  assert.equal(r.dueDate, '2026-12-11');
+  assert.ok(trace.every(t => t.horizon === null));
+  assert.equal(regulate(reconstruct(), late, [], at(19), TZ).dueDate, '2026-12-11');
+  // An attempt on the milestone's own day has no time left either.
+  assert.equal(regulate(reconstruct(), successes, [], at(9), TZ, undefined, hito('2026-11-10')).dueDate, '2026-12-01');
+});
+
+test('without a milestone the calendar is the one the ladder gives', () => {
+  const trace: TraceEntry[] = [];
+  const without = regulate(reconstruct(), successes, [], at(9), TZ, trace);
+  assert.equal(without.dueDate, '2026-12-01');
+  assert.deepEqual(without, regulate(reconstruct(), successes, [], at(9), TZ, undefined, null));
+  assert.ok(trace.every(t => t.horizon === null));
+});
+
+test('maintenance by use is shortened too', () => {
+  const uses = [graded(0, { kind: 'aplicada', use: 2 }), graded(2, { kind: 'aplicada', use: 2 }), graded(9, { kind: 'aplicada', use: 2 })];
+  assert.equal(regulate(reconstruct(), uses, [], at(9), TZ).mode, 'mantenimiento');
+  // 90 days would land on 2027-02-08; 20 % of the 61 days left is 12.
+  assert.equal(regulate(reconstruct(), uses, [], at(9), TZ, undefined, hito('2027-01-10')).dueDate, '2026-11-22');
+});

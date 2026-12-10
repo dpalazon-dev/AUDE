@@ -59,6 +59,9 @@ export interface EntradaTraza {
 	effect: EfectoTraza;
 	/** Días hasta el repaso que fijó el intento; en una práctica, solo si lo adelantó. */
 	days: number | null;
+	/** Presente cuando el hito del que depende la unidad acortó el repaso que fijó el intento (`HorizonCut` de `policy.ts`):
+	 * el hito, los días que daba la escalera y la fracción del tiempo restante que lo limitó. */
+	horizon: { date: string; title: string; from: number; fraction: number } | null;
 	nextTaskKind: Tarea;
 }
 
