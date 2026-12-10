@@ -339,10 +339,19 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 			{a.status === "frozen" ? (
 				<Valorar key={a.id} intento={intento} ocupado={ocupado} autoevaluar={acciones.autoevaluar} />
 			) : valoracion && (
-				<p className="mt-8 flex flex-wrap items-center gap-2 text-sm">
-					<span>Tu valoración: {FIDELIDAD[valoracion.fidelity]}{valoracion.failureType ? ` · fallo de ${FALLO[valoracion.failureType].toLowerCase()}` : ""}.</span>
-					<Origen origen="tuyo" />
-				</p>
+				<>
+					<p className="mt-8 flex flex-wrap items-center gap-2 text-sm">
+						<span>Tu valoración: {describirValoracion(valoracion)}.</span>
+						<Origen origen="tuyo" />
+					</p>
+					{a.grades.slice(0, -1).reverse().map((anterior, i) => (
+						<p key={i} className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+							<span>Valoración anterior conservada: {describirValoracion(anterior)}.</span>
+							<Origen origen="tuyo" />
+						</p>
+					))}
+					<Corregir key={a.grades.length} intento={intento} actual={describirValoracion(valoracion)} ocupado={ocupado} autoevaluar={acciones.autoevaluar} />
+				</>
 			)}
 			<div className="mt-8 flex flex-wrap gap-2">
 				{a.status === "graded" && <Button disabled={ocupado} onClick={acciones.salir}>{textoVolver(volver)}</Button>}
@@ -350,6 +359,29 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 			</div>
 			{pie}
 		</Marco>
+	);
+}
+
+/** Una valoración en una frase: la fidelidad y, si la declaró, el tipo de fallo. */
+const describirValoracion = (g: { fidelity: number; failureType: TipoFallo | null }) =>
+	`${FIDELIDAD[g.fidelity]}${g.failureType ? ` · fallo de ${FALLO[g.failureType].toLowerCase()}` : ""}`;
+
+/**
+ * La Corrección de la autoevaluación (ticket 30, GLOSSARY «Corrección»): sobre un intento ya valorado, el mismo formulario
+ * de valoración se abre en el sitio con la valoración actual como lectura encima. Va por `autoevaluar` y añade una
+ * valoración nueva; la anterior se conserva. No lleva motivo: para razonarla, «Discutir con el tutor».
+ */
+function Corregir({ intento, actual, ocupado, autoevaluar }: { intento: IntentoPublico; actual: string; ocupado: boolean; autoevaluar: AccionesIntento["autoevaluar"] }) {
+	const [abierta, setAbierta] = useState(false);
+	if (!abierta) {
+		return <Button className="mt-3" size="sm" variant="outline" disabled={ocupado} onClick={() => setAbierta(true)}>Corregir mi valoración</Button>;
+	}
+	return (
+		<div className="mt-6">
+			<p className="text-sm text-muted-foreground">Valoración actual: {actual}.</p>
+			<Valorar intento={intento} ocupado={ocupado} autoevaluar={autoevaluar} />
+			<Button className="mt-3" size="sm" variant="ghost" disabled={ocupado} onClick={() => setAbierta(false)}>Cancelar</Button>
+		</div>
 	);
 }
 
@@ -571,7 +603,8 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 							if (acepta) void operar("abandonar").then(r => { if (r) router.push(unidad); });
 						});
 					},
-					autoevaluar: (valoracion) => void operar("autoevaluar", valoracion).then(r => { if (r) router.push(unidad); }),
+					// La primera valoración vuelve a la unidad; una Corrección se queda en el intento, que se repinta con ella.
+					autoevaluar: (valoracion) => void operar("autoevaluar", valoracion).then(r => { if (r && intento.attempt.status !== "graded") router.push(unidad); }),
 					discutir: () => void conversacion.abrir(`Intento sobre ${intento.titulo}`, { tipo: "intento", attemptId: intento.attempt.id }),
 					salir,
 				}}
