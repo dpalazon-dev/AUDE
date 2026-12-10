@@ -2,6 +2,11 @@
 
 Aude is a Next.js application with an Electron desktop host. The server owns agent runs, conversation records, background work, and filesystem persistence; the browser projects those records into a lesson/practice UI and knowledge graph.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/aude-architecture-dark.svg">
+  <img alt="How a turn works in Aude: you write; the message is saved first; a fresh tutor is built from saved history; it calls your chosen model provider; tools and workers run (web research only leaves your computer with your permission once private files were read); the answer is saved and streamed back. Conversations, the knowledge base and PDFs stay in local folders you choose; file access is denied by default and widened by a native gesture. Outside a turn only the update check and on-request model downloads leave; there is no telemetry." src="assets/aude-architecture-light.svg" width="100%">
+</picture>
+
 This reference describes the [repository source](README.md#about-these-docs). See [Development](development.md) for commands and [the teaching theory](teaching-methodology.md) for pedagogical intent.
 
 ## Code boundaries
