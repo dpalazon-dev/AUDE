@@ -1,0 +1,20 @@
+/* Contenedores: GIF (900×558, la ventana de 1200×744 a escala .75) y vídeo (1920×1080, ventana a 1:1 con el texto del paso). */
+body { margin: 0; overflow: hidden; }
+.gif { width: 900px; height: 558px; overflow: hidden; position: relative; }
+
+.vid { width: 1920px; height: 1080px; position: relative; background: #faf8f5; font-family: "Inter", sans-serif; color: #12161d; overflow: hidden; }
+.vid-text { position: absolute; left: 112px; top: 0; bottom: 0; width: 440px; display: flex; flex-direction: column; justify-content: center; }
+.vid-eyebrow { font-size: 15px; letter-spacing: .1em; text-transform: uppercase; color: #5f6168; font-weight: 500; }
+.vid-text h1 { margin: 14px 0 20px; font-size: 44px; line-height: 1.12; font-weight: 700; letter-spacing: -0.02em; }
+.vid-text p { margin: 0; font-size: 20px; line-height: 1.6; color: #3c4047; }
+.vid-bars { display: flex; gap: 8px; margin-top: 34px; }
+.vid-bars span { width: 38px; height: 4px; border-radius: 2px; background: #e4e2dc; }
+.vid-bars span[data-on="true"] { background: #12161d; }
+.vid-stage { position: absolute; left: 624px; top: 168px; width: 1200px; height: 744px; box-shadow: 0 0 0 1px rgba(18,22,29,.1), 0 24px 60px -12px rgba(18,22,29,.25); overflow: hidden; background: #fff; }
+.vid-stage .ss-fit { margin: 0; }
+
+.outro { display: flex; align-items: center; justify-content: center; }
+.outro-in { text-align: center; }
+.outro-brand { font-size: 22px; color: #5f6168; letter-spacing: .02em; font-weight: 600; }
+.outro-t { margin-top: 18px; font-size: 76px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.outro-p { margin-top: 28px; font-size: 24px; color: #5f6168; }

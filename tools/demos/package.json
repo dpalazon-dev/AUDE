@@ -1,0 +1,23 @@
+{
+  "name": "aude-demos",
+  "private": true,
+  "type": "module",
+  "description": "Sources of the \"first steps\" GIFs and MP4 (stageshow scenes: React + plain CSS).",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "still": "node render.mjs still",
+    "gif": "node render.mjs gif",
+    "mp4": "node render.mjs mp4",
+    "publish": "node render.mjs publish"
+  },
+  "devDependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "lucide-react": "0.468.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^6.4.5",
+    "playwright-core": "~1.48.2"
+  }
+}
