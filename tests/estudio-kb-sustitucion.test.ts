@@ -7,6 +7,7 @@ import { test, type TestContext } from 'node:test';
 import childProcess from 'node:child_process';
 import { createDocumentService, documentConfig } from '../src/estudio/documents/incorporar.ts';
 import { modeloGrafo } from '../src/estudio/grafo/modelo.ts';
+import { createGrafoService } from '../src/estudio/grafo/servicio.ts';
 import { renderRecord } from '../src/estudio/kb/records.ts';
 import { createKbService } from '../src/estudio/kb/service.ts';
 import { ORIGINAL_SHA, tempAlmacen } from './estudio-documents-fixtures.ts';
@@ -142,4 +143,24 @@ test('una referencia de sustitución colgante bloquea la confirmación', async t
   const draft = await f.kb.captureFact(FACT, 'estudiante');
   f.store.saveDraft({ ...draft, revision: draft.revision + 1, records: draft.records.map((r, i) => (i === 0 ? { ...r, record: { ...r.record, supersedes: ['FACT-fantasma'] } as never } : r)) }, draft.revision);
   await assert.rejects(f.kb.confirm({ draftIds: [draft.id] }), /ya no existe/);
+});
+
+test('la fecha de una Sustitución sale del commit que la escribió; una sustitución a mano, sin mensaje, no tiene fecha', async t => {
+  const f = await setup(t);
+  const viejo = await f.confirmado();
+  assert.equal(f.repo.sustituciones().size, 0);
+  const draft = await f.kb.captureFact({ ...OTRO, sustituyeA: [viejo] }, 'estudiante');
+  await f.kb.confirm({ draftIds: [draft.id] });
+  const fechas = f.repo.sustituciones();
+  assert.deepEqual([...fechas.keys()], [viejo]);
+  assert.match(fechas.get(viejo)!, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+  // El grafo lo dice con esa fecha, y un hecho confirmado después sin Sustitución no entra en el mapa.
+  const otro = await f.kb.captureFact({ ...FACT, afirmacion: 'Un hecho sin relación.' }, 'estudiante');
+  await f.kb.confirm({ draftIds: [otro.id] });
+  assert.deepEqual([...f.repo.sustituciones().keys()], [viejo]);
+  const sustituido = createGrafoService({
+    registros: () => f.repo.list(), sustituciones: () => f.repo.sustituciones(), now: () => AT, timeZone: 'Europe/Madrid',
+    store: { listUnits: () => [], listDocuments: () => [], listNacimientos: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null },
+  }).nodo(draft.records[0]!.record.id)!;
+  assert.deepEqual(sustituido.anteriores.map(a => [a.id, a.sustituidoEl]), [[viejo, fechas.get(viejo)]]);
 });

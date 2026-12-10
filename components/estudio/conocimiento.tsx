@@ -369,8 +369,8 @@ function Leyenda() {
 
 /** Lo que se sabe de un nodo sin pedir su detalle: se usa si `kb-nodo` no lo devuelve. */
 const resumen = (n: NodoGrafo): DetalleNodo => ({
-	nodo: { id: n.id, tipo: n.tipo, titulo: n.titulo, texto: n.texto, citas: n.citas, anteriores: n.anteriores },
-	peldano: n.peldano, pruebas: [], nacimiento: null, unidades: [], cita: null, siguiente: null,
+	nodo: { id: n.id, tipo: n.tipo, titulo: n.titulo, texto: n.texto, citas: n.citas, anteriores: n.anteriores, apoyaEn: n.apoyaEn },
+	anteriores: [], apoyaEn: [], peldano: n.peldano, pruebas: [], nacimiento: null, unidades: [], cita: null, siguiente: null,
 });
 
 const dos = (n: number) => String(n).padStart(2, "0");
@@ -438,6 +438,12 @@ export function PanelNodo({ detalle: d, sinDetalle = false, hoy, navegar, cerrar
 				</button>
 			</header>
 			<p className="text-muted-foreground">{d.nodo.texto}</p>
+			{(d.apoyaEn.length > 0 || d.anteriores.length > 0) && (
+				<ul aria-label="Versiones" className="space-y-1 text-muted-foreground">
+					{d.apoyaEn.map(h => <li key={`apoya-${h.id}`}>Se apoya en un hecho sustituido{h.sustituidoEl ? ` el ${fechaCorta(h.sustituidoEl)}` : ""}: «{h.titulo}».</li>)}
+					{d.anteriores.map(h => <li key={`antes-${h.id}`}>Anterior: «{h.titulo}», sustituido{h.sustituidoEl ? ` el ${fechaCorta(h.sustituidoEl)}` : ""}.</li>)}
+				</ul>
+			)}
 			<section aria-label="Evidencia del registro">
 				<p className="font-medium">{peldano.titulo}</p>
 				<p className="text-muted-foreground">{peldano.evidencia}</p>

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildIndex, search, tokenize, type SearchDoc } from '../src/estudio/kb/search.ts';
 import { createKbSearch } from '../src/estudio/kb/corpus.ts';
+import type { StoredRecord } from '../src/estudio/kb/repo.ts';
 import { estructura, ORIGINAL_SHA, tempAlmacen } from './estudio-documents-fixtures.ts';
 
 const doc = (id: string, kind: string, title: string, text: string, links: string[] = []): SearchDoc => ({ id, kind, title, text, links });
@@ -67,6 +68,25 @@ test('an entity filter also keeps paper sections that mention its name or an ali
     doc('documento:d1#s2', 'seccion', 'P › 5', 'Results on BetaSet', []),
   ];
   assert.deepEqual(search(buildIndex(docs), '', { entidad: 'ENT-alphaset' }).hits.map(h => h.id).sort(), ['ENT-alphaset', 'documento:d1#s1']);
+});
+
+const registro = (id: string, type: string, extra: Record<string, unknown> = {}): StoredRecord => ({
+  path: `kb/${id}.md`, header: { id, type, title: id, description: `Texto de ${id}`, ...extra }, body: '',
+});
+
+test('a superseded fact does not circulate: search returns only the current version, and what pointed at the old one now points at the new', () => {
+  const records = [
+    registro('ENT-1', 'entity', { name: 'AlphaSet', aliases: [] }),
+    registro('FACT-1', 'fact', { title: 'Umbral viejo', claim: 'El umbral fijo es 0,5', affects: ['ENT-1'] }),
+    registro('FACT-2', 'fact', { title: 'Umbral nuevo', claim: 'El umbral fijo es 0,7', affects: ['ENT-1'], supersedes: ['FACT-1'] }),
+    registro('SYN-1', 'synthesis', { title: 'Mi nota sobre el umbral', dependencies: ['FACT-1'] }),
+  ];
+  const s = createKbSearch({ records: () => records, documents: () => [], almacen: '' });
+  const r = s.search('umbral');
+  assert.deepEqual(r.hits.map(h => h.id).sort(), ['FACT-2', 'SYN-1']);
+  assert.deepEqual(s.search('', { entidad: 'ENT-1' }).hits.map(h => h.id).sort(), ['ENT-1', 'FACT-2']);
+  assert.equal(r.cobertura.registros, 3);
+  assert.deepEqual(s.search('nuevo').relacionados.map(h => [h.id, h.via]).sort(), [['ENT-1', 'FACT-2'], ['SYN-1', 'FACT-2']], 'the dependent is reached from the current version');
 });
 
 test('related records beyond k mark the result as truncated', () => {

@@ -5,7 +5,9 @@ import { sucesoresPorAnterior, versionVigente } from '../kb/vigencia.ts';
 export type TipoNodo = 'hecho' | 'sintesis' | 'pregunta' | 'entidad';
 export type CampoArista = 'basada_en' | 'afecta_a' | 'dependencias';
 
-export interface NodoGrafo { id: string; tipo: TipoNodo; titulo: string; texto: string; citas: string[]; anteriores: string[] }
+export interface NodoGrafo { id: string; tipo: TipoNodo; titulo: string; texto: string; citas: string[]; anteriores: string[];
+  /** Los hechos sustituidos que este registro sigue citando (por `based_on`, `affects` o `dependencies`): un derivado por regla que invita a revisarlo, no un cambio. */
+  apoyaEn: string[] }
 export interface AristaGrafo { desde: string; hacia: string; campo: CampoArista }
 
 const TIPOS: readonly string[] = ['fact', 'synthesis', 'question', 'entity'];
@@ -25,7 +27,8 @@ function citasDe(header: Record<string, unknown>): string[] {
   return [...new Set(todas)].sort(porId);
 }
 
-/** Nodes and edges of the knowledge graph; sources stay as citations and obsolete records give way to their last successor. */
+/** Nodes and edges of the knowledge graph; sources stay as citations and obsolete records give way to their last successor.
+ * Only what points at an obsolete record is redirected to its successor; what leaves it stays with it. */
 export function modeloGrafo(records: readonly StoredRecord[]): { nodos: NodoGrafo[]; aristas: AristaGrafo[] } {
   const visibles = records
     .filter(r => typeof r.header.id === 'string' && TIPOS.includes(String(r.header.type)))
@@ -43,24 +46,26 @@ export function modeloGrafo(records: readonly StoredRecord[]): { nodos: NodoGraf
   const aristas = new Map<string, AristaGrafo>();
   for (const r of visibles) {
     const id = sinAncla(r.header.id as string);
-    const desde = canonico.get(id)!;
-    if (desde === id) {
-      nodos.push({
-        id,
-        tipo: tipoApp(r.header.type) as TipoNodo,
-        titulo: texto(r.header.title) || id,
-        texto: texto(r.header.claim) || texto(r.header.description),
-        citas: citasDe(r.header),
-        anteriores: (anteriores.get(id) ?? []).sort(porId),
-      });
-    }
+    // Lo que declara un registro sustituido se queda con él: el sucesor declara lo suyo y no hereda sus aristas.
+    if (canonico.get(id) !== id) continue;
+    const apoyaEn = new Set<string>();
     for (const [campo, clave] of CAMPOS) {
       for (const destino of ids(r.header[clave])) {
         const hacia = canonico.get(destino);
-        if (hacia === undefined || hacia === desde) continue;
-        aristas.set(`${desde}|${hacia}|${campo}`, { desde, hacia, campo });
+        if (hacia === undefined || hacia === id) continue;
+        aristas.set(`${id}|${hacia}|${campo}`, { desde: id, hacia, campo });
+        if (hacia !== destino) apoyaEn.add(destino);
       }
     }
+    nodos.push({
+      id,
+      tipo: tipoApp(r.header.type) as TipoNodo,
+      titulo: texto(r.header.title) || id,
+      texto: texto(r.header.claim) || texto(r.header.description),
+      citas: citasDe(r.header),
+      anteriores: (anteriores.get(id) ?? []).sort(porId),
+      apoyaEn: [...apoyaEn].sort(porId),
+    });
   }
   const ordenadas = [...aristas.values()].sort((a, b) => porId(a.desde, b.desde) || porId(a.hacia, b.hacia) || porId(a.campo, b.campo));
   return { nodos, aristas: ordenadas };

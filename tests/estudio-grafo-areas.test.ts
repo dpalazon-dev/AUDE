@@ -3,7 +3,7 @@ import test from 'node:test';
 import { agruparAreas, type Area } from '../src/estudio/grafo/areas.ts';
 import type { AristaGrafo, NodoGrafo } from '../src/estudio/grafo/modelo.ts';
 
-const nodo = (id: string, titulo: string, texto = titulo, citas: string[] = [], tipo: NodoGrafo['tipo'] = 'hecho'): NodoGrafo => ({ id, tipo, titulo, texto, citas, anteriores: [] });
+const nodo = (id: string, titulo: string, texto = titulo, citas: string[] = [], tipo: NodoGrafo['tipo'] = 'hecho'): NodoGrafo => ({ id, tipo, titulo, texto, citas, anteriores: [], apoyaEn: [] });
 const arista = (desde: string, hacia: string): AristaGrafo => ({ desde, hacia, campo: 'afecta_a' });
 const completo = (ids: string[]): AristaGrafo[] => ids.flatMap((a, i) => ids.slice(i + 1).map(b => arista(a, b)));
 const miembros = (areas: Area[]): string[][] => areas.map(a => [...a.miembros].sort());

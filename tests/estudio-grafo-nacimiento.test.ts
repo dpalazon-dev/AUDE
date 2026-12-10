@@ -38,7 +38,7 @@ const documento = (id: string, sha256: string | null): StudyDocument => ({
   id, revision: 1, title: id, path: `C:/${id}.pdf`, status: 'listo', error: null, startedAt: AT, finishedAt: AT,
   original: sha256 ? { sha256, bytes: 1 } : null, doclingSha256: null, estructuraSha256: null, paginas: 1, contraste: null, revisar: [], areaId: null,
 });
-const nodo = (id: string, citas: string[] = []): NodoGrafo => ({ id, tipo: 'hecho', titulo: id, texto: id, citas, anteriores: [] });
+const nodo = (id: string, citas: string[] = []): NodoGrafo => ({ id, tipo: 'hecho', titulo: id, texto: id, citas, anteriores: [], apoyaEn: [] });
 const nacido = (id: string, contexto: Nacimiento['contexto']): Nacimiento => ({ id, revision: 1, creadoEn: AT, contexto });
 
 test('capturar con contexto guarda el nacimiento de cada registro de conocimiento del borrador, no el de las fuentes', async t => {
@@ -168,7 +168,7 @@ test('contextosParaAreas omite la clave presente en más de la mitad de los nodo
 test('el grafo ignora nacimientos de ids que no están en la base', () => {
   const registros = Array.from({ length: 3 }, (_, i) => ({ path: `kb/HE-${i}.md`, header: { id: `HE-${i}`, type: 'fact', title: `HE-${i}`, description: 'x' }, body: '' }));
   const base = { listUnits: () => [], listDocuments: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
-  const reloj = { now: () => '2026-11-11T10:00:00.000Z', timeZone: 'Europe/Madrid' };
+  const reloj = { now: () => '2026-11-11T10:00:00.000Z', timeZone: 'Europe/Madrid', sustituciones: () => new Map<string, string>() };
   const sin = createGrafoService({ registros: () => registros, store: { ...base, listNacimientos: () => [] }, ...reloj }).lectura();
   const con = createGrafoService({
     registros: () => registros,
@@ -186,7 +186,7 @@ test('la lectura lleva en cada nodo sus unidades relacionadas y el cuaderno dond
   const base = { listUnits: () => [unidad], listDocuments: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
   const { nodos } = createGrafoService({
     registros: () => registros, store: { ...base, listNacimientos: () => [nacido('HE-0', { unidadId: 'U1', cuadernoId: 'N1' })] },
-    now: () => '2026-11-11T10:00:00.000Z', timeZone: 'Europe/Madrid',
+    now: () => '2026-11-11T10:00:00.000Z', timeZone: 'Europe/Madrid', sustituciones: () => new Map(),
   }).lectura();
   assert.deepEqual(nodos.map(n => [n.id, n.unidades, n.cuadernoId]), [['HE-0', ['U1'], 'N1'], ['HE-1', [], null]]);
 });
