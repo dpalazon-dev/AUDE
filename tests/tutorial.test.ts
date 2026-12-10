@@ -152,6 +152,8 @@ describe("textos y anclas", () => {
 			assert.ok(!cumplido(id, TODO, INSTANTANEA_VACIA), `${id} no se cumple solo`);
 		}
 		assert.ok(PASOS["recorrido-biblioteca"].anclas![0]!.selector === '[data-tutorial="elegir-archivos"]', "Biblioteca resalta el botón de subir");
+		assert.match(PASOS["recorrido-biblioteca"].texto, /PDF, PowerPoint, Word, hoja de cálculo, HTML, texto o código/, "la Biblioteca nombra todos los formatos que lee, no solo PDF");
+		assert.match(PASOS["recorrido-conocimiento-origen"].texto, /documento.*página o sus líneas/s, "el origen del conocimiento no se limita a un PDF ni a páginas");
 		assert.ok(PASOS["recorrido-recomendaciones"].anclas!.some(a => a.selector.includes("recomendaciones-vacio")), "Recomendaciones tiene ancla para el estado vacío");
 		assert.ok(PASOS["recorrido-conocimiento"].anclas!.some(a => a.selector.includes("conocimiento-vacio")), "Conocimiento también");
 		assert.ok(enRuta("/biblioteca/x", PASOS["recorrido-biblioteca"].rutas) && !enRuta("/", PASOS["recorrido-planes"].rutas), "la ruta del paso");
