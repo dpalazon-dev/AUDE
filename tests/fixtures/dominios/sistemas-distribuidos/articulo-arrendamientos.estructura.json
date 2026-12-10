@@ -1,0 +1,13 @@
+{
+  "profile": "structure-v1",
+  "original_sha256": "filled in by the test from the stand-in original",
+  "pages": [{ "p": 1 }, { "p": 2 }],
+  "units": [
+    { "key": "section=0;page=1", "pages": [1], "text": "Abstract\nTidewater is an invented replicated log whose leader holds a time-bounded lease. A follower never grants a second lease while the first one is still valid.", "title": "Abstract", "path": ["Abstract"], "part_type": "abstract", "references": [] },
+    { "key": "section=1;page=1", "pages": [1], "text": "1 Leases\nA lease lasts four seconds and is renewed after two. The leader stops serving reads one margin before its lease ends.", "title": "1 Leases", "number": "1", "path": ["1 Leases"], "part_type": "method", "references": [] },
+    { "key": "section=2;page=2", "pages": [2], "text": "2 Safety\nTwo leaders never hold a valid lease at the same time, provided the clocks of any two nodes drift apart by less than the margin.", "title": "2 Safety", "number": "2", "path": ["2 Safety"], "part_type": "method", "references": [] },
+    { "key": "section=2;table=1", "pages": [2], "text": "Margin 500 ms", "caption": "Table 1: Clock margin", "path": ["2 Safety"], "part_type": "method" }
+  ],
+  "references": [],
+  "warnings": []
+}
