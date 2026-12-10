@@ -49,7 +49,9 @@ test('the cases run through the bench: each tutor opens on the study context of 
   const report = await runBench({ cases: shipped(), reps: 1, models, client });
   assert.equal(report.cases.length, 2);
   assert.ok(report.cases.every(c => c.runs.every(r => r.endedBy === 'learner-done')));
-  const openings = tutorRequests.filter(r => r.context.messages.length === 1).map(r => (r.context.messages[0] as { content: string }).content);
+  // The tutor under test carries the lenses and the quality and alignment readings (Study instructions).
+  assert.ok(tutorRequests.every(r => /## Lenses for reading quality and alignment/.test(r.context.systemPrompt!)));
+  const openings =tutorRequests.filter(r => r.context.messages.length === 1).map(r => (r.context.messages[0] as { content: string }).content);
   assert.equal(openings.length, 2);
   const withCriterion = openings.find(o => /Crop rotation/.test(o))!;
   const withoutCriterion = openings.find(o => /Pruning an apple tree/.test(o))!;
