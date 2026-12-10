@@ -48,6 +48,7 @@ import { rutaPlan } from "./plan";
 import { useAbrirConversacion } from "./abrir-conversacion";
 import { AVISO_SIN_DEFINIR, FIDELIDAD, TAREA, rutaIntento, rutaPracticar } from "./intento";
 import { DefinirUnidad } from "./definir";
+import { RequisitoUnidad } from "./requisito";
 import type { CicloUnidad, EstadoGrupo, LecturaUnidad, Paso, PracticaUnidad, Tarea, TipoUnidad } from "./tipos";
 import { ANCLA_VOLCADO, destinoDelPaso } from "./paso";
 import { RUTA_BIBLIOTECA, rutaLector } from "./documentos";
@@ -88,6 +89,10 @@ export interface AccionesUnidad {
 	definir(definicion: { capacidad: string; criterio: string }): void;
 	/** Abre una conversación nueva con la unidad como contexto y le pide al tutor una Propuesta de Capacidad y Criterio. */
 	pedirPropuesta(): void;
+	/** Guarda el Requisito completo de la unidad (lo que conviene trabajar antes); una lista vacía lo quita. */
+	guardarRequisito(ids: string[]): void;
+	/** Suma al Requisito las unidades que propuso el tutor, o descarta la propuesta. */
+	decidirRequisito(acepta: boolean): void;
 	/** Crea un cuaderno vinculado a la unidad y lo abre. */
 	nuevoCuaderno(): void;
 	/** Abre el cuaderno más reciente de la unidad (o crea uno) con una nota nueva al final, lista para escribir. */
@@ -340,6 +345,15 @@ export function PaginaUnidadEstudio({
 									<div className="min-w-0 flex-1 text-sm"><SuperficieDeRegistro componente="PropuestaDeCapacidad" id={u.id} /></div>
 										<Origen origen="lectura-del-modelo" autoria="del tutor" />
 								</Aviso>
+							)}
+
+							{/* Lo que conviene trabajar antes: una anotación de quien estudia; no bloquea ni cambia el paso. */}
+							{editable && (
+								<RequisitoUnidad
+									requiere={u.requiere} candidatas={u.candidatas} propuesta={u.propuestaRequisito} ocupado={ocupado}
+									guardar={acciones.guardarRequisito} aceptar={() => acciones.decidirRequisito(true)} descartar={() => acciones.decidirRequisito(false)}
+									abrir={(id) => acciones.navegar(`/unidad/${encodeURIComponent(id)}`)}
+								/>
 							)}
 
 							{/* Una propuesta ya se decide en su recuadro de arriba: su paso no se repite. Escribir el volcado tampoco
@@ -1221,6 +1235,8 @@ export function PaginaUnidad({ id, initialConfigured }: { id: string; initialCon
 						},
 						definir: ({ capacidad, criterio }) => void operar("editar-unidad", { capability: capacidad, criterion: criterio }),
 						pedirPropuesta: () => void conversacion.abrir(unidad.titulo, { tipo: "unidad", unitId: unidad.id }, PEDIR_PROPUESTA),
+						guardarRequisito: (ids) => void operar("editar-unidad", { requiere: ids }),
+						decidirRequisito: (acepta) => void operar(acepta ? "aceptar-requisito" : "descartar-requisito", {}),
 						ajustar: (cambios) => void operar("editar-unidad", cambios),
 						confirmar: () => void operar("confirmar-unidad", {}),
 						archivar: () => void operar("archivar-unidad", {}),

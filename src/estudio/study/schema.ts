@@ -1,7 +1,7 @@
 import {
   PLAN_ESTADOS, StudyError, TIPOS_ELEMENTO, UNIT_KINDS, UNIT_POLICIES, UNIT_STATUSES,
   type CambioPlan, type ElementoPlan, type PlanOp, type PlanProposal, type SourceRef, type StudyArea, type StudyPlan, type StudyPreferences,
-  type StudyUnit, type SugerenciaUnidad, type UnitOrigin,
+  type StudyUnit, type SugerenciaRequisito, type SugerenciaUnidad, type UnitOrigin,
 } from './types.ts';
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -126,7 +126,7 @@ function parseOrigin(value: unknown, path: string): UnitOrigin {
 /** `graphNodeIds` y `checkIds` ya no existen (siempre vacíos, ADR 0005): un registro antiguo que los lleve se lee sin ellos
  * y se guarda sin ellos; el resto de sus campos no se toca. */
 const UNIT_KEYS = ['id', 'revision', 'createdAt', 'updatedAt', 'status', 'title', 'capability', 'criterion', 'kind', 'policy',
-  'sources', 'origin', 'notes', 'areaId', 'sugerencia', 'graphNodeIds', 'checkIds'] as const;
+  'sources', 'origin', 'notes', 'areaId', 'sugerencia', 'requiere', 'sugerenciaRequisito', 'graphNodeIds', 'checkIds'] as const;
 
 function parseSugerencia(value: unknown, path: string): SugerenciaUnidad {
   const r = fields(value, ['capability', 'criterion', 'chatId', 'createdAt', 'estado'], path);
@@ -138,6 +138,22 @@ function parseSugerencia(value: unknown, path: string): SugerenciaUnidad {
     criterion: text(r.criterion, LIMITS.criterion, `${path}.criterion`),
     chatId: text(r.chatId, 200, `${path}.chatId`, { required: true }),
     createdAt: instant(r.createdAt, `${path}.createdAt`),
+  };
+}
+
+/** Un Requisito guardado: ids de otras unidades, sin repetir. Un ciclo lo comprueba quien guarda, que ve las demás unidades. */
+function parseRequisitos(value: unknown, path: string): string[] {
+  return unique(idList(value, MAX_REGISTROS, path), path);
+}
+
+function parseSugerenciaRequisito(value: unknown, path: string): SugerenciaRequisito {
+  const r = fields(value, ['requiere', 'motivo', 'chatId', 'createdAt', 'estado'], path);
+  return {
+    requiere: parseRequisitos(r.requiere, `${path}.requiere`),
+    motivo: text(r.motivo, LIMITS.rationale, `${path}.motivo`),
+    chatId: text(r.chatId, 200, `${path}.chatId`, { required: true }),
+    createdAt: instant(r.createdAt, `${path}.createdAt`),
+    estado: member(r.estado, ['pendiente', 'aceptada', 'descartada'] as const, `${path}.estado`),
   };
 }
 
@@ -160,6 +176,8 @@ export function parseUnit(value: unknown): StudyUnit {
     areaId: areaRef(r.areaId, 'unit.areaId'),
   };
   if (r.sugerencia !== undefined) unit.sugerencia = parseSugerencia(r.sugerencia, 'unit.sugerencia');
+  if (r.requiere !== undefined) unit.requiere = parseRequisitos(r.requiere, 'unit.requiere');
+  if (r.sugerenciaRequisito !== undefined) unit.sugerenciaRequisito = parseSugerenciaRequisito(r.sugerenciaRequisito, 'unit.sugerenciaRequisito');
   return unit;
 }
 

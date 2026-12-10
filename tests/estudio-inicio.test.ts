@@ -115,6 +115,7 @@ type Entrada = Parameters<typeof pasoDe>[0];
 const base: Entrada = {
   estado: 'activa', capacidad: 'Explicar Dijkstra', criterio: 'Lo explico sin mirar', sugerenciaPendiente: false, volcado: { texto: 'x', fecha: '2026-11-01T10:00:00Z', origen: 'pagina' },
   fuentes: [{ path: 'documento:d', documentoId: 'd', titulo: 'Cormen', paginas: 1, localizador: null, capturas: 0, ultimaCaptura: null, reconstruida: false }],
+  requiere: [], intentos: [],
   proximoRepaso: null, etapa: { kind: 'intervalo', label: 'Recuperada · intervalo de 4 días', days: 4 } as LecturaUnidad['etapa'],
 };
 const HOY = '2026-11-13';

@@ -34,11 +34,18 @@ export interface StudyUnit {
   areaId: string | null;
   /** Capability and criterion the tutor suggested from a conversation about the unit; the learner accepts or discards it (it stays, with its estado). */
   sugerencia?: SugerenciaUnidad;
+  /** Units the learner declared worth working on before this one (Requisito, ADR 0011). Absent when none. It informs and never blocks. */
+  requiere?: string[];
+  /** Units the tutor proposed to add to `requiere`; the learner accepts or discards it (it stays, with its estado). */
+  sugerenciaRequisito?: SugerenciaRequisito;
 }
 
 export type EstadoSugerencia = 'pendiente' | 'aceptada' | 'descartada';
 /** Se conserva con su estado tras decidirla, hasta que otra la sustituya: la superficie de `PropuestaDeCapacidad` se lee de ahí. */
 export interface SugerenciaUnidad { capability: string; criterion: string; chatId: string; createdAt: string; estado: EstadoSugerencia }
+
+/** Units to add to the unit's `requiere`; accepting it merges them with what the learner already declared. */
+export interface SugerenciaRequisito { requiere: string[]; motivo: string; chatId: string; createdAt: string; estado: EstadoSugerencia }
 
 export type PlanEstado = 'propuesto' | 'activo' | 'archivado';
 export type TipoElemento = 'tema' | 'tarea' | 'hito';
