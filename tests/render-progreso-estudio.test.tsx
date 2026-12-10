@@ -156,7 +156,7 @@ describe("ProgresoEstudio", () => {
 	it("primero el veredicto; el Brier, con su escala, plegado en «Cómo se calcula»", () => {
 		const html = pintar();
 		assert.ok(html.indexOf("Confías más de lo que recuperas sin ayuda") < html.indexOf("<details"), "el veredicto va antes que el cálculo");
-		assert.match(html, /<details[^>]*data-calculo-calibracion[^>]*><summary[^>]*>Cómo se calcula<\/summary>[\s\S]*Brier 0,18[\s\S]*<\/details>/);
+		assert.match(html, /<details[^>]*data-como-se-calcula[^>]*><summary[^>]*>Cómo se calcula<\/summary>[\s\S]*Brier 0,18[\s\S]*<\/details>/);
 		assert.doesNotMatch(html, /<details[^>]*open/, "plegado"); 
 		assert.match(html, /Brier 0,18/);
 		assert.match(html, /5 intentos que cuentan como evidencia/);
@@ -168,9 +168,27 @@ describe("ProgresoEstudio", () => {
 	});
 
 	it("el veredicto de calibración tiene diez puntos de margen", () => {
-		const c = { attempts: 1, brier: 0, meanConfidence: 0.5, successRate: 0.55 };
+		const c = { attempts: 5, brier: 0, meanConfidence: 0.5, successRate: 0.55 };
 		assert.equal(veredictoCalibracion(c), "Tu confianza se ajusta a lo que recuperas.");
 		assert.equal(veredictoCalibracion({ ...c, successRate: 0.8 }), "Recuperas más de lo que crees.");
+	});
+
+	it("con menos de cinco intentos que cuentan hay cifra y n, pero no veredicto en frase", () => {
+		const c = { attempts: 4, brier: 0.3, meanConfidence: 0.9, successRate: 0.25 };
+		assert.equal(veredictoCalibracion(c), "Pocos intentos para leer la calibración.");
+		assert.equal(veredictoCalibracion({ ...c, attempts: 5 }), "Confías más de lo que recuperas sin ayuda.");
+		const html = pintar({ progreso: { ...PROGRESO, calibration: c } });
+		assert.match(html, /Pocos intentos para leer la calibración/);
+		assert.doesNotMatch(html, /Confías más|Recuperas más|se ajusta a lo que recuperas/);
+		assert.match(html, /90 %/);
+		assert.match(html, /25 %/);
+		assert.match(html, /Brier 0,30[\s\S]*4 intentos que cuentan como evidencia/);
+	});
+
+	it("con un solo intento que cuenta tampoco hay veredicto", () => {
+		const html = pintar({ progreso: { ...PROGRESO, calibration: { attempts: 1, brier: 0.01, meanConfidence: 0.9, successRate: 1 } } });
+		assert.match(html, /Pocos intentos para leer la calibración/);
+		assert.match(html, /Brier 0,01/);
 	});
 
 	it("ordena los fallos de más a menos y explica cada tipo", () => {
@@ -204,6 +222,47 @@ describe("ProgresoEstudio", () => {
 		assert.match(html, /Aparece cuando haya intentos que cuenten como evidencia/);
 		assert.match(html, /Sin fallos registrados/);
 		assert.match(html, /Ningún día estudiado en el último año/);
+	});
+
+	it("sin intentos que cuenten, la calibración dice «sin evidencia» y no enseña ninguna cifra que parezca un nivel", () => {
+		const html = pintar({ progreso: { ...PROGRESO, calibration: null } });
+		const bloque = html.slice(html.indexOf('aria-label="Calibración"'), html.indexOf('aria-label="Tipos de fallo"'));
+		assert.match(bloque, /Sin evidencia/);
+		assert.doesNotMatch(bloque, /%|Brier|Confías|Recuperas|se ajusta|<dl/);
+	});
+
+	const bloqueDe = (html: string, titulo: string) => {
+		const i = Math.max(html.indexOf(`aria-label="${titulo}"`), html.indexOf(`>${titulo}</h2>`));
+		assert.ok(i >= 0, titulo);
+		return html.slice(i, html.indexOf("</section>", i));
+	};
+
+	it("cada bloque de Progreso indica su Origen: lo que marcas es tuyo, lo que se deriva es calculado", () => {
+		const html = pintar({ planes: PLANES, inicio: INICIO, agenda: AGENDA });
+		const origen = (titulo: string) => bloqueDe(html, titulo).match(/data-origen="([a-z-]+)"/)?.[1];
+		assert.equal(origen("Qué toca ahora"), "calculado");
+		assert.equal(origen("Planes"), "tuyo");
+		assert.equal(origen("Ciclo de las unidades"), "calculado");
+		assert.equal(origen("Unidades por etapa"), "calculado");
+		assert.equal(origen("Calibración"), "calculado");
+		assert.equal(origen("Tipos de fallo"), "tuyo");
+		assert.equal(origen("Actividad del año"), "calculado");
+		const cifra = (t: string) => html.slice(html.indexOf(`data-cifra="${t}"`)).match(/data-origen="([a-z-]+)"/)?.[1];
+		assert.equal(cifra("Temas trabajados"), "calculado");
+		assert.equal(cifra("Tareas hechas"), "tuyo");
+		assert.equal(cifra("Hitos alcanzados"), "tuyo");
+		assert.equal(cifra("Repasos de hoy"), "calculado");
+		assert.doesNotMatch(html, /data-origen="lectura-del-modelo"/, "Progreso no muestra lecturas del modelo");
+	});
+
+	it("la calibración, lo calculado de Progreso, lleva «Cómo se calcula» con la regla y la cifra", () => {
+		const bloque = bloqueDe(pintar(), "Calibración");
+		assert.match(bloque, /<details[^>]*data-como-se-calcula[^>]*><summary[^>]*>Cómo se calcula<\/summary>[\s\S]*\(confianza − resultado\)²[\s\S]*Brier 0,18/);
+	});
+
+	it("solo recuentos y calibración: ni puntuación global, ni por unidad, ni cohortes, rankings ni rachas", () => {
+		const texto = pintar({ planes: PLANES, inicio: INICIO, agenda: AGENDA }).replace(/<[^>]+>/g, " ");
+		assert.doesNotMatch(texto, /puntuaci|nota global|nivel|ranking|racha|cohorte|percentil|media de la clase|otros estudiantes/i);
 	});
 
 	it("mientras carga y con error", () => {

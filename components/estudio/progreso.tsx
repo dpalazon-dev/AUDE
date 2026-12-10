@@ -27,6 +27,7 @@ import { useAtajoPaleta } from "./atajo-paleta";
 import { rutaPlan } from "./plan";
 import { RUTA_CONOCIMIENTO } from "./conocimiento-ruta";
 import { BandaSuperior, BarraProgreso, CabeceraPagina, Vacio } from "./marco";
+import { ComoSeCalcula, Origen, type TipoOrigen } from "./origen";
 import type {
 	CicloUnidad, EstadoGrupo, HechoAgenda, LecturaAgenda, LecturaInicio, LecturaPlanes, LecturaProgreso, LecturaRitmo, TipoEtapa, TipoFallo,
 } from "./tipos";
@@ -50,8 +51,14 @@ const pct = (x: number) => `${Math.round(x * 100)} %`;
 const coma = (x: number) => x.toFixed(2).replace(".", ",");
 const intentos = (n: number) => `${n} ${n === 1 ? "intento" : "intentos"}`;
 
-/** El veredicto de la calibración compara confianza media y aciertos sin ayuda; diez puntos de margen se leen como ajuste. */
+/** Cuántos intentos que cuentan como evidencia hacen falta para decir el veredicto de la calibración en una frase. Por debajo
+ * se dan la cifra y su n, pero la frase sería una hipótesis dicha como hecho. Cifra inicial, ajustable. */
+export const INTENTOS_PARA_VEREDICTO = 5;
+
+/** El veredicto de la calibración compara confianza media y aciertos sin ayuda; diez puntos de margen se leen como ajuste.
+ * Con menos de `INTENTOS_PARA_VEREDICTO` intentos no hay veredicto: se dice que son pocos para leerla. */
 export function veredictoCalibracion(c: NonNullable<LecturaProgreso["calibration"]>): string {
+	if (c.attempts < INTENTOS_PARA_VEREDICTO) return "Pocos intentos para leer la calibración.";
 	const brecha = c.meanConfidence - c.successRate;
 	if (Math.abs(brecha) < 0.1) return "Tu confianza se ajusta a lo que recuperas.";
 	return brecha > 0 ? "Confías más de lo que recuperas sin ayuda." : "Recuperas más de lo que crees.";
@@ -91,20 +98,27 @@ export function repasosDeHoy(i: LecturaInicio): number {
 
 type Carga<T> = T | "cargando" | "fallo";
 
-function Seccion({ id, titulo, nota, children, className }: { id?: string; titulo: string; nota?: string; children: ReactNode; className?: string }) {
+/** Un bloque de la página con su título y, si lo lleva, su Origen justo a su lado (`origen.tsx`). */
+function Seccion({ id, titulo, nota, children, className, origen }: { id?: string; titulo: string; nota?: string; children: ReactNode; className?: string; origen?: TipoOrigen }) {
 	return (
 		<section id={id} className={cn("scroll-mt-16", className)} aria-labelledby={id ? `t-${id}` : undefined} aria-label={id ? undefined : titulo}>
-			<h2 id={id ? `t-${id}` : undefined} className="text-lg font-semibold tracking-tight">{titulo}</h2>
+			<div className="flex items-center gap-2">
+				<h2 id={id ? `t-${id}` : undefined} className="text-lg font-semibold tracking-tight">{titulo}</h2>
+				{origen && <Origen origen={origen} />}
+			</div>
 			{nota && <p className="mt-1 text-sm text-muted-foreground">{nota}</p>}
 			<div className="mt-4">{children}</div>
 		</section>
 	);
 }
 
-function Subseccion({ titulo, nota, children }: { titulo: string; nota?: string; children: ReactNode }) {
+function Subseccion({ titulo, nota, children, origen }: { titulo: string; nota?: string; children: ReactNode; origen?: TipoOrigen }) {
 	return (
 		<section className="rounded-xl border border-border bg-card p-5" aria-label={titulo}>
-			<h3 className="text-base font-semibold tracking-tight">{titulo}</h3>
+			<div className="flex items-center gap-2">
+				<h3 className="text-base font-semibold tracking-tight">{titulo}</h3>
+				{origen && <Origen origen={origen} />}
+			</div>
 			{nota && <p className="mt-1 text-sm text-muted-foreground">{nota}</p>}
 			<div className="mt-4">{children}</div>
 		</section>
@@ -112,10 +126,10 @@ function Subseccion({ titulo, nota, children }: { titulo: string; nota?: string;
 }
 
 /** Una cifra del resumen: qué cuenta, cuánto y adónde lleva. */
-function Cifra({ titulo, valor, definicion, ancla, enlace }: { titulo: string; valor: ReactNode; definicion: string; ancla: string; enlace: string }) {
+function Cifra({ titulo, valor, definicion, ancla, enlace, origen }: { titulo: string; valor: ReactNode; definicion: string; ancla: string; enlace: string; origen: TipoOrigen }) {
 	return (
 		<div className="flex flex-col rounded-xl border border-border bg-card p-4" data-cifra={titulo}>
-			<p className="text-sm font-medium">{titulo}</p>
+			<p className="flex items-center gap-2 text-sm font-medium">{titulo}<Origen origen={origen} /></p>
 			<p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{valor}</p>
 			<p className="mt-1 flex-1 text-sm text-muted-foreground">{definicion}</p>
 			<a href={`#${ancla}`} className="anillo-foco mt-3 inline-flex items-center gap-1.5 self-start rounded-sm text-sm hover:underline">
@@ -132,10 +146,10 @@ function Resumen({ planes, inicio }: { planes: Carga<LecturaPlanes>; inicio: Car
 	const espera = (x: Carga<unknown>) => (x === "cargando" ? "…" : "—");
 	return (
 		<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen" data-tutorial="resumen-progreso">
-			<Cifra titulo="Temas trabajados" valor={c ? de(c.temas.trabajados, c.temas.total) : espera(planes)} definicion="Temas de tus planes activos que ya tienen unidad." ancla="planes" enlace="Ver planes" />
-			<Cifra titulo="Tareas hechas" valor={c ? de(c.tareas.hechas, c.tareas.total) : espera(planes)} definicion="Tareas de tus planes activos que has marcado como hechas." ancla="planes" enlace="Ver planes" />
-			<Cifra titulo="Hitos alcanzados" valor={c ? de(c.hitos.hechos, c.hitos.total) : espera(planes)} definicion="Hitos de tus planes activos que has marcado como hechos." ancla="planes" enlace="Ver planes" />
-			<Cifra titulo="Repasos de hoy" valor={typeof inicio === "object" ? repasosDeHoy(inicio) : espera(inicio)} definicion="Fijados por la práctica para hoy o antes y aún sin hacer." ancla="ahora" enlace="Ver qué toca" />
+			<Cifra titulo="Temas trabajados" valor={c ? de(c.temas.trabajados, c.temas.total) : espera(planes)} definicion="Temas de tus planes activos que ya tienen unidad." ancla="planes" enlace="Ver planes" origen="calculado" />
+			<Cifra titulo="Tareas hechas" valor={c ? de(c.tareas.hechas, c.tareas.total) : espera(planes)} definicion="Tareas de tus planes activos que has marcado como hechas." ancla="planes" enlace="Ver planes" origen="tuyo" />
+			<Cifra titulo="Hitos alcanzados" valor={c ? de(c.hitos.hechos, c.hitos.total) : espera(planes)} definicion="Hitos de tus planes activos que has marcado como hechos." ancla="planes" enlace="Ver planes" origen="tuyo" />
+			<Cifra titulo="Repasos de hoy" valor={typeof inicio === "object" ? repasosDeHoy(inicio) : espera(inicio)} definicion="Fijados por la práctica para hoy o antes y aún sin hacer." ancla="ahora" enlace="Ver qué toca" origen="calculado" />
 		</div>
 	);
 }
@@ -213,7 +227,7 @@ function Planes({ planes, navegar }: { planes: Carga<LecturaPlanes>; navegar(rut
 					);
 				})}
 			</ul>
-			<Subseccion titulo="Ciclo de las unidades" nota={unidades === 0 ? undefined : "En qué estado está cada grupo del ciclo en las unidades del espacio, según lo que has hecho en ellas."}>
+			<Subseccion titulo="Ciclo de las unidades" origen="calculado" nota={unidades === 0 ? undefined : "En qué estado está cada grupo del ciclo en las unidades del espacio, según lo que has hecho en ellas."}>
 				{unidades === 0 ? <p className="text-sm text-muted-foreground">Ningún tema tiene unidad todavía. Pulsa «Trabajar» en un tema para empezar.</p> : (
 					<ul className="space-y-3" data-testid="ciclo-unidades">
 						{GRUPOS.map(g => {
@@ -280,11 +294,15 @@ function Etapas({ unidades, abrirUnidad }: { unidades: LecturaProgreso["units"];
 	);
 }
 
+const REGLA_DE_LA_CALIBRACION =
+	"Antes de cada intento declaras tu confianza. El Brier es la media de (confianza − resultado)², con resultado 1 si recuperaste completo y sin ayuda y 0 si no. " +
+	"0 es una calibración perfecta; 0,25 es lo que se obtiene declarando siempre 50 %, como quien tira una moneda; por encima, tu confianza orienta peor que ese 50 % fijo.";
+
 function Calibracion({ c }: { c: LecturaProgreso["calibration"] }) {
 	if (!c) {
 		return (
 			<p className="text-sm text-muted-foreground">
-				Aparece cuando haya intentos que cuenten como evidencia: tras un intervalo y sin exposición a la unidad en las 24 h previas.
+				Sin evidencia. Aparece cuando haya intentos que cuenten como evidencia: tras un intervalo y sin exposición a la unidad en las 24 h previas.
 			</p>
 		);
 	}
@@ -303,18 +321,12 @@ function Calibracion({ c }: { c: LecturaProgreso["calibration"] }) {
 				))}
 			</dl>
 			{/* El cálculo, plegado: el veredicto y las barras bastan para leer la calibración. */}
-			<details className="mt-4 text-sm" data-calculo-calibracion>
-				<summary className="anillo-foco cursor-pointer rounded-sm text-muted-foreground hover:text-foreground">Cómo se calcula</summary>
+			<ComoSeCalcula regla={REGLA_DE_LA_CALIBRACION}>
 				<p className="mt-2">
 					<span className="font-medium">Brier {coma(c.brier)}</span>
 					<span className="text-muted-foreground"> en {intentos(c.attempts)} que cuentan como evidencia.</span>
 				</p>
-				<p className="mt-1 text-muted-foreground">
-					Antes de cada intento declaras tu confianza. El Brier es la media de (confianza − resultado)², con resultado 1 si
-					recuperaste completo y sin ayuda y 0 si no. 0 es una calibración perfecta; 0,25 es lo que se obtiene declarando
-					siempre 50 %, como quien tira una moneda; por encima, tu confianza orienta peor que ese 50 % fijo.
-				</p>
-			</details>
+			</ComoSeCalcula>
 		</div>
 	);
 }
@@ -387,10 +399,10 @@ export function ProgresoEstudio({ progreso, actividad, planes = "cargando", inic
 			<div className="mt-8"><Resumen planes={planes} inicio={inicio} /></div>
 
 			<div className="mt-12 grid gap-x-8 gap-y-12 lg:grid-cols-2">
-				<Seccion id="ahora" titulo="Qué toca ahora" nota="Los pasos que propone cada unidad y los repasos de hoy.">
+				<Seccion id="ahora" titulo="Qué toca ahora" origen="calculado" nota="Los pasos que propone cada unidad y los repasos de hoy.">
 					<QueToca inicio={inicio} abrirUnidad={abrirUnidad} />
 				</Seccion>
-				<Seccion id="planes" titulo="Planes" nota="Lo que has marcado como hecho. El ciclo de una unidad no marca su tema: eso lo decides tú.">
+				<Seccion id="planes" titulo="Planes" origen="tuyo" nota="Lo que has marcado como hecho. El ciclo de una unidad no marca su tema: eso lo decides tú.">
 					<Planes planes={planes} navegar={navegar} />
 				</Seccion>
 			</div>
@@ -400,9 +412,9 @@ export function ProgresoEstudio({ progreso, actividad, planes = "cargando", inic
 					!error && <p className="text-sm text-muted-foreground" role="status">Cargando…</p>
 				) : (
 					<div className="grid gap-4 lg:grid-cols-2">
-						<div className="lg:row-span-2"><Subseccion titulo="Unidades por etapa"><Etapas unidades={progreso.units} abrirUnidad={abrirUnidad} /></Subseccion></div>
-						<Subseccion titulo="Calibración" nota="Cuánto se parece la confianza que declaras a lo que luego recuperas."><Calibracion c={progreso.calibration} /></Subseccion>
-						<Subseccion titulo="Tipos de fallo" nota="Solo cuentan los que elegiste al valorar, en todos los intentos valorados, también los de práctica."><Fallos fallos={progreso.failures} /></Subseccion>
+						<div className="lg:row-span-2"><Subseccion titulo="Unidades por etapa" origen="calculado"><Etapas unidades={progreso.units} abrirUnidad={abrirUnidad} /></Subseccion></div>
+						<Subseccion titulo="Calibración" origen="calculado" nota="Cuánto se parece la confianza que declaras a lo que luego recuperas."><Calibracion c={progreso.calibration} /></Subseccion>
+						<Subseccion titulo="Tipos de fallo" origen="tuyo" nota="Solo cuentan los que elegiste al valorar, en todos los intentos valorados, también los de práctica."><Fallos fallos={progreso.failures} /></Subseccion>
 						<div className="text-sm text-muted-foreground lg:col-span-2">
 							<p>La evidencia de cada registro de tu base está en Conocimiento.</p>
 							<ul className="mt-1 flex flex-wrap gap-x-4">
@@ -418,13 +430,16 @@ export function ProgresoEstudio({ progreso, actividad, planes = "cargando", inic
 
 			<Seccion id="actividad" className="mt-12" titulo="Actividad" nota="Lo que has hecho, que no es lo mismo que lo que sabes. Un día cuenta si hiciste un intento, un volcado, trabajaste una fuente, cerraste un bloque o escribiste en una conversación del espacio.">
 				<div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-					<Subseccion titulo="Actividad del año">
+					<Subseccion titulo="Actividad del año" origen="calculado">
 						{actividad === "cargando" ? <p className="text-sm text-muted-foreground">Cargando…</p>
 							: actividad === "fallo" ? <p className="text-sm text-muted-foreground">No se pudo leer la actividad. Se volverá a intentar con el próximo cambio.</p>
 							: <GraficoActividad actividad={actividad} />}
 					</Subseccion>
 					<div>
-						<h3 className="mb-3 text-base font-semibold tracking-tight">Lo último</h3>
+						<div className="mb-3 flex items-center gap-2">
+							<h3 className="text-base font-semibold tracking-tight">Lo último</h3>
+							<Origen origen="calculado" />
+						</div>
 						<Recientes agenda={agenda} abrirUnidad={abrirUnidad} navegar={navegar} />
 					</div>
 				</div>
