@@ -63,6 +63,25 @@ function documento(f: Awaited<ReturnType<typeof fixture>>, id: string, title: st
   }, null);
 }
 
+test('un pasaje de un texto da sus líneas en lugar de la página, y el tutor cita las líneas', async t => {
+  const f = await fixture(t);
+  f.store.saveDocument({
+    id: 'doc-t', revision: 1, title: 'Notas del planificador', path: 'C:/notas.md', status: 'listo', error: null, startedAt: '2026-11-01T10:00:00.000Z', finishedAt: '2026-11-01T10:00:00.000Z',
+    original: { sha256: 'a'.repeat(64), bytes: 10 }, doclingSha256: null, estructuraSha256: null, paginas: null, contraste: null, revisar: [], areaId: null,
+    texto: { sha256: 'a'.repeat(64), markdown: true, lineas: 40 },
+  }, null);
+  const c = await f.abrir('chat-l', { tipo: 'pasaje', documentId: 'doc-t', lines: { start: 12, end: 18 }, quote: 'La cola tardía se informa una vez', intencion: 'entender' });
+  assert.match(c.content, /passage of «Notas del planificador», lines 12–18:\n> La cola tardía/);
+  assert.match(c.content, /Cite the lines when you use it\./);
+  assert.doesNotMatch(c.content, /page/);
+  assert.equal(c.details.titulo, 'Notas del planificador, l. 12–18');
+  const una = await f.abrir('chat-l2', { tipo: 'pasaje', documentId: 'doc-t', lines: { start: 3 }, quote: 'Una línea' });
+  assert.equal(una.details.titulo, 'Notas del planificador, l. 3');
+  await assert.rejects(async () => f.abrir('chat-l3', { tipo: 'pasaje', documentId: 'doc-t', page: 2, quote: 'x' }), /se lee por líneas/);
+  documento(f, 'doc-1', 'Principia', null);
+  await assert.rejects(async () => f.abrir('chat-l4', { tipo: 'pasaje', documentId: 'doc-1', lines: { start: 1 }, quote: 'x' }), /se lee por páginas/);
+});
+
 test('una unidad da su capacidad, criterio, etapa e historia, y la conversación queda en su espacio y en su página', async t => {
   const f = await fixture(t);
   const { fis, unidad } = await espacioConUnidad(f);

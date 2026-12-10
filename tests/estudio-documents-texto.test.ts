@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createDocumentService, documentConfig } from '../src/estudio/documents/incorporar.ts';
+import { parseLinesAnchor } from '../src/estudio/documents/lineas.ts';
+import { createKbSearch } from '../src/estudio/kb/corpus.ts';
 import { tempStore } from './estudio-study-fixtures.ts';
 
 /* Texts, Markdown and code are incorporated without Document Intelligence: the file itself, stored by its hash, is what is
@@ -150,6 +152,20 @@ test('the text feeds the tutor and the practice by lines: the whole text, or the
   assert.doesNotThrow(() => f.service.checkLocator(doc.id, 'l. 1–13'));
   assert.throws(() => f.service.checkLocator(doc.id, 'l. 1–14'), /fuera del texto/);
   assert.throws(() => f.service.checkLocator(doc.id, '2.1'), /«l\. 12–18»/);
+});
+
+test('a text is searchable in chunks that name their lines, so a hit can be cited and opened', t => {
+  const f = setup(t);
+  const long = Array.from({ length: 120 }, (_, i) => ((i + 1) % 4 === 0 ? '' : `Line ${i + 1} describes the zorblax-${i + 1} handler of the queue and what it guarantees.`)).join('\n');
+  const doc = f.service.incorporate({ path: f.write('handlers.md', `# Handlers\n\n${long}\n`) });
+  const search = createKbSearch({ records: () => [], documents: () => [doc], almacen: f.almacen });
+  const { hits, cobertura } = search.search('zorblax 77');
+  assert.equal(cobertura.documentosNoListos, 0);
+  const range = parseLinesAnchor(hits[0]!.locator!)!;
+  assert.ok(range.start <= 79 && 79 <= range.end, `line 79 (the 77th of the body) is in ${hits[0]!.locator}`);
+  assert.ok(range.end - range.start < 40, 'a hit is a chunk, not the whole text');
+  assert.equal(hits[0]!.id, `documento:${doc.id}#lines-v1:${range.start}-${range.end}`);
+  assert.equal(f.service.verify({ documentId: doc.id, lines: range, quote: 'describes the zorblax-77 handler of the queue' }).estado, 'resuelta');
 });
 
 test('a text document has no pages: asking for one says how it is read', t => {

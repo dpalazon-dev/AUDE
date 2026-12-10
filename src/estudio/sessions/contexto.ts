@@ -1,4 +1,5 @@
 import type { LecturasArmazon, EstadoGrupo } from '../armazon.ts';
+import { formatLinesLocator, placeOf } from '../documents/lineas.ts';
 import { fields, id, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { describirOp } from '../study/proposals.ts';
@@ -134,8 +135,11 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
   function dePasaje(r: Record<string, unknown>): ContextoConversacion & { areaId: string | null } {
     const doc = store.getDocument(id(r.documentId, 'input.documentId'));
     if (!doc || doc.status !== 'listo') throw new StudyError('INVALID_TRANSITION', 'El documento no está disponible');
-    if (!Number.isSafeInteger(r.page) || (r.page as number) < 1) throw new StudyError('INVALID_INPUT', 'page must be a positive integer');
-    const page = r.page as number;
+    const place = placeOf(r);
+    if (!!doc.texto !== ('lines' in place)) throw new StudyError('INVALID_INPUT', doc.texto ? 'Este documento se lee por líneas, no por páginas' : 'Este documento se lee por páginas, no por líneas');
+    // A text is cited by lines, a PDF by its page: what the tutor is told to cite follows.
+    const where = 'lines' in place ? formatLinesLocator(place.lines) : `p. ${place.page}`;
+    const cite = (instruccion: string) => ('lines' in place ? instruccion.replaceAll('the page', 'the lines') : instruccion);
     const quote = cut(text(r.quote, 8000, 'input.quote', { required: true }).trim(), PASSAGE_MAX);
     const unit = r.unitId === undefined || r.unitId === null ? null : unidadActiva(id(r.unitId, 'input.unitId'));
     if (r.intencion !== undefined && !INTENCIONES.includes(r.intencion as Intencion)) throw new StudyError('INVALID_INPUT', `input.intencion must be ${INTENCIONES.join(', ')}`);
@@ -144,12 +148,12 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
     const estadoEn = nota?.estado === 'abierta' ? 'open' : nota?.estado === 'resuelta' ? 'resolved' : null;
     const sinExplicacion = !nota || nota.texto === '';
     const sinSegundo = !nota?.segundo;
-    const instruccion = intencion === 'entender' ? INSTRUCCION.entender
+    const instruccion = cite(intencion === 'entender' ? INSTRUCCION.entender
       : intencion === 'contrastar' ? (sinExplicacion ? INSTRUCCION.contrastarSinExplicacion : INSTRUCCION.contrastar)
       : intencion === 'contradiccion' ? (sinSegundo ? INSTRUCCION.contradiccionSinSegundo : INSTRUCCION.contradiccion)
-      : 'He wants to talk about this passage. Before explaining, ask what he understands of it in his own words; cite the page when you use it.';
+      : 'He wants to talk about this passage. Before explaining, ask what he understands of it in his own words; cite the page when you use it.');
     const content = [
-      `[Study context] — the learner opened this conversation from the reader, about this passage of «${doc.title}», page ${page}:`,
+      `[Study context] — the learner opened this conversation from the reader, about this passage of «${doc.title}», ${'lines' in place ? `lines ${place.lines.start}${place.lines.end === place.lines.start ? '' : `–${place.lines.end}`}` : `page ${place.page}`}:`,
       ...quoted(quote),
       ...(unit ? [`He was reading it while studying the unit «${unit.title}».`] : []),
       ...(nota ? [
@@ -177,7 +181,7 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
     return {
       content, areaId: unit?.areaId ?? doc.areaId,
       details: {
-        tipo: 'pasaje', titulo: `${doc.title}, p. ${page}`, lineas, unidadId: unit?.id ?? null,
+        tipo: 'pasaje', titulo: `${doc.title}, ${where}`, lineas, unidadId: unit?.id ?? null,
         ...(intencion ? { intencion } : {}), ...(nota ? { nota: nota.ref } : {}), ...(aviso ? { aviso } : {}),
       },
     };
@@ -311,7 +315,7 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
   }
 
   return input => {
-    const r = fields(input, ['chatId', 'tipo', 'unitId', 'documentId', 'page', 'quote', 'intencion', 'nota', 'attemptId', 'recomendacionId'], 'input');
+    const r = fields(input, ['chatId', 'tipo', 'unitId', 'documentId', 'page', 'lines', 'quote', 'intencion', 'nota', 'attemptId', 'recomendacionId'], 'input');
     if (r.tipo !== 'pasaje' && (r.intencion !== undefined || r.nota !== undefined)) throw new StudyError('INVALID_INPUT', 'input.intencion and input.nota only apply to a passage');
     const chatId = id(r.chatId, 'input.chatId');
     let contexto: ContextoConversacion;

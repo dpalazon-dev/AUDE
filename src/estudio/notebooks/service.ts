@@ -1,3 +1,4 @@
+import { formatLinesLocator, placeOf } from '../documents/lineas.ts';
 import type { SearchDoc } from '../kb/search.ts';
 import { fields, id, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
@@ -137,7 +138,7 @@ export function createNotebookService(store: StudyStore, { now, newId, area = ()
     },
 
     notePassage(input) {
-      const r = fields(input, ['documentId', 'page', 'quote', 'unitId', 'symbol'], 'input');
+      const r = fields(input, ['documentId', 'page', 'lines', 'quote', 'unitId', 'symbol'], 'input');
       if (r.symbol !== undefined && r.symbol !== null && !PASSAGE_SYMBOLS.includes(r.symbol as NoteSymbol)) {
         throw new StudyError('INVALID_INPUT', `symbol must be one of ${PASSAGE_SYMBOLS.join(' ')}`);
       }
@@ -145,16 +146,16 @@ export function createNotebookService(store: StudyStore, { now, newId, area = ()
       const { unitId, documentId } = links(r.unitId, r.documentId);
       const doc = documentId ? store.getDocument(documentId) : null;
       if (!doc || !documentId) throw new StudyError('NOT_FOUND', 'El documento no existe');
-      if (!Number.isSafeInteger(r.page) || (r.page as number) < 1) throw new StudyError('INVALID_INPUT', 'page must be a positive integer');
+      const place = placeOf(r);
       const quote = text(r.quote, 4000, 'input.quote', { required: true }).trim();
       const at = now();
       // Read from a unit, the passage goes to that unit's note of this source, so it shows on the unit's page;
       // read from the library, to the source note that belongs to no unit.
       const existing = store.listNotebooks().filter(n => n.kind === 'fuente' && n.documentId === documentId && n.unitId === unitId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
       const nb = existing ?? store.saveNotebook({ id: newId(), revision: 1, title: doc.title, kind: 'fuente', unitId, documentId, blocks: [], createdAt: at, updatedAt: at, areaId: (unitId ? store.getUnit(unitId)?.areaId : null) ?? doc.areaId ?? area() }, null);
-      // The block starts with the quote and its page; what it means is for the learner to write.
+      // The block starts with the quote and its page or lines; what it means is for the learner to write.
       const block = {
-        id: newId(), kind: 'nota' as const, symbol, text: '', locator: `p. ${r.page as number}`, quote,
+        id: newId(), kind: 'nota' as const, symbol, text: '', locator: 'lines' in place ? formatLinesLocator(place.lines) : `p. ${place.page}`, quote,
         ...(symbol && OPEN_SYMBOLS.includes(symbol) ? { estado: 'abierta' as const } : {}),
       };
       return { ...store.saveNotebook({ ...nb, revision: nb.revision + 1, blocks: [...nb.blocks, block], updatedAt: at }, nb.revision), blockId: block.id };

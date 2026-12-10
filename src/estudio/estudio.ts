@@ -255,6 +255,8 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'ruta': () => { assertActive(); return practice.overview(filter()); },
     'progreso': () => { assertActive(); return practice.progress(filter()); },
     'pagina': input => { assertActive(); return documents.page(input); },
+    // A text, Markdown or code file has no pages: the reader gets all its lines, numbered by position.
+    'lineas': input => { assertActive(); return documents.lines(input); },
     'documento-vinculos': input => { assertActive(); return documentLinks(study, id(fields(input, ['id'], 'input').id, 'input.id')); },
     'borrar-documento': write(input => removeDocument(study, input, { libraryDir, now })),
     'cuadernos': () => { assertActive(); const f = filter(); return notebooks.list().filter(n => inArea(n, f)); },
