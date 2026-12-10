@@ -13,7 +13,7 @@ import type { AreaLectura, DetalleNodo, LecturaGrafo, LecturaPlanes, NodoGrafo, 
 
 const COLORES = { node: "#111111", edge: "#222222", label: "#333333", hoverText: "#444444", clusterLightness: { ring: 42, label: 30 } };
 const nodo = (id: string, peldano: Peldano = "capturado", extra: Partial<NodoGrafo> = {}): NodoGrafo =>
-	({ id, tipo: "hecho", titulo: `Título ${id}`, texto: `Texto ${id}`, citas: [], anteriores: [], peldano, unidades: [], cuadernoId: null, ...extra });
+	({ id, tipo: "hecho", titulo: `Título ${id}`, texto: `Texto ${id}`, citas: [], anteriores: [], apoyaEn: [], peldano, unidades: [], cuadernoId: null, ...extra });
 const cero = { capturado: 0, producido: 0, consolidado: 0 };
 const area = (id: string, miembros: string[], profundidad: number, hijas: AreaLectura[] = [], unidades: AreaLectura["unidades"] = []): AreaLectura =>
 	({ id, nombre: `Área ${id}`, profundidad, miembros, hijas, recuento: cero, unidades });
@@ -117,7 +117,8 @@ const prueba = (extra: Partial<PruebaGrafo> = {}): PruebaGrafo => ({
 	discrepancia: false, sobreAnterior: false, ...extra,
 });
 const detalle = (peldano: Peldano, pruebas: PruebaGrafo[], extra: Partial<DetalleNodo> = {}): DetalleNodo => ({
-	nodo: { id: "HE-1", tipo: "hecho", titulo: "Un hecho", texto: "Su afirmación.", citas: [], anteriores: [] },
+	nodo: { id: "HE-1", tipo: "hecho", titulo: "Un hecho", texto: "Su afirmación.", citas: [], anteriores: [], apoyaEn: [] },
+	anteriores: [], apoyaEn: [],
 	peldano, pruebas, nacimiento: null, unidades: [], cita: null, siguiente: null, ...extra,
 });
 const panel = (d: DetalleNodo, navegar: (r: string) => void = () => {}) =>
@@ -183,6 +184,19 @@ describe("PanelNodo", () => {
 		const html = panel(detalle("capturado", [prueba({ sobreAnterior: true })]));
 		assert.ok(html.includes("Sobre la versión anterior") && html.includes("no cuenta para el peldaño"));
 		assert.ok(!panel(detalle("producido", [prueba()])).includes("Sobre la versión anterior"));
+	});
+
+	it("dice «sustituido el …» de lo anterior y «se apoya en un hecho sustituido el …» de lo que cita un hecho sustituido, sin juzgarlo", () => {
+		const html = panel(detalle("capturado", [], {
+			anteriores: [{ id: "HE-0", titulo: "Umbral fijo", sustituidoEl: "2026-11-12T10:00:00.000Z" }],
+			apoyaEn: [{ id: "HE-9", titulo: "Otro hecho", sustituidoEl: "2026-11-20T10:00:00.000Z" }, { id: "HE-8", titulo: "Sin fecha", sustituidoEl: null }],
+		}));
+		assert.ok(html.includes("Umbral fijo") && html.includes("sustituido el 12/11/2026"));
+		assert.ok(html.includes("Se apoya en un hecho sustituido el 20/11/2026") && html.includes("Otro hecho"));
+		assert.ok(html.includes("Se apoya en un hecho sustituido") && html.includes("Sin fecha"));
+		assert.ok(!/err[oó]ne|falso/i.test(html), "la vista no juzga cuál es la verdadera");
+		const limpio = panel(detalle("capturado", []));
+		assert.ok(!limpio.includes("sustituido"));
 	});
 
 	it("enlaza a la conversación, el cuaderno, la unidad y la cita, y propone la siguiente prueba", () => {

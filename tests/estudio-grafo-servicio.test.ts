@@ -18,6 +18,7 @@ import { renderRecord } from '../src/estudio/kb/records.ts';
 import type { KbEntity } from '../src/estudio/kb/types.ts';
 import { createGrafoService } from '../src/estudio/grafo/servicio.ts';
 import type { StoredRecord } from '../src/estudio/kb/repo.ts';
+import type { KbDraft } from '../src/estudio/kb/drafts.ts';
 import { UV_FALSO, fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
 
 const TZ = 'Europe/Madrid';
@@ -25,7 +26,7 @@ const at = (days: number, hour = 10) => new Date(Date.UTC(2026, 10, 1 + days, ho
 const NOW = at(40);
 
 /** Sin unidades, documentos ni nacimientos: lo que ve la base antes de que quien estudia estudie nada. */
-const store = { listUnits: () => [], listDocuments: () => [], listNacimientos: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
+const store = { listUnits: () => [], listDocuments: () => [], listNacimientos: () => [], listDrafts: () => [], listTasks: () => [], listAttempts: () => [], getExposures: () => null, getHechos: () => null };
 const reloj = { now: () => NOW, timeZone: TZ };
 
 const entidad = (id: string, nombre: string): KbEntity => ({
@@ -94,9 +95,9 @@ function intento(day: number, o: { taskId?: string; unitId?: string; nota?: 0 | 
 }
 const nacido = (id: string, unidadId: string): Nacimiento => ({ id, revision: 1, creadoEn: at(0), contexto: { unidadId } });
 const registro = (id: string, extra: Record<string, unknown> = {}): StoredRecord => ({ path: `kb/${id}.md`, header: { id, type: 'fact', title: id, description: id, ...extra }, body: '' });
-function almacen(o: { units?: StudyUnit[]; tasks?: PracticeTask[]; attempts?: PracticeAttempt[]; documents?: StudyDocument[]; nacimientos?: Nacimiento[]; hechosPedidos?: string[] }) {
+function almacen(o: { drafts?: KbDraft[]; units?: StudyUnit[]; tasks?: PracticeTask[]; attempts?: PracticeAttempt[]; documents?: StudyDocument[]; nacimientos?: Nacimiento[]; hechosPedidos?: string[] }) {
   return {
-    listUnits: () => o.units ?? [], listDocuments: () => o.documents ?? [], listNacimientos: () => o.nacimientos ?? [],
+    listDrafts: () => o.drafts ?? [], listUnits: () => o.units ?? [], listDocuments: () => o.documents ?? [], listNacimientos: () => o.nacimientos ?? [],
     listTasks: () => o.tasks ?? [], listAttempts: () => o.attempts ?? [], getExposures: () => null, getHechos: (unidadId: string) => { o.hechosPedidos?.push(unidadId); return null; },
   };
 }
@@ -150,6 +151,50 @@ test('kb-nodo devuelve las pruebas con fecha, la cita, la unidad y el siguiente 
   const sin = servicio.nodo('HE-2')!;
   assert.deepEqual([sin.peldano, sin.pruebas, sin.cita, sin.siguiente, sin.unidades], ['capturado', [], null, null, []]);
   assert.equal(servicio.nodo('nada'), null);
+});
+
+test('sustituir un hecho: el sucesor empieza en capturado, la práctica sobre el anterior se enseña sin contar y la etapa de la unidad no cambia', () => {
+  const datos = almacen({
+    units: [unit({ id: 'U1', title: 'Bombas', createdAt: at(0) })], nacimientos: [nacido('HE-1', 'U1'), nacido('HE-2', 'U1')],
+    tasks: [task({ registros: ['HE-1'] })], attempts: [intento(0), intento(INTERVALS[0])],
+  });
+  const lee = (registros: StoredRecord[]) => createGrafoService({ registros: () => registros, store: datos, ...reloj });
+  const antes = lee([registro('HE-1')]);
+  assert.equal(antes.nodo('HE-1')!.peldano, 'consolidado');
+  const etapas = (s: ReturnType<typeof lee>) => aplanar(s.lectura().areas).flatMap(a => a.unidades.map(u => [u.unidadId, u.etapa, u.pruebasSinRegistro]));
+  assert.ok(etapas(antes).length > 0);
+
+  const despues = lee([registro('HE-1'), registro('HE-2', { supersedes: ['HE-1'] })]);
+  const nuevo = despues.nodo('HE-2')!;
+  assert.equal(nuevo.peldano, 'capturado');
+  assert.equal(nuevo.pruebas.length, 2);
+  assert.ok(nuevo.pruebas.every(p => p.sobreAnterior && !p.exito), 'se enseñan, pero no cuentan');
+  assert.equal(nuevo.siguiente, null, 'sin práctica propia, el sucesor no trae repaso');
+  assert.equal(despues.nodo('HE-1'), null, 'el anterior ya no es un nodo');
+  assert.deepEqual(etapas(despues), etapas(antes), 'la etapa de la unidad sale de sus Intentos, no de los registros');
+});
+
+test('kb-nodo dice cuándo se sustituyó lo que un registro cita y cuándo lo que un hecho reemplaza, con la fecha del borrador que lo confirmó', () => {
+  const borrador = (id: string, createdAt: string): KbDraft => ({
+    id: `B-${id}`, revision: 1, kind: 'hecho', summary: id, origin: 'estudiante', status: 'confirmado', createdAt, commit: 'abc',
+    records: [{ record: { id, type: 'fact' } as never, body: '' }],
+  });
+  const registros = [
+    registro('HE-1', { title: 'Umbral fijo de 0,5' }),
+    registro('HE-2', { supersedes: ['HE-1'] }),
+    registro('SYN-1', { type: 'synthesis', dependencies: ['HE-1'] }),
+    registro('HE-3', { based_on: ['HE-2'] }),
+  ];
+  const lee = (drafts: KbDraft[]) => createGrafoService({ registros: () => registros, store: almacen({ drafts }), ...reloj });
+  const servicio = lee([borrador('HE-2', at(3)), borrador('HE-3', at(5))]);
+  const viejo = { id: 'HE-1', titulo: 'Umbral fijo de 0,5', sustituidoEl: at(3) };
+  assert.deepEqual(servicio.nodo('SYN-1')!.apoyaEn, [viejo]);
+  assert.deepEqual(servicio.nodo('HE-2')!.anteriores, [viejo]);
+  assert.deepEqual(servicio.nodo('HE-2')!.apoyaEn, []);
+  assert.deepEqual(servicio.nodo('HE-3')!.apoyaEn, [], 'citar al sucesor no es apoyarse en lo sustituido');
+  assert.deepEqual(servicio.lectura().nodos.find(n => n.id === 'SYN-1')!.apoyaEn, ['HE-1']);
+  // Sin el borrador (un commit a mano) la sustitución se señala igual, sin fecha.
+  assert.equal(lee([]).nodo('SYN-1')!.apoyaEn[0]!.sustituidoEl, null);
 });
 
 test('una unidad archivada no tiene siguiente repaso', () => {
