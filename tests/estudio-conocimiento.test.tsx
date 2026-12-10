@@ -13,7 +13,7 @@ import type { AreaLectura, DetalleNodo, LecturaGrafo, LecturaPlanes, NodoGrafo, 
 
 const COLORES = { node: "#111111", edge: "#222222", label: "#333333", hoverText: "#444444", clusterLightness: { ring: 42, label: 30 } };
 const nodo = (id: string, peldano: Peldano = "capturado", extra: Partial<NodoGrafo> = {}): NodoGrafo =>
-	({ id, tipo: "hecho", titulo: `Título ${id}`, texto: `Texto ${id}`, citas: [], anteriores: [], apoyaEn: [], peldano, unidades: [], cuadernoId: null, ...extra });
+	({ id, tipo: "hecho", titulo: `Título ${id}`, texto: `Texto ${id}`, citas: [], anteriores: [], apoyaEn: [], discutidoPor: [], discutidoAntes: [], peldano, unidades: [], cuadernoId: null, ...extra });
 const cero = { capturado: 0, producido: 0, consolidado: 0 };
 const area = (id: string, miembros: string[], profundidad: number, hijas: AreaLectura[] = [], unidades: AreaLectura["unidades"] = []): AreaLectura =>
 	({ id, nombre: `Área ${id}`, profundidad, miembros, hijas, recuento: cero, unidades });
@@ -117,8 +117,8 @@ const prueba = (extra: Partial<PruebaGrafo> = {}): PruebaGrafo => ({
 	discrepancia: false, sobreAnterior: false, ...extra,
 });
 const detalle = (peldano: Peldano, pruebas: PruebaGrafo[], extra: Partial<DetalleNodo> = {}): DetalleNodo => ({
-	nodo: { id: "HE-1", tipo: "hecho", titulo: "Un hecho", texto: "Su afirmación.", citas: [], anteriores: [], apoyaEn: [] },
-	anteriores: [], apoyaEn: [],
+	nodo: { id: "HE-1", tipo: "hecho", titulo: "Un hecho", texto: "Su afirmación.", citas: [], anteriores: [], apoyaEn: [], discutidoPor: [], discutidoAntes: [] },
+	anteriores: [], apoyaEn: [], discutidoPor: [], discutidoAntes: [],
 	peldano, pruebas, nacimiento: null, unidades: [], cita: null, siguiente: null, ...extra,
 });
 const panel = (d: DetalleNodo, navegar: (r: string) => void = () => {}) =>
@@ -280,8 +280,28 @@ describe("Retirar un registro", () => {
 	});
 });
 
+describe("Discutido", () => {
+	const q = { id: "Q-1", titulo: "¿Qué umbral vale?" };
+
+	it("un registro afectado por una pregunta de discrepancia abierta se dice discutido, con la pregunta, y sin dar la razón a ninguna fuente", () => {
+		const html = panel(detalle("capturado", [], { discutidoPor: [q] }));
+		assert.ok(html.includes("aria-label=\"Discutido\"") && html.includes("Discutido"));
+		assert.ok(html.includes("¿Qué umbral vale?"));
+		assert.ok(!/err[oó]ne|falso|incorrecto/i.test(html));
+		assert.ok(!panel(detalle("capturado", [])).includes("Discutido"), "sin pregunta no se dice");
+	});
+
+	it("un hecho que sustituye a uno discutido ofrece retirar la pregunta que lo discutía, y no se dice discutido por ella", () => {
+		const html = panel(detalle("capturado", [], { discutidoAntes: [q] }));
+		assert.ok(html.includes("¿Qué umbral vale?") && html.includes("Retirar la pregunta"));
+		assert.ok(html.includes("aria-label=\"Discusión anterior\""));
+		assert.ok(!html.includes("aria-label=\"Discutido\""));
+		assert.ok(!panel(detalle("capturado", [])).includes("Retirar la pregunta"));
+	});
+});
+
 describe("Editar un registro", () => {
-	const conTipo = (tipo: NodoGrafo["tipo"]) => detalle("capturado", [], { nodo: { id: "R-1", tipo, titulo: "Un registro", texto: "Su texto.", citas: [], anteriores: [], apoyaEn: [] } });
+	const conTipo = (tipo: NodoGrafo["tipo"]) => detalle("capturado", [], { nodo: { id: "R-1", tipo, titulo: "Un registro", texto: "Su texto.", citas: [], anteriores: [], apoyaEn: [], discutidoPor: [], discutidoAntes: [] } });
 
 	it("el panel ofrece editar una entidad, una pregunta o una síntesis, pero nunca un hecho", () => {
 		for (const tipo of ["entidad", "pregunta", "sintesis"] as const) assert.ok(panel(conTipo(tipo)).includes(">Editar<"), tipo);

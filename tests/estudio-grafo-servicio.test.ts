@@ -192,6 +192,21 @@ test('kb-nodo dice cuándo se sustituyó lo que un registro cita y cuándo lo qu
   assert.equal(lee(new Map()).nodo('SYN-1')!.apoyaEn[0]!.sustituidoEl, null);
 });
 
+test('kb-nodo dice qué preguntas de discrepancia discuten un registro y cuáles discutían al hecho que sustituye, con su título', () => {
+  const pregunta = (id: string, title: string, extra: Record<string, unknown>) => registro(id, { type: 'question', title, state: 'open', subtype: 'discrepancy', ...extra });
+  const registros = [
+    registro('HE-1'), registro('HE-2', { supersedes: ['HE-1'] }), registro('HE-3'),
+    pregunta('Q-1', '¿Qué cifra vale?', { affects: ['HE-1', 'HE-3'] }),
+  ];
+  const servicio = createGrafoService({ registros: () => registros, store: almacen({}), ...reloj });
+  const q = { id: 'Q-1', titulo: '¿Qué cifra vale?' };
+  const dice = (id: string) => { const n = servicio.nodo(id)!; return [n.discutidoPor, n.discutidoAntes]; };
+  assert.deepEqual(dice('HE-3'), [[q], []]);
+  assert.deepEqual(dice('HE-2'), [[], [q]]);
+  assert.deepEqual(dice('Q-1'), [[], []]);
+  assert.deepEqual(servicio.lectura().nodos.find(n => n.id === 'HE-3')!.discutidoPor, ['Q-1']);
+});
+
 test('una unidad archivada no tiene siguiente repaso', () => {
   const servicio = createGrafoService({
     registros: () => [registro('HE-1')], ...reloj,

@@ -7,7 +7,11 @@ export type CampoArista = 'basada_en' | 'afecta_a' | 'dependencias';
 
 export interface NodoGrafo { id: string; tipo: TipoNodo; titulo: string; texto: string; citas: string[]; anteriores: string[];
   /** Los hechos sustituidos que este registro sigue citando (por `based_on`, `affects` o `dependencies`): un derivado por regla que invita a revisarlo, no un cambio. */
-  apoyaEn: string[] }
+  apoyaEn: string[];
+  /** «Discutido»: las preguntas de discrepancia abiertas que afectan a este registro. Un derivado por regla, no un estado guardado ni una operación (ADR 0012). */
+  discutidoPor: string[];
+  /** Las preguntas de discrepancia abiertas que afectaban a un hecho al que este sustituye: no lo discuten a él, pero quien estudia puede retirarlas si la discusión se resolvió. */
+  discutidoAntes: string[] }
 export interface AristaGrafo { desde: string; hacia: string; campo: CampoArista }
 
 const TIPOS: readonly string[] = ['fact', 'synthesis', 'question', 'entity'];
@@ -44,17 +48,22 @@ export function modeloGrafo(records: readonly StoredRecord[]): { nodos: NodoGraf
 
   const nodos: NodoGrafo[] = [];
   const aristas = new Map<string, AristaGrafo>();
+  const discutidoPor = new Map<string, Set<string>>();
+  const discutidoAntes = new Map<string, Set<string>>();
+  const anota = (mapa: Map<string, Set<string>>, registro: string, pregunta: string) => mapa.set(registro, (mapa.get(registro) ?? new Set<string>()).add(pregunta));
   for (const r of visibles) {
     const id = sinAncla(r.header.id as string);
     // Lo que declara un registro sustituido se queda con él: el sucesor declara lo suyo y no hereda sus aristas.
     if (canonico.get(id) !== id) continue;
     const apoyaEn = new Set<string>();
+    const discrepa = r.header.type === 'question' && r.header.subtype === 'discrepancy' && r.header.state === 'open';
     for (const [campo, clave] of CAMPOS) {
       for (const destino of ids(r.header[clave])) {
         const hacia = canonico.get(destino);
         if (hacia === undefined || hacia === id) continue;
         aristas.set(`${id}|${hacia}|${campo}`, { desde: id, hacia, campo });
         if (hacia !== destino) apoyaEn.add(destino);
+        if (discrepa && campo === 'afecta_a') anota(hacia !== destino ? discutidoAntes : discutidoPor, hacia, id);
       }
     }
     nodos.push({
@@ -65,7 +74,13 @@ export function modeloGrafo(records: readonly StoredRecord[]): { nodos: NodoGraf
       citas: citasDe(r.header),
       anteriores: (anteriores.get(id) ?? []).sort(porId),
       apoyaEn: [...apoyaEn].sort(porId),
+      discutidoPor: [], discutidoAntes: [],
     });
+  }
+  for (const n of nodos) {
+    n.discutidoPor = [...(discutidoPor.get(n.id) ?? [])].sort(porId);
+    // Una pregunta que sigue afectando al sucesor por otro camino lo discute: no se ofrece como la de antes.
+    n.discutidoAntes = [...(discutidoAntes.get(n.id) ?? [])].filter(q => !n.discutidoPor.includes(q)).sort(porId);
   }
   const ordenadas = [...aristas.values()].sort((a, b) => porId(a.desde, b.desde) || porId(a.hacia, b.hacia) || porId(a.campo, b.campo));
   return { nodos, aristas: ordenadas };

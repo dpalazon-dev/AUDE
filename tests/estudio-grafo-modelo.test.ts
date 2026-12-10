@@ -75,3 +75,42 @@ test('un ciclo de supersedes no cuelga', () => {
   const { nodos } = modeloGrafo([rec('FACT-1', 'fact', { supersedes: ['FACT-2'] }), rec('FACT-2', 'fact', { supersedes: ['FACT-1'] })]);
   assert.deepEqual(nodos.map(n => n.id), ['FACT-1', 'FACT-2']);
 });
+
+const pregunta = (id: string, subtype: string, extra: Record<string, unknown> = {}) => rec(id, 'question', { state: 'open', subtype, ...extra });
+
+test('Discutido: un registro afectado por una pregunta de discrepancia abierta lo dice; una incógnita, una pregunta que no lo afecta o una cerrada no lo marcan', () => {
+  const { nodos } = modeloGrafo([
+    rec('FACT-1', 'fact'),
+    rec('FACT-2', 'fact'),
+    rec('FACT-3', 'fact'),
+    rec('FACT-4', 'fact'),
+    pregunta('Q-1', 'discrepancy', { affects: ['FACT-1', 'FACT-2#a'] }),
+    pregunta('Q-2', 'unknown', { affects: ['FACT-3'] }),
+    pregunta('Q-3', 'discrepancy', { affects: ['FACT-4'], state: 'closed' }),
+    pregunta('Q-4', 'discrepancy', { based_on: ['FACT-3'] }),
+  ]);
+  const discutidoPor = Object.fromEntries(nodos.map(n => [n.id, n.discutidoPor]));
+  assert.deepEqual(discutidoPor, { 'FACT-1': ['Q-1'], 'FACT-2': ['Q-1'], 'FACT-3': [], 'FACT-4': [], 'Q-1': [], 'Q-2': [], 'Q-3': [], 'Q-4': [] });
+});
+
+test('Discutido: varias preguntas se suman, ordenadas, y la pregunta misma no queda discutida por afectarse', () => {
+  const { nodos } = modeloGrafo([
+    rec('FACT-1', 'fact'),
+    pregunta('Q-2', 'discrepancy', { affects: ['FACT-1'] }),
+    pregunta('Q-1', 'discrepancy', { affects: ['FACT-1', 'Q-1'] }),
+  ]);
+  assert.deepEqual(nodos.find(n => n.id === 'FACT-1')!.discutidoPor, ['Q-1', 'Q-2']);
+  assert.deepEqual(nodos.find(n => n.id === 'Q-1')!.discutidoPor, []);
+});
+
+test('Discutido: lo que afectaba al hecho sustituido no discute al sucesor, que lo señala como lo discutido antes; el hecho que sigue afectado sigue discutido', () => {
+  const { nodos } = modeloGrafo([
+    rec('FACT-1', 'fact'),
+    rec('FACT-2', 'fact', { supersedes: ['FACT-1'] }),
+    rec('FACT-3', 'fact'),
+    pregunta('Q-1', 'discrepancy', { affects: ['FACT-1', 'FACT-3'] }),
+  ]);
+  const por = (id: string) => nodos.find(n => n.id === id)!;
+  assert.deepEqual([por('FACT-2').discutidoPor, por('FACT-2').discutidoAntes], [[], ['Q-1']]);
+  assert.deepEqual([por('FACT-3').discutidoPor, por('FACT-3').discutidoAntes], [['Q-1'], []]);
+});
