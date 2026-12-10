@@ -106,8 +106,6 @@ export interface KbRole extends Common {
 export type KbSourceRecord = KbSourceOriginal | KbSourceDerived;
 export type KbRecord = KbSourceRecord | KbFact | KbEntity | KbQuestion | KbSynthesis | KbPerson | KbRole;
 
-export const ENTITY_CLASSES = ['tarea', 'metodo', 'dataset', 'metrica', 'concepto', 'familia_modelo'] as const;
-export type EntityClass = typeof ENTITY_CLASSES[number];
 
 export const PREFIX: Record<KbRecord['type'], string> = {
   source: 'SRC', fact: 'FACT', entity: 'ENT', question: 'Q', synthesis: 'SYN', person: 'PER', role: 'ROLE',

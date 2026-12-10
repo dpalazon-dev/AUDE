@@ -107,7 +107,7 @@ export async function subirArchivo(archivo: ArchivoSubida, alAvanzar: (p: Progre
 /** Las entidades de una captura, una por línea: `dataset: AlphaSet` (`parseEntityLines` de Estudio). */
 export function entidadesDe(texto: string): { nombre: string; clase_entidad?: string }[] {
 	return texto.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(linea => {
-		const m = /^(tarea|metodo|método|dataset|metrica|métrica|concepto|familia_modelo)\s*:\s*(.+)$/i.exec(linea);
+		const m = /^([\p{L}\p{N}_-]+)\s*:\s*(.+)$/u.exec(linea);
 		if (!m) return { nombre: linea };
 		return { nombre: m[2]!.trim(), clase_entidad: m[1]!.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "") };
 	});

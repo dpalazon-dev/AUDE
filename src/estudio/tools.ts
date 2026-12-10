@@ -65,6 +65,12 @@ export function describeState(ops: StudyOperations, filter: string | null = null
   return parts.join('\n\n');
 }
 
+/** What the tutor is told about the open entity class: the ones already in use (existing and pending), to reuse before inventing another. */
+function claseEntidad(kb: KbService): string {
+  const inUse = [...new Set(kb.entities().map(e => e.clase))];
+  return `A free label for the kind of entity, in the learner's subject (lower case, no accents); omitted, it is concepto. Reuse a class already in use before inventing another. In use: ${inUse.length ? inUse.join(', ') : 'none yet'}.`;
+}
+
 /** Un texto de más de 500 caracteres se corta en vez de hacer fallar el cierre entero. */
 const corto = (v: unknown) => (typeof v === 'string' ? v.slice(0, CIERRE_LINEA_MAX) : v);
 
@@ -107,7 +113,7 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
         afirmacion: { type: 'string', minLength: 1, maxLength: 4000, description: 'What the paper claims, in Spanish, with its conditions.' },
         titulo: { type: 'string', maxLength: 300 },
         fecha: { type: 'string', description: 'Publication date of the paper: YYYY, YYYY-MM or YYYY-MM-DD.' },
-        entidades: { type: 'array', maxItems: 20, description: 'Entities the claim is about. Give `id` to reuse a known entity, or `nombre` (an existing name or alias is reused; a new one needs `clase_entidad`, default concepto).', items: { type: 'object', properties: { id: { type: 'string' }, nombre: { type: 'string' }, clase_entidad: { type: 'string', enum: ['tarea', 'metodo', 'dataset', 'metrica', 'concepto', 'familia_modelo'] }, alias: { type: 'array', items: { type: 'string' } } }, additionalProperties: false } },
+        entidades: { type: 'array', maxItems: 20, description: 'Entities the claim is about. Give `id` to reuse a known entity, or `nombre` (an existing name or alias is reused; a new one needs `clase_entidad`, default concepto).', items: { type: 'object', properties: { id: { type: 'string' }, nombre: { type: 'string' }, clase_entidad: { type: 'string', maxLength: 100, description: claseEntidad(kb) }, alias: { type: 'array', items: { type: 'string' } } }, additionalProperties: false } },
       },
       required: ['documentId', 'page', 'quote', 'afirmacion'],
       additionalProperties: false,
