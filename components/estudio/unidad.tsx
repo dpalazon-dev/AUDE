@@ -48,7 +48,7 @@ import { rutaPlan } from "./plan";
 import { useAbrirConversacion } from "./abrir-conversacion";
 import { AVISO_SIN_DEFINIR, FIDELIDAD, TAREA, rutaIntento, rutaPracticar } from "./intento";
 import { DefinirUnidad } from "./definir";
-import type { CicloUnidad, EstadoGrupo, LecturaUnidad, Paso, PracticaUnidad, TipoUnidad } from "./tipos";
+import type { CicloUnidad, EstadoGrupo, LecturaUnidad, Paso, PracticaUnidad, Tarea, TipoUnidad } from "./tipos";
 import { ANCLA_VOLCADO, destinoDelPaso } from "./paso";
 import { RUTA_BIBLIOTECA, rutaLector } from "./documentos";
 import { crearCuaderno, rutaCuaderno } from "./cuadernos";
@@ -58,7 +58,7 @@ import { EditorMarkdown, editarEnlace } from "./editor-markdown";
 import { TextoConMates } from "./texto-con-mates";
 import { BandaSuperior, MenuMas, Migas, PanelLateral, Vacio, useConfirmar, type Miga } from "./marco";
 import { ComoSeCalcula, EscaleraDeIntervalos, Origen } from "./origen";
-import { TrazaRegulador } from "./traza";
+import { TrazaRegulador, diaCorto } from "./traza";
 
 export const TIPO: Record<TipoUnidad, string> = { concepto: "Concepto", procedimiento: "Procedimiento", argumento: "Argumento", modelo: "Modelo o sistema" };
 export const PRACTICA: Record<PracticaUnidad, string> = {
@@ -784,7 +784,72 @@ function Mantener({ unidad: u, ahora, ocupado, enCurso, acciones }: { unidad: Le
 					</ul>
 				)}
 			</Seccion>
+			<CoberturaCalculada unidad={u} />
+			<AyudaCalculada unidad={u} />
 		</>
+	);
+}
+
+/** Lo que se dice de un tipo de tarea sin intentos terminados: una actividad que no ha ocurrido, no una falta. */
+const SIN_PRACTICAR: Record<Tarea, string> = {
+	guiada: "sin preguntas guiadas practicadas", libre: "sin reconstrucciones libres practicadas", estructural: "sin reconstrucciones estructurales practicadas",
+	aplicada: "sin casos aplicados practicados", comparacion: "sin comparaciones practicadas", transferencia: "sin transferencias practicadas",
+};
+const REGLA_DE_LA_COBERTURA = "Se cuentan los Intentos terminados de esta unidad (los que respondiste y contrastaste, con o sin valoración) según el tipo de tarea. Es una cuenta de lo que has practicado, nada más: no te propone qué practicar ni la compara con ningún conjunto de tipos.";
+const REGLA_DE_LA_AYUDA = "De cada Intento terminado se lee la ayuda que se registró al contrastar: las pistas que pediste, si abriste la fuente y si habías visto la unidad en las 24 horas anteriores a abrirlo. Se cuenta tal como ocurrió, sin juzgarlo: no es una medida de cuánto sabes ni se compara con nada.";
+const intentos = (n: number) => (n === 1 ? "1 intento" : `${n} intentos`);
+
+/** Los tipos de tarea que se han practicado en la unidad, como actividad (ticket 33): Calculado de los Intentos terminados.
+ * Un tipo sin intentos se dice «sin comparaciones practicadas», nunca como laguna; sin ningún intento, solo eso. */
+function CoberturaCalculada({ unidad: u }: { unidad: LecturaUnidad }) {
+	const hay = u.cobertura.some(c => c.intentos > 0);
+	return (
+		<Seccion titulo="Tipos de tarea practicados" bloque="cobertura" origen={<Origen origen="calculado" />}>
+			<div className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
+				{hay ? (
+					<ul className="space-y-0.5">
+						{u.cobertura.map(c => (
+							<li key={c.tarea} data-tarea={c.tarea} className={c.intentos > 0 ? undefined : "text-muted-foreground"}>
+								{c.intentos > 0 ? `${TAREA[c.tarea]}: ${intentos(c.intentos)}` : SIN_PRACTICAR[c.tarea]}
+							</li>
+						))}
+					</ul>
+				) : <p className="text-muted-foreground">Sin intentos terminados todavía.</p>}
+				<ComoSeCalcula regla={REGLA_DE_LA_COBERTURA} />
+			</div>
+		</Seccion>
+	);
+}
+
+const pistas = (n: number) => (n === 1 ? "1 pista" : `${n} pistas`);
+
+/** La ayuda de cada Intento terminado, dicha como descripción (ticket 33): pistas, fuente abierta y exposición previa.
+ * Sin puntuación, sin comparación entre intentos y sin lenguaje de mérito ni de nivel. */
+function AyudaCalculada({ unidad: u }: { unidad: LecturaUnidad }) {
+	const fuente = u.ayuda.filter(a => a.fuenteAbierta).length;
+	const con = u.ayuda.filter(a => !a.fuenteAbierta && (a.pistas ?? 0) > 0).length;
+	const sin = u.ayuda.length - fuente - con;
+	const tras = u.ayuda.filter(a => a.trasExposicion).length;
+	return (
+		<Seccion titulo="Ayuda en tus intentos" bloque="ayuda" origen={<Origen origen="calculado" />}>
+			<div className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
+				{u.ayuda.length === 0 ? <p className="text-muted-foreground">Sin intentos terminados todavía.</p> : (
+					<>
+						<p data-resumen-ayuda>
+							{intentos(u.ayuda.length)}: {sin} sin pistas, {con} con pistas, {fuente} con la fuente abierta{tras > 0 && `; ${tras} ${tras === 1 ? "hecho" : "hechos"} tras ver la unidad`}
+						</p>
+						<ul className="mt-2 space-y-0.5">
+							{u.ayuda.map(a => (
+								<li key={a.attemptId} data-intento={a.attemptId}>
+									<span className="tabular-nums text-muted-foreground">{diaCorto(a.dia)} · {TAREA[a.tarea]}</span>: {a.fuenteAbierta ? "fuente abierta" : a.pistas ? pistas(a.pistas) : "sin pistas"}{a.trasExposicion && ", tras ver la unidad en las 24 horas previas"}
+								</li>
+							))}
+						</ul>
+					</>
+				)}
+				<ComoSeCalcula regla={REGLA_DE_LA_AYUDA} />
+			</div>
+		</Seccion>
 	);
 }
 

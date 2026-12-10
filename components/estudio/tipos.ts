@@ -97,6 +97,12 @@ export interface LecturaUnidad {
 	proximoRepaso: string | null;
 	/** Lo que el regulador hizo con cada intento valorado, del más reciente al más antiguo (`traza` de `src/estudio/armazon.ts`). */
 	traza: EntradaTraza[];
+	/** Intentos terminados (congelados o valorados) por tipo de tarea, en el orden de `TASK_KINDS`: actividad, no laguna
+	 * (`TaskCoverage` de `src/estudio/practice/actividad.ts`). */
+	cobertura: { tarea: Tarea; intentos: number }[];
+	/** La ayuda de cada intento terminado, del más reciente al más antiguo (`HelpRecord` de `src/estudio/practice/actividad.ts`):
+	 * `pistas` es null si abrió la fuente. */
+	ayuda: { attemptId: string; dia: string; tarea: Tarea; pistas: number | null; fuenteAbierta: boolean; trasExposicion: boolean }[];
 	/** Con lo que dejó su resumen; `resumenAntiguo` si es anterior a los últimos mensajes. */
 	conversaciones: {
 		id: string; title: string; updatedAt: string;

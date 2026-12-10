@@ -1,4 +1,5 @@
 import { localDate } from './calendar.ts';
+import { helpRecords, taskCoverage, type HelpRecord, type TaskCoverage } from './practice/actividad.ts';
 import { effectivePolicy, milestoneOf, regulate, type TraceEntry } from './practice/policy.ts';
 import { DOCUMENT_PREFIX } from './practice/prompts.ts';
 import { unitStage, type UnitStage } from './practice/stage.ts';
@@ -101,6 +102,10 @@ export interface LecturaUnidad {
   proximoRepaso: string | null;
   /** Lo que el regulador hizo con cada intento valorado, del más reciente al más antiguo: explica por qué el repaso cae donde cae. */
   traza: TraceEntry[];
+  /** Intentos terminados por tipo de tarea; actividad, no laguna. Derivado de los Intentos, no se guarda. */
+  cobertura: TaskCoverage[];
+  /** La ayuda de cada intento terminado, del más reciente al más antiguo. Derivado de los Intentos, no se guarda. */
+  ayuda: HelpRecord[];
   conversaciones: ConversacionUnidad[];
   /** Falta la Capacidad o el Criterio (tras recortar espacios). Se calcula del estado actual y no se guarda: la
    * pantalla lo dice mientras dure, porque la Rúbrica la dedujo entonces el modelo del título. */
@@ -315,6 +320,7 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
       })),
       intentos: attempts.map(a => ({ id: a.id, fecha: a.openedAt, tarea: a.taskKind, estado: a.status, fidelidad: a.grades.at(-1)?.fidelity ?? null })),
       proximoRepaso, traza: trace.reverse(),
+      cobertura: taskCoverage(attempts), ayuda: helpRecords(attempts, store.getExposures(unit.id)?.instants ?? [], timeZone),
       conversaciones: completa
         ? options.conversaciones(filter).filter(c => c.links.some(l => l.kind === 'unidad' && l.id === unit.id)).map(c => ({
           id: c.id, title: c.title, createdAt: c.createdAt, updatedAt: c.updatedAt,

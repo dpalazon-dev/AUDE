@@ -42,6 +42,15 @@ const BASE: LecturaUnidad = {
 		{ attemptId: "a2", at: "2026-11-12T09:00:00.000Z", day: "2026-11-12", taskKind: "libre", confidence: 60, access: 3, fidelity: 3, modelFidelity: null, failureType: null, corrected: false, eligible: true, success: true, effect: "intervalo", days: 7, horizon: null, nextTaskKind: "libre" },
 		{ attemptId: "a0", at: "2026-11-05T09:00:00.000Z", day: "2026-11-05", taskKind: "guiada", confidence: 80, access: 3, fidelity: 3, modelFidelity: null, failureType: null, corrected: false, eligible: false, success: true, effect: "practica", days: null, horizon: null, nextTaskKind: "libre" },
 	],
+	cobertura: [
+		{ tarea: "guiada", intentos: 1 }, { tarea: "libre", intentos: 2 }, { tarea: "estructural", intentos: 0 },
+		{ tarea: "aplicada", intentos: 0 }, { tarea: "comparacion", intentos: 0 }, { tarea: "transferencia", intentos: 0 },
+	],
+	ayuda: [
+		{ attemptId: "a2", dia: "2026-11-12", tarea: "libre", pistas: 0, fuenteAbierta: false, trasExposicion: false },
+		{ attemptId: "a1", dia: "2026-11-08", tarea: "libre", pistas: 2, fuenteAbierta: false, trasExposicion: false },
+		{ attemptId: "a0", dia: "2026-11-05", tarea: "guiada", pistas: null, fuenteAbierta: true, trasExposicion: true },
+	],
 	conversaciones: [{
 		id: "c1", title: "Dudas de Dijkstra", updatedAt: "2026-11-12T10:00:00.000Z",
 		resumen: { tema: "Dijkstra con pesos negativos", abierto: ["¿Y Bellman-Ford?"], siguiente: "Probarlo con pesos negativos" }, resumenAntiguo: false, resumenError: null,
@@ -75,7 +84,7 @@ describe("Origen de cada bloque de la Unidad", () => {
 		assert.deepEqual(origenes(en("orientar")), [["1. Lo que sabía antes", "tuyo", "Tuyo"]]);
 		assert.deepEqual(origenes(en("exponer")), [["Fuentes", "tuyo", "Tuyo"], ["Cuadernos", "tuyo", "Tuyo"]]);
 		assert.deepEqual(origenes(en("reconstruir")), [["Pendiente de reconstruir", "calculado", "Calculado"]]);
-		assert.deepEqual(origenes(en("mantener")), [["Evidencia", "calculado", "Calculado"], ["Preguntas de recuperación", "tuyo", "Tuyo"], ["Intentos", "tuyo", "Tuyo"]]);
+		assert.deepEqual(origenes(en("mantener")), [["Evidencia", "calculado", "Calculado"], ["Preguntas de recuperación", "tuyo", "Tuyo"], ["Intentos", "tuyo", "Tuyo"], ["Tipos de tarea practicados", "calculado", "Calculado"], ["Ayuda en tus intentos", "calculado", "Calculado"]]);
 	});
 
 	it("lo calculado fuera de la evidencia lleva también su regla plegada", () => {
@@ -238,6 +247,71 @@ describe("PaginaUnidadEstudio", () => {
 		assert.match(bloque, /data-testid="etapa-unidad">Sin evidencia</);
 		assert.doesNotMatch(bloque, /Sin practicar|proximo-repaso|data-traza/);
 		assert.match(bloque, /Sin intentos valorados todavía/);
+	});
+
+	describe("actividad y ayuda (ticket 33)", () => {
+		const bloque = (html: string, id: string) => {
+			const desde = html.indexOf(`data-bloque="${id}"`);
+			assert.ok(desde >= 0, `falta el bloque ${id}`);
+			const fin = html.indexOf("</section>", desde);
+			return html.slice(desde, fin);
+		};
+		const texto = (html: string) => html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+
+		it("la cobertura dice qué se ha practicado, como actividad y con Origen Calculado y su regla plegada", () => {
+			const html = bloque(en("mantener"), "cobertura");
+			assert.match(html, /^[\s\S]*Tipos de tarea practicados<\/h2>\s*<span[^>]*data-origen="calculado"[^>]*>Calculado<\/span>/);
+			assert.match(html, /<details[^>]*data-como-se-calcula[^>]*><summary[^>]*>Cómo se calcula<\/summary>/);
+			assert.doesNotMatch(html, /<details[^>]* open/);
+			const filas = [...html.matchAll(/<li[^>]*data-tarea="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map(m => [m[1], texto(m[2]!).trim()]);
+			assert.deepEqual(filas, [
+				["guiada", "Pregunta guiada: 1 intento"], ["libre", "Reconstrucción libre: 2 intentos"],
+				["estructural", "sin reconstrucciones estructurales practicadas"], ["aplicada", "sin casos aplicados practicados"],
+				["comparacion", "sin comparaciones practicadas"], ["transferencia", "sin transferencias practicadas"],
+			]);
+		});
+
+		it("la cobertura nunca habla de lagunas, faltas ni niveles", () => {
+			const dicho = texto(bloque(en("mantener"), "cobertura"));
+			assert.doesNotMatch(dicho, /falta|laguna|pendiente|deber|debería|completa|cubiert|nivel|dominio|%/i);
+		});
+
+		it("sin intentos terminados no lista seis «sin practicar»: dice solo que no hay intentos", () => {
+			const cero = BASE.cobertura.map(c => ({ ...c, intentos: 0 }));
+			const html = bloque(en("mantener", { cobertura: cero, ayuda: [] }), "cobertura");
+			assert.match(texto(html), /Sin intentos terminados todavía/);
+			assert.doesNotMatch(html, /data-tarea=/);
+		});
+
+		it("la ayuda describe cada intento, del más reciente al más antiguo, y resume sin puntuar", () => {
+			const html = bloque(en("mantener"), "ayuda");
+			assert.match(html, /^[\s\S]*Ayuda en tus intentos<\/h2>\s*<span[^>]*data-origen="calculado"[^>]*>Calculado<\/span>/);
+			assert.match(html, /<details[^>]*data-como-se-calcula/);
+			const filas = [...html.matchAll(/<li[^>]*data-intento="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map(m => [m[1], texto(m[2]!).trim()]);
+			assert.deepEqual(filas, [
+				["a2", "12 nov · Reconstrucción libre: sin pistas"],
+				["a1", "8 nov · Reconstrucción libre: 2 pistas"],
+				["a0", "5 nov · Pregunta guiada: fuente abierta, tras ver la unidad en las 24 horas previas"],
+			]);
+			assert.match(texto(html), /3 intentos: 1 sin pistas, 1 con pistas, 1 con la fuente abierta; 1 hecho tras ver la unidad/);
+		});
+
+		it("una sola pista se dice en singular", () => {
+			const html = bloque(en("mantener", { ayuda: [{ attemptId: "a9", dia: "2026-11-12", tarea: "libre", pistas: 1, fuenteAbierta: false, trasExposicion: false }] }), "ayuda");
+			assert.match(texto(html), /Reconstrucción libre: 1 pista(?!s)/);
+			assert.match(texto(html), /1 intento: 0 sin pistas, 1 con pistas, 0 con la fuente abierta/);
+		});
+
+		it("la ayuda no usa lenguaje de mérito, de nivel ni de autonomía ganada", () => {
+			const html = bloque(en("mantener"), "ayuda");
+			assert.doesNotMatch(texto(html), /autonom[ií]a (ganada|lograda|alcanzada)|mejora|progres|avanz|nivel|puntos?\b|bien|mal|domin|%/i);
+		});
+
+		it("sin intentos terminados la ayuda dice que no hay nada que describir", () => {
+			const html = bloque(en("mantener", { cobertura: BASE.cobertura.map(c => ({ ...c, intentos: 0 })), ayuda: [] }), "ayuda");
+			assert.match(texto(html), /Sin intentos terminados todavía/);
+			assert.doesNotMatch(html, /data-intento=/);
+		});
 	});
 
 	it("mantener: forma de practicar e intentos, con su Origen", () => {

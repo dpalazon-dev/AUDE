@@ -7,7 +7,7 @@ import type { EntradaTraza } from "./tipos";
 import { TAREA } from "./intento";
 
 const mes = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
-function diaCorto(dia: string): string {
+export function diaCorto(dia: string): string {
 	const [a, m, d] = dia.split("-").map(Number);
 	return mes.format(new Date(a!, m! - 1, d!)).replace(".", "");
 }
