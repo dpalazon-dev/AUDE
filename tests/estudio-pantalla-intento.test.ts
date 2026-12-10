@@ -78,3 +78,30 @@ test('la lectura de intento rechaza un intento que no existe y entradas extraña
   await assert.rejects(async () => call('intento', { attemptId: 'nope' }), /does not exist/);
   await assert.rejects(async () => call('intento', { attemptId: 'nope', extra: 1 }), /not allowed/);
 });
+
+test('el tipo de fallo que lee el modelo no llega a los datos si quien estudia no lo elige', async t => {
+  const call = await fixture(t);
+  type Progreso = { units: { trace: { failureType: string | null }[] }[]; failures: Record<string, number> };
+  const unidad = await call<{ id: string }>('crear-unidad', { title: 'Caminos mínimos' });
+  const hacer = async (valoracion: Record<string, unknown>) => {
+    const abierto = await call<Publico & { attempt: { taskKind: string } }>('empezar', { unitId: unidad.id, confidence: 60 });
+    const uso = abierto.attempt.taskKind === 'aplicada' ? { use: 1 } : {};
+    await call('guardar-respuesta', { attemptId: abierto.attempt.id, answer: 'Porque una vez fijada una distancia no se revisa.' });
+    const congelado = await call<{ attempt: { attempt: { judgments: { failureType: string | null }[] } } }>('congelar', { attemptId: abierto.attempt.id });
+    assert.equal(congelado.attempt.attempt.judgments[0]?.failureType, 'precision', 'el modelo sí lee un fallo');
+    await call('autoevaluar', { attemptId: abierto.attempt.id, ...uso, ...valoracion });
+  };
+
+  await hacer({ fidelity: 2 });
+  let progreso = await call<Progreso>('progreso');
+  assert.deepEqual(progreso.failures, {}, 'sin elegir, el intento no entra en el recuento de tipos declarados');
+  assert.deepEqual(progreso.units.flatMap(u => u.trace.map(e => e.failureType)), [null]);
+
+  await hacer({ fidelity: 2, failureType: null });
+  progreso = await call<Progreso>('progreso');
+  assert.deepEqual(progreso.failures, {}, 'elegir «sin fallo» tampoco lo declara');
+
+  await hacer({ fidelity: 2, failureType: 'estructural' });
+  progreso = await call<Progreso>('progreso');
+  assert.deepEqual(progreso.failures, { estructural: 1 }, 'solo cuenta el que quien estudia eligió, no el del modelo');
+});

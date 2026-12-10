@@ -129,10 +129,30 @@ describe("Intento: tipo de fallo", () => {
 	};
 	const acciones = { escribir: nada, congelar: nada, pista: nada, verReferencia: nada, abandonar: nada, autoevaluar: nada, discutir: nada, salir: nada };
 
-	it("propone el fallo del modelo, ofrece «Sin fallo» y los seis tipos, y deja cambiarlo", async () => {
+	const valorar = async (m: Awaited<ReturnType<typeof montar>>, texto: string) => {
+		const boton = [...m.dom.document.querySelectorAll<HTMLButtonElement>("button")].find(b => b.textContent === texto)!;
+		await act(async () => { boton.dispatchEvent(new m.dom.window.Event("click", { bubbles: true, cancelable: true })); });
+	};
+
+	it("valorar la fidelidad sin elegir tipo no manda el del modelo; lo elegido, sí; «Sin fallo», no", async () => {
+		const valoraciones: unknown[] = [];
+		const con = { ...acciones, autoevaluar: (v: unknown) => { valoraciones.push(v); } };
+		const m = await montar(<PantallaIntentoEstudio intento={CONGELADO} borrador="" aviso={null} ocupado={false} mensaje={null} error={null} acciones={con} />);
+		await valorar(m, "Incompleto");
+		await elegirOpcion(act, m.selector("Tipo de fallo"), "Estructura");
+		await valorar(m, "Incompleto");
+		await elegirOpcion(act, m.selector("Tipo de fallo"), "Sin fallo");
+		await valorar(m, "Incompleto");
+		assert.deepEqual(valoraciones, [
+			{ fidelity: 2, failureType: null }, { fidelity: 2, failureType: "estructural" }, { fidelity: 2, failureType: null },
+		]);
+	});
+
+	it("no preselecciona el fallo del modelo: lo muestra al lado, ofrece «Sin fallo» y los seis tipos, y deja elegir", async () => {
 		const m = await montar(<PantallaIntentoEstudio intento={CONGELADO} borrador="" aviso={null} ocupado={false} mensaje={null} error={null} acciones={acciones} />);
 		const fallo = m.selector("Tipo de fallo");
-		assert.equal(fallo.textContent, "Precisión");
+		assert.equal(fallo.textContent, "Sin elegir");
+		assert.match(m.dom.document.body.textContent ?? "", /El modelo lee: fallo de precisión/);
 		assert.deepEqual(await opcionesDelSelect(act, fallo), ["Sin fallo", "Acceso", "Precisión", "Estructura", "Discriminación", "Aplicación", "Transferencia"]);
 		await elegirOpcion(act, fallo, "Sin fallo");
 		assert.equal(fallo.textContent, "Sin fallo");
