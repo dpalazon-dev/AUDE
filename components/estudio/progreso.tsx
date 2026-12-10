@@ -402,7 +402,7 @@ export function ProgresoEstudio({ progreso, actividad, planes = "cargando", inic
 					<div className="grid gap-4 lg:grid-cols-2">
 						<div className="lg:row-span-2"><Subseccion titulo="Unidades por etapa"><Etapas unidades={progreso.units} abrirUnidad={abrirUnidad} /></Subseccion></div>
 						<Subseccion titulo="Calibración" nota="Cuánto se parece la confianza que declaras a lo que luego recuperas."><Calibracion c={progreso.calibration} /></Subseccion>
-						<Subseccion titulo="Tipos de fallo" nota="En todos los intentos valorados, también los de práctica."><Fallos fallos={progreso.failures} /></Subseccion>
+						<Subseccion titulo="Tipos de fallo" nota="Solo cuentan los que elegiste al valorar, en todos los intentos valorados, también los de práctica."><Fallos fallos={progreso.failures} /></Subseccion>
 						<div className="text-sm text-muted-foreground lg:col-span-2">
 							<p>La evidencia de cada registro de tu base está en Conocimiento.</p>
 							<ul className="mt-1 flex flex-wrap gap-x-4">

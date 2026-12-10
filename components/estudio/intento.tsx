@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MessageSquareIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SELECT_VACIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { llamarEstudio } from "./llamar";
 import { useAbrirConversacion } from "./abrir-conversacion";
@@ -327,7 +327,10 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 			{aviso && <p role="alert" className="mt-4 text-sm text-destructive">{aviso}</p>}
 			{juicio && (
 				<section className="mt-8">
-					<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Contraste del modelo</h2>
+					<div className="mb-2 flex flex-wrap items-center gap-2">
+							<h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Contraste del modelo</h2>
+							<Origen origen="lectura-del-modelo" />
+						</div>
 					<p className="text-sm font-medium">{FIDELIDAD[juicio.fidelity]}{juicio.failureType && ` · fallo de ${FALLO[juicio.failureType].toLowerCase()}`}.</p>
 					<TextoConMates className="mt-1 [--lh-prose-size:14px]">{juicio.rationale}</TextoConMates>
 				</section>
@@ -335,8 +338,9 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 			{a.status === "frozen" ? (
 				<Valorar key={a.id} intento={intento} ocupado={ocupado} autoevaluar={acciones.autoevaluar} />
 			) : valoracion && (
-				<p className="mt-8 text-sm">
-					Tu valoración: {FIDELIDAD[valoracion.fidelity]}{valoracion.failureType ? ` · fallo de ${FALLO[valoracion.failureType].toLowerCase()}` : ""}.
+				<p className="mt-8 flex flex-wrap items-center gap-2 text-sm">
+					<span>Tu valoración: {FIDELIDAD[valoracion.fidelity]}{valoracion.failureType ? ` · fallo de ${FALLO[valoracion.failureType].toLowerCase()}` : ""}.</span>
+					<Origen origen="tuyo" />
 				</p>
 			)}
 			<div className="mt-8 flex flex-wrap gap-2">
@@ -348,26 +352,45 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 	);
 }
 
-/** La valoración: tipo de fallo (con el del modelo preseleccionado), uso en los casos aplicados y fidelidad. */
+/** De dónde viene lo que se muestra de quien estudia (GLOSSARY, «Origen»): se indica por bloque. */
+const ORIGEN = { tuyo: "Tuyo", "lectura-del-modelo": "Lectura del modelo" } as const;
+function Origen({ origen }: { origen: keyof typeof ORIGEN }) {
+	return <span data-origen={origen} className="rounded-md border border-border px-1.5 py-0.5 text-xs text-muted-foreground">{ORIGEN[origen]}</span>;
+}
+
+/** El tipo de fallo que quien estudia aún no ha elegido; «ninguno» es elegir expresamente «Sin fallo». Ambos llegan a Estudio como `null`. */
+type EleccionFallo = TipoFallo | "ninguno" | "";
+
+/**
+ * La valoración: tipo de fallo, uso en los casos aplicados y fidelidad. El selector nunca viene relleno: la lectura del
+ * modelo se ve al lado y el tipo llega a Estudio solo si quien estudia lo elige (ADR 0012).
+ */
 function Valorar({ intento, ocupado, autoevaluar }: { intento: IntentoPublico; ocupado: boolean; autoevaluar: AccionesIntento["autoevaluar"] }) {
 	const { attempt: a } = intento;
-	const [fallo, setFallo] = useState<TipoFallo | "">(a.judgments.at(-1)?.failureType ?? "");
+	const [fallo, setFallo] = useState<EleccionFallo>("");
 	const [uso, setUso] = useState<number | null>(null);
 	const [falta, setFalta] = useState(false);
 	const aplicada = a.taskKind === "aplicada";
+	const lectura = a.judgments.at(-1)?.failureType ?? null;
 	return (
 		<section className="mt-8 space-y-4" aria-label="Valoración">
-			<h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Tu valoración</h2>
-			<label className="grid max-w-xs gap-1 text-xs text-muted-foreground">
-				Tipo de fallo
-				<Select value={fallo || SELECT_VACIO} disabled={ocupado} onValueChange={(v) => setFallo(v === SELECT_VACIO ? "" : v as TipoFallo)}>
-					<SelectTrigger aria-label="Tipo de fallo"><SelectValue /></SelectTrigger>
-					<SelectContent>
-						<SelectItem value={SELECT_VACIO}>Sin fallo</SelectItem>
-						{(Object.keys(FALLO) as TipoFallo[]).map(k => <SelectItem key={k} value={k}>{FALLO[k]}</SelectItem>)}
-					</SelectContent>
-				</Select>
-			</label>
+			<div className="flex flex-wrap items-center gap-2">
+				<h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Tu valoración</h2>
+				<Origen origen="tuyo" />
+			</div>
+			<div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+				<label className="grid w-full max-w-xs gap-1 text-xs text-muted-foreground">
+					Tipo de fallo
+					<Select value={fallo} disabled={ocupado} onValueChange={(v) => setFallo(v as EleccionFallo)}>
+						<SelectTrigger aria-label="Tipo de fallo"><SelectValue placeholder="Sin elegir" /></SelectTrigger>
+						<SelectContent>
+							<SelectItem value="ninguno">Sin fallo</SelectItem>
+							{(Object.keys(FALLO) as TipoFallo[]).map(k => <SelectItem key={k} value={k}>{FALLO[k]}</SelectItem>)}
+						</SelectContent>
+					</Select>
+				</label>
+				{lectura && <p className="pb-2 text-xs text-muted-foreground">El modelo lee: fallo de {FALLO[lectura].toLowerCase()}</p>}
+			</div>
 			{aplicada && (
 				<div role="group" aria-label="¿Lo aplicaste?" className="flex flex-wrap items-center gap-2 text-sm">
 					<span className="mr-1">¿Lo aplicaste?</span>
@@ -382,7 +405,7 @@ function Valorar({ intento, ocupado, autoevaluar }: { intento: IntentoPublico; o
 				{FIDELIDAD.map((f, i) => (
 					<Button key={f} size="sm" variant="outline" disabled={ocupado} onClick={() => {
 						if (aplicada && uso === null) { setFalta(true); return; }
-						autoevaluar({ fidelity: i, failureType: fallo || null, ...(uso === null ? {} : { use: uso }) });
+						autoevaluar({ fidelity: i, failureType: fallo === "" || fallo === "ninguno" ? null : fallo, ...(uso === null ? {} : { use: uso }) });
 					}}>{f}</Button>
 				))}
 			</div>

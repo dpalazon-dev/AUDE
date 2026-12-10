@@ -80,6 +80,10 @@ describe("ProgresoEstudio", () => {
 		assert.ok(html.indexOf("Tipos de fallo") < html.indexOf("Actividad del año"), "el año va al final, donde estaban los 14 días");
 	});
 
+	it("los tipos de fallo dicen que solo cuentan los que elegiste al valorar", () => {
+		assert.match(pintar(), /Tipos de fallo[\s\S]*Solo cuentan los que elegiste al valorar/);
+	});
+
 	it("agrupa las unidades por etapa, de menos a más evidencia, y cada una lleva a su página", () => {
 		const html = pintar();
 		const orden = ["nueva", "reaprendiendo", "intervalo"].map(k => html.indexOf(`data-etapa="${k}"`));

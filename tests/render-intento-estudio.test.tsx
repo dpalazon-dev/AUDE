@@ -96,20 +96,34 @@ describe("PantallaIntentoEstudio", () => {
 		assert.match(intento({ ...ABIERTO, attempt: { ...ABIERTO.attempt, cueLevel: 6 } }), /disabled=""[^>]*>Me rindo: ver la referencia/);
 	});
 
-	it("un intento congelado contrasta respuesta y referencia, propone el fallo del modelo y pide la valoración", () => {
+	it("un intento congelado contrasta respuesta y referencia, muestra el fallo del modelo como lectura y pide la valoración", () => {
 		const html = intento(CONGELADO);
 		assert.match(html, /<li[^>]*aria-current="step"[^>]*>.*Valoración<\/li>/);
 		assert.match(html, /Tu respuesta[\s\S]*Porque no revisa distancias fijadas\./);
 		assert.match(html, /Referencia[\s\S]*Porque fija distancias definitivas/);
 		assert.match(html, /Contraejemplo/);
 		assert.match(html, /Contraste del modelo[\s\S]*Incompleto · fallo de precisión\.[\s\S]*Le falta el porqué\./);
-		// La opción elegida («Precisión») y la lista se comprueban montado, en select-estudio.test.tsx.
+		// El selector llega sin elegir; la lista y la elección se comprueban montado, en select-estudio.test.tsx.
 		assert.match(html, /<button(?=[^>]*role="combobox")(?=[^>]*aria-label="Tipo de fallo")/);
 		for (const f of ["No lo tenía", "Errores importantes", "Incompleto", "Completo"]) assert.match(html, new RegExp(`>${f}</button>`), f);
 		assert.doesNotMatch(html, /¿Lo aplicaste\?/);
 		assert.doesNotMatch(html, /<textarea/);
 		assert.match(html, />.*Discutir con el tutor<\/button>/);
 		sinFuentes(html);
+	});
+
+	it("indica el Origen de cada bloque y pone la lectura del modelo junto al selector, sin rellenarlo", () => {
+		const html = intento(CONGELADO);
+		assert.match(html, /<h2[^>]*>Contraste del modelo<\/h2>\s*<span[^>]*data-origen="lectura-del-modelo"[^>]*>Lectura del modelo<\/span>/);
+		assert.match(html, /<h2[^>]*>Tu valoración<\/h2>\s*<span[^>]*data-origen="tuyo"[^>]*>Tuyo<\/span>/);
+		assert.match(html, /Tipo de fallo[\s\S]*El modelo lee: fallo de precisión/);
+		assert.match(html, /<button(?=[^>]*role="combobox")(?=[^>]*aria-label="Tipo de fallo")[^>]*>[\s\S]*?Sin elegir/);
+		assert.doesNotMatch(html, /data-slot="select-value"[^>]*>Precisión/);
+	});
+
+	it("sin lectura de fallo del modelo, no hay nada junto al selector", () => {
+		const html = intento({ ...CONGELADO, attempt: { ...CONGELADO.attempt, judgments: [{ fidelity: 2, failureType: null, rationale: "Bien." }] } });
+		assert.doesNotMatch(html, /El modelo lee/);
 	});
 
 	it("un caso aplicado pide también si se aplicó", () => {
@@ -124,7 +138,7 @@ describe("PantallaIntentoEstudio", () => {
 
 	it("un intento valorado muestra la valoración, vuelve a la unidad y se puede discutir", () => {
 		const html = intento({ ...CONGELADO, attempt: { ...CONGELADO.attempt, status: "graded", grades: [{ fidelity: 3, use: null, failureType: null }] } });
-		assert.match(html, /Tu valoración: Completo\./);
+		assert.match(html, /Tu valoración: Completo\.[\s\S]*data-origen="tuyo"[^>]*>Tuyo</);
 		assert.match(html, />Volver a la unidad<\/button>/);
 		assert.match(html, />.*Discutir con el tutor<\/button>/);
 		assert.doesNotMatch(html, /aria-label="Fidelidad"/);
