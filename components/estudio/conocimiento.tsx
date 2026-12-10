@@ -26,8 +26,10 @@ import { BandaSuperior, CabeceraPagina, Vacio } from "./marco";
 import { rutaCuaderno } from "./cuadernos";
 import { rutaLector } from "./documentos";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useConfirmar } from "@/components/use-confirmar";
-import type { AreaLectura, DependientesRetirada, DetalleNodo, EtapaUnidad, LecturaGrafo, LecturaPlanes, NodoGrafo, Peldano, PruebaGrafo, TipoNodoGrafo } from "./tipos";
+import type { AreaLectura, DependientesRetirada, DetalleNodo, EtapaUnidad, LecturaGrafo, LecturaPlanes, NodoGrafo, Peldano, PruebaGrafo, RegistroEditable, TipoNodoGrafo } from "./tipos";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const MARCA: Record<Peldano, NodeMark> = { capturado: "outline", producido: "light", consolidado: "solid" };
@@ -458,6 +460,77 @@ function RetirarRegistro({ id, tipo, cerrar }: { id: string; tipo: TipoNodoGrafo
 	);
 }
 
+/** Lo que cambia en el formulario de edición: de una entidad, el nombre, los alias (uno por línea) y la clase; de una pregunta o síntesis, el título y el texto. */
+type Valores = Record<string, string>;
+const valoresDe = (e: RegistroEditable): Valores => (e.tipo === "entidad"
+	? { nombre: e.nombre, alias: e.alias.join("\n"), clase_entidad: e.clase }
+	: { titulo: e.titulo, texto: e.texto });
+/** Lo que se manda a `kb-editar`: los alias salen de las líneas, sin las vacías. */
+const cuerpoEdicion = (e: RegistroEditable, v: Valores) => (e.tipo === "entidad"
+	? { id: e.id, nombre: v.nombre, alias: v.alias!.split("\n").map(a => a.trim()).filter(Boolean), clase_entidad: v.clase_entidad }
+	: { id: e.id, titulo: v.titulo, texto: v.texto });
+
+/** El formulario para arreglar lo que quien estudia nombra o interpreta. El servidor rechaza, con su motivo, un nombre que otra entidad de otra clase ya usa. */
+export function FormularioEdicion({ editable: e, guardar, cancelar }: { editable: RegistroEditable; guardar: (entrada: Record<string, unknown>) => Promise<void>; cancelar: () => void }) {
+	const inicial = valoresDe(e);
+	const [valores, setValores] = useState<Valores>(inicial);
+	const [error, setError] = useState<string | null>(null);
+	const [ocupado, setOcupado] = useState(false);
+	const cambia = (campo: string) => (ev: { target: { value: string } }) => setValores(v => ({ ...v, [campo]: ev.target.value }));
+	const igual = Object.keys(inicial).every(k => valores[k] === inicial[k]);
+	const vacio = Object.entries(valores).some(([k, v]) => k !== "alias" && k !== "clase_entidad" && v.trim() === "");
+	const enviar = async (ev: React.FormEvent) => {
+		ev.preventDefault();
+		setOcupado(true);
+		setError(null);
+		try { await guardar(cuerpoEdicion(e, valores)); } catch (x) { setError(mensaje(x)); } finally { setOcupado(false); }
+	};
+	const campo = (clave: string, etiqueta: string, ayuda?: string) => (
+		<div className="space-y-1">
+			<label htmlFor={`editar-${clave}`} className="block text-xs font-medium text-muted-foreground">{etiqueta}</label>
+			{clave === "texto" || clave === "alias"
+				? <Textarea id={`editar-${clave}`} rows={clave === "texto" ? 5 : 2} value={valores[clave]} onChange={cambia(clave)} />
+				: <Input id={`editar-${clave}`} value={valores[clave]} onChange={cambia(clave)} />}
+			{ayuda && <p className="text-xs text-muted-foreground">{ayuda}</p>}
+		</div>
+	);
+	return (
+		<form aria-label="Editar" onSubmit={ev => void enviar(ev)} className="space-y-2">
+			{e.tipo === "entidad"
+				? <>{campo("nombre", "Nombre")}{campo("alias", "Alias", "Uno por línea.")}{campo("clase_entidad", "Clase", "Sin clase es «concepto».")}</>
+				: <>{campo("titulo", "Título")}{campo("texto", "Texto")}</>}
+			{error && <p role="alert" className="text-destructive">{error}</p>}
+			<div className="flex gap-2">
+				<Button type="submit" size="sm" disabled={ocupado || igual || vacio}>Guardar</Button>
+				<Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={cancelar}>Cancelar</Button>
+			</div>
+		</form>
+	);
+}
+
+/** Editar el registro abierto: una entidad, una pregunta o una síntesis. Un hecho confirmado no se edita (se sustituye); nunca lo propone el tutor. */
+function EditarRegistro({ id }: { id: string }) {
+	const [editable, setEditable] = useState<RegistroEditable | null>(null);
+	const [error, setError] = useState<string | null>(null);
+	const [ocupado, setOcupado] = useState(false);
+	const abrir = async () => {
+		setOcupado(true);
+		setError(null);
+		try { setEditable(await llamarEstudio<RegistroEditable>("kb-editable", { id })); } catch (e) { setError(mensaje(e)); } finally { setOcupado(false); }
+	};
+	return (
+		<section aria-label="Editar registro" className="space-y-2 border-t border-border pt-3">
+			{error && <p role="alert" className="text-destructive">{error}</p>}
+			{editable
+				? <FormularioEdicion
+					key={id} editable={editable} cancelar={() => setEditable(null)}
+					guardar={async entrada => { await llamarEstudio("kb-editar", entrada); setEditable(null); }}
+				/>
+				: <Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={() => void abrir()}>Editar</Button>}
+		</section>
+	);
+}
+
 /** El panel de prueba de un nodo: su peldaño descrito como evidencia, las pruebas con fecha y desde dónde llegó. */
 export function PanelNodo({ detalle: d, sinDetalle = false, hoy, navegar, cerrar }: {
 	detalle: DetalleNodo;
@@ -524,6 +597,7 @@ export function PanelNodo({ detalle: d, sinDetalle = false, hoy, navegar, cerrar
 					))}
 				</ul>
 			)}
+			{d.nodo.tipo !== "hecho" && <EditarRegistro key={d.nodo.id} id={d.nodo.id} />}
 			<RetirarRegistro id={d.nodo.id} tipo={d.nodo.tipo} cerrar={cerrar} />
 		</aside>
 	);

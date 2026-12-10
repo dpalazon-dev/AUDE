@@ -6,11 +6,11 @@ import { isConverted, type StudyDocument } from '../documents/types.ts';
 import { fields, id, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { StudyError } from '../study/types.ts';
-import { entidad, fuenteDerivada, fuenteOriginal, hechoFromQuote, pregunta, sintesis, type Built } from './builder.ts';
+import { entidad, entidadEditada, fuenteDerivada, fuenteOriginal, hechoFromQuote, pregunta, sintesis, textoDe, textoEditado, type Built } from './builder.ts';
 import type { KbDraft } from './drafts.ts';
 import { recordPath, renderRecord } from './records.ts';
 import type { KbRepo, StoredRecord } from './repo.ts';
-import { tipoApp, type KbFact, type KbRecord } from './types.ts';
+import { tipoApp, type KbEntity, type KbFact, type KbQuestion, type KbRecord, type KbSynthesis } from './types.ts';
 import { cierraCiclo, sucesoresPorAnterior, sustituyeA } from './vigencia.ts';
 import { nombreEstudiante } from '../identidad.ts';
 import { parseNacimiento, type ContextoNacimiento } from '../grafo/nacimiento.ts';
@@ -33,6 +33,11 @@ export interface Dependientes {
 }
 export interface Retirada { commit: string; tareas: Dependientes['tareas'] }
 
+/** What the learner can edit of a record, as it stands: an entity's name, aliases and class, or the title and text of a question or synthesis. */
+export type Editable =
+  | { id: string; tipo: 'entidad'; nombre: string; alias: string[]; clase: string }
+  | { id: string; tipo: 'pregunta' | 'sintesis'; titulo: string; texto: string };
+
 export interface KbService {
   registerDocument(input: unknown): Promise<RegisteredSources>;
   /** `contexto` es dónde nace el registro (ver `Nacimiento`); sin él, o vacío, no se guarda ningún nacimiento. */
@@ -46,6 +51,10 @@ export interface KbService {
   dependents(input: unknown): Dependientes;
   /** The Retirada: refused while records or pending drafts cite the record; tasks that declared it are not touched and come back flagged. */
   retire(input: unknown): Promise<Retirada>;
+  /** What can be edited of a committed entity, question or synthesis, to fill the form. */
+  editable(input: unknown): Editable;
+  /** An edit (ticket 26): the learner's own action, never the tutor's. A commit of its own; the id stays, so references keep resolving. */
+  edit(input: unknown): Promise<{ commit: string }>;
   entities(): { id: string; nombre: string; alias: string[]; clase: string }[];
 }
 
@@ -256,6 +265,18 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
     return { stored, dependents: { registro: row(stored.header), registros, borradores, tareas, retirable: registros.length === 0 && borradores.length === 0 } };
   }
 
+  /** A committed entity, question or synthesis as the learner can edit it. A fact never is: it is replaced with another that cites its own quote. */
+  function editableOf(recordId: string): { stored: StoredRecord; view: Editable } {
+    const stored = repo.get(recordId);
+    if (!stored) throw new StudyError('NOT_FOUND', `${recordId} no existe en la base`);
+    const h = stored.header, type = String(h.type);
+    if (type === 'entity') return { stored, view: { id: recordId, tipo: 'entidad', nombre: String(h.name), alias: (h.aliases as string[] | undefined) ?? [], clase: String(h.entity_class) } };
+    if (type === 'question' || type === 'synthesis') return { stored, view: { id: recordId, tipo: tipoApp(type) as 'pregunta' | 'sintesis', titulo: String(h.title), texto: textoDe(stored.body) } };
+    throw new StudyError('INVALID_INPUT', type === 'fact'
+      ? `${recordId} es un hecho: un hecho confirmado no se edita, se sustituye con otro`
+      : `${recordId} es ${tipoApp(type)}: solo se edita una entidad, una pregunta o una síntesis`);
+  }
+
   return {
     entities: knownEntities,
     drafts: () => pendingDrafts().sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
@@ -373,6 +394,41 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
         const nacimiento = store.getNacimiento(recordId);
         if (nacimiento) store.trashNacimiento(recordId, nacimiento.revision);
         return { commit, tareas: dependents.tareas };
+      });
+    },
+
+    editable: input => editableOf(id(fields(input, ['id'], 'input').id, 'input.id')).view,
+
+    /** An edit is the learner's own action (never the tutor's). KBOL admits no `supersedes` on these records and they are not closed: the file is
+     * rewritten in a commit of its own and git keeps the previous version. The id stays, so what points at the record keeps resolving. */
+    edit(input) {
+      const r = fields(input, ['id', 'nombre', 'alias', 'clase_entidad', 'titulo', 'texto'], 'input');
+      const recordId = id(r.id, 'input.id');
+      return serial(async () => {
+        const { stored, view } = editableOf(recordId);
+        const allowed = view.tipo === 'entidad' ? ['nombre', 'alias', 'clase_entidad'] : ['titulo', 'texto'];
+        for (const key of Object.keys(r)) if (key !== 'id' && !allowed.includes(key)) throw new StudyError('INVALID_INPUT', `input.${key} is not allowed for ${view.tipo === 'entidad' ? 'una entidad' : view.tipo === 'pregunta' ? 'una pregunta' : 'una síntesis'}`);
+        let built: Built<KbRecord>;
+        if (view.tipo === 'entidad') {
+          const nombre = r.nombre === undefined ? view.nombre : text(r.nombre, 300, 'input.nombre', { required: true });
+          const alias = r.alias === undefined ? view.alias : (Array.isArray(r.alias) ? r.alias : [r.alias]).map((a, j) => text(a, 300, `input.alias[${j}]`));
+          // The class is normalised as at capture: lower case, no accents; blank means `concepto`.
+          const clase = r.clase_entidad === undefined ? view.clase : fold(text(r.clase_entidad, 100, 'input.clase_entidad')) || 'concepto';
+          // A name or alias another entity already answers to is refused when that one has another class: the two would be merged without saying so.
+          const names = [nombre, ...alias].map(fold);
+          const other = knownEntities().find(e => e.id !== recordId && fold(e.clase) !== fold(clase) && [e.nombre, ...e.alias].map(fold).some(n => names.includes(n)));
+          if (other) throw new StudyError('INVALID_INPUT', `«${nombre}» ya existe como ${other.clase} (${other.id}): usa un nombre distinto o la misma clase`);
+          built = entidadEditada(stored.header as unknown as KbEntity, { nombre, clase_entidad: clase, alias });
+        } else {
+          const titulo = r.titulo === undefined ? view.titulo : text(r.titulo, 300, 'input.titulo', { required: true });
+          const texto = r.texto === undefined ? view.texto : text(r.texto, view.tipo === 'pregunta' ? 8000 : 20000, 'input.texto', { required: true });
+          built = textoEditado(stored.header as unknown as KbQuestion | KbSynthesis, { titulo, texto });
+        }
+        const rendered = renderRecord(built.record, built.body);
+        if (rendered === renderRecord(stored.header as unknown as KbRecord, stored.body)) throw new StudyError('INVALID_INPUT', 'No hay nada que cambiar');
+        const que = view.tipo === 'entidad' ? 'la entidad' : view.tipo === 'pregunta' ? 'la pregunta' : 'la síntesis';
+        const commit = await repo.commit([{ path: stored.path, text: rendered }], `Edita ${que} ${recordId}\n\n«${built.record.title}»`);
+        return { commit };
       });
     },
 

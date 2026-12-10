@@ -257,6 +257,10 @@ export interface DependientesRetirada {
 	tareas: { id: string; unidadId: string }[];
 	retirable: boolean;
 }
+/** La operación `kb-editable` (`Editable` en `src/estudio/kb/service.ts`): lo que se puede editar de un registro, tal como está. */
+export type RegistroEditable =
+	| { id: string; tipo: "entidad"; nombre: string; alias: string[]; clase: string }
+	| { id: string; tipo: "pregunta" | "sintesis"; titulo: string; texto: string };
 /** La operación `kb-nodo`. */
 export interface DetalleNodo {
 	nodo: Omit<NodoGrafo, "peldano" | "unidades" | "cuadernoId">;
