@@ -7,7 +7,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { aCanvas, coincide, detalleDe, disponer, entradaDe, filtrarNodos, textBandsPorDefecto, textoEtapa, ConocimientoEstudio, DependientesLista, PanelArea, PanelNodo } from "../components/estudio/conocimiento.tsx";
+import { aCanvas, coincide, detalleDe, disponer, entradaDe, filtrarNodos, textBandsPorDefecto, textoEtapa, ConocimientoEstudio, DependientesLista, FormularioEdicion, PanelArea, PanelNodo } from "../components/estudio/conocimiento.tsx";
 import { RUTA_CONOCIMIENTO } from "../components/estudio/conocimiento-ruta.ts";
 import type { AreaLectura, DetalleNodo, LecturaGrafo, LecturaPlanes, NodoGrafo, Peldano, PruebaGrafo } from "../components/estudio/tipos.ts";
 
@@ -277,6 +277,33 @@ describe("Retirar un registro", () => {
 		assert.ok(html.includes("Síntesis: «Una síntesis»") && html.includes("Pregunta: «Una duda»"));
 		assert.ok(html.includes("Borrador pendiente: «Otra síntesis»"));
 		assert.ok(html.includes("vuelve a intentarlo"));
+	});
+});
+
+describe("Editar un registro", () => {
+	const conTipo = (tipo: NodoGrafo["tipo"]) => detalle("capturado", [], { nodo: { id: "R-1", tipo, titulo: "Un registro", texto: "Su texto.", citas: [], anteriores: [], apoyaEn: [] } });
+
+	it("el panel ofrece editar una entidad, una pregunta o una síntesis, pero nunca un hecho", () => {
+		for (const tipo of ["entidad", "pregunta", "sintesis"] as const) assert.ok(panel(conTipo(tipo)).includes(">Editar<"), tipo);
+		assert.ok(!panel(conTipo("hecho")).includes(">Editar<"), "un hecho confirmado no se edita");
+		assert.ok(!panel(conTipo("hecho")).includes("Editar registro"));
+	});
+
+	it("el formulario de una entidad trae su nombre, los alias uno por línea y la clase", () => {
+		const html = renderToStaticMarkup(<FormularioEdicion editable={{ id: "E-1", tipo: "entidad", nombre: "AlphaSet", alias: ["alfa", "Alfa Dos"], clase: "dataset" }} guardar={async () => {}} cancelar={() => {}} />);
+		assert.ok(html.includes("Nombre") && html.includes("value=\"AlphaSet\""));
+		assert.ok(html.includes(">alfa\nAlfa Dos</textarea>"));
+		assert.ok(html.includes("Clase") && html.includes("value=\"dataset\""));
+		assert.ok(html.includes("Guardar") && html.includes("Cancelar"));
+		assert.ok(/<button[^>]*disabled=""[^>]*>Guardar/.test(html), "sin cambios no se guarda");
+		assert.ok(!html.includes("role=\"alert\""));
+	});
+
+	it("el formulario de una pregunta o síntesis trae su título y su texto", () => {
+		const html = renderToStaticMarkup(<FormularioEdicion editable={{ id: "S-1", tipo: "sintesis", titulo: "Tráfico", texto: "Lo que entiendo." }} guardar={async () => {}} cancelar={() => {}} />);
+		assert.ok(html.includes("Título") && html.includes("value=\"Tráfico\""));
+		assert.ok(html.includes(">Lo que entiendo.</textarea>"));
+		assert.ok(!html.includes("Alias") && !html.includes("Clase"));
 	});
 });
 

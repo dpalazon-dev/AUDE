@@ -345,6 +345,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     // La Retirada (ticket 24) es solo de quien estudia: ninguna herramienta del tutor la llama.
     'kb-dependientes': input => { assertActive(); return kb.dependents(input); },
     'kb-retirar': writeAsync(kb.retire),
+    // Editar entidades, preguntas y síntesis (ticket 26) es también solo de quien estudia: ninguna herramienta del tutor lo llama.
+    'kb-editable': input => { assertActive(); return kb.editable(input); },
+    'kb-editar': writeAsync(kb.edit),
     // La creación de conversaciones del núcleo la llama con el id de la conversación nueva (ADR 0003).
     'contexto-conversacion': write(contexto),
     // Harness conversacional: la ruta de bifurcar del núcleo la llama para que la rama herede el espacio y la unidad del original.

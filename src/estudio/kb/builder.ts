@@ -143,3 +143,26 @@ export function sintesis(input: { titulo: string; texto: string; dependencias: s
   };
   return { record, body: escapeBody(`# ${record.title}\n\n${input.texto.trim()}`) };
 }
+
+/** The same entity with another name, aliases or class. Its id stays, so every reference to it keeps resolving. A description written in the
+ * file by hand is kept; the one the app writes follows the name and the class. */
+export function entidadEditada(record: KbEntity, input: { nombre: string; clase_entidad: string; alias: string[] }): Built<KbEntity> {
+  const name = line(input.nombre);
+  const written = record.description === line(`${record.name} (${record.entity_class}).`);
+  const edited: KbEntity = {
+    ...record, title: name, name, aliases: input.alias.map(a => line(a)).filter(Boolean), entity_class: input.clase_entidad,
+    description: written ? line(`${name} (${input.clase_entidad}).`) : record.description,
+  };
+  return { record: edited, body: escapeBody(`# ${edited.title}`) };
+}
+
+/** The same question or synthesis with another title or text. Its id and everything it points at stay. */
+export function textoEditado<T extends KbQuestion | KbSynthesis>(record: T, input: { titulo: string; texto: string }): Built<T> {
+  const edited: T = { ...record, title: line(input.titulo), description: line(input.texto) };
+  return { record: edited, body: escapeBody(`# ${edited.title}\n\n${input.texto.trim()}`) };
+}
+
+/** The text of a question or synthesis as it was written, read back from its body (its description is cut short). */
+export function textoDe(body: string): string {
+  return body.replace(/^# [^\n]*\n*/, '').trim();
+}
