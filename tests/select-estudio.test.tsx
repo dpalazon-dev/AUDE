@@ -122,7 +122,7 @@ describe("PropiedadesCuaderno: unidad y fuente", () => {
 
 describe("Intento: tipo de fallo", () => {
 	const CONGELADO: LecturaIntento = {
-		titulo: "Caminos mínimos",
+		titulo: "Caminos mínimos", sinDefinir: false,
 		attempt: { id: "a1", unitId: "u1", taskKind: "libre", status: "frozen", confidence: 60, cueLevel: 1, answer: "Porque no revisa distancias fijadas.", judgments: [{ fidelity: 2, failureType: "precision", rationale: "Le falta el porqué." }], grades: [] },
 		prompt: "Explica por qué Dijkstra no admite pesos negativos.",
 		cues: ["c1"], reference: "Porque fija distancias definitivas.", rubric: null,

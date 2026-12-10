@@ -102,12 +102,15 @@ export interface LecturaUnidad {
   /** Lo que el regulador hizo con cada intento valorado, del más reciente al más antiguo: explica por qué el repaso cae donde cae. */
   traza: TraceEntry[];
   conversaciones: ConversacionUnidad[];
+  /** Falta la Capacidad o el Criterio (tras recortar espacios). Se calcula del estado actual y no se guarda: la
+   * pantalla lo dice mientras dure, porque la Rúbrica la dedujo entonces el modelo del título. */
+  sinDefinir: boolean;
   /** El siguiente paso que la aplicación propone para la unidad (ADR 0004), o null si no hay ninguno. */
   paso: Paso | null;
 }
 
 /** Qué hace el paso: el armazón decide a dónde lleva cada tipo. */
-export type TipoPaso = 'decidir' | 'volcado' | 'reconstruir' | 'repasar' | 'tutor';
+export type TipoPaso = 'decidir' | 'definir' | 'volcado' | 'reconstruir' | 'repasar' | 'tutor';
 export interface Paso { tipo: TipoPaso; accion: string; motivo: string; boton: string }
 export interface PasoDeUnidad extends Paso { unitId: string; titulo: string }
 
@@ -119,11 +122,22 @@ const paginaDe = (localizador: string): number | null => {
 };
 const notas = (n: number) => (n === 1 ? '1 nota' : `${n} notas`);
 
-/** El paso propuesto de una unidad, con la prioridad de la spec (variante A del prototipo): propuesta, sin volcado,
- * fuente capturada sin reconstruir, repaso vencido, sin fuentes. Nunca bloquea otras acciones: solo las ordena. */
-export function pasoDe(u: Pick<LecturaUnidad, 'estado' | 'volcado' | 'fuentes' | 'proximoRepaso' | 'etapa'>, hoy: string): Paso | null {
+/** Capacidad o Criterio sin escribir, tras recortar espacios. Lo único determinista de la calidad: que estén definidos. */
+export const faltaDefinir = (capacidad: string, criterio: string) => capacidad.trim() === '' || criterio.trim() === '';
+
+/** Por qué se propone definir. La Rúbrica del modelo sigue siendo posible: el paso no bloquea la práctica. */
+const motivoDefinir = () => 'Esta unidad no dice qué persigues ni cómo lo reconocerías. Puedes practicar igualmente; el modelo deducirá la rúbrica del título.';
+
+/** El paso propuesto de una unidad, con la prioridad de la spec (variante A del prototipo): propuesta, sin definir,
+ * sin volcado, fuente capturada sin reconstruir, repaso vencido, sin fuentes. Nunca bloquea otras acciones: solo las
+ * ordena. `sugerenciaPendiente`: la unidad tiene una Propuesta de Capacidad y Criterio sin decidir (la decide quien estudia). */
+export function pasoDe(
+  u: Pick<LecturaUnidad, 'estado' | 'capacidad' | 'criterio' | 'volcado' | 'fuentes' | 'proximoRepaso' | 'etapa'> & { sugerenciaPendiente: boolean },
+  hoy: string,
+): Paso | null {
   if (u.estado === 'archivada') return null;
   if (u.estado === 'propuesta') return { tipo: 'decidir', accion: 'Decide si entra en tu plan', motivo: 'El tutor la propuso; no cambia nada hasta que la confirmes.', boton: 'Revisar propuesta' };
+  if (faltaDefinir(u.capacidad, u.criterio) && !u.sugerenciaPendiente) return { tipo: 'definir', accion: 'Define qué quieres poder hacer y cómo lo comprobarás', motivo: motivoDefinir(), boton: 'Definir' };
   if (!u.volcado) return { tipo: 'volcado', accion: 'Escribe lo que ya sabes', motivo: 'Sin volcado inicial no podrás ver después qué cambió.', boton: 'Escribir volcado' };
   const pendiente = u.fuentes.find(f => f.capturas > 0 && !f.reconstruida);
   if (pendiente) return { tipo: 'reconstruir', accion: 'Reconstruye sin mirar', motivo: `Capturaste ${notas(pendiente.capturas)} de «${pendiente.titulo}» y aún no lo has reconstruido.`, boton: 'Empezar reconstrucción' };
@@ -308,9 +322,10 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
           resumenAntiguo: c.summaryStale, resumenError: c.summaryError,
         }))
         : [],
+      sinDefinir: faltaDefinir(unit.capability, unit.criterion),
       paso: null,
     };
-    lectura.paso = pasoDe(lectura, hoy);
+    lectura.paso = pasoDe({ ...lectura, sugerenciaPendiente: unit.sugerencia?.estado === 'pendiente' }, hoy);
     return lectura;
   }
 

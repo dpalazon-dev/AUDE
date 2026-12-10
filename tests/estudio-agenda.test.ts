@@ -63,13 +63,13 @@ async function espacio(f: F, name: string): Promise<string> {
   return area.id;
 }
 
-async function planCon(f: F, titulos: string[], criterio = false): Promise<Unit[]> {
+async function planCon(f: F, titulos: string[]): Promise<Unit[]> {
   const plan = await f.call<{ id: string }>('crear-plan', { goal: 'Dominar grafos' });
   if (titulos.length) await f.call('cambiar-plan', { id: plan.id, expectedRevision: 1, ops: titulos.map(titulo => ({ op: 'add', tipo: 'tema', titulo })) });
   const units: Unit[] = [];
   for (const e of f.store.getPlan(plan.id)!.elementos) {
     const u = await f.call<Unit>('trabajar-tema', { planId: plan.id, elementoId: e.id });
-    units.push(await f.call<Unit>('editar-unidad', { id: u.id, expectedRevision: u.revision, capability: `Explicar ${e.titulo}`, ...(criterio ? { criterion: 'Lo explico sin mirar' } : {}) }));
+    units.push(await f.call<Unit>('editar-unidad', { id: u.id, expectedRevision: u.revision, capability: `Explicar ${e.titulo}`, criterion: 'Lo explico sin mirar' }));
   }
   return units;
 }
@@ -210,6 +210,19 @@ test('responde a un solo día y a varias semanas que cruzan hoy, con lo hecho at
 
   const unDia = await f.call<Agenda>('agenda', { desde: haceDosSemanas, hasta: haceDosSemanas });
   assert.deepEqual(unDia.dias.map(d => d.dia), [haceDosSemanas]);
+});
+
+test('una unidad sin Capacidad o Criterio entra en lo pendiente de hoy como paso «definir»', async t => {
+  const f = await fixture(t);
+  await espacio(f, 'Grafos');
+  const plan = await f.call<{ id: string }>('crear-plan', { goal: 'Dominar grafos' });
+  await f.call('cambiar-plan', { id: plan.id, expectedRevision: 1, ops: [{ op: 'add', tipo: 'tema', titulo: 'Flujo' }] });
+  const nacida = await f.call<Unit>('trabajar-tema', { planId: plan.id, elementoId: f.store.getPlan(plan.id)!.elementos[0]!.id });
+  const hoy = HOY();
+  const pendientes = async () => (await f.call<Agenda>('agenda', { desde: hoy, hasta: hoy })).dias.flatMap(d => d.pendientes.map(p => [p.tipo, (p.paso as { tipo: string }).tipo, p.unitId]));
+  assert.deepEqual(await pendientes(), [['paso', 'definir', nacida.id]]);
+  await f.call('editar-unidad', { id: nacida.id, expectedRevision: nacida.revision, capability: 'Explicar Flujo', criterion: 'Lo explico sin mirar' });
+  assert.deepEqual(await pendientes(), [['paso', 'volcado', nacida.id]]);
 });
 
 test('rechaza fechas mal formadas, un rango al revés y más de un año', async t => {

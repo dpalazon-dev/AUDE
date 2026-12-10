@@ -19,7 +19,7 @@ import type { LecturaIntento } from "../components/estudio/tipos.ts";
 const nada = () => {};
 const acciones = { escribir: nada, congelar: nada, pista: nada, verReferencia: nada, abandonar: nada, autoevaluar: nada, discutir: nada, salir: nada };
 const ABIERTO: LecturaIntento = {
-	titulo: "Caminos mínimos",
+	titulo: "Caminos mínimos", sinDefinir: false,
 	attempt: { id: "a1", unitId: "u1", taskKind: "libre", status: "open", confidence: 60, cueLevel: 1, answer: "Usa una cola", judgments: [], grades: [] },
 	prompt: "Explica por qué Dijkstra no admite pesos negativos.", cues: [], reference: null, rubric: null,
 };

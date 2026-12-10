@@ -4,7 +4,7 @@ import type { Inferencia, Instrucciones, Aprendizaje, ContextoHerramientas, Herr
 import { aportacion } from './aporta.ts';
 import { LENSES, PRECEDENCE, PROBE_INSTRUCTIONS, STUDY_INSTRUCTIONS, TEACH_INSTRUCTIONS } from './instructions.ts';
 import { createOperations } from './operations.ts';
-import { createLecturas } from './armazon.ts';
+import { createLecturas, faltaDefinir } from './armazon.ts';
 import { leerInicio, leerPorDecidir } from './inicio.ts';
 import { createAgenda, createHecho } from './agenda.ts';
 import { createRitmo } from './ritmo.ts';
@@ -307,7 +307,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'intento': input => {
       assertActive();
       const shown = practice.attempt(input);
-      return { ...shown, titulo: study.getUnit(shown.attempt.unitId)?.title ?? shown.attempt.unitId };
+      const unit = study.getUnit(shown.attempt.unitId);
+      // Del estado actual de la unidad, no de cuando se generó la tarea: la pantalla avisa mientras la Rúbrica no salga de un Criterio declarado.
+      return { ...shown, titulo: unit?.title ?? shown.attempt.unitId, sinDefinir: unit ? faltaDefinir(unit.capability, unit.criterion) : false };
     },
     'empezar': writeAsync(practice.start),
     'pista': write(practice.cue),

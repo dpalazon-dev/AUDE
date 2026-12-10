@@ -9,10 +9,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PaginaUnidadEstudio, migasDeUnidad, partirTitulo, pestanaInicial } from "../components/estudio/unidad.tsx";
+import { destinoDelPaso } from "../components/estudio/paso.ts";
 import type { LecturaUnidad } from "../components/estudio/tipos.ts";
 
 const nada = () => {};
-const acciones = { ajustar: nada, confirmar: nada, archivar: nada, moverAEspacio: nada, estudiar: nada, discutir: nada, guardarVolcado: nada, paso: nada, nuevoCuaderno: nada, nuevaNota: nada, nuevaPregunta: nada, generarPreguntas: nada, navegar: nada };
+const acciones = { definir: nada, pedirPropuesta: nada, ajustar: nada, confirmar: nada, archivar: nada, moverAEspacio: nada, estudiar: nada, discutir: nada, guardarVolcado: nada, paso: nada, nuevoCuaderno: nada, nuevaNota: nada, nuevaPregunta: nada, generarPreguntas: nada, navegar: nada };
 const AHORA = new Date("2026-11-13T10:00:00");
 
 const BASE: LecturaUnidad = {
@@ -45,6 +46,7 @@ const BASE: LecturaUnidad = {
 		id: "c1", title: "Dudas de Dijkstra", updatedAt: "2026-11-12T10:00:00.000Z",
 		resumen: { tema: "Dijkstra con pesos negativos", abierto: ["¿Y Bellman-Ford?"], siguiente: "Probarlo con pesos negativos" }, resumenAntiguo: false, resumenError: null,
 	}],
+	sinDefinir: false,
 	paso: null,
 };
 
@@ -383,6 +385,55 @@ describe("PaginaUnidadEstudio", () => {
 		const html = pagina({ estado: "propuesta", paso: { tipo: "decidir", accion: "Decide si entra en tu plan", motivo: "El tutor la propuso.", boton: "Revisar propuesta" } });
 		assert.match(html, /El tutor propuso esta unidad/);
 		assert.doesNotMatch(html, /data-paso=/);
+	});
+
+	describe("unidad sin definir (ticket 28)", () => {
+		const DEFINIR = { tipo: "definir" as const, accion: "Define qué quieres poder hacer y cómo lo comprobarás", motivo: "Esta unidad no dice qué persigues ni cómo lo reconocerías. Puedes practicar igualmente; el modelo deducirá la rúbrica del título.", boton: "Definir" };
+		const SIN_DEFINIR = { capacidad: "", criterio: "", sinDefinir: true, paso: DEFINIR };
+
+		it("el paso es una tarjeta con sus dos salidas, siempre a la vista, y sin el botón del paso (ese es de Inicio)", () => {
+			for (const pestana of ["orientar", "exponer", "reconstruir", "mantener"] as const) {
+				const html = en(pestana, SIN_DEFINIR);
+				assert.match(html, /data-paso="definir"/, pestana);
+				assert.match(html, /Define qué quieres poder hacer y cómo lo comprobarás/);
+				assert.match(html, /Esta unidad no dice qué persigues ni cómo lo reconocerías\. Puedes practicar igualmente; el modelo deducirá la rúbrica del título\./);
+				assert.match(html, />Escribirlo yo<\/button>/);
+				assert.match(html, />Pedir una Propuesta al tutor<\/button>/);
+				assert.doesNotMatch(html, />Definir<\/button>/);
+			}
+			assert.match(pagina(SIN_DEFINIR), /data-paso="definir"[\s\S]*?data-origen="calculado"/);
+		});
+
+		it("no bloquea nada: sigue pudiéndose practicar y estudiar con el tutor", () => {
+			const html = pagina(SIN_DEFINIR);
+			const practicar = [...html.matchAll(/<button([^>]*)>((?:(?!<button)[\s\S])*?)<\/button>/g)].find(b => b[2]!.endsWith("Practicar"));
+			assert.ok(practicar, "el botón «Practicar» sigue ahí");
+			assert.doesNotMatch(practicar[1]!, /(^|\s)disabled(=|\s|$)/);
+			assert.match(html, /Estudiar con el tutor/);
+		});
+
+		it("mientras no esté definida, un aviso bajo la cabecera dice que la rúbrica la dedujo el modelo; definida, desaparece", () => {
+			const html = pagina({ capacidad: "", sinDefinir: true });
+			assert.match(html, /data-testid="sin-definir"[^>]*>[\s\S]*?sin criterio declarado: la rúbrica la dedujo el modelo del título/);
+			assert.match(html.slice(html.indexOf('data-testid="sin-definir"')), /^[\s\S]{0,600}data-origen="calculado"/);
+			assert.ok(html.indexOf("</header>") < html.indexOf('data-testid="sin-definir"'), "bajo la cabecera");
+			assert.doesNotMatch(pagina(), /sin-definir|sin criterio declarado/);
+			// Aunque haya una Propuesta pendiente (y por eso no haya paso), la unidad sigue sin definir.
+			assert.match(pagina({ sinDefinir: true, sugerencia: { capacidad: "Resolver caminos", criterio: "Lo hago sin mirar" } }), /data-testid="sin-definir"/);
+			assert.doesNotMatch(pagina({ sinDefinir: true, sugerencia: { capacidad: "Resolver caminos", criterio: "Lo hago sin mirar" } }), /data-paso=/);
+		});
+
+		it("la advertencia es de una unidad que se practica: ni propuesta ni archivada la enseñan", () => {
+			assert.doesNotMatch(pagina({ sinDefinir: true, estado: "propuesta" }), /sin criterio declarado/);
+			assert.doesNotMatch(pagina({ sinDefinir: true, estado: "archivada" }), /sin criterio declarado/);
+		});
+
+		it("la unidad se abre en Orientar, y el paso lleva desde Inicio y la agenda a la página de la unidad", () => {
+			assert.equal(pestanaInicial({ ciclo: BASE.ciclo, paso: DEFINIR }), "orientar");
+			assert.match(pagina(SIN_DEFINIR), /aria-selected="true"[^>]*data-grupo="orientar"/);
+			assert.deepEqual(destinoDelPaso(DEFINIR, "u1", "inicio"), { tipo: "ruta", ruta: "/unidad/u1" });
+			assert.deepEqual(destinoDelPaso(DEFINIR, "u1", "unidad"), { tipo: "ruta", ruta: "/unidad/u1" });
+		});
 	});
 
 	it("el panel de contexto reúne fuentes, cuadernos, notas, preguntas y conversaciones, con su recuento", () => {
