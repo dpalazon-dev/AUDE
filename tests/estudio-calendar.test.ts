@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addDays, daysBetween, localDate } from '../src/estudio/assessment/calendar.ts';
+import { addDays, daysBetween, localDate } from '../src/estudio/calendar.ts';
 
 test('Madrid local dates straddle March and October DST without 24-hour date addition', () => {
   assert.equal(localDate('2026-03-28T23:30:00.000Z', 'Europe/Madrid'), '2026-03-29');

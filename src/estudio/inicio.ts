@@ -1,4 +1,4 @@
-import { addDays, localDate } from './assessment/calendar.ts';
+import { addDays, localDate } from './calendar.ts';
 import type { LecturasArmazon, PasoDeUnidad } from './armazon.ts';
 import type { KbDraft } from './kb/drafts.ts';
 import type { StudyState } from './operations.ts';

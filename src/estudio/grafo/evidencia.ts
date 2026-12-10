@@ -1,4 +1,4 @@
-import { addDays } from '../assessment/calendar.ts';
+import { addDays } from '../calendar.ts';
 import { INTERVALS, regulate, type TraceEntry } from '../practice/policy.ts';
 import { unitStage, type UnitStage } from '../practice/stage.ts';
 import type { PracticeAttempt, PracticeTask } from '../practice/types.ts';

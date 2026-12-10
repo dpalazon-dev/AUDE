@@ -1,4 +1,4 @@
-import { localDate } from './assessment/calendar.ts';
+import { localDate } from './calendar.ts';
 import { effectivePolicy, regulate } from './practice/policy.ts';
 import { DOCUMENT_PREFIX } from './practice/prompts.ts';
 import { unitStage, type UnitStage } from './practice/stage.ts';

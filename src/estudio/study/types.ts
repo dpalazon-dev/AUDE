@@ -27,9 +27,7 @@ export interface StudyUnit {
   criterion: string;
   kind: UnitKind | null;
   policy: UnitPolicy | null;
-  graphNodeIds: string[];
   sources: SourceRef[];
-  checkIds: string[];
   origin: UnitOrigin;
   notes: string;
   /** Space the unit belongs to; null when it belongs to none (records older than spaces read as null). */

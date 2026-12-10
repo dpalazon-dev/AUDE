@@ -16,7 +16,7 @@ import { parseUnit } from '../src/estudio/study/schema.ts';
 import { parseHechos } from '../src/estudio/study/hechos.ts';
 import { registroDeHerramienta, type ComponenteDeRegistro } from '../src/core/a2ui/propuestas-del-plan.ts';
 import type { A2uiCreateSurface } from '../src/core/a2ui/protocolo.ts';
-import { localDate } from '../src/estudio/assessment/calendar.ts';
+import { localDate } from '../src/estudio/calendar.ts';
 
 type Tool = { name: string; execute: (id: string, input: unknown, signal?: AbortSignal) => Promise<{ details: unknown; isError?: boolean }> };
 interface Unit { id: string; revision: number; title: string }

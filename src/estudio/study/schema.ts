@@ -123,8 +123,10 @@ function parseOrigin(value: unknown, path: string): UnitOrigin {
   return origin;
 }
 
+/** `graphNodeIds` y `checkIds` ya no existen (siempre vacíos, ADR 0005): un registro antiguo que los lleve se lee sin ellos
+ * y se guarda sin ellos; el resto de sus campos no se toca. */
 const UNIT_KEYS = ['id', 'revision', 'createdAt', 'updatedAt', 'status', 'title', 'capability', 'criterion', 'kind', 'policy',
-  'graphNodeIds', 'sources', 'checkIds', 'origin', 'notes', 'areaId', 'sugerencia'] as const;
+  'sources', 'origin', 'notes', 'areaId', 'sugerencia', 'graphNodeIds', 'checkIds'] as const;
 
 function parseSugerencia(value: unknown, path: string): SugerenciaUnidad {
   const r = fields(value, ['capability', 'criterion', 'chatId', 'createdAt', 'estado'], path);
@@ -152,9 +154,7 @@ export function parseUnit(value: unknown): StudyUnit {
     criterion: text(r.criterion, LIMITS.criterion, 'unit.criterion'),
     kind: nullableMember(r.kind, UNIT_KINDS, 'unit.kind'),
     policy: nullableMember(r.policy, UNIT_POLICIES, 'unit.policy'),
-    graphNodeIds: unique(list(r.graphNodeIds, 500, 'unit.graphNodeIds', (v, p) => text(v, 200, p, { required: true })), 'unit.graphNodeIds'),
     sources: list(r.sources, 100, 'unit.sources', parseSource),
-    checkIds: unique(list(r.checkIds, 500, 'unit.checkIds', id), 'unit.checkIds'),
     origin: parseOrigin(r.origin, 'unit.origin'),
     notes: text(r.notes, LIMITS.notes, 'unit.notes'),
     areaId: areaRef(r.areaId, 'unit.areaId'),

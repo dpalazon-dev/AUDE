@@ -2,7 +2,7 @@ import type { StudyDocument } from '../documents/types.ts';
 import { formatPdfAnchor, LINE_BREAK_HYPHEN } from '../documents/citas.ts';
 import { newKbId } from './records.ts';
 import { AMBITO, AUTHOR } from './repo.ts';
-import type { EntityClass, KbEntity, KbFact, KbQuestion, KbSourceDerived, KbSourceOriginal, KbSynthesis } from './types.ts';
+import type { KbEntity, KbFact, KbQuestion, KbSourceDerived, KbSourceOriginal, KbSynthesis } from './types.ts';
 import { nombreEstudiante } from '../identidad.ts';
 
 const common = { class: 'record' as const, scope: AMBITO, author: AUTHOR, events: [] as [] };
@@ -47,7 +47,7 @@ export function fuenteDerivada(doc: StudyDocument, originalId: string, acceso: s
   return { record, body: escapeBody(`# ${record.title}\n\nEstructura del PDF \`${originalId}\` producida por Document Intelligence. Revisar: ${doc.revisar.join('; ') || 'nada señalado'}.`) };
 }
 
-export function entidad(input: { nombre: string; clase_entidad: EntityClass; alias?: string[]; descripcion?: string }): Built<KbEntity> {
+export function entidad(input: { nombre: string; clase_entidad: string; alias?: string[]; descripcion?: string }): Built<KbEntity> {
   const record: KbEntity = {
     ...common, id: newKbId('entity'), type: 'entity', title: line(input.nombre), description: line(input.descripcion || `${input.nombre} (${input.clase_entidad}).`),
     sources: [], state: 'proposed', name: line(input.nombre), aliases: (input.alias ?? []).map(a => line(a)).filter(Boolean), entity_class: input.clase_entidad,

@@ -1,4 +1,4 @@
-import { localDate } from '../assessment/calendar.ts';
+import { localDate } from '../calendar.ts';
 import { fields, id } from '../study/schema.ts';
 import { inArea, type AreaFilter } from '../study/areas.ts';
 import type { StudyStore } from '../study/store.ts';

@@ -35,6 +35,19 @@ test('listing skips temporary files and a corrupt record does not hide the other
   assert.throws(() => store.getUnit('u4'), is('CORRUPT_DATA'));
 });
 
+test('a unit written with the retired checkIds and graphNodeIds still reads, and saving it keeps everything the learner wrote', t => {
+  const store = tempStore(t);
+  const current = unit({ notes: 'Mis apuntes', sources: [{ path: 'apuntes.pdf', locator: 'p. 3' }] });
+  const file = path.join(store.root, 'units', 'u1.json');
+  for (const legacy of [{ checkIds: [], graphNodeIds: [] }, { checkIds: ['c1'], graphNodeIds: ['n1'] }]) {
+    fs.writeFileSync(file, JSON.stringify({ ...current, ...legacy }));
+    const read = store.getUnit('u1');
+    assert.deepEqual(read, current);
+    store.saveUnit({ ...read!, revision: 2 }, 1);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { ...current, revision: 2 });
+  }
+});
+
 test('a failed write leaves the previous record and no temporary file behind', t => {
   const store = tempStore(t);
   store.saveUnit(unit(), null);

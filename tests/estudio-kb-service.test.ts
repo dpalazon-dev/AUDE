@@ -3,6 +3,7 @@ import { test, type TestContext } from 'node:test';
 import childProcess from 'node:child_process';
 import { createDocumentService, documentConfig } from '../src/estudio/documents/incorporar.ts';
 import { escapeBody, quoteContext } from '../src/estudio/kb/builder.ts';
+import { createKbSearch } from '../src/estudio/kb/corpus.ts';
 import { createKbService } from '../src/estudio/kb/service.ts';
 import { openStudyStore } from '../src/estudio/study/store.ts';
 import { ORIGINAL_SHA, tempAlmacen } from './estudio-documents-fixtures.ts';
@@ -104,6 +105,32 @@ test('an entity named again by an alias, case or accents is reused, not duplicat
   assert.deepEqual((second.records[0]!.record as { affects: string[] }).affects, [entityId]);
 });
 
+test('a class outside the historical six is accepted, normalized, reaches KBOL and is found by search', async t => {
+  const f = await setup(t);
+  const draft = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Consenso Raft', clase_entidad: '  Protocolo de Consenso ' }] }, 'estudiante');
+  const entity = draft.records.find(x => x.record.type === 'entity')!.record as { id: string; entity_class: string };
+  assert.equal(entity.entity_class, 'protocolo de consenso');
+  await f.kb.confirm({ draftIds: [draft.id] });
+  assert.equal(f.repo.get(entity.id)!.header.entity_class, 'protocolo de consenso');
+  const search = createKbSearch({ records: () => f.repo.list(), documents: () => [], almacen: tempAlmacen(t).almacen });
+  assert.equal(search.search('protocolo consenso').hits.some(h => h.id === entity.id), true);
+});
+
+test('an entity without a class is born concepto; a blank class counts as none', async t => {
+  const f = await setup(t);
+  await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Latencia' }, { nombre: 'Jitter', clase_entidad: '  ' }] }, 'estudiante');
+  assert.deepEqual(f.kb.entities().map(e => [e.nombre, e.clase]), [['Latencia', 'concepto'], ['Jitter', 'concepto']]);
+});
+
+test('the same class written with another case or accents is the same class, so it is no conflict for a known name', async t => {
+  const f = await setup(t);
+  await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Raft', clase_entidad: 'Protocolo' }, { nombre: 'Paxos', clase_entidad: 'método' }] }, 'estudiante');
+  assert.deepEqual(f.kb.entities().map(e => e.clase), ['protocolo', 'metodo']);
+  const again = await f.kb.captureFact({ ...FACT, afirmacion: 'Otra afirmación distinta.', entidades: [{ nombre: 'raft', clase_entidad: 'PROTOCOLO' }, { nombre: 'paxos', clase_entidad: 'metodo' }] }, 'tutor');
+  assert.equal(again.records.length, 1);
+  assert.equal(f.kb.entities().length, 2);
+});
+
 test('confirming writes every record of the drafts in one commit; discarding writes nothing', async t => {
   const f = await setup(t);
   const a = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'AlphaSet', clase_entidad: 'dataset' }] }, 'estudiante');
@@ -132,7 +159,6 @@ test('questions are owned by the learner\'s role and references must exist', asy
   const q = await f.kb.addQuestion({ titulo: '¿Qué umbral?', texto: 'No dice el umbral.', subtipo: 'incognita', condicionCierre: 'Encontrarlo.' }, 'estudiante');
   assert.equal((q.records[0]!.record as { owner: string }).owner, f.repo.owner().rol);
   await assert.rejects(f.kb.addSynthesis({ titulo: 'x', texto: 'y', dependencias: ['FACT-nope'] }, 'estudiante'), /no existe/);
-  await assert.rejects(f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Nuevo', clase_entidad: 'otra' }] }, 'estudiante'), /clase_entidad/);
 });
 
 test('a year or a month becomes that period\'s first day with the matching precision, as KBOL requires', async t => {
@@ -177,6 +203,7 @@ test('a question rests only on sources and facts, and a known name with another 
   const entityId = a.records.find(x => x.record.type === 'entity')!.record.id;
   await assert.rejects(f.kb.addQuestion({ titulo: 'x', texto: 'y', subtipo: 'incognita', condicionCierre: 'z', basadaEn: [entityId] }, 'estudiante'), /solo admite fuente o hecho/);
   await assert.rejects(f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'transformer', clase_entidad: 'familia_modelo' }] }, 'estudiante'), /ya existe como concepto/);
+  await assert.rejects(f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'transformer', clase_entidad: 'Arquitectura' }] }, 'estudiante'), /ya existe como concepto/);
 });
 
 test('confirmation checks the quote again: a paper incorporated with another structure blocks it', async t => {
