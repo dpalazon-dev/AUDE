@@ -10,6 +10,7 @@ import type { KbDraft } from './drafts.ts';
 import { recordPath, renderRecord } from './records.ts';
 import type { KbRepo } from './repo.ts';
 import { tipoApp, type KbFact, type KbRecord } from './types.ts';
+import { cierraCiclo, sucesoresPorAnterior, sustituyeA } from './vigencia.ts';
 import { nombreEstudiante } from '../identidad.ts';
 import { parseNacimiento, type ContextoNacimiento } from '../grafo/nacimiento.ts';
 
@@ -35,7 +36,7 @@ const EVIDENCE_TYPES = ['source', 'fact'];
 /** Every record ID a record points at, without clause anchors. */
 function referencesOf(record: Record<string, unknown>): string[] {
   const out: string[] = [];
-  for (const field of ['affects', 'based_on', 'dependencies', 'derived_from']) {
+  for (const field of ['affects', 'based_on', 'dependencies', 'derived_from', 'supersedes']) {
     const v = record[field];
     if (Array.isArray(v)) out.push(...v.filter((x): x is string => typeof x === 'string'));
   }
@@ -171,6 +172,35 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
     }
   }
 
+  /** What a Sustitución needs (ticket 22): only a fact replaces, and only a confirmed fact that has no successor yet; no cycle. Run at capture, so a
+   * refused one leaves no draft, and again at confirmation, because what is committed may have changed since. `batch` are the drafts being confirmed
+   * (none at capture); the successors and the pending facts that count are those anywhere else. */
+  function checkSupersession(records: Built<KbRecord>[], batch: Set<string>): void {
+    const committed = new Map(repo.list().map(r => [r.header.id as string, r.header]));
+    const elsewhere = pendingDrafts().filter(d => !batch.has(d.id)).flatMap(d => d.records.map(x => x.record as unknown as Record<string, unknown>));
+    const inBatch = records.map(x => x.record as unknown as Record<string, unknown>);
+    const all = [...committed.values(), ...inBatch, ...elsewhere];
+    const successors = sucesoresPorAnterior(all);
+    const replaces = new Map(all.map(h => [h.id as string, sustituyeA(h)]));
+    const pending = new Map([...inBatch, ...elsewhere].map(h => [h.id as string, h]));
+    for (const header of inBatch) {
+      const olds = sustituyeA(header);
+      if (olds.length === 0) continue;
+      const id = header.id as string;
+      if (header.type !== 'fact') throw new StudyError('INVALID_INPUT', `${id} es ${tipoApp(header.type)}: solo un hecho puede sustituir a otro registro`);
+      if (cierraCiclo(id, olds, replaces)) throw new StudyError('INVALID_TRANSITION', `${id} cerraría un ciclo de sustituciones`);
+      for (const old of olds) {
+        const target = committed.get(old);
+        if (!target) throw pending.has(old)
+          ? new StudyError('INVALID_TRANSITION', `${old} no está confirmado: solo se sustituye un hecho ya confirmado`)
+          : new StudyError('NOT_FOUND', `${old} no existe en la base`);
+        if (target.type !== 'fact') throw new StudyError('INVALID_INPUT', `${old} es ${tipoApp(target.type)}: solo se sustituye un hecho`);
+        const other = successors.get(old)?.find(s => s !== id);
+        if (other) throw new StudyError('INVALID_TRANSITION', `${old} ya tiene sucesor (${other}): se corrige la última versión`);
+      }
+    }
+  }
+
   /** A fact's quote is checked again at confirmation: the paper may have been incorporated again since the capture. */
   function reverifyQuotes(records: Built<KbRecord>[]): void {
     const local = new Map(records.map(x => [x.record.id, x.record as unknown as Record<string, unknown>]));
@@ -211,8 +241,10 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
     },
 
     captureFact(input, origin, contexto) {
-      const r = fields(input, ['documentId', 'page', 'quote', 'afirmacion', 'titulo', 'fecha', 'entidades'], 'input');
+      const r = fields(input, ['documentId', 'page', 'quote', 'afirmacion', 'titulo', 'fecha', 'entidades', 'sustituyeA'], 'input');
       const documentId = id(r.documentId, 'input.documentId');
+      if (r.sustituyeA !== undefined && (!Array.isArray(r.sustituyeA) || r.sustituyeA.length > 20)) throw new StudyError('INVALID_INPUT', 'sustituyeA must be a list of at most 20 ids');
+      const sustituye = [...new Set((r.sustituyeA as unknown[] | undefined ?? []).map((x, i) => text(x, 200, `input.sustituyeA[${i}]`, { required: true })))];
       const quote = text(r.quote, 2000, 'input.quote', { required: true });
       const afirmacion = text(r.afirmacion, 4000, 'input.afirmacion', { required: true });
       const fecha = r.fecha === undefined || r.fecha === '' ? now().slice(0, 10) : text(r.fecha, 10, 'input.fecha');
@@ -229,8 +261,9 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
           titulo: r.titulo === undefined || r.titulo === '' ? afirmacion : text(r.titulo, 300, 'input.titulo'),
           // KBOL wants a full date; a year or month is that period's first day with the matching precision.
           fecha: fecha.length === 4 ? `${fecha}-01-01` : fecha.length === 7 ? `${fecha}-01` : fecha,
-          precision: fecha.length === 4 ? 'anio' : fecha.length === 7 ? 'mes' : 'dia', entidades: ids, origen: origin,
+          precision: fecha.length === 4 ? 'anio' : fecha.length === 7 ? 'mes' : 'dia', entidades: ids, origen: origin, sustituye,
         });
+        checkSupersession([hecho], new Set());
         return saveDraft('hecho', afirmacion, origin, [hecho, ...sources.created, ...created], contexto);
       });
     },
@@ -268,9 +301,13 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
         await repo.ensureInitialized();
         const records = drafts.flatMap(d => d.records);
         checkReferences(records, new Set(ids));
+        checkSupersession(records, new Set(ids));
         reverifyQuotes(records);
         const files = records.map(x => ({ path: recordPath(x.record), text: renderRecord(x.record, x.body) }));
-        const sha = await repo.commit(files, drafts.length === 1 ? drafts[0]!.summary.slice(0, 72) : `Confirma ${drafts.length} registros de estudio`);
+        const subject = drafts.length === 1 ? drafts[0]!.summary.slice(0, 72) : `Confirma ${drafts.length} registros de estudio`;
+        // A Sustitución is a decision of the learner that no validation covers: the commit says which fact replaced which.
+        const replaced = records.flatMap(x => sustituyeA(x.record as unknown as Record<string, unknown>).map(old => `Sustituye ${old} por ${x.record.id}`));
+        const sha = await repo.commit(files, replaced.length ? [subject, '', ...replaced].join('\n') : subject);
         for (const d of drafts) { const current = store.getDraft(d.id)!; store.saveDraft({ ...current, revision: current.revision + 1, status: 'confirmado', commit: sha }, current.revision); }
         return sha;
       });

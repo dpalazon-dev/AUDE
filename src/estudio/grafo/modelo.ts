@@ -1,5 +1,6 @@
 import type { StoredRecord } from '../kb/repo.ts';
 import { tipoApp } from '../kb/types.ts';
+import { sucesoresPorAnterior, versionVigente } from '../kb/vigencia.ts';
 
 export type TipoNodo = 'hecho' | 'sintesis' | 'pregunta' | 'entidad';
 export type CampoArista = 'basada_en' | 'afecta_a' | 'dependencias';
@@ -31,28 +32,9 @@ export function modeloGrafo(records: readonly StoredRecord[]): { nodos: NodoGraf
     .sort((a, b) => porId(sinAncla(a.header.id as string), sinAncla(b.header.id as string)));
   const existentes = new Set(visibles.map(r => sinAncla(r.header.id as string)));
 
-  const sucesores = new Map<string, string[]>();
-  for (const r of visibles) {
-    const id = sinAncla(r.header.id as string);
-    for (const viejo of ids(r.header.supersedes)) {
-      if (viejo === id || !existentes.has(viejo)) continue;
-      sucesores.set(viejo, [...(sucesores.get(viejo) ?? []), id].sort(porId));
-    }
-  }
-
-  // Follows the first successor until none is left; a chain that comes back on itself leaves the record in place.
-  const ultimo = (inicio: string): string => {
-    const vistos = new Set([inicio]);
-    let actual = inicio;
-    for (;;) {
-      const siguiente = sucesores.get(actual)?.[0];
-      if (!siguiente) return actual;
-      if (vistos.has(siguiente)) return inicio;
-      vistos.add(siguiente);
-      actual = siguiente;
-    }
-  };
-  const canonico = new Map([...existentes].map(id => [id, ultimo(id)]));
+  // La relación de sustitución se lee en `kb/vigencia.ts`: aquí solo se lleva cada registro a su versión vigente.
+  const sucesores = sucesoresPorAnterior(visibles.map(r => r.header));
+  const canonico = new Map([...existentes].map(id => [id, versionVigente(id, sucesores)]));
 
   const anteriores = new Map<string, string[]>();
   for (const [id, destino] of canonico) if (id !== destino) anteriores.set(destino, [...(anteriores.get(destino) ?? []), id]);
