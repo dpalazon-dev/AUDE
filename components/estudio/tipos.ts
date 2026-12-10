@@ -59,6 +59,9 @@ export interface EntradaTraza {
 	effect: EfectoTraza;
 	/** Días hasta el repaso que fijó el intento; en una práctica, solo si lo adelantó. */
 	days: number | null;
+	/** Presente cuando el hito del que depende la unidad acortó el repaso que fijó el intento (`HorizonCut` de `policy.ts`):
+	 * el hito, los días que daba la escalera y la fracción del tiempo restante que lo limitó. */
+	horizon: { date: string; title: string; from: number; fraction: number } | null;
 	nextTaskKind: Tarea;
 }
 
@@ -231,6 +234,15 @@ export interface PruebaGrafo {
 export interface ContextoNacimiento { chatId?: string; cuadernoId?: string; documentoId?: string; unidadId?: string }
 /** Un hecho sustituido (`Sustituido` en `src/estudio/grafo/servicio.ts`); `sustituidoEl` es un instante, o null si no se sabe. */
 export interface HechoSustituido { id: string; titulo: string; sustituidoEl: string | null }
+/** La operación `kb-dependientes` (`Dependientes` en `src/estudio/kb/service.ts`): lo que cita un registro antes de retirarlo. `tipo` es el nombre de la aplicación. */
+export interface DependientesRetirada {
+	registro: { id: string; tipo: string; titulo: string };
+	registros: { id: string; tipo: string; titulo: string }[];
+	borradores: { id: string; resumen: string }[];
+	/** Las tareas que lo declaran: no bloquean la Retirada ni se tocan. */
+	tareas: { id: string; unidadId: string }[];
+	retirable: boolean;
+}
 /** La operación `kb-nodo`. */
 export interface DetalleNodo {
 	nodo: Omit<NodoGrafo, "peldano" | "unidades" | "cuadernoId">;

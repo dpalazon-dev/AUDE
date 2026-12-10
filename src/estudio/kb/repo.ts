@@ -76,6 +76,8 @@ export interface KbRepo {
   sustituciones(): Map<string, string>;
   validate(files: readonly KbFile[]): Promise<string[]>;
   commit(files: readonly KbFile[], message: string, alsoAdd?: readonly string[]): Promise<string>;
+  /** Deletes one record file with a commit of its own; git keeps what it held. */
+  remove(file: string, message: string): Promise<string>;
 }
 
 const README = `# Learning
@@ -185,6 +187,22 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
     }
   }
 
+  async function remove(file: string, message: string): Promise<string> {
+    const target = path.join(/*turbopackIgnore: true*/ config.kbDir, file);
+    const previous = fs.readFileSync(target, 'utf8');
+    try {
+      fs.rmSync(target);
+      await gitEnBase(['add', '--', file]);
+      await gitEnBase(['commit', '-q', '-m', message, '--', file]);
+      return await gitEnBase(['rev-parse', 'HEAD']);
+    } catch (error) {
+      // A commit that the hook or git refused leaves the record where it was.
+      await gitEnBase(['reset', '-q', '--', file]).catch(() => {});
+      fs.writeFileSync(target, previous, 'utf8');
+      throw error;
+    }
+  }
+
   return {
     config,
     owner,
@@ -208,6 +226,7 @@ export function openKbRepo(config: KbConfig, now: () => string): KbRepo {
     },
     validate,
     commit,
+    remove,
 
     async ensureInitialized() {
       fs.mkdirSync(config.kbDir, { recursive: true });

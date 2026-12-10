@@ -47,6 +47,12 @@ export const INSTRUCCIONES: readonly InstruccionAportada[] = [
     agentes: ['teacher'],
   },
   {
+    id: 'lentes',
+    nombre: 'Lentes de calidad y alineación',
+    proposito: 'Para leer la calidad de una capacidad y un criterio, o de un plan, y si la pregunta de práctica pide lo que tu criterio dice, el tutor usa cuatro lentes, cada una sobre su objeto (Bloom, DOK, SOLO sobre tu respuesta ante el contraste, ICAP sobre tu actividad de estudio) y ninguna sobre ti. Lo que lee te lo ofrece, no te lo impone: no se guarda, no es un veredicto ni bloquea nada, y todo cambio es una propuesta que decides tú.',
+    agentes: ['prober', 'teacher'],
+  },
+  {
     id: 'resumen-de-arranque',
     nombre: 'Dónde lo dejaste',
     proposito: 'Al empezar cada conversación, un resumen de tu plan, lo pendiente de repasar y las conversaciones anteriores.',

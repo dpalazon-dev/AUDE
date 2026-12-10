@@ -14,7 +14,7 @@ import type { EfectoTraza, EntradaTraza } from "../components/estudio/tipos.ts";
 
 const entrada = (cambios: Partial<EntradaTraza>): EntradaTraza => ({
 	attemptId: "a1", at: "2026-11-12T09:00:00.000Z", day: "2026-11-12", taskKind: "libre", confidence: 60, access: 3, fidelity: 3, modelFidelity: null,
-	failureType: null, corrected: false, eligible: true, success: true, effect: "intervalo", days: 7, nextTaskKind: "libre", ...cambios,
+	failureType: null, corrected: false, eligible: true, success: true, effect: "intervalo", days: 7, horizon: null, nextTaskKind: "libre", ...cambios,
 });
 
 describe("Origen", () => {
@@ -75,6 +75,20 @@ describe("TrazaRegulador", () => {
 			"5 nov · Reconstrucción libre: contó como evidencia: sube a 7 días",
 		]);
 		assert.equal((html.match(/data-corregida/g) ?? []).length, 1);
+	});
+
+	it("añade una línea con la regla cuando un hito acortó el repaso, con la fracción como hipótesis, y solo entonces", () => {
+		const html = renderToStaticMarkup(<TrazaRegulador entradas={[
+			entrada({ attemptId: "a2", day: "2026-11-12", days: 1, horizon: { date: "2026-11-17", title: "Examen parcial", from: 7, fraction: 0.2 } }),
+			entrada({ attemptId: "a1", day: "2026-11-05", days: 2 }),
+		]} />);
+		const horizonte = [...html.matchAll(/<li[^>]*data-horizonte[^>]*>([\s\S]*?)<\/li>/g)].map(m => m[1]!.replace(/<[^>]+>/g, ""));
+		assert.deepEqual(horizonte, ["El hito «Examen parcial» (17 nov) llega antes: el repaso de 7 días se acorta a 1 día, un máximo del 20 % del tiempo que queda hasta él (hipótesis ajustable)"]);
+		assert.deepEqual(lineas(html).map(([, texto]) => texto), [
+			"12 nov · Reconstrucción libre: contó como evidencia: sube a 7 días",
+			"5 nov · Reconstrucción libre: contó como evidencia: sube a 2 días",
+		]);
+		assert.match(html, /data-intento="a2"[\s\S]*data-horizonte[\s\S]*data-intento="a1"/, "la línea va justo tras la del intento al que explica");
 	});
 
 	it("sin entradas no pinta lista", () => {

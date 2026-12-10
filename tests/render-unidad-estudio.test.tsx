@@ -39,8 +39,8 @@ const BASE: LecturaUnidad = {
 	],
 	proximoRepaso: "2026-11-19",
 	traza: [
-		{ attemptId: "a2", at: "2026-11-12T09:00:00.000Z", day: "2026-11-12", taskKind: "libre", confidence: 60, access: 3, fidelity: 3, modelFidelity: null, failureType: null, corrected: false, eligible: true, success: true, effect: "intervalo", days: 7, nextTaskKind: "libre" },
-		{ attemptId: "a0", at: "2026-11-05T09:00:00.000Z", day: "2026-11-05", taskKind: "guiada", confidence: 80, access: 3, fidelity: 3, modelFidelity: null, failureType: null, corrected: false, eligible: false, success: true, effect: "practica", days: null, nextTaskKind: "libre" },
+		{ attemptId: "a2", at: "2026-11-12T09:00:00.000Z", day: "2026-11-12", taskKind: "libre", confidence: 60, access: 3, fidelity: 3, modelFidelity: null, failureType: null, corrected: false, eligible: true, success: true, effect: "intervalo", days: 7, horizon: null, nextTaskKind: "libre" },
+		{ attemptId: "a0", at: "2026-11-05T09:00:00.000Z", day: "2026-11-05", taskKind: "guiada", confidence: 80, access: 3, fidelity: 3, modelFidelity: null, failureType: null, corrected: false, eligible: false, success: true, effect: "practica", days: null, horizon: null, nextTaskKind: "libre" },
 	],
 	conversaciones: [{
 		id: "c1", title: "Dudas de Dijkstra", updatedAt: "2026-11-12T10:00:00.000Z",
