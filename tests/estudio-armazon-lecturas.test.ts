@@ -9,6 +9,7 @@ import { test, type TestContext } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { addDays, localDate } from '../src/estudio/calendar.ts';
 import { crearEstudio } from '../src/estudio/estudio.ts';
 import { openStudyStore, type StudyStore } from '../src/estudio/study/store.ts';
 import { answerHash } from '../src/estudio/practice/schema.ts';
@@ -53,7 +54,7 @@ interface Lectura {
   preguntas: { pregunta: string; cuaderno: string }[];
   intentos: { id: string; fecha: string; tarea: string; estado: string; fidelidad: number | null }[];
   proximoRepaso: string | null;
-  traza: { attemptId: string; effect: string; days: number | null; eligible: boolean; success: boolean }[];
+  traza: { attemptId: string; effect: string; days: number | null; eligible: boolean; success: boolean; horizon: { date: string; title: string; from: number; fraction: number } | null }[];
   conversaciones: { id: string; title: string }[];
 }
 interface ElementoLeido { id: string; tipo: string; titulo: string; hecho: boolean; fecha: string | null; unidad: { id: string; titulo: string; estado: string; ciclo: Lectura['ciclo'] } | null }
@@ -164,6 +165,58 @@ test('la lectura de una unidad trae la traza del regulador, del intento más rec
   intento(f.store, unit!.id, 'a2', hace(1000), true);
   const u = await f.call<Lectura>('unidad', { id: unit!.id });
   assert.deepEqual(u.traza.map(e => [e.attemptId, e.effect, e.days, e.eligible, e.success]), [['a2', 'intervalo', 7, true, true], ['a1', 'intervalo', 2, true, true]]);
+});
+
+/** Añade un hito al plan de la unidad, antes o después de su tema, y devuelve la fecha local de hoy desplazada. */
+function hitoEnElPlan(f: F, planId: string, hito: { fecha?: string; hecho?: boolean; antes?: boolean }) {
+  const plan = f.store.getPlan(planId)!;
+  const elemento = { id: 'hito-1', tipo: 'hito' as const, titulo: 'Examen parcial', hecho: hito.hecho ?? false, ...(hito.fecha ? { fecha: hito.fecha } : {}) };
+  f.store.savePlan({ ...plan, revision: plan.revision + 1, elementos: hito.antes ? [elemento, ...plan.elementos] : [...plan.elementos, elemento] }, plan.revision);
+}
+const enDias = (n: number) => addDays(localDate(new Date().toISOString(), 'Europe/Madrid'), n);
+
+async function repasoConHito(t: TestContext, hito: { fecha?: string; hecho?: boolean; antes?: boolean } | null) {
+  const f = await fixture(t);
+  await espacio(f, 'Grafos');
+  const [unit] = await planCon(f, ['Caminos mínimos']);
+  if (hito) hitoEnElPlan(f, f.store.listPlans()[0]!.id, hito);
+  intento(f.store, unit!.id, 'a1', hace(3000), true);
+  intento(f.store, unit!.id, 'a2', hace(1000), true);
+  const u = await f.call<Lectura>('unidad', { id: unit!.id });
+  const ruta = await f.call<{ unitId: string; dueDate: string | null }[]>('ruta');
+  return { u, ruta: ruta.find(r => r.unitId === unit!.id)! };
+}
+
+test('un hito con fecha a continuación del tema acorta el repaso, que aparece en la lectura, en la ruta y en la traza', async t => {
+  const sin = await repasoConHito(t, null);
+  const { u, ruta } = await repasoConHito(t, { fecha: enDias(5) });
+  assert.deepEqual(sin.u.traza.map(e => e.days), [7, 2], 'sin hito, la escalera de siempre');
+  assert.ok(u.proximoRepaso! < sin.u.proximoRepaso!, 'el repaso cae antes');
+  assert.deepEqual(u.traza.map(e => [e.attemptId, e.days]), [['a2', 1], ['a1', 2]], 'el primer repaso cae antes del hito y no se toca');
+  assert.deepEqual(u.traza.map(e => e.horizon && [e.horizon.title, e.horizon.date, e.horizon.from, e.horizon.fraction]), [['Examen parcial', enDias(5), 7, 0.2], null]);
+  assert.equal(ruta.dueDate, u.proximoRepaso, 'la ruta y la lectura dicen lo mismo');
+});
+
+test('sin hito, con el hito antes del tema, sin fecha, hecho o ya vencido, el calendario es el de siempre', async t => {
+  const sin = await repasoConHito(t, null);
+  assert.equal(sin.u.traza.every(e => e.horizon === null), true);
+  for (const hito of [{ fecha: enDias(5), antes: true }, {}, { fecha: enDias(5), hecho: true }, { fecha: enDias(-5) }]) {
+    const con = await repasoConHito(t, hito);
+    assert.equal(con.u.proximoRepaso, sin.u.proximoRepaso, JSON.stringify(hito));
+    assert.deepEqual(con.u.traza.map(e => [e.days, e.horizon]), sin.u.traza.map(e => [e.days, null]), JSON.stringify(hito));
+  }
+});
+
+test('una unidad que no nació de un tema no tiene hito, aunque haya hitos con fecha en otro plan', async t => {
+  const f = await fixture(t);
+  await espacio(f, 'Grafos');
+  const [enPlan] = await planCon(f, ['Caminos mínimos']);
+  hitoEnElPlan(f, f.store.listPlans()[0]!.id, { fecha: enDias(5) });
+  const suelta = await f.call<Unit>('crear-unidad', { title: 'Suelta', capability: 'Explicar algo', criterion: 'Lo explico sin mirar' });
+  intento(f.store, suelta.id, 'b1', hace(3000), true);
+  intento(f.store, suelta.id, 'b2', hace(1000), true);
+  assert.deepEqual((await f.call<Lectura>('unidad', { id: suelta.id })).traza.map(e => [e.days, e.horizon]), [[7, null], [2, null]]);
+  assert.ok(enPlan);
 });
 
 test('una unidad de otro espacio no se lee mientras ese espacio no está activo; con «Todos», sí', async t => {

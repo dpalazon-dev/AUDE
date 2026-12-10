@@ -1,5 +1,5 @@
 import { localDate } from './calendar.ts';
-import { effectivePolicy, regulate, type TraceEntry } from './practice/policy.ts';
+import { effectivePolicy, milestoneOf, regulate, type TraceEntry } from './practice/policy.ts';
 import { DOCUMENT_PREFIX } from './practice/prompts.ts';
 import { unitStage, type UnitStage } from './practice/stage.ts';
 import { SOURCE_OPENED, type AttemptStatus, type Fidelity, type PracticeAttempt, type TaskKind } from './practice/types.ts';
@@ -254,7 +254,7 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
   function leer(unit: StudyUnit, cuadernosTodos: Notebook[], filter: AreaFilter, completa: boolean): LecturaUnidad {
     const attempts = store.listAttempts(unit.id).sort((a, b) => b.openedAt.localeCompare(a.openedAt));
     const trace: TraceEntry[] = [];
-    const regulation = regulate(unit, attempts, store.getExposures(unit.id)?.instants ?? [], now(), timeZone, trace);
+    const regulation = regulate(unit, attempts, store.getExposures(unit.id)?.instants ?? [], now(), timeZone, trace, milestoneOf(unit.id, store.listPlans()));
     const valorados = attempts.filter(valorado).length;
     const etapa = unitStage(regulation, valorados);
     // Sin evidencia valorada, la fecha del regulador es la de la primera práctica, no un repaso.

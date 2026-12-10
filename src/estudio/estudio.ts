@@ -2,7 +2,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Inferencia, Instrucciones, Aprendizaje, ContextoHerramientas, Herramientas } from './entorno.ts';
 import { aportacion } from './aporta.ts';
-import { PRECEDENCE, PROBE_INSTRUCTIONS, STUDY_INSTRUCTIONS, TEACH_INSTRUCTIONS } from './instructions.ts';
+import { LENSES, PRECEDENCE, PROBE_INSTRUCTIONS, STUDY_INSTRUCTIONS, TEACH_INSTRUCTIONS } from './instructions.ts';
 import { createOperations } from './operations.ts';
 import { createLecturas } from './armazon.ts';
 import { leerInicio, leerPorDecidir } from './inicio.ts';
@@ -340,6 +340,9 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'paleta': input => { assertActive(); return paleta(input, filter()); },
     'kb-confirmar': writeAsync(kb.confirm),
     'kb-descartar': writeAsync(kb.discard),
+    // La Retirada (ticket 24) es solo de quien estudia: ninguna herramienta del tutor la llama.
+    'kb-dependientes': input => { assertActive(); return kb.dependents(input); },
+    'kb-retirar': writeAsync(kb.retire),
     // La creación de conversaciones del núcleo la llama con el id de la conversación nueva (ADR 0003).
     'contexto-conversacion': write(contexto),
     // Harness conversacional: la ruta de bifurcar del núcleo la llama para que la rama herede el espacio y la unidad del original.
@@ -361,6 +364,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     { agents: ['prober', 'teacher'], text: STUDY_INSTRUCTIONS },
     { agents: ['prober'], text: PROBE_INSTRUCTIONS },
     { agents: ['teacher'], text: TEACH_INSTRUCTIONS },
+    { agents: ['prober', 'teacher'], text: LENSES },
     { agents: ['prober', 'teacher'], text: context => sessions.briefingFor(context) },
   ];
 

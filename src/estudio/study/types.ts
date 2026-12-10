@@ -46,7 +46,8 @@ export const PLAN_ESTADOS: readonly PlanEstado[] = ['propuesto', 'activo', 'arch
 export const TIPOS_ELEMENTO: readonly TipoElemento[] = ['tema', 'tarea', 'hito'];
 
 /** One line of a plan. A tema is what to learn and becomes a unit when the learner works on it; a tarea is something to do;
- * a hito is a checkpoint, with an optional date that is only shown (dates of reviews come from the regulator). */
+ * a hito is a checkpoint, with an optional date that the regulator reads to shorten (never lengthen) the reviews of the units
+ * of the temas before it; dates of reviews still come from the regulator. */
 export interface ElementoPlan {
   id: string;
   tipo: TipoElemento;

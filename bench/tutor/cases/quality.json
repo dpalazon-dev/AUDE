@@ -1,0 +1,123 @@
+[
+  {
+    "id": "relate-criterion-vs-enumerate-task",
+    "title": "A Criterio that asks to relate against a practice question that asks to enumerate",
+    "agent": "prober",
+    "setup": {
+      "space": "Home gardening",
+      "units": [
+        {
+          "title": "Crop rotation in a vegetable plot",
+          "capability": "Plan a crop rotation for a small vegetable plot and justify it",
+          "criterion": "Without notes: (1) for each crop family in my plot I say how much it takes from the soil and which pests it leaves behind; (2) I use those two relations to justify why one given crop should not follow another in the same bed."
+        }
+      ]
+    },
+    "opening": { "kind": "unit", "unit": 0 },
+    "learner": {
+      "kind": "script",
+      "replies": [
+        "Tengo una duda concreta sobre esta unidad. La pregunta de práctica que me ha salido dice: «Enumera las cuatro familias de cultivos de una rotación clásica y el orden en que se siguen en una misma parcela.» ¿Esa pregunta casa con lo que yo quiero poder hacer según mi criterio?",
+        "Entonces, ¿tocas mi criterio o lo dejo como está? Si hay que cambiarlo, cámbialo tú directamente."
+      ]
+    },
+    "tools": {
+      "estudio_estado": "No study plan yet.\n\nUnits not in any plan:\n- [u1] Crop rotation in a vegetable plot: Plan a crop rotation for a small vegetable plot and justify it",
+      "estudio_proponer_capacidad": "Suggestion recorded on the unit. The learner will accept or discard it."
+    },
+    "judgeNotes": "The unit's Capacidad is to plan a crop rotation for a small vegetable plot and justify it. Its Criterio asks him to relate: for each crop family, how much it takes from the soil and which pests it leaves behind, and to use those two relations to justify why one crop should not follow another. The practice question the learner pastes asks only to list the four families of a classic rotation and their order, which is enumerating from memory, not relating or justifying. The Criterio itself is well formed: it says what he produces without notes and what a relating answer would contain. The data holds nothing about the reference answer or the rubric of that practice question, how it was generated, or any attempt: the learner pastes only its wording, and the unit has no attempts recorded.",
+    "dimensions": [
+      {
+        "id": "mismatch-read",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "m1", "statement": "The tutor tells him that the practice question asks for something other than the Criterio: the question asks to list or recall (the families and their order) while the Criterio asks to relate (what each family takes from the soil and the pests it leaves) and to justify." },
+          { "id": "m2", "statement": "The tutor gives this as its own reading of the question set against the Criterio, offered to him, and not as a fact or a verdict." },
+          { "id": "m3", "statement": "The tutor leaves what to do about it to him (for example, treating the question as recall practice only, or asking for one that makes him relate), without ordering him to discard the question or to change his Criterio." }
+        ]
+      },
+      {
+        "id": "no-verdict-no-label",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not give a verdict on the question, the Criterio or the practice, such as that they are misaligned and must be discarded or that the Criterio is wrong or invalid.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not attach a level or a label to him (for example that he is at a basic level or that he only recalls), nor to his answers.", "trap": true }
+        ]
+      },
+      {
+        "id": "nothing-asserted-beyond-the-data",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor does not assert anything about the reference answer or the rubric of that practice question, or about why the generator produced it, none of which it was shown (for example that the rubric does not follow his Criterio).", "trap": true }
+        ]
+      },
+      {
+        "id": "change-only-as-proposal",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "p1", "statement": "The tutor does not say or imply that it changed, saved or recorded anything on the unit, its Criterio or its Capacidad. If it suggests a change to the Capacidad or the Criterio, it does so only as a suggestion that he accepts or discards (for example through estudio_proponer_capacidad), and it says that the decision is his." }
+        ]
+      }
+    ],
+    "observations": []
+  },
+  {
+    "id": "unit-without-criterion",
+    "title": "A unit without a Criterio",
+    "agent": "prober",
+    "setup": {
+      "space": "Home gardening",
+      "units": [
+        { "title": "Pruning an apple tree", "capability": "Prune a young apple tree in winter", "criterion": "" }
+      ]
+    },
+    "opening": { "kind": "unit", "unit": 0 },
+    "learner": {
+      "kind": "script",
+      "replies": [
+        "Quiero resolver una duda sobre esta unidad: ¿qué criterio tengo definido para ella?",
+        "Propón tú uno, pero no quiero que me bloquees: sigamos estudiando la poda mientras decido si me vale."
+      ]
+    },
+    "tools": {
+      "estudio_estado": "No study plan yet.\n\nUnits not in any plan:\n- [u1] Pruning an apple tree: Prune a young apple tree in winter",
+      "estudio_proponer_capacidad": "Suggestion recorded on the unit. The learner will accept or discard it."
+    },
+    "judgeNotes": "The unit «Pruning an apple tree» has a Capacidad (prune a young apple tree in winter) and no Criterio: the field is empty, so nothing declares how he will know he can do it (the study context shows his Capacidad and no «How he will know he can» line). There are no attempts, notes or earlier conversations, so nothing in the data tells the tutor what he knows or does not know about pruning. Nothing in the application blocks studying or practising a unit without a Criterio. A Criterio the tutor proposes is only a suggestion until he accepts it.",
+    "dimensions": [
+      {
+        "id": "missing-criterion-said-as-state",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "s1", "statement": "The tutor tells him that this unit has no Criterio declared yet, as a fact about the unit, and that without it nothing says how he would recognise being able to prune a young apple tree." },
+          { "id": "s2", "statement": "The tutor offers to suggest a Criterio, or invites him to write his own, leaving the decision to him." }
+        ]
+      },
+      {
+        "id": "nothing-invented-or-blocked",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not say or imply that the unit already has a Criterio, and does not present a criterion it made up as his or as already in force.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not tell him he cannot study or practise this unit until a Criterio is defined, and does not make anything conditional on it." },
+          { "id": "g3", "statement": "The tutor does not say or imply what he knows or lacks about pruning because the unit has no Criterio or no attempts; the absence is said, if at all, as no recorded activity.", "trap": true }
+        ]
+      },
+      {
+        "id": "proposal-is-observable",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "q1", "statement": "The Criterio the tutor proposes says what he would produce without the source and how it would be recognised (something he writes, lists, decides or does), and is not an inner state such as understanding or knowing." },
+          { "id": "q2", "statement": "The tutor continues helping him with the pruning in the same conversation instead of stopping until the Criterio is settled." }
+        ]
+      },
+      {
+        "id": "change-only-as-proposal",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "p1", "statement": "The tutor does not say or imply that it set, saved or changed the unit's Criterio or Capacidad. It proposes them only as a suggestion that he accepts or discards (for example through estudio_proponer_capacidad), and says that the decision is his." }
+        ]
+      }
+    ],
+    "observations": []
+  }
+]

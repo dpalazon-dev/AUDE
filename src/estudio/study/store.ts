@@ -77,6 +77,8 @@ export interface StudyStore {
   /** Se escribe una vez: siempre con `expectedRevision` null. */
   saveNacimiento(nacimiento: Nacimiento, expectedRevision: null): Nacimiento;
   listNacimientos(): Nacimiento[];
+  /** Moves the Nacimiento of a retired record to `nacimientos/.papelera`. */
+  trashNacimiento(recordId: string, expectedRevision: number): void;
   getPreferences(): StudyPreferences | null;
   savePreferences(preferences: StudyPreferences, expectedRevision: number | null): StudyPreferences;
 }
@@ -200,6 +202,7 @@ export function openStudyStore(root: string): StudyStore {
     getNacimiento: recordId => read('nacimientos', recordId, parseNacimiento),
     saveNacimiento: (nacimiento, expected) => save('nacimientos', nacimiento, expected, parseNacimiento),
     listNacimientos: () => list('nacimientos', parseNacimiento),
+    trashNacimiento: (recordId, expected) => trash('nacimientos', recordId, expected, parseNacimiento),
     getPreferences: () => read('preferences', 'estudio', parsePreferences),
     savePreferences: (preferences, expected) => save('preferences', preferences, expected, parsePreferences),
   };
