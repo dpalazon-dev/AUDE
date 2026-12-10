@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Harbor replication guide</title></head>
+<body>
+<h1>Harbor replication guide</h1>
+<p>Harbor is an invented key-value store used only in these examples.</p>
+<h2>Write path</h2>
+<p>A write is acknowledged once a majority of replicas has stored it.</p>
+<p>A replica that falls behind by more than ten thousand entries is removed from the majority count until it catches up.</p>
+<h2>Reads</h2>
+<p>A follower read may return a value that is stale by at most one lease period.</p>
+</body>
+</html>
