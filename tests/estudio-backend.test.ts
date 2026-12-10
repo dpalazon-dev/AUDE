@@ -40,6 +40,8 @@ async function fixture(t: TestContext) {
     instrucciones,
     /** Las instrucciones fijas: la precedencia (siempre la primera), la del estudio, la del sondeador y la del tutor (la última de cada lista es el informe de la conversación). */
     precedence: (agent: Agente) => instrucciones(agent)[0]!,
+    /** Las lentes y las lecturas de calidad y alineación (ticket 38): siguen a la del sondeador o a la del tutor y preceden al informe. */
+    lenses: (agent: Agente) => instrucciones(agent)[3]!,
     study: () => instrucciones('teacher')[1]!, probe: () => instrucciones('prober')[2]!, teach: () => instrucciones('teacher')[2]!,
     briefing: (c: { chatId: string; agent: Agente }) => instrucciones(c.agent, c.chatId).at(-1)!,
   };
@@ -113,8 +115,8 @@ test('a refused tool call reports an error result instead of throwing', async t 
 
 test('instructions and tools go to the prober and teacher only', async t => {
   const f = await fixture(t);
-  assert.equal(f.instrucciones('prober').length, 4);
-  assert.equal(f.instrucciones('teacher').length, 4);
+  assert.equal(f.instrucciones('prober').length, 5);
+  assert.equal(f.instrucciones('teacher').length, 5);
   assert.deepEqual(f.instrucciones('practice'), []);
   assert.deepEqual(f.tools('practice'), []);
   assert.match(f.study(), /estudio_estado/);
@@ -145,6 +147,27 @@ test('the precedence rule opens the Study instructions of both agents, and no li
   }
   // It goes once, in its own entry, not repeated in the others.
   assert.doesNotMatch(f.study(), /Which instructions win/);
+});
+
+// Ticket 38 (stories 46 and 47; ADR 0012): the lenses read an object each, never the person, and the readings are offered and never saved.
+test('the lenses and the quality and alignment readings are Study instructions of both agents, each lens tied to its object and none to the person', async t => {
+  const f = await fixture(t);
+  for (const agent of ['prober', 'teacher'] as const) {
+    const lenses = f.lenses(agent);
+    assert.ok(lenses.startsWith('## Lenses for reading quality and alignment'), agent);
+    assert.match(lenses, /\*\*Bloom, in two dimensions\*\* reads a capability, a criterion or a practice prompt: which cognitive process it asks for and on which kind of knowledge/, agent);
+    assert.match(lenses, /\*\*DOK\*\* checks that what a practice prompt demands matches what the criterion demands/, agent);
+    assert.match(lenses, /\*\*SOLO\*\* reads the shape of an answer of his against its contrast[^\n]*The label is of that answer, never of him/, agent);
+    assert.match(lenses, /\*\*SOLO\*\*[^\n]*what a «relational» answer would be/, agent);
+    assert.match(lenses, /\*\*ICAP\*\* reads his study activity: a note on a source, the initial dump, the closing of a block, the conversation\. Never apply it to an attempt/, agent);
+    assert.match(lenses, /none converts into another, and none describes him/, agent);
+    assert.match(lenses, /\*\*Quality reading\.\*\* Before you propose a capability and criterion with estudio_proponer_capacidad, or a plan[^\n]*never blocks/, agent);
+    assert.match(lenses, /\*\*Alignment reading\.\*\* Offer it when he asks or when the conversation is about the unit; do not impose it[^\n]*nothing is saved[^\n]*never a verdict or a gate/, agent);
+    assert.match(lenses, /\*\*A change is a proposal\.\*\*[^\n]*estudio_proponer_capacidad/, agent);
+  }
+  // It goes once, in its own entry; the precedence block still opens the list.
+  assert.doesNotMatch(f.study(), /Lenses for reading/);
+  assert.ok(f.precedence('prober').startsWith('## Which instructions win'));
 });
 
 // Ticket 07 of the second UX round (story 22): the prober takes every new conversation's first turn (the core builds the teacher only after probe_done),
@@ -188,8 +211,8 @@ test('a free conversation chats briefly until he asks to start, then frames it',
 test('aporta lists every instruction it registers and a Spanish line for every tool it gives', async t => {
   const f = await fixture(t);
   const aporta = await f.call('aporta') as { instrucciones: { id: string; agentes: string[] }[]; herramientas: { nombre: string; descripcion: string }[] };
-  assert.deepEqual(aporta.instrucciones.map(i => i.agentes), [['prober', 'teacher'], ['prober', 'teacher'], ['prober'], ['teacher'], ['prober', 'teacher']]);
-  assert.equal(aporta.instrucciones[0]!.id, 'precedencia');
+  assert.deepEqual(aporta.instrucciones.map(i => i.agentes), [['prober', 'teacher'], ['prober', 'teacher'], ['prober'], ['teacher'], ['prober', 'teacher'], ['prober', 'teacher']]);
+  assert.deepEqual(aporta.instrucciones.map(i => i.id), ['precedencia', 'plan-y-conocimiento', 'arranque-y-sondeo', 'cierre-de-bloque', 'lentes', 'resumen-de-arranque']);
   assert.deepEqual(aporta.herramientas.map(h => h.nombre), f.tools().map(tool => tool.name));
   for (const h of aporta.herramientas) assert.doesNotMatch(h.descripcion, /\b(the|learner)\b/i, h.nombre);
 });

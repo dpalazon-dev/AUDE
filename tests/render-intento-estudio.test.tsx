@@ -144,6 +144,24 @@ describe("PantallaIntentoEstudio", () => {
 		assert.doesNotMatch(html, /aria-label="Fidelidad"/);
 	});
 
+	it("un intento valorado ofrece «Corregir mi valoración» sin abrir el formulario; uno congelado no", () => {
+		const valorado = { ...CONGELADO, attempt: { ...CONGELADO.attempt, status: "graded" as const, grades: [{ fidelity: 3, use: null, failureType: null }] } };
+		const html = intento(valorado);
+		assert.match(html, />Corregir mi valoración<\/button>/);
+		assert.doesNotMatch(html, /aria-label="Fidelidad"|Valoración anterior conservada|Valoración actual/);
+		assert.doesNotMatch(intento(CONGELADO), /Corregir mi valoración/);
+	});
+
+	it("tras una Corrección, la valoración anterior sigue a la vista como tuya y el juicio del modelo, como lectura", () => {
+		const grades = [{ fidelity: 1, use: null, failureType: "precision" as const }, { fidelity: 3, use: null, failureType: null }];
+		const html = intento({ ...CONGELADO, attempt: { ...CONGELADO.attempt, status: "graded", grades } });
+		assert.match(html, /Tu valoración: Completo\./);
+		assert.match(html, /Valoración anterior conservada: Errores importantes · fallo de precisión\.[\s\S]*data-origen="tuyo"[^>]*>Tuyo</);
+		assert.match(html, /Contraste del modelo[\s\S]*Incompleto · fallo de precisión\./);
+		assert.doesNotMatch(html, /Valoración anterior conservada[\s\S]*Valoración anterior conservada/, "una sola anterior");
+		assert.doesNotMatch(intento({ ...CONGELADO, attempt: { ...CONGELADO.attempt, status: "graded", grades: grades.slice(1) } }), /Valoración anterior conservada/);
+	});
+
 	it("lanzado desde el inicio, vuelve al inicio (ticket 07); el destino solo admite rutas de la app", () => {
 		const valorado = { ...CONGELADO, attempt: { ...CONGELADO.attempt, status: "graded" as const, grades: [{ fidelity: 3, use: null, failureType: null }] } };
 		assert.match(intento(valorado, { volver: "/" }), />Volver al inicio<\/button>/);
