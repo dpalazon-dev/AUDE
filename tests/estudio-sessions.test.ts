@@ -121,11 +121,26 @@ test('the briefing carries what earlier conversations left open, never the curre
   const f = setup(t, { chats: [chat('before', '2026-11-10T10:00:00.000Z'), first] });
   await f.sessions.summarizeNow('before');
   const briefing = f.sessions.briefingFor({ chatId: 'now', agent: 'teacher' });
-  assert.match(briefing, /«Charla before»: ModeloA y su grafo aprendido/);
-  assert.match(briefing, /Left open: Por qué el umbral es fijo/);
+  assert.match(briefing, /«Charla before».*: ModeloA y su grafo aprendido/);
+  assert.match(briefing, /left open.*: Por qué el umbral es fijo/i);
   assert.doesNotMatch(briefing, /Charla now/);
   f.store.saveUnit(unit({ id: 'u-new', title: 'Unidad posterior', status: 'activa' }), null);
   assert.equal(f.sessions.briefingFor({ chatId: 'now', agent: 'prober' }), briefing);
+});
+
+test('the briefing labels everything that comes from a conversation summary as a model\'s reading', () => {
+  const text = composeBriefing({
+    area: null, plans: [], withoutPlan: [], due: [], openAttempts: 0, recent: [], questions: [], drafts: 0, summariesOff: false,
+    previous: [{ date: '2026-11-10', title: 'Charla A', summary: SUMMARY }, { date: '2026-11-09', title: 'Charla B', summary: null }],
+  });
+  const lines = text.split('\n');
+  for (const content of [SUMMARY.tema, SUMMARY.abierto[0], SUMMARY.siguiente]) {
+    const line = lines.find(l => l.includes(content));
+    assert.ok(line, `the briefing carries «${content}»`);
+    assert.match(line, /Model's summary/, `«${content}» is labelled as the model's reading`);
+  }
+  const unsummarized = lines.find(l => l.includes('Charla B'));
+  assert.ok(unsummarized && !/Model's summary/.test(unsummarized), 'a conversation without a summary claims none');
 });
 
 test('the briefing stays within its size whatever the state', () => {

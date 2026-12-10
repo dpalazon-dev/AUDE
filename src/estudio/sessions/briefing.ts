@@ -58,9 +58,9 @@ export function composeBriefing(input: BriefingInput): string {
   if (input.previous.length) {
     out.push('', 'Previous conversations, most recent first:');
     for (const p of input.previous) {
-      out.push(`- ${p.date} «${p.title}»${p.summary ? `: ${p.summary.tema}` : input.summariesOff ? '' : ' (not summarized yet)'}`);
-      if (p.summary?.abierto.length) out.push(`  Left open: ${p.summary.abierto.join('; ')}`);
-      if (p.summary?.siguiente) out.push(`  Next step: ${p.summary.siguiente}`);
+      out.push(`- ${p.date} «${p.title}»${p.summary ? ` — Model's summary: ${p.summary.tema}` : input.summariesOff ? '' : ' (not summarized yet)'}`);
+      if (p.summary?.abierto.length) out.push(`  Model's summary, left open: ${p.summary.abierto.join('; ')}`);
+      if (p.summary?.siguiente) out.push(`  Model's summary, next step: ${p.summary.siguiente}`);
     }
     if (input.summariesOff) out.push('(Conversation summaries are off: no cheap model is configured.)');
   }
