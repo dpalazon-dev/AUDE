@@ -7,7 +7,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { aCanvas, coincide, detalleDe, disponer, entradaDe, filtrarNodos, textBandsPorDefecto, textoEtapa, ConocimientoEstudio, PanelArea, PanelNodo } from "../components/estudio/conocimiento.tsx";
+import { aCanvas, coincide, detalleDe, disponer, entradaDe, filtrarNodos, textBandsPorDefecto, textoEtapa, ConocimientoEstudio, DependientesLista, PanelArea, PanelNodo } from "../components/estudio/conocimiento.tsx";
 import { RUTA_CONOCIMIENTO } from "../components/estudio/conocimiento-ruta.ts";
 import type { AreaLectura, DetalleNodo, LecturaGrafo, LecturaPlanes, NodoGrafo, Peldano, PruebaGrafo } from "../components/estudio/tipos.ts";
 
@@ -257,6 +257,26 @@ describe("filtros de entrada", () => {
 		const renderer = { setVisible: (v: ReadonlySet<string> | null) => recibidos.push(ids(v)) };
 		renderer.setVisible(filtrarNodos(nodos, { consulta: "", peldano: "todos", entrada: entradaDe({ unidad: "U1" }, null) }));
 		assert.deepEqual(recibidos, [["a", "b"]]);
+	});
+});
+
+describe("Retirar un registro", () => {
+	it("el panel ofrece retirar el registro abierto, también sin detalle", () => {
+		assert.ok(panel(detalle("capturado", [])).includes("Retirar de la base"));
+		assert.ok(renderToStaticMarkup(<PanelNodo detalle={detalle("producido", [])} sinDetalle hoy="2026-12-01" navegar={() => {}} cerrar={() => {}} />).includes("Retirar de la base"));
+		assert.ok(!panel(detalle("capturado", [])).includes("role=\"alert\""), "sin error no se pinta ninguno");
+	});
+
+	it("lo que impide retirar se lista: registros que lo citan y borradores pendientes", () => {
+		const html = renderToStaticMarkup(<DependientesLista dependientes={{
+			registro: { id: "HE-1", tipo: "hecho", titulo: "Un hecho" },
+			registros: [{ id: "S-1", tipo: "sintesis", titulo: "Una síntesis" }, { id: "Q-1", tipo: "pregunta", titulo: "Una duda" }],
+			borradores: [{ id: "d1", resumen: "Otra síntesis" }], tareas: [], retirable: false,
+		}} />);
+		assert.ok(html.includes("No se puede retirar mientras lo cita"));
+		assert.ok(html.includes("Síntesis: «Una síntesis»") && html.includes("Pregunta: «Una duda»"));
+		assert.ok(html.includes("Borrador pendiente: «Otra síntesis»"));
+		assert.ok(html.includes("vuelve a intentarlo"));
 	});
 });
 

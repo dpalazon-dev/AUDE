@@ -25,7 +25,9 @@ import { llamarEstudio } from "./llamar";
 import { BandaSuperior, CabeceraPagina, Vacio } from "./marco";
 import { rutaCuaderno } from "./cuadernos";
 import { rutaLector } from "./documentos";
-import type { AreaLectura, DetalleNodo, EtapaUnidad, LecturaGrafo, LecturaPlanes, NodoGrafo, Peldano, PruebaGrafo, TipoNodoGrafo } from "./tipos";
+import { Button } from "@/components/ui/button";
+import { useConfirmar } from "@/components/use-confirmar";
+import type { AreaLectura, DependientesRetirada, DetalleNodo, EtapaUnidad, LecturaGrafo, LecturaPlanes, NodoGrafo, Peldano, PruebaGrafo, TipoNodoGrafo } from "./tipos";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const MARCA: Record<Peldano, NodeMark> = { capturado: "outline", producido: "light", consolidado: "solid" };
@@ -404,6 +406,58 @@ function Prueba({ p }: { p: PruebaGrafo }) {
 	);
 }
 
+/** Lo que impide retirar un registro: quién lo cita. Retirar es cosa de quien estudia y no se hace hasta resolverlo. */
+export function DependientesLista({ dependientes: d }: { dependientes: DependientesRetirada }) {
+	return (
+		<div role="status" data-testid="retirada-dependientes" className="space-y-1.5 rounded-md border border-border px-2 py-1.5">
+			<p>No se puede retirar mientras lo cita lo siguiente:</p>
+			<ul className="space-y-0.5 text-muted-foreground">
+				{d.registros.map(r => <li key={`registro-${r.id}`}>{TIPO[r.tipo as TipoNodoGrafo] ?? r.tipo}: «{r.titulo}»</li>)}
+				{d.borradores.map(b => <li key={`borrador-${b.id}`}>Borrador pendiente: «{b.resumen}»</li>)}
+			</ul>
+			<p className="text-muted-foreground">Retira o cambia esos registros, o confirma o descarta esos borradores, y vuelve a intentarlo.</p>
+		</div>
+	);
+}
+
+/** Retirar el registro abierto: lista antes lo que lo cita y, si nada, pide confirmación. Nunca la propone el tutor. */
+function RetirarRegistro({ id, tipo, cerrar }: { id: string; tipo: TipoNodoGrafo; cerrar: () => void }) {
+	const { confirmar, dialogo } = useConfirmar();
+	const [bloqueado, setBloqueado] = useState<DependientesRetirada | null>(null);
+	const [error, setError] = useState<string | null>(null);
+	const [ocupado, setOcupado] = useState(false);
+	const retirar = async () => {
+		setOcupado(true);
+		setError(null);
+		setBloqueado(null);
+		try {
+			const d = await llamarEstudio<DependientesRetirada>("kb-dependientes", { id });
+			if (!d.retirable) { setBloqueado(d); return; }
+			const tareas = d.tareas.length === 0 ? "" : `\n${d.tareas.length === 1 ? "Una tarea lo declaraba" : `${d.tareas.length} tareas lo declaraban`}: no se tocan y quedan señaladas como sobre un registro retirado.`;
+			const acepta = await confirmar({
+				titulo: `¿Retirar ${tipo === "hecho" ? "este" : "esta"} ${TIPO_DETALLE[tipo]}?`,
+				descripcion: `Se borra «${d.registro.titulo}» de la base y también el dato de dónde nació. El historial del repositorio de conocimiento lo conserva y de ahí se recupera.${tareas}`,
+				confirmar: "Retirar de la base", destructiva: true,
+			});
+			if (!acepta) return;
+			await llamarEstudio("kb-retirar", { id });
+			cerrar();
+		} catch (e) {
+			setError(mensaje(e));
+		} finally {
+			setOcupado(false);
+		}
+	};
+	return (
+		<section aria-label="Retirar" className="space-y-2 border-t border-border pt-3">
+			{bloqueado && <DependientesLista dependientes={bloqueado} />}
+			{error && <p role="alert" className="text-destructive">{error}</p>}
+			<Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={() => void retirar()}>Retirar de la base</Button>
+			{dialogo}
+		</section>
+	);
+}
+
 /** El panel de prueba de un nodo: su peldaño descrito como evidencia, las pruebas con fecha y desde dónde llegó. */
 export function PanelNodo({ detalle: d, sinDetalle = false, hoy, navegar, cerrar }: {
 	detalle: DetalleNodo;
@@ -470,6 +524,7 @@ export function PanelNodo({ detalle: d, sinDetalle = false, hoy, navegar, cerrar
 					))}
 				</ul>
 			)}
+			<RetirarRegistro id={d.nodo.id} tipo={d.nodo.tipo} cerrar={cerrar} />
 		</aside>
 	);
 }
