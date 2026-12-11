@@ -43,7 +43,7 @@ function servidor(nb: Cuaderno, ops: Record<string, Operacion> = {}): Servidor {
 			estado: () => ({ units: [] }),
 			documentos: () => [],
 			// La proyección de la oferta del margen es la de Estudio, sobre el cuaderno de este servidor de mentira.
-			superficie: (i) => createSuperficies({ getNotebook: (id: string) => (id === s.nb.id ? s.nb : null) } as unknown as StudyStore, () => null, "UTC").leer(i),
+			superficie: (i) => createSuperficies({ getNotebook: (id: string) => (id === s.nb.id ? s.nb : null) } as unknown as StudyStore, () => null, "UTC", { homonimos: () => [] }).leer(i),
 			"estado-proactivo": () => ({ tope: 40, usadas: 0, modeloEconomico: false }),
 			personajes: () => ({ predefinidos: [{ id: "profesor", nombre: "Profesor", descripcion: "Porqués", tinta: "acento", predefinido: true }], propios: [], max: { personajes: 12, nombre: 40, descripcion: 400 } }),
 			"guardar-cuaderno": (i) => {

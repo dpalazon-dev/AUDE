@@ -74,6 +74,7 @@ export const BorradorDeConocimientoApi = {
 		resumen: z.string(),
 		formulacion: z.string().optional(),
 		cita: z.object({ texto: z.string(), pagina: z.number().optional(), lineas: z.string().optional(), convertida: z.literal(true).optional() }).optional(),
+		homonimos: z.array(z.object({ entidad: z.string(), espacio: z.string() })).optional(),
 		...INTERACCION,
 		confirmar: CommonSchemas.Action.optional(),
 		descartar: CommonSchemas.Action.optional(),

@@ -27,6 +27,11 @@ export interface DatosDeBorradorDeConocimiento {
 	 * la cita se verificó contra una conversión a texto del original (Word, hoja, HTML), no contra el original.
 	 */
 	cita?: { texto: string; pagina?: number; lineas?: string; convertida?: true };
+	/**
+	 * Solo un borrador pendiente: las entidades que reutiliza por nombre o alias y que nacieron en otro Espacio, con el nombre de
+	 * ese Espacio. Es un aviso, no una puerta: Confirmar las reutiliza igual.
+	 */
+	homonimos?: { entidad: string; espacio: string }[];
 }
 
 const funcion = (nombre: string, args: Record<string, unknown>) => ({ functionCall: { "@call": nombre, args } });
@@ -49,6 +54,7 @@ export function borradorDeConocimiento(d: DatosDeBorradorDeConocimiento): A2uiCr
 			},
 		} : {}),
 	};
+	const homonimos = d.estado === "pendiente" && d.homonimos?.length ? { homonimos: d.homonimos } : {};
 	return {
 		version: "1.0",
 		createSurface: {
@@ -58,6 +64,7 @@ export function borradorDeConocimiento(d: DatosDeBorradorDeConocimiento): A2uiCr
 				d.estado === "pendiente"
 					? {
 							...contenido,
+							...homonimos,
 							ocupado: { "@path": "/ocupado" },
 							error: { "@path": "/error" },
 							confirmar: funcion("confirmarBorrador", { id: d.id }),

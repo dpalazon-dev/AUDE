@@ -56,6 +56,12 @@ export interface KbService {
   /** An edit (ticket 26): the learner's own action, never the tutor's. A commit of its own; the id stays, so references keep resolving. */
   edit(input: unknown): Promise<{ commit: string }>;
   entities(): { id: string; nombre: string; alias: string[]; clase: string }[];
+  /**
+   * The existing entities a pending draft reuses that were born in another Space than the draft, with that Space's name: two concepts that
+   * share a name would otherwise be one node. A suggestion for the card, never a gate. Nothing when either Space cannot be read from the
+   * Nacimientos (records that have none, or whose context belongs to no Space).
+   */
+  homonimos(draftId: string): { entidad: string; espacio: string }[];
 }
 
 const DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
@@ -277,8 +283,41 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
       : `${recordId} es ${tipoApp(type)}: solo se edita una entidad, una pregunta o una síntesis`);
   }
 
+  /** The Space a record was born in: that of the first thing its Nacimiento names that belongs to one (the unit, then the notebook, the document, the conversation). */
+  function birthSpace(recordId: string): { id: string; nombre: string } | null {
+    const c = store.getNacimiento(recordId)?.contexto;
+    if (!c) return null;
+    const candidates = [
+      c.unidadId && store.getUnit(c.unidadId)?.areaId,
+      c.cuadernoId && store.getNotebook(c.cuadernoId)?.areaId,
+      c.documentoId && store.getDocument(c.documentoId)?.areaId,
+      c.chatId && store.getConversation(c.chatId)?.areaId,
+    ];
+    const areaId = candidates.find((a): a is string => typeof a === 'string');
+    const area = areaId ? store.getArea(areaId) : null;
+    return area ? { id: area.id, nombre: area.name } : null;
+  }
+
+  function homonymsOf(draftId: string): { entidad: string; espacio: string }[] {
+    const draft = store.getDraft(draftId);
+    if (!draft || draft.status !== 'pendiente') return [];
+    const own = draft.records.map(x => birthSpace(x.record.id)).find(s => s !== null);
+    if (!own) return [];
+    const inDraft = new Set(draft.records.map(x => x.record.id));
+    const reused = new Set(draft.records.flatMap(x => referencesOf(x.record as unknown as Record<string, unknown>)).filter(ref => !inDraft.has(ref)));
+    const out: { entidad: string; espacio: string }[] = [];
+    for (const ref of reused) {
+      const header = repo.get(ref)?.header;
+      if (header?.type !== 'entity') continue;
+      const born = birthSpace(ref);
+      if (born && born.id !== own.id) out.push({ entidad: String(header.name), espacio: born.nombre });
+    }
+    return out;
+  }
+
   return {
     entities: knownEntities,
+    homonimos: homonymsOf,
     drafts: () => pendingDrafts().sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
 
     /** The learner registering a paper explicitly writes its sources at once; the tutor's captures only draft them. */
