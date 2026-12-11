@@ -62,6 +62,15 @@ test('la herramienta se ofrece en un chat sin unidad; con unidad no se ofrece y 
   assert.equal((await f.call<{ units: unknown[] }>('estado')).units.length, 1, 'no creó otra unidad');
 });
 
+test('solo el profesor recibe la herramienta: el sondeador y la práctica no', async t => {
+  const f = await fixture(t);
+  assert.ok(f.turno().some(x => x.name === 'estudio_proponer_unidad'), 'el profesor la tiene');
+  for (const agent of ['prober', 'practice'] as const) {
+    const tools = f.estudio.herramientas({ chatId: 'chat-1', agent }) as unknown as Tool[];
+    assert.equal(tools.some(x => x.name === 'estudio_proponer_unidad'), false, agent);
+  }
+});
+
 test('proponer crea la unidad propuesta con su origen en el chat, devuelve el id para la tarjeta y no toca el plan ni la conversación', async t => {
   const f = await fixture(t);
   const plan = await f.plan('Cálculo');

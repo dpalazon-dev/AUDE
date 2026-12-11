@@ -134,8 +134,8 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
       } catch (error) { return refused(error); }
     },
   }] : [];
-  // The unit of a lesson (one per conversation): offered only while the conversation has none, checked again on execute.
-  const unitTool: AgentTool[] = cierre && cierre.unidad() == null ? [{
+  // The unit of a lesson (one per conversation): only the teacher proposes it, and only while the conversation has none (checked again on execute).
+  const unitTool: AgentTool[] = cierre && context.agent === 'teacher' && cierre.unidad() == null ? [{
     name: 'estudio_proponer_unidad', label: 'Propose the unit of this lesson',
     description: 'Propose the study unit this lesson works on: a title, the capability (what he should be able to do) and the criterion (observable performance that would show it, after an interval and without help). Call it once, in the turn where you present the plan map, only in a conversation that has no unit yet. The unit is added as a tema to an active plan: pass planId when he has more than one (estudio_estado lists them). It stays proposed until the learner accepts or discards it; accepting ties this conversation to the unit, so the block closing and his practice land on it.',
     parameters: {
