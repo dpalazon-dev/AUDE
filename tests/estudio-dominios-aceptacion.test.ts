@@ -347,3 +347,40 @@ test('two concepts that share a name across Spaces: the Borrador says where the 
   await f.confirmar(await capturar(sistemas.fuentes[2]!, undefined, presupuesto));
   assert.equal(await homonimos(await capturar(gramatica.fuentes[0]!, { unidadId: enGramatica }, presupuesto)), undefined);
 });
+
+test("the Space an entity was born in is found through its notebook, its document or its conversation, not only through a unit", async t => {
+  const [sistemas, gramatica] = [DOMINIOS[1]!, DOMINIOS[2]!];
+  const f = await fachada(t, { ...sistemas, fuentes: [...sistemas.fuentes, ...gramatica.fuentes] });
+  const espacio = async (name: string) => {
+    const { id } = await f.call<{ id: string }>("crear-espacio", { name });
+    await f.call("activar-espacio", { areaId: id });
+  };
+  const capturar = async (fuente: Fuente, contexto: Record<string, string>, nombre: string) => (await f.call<{ id: string }>("kb-capturar-hecho", {
+    documentId: ids.get(fuente), quote: fuente.hecho.quote, afirmacion: fuente.hecho.afirmacion, ...(fuente.hecho.page ? { page: fuente.hecho.page } : { lines: fuente.hecho.lines }),
+    entidades: [{ nombre, clase_entidad: "concepto" }], contexto,
+  })).id;
+  const homonimos = async (draftId: string) => {
+    const { surface } = (await f.call<{ surface: { createSurface: { components: { homonimos?: unknown }[] } } }>("superficie", { componente: "BorradorDeConocimiento", id: draftId }));
+    return surface.createSurface.components[0]!.homonimos;
+  };
+
+  // The documents, the notebook and the conversation belong to «Sistemas»: they were created while it was the active Space.
+  await espacio("Sistemas");
+  const ids = await f.incorporar();
+  const cuaderno = await f.call<{ id: string }>("crear-cuaderno", { title: "Notas de sistemas" });
+  const unidadSistemas = (await f.call<{ id: string }>("crear-unidad", { title: sistemas.tema, ...sistemas.unidad })).id;
+  await f.call("contexto-conversacion", { chatId: "chat-sistemas", tipo: "unidad", unitId: unidadSistemas });
+  const nacimientos = [
+    { nombre: "Nodo", contexto: { cuadernoId: cuaderno.id } },
+    { nombre: "Réplica", contexto: { documentoId: ids.get(sistemas.fuentes[1]!)! } },
+    { nombre: "Líder", contexto: { chatId: "chat-sistemas" } },
+  ];
+  for (const [i, n] of nacimientos.entries()) await f.confirmar(await capturar(sistemas.fuentes[i]!, n.contexto, n.nombre));
+
+  // Another Space: each draft that reuses one of those entities says it was born in «Sistemas».
+  await espacio("Gramática");
+  const unidadGramatica = (await f.call<{ id: string }>("crear-unidad", { title: gramatica.tema, ...gramatica.unidad })).id;
+  for (const n of nacimientos) {
+    assert.deepEqual(await homonimos(await capturar(gramatica.fuentes[0]!, { unidadId: unidadGramatica }, n.nombre)), [{ entidad: n.nombre, espacio: "Sistemas" }], n.nombre);
+  }
+});
