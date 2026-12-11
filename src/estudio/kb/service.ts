@@ -429,9 +429,13 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
         }
         const { registro } = dependents;
         const commit = await repo.remove(stored.path, `Retira el ${registro.tipo} ${recordId}\n\n«${registro.titulo}»`);
-        // Its Nacimiento is a datum of the record: it goes too (to the store's bin, like any removed record).
-        const nacimiento = store.getNacimiento(recordId);
-        if (nacimiento) store.trashNacimiento(recordId, nacimiento.revision);
+        // Its Nacimiento is a datum of the record: it goes too (to the store's bin, like any removed record). The commit already happened and
+        // cannot be undone, so a failure here must not turn the Retirada into an error: nothing reads a Nacimiento without its record, so an
+        // orphan one is harmless.
+        try {
+          const nacimiento = store.getNacimiento(recordId);
+          if (nacimiento) store.trashNacimiento(recordId, nacimiento.revision);
+        } catch { /* the record is retired; see above */ }
         return { commit, tareas: dependents.tareas };
       });
     },

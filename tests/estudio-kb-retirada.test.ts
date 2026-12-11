@@ -10,13 +10,14 @@ import { createKbService } from '../src/estudio/kb/service.ts';
 import { ORIGINAL_SHA, tempAlmacen } from './estudio-documents-fixtures.ts';
 import { fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
 import { frozen, task } from './estudio-practice-fixtures.ts';
+import type { StudyStore } from '../src/estudio/study/store.ts';
 import { tempStore, unit } from './estudio-study-fixtures.ts';
 
 const AT = '2026-11-11T11:00:00.000Z';
 const FACT = { documentId: 'd1', page: 1, quote: 'road networks is hard', afirmacion: 'Predecir el tráfico en redes viales es difícil.' };
 const OTRO = { ...FACT, afirmacion: 'Predecir el tráfico es difícil por la dependencia espaciotemporal.' };
 
-async function setup(t: TestContext) {
+async function setup(t: TestContext, conStore: (store: StudyStore) => StudyStore = x => x) {
   fakeKbol(t);
   const { almacen, estructuraSha } = tempAlmacen(t);
   const store = tempStore(t);
@@ -26,7 +27,7 @@ async function setup(t: TestContext) {
   }, null);
   const documents = createDocumentService(store, { config: { ...documentConfig({} as NodeJS.ProcessEnv), almacen }, now: () => AT, newId: () => 'x', signal: new AbortController().signal, onChange: () => {} });
   const repo = await tempKb(t);
-  const kb = createKbService(store, repo, documents, () => AT);
+  const kb = createKbService(conStore(store), repo, documents, () => AT);
   const log = () => childProcess.execFileSync('git', ['log', '--format=%B%x00'], { cwd: repo.config.kbDir, encoding: 'utf8' }).split('\0').map(m => m.trim()).filter(Boolean);
   /** Confirma un hecho (con el nacimiento que se pida) y devuelve su id. */
   const hecho = async (input: Record<string, unknown> = FACT, contexto?: Parameters<typeof kb.captureFact>[2]) => {
@@ -135,6 +136,16 @@ test('se retira también su Nacimiento y solo el suyo', async t => {
   await f.kb.retire({ id });
   assert.equal(f.store.getNacimiento(id), null);
   assert.deepEqual(f.store.listNacimientos().map(n => n.id), [otro]);
+});
+
+test('si el Nacimiento no se puede mover a la papelera la Retirada ya hecha se da por buena: el registro no vuelve y el resultado se devuelve', async t => {
+  const f = await setup(t, store => ({ ...store, trashNacimiento: () => { throw new Error('papelera no disponible'); } }));
+  const id = await f.hecho(FACT, { unidadId: 'u1' });
+  const r = await f.kb.retire({ id });
+  assert.equal(f.repo.get(id), null);
+  assert.match(f.log()[0]!, new RegExp(`^Retira el hecho ${id}`));
+  assert.equal(r.commit, childProcess.execFileSync('git', ['rev-parse', 'HEAD'], { cwd: f.repo.config.kbDir, encoding: 'utf8' }).trim());
+  assert.ok(f.store.getNacimiento(id), 'el Nacimiento queda huérfano, sin efecto: nada lo lee sin su registro');
 });
 
 test('las tareas e Intentos que declaraban el registro no se tocan y vuelven señalados; no bloquean la Retirada', async t => {

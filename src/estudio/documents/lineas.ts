@@ -81,10 +81,16 @@ const HEADING = /^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/;
 /** The ATX headings of a Markdown text, which make the reader's index; a `#` inside a code fence is code, not a heading. */
 export function markdownHeadings(lines: readonly string[]): Heading[] {
   const headings: Heading[] = [];
+  // The run that opened the fence: it closes only with a run of the same character at least as long (CommonMark).
   let fence: string | null = null;
   lines.forEach((line, i) => {
     const f = FENCE.exec(line);
-    if (f) { fence = fence === null ? f[1]![0]! : fence === f[1]![0] ? null : fence; return; }
+    if (f) {
+      const run = f[1]!;
+      if (fence === null) fence = run;
+      else if (run[0] === fence[0] && run.length >= fence.length) fence = null;
+      return;
+    }
     if (fence !== null) return;
     const h = HEADING.exec(line);
     if (h) headings.push({ titulo: h[2]!, nivel: h[1]!.length, linea: i + 1 });
