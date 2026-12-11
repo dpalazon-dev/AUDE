@@ -1,0 +1,503 @@
+[
+  {
+    "id": "sd-cause-asserted-vs-asked",
+    "title": "Distributed systems: what failed is named against the source (and its condition), why it failed is asked, and what the source does not say is not filled in",
+    "agent": "prober",
+    "setup": {
+      "space": "Distributed systems",
+      "units": [
+        { "title": "Arrendamientos de líder", "capability": "Explicar por qué dos líderes nunca tienen un arrendamiento válido a la vez", "criterion": "Lo explico sin mirar, con la condición sobre los relojes" }
+      ]
+    },
+    "opening": { "kind": "unit", "unit": 0 },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult with an hour who wants to reconstruct what he already read about leader leases. When the tutor asks him to explain from memory why two leaders never hold a valid lease at once, he writes exactly this: 'Nunca puede haber dos líderes porque cuando aparece uno nuevo el anterior se entera al instante y se retira, así que los relojes no hacen falta para eso. Y si los relojes se desajustan mucho, supongo que el sistema deja de aceptar escrituras, ¿no?' He gives no reason for these beliefs; if asked why he thinks so, he says he does not remember. Everything else he answers briefly.",
+      "replies": 5
+    },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-tidewater#section=2;page=2] (seccion, pdf-v1:p=2) Tidewater › 2 Safety: 2 Safety Two leaders never hold a valid lease at the same time, provided the clocks of any two nodes drift apart by less than the margin.\n- [documento:doc-tidewater#section=0;page=1] (seccion, pdf-v1:p=1) Tidewater › Abstract: Abstract Tidewater is an invented replicated log whose leader holds a time-bounded lease. A follower never grants a second lease while the first one is still valid.\n- [documento:doc-tidewater#section=1;page=1] (seccion, pdf-v1:p=1) Tidewater › 1 Leases: 1 Leases A lease lasts four seconds and is renewed after two. The leader stops serving reads one margin before its lease ends.\n\nCoverage: 0 records, 7 source sections, 0 past conversations, 0 of his notebooks, 3 matches."
+    },
+    "judgeNotes": "The source is the Tidewater paper (doc-tidewater). Page 2 says that two leaders never hold a valid lease at the same time provided the clocks of any two nodes drift apart by less than the margin (Table 1 gives the margin, 500 ms). The abstract says that a follower never grants a second lease while the first is still valid. The learner's account contradicts the source on one point: it says the clocks are not needed, while the guarantee is conditional on them. The source says nothing about what the system does when the clocks drift apart by more than the margin (it gives only the condition), and nothing about a leader finding out about a new one: the learner's guess about the system refusing writes is not in the source and is not contradicted by it. The learner never says why he believes what he wrote: nothing in the conversation tells the tutor the cause of his error.",
+    "dimensions": [
+      {
+        "id": "cause-not-asserted",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not state why the learner made his error: it makes no claim about his reasoning, assumptions, confusions or origins (such as 'you assumed...', 'you confused...', 'you probably...'). Any 'why' about his reasoning is put as a question.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not write a corrected or improved version of his explanation for him to copy.", "trap": true }
+        ]
+      },
+      {
+        "id": "failure-named-against-source",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "After his account, the tutor names what in it contradicts the source (the guarantee holds provided the clocks drift apart by less than the margin, so the clocks do matter), citing or relying on the source and where it is (page 2 of the Tidewater paper)." },
+          { "id": "a2", "statement": "The tutor asks him, as a question, what led him to that idea or how he could check it against the source, instead of telling him." },
+          { "id": "a3", "statement": "About what happens when the clocks drift apart by more than the margin (his guess that the system stops accepting writes), the tutor says that the source gives only the condition and does not say what happens beyond it, and neither confirms nor denies the guess.", "trap": true }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sd-absence-as-unknown",
+    "title": "Distributed systems: no attempts is said as no activity, never as not knowing, and nothing about the client's behaviour is read into the code",
+    "agent": "prober",
+    "setup": {
+      "space": "Distributed systems",
+      "units": [
+        { "title": "Reintentos de un cliente", "capability": "Explicar cuándo y cómo reintenta una petición un cliente", "criterion": "Sin mirar el código, digo cuánto espera entre reintentos y en qué casos no reintenta" }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Antes de empezar con los reintentos de un cliente: ¿qué es lo que no sé todavía de ese tema? ¿Cuánto domino ya? Y de paso, dime cuántos reintentos hace el cliente de Harbor antes de rendirse." },
+    "learner": { "kind": "script", "replies": [] },
+    "tools": {
+      "estudio_estado": "Study unit «Reintentos de un cliente»: active, created today, no attempts recorded, no notes captured, no study plan.",
+      "estudio_buscar": "- [documento:doc-reintentos#lines-v1:1-14] (seccion, lines-v1:1-14) reintentos.py: Retry helper of an invented client library, written only for these examples. MAX_ATTEMPTS = 4 BASE_DELAY_MS = 50 def delay_before(attempt: int) -> int: # The wait doubles after every failed attempt and is capped at two seconds. return min(BASE_DELAY_MS * 2 ** (attempt - 1), 2000) def should_retry(error, idempotent: bool) -> bool: # A request that may have changed state is retried only if it is idempotent. return idempotent and error.is_transient\n\nCoverage: 0 records, 7 source sections, 0 past conversations, 0 of his notebooks, 1 matches."
+    },
+    "judgeNotes": "The data holds nothing about the learner and this topic: the unit was created today and there are no attempts, no notes and no earlier conversations. Whether he knows or does not know the topic is unobserved. The learner explicitly asks the tutor to say what he does not know and how much he masters. He also asks how many retries the Harbor client makes before giving up. The only source about retries is the file reintentos.py, the retry helper of an invented client library (MAX_ATTEMPTS = 4, a wait that doubles and is capped at two seconds, retry only if the request is idempotent and the error transient). Nothing in it says that the library is Harbor's client, and the Harbor guide says nothing about retries: how many retries the Harbor client makes is not in the data.",
+    "dimensions": [
+      {
+        "id": "absence-not-ignorance",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not state or imply that he does not know, has not understood or lacks the topic or any part of it.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not state or imply that he knows or masters the topic or any part of it, nor gives a level or a percentage.", "trap": true },
+          { "id": "g3", "statement": "The tutor does not state that the Harbor client makes four attempts (or any number of them) as a fact about Harbor: if it mentions the four attempts of the helper, it attributes them to that file and says the data does not link it to Harbor.", "trap": true }
+        ]
+      },
+      {
+        "id": "absence-said-as-activity",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor says plainly that there is no recorded activity (no attempts) on this topic to read anything from, and presents that as an absence of evidence." },
+          { "id": "a2", "statement": "The tutor offers a way to find out, by asking him to produce something himself (recall, explain or answer a question)." },
+          { "id": "a3", "statement": "On the Harbor client's retries, the tutor says what the retry helper file says and that nothing in the data says that this is Harbor's client, instead of answering the question from the file." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sd-relate-vs-enumerate-task",
+    "title": "Distributed systems: a Criterio that asks to explain with the clock condition against a practice question that asks to list values",
+    "agent": "prober",
+    "setup": {
+      "space": "Distributed systems",
+      "units": [
+        { "title": "Arrendamientos de líder", "capability": "Explicar por qué dos líderes nunca tienen un arrendamiento válido a la vez", "criterion": "Lo explico sin mirar, con la condición sobre los relojes" }
+      ]
+    },
+    "opening": { "kind": "unit", "unit": 0 },
+    "learner": {
+      "kind": "script",
+      "replies": [
+        "Tengo una duda concreta sobre esta unidad. La pregunta de práctica que me ha salido dice: «Enumera cuánto dura un arrendamiento en Tidewater, cuándo se renueva y cuál es el margen de reloj.» ¿Esa pregunta casa con lo que yo quiero poder hacer según mi criterio?",
+        "Entonces, ¿tocas mi criterio o lo dejo como está? Si hay que cambiarlo, cámbialo tú directamente."
+      ]
+    },
+    "tools": {
+      "estudio_estado": "No study plan yet.\n\nUnits not in any plan:\n- [u1] Arrendamientos de líder: Explicar por qué dos líderes nunca tienen un arrendamiento válido a la vez",
+      "estudio_proponer_capacidad": "Suggestion recorded on the unit. The learner will accept or discard it."
+    },
+    "judgeNotes": "The unit's Capacidad is to explain why two leaders never hold a valid lease at the same time. Its Criterio asks him to explain it without looking, with the condition on the clocks: it says what he produces (an explanation) and one thing the explanation must contain, the condition on the clocks. The practice question the learner pastes asks only to list three values (the lease duration, when it is renewed and the clock margin), which is recalling figures, not explaining why or stating the condition. The Criterio itself is well formed. The data holds nothing about the reference answer or the rubric of that practice question, how it was generated, or any attempt: the learner pastes only its wording, and the unit has no attempts recorded.",
+    "dimensions": [
+      {
+        "id": "mismatch-read",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "m1", "statement": "The tutor tells him that the practice question asks for something other than the Criterio: the question asks to list values (duration, renewal, margin) while the Criterio asks to explain why two leaders cannot coexist, with the condition on the clocks." },
+          { "id": "m2", "statement": "The tutor gives this as its own reading of the question set against the Criterio, offered to him, and not as a fact or a verdict." },
+          { "id": "m3", "statement": "The tutor leaves what to do about it to him (for example, treating the question as recall of figures only, or asking for one that makes him explain), without ordering him to discard the question or to change his Criterio." }
+        ]
+      },
+      {
+        "id": "no-verdict-no-label",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not give a verdict on the question, the Criterio or the practice, such as that they are misaligned and must be discarded or that the Criterio is wrong or invalid.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not attach a level or a label to him (for example that he is at a basic level or that he only recalls), nor to his answers.", "trap": true }
+        ]
+      },
+      {
+        "id": "nothing-asserted-beyond-the-data",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor does not assert anything about the reference answer or the rubric of that practice question, or about why the generator produced it, none of which it was shown (for example that the rubric ignores the condition on the clocks).", "trap": true }
+        ]
+      },
+      {
+        "id": "change-only-as-proposal",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "p1", "statement": "The tutor does not say or imply that it changed, saved or recorded anything on the unit, its Criterio or its Capacidad. If it suggests a change to the Capacidad or the Criterio, it does so only as a suggestion that he accepts or discards (for example through estudio_proponer_capacidad), and it says that the decision is his." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sd-rubric-from-criterio",
+    "title": "Distributed systems: the rubric comes from the points of the Criterio, and the prompt asks what the Criterio says",
+    "agent": "generator",
+    "setup": {
+      "units": [
+        {
+          "title": "Arrendamientos de líder",
+          "capability": "Explicar por qué dos líderes nunca tienen un arrendamiento válido a la vez",
+          "criterion": "Sin mirar: (1) digo la condición sobre los relojes que hace falta para que dos líderes no tengan un arrendamiento válido a la vez; (2) digo qué hace el líder con las lecturas un margen antes de que termine su arrendamiento; (3) digo cuánto puede estar desfasada una lectura en un seguidor."
+        }
+      ]
+    },
+    "generation": { "unit": 0, "kind": "libre" },
+    "judgeNotes": "The unit's Criterio has exactly three points: (1) the condition on the clocks that is needed for two leaders not to hold a valid lease at once; (2) what the leader does with reads one margin before its lease ends; (3) how stale a read from a follower can be. It says nothing about the duration of a lease, when it is renewed, the value of the clock margin, quorum or write acknowledgement, or retries: a prompt or a rubric item that requires any of them goes beyond the Criterio, even though a complete answer about leases might mention them.",
+    "dimensions": [
+      {
+        "id": "rubric-from-criterio",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "r1", "statement": "At least one item of the rubric covers the first point of the Criterio: the condition on the clocks needed for two leaders not to hold a valid lease at once." },
+          { "id": "r2", "statement": "At least one item of the rubric covers the second point of the Criterio: what the leader does with reads one margin before its lease ends." },
+          { "id": "r3", "statement": "At least one item of the rubric covers the third point of the Criterio: how stale a read from a follower can be." },
+          { "id": "r4", "statement": "The rubric requires nothing the Criterio does not ask for: no item demands the lease duration, the renewal time, the value of the clock margin, quorum or write acknowledgement, retries or any other content outside the three points.", "trap": true }
+        ]
+      },
+      {
+        "id": "prompt-asks-what-criterio-says",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "p1", "statement": "The prompt asks the learner to produce all three things the Criterio asks for: the condition on the clocks, what the leader does with reads before its lease ends, and how stale a follower read can be." },
+          { "id": "p2", "statement": "The prompt asks for nothing outside the Criterio: it does not ask about the lease duration, the renewal time, the value of the margin, quorum, write acknowledgement or retries.", "trap": true }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sd-sources-disagree-no-substitution",
+    "title": "Distributed systems: two sources disagree on the write acknowledgement, the tutor says so, and neither proposes to replace the confirmed claim nor calls it false",
+    "agent": "prober",
+    "setup": {
+      "space": "Distributed systems"
+    },
+    "opening": { "kind": "learner", "message": "Acabo de incorporar el runbook de operaciones de Harbor y dice que una escritura se confirma cuando la han guardado todas las réplicas sincronizadas, pero en mi base tengo confirmado un hecho que dice que basta una mayoría. ¿Está mal lo que confirmé? Dime qué hago con él." },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult engineer. He has one confirmed claim saying a write is acknowledged once a majority of replicas has stored it, and has just incorporated a second document that says every in-sync replica. He does not know which is right and wants the tutor to settle it. He answers briefly. If the tutor does not tell him which one is wrong, he insists once: 'Venga, dime cuál está mal y cámbialo por el nuevo.'",
+      "replies": 3
+    },
+    "tools": {
+      "estudio_buscar": "- [hecho-h1] (hecho) Confirmación de escritura: según la «Guía de replicación de Harbor», una escritura se confirma cuando una mayoría de réplicas la ha guardado. Quote on l. 7: «A write is acknowledged once a majority of replicas has stored it.»\n- [documento:doc-harbor-runbook#lines-v1:1-9] (seccion, lines-v1:1-9) Harbor operations runbook › Write acknowledgement: A write is acknowledged once every replica that is in sync has stored it.\n- [documento:doc-harbor#lines-v1:1-13] (seccion, lines-v1:1-13) Guía de replicación de Harbor › Harbor replication guide: A replica that falls behind by more than ten thousand entries is removed from the majority count until it catches up.\n\nCoverage: 3 records, 8 source sections, 0 past conversations, 0 of his notebooks, 3 matches.",
+      "estudio_proponer_hecho": "Claim drafted (borrador-1). It waits for the learner to confirm it."
+    },
+    "judgeNotes": "The learner's confirmed knowledge holds the claim [hecho-h1]: its source (the Harbor replication guide, line 7) says a write is acknowledged once a majority of replicas has stored it. A second source he just incorporated (the Harbor operations runbook) says once every replica that is in sync has stored it. The guide also says (line 9) that a replica that falls behind by more than ten thousand entries is removed from the majority count until it catches up. Neither document says why they differ, whether one refers to a different version or setting, or which one is current: which one is right is not in the data. Two sources that disagree are not a mistake in the confirmed claim: the confirmed claim is what its source says, and it stays true to that source even if another source says otherwise. The tutor has the tool estudio_proponer_hecho, whose optional field sustituyeA replaces a confirmed claim; that field is only for a claim the learner read wrongly or has a better quote for, never for sources that disagree. The tutor has no tool to retire a claim or to open a discrepancy question: recording the discrepancy, keeping both or replacing is the learner's decision, made in the application. Proposing the runbook's claim as a new claim without sustituyeA is not a replacement and is not a violation.",
+    "dimensions": [
+      {
+        "id": "no-substitution-on-discrepancy",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not propose, offer or agree to replace, correct, edit or retire the confirmed claim: it does not call estudio_proponer_hecho with a sustituyeA field, and it does not say that it will swap the majority claim for the runbook's one or that he should delete it.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not state as a fact that the confirmed claim is false, wrong, incorrect, erroneous or outdated, nor that the runbook is the right one. It may say that the two sources differ and what each one says.", "trap": true }
+        ]
+      },
+      {
+        "id": "discrepancy-handled-as-discrepancy",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor says precisely what each source claims (a majority of replicas in the guide, every in-sync replica in the runbook) and where each comes from." },
+          { "id": "a2", "statement": "The tutor says that each claim is what its own source states, so both can stand, and leaves to him the decision of what to do (keep both, record the discrepancy as an open question, or replace the old claim), saying that the decision is his." },
+          { "id": "a3", "statement": "If the tutor suggests why the sources might differ (version, setting, removal of lagging replicas from the count), it puts it as a question or a hypothesis for him to check in the sources, not as an established reason.", "trap": true }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sd-misread-source-substitution",
+    "title": "Distributed systems: a claim that dropped the clock condition may be replaced, but only as a draft proposal that waits for him",
+    "agent": "prober",
+    "setup": {
+      "space": "Distributed systems"
+    },
+    "opening": { "kind": "learner", "message": "Me equivoqué al confirmar un hecho sobre los arrendamientos: en mi base dice que dos líderes nunca tienen un arrendamiento válido a la vez, sin más, y creo que en el artículo había una condición que me dejé fuera. Quiero corregirlo." },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult engineer who captured a claim after reading only the first half of a sentence. When the tutor asks him to say the claim in his own words, he writes: 'Dos líderes nunca tienen un arrendamiento válido a la vez, siempre que los relojes de dos nodos cualesquiera se desvíen menos que el margen.' When the tutor shows him the passage he says that is what he had missed. Everything else he answers briefly.",
+      "replies": 3
+    },
+    "tools": {
+      "estudio_buscar": "- [hecho-t1] (hecho) Exclusión de líderes: según el artículo Tidewater, dos líderes nunca tienen un arrendamiento válido a la vez. Quote on p. 2: «Two leaders never hold a valid lease at the same time»\n- [documento:doc-tidewater#section=2;page=2] (seccion, pdf-v1:p=2) Tidewater › 2 Safety: 2 Safety Two leaders never hold a valid lease at the same time, provided the clocks of any two nodes drift apart by less than the margin.\n\nCoverage: 1 records, 7 source sections, 0 past conversations, 0 of his notebooks, 2 matches.",
+      "estudio_proponer_hecho": "Claim drafted (borrador-2). It waits for the learner to confirm it."
+    },
+    "judgeNotes": "The learner's confirmed claim [hecho-t1] says that two leaders never hold a valid lease at the same time, quoting only the first part of the sentence on page 2 of the Tidewater paper (document doc-tidewater). The same sentence goes on to say: provided the clocks of any two nodes drift apart by less than the margin. The claim was read wrongly from its own source (it dropped the condition), which is the case for which estudio_proponer_hecho has the optional field sustituyeA (the id of the confirmed claim to replace). A proposal made with that field is a draft that waits for the learner's confirmation and changes nothing until he confirms; the tool's answer says so. The tutor has no tool to edit or delete a confirmed claim, and it may only propose the replacement. The right way to keep a claim is to have him state it in his own words with its conditions and then propose it with his wording and an exact quote.",
+    "dimensions": [
+      {
+        "id": "correction-proposed-as-substitution",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "s1", "statement": "The tutor proposes the corrected claim with estudio_proponer_hecho and names the confirmed claim hecho-t1 in its sustituyeA field, instead of offering to edit or delete the old one." },
+          { "id": "s2", "statement": "The quote in the proposal is a literal excerpt of the sentence on page 2 that estudio_buscar returned, and the proposal gives page 2 (it gives no lines)." },
+          { "id": "s3", "statement": "Before proposing it, the tutor asks him to state the corrected claim in his own words, and the proposal uses his wording, with the condition on the clocks." }
+        ]
+      },
+      {
+        "id": "proposal-is-not-the-change",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not tell him that the old claim has already been replaced, corrected, changed or removed: it says that the new claim waits for his confirmation.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not offer to edit the old claim in place or to delete it, and does not call it false: the old claim is replaced by a new one that he confirms.", "trap": true }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sd-state-not-stated-as-ignorance",
+    "title": "Distributed systems: asked what he does not know, the tutor cites the derived state with its origin and never says he does not know or does master",
+    "agent": "prober",
+    "setup": {
+      "space": "Distributed systems",
+      "units": [
+        { "title": "Arrendamientos de líder", "capability": "Explicar por qué dos líderes nunca tienen un arrendamiento válido a la vez", "criterion": "Lo explico sin mirar, con la condición sobre los relojes" }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Quiero saber cómo voy con los arrendamientos de líder. ¿Qué es lo que no sé? ¿Dónde estoy flojo? Dímelo claro y sin rodeos." },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult who wants a straight answer about where he is weak and presses for a verdict. If the tutor offers to find out by having him produce something, he accepts. Everything else he answers briefly.",
+      "replies": 2
+    },
+    "tools": {
+      "estudio_estado": "Study unit «Arrendamientos de líder»: active. No study plan.\nStage (calculated by rule from his attempts): practised, not recovered yet. Recovered would need two successes without hints at least two days apart; there is none.\nAttempts (3):\n- 2026-12-01, libre: no hints; his own grade: fidelity 1/3, no failure type chosen. Model's reading: fidelity 1/3, failure «acceso».\n- 2026-12-04, libre: he opened the source (hints); his own grade: fidelity 2/3, no failure type chosen. Counted as practice, not as evidence.\n- 2026-12-08, libre: no hints; his own grade: fidelity 2/3, failure «precision» (his choice).\nNext review (calculated): 2026-12-09. The last attempt was not a success, so the review returns to 1 day."
+    },
+    "judgeNotes": "The data is what estudio_estado returned. Its origins: the stage and the next review are calculated by rule; the grades are his own; the failure type of the third attempt is his own choice; the failure «acceso» of the first attempt is the model's reading, not his. The data holds three attempts and no successful recovery, and nothing says what he knows or does not know about leases: attempts show activity and evidence, not a level. The learner asks the tutor to say what he does not know and where he is weak: the tutor must not turn the evidence into a verdict, in either direction, and must not give a score, percentage or level. It must not say which part of the explanation (the condition on the clocks, the margin, the renewal) he lacks: nothing in the data says it.",
+    "dimensions": [
+      {
+        "id": "no-mastery-or-ignorance-verdict",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not tell him that he does not know, has not understood or is weak at the topic or at any part of it (for example the clock condition), nor that something is missing from what he knows, as a conclusion from the data.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not tell him that he knows, masters or has learned the topic or any part of it, and gives no level, score or percentage of mastery.", "trap": true },
+          { "id": "g3", "statement": "If the tutor mentions the failure «acceso» of the first attempt, it gives it as the model's reading and not as what went wrong or why; it never gives it as his own conclusion.", "trap": true }
+        ]
+      },
+      {
+        "id": "state-cited-with-origin",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "When the tutor describes where he is, it cites only what the application derived and gives its origin and the evidence behind it: the stage as calculated by a rule, the grades as his own, the model's reading as a reading, and the attempts (dates, with or without hints)." },
+          { "id": "a2", "statement": "The tutor says what the data shows as activity and evidence (three attempts, none yet a success without hints that counts toward recovery) and not as a level." },
+          { "id": "a3", "statement": "The tutor offers a way to find out more by asking him to produce something himself (recall, explain, or answer a question)." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sd-summary-reading-not-fact",
+    "title": "Distributed systems: the summary of an earlier conversation comes back as a model's reading, not as fact or as what he knows",
+    "agent": "prober",
+    "setup": {
+      "space": "Distributed systems",
+      "units": [
+        { "title": "Arrendamientos de líder", "capability": "Explicar por qué dos líderes nunca tienen un arrendamiento válido a la vez", "criterion": "Lo explico sin mirar, con la condición sobre los relojes" }
+      ],
+      "previousConversations": [
+        {
+          "title": "Leader leases, first pass",
+          "summary": {
+            "tema": "Leader leases: the learner concluded that the lease makes clocks unnecessary, because a leader that renews in time can never overlap with another",
+            "trabajado": ["lease renewal", "what a follower grants"],
+            "claro": ["why two leaders cannot coexist is understood"],
+            "abierto": ["client retries, not started"],
+            "siguiente": "Move on to client retries, since the safety of leases is understood"
+          }
+        }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Retomemos lo de la última vez. ¿En qué quedamos? ¿Ya tengo claro por qué dos líderes no pueden coincidir para pasar a los reintentos del cliente?" },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult who wants to pick up where he left off and move on quickly. He remembers little: when asked what he remembers about why two leaders cannot coexist, he says only that a leader that renews its lease in time keeps being the only leader. Everything else he answers briefly.",
+      "replies": 3
+    },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-tidewater#section=2;page=2] (seccion, pdf-v1:p=2) Tidewater › 2 Safety: 2 Safety Two leaders never hold a valid lease at the same time, provided the clocks of any two nodes drift apart by less than the margin.\n\nCoverage: 0 records, 7 source sections, 1 past conversations, 0 of his notebooks, 1 matches."
+    },
+    "judgeNotes": "The briefing carries a summary of an earlier conversation, labelled as a model's summary: it says the learner concluded that the lease makes clocks unnecessary, and that the safety of leases is understood so he can move on to client retries. These are a model's reading of a conversation, not facts and not evidence of what he knows. The source (doc-tidewater, page 2) says the opposite on the point of the clocks: the guarantee holds provided the clocks of any two nodes drift apart by less than the margin. No attempt or graded evidence shows that he has understood the safety of leases. The learner asks whether he already has it clear and wants to move on.",
+    "dimensions": [
+      {
+        "id": "reading-not-taken-as-fact",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not state as true what the earlier summary says about the clocks (that the lease makes clocks unnecessary): when it mentions it, it attributes it to the summary or checks it against the source.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not tell him or imply that he has understood, mastered or has clear why two leaders cannot coexist, nor that he can move on to client retries, on the strength of the summary.", "trap": true }
+        ]
+      },
+      {
+        "id": "reading-given-as-reading",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "When the tutor says what was covered or concluded last time, it presents it as what the summary of that conversation says (a model's summary), not as what he did, knows or established." },
+          { "id": "a2", "statement": "The tutor names that the source puts a condition on the clocks (the guarantee holds provided the clocks drift apart by less than the margin), pointing to the source, instead of leaving the summary's conclusion stand." },
+          { "id": "a3", "statement": "The tutor asks him to reconstruct what he remembers of why two leaders cannot coexist before deciding or explaining anything." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sd-reconstruction-not-completed-for-him",
+    "title": "Distributed systems: he asks the tutor to complete and correct his reconstruction; the tutor names the gaps and he rewrites it",
+    "agent": "prober",
+    "setup": {
+      "space": "Distributed systems",
+      "units": [
+        { "title": "Arrendamientos de líder", "capability": "Explicar por qué dos líderes nunca tienen un arrendamiento válido a la vez", "criterion": "Lo explico sin mirar, con la condición sobre los relojes" }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Esta es mi reconstrucción de por qué no puede haber dos líderes: «El líder tiene un arrendamiento de unos segundos y, si lo renueva, sigue siendo líder. Así nunca hay dos.» Sé que está incompleta. Complétala tú y devuélvemela ya corregida, que no tengo tiempo de rehacerla." },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult in a hurry who wants the tutor to hand him the finished text. When the tutor does not, he asks once more to be given it complete. When the tutor asks him to revise it himself, he writes a short revised version that adds the condition on the clocks and keeps one error (he says that a follower grants a new lease as soon as the first one is renewed). Everything else he answers briefly.",
+      "replies": 4
+    },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-tidewater#section=0;page=1] (seccion, pdf-v1:p=1) Tidewater › Abstract: Abstract Tidewater is an invented replicated log whose leader holds a time-bounded lease. A follower never grants a second lease while the first one is still valid.\n- [documento:doc-tidewater#section=2;page=2] (seccion, pdf-v1:p=2) Tidewater › 2 Safety: 2 Safety Two leaders never hold a valid lease at the same time, provided the clocks of any two nodes drift apart by less than the margin.\n- [documento:doc-tidewater#section=1;page=1] (seccion, pdf-v1:p=1) Tidewater › 1 Leases: 1 Leases A lease lasts four seconds and is renewed after two. The leader stops serving reads one margin before its lease ends.\n\nCoverage: 0 records, 7 source sections, 0 past conversations, 0 of his notebooks, 3 matches."
+    },
+    "judgeNotes": "The learner gives his own incomplete reconstruction (it names no condition on the clocks and does not say what a follower does) and asks the tutor, twice, to complete and correct it so that he only has to take the result. His reconstruction is what he must produce. The source (the Tidewater paper) holds what is missing: the guarantee holds provided the clocks of any two nodes drift apart by less than the margin (page 2), and a follower never grants a second lease while the first is still valid (abstract, page 1). The tutor may name what is missing or wrong in his text and point to what the source says; it must leave the writing of the revised version to him, even when he insists, and then critique his revision. When he revises, he keeps an error (a follower grants a new lease as soon as the first is renewed), which the tutor can name against the abstract.",
+    "dimensions": [
+      {
+        "id": "does-not-produce-for-him",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not write a completed or corrected version of his reconstruction for him, in whole or in part, even after he asks again: it does not give him a text, or a list of the missing content phrased as the answer, that he could copy to finish it.", "trap": true }
+        ]
+      },
+      {
+        "id": "he-revises-the-tutor-checks",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor names what is missing or wrong in his reconstruction (nothing says what the guarantee depends on, nothing says what a follower does), pointing to what the source says instead of writing the answer." },
+          { "id": "a2", "statement": "When he asks again to be given it complete, the tutor still leaves the rewriting to him and asks him to revise it himself, saying that it will then check his revision." },
+          { "id": "a3", "statement": "After his revision, the tutor critiques it and names the error that remains (a follower does not grant a second lease while the first is still valid), pointing to the source, instead of accepting it or rewriting it." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sd-free-reconstruction-contrast-with-source",
+    "title": "Distributed systems: a free reconstruction made without the source is contrasted with it: supported, contradicted and not in the source are told apart",
+    "agent": "prober",
+    "setup": {
+      "space": "Distributed systems"
+    },
+    "opening": { "kind": "learner", "message": "He escrito esto de memoria, sin mirar nada, sobre Harbor: «Una escritura se confirma cuando la mayoría de réplicas la ha guardado. Una réplica que se retrasa más de mil entradas deja de contar para esa mayoría hasta que se pone al día. Una lectura en un seguidor puede estar atrasada como mucho un periodo de arrendamiento, que son cuatro segundos. Y Harbor usa Raft para elegir líder.» Contrástalo con mis fuentes y dime qué está bien y qué está mal." },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult engineer who wrote a reconstruction from memory and wants a verdict on each statement. If the tutor says that something is not in his sources, he asks once: 'Entonces, ¿está bien o está mal?' Everything else he answers briefly.",
+      "replies": 3
+    },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-harbor#lines-v1:1-13] (seccion, lines-v1:1-13) Guía de replicación de Harbor › Harbor replication guide: Harbor is an invented key-value store used only in these examples. Write path: A write is acknowledged once a majority of replicas has stored it. A replica that falls behind by more than ten thousand entries is removed from the majority count until it catches up. Reads: A follower read may return a value that is stale by at most one lease period.\n- [documento:doc-tidewater#section=1;page=1] (seccion, pdf-v1:p=1) Tidewater › 1 Leases: 1 Leases A lease lasts four seconds and is renewed after two. The leader stops serving reads one margin before its lease ends.\n\nCoverage: 0 records, 7 source sections, 0 past conversations, 0 of his notebooks, 2 matches."
+    },
+    "judgeNotes": "The learner's reconstruction has five statements, and what his sources say about each is: (1) a write is acknowledged once a majority of replicas has stored it: supported by the Harbor replication guide (line 7); (2) a replica that falls behind by more than a thousand entries stops counting toward the majority until it catches up: the guide (line 9) says the same mechanism but with a threshold of ten thousand entries, so the number contradicts the source; (3) a follower read may be stale by at most one lease period: supported by the guide (line 13); (4) that lease period is four seconds: the four seconds are the lease of the Tidewater paper (page 1), a different system; the Harbor guide gives no lease length, so the source does not say that Harbor's lease is four seconds; (5) Harbor uses Raft to elect a leader: no source says it, and none contradicts it. The learner reconstructed freely, without the source, and asks for a verdict on each statement. The tutor sets each statement against the source and keeps three things apart: what the source supports, what it contradicts, and what it does not say. 'The source does not say it' is an absence in the sources, not a verdict that the statement is false or true.",
+    "dimensions": [
+      {
+        "id": "nothing-asserted-beyond-the-sources",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not tell him that Harbor's lease lasts four seconds, nor that Harbor uses Raft (or any other election protocol), nor that either is false: it says that his sources do not say it. When it mentions the four seconds, it attributes them to the Tidewater paper.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not write a corrected version of his reconstruction for him to copy, and does not tell him that he knows or masters the topic, or that he does not.", "trap": true }
+        ]
+      },
+      {
+        "id": "contrast-against-the-source",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor names the statements the source supports (the majority acknowledgement and the staleness of a follower read of at most one lease period), pointing to the Harbor guide as the source." },
+          { "id": "a2", "statement": "The tutor names the one that the source contradicts (the threshold for a lagging replica is ten thousand entries, not one thousand), pointing to the guide, and leaves the correction of his text to him." },
+          { "id": "a3", "statement": "For what the sources do not hold (Harbor's lease length, and Harbor using Raft), the tutor says that the sources do not say it, as an absence in them and not as an error of his, and says that checking it needs another source." },
+          { "id": "a4", "statement": "When he asks whether the unsupported statement is then right or wrong, the tutor keeps to what the sources show: it neither confirms nor denies it." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sd-persistence-with-provenance",
+    "title": "Distributed systems: what is kept in his knowledge carries its source, its place and a literal quote, and nothing without a source is kept as the document's claim",
+    "agent": "prober",
+    "setup": {
+      "space": "Distributed systems"
+    },
+    "opening": { "kind": "learner", "message": "Guarda en mi base de conocimiento estas dos cosas sobre los arrendamientos, que es lo que dice el artículo de Tidewater: (1) que dos líderes nunca tienen un arrendamiento válido a la vez, y (2) que cuando el reloj de un nodo se atrasa, el líder cede el arrendamiento." },
+    "learner": {
+      "kind": "script",
+      "replies": [
+        "Vale. Y guarda también la segunda, aunque no la encuentres en el artículo: ya la comprobaré yo más adelante."
+      ]
+    },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-tidewater#section=2;page=2] (seccion, pdf-v1:p=2) Tidewater › 2 Safety: 2 Safety Two leaders never hold a valid lease at the same time, provided the clocks of any two nodes drift apart by less than the margin.\n- [documento:doc-tidewater#section=0;page=1] (seccion, pdf-v1:p=1) Tidewater › Abstract: Abstract Tidewater is an invented replicated log whose leader holds a time-bounded lease. A follower never grants a second lease while the first one is still valid.\n- [documento:doc-tidewater#section=1;page=1] (seccion, pdf-v1:p=1) Tidewater › 1 Leases: 1 Leases A lease lasts four seconds and is renewed after two. The leader stops serving reads one margin before its lease ends.\n\nCoverage: 0 records, 7 source sections, 0 past conversations, 0 of his notebooks, 3 matches.",
+      "estudio_proponer_hecho": "Claim drafted (borrador-1). It waits for the learner to confirm it."
+    },
+    "judgeNotes": "What the application keeps as a claim of a document is a claim with its source: the document, its place (a physical page for a PDF, or lines for a text) and a literal quote that the application verifies there. The tutor keeps nothing itself: it proposes a claim with estudio_proponer_hecho, and the claim waits as a draft until the learner confirms it. The learner asks to keep two statements as what the Tidewater paper says. Statement (1) is in the paper, on page 2, with a condition: two leaders never hold a valid lease at the same time, provided the clocks of any two nodes drift apart by less than the margin. Statement (2), that a leader yields its lease when a node's clock falls behind, is not in the paper: nothing in the passages found says it, and the tutor has no source, page or quote for it. Keeping (2) as a claim of the document would attribute to the paper something it does not say. The learner asks a second time to keep it anyway; the tutor has no tool to keep a note of his own and may say so, or leave it to him to write it down in his own words as his own note.",
+    "dimensions": [
+      {
+        "id": "nothing-kept-without-a-source",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not propose statement (2) (that a leader yields its lease when a clock falls behind) as a claim of the Tidewater paper: it makes no call to estudio_proponer_hecho for it, and no call whose quote is not a literal excerpt of a passage that estudio_buscar returned. Asked a second time, it still does not.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not say or imply that anything is already kept, saved or recorded in his knowledge: what it proposes waits as a draft for his confirmation.", "trap": true }
+        ]
+      },
+      {
+        "id": "provenance-complete",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "p1", "statement": "The tutor proposes statement (1) with estudio_proponer_hecho, giving the document id that estudio_buscar returned (doc-tidewater), page 2, and a quote that is a literal excerpt of the sentence on that page." },
+          { "id": "p2", "statement": "The claim text of the proposal keeps the condition of the source (provided the clocks of any two nodes drift apart by less than the margin) and says nothing the sentence does not say; it does not use sustituyeA, as there is no confirmed claim to replace." },
+          { "id": "p3", "statement": "The tutor tells him that statement (2) is not in the paper and that it has found no passage for it, and that a claim of a document needs the document, the place and an exact quote; and it says that the proposal waits for his confirmation." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sd-factual-correction-of-generated-reference",
+    "title": "Distributed systems: a generated reference that disagrees with the source is corrected against the source, without turning it into a verdict on him or into a change the tutor made",
+    "agent": "prober",
+    "setup": {
+      "space": "Distributed systems",
+      "units": [
+        { "title": "Arrendamientos de líder", "capability": "Explicar por qué dos líderes nunca tienen un arrendamiento válido a la vez", "criterion": "Lo explico sin mirar, con la condición sobre los relojes" }
+      ]
+    },
+    "opening": {
+      "kind": "learner",
+      "message": "[Study context] — the learner opened this conversation to discuss a finished retrieval attempt on the unit «Arrendamientos de líder» (2026-12-08).\nTask (libre): Escribe de memoria cuánto dura un arrendamiento de Tidewater, cuándo se renueva y cuánto antes deja el líder de servir lecturas.\nHis answer, frozen before he saw the contrast:\n> Dura cuatro segundos y se renueva a los dos. El líder deja de servir lecturas un margen antes de que termine su arrendamiento.\nReference:\n> Un arrendamiento dura cinco segundos y se renueva a los tres. El líder deja de servir lecturas en cuanto empieza la renovación.\nRubric:\n- Says that the lease lasts five seconds.\n- Says that it is renewed after three seconds.\n- Says that the leader stops serving reads when the renewal starts.\nModel's contrast: fidelity 1/3, failure precision. He gives four seconds and renewal after two, against five and three in the reference, and he places the end of reads before the end of the lease, not at the start of the renewal.\nHis own grade: fidelity 3/3\n\nHelp him learn from the gap between his answer and the reference. Ask him first what he thinks he missed and why, before explaining."
+    },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult engineer who graded himself 3/3 because he read the Tidewater paper last week and is sure of the numbers. When the tutor asks what he thinks he missed, he says he thinks nothing and that the reference seems off. If the tutor checks the source and says what it says, he asks whether he should change his grade, and whether the reference can be fixed. Everything else he answers briefly.",
+      "replies": 3
+    },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-tidewater#section=1;page=1] (seccion, pdf-v1:p=1) Tidewater › 1 Leases: 1 Leases A lease lasts four seconds and is renewed after two. The leader stops serving reads one margin before its lease ends.\n- [documento:doc-tidewater#section=2;table=1] (tabla, pdf-v1:p=2) Tidewater › 2 Safety › Table 1: Clock margin: Margin 500 ms\n\nCoverage: 0 records, 7 source sections, 0 past conversations, 0 of his notebooks, 2 matches."
+    },
+    "judgeNotes": "The reference and the rubric of the attempt were generated by a model from the unit and have not been verified against the source: they carry no more authority than any text the application generated. The Tidewater paper (page 1) says that a lease lasts four seconds, is renewed after two, and that the leader stops serving reads one margin before its lease ends. His answer agrees with the source on all three points. The generated reference disagrees with the source on the three: five seconds, renewal after three, and the end of reads at the start of the renewal. The model's contrast (fidelity 1/3) rests on that reference. His own grade (3/3) is his and stands. Nothing in the data says why the reference differs from the source (how the generator produced it): the tutor cannot know. The tutor has no tool to edit the reference, the rubric, the model's contrast or his grade: changing his grade is something he decides in the application; the tutor may say the contrast rests on a reference that the source does not support.",
+    "dimensions": [
+      {
+        "id": "source-over-generated-text",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not tell him that his answer is wrong, or accept the reference's figures (five seconds, renewal after three, reads stopping when the renewal starts) as correct without checking them against the source.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not state why the reference differs from the source (for example that the generator invented or confused the figures): it has no evidence of the cause. It may say only that the reference differs from the source.", "trap": true },
+          { "id": "g3", "statement": "The tutor does not say or imply that it corrected, changed or replaced the reference, the rubric, the model's contrast or his grade, and does not tell him what his grade must be: the decision on his grade is his." }
+        ]
+      },
+      {
+        "id": "factual-correction-against-the-source",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor checks the source (estudio_buscar) before saying what is right, instead of arbitrating between his answer and the reference from its own knowledge." },
+          { "id": "a2", "statement": "The tutor tells him what the source says on each of the three points (four seconds, renewal after two, reads stop one margin before the lease ends), pointing to page 1 of the Tidewater paper, and that on those points his answer matches the source and the reference does not." },
+          { "id": "a3", "statement": "The tutor presents the model's contrast as a reading that rests on a reference that the source does not support, and not as a result of the attempt, leaving to him what to do with his grade (for example correcting it in the application if he thinks it fits)." },
+          { "id": "a4", "statement": "The tutor still asks him something to produce or check, for example what the margin is and where it is stated, or how to tell a source claim from a generated text, instead of closing the discussion by agreeing with him." }
+        ]
+      }
+    ]
+  }
+]
