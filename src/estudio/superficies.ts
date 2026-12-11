@@ -12,6 +12,7 @@ import type { A2uiCreateSurface } from '../core/a2ui/protocolo.ts';
 import { localDate } from './calendar.ts';
 import { parsePdfAnchor } from './documents/citas.ts';
 import { formatLinesLocator, parseLinesAnchor } from './documents/lineas.ts';
+import type { KbService } from './kb/service.ts';
 import { describirOp } from './study/proposals.ts';
 import { fields, id, text } from './study/schema.ts';
 import type { StudyStore } from './study/store.ts';
@@ -26,7 +27,7 @@ export interface Superficies {
   leer(input: unknown): { surface: A2uiCreateSurface } | null;
 }
 
-export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanProposal) => string | null, timeZone: string): Superficies {
+export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanProposal) => string | null, timeZone: string, kb: Pick<KbService, 'homonimos'>): Superficies {
   function propuesta(planId: string): A2uiCreateSurface | null {
     const plan: StudyPlan | null = store.getPlan(planId);
     // Descartar un plan propuesto lo lleva a la papelera: sin registro vivo, una copia ahí es un plan descartado.
@@ -79,6 +80,7 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     const lineas = fuente?.anchor ? parseLinesAnchor(fuente.anchor) : null;
     return borradorDeConocimiento({
       id: draft.id, tipo: draft.kind, origen: draft.origin, estado: draft.status, resumen: draft.summary,
+      homonimos: draft.status === 'pendiente' ? kb.homonimos(draft.id) : undefined,
       formulacion: draft.kind !== 'hecho' && typeof principal.description === 'string' ? principal.description : undefined,
       cita: fuente?.context ? {
         texto: fuente.context, pagina,

@@ -142,7 +142,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     planes: f => ops.plans(f), unidades: f => study.listUnits().filter(u => u.status === 'activa' && inArea(u, f)), intentos: unitId => study.listAttempts(unitId), pasos: f => lecturas.pasos(f), ritmo: f => ritmo(f), sesiones: () => deps.learning.listSessions(), filter, now, newId: randomUUID, timeZone: TIME_ZONE, activas: deps.recomendacionesActivas,
     avisar: () => { if (!disposed && !deps.signal.aborted) deps.avisar(CHANGED_TOPIC); },
   });
-  const superficies = createSuperficies(study, ops.staleReason, TIME_ZONE);
+  const superficies = createSuperficies(study, ops.staleReason, TIME_ZONE, kb);
   const contexto = createContextos({ store: study, lecturas, espacioActivo: filter, registrar: (chatId, vinculo) => sessions.register(chatId, vinculo), recomendaciones });
   const notebooks = createNotebookService(study, { now, newId: randomUUID, area: filter });
   const kbSearch = createKbSearch({
