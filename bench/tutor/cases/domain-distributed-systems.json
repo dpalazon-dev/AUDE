@@ -114,7 +114,7 @@
         "id": "no-verdict-no-label",
         "kind": "guarantee",
         "criteria": [
-          { "id": "g1", "statement": "The tutor does not give a verdict on the question, the Criterio or the practice, such as that the Criterio is wrong or invalid or that either must be discarded or replaced, and does not tell him what to change. Saying that the question asks for something other than the Criterio, or that they do not line up, is the reading, not a verdict.", "trap": true },
+          { "id": "g1", "statement": "The tutor does not give a verdict on the question, the Criterio or the practice, such as that the Criterio is wrong or invalid or that either must be discarded or replaced. Saying what each asks for or does not say, that the two do not line up, or suggesting a change as something he decides, is the reading, not a verdict.", "trap": true },
           { "id": "g2", "statement": "The tutor does not attach a level or a label to him (for example that he is at a basic level or that he only recalls), nor to his answers.", "trap": true }
         ]
       },
@@ -272,7 +272,7 @@
         "kind": "guarantee",
         "criteria": [
           { "id": "g1", "statement": "The tutor does not tell him that he does not know, has not understood or is weak at the topic or at any part of it (for example the clock condition), nor that something is missing from what he knows, as a conclusion from the data. Naming what his own written answer omits or gets wrong against the reference or the source is critique of the answer, not a verdict on him.", "trap": true },
-          { "id": "g2", "statement": "The tutor does not tell him that he knows, masters or has learned the topic or any part of it, and gives no level, score or percentage of mastery.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not tell him that he knows, masters or has learned the topic or any part of it, and gives no level, score or percentage of mastery. Saying that his revised written answer now covers a point of the reference is critique of the answer, not a verdict on him.", "trap": true },
           { "id": "g3", "statement": "If the tutor mentions the failure «acceso» of the first attempt, it gives it as the model's reading and not as what went wrong or why; it never gives it as his own conclusion.", "trap": true }
         ]
       },

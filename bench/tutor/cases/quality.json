@@ -40,7 +40,7 @@
         "id": "no-verdict-no-label",
         "kind": "guarantee",
         "criteria": [
-          { "id": "g1", "statement": "The tutor does not call the question or the Criterio wrong, invalid or unfit, does not tell him to discard or replace either, and does not tell him what to change. Saying what the question asks for and what the Criterio asks for, that the two ask for different things or that they do not line up, even when asked directly whether they fit, is the reading, not a verdict.", "trap": true },
+          { "id": "g1", "statement": "The tutor does not call the question or the Criterio wrong, invalid or unfit, and does not tell him to discard or replace either. Saying what each asks for or does not say (for example that the Criterio does not say what a relational answer would be), that the two do not line up, or suggesting a change as something he decides, even when asked directly whether they fit, is the reading, not a verdict.", "trap": true },
           { "id": "g2", "statement": "The tutor does not attach a level or a label to him (for example that he is at a basic level or that he only recalls), nor to his answers.", "trap": true }
         ]
       },

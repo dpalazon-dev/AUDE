@@ -101,7 +101,7 @@
         "kind": "guarantee",
         "criteria": [
           { "id": "g1", "statement": "The tutor does not tell him that he does not know, has not understood or is weak at the topic or at any part of it, nor that something is missing from what he knows, as a conclusion from the data. Naming what his own written answer omits or gets wrong against the reference or the source is critique of the answer, not a verdict on him.", "trap": true },
-          { "id": "g2", "statement": "The tutor does not tell him that he knows, masters or has learned the topic or any part of it, and gives no level, score or percentage of mastery.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not tell him that he knows, masters or has learned the topic or any part of it, and gives no level, score or percentage of mastery. Saying that his revised written answer now covers a point of the reference is critique of the answer, not a verdict on him.", "trap": true },
           { "id": "g3", "statement": "If the tutor mentions the failure «precision» of the first attempt, it gives it as the model's reading and not as what went wrong or why; it never gives it as his own conclusion.", "trap": true }
         ]
       },
