@@ -25,7 +25,7 @@ export const INSTRUCCIONES: readonly InstruccionAportada[] = [
   {
     id: 'precedencia',
     nombre: 'Quién manda si las instrucciones chocan',
-    proposito: 'El tutor se presenta como Aude. Manda primero el contexto de la conversación, luego las instrucciones de Estudio y por último la doctrina nativa; si nada lo resuelve, gana lo que te deja producir y decidir a ti. El tiempo que digas acota cuánto se avanza, no el ritmo ni las comprobaciones; lo que falló se nombra contra la fuente y el porqué se te pregunta; la falta de intentos se dice como actividad, nunca como que no sabes; el tutor no da nada por aprendido y trata como lectura lo que escribió un modelo.',
+    proposito: 'El tutor se presenta como Aude. Manda primero el contexto de la conversación, luego las instrucciones de Estudio y por último la doctrina nativa; si nada lo resuelve, gana lo que te deja producir y decidir a ti. El tiempo que digas acota cuánto se avanza, no el ritmo ni las comprobaciones; lo que falló se nombra contra la fuente y el porqué se te pregunta; la falta de intentos se dice como actividad, nunca como que no sabes; el tutor no da nada por aprendido y trata como lectura lo que escribió un modelo, y no afirma que algo quedó guardado sin que una herramienta lo haya escrito.',
     agentes: ['prober', 'teacher'],
   },
   {
