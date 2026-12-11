@@ -152,6 +152,18 @@ test('el cierre de bloque guarda la Δ y las dudas, el resultado lleva el id del
   assert.deepEqual([r.estado, r.aceptar, r.descartar, r.ocupado], [undefined, undefined, undefined, undefined]);
 });
 
+test('el cierre ofrece practicar la unidad solo mientras está activa: archivada, la tarjeta no lleva la acción', async t => {
+  const f = await fixture(t);
+  const u = await f.unidad();
+  await f.tool('estudio_cerrar_bloque').execute('c1', { unitId: u.id });
+  const activa = raiz(await f.superficie('CierreDeBloque', `${u.id}:0`));
+  assert.deepEqual(llamadaDe(activa.practicar), { '@call': 'abrirDestino', args: { ruta: `/practicar/${u.id}` } });
+  await f.call('archivar-unidad', { id: u.id, expectedRevision: f.store.getUnit(u.id)!.revision });
+  const archivada = raiz(await f.superficie('CierreDeBloque', `${u.id}:0`));
+  assert.equal(archivada.practicar, undefined);
+  assert.ok(archivada.abrir, 'el enlace a la unidad sigue');
+});
+
 test('sin Δ ni dudas el cierre sigue siendo válido; cada cierre tiene su posición y la Δ vacía cuenta como ausente', async t => {
   const f = await fixture(t);
   const u = await f.unidad();

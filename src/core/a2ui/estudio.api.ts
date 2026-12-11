@@ -177,6 +177,8 @@ export const CierreDeBloqueApi = {
 		delta: z.string().optional(),
 		dudas: z.string().optional(),
 		abrir: CommonSchemas.Action.optional(),
+		/** «Practicar esta unidad»: solo con la unidad activa. */
+		practicar: CommonSchemas.Action.optional(),
 	}),
 };
 

@@ -82,7 +82,9 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     const unit = store.getUnit(m[1]!);
     const hecho = store.getHechos(m[1]!)?.hechos[Number(m[2])];
     if (!unit || hecho?.tipo !== 'cierre-bloque') return null;
-    return cierreDeBloque({ id: cierreId, unitId: unit.id, unidad: unit.title, fecha: localDate(hecho.fecha, timeZone), delta: hecho.delta, dudas: hecho.dudas });
+    return cierreDeBloque({ id: cierreId, unitId: unit.id, unidad: unit.title, fecha: localDate(hecho.fecha, timeZone), delta: hecho.delta, dudas: hecho.dudas,
+      // Practicar solo se ofrece con la unidad activa; la ruta es la de `rutaPracticar` (components/estudio/intento.tsx).
+      ...(unit.status === 'activa' ? { rutaPracticar: `/practicar/${unit.id}` } : {}) });
   }
 
   function borrador(draftId: string): A2uiCreateSurface | null {

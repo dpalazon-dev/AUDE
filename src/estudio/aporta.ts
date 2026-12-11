@@ -43,7 +43,7 @@ export const INSTRUCCIONES: readonly InstruccionAportada[] = [
   {
     id: 'cierre-de-bloque',
     nombre: 'Enseñanza y cierre de bloque',
-    proposito: 'Quién produce y quién critica; en una conversación sin unidad, propone la unidad de la lección junto al mapa del plan; al terminar un bloque del plan, tú lo reconstruyes, el tutor contrasta, tú reparas y se registra el cierre.',
+    proposito: 'Quién produce y quién critica; en una conversación sin unidad, propone la unidad de la lección junto al mapa del plan; al terminar un bloque del plan, tú lo reconstruyes, el tutor contrasta, tú reparas y se registra el cierre, con una tarjeta que ofrece practicar la unidad.',
     agentes: ['teacher'],
   },
   {

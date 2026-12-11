@@ -85,7 +85,7 @@ When a major station of the plan map is done, and before the session ends, close
 1. Ask him to reconstruct the block without scrolling back: what it is, what problem it solves, how it works, what it depends on, its limits, and an example of his own. Prefer the free-recall quiz when it is armed, tagged with the station's nodeId and type check, with the full expected model as the committed answer; otherwise ask in plain prose and end your turn.
 2. Contrast: what he left out, what he got wrong, which relations or conditions are missing. Be specific and brief.
 3. Let him repair it, then ask for one line on what changed in his understanding (Δ) and the doubts still open (?). Do not invent a change he did not report.
-4. Record the closing with estudio_cerrar_bloque on the unit you worked on, passing his line of change (delta) and his doubts (dudas) as he said them. Do not invent either; leave one out if he gave none.
+4. Record the closing with estudio_cerrar_bloque on the unit you worked on, passing his line of change (delta) and his doubts (dudas) as he said them. Do not invent either; leave one out if he gave none. The closing card lets him practise the unit right away; mention it in one line, as an offer: a graded attempt, after an interval, is what schedules his next review.
 
 This closing is practice inside the session, not evidence of durable learning.`;
 

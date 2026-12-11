@@ -1988,7 +1988,7 @@ ${m.texto}` : m.texto);
 														// El resultado lleva solo el id; el estado se lee del registro, igual que en la página del plan o de la unidad.
 														const registro = part.state === "output-available" ? registroDeHerramienta(part.type.slice("tool-".length), part.output) : undefined;
 														if (!registro) return <ToolPartRenderer key={pi} part={part} />;
-														return <SuperficieDeRegistro key={pi} componente={registro.componente} id={registro.id} navegar={(planId) => router.push(`/plan/${planId}`)} navegarUnidad={(unitId) => router.push(`/unidad/${unitId}`)} fallback={<ToolPartRenderer part={part} />} />;
+														return <SuperficieDeRegistro key={pi} componente={registro.componente} id={registro.id} navegar={(planId) => router.push(`/plan/${planId}`)} navegarUnidad={(unitId) => router.push(`/unidad/${unitId}`)} navegarRuta={(ruta) => router.push(ruta)} fallback={<ToolPartRenderer part={part} />} />;
 													}
 													case "tool-coding_question":
 													case "tool-coding_problem":

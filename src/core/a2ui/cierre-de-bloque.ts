@@ -4,7 +4,8 @@
  * en la conversación. Pura y determinista; proyección del hecho `cierre-bloque` de la unidad (spec, decisión de cierre 5).
  * `surfaceId` = `CierreDeBloque:<id de la unidad>:<posición del hecho>`.
  *
- * Solo tiene estado resuelto: no hay nada que decidir. Lleva una única función local, `abrirUnidad`, para el enlace a la unidad.
+ * Solo tiene estado resuelto: no hay nada que decidir. Lleva dos funciones locales: `abrirUnidad`, para el enlace a la unidad, y,
+ * solo con la unidad activa, `abrirDestino` hacia su pantalla de práctica («Practicar esta unidad»).
  */
 
 import { ESTUDIO_CATALOG_ID, type A2uiCreateSurface } from "./protocolo.ts";
@@ -19,6 +20,8 @@ export interface DatosDeCierreDeBloque {
 	fecha: string;
 	delta?: string;
 	dudas?: string;
+	/** La ruta de la pantalla de práctica de la unidad, solo si la unidad está activa (archivada, no se ofrece practicarla). */
+	rutaPracticar?: string;
 }
 
 export const cierreDeBloque = (d: DatosDeCierreDeBloque): A2uiCreateSurface => ({
@@ -34,6 +37,7 @@ export const cierreDeBloque = (d: DatosDeCierreDeBloque): A2uiCreateSurface => (
 			...(d.delta ? { delta: d.delta } : {}),
 			...(d.dudas ? { dudas: d.dudas } : {}),
 			abrir: { functionCall: { "@call": "abrirUnidad", args: { id: d.unitId } } },
+			...(d.rutaPracticar ? { practicar: { functionCall: { "@call": "abrirDestino", args: { ruta: d.rutaPracticar } } } } : {}),
 		}],
 	},
 });

@@ -25,6 +25,7 @@ import { SuperficieDeRegistro } from "../components/a2ui/superficie-de-registro.
 import Superficie from "../components/a2ui/superficie.tsx";
 import { borradorDeConocimiento } from "../src/core/a2ui/borrador-de-conocimiento.ts";
 import { cierreDeBloque } from "../src/core/a2ui/cierre-de-bloque.ts";
+import { rutaPracticar } from "../components/estudio/intento.tsx";
 import { propuestaDeCapacidad } from "../src/core/a2ui/propuesta-de-capacidad.ts";
 import { propuestaDeUnidad } from "../src/core/a2ui/propuesta-de-unidad.ts";
 import type { A2uiActionMessage, A2uiCreateSurface } from "../src/core/a2ui/protocolo.ts";
@@ -330,6 +331,33 @@ describe("el chat, la unidad y «Por decidir» leen lo mismo: el registro", () =
 		const sin = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="CierreDeBloque" id="u1:0" /></ServerEventsProvider>);
 		await esperar(() => /Cierre ·/.test(sin.host.textContent ?? ""));
 		assert.equal(sin.boton(/Regla de la cadena/), undefined, "sin a dónde ir, la unidad es texto");
+	});
+
+	it("CierreDeBloque: «Practicar esta unidad» solo con unidad activa y a dónde navegar, y lleva a la pantalla de práctica de la unidad", async () => {
+		const vista = (practicar?: () => void) => renderToStaticMarkup(<CierreDeBloqueVista unidad="Regla de la cadena" fecha="2026-11-20" practicar={practicar} />);
+		assert.match(vista(() => {}), /<button[^>]*>Practicar esta unidad<\/button>/);
+		assert.doesNotMatch(vista(), /Practicar esta unidad/);
+
+		const activa = { ...CIERRE, rutaPracticar: rutaPracticar(CIERRE.unitId) };
+		assert.ok(JSON.stringify(raiz(cierreDeBloque(activa))).includes('"practicar":{"functionCall":{"@call":"abrirDestino","args":{"ruta":"/practicar/u1"}}}'), "la ruta es la de rutaPracticar");
+		assert.equal((raiz(cierreDeBloque(CIERRE)) as Record<string, unknown>).practicar, undefined, "sin ruta, sin acción");
+
+		let conRuta = true;
+		estudioFalso(() => ({ body: { result: { surface: cierreDeBloque(conRuta ? activa : CIERRE) } } }));
+		const rutas: string[] = [];
+		const m = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="CierreDeBloque" id="u1:0" navegarRuta={(r) => rutas.push(r)} /></ServerEventsProvider>);
+		await esperar(() => m.boton(/Practicar esta unidad/));
+		await m.pulsar(m.boton(/Practicar esta unidad/));
+		assert.ok(rutas.length === 1 && rutas[0] === rutaPracticar("u1"), "navega a la práctica de la unidad: " + rutas.join(","));
+
+		const sinDestino = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="CierreDeBloque" id="u1:0" /></ServerEventsProvider>);
+		await esperar(() => /Cierre ·/.test(sinDestino.host.textContent ?? ""));
+		assert.equal(sinDestino.boton(/Practicar esta unidad/), undefined, "sin a dónde navegar, no se ofrece");
+
+		conRuta = false;
+		const archivada = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="CierreDeBloque" id="u1:0" navegarRuta={(r) => rutas.push(r)} /></ServerEventsProvider>);
+		await esperar(() => /Cierre ·/.test(archivada.host.textContent ?? ""));
+		assert.equal(archivada.boton(/Practicar esta unidad/), undefined, "unidad no activa: sin botón");
 	});
 
 	it("un registro que Estudio no tiene cae a la alternativa (en el chat, la traza)", async () => {

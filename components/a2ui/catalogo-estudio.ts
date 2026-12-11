@@ -251,6 +251,7 @@ const CierreDeBloque = createComponentImplementation(CierreDeBloqueApi, ({ props
 		delta: props.delta,
 		dudas: props.dudas,
 		abrir: props.abrir as (() => unknown) | undefined,
+		practicar: props.practicar as (() => unknown) | undefined,
 	}),
 );
 
