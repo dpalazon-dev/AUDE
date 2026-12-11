@@ -587,7 +587,7 @@ export function PanelNodo({ detalle: d, sinDetalle = false, hoy, navegar, cerrar
 						{d.discutidoAntes.map(p => (
 							<li key={p.id} className="space-y-1">
 								<p>«{p.titulo}»</p>
-								<RetirarRegistro id={p.id} tipo="pregunta" cerrar={() => {}} etiqueta="Retirar la pregunta" conBorde={false} />
+								<RetirarRegistro key={p.id} id={p.id} tipo="pregunta" cerrar={() => {}} etiqueta="Retirar la pregunta" conBorde={false} />
 							</li>
 						))}
 					</ul>
@@ -620,7 +620,7 @@ export function PanelNodo({ detalle: d, sinDetalle = false, hoy, navegar, cerrar
 				</ul>
 			)}
 			{d.nodo.tipo !== "hecho" && <EditarRegistro key={d.nodo.id} id={d.nodo.id} />}
-			<RetirarRegistro id={d.nodo.id} tipo={d.nodo.tipo} cerrar={cerrar} />
+			<RetirarRegistro key={d.nodo.id} id={d.nodo.id} tipo={d.nodo.tipo} cerrar={cerrar} />
 		</aside>
 	);
 }
