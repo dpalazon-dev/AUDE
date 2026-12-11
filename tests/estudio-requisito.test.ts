@@ -137,7 +137,8 @@ test('el Paso propuesto de una Unidad con Requisito y sin Intentos lo menciona c
   assert.deepEqual([con.tipo, con.accion, con.boton], [sin.tipo, sin.accion, sin.boton], 'la acción que se sugiere es la misma');
   assert.equal(con.motivo, `${sin.motivo} Conviene antes: «Grafos», «Recorridos».`);
   const inicio = await f.call<{ paso: { unitId: string; motivo: string } | null; pasos: { unitId: string; motivo: string }[] }>('inicio');
-  assert.equal(inicio.pasos.find(p => p.unitId === caminos)?.motivo, con.motivo, 'también el del inicio');
+  // Units created within the same millisecond have no fixed order, so the Unit can be the main step or one of the others.
+  assert.equal([inicio.paso, ...inicio.pasos].find(p => p?.unitId === caminos)?.motivo, con.motivo, 'también el del inicio');
 
   // Una unidad archivada ya no es algo que convenga trabajar antes.
   await f.call('archivar-unidad', { id: recorridos, expectedRevision: (await leer(f, recorridos)).revision });
