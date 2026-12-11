@@ -8,7 +8,6 @@
 <p align="center">
   <a href="LICENSE"><img alt="Licencia: AGPL-3.0-only" src="https://img.shields.io/github/license/dpalazon-dev/AUDE"></a>
   <img alt="Plataforma: Windows x64" src="https://img.shields.io/badge/plataforma-Windows%20x64-blue">
-  <a href="https://github.com/dpalazon-dev/AUDE/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/dpalazon-dev/AUDE/actions/workflows/ci.yml/badge.svg"></a>
 </p>
 
 <p align="center">

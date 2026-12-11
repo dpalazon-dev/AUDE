@@ -53,7 +53,7 @@ npx electron-builder --linux --x64 --publish never # Linux
 
 Aude releases only the unsigned Windows x64 NSIS installer. Installed apps update from the repo's published GitHub Releases (`publish` in `electron-builder.yml` bakes `app-update.yml` into the package and writes `latest.yml` and the installer's `.blockmap` to `dist`). The macOS and Linux notes above come from LearnHarness and are untested in this fork.
 
-[CI](../.github/workflows/ci.yml) runs typecheck/tests/lint on Ubuntu, plus standalone/native checks on macOS, Windows, and Linux.
+The local CI (`npm run ci`, with `-- --full` for the standalone build and smoke tests) runs typecheck, lint and tests on the maintainer's machine; the [CI workflow](../.github/workflows/ci.yml) is manual and runs typecheck/tests/lint on Ubuntu plus standalone/native checks on macOS, Windows, and Linux. Run it by hand before tagging a release.
 
 [Desktop release](../.github/workflows/release.yml) has two modes:
 

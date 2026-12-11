@@ -28,13 +28,13 @@ To build the Windows installer, check out the commit or tag you want and run `sc
 
 (`npm run desktop:dev` uses POSIX environment syntax and only works in a POSIX shell.) To stop the dev server completely on Windows, close every `node.exe` started from your checkout; see "Arranque en Windows" in [divergencias.md](docs/sistema-comun/divergencias.md).
 
-Before opening a pull request, run:
+Before opening a pull request, run the local CI (typecheck, lint and the whole test suite):
 
 ```sh
-npm run typecheck
-npm test
-npm run lint
+npm run ci
 ```
+
+`npm run ci -- --full` adds the standalone build and its smoke tests. On Windows a few tests fail for reasons of the platform; `scripts/ci-known-failures.win32.txt` lists them and the run tolerates only those. To make git run the same checks before anything is pushed to `main`, enable the hook once per clone: `git config core.hooksPath .githooks`.
 
 Where things are:
 
@@ -50,7 +50,7 @@ Releases are cut by the maintainer: bump the version in `package.json` and `pack
 
 ## Pull requests
 
-`main` only accepts pull requests with two required CI checks green (Typecheck, tests, lint; and Standalone windows-x64), merged with a merge commit; release tags cannot be moved or deleted. The macOS and Linux standalone builds run on every push to `main` as an early warning, not on pull requests, and documentation-only pull requests skip the builds.
+There is no hosted CI on pull requests: the maintainer runs the local CI (`npm run ci`) on a contributor's branch before merging it, and a contributor is expected to have run it too. The maintainer commits straight to `main` after the same local CI, enforced by the `pre-push` hook; `main` itself cannot be force-pushed or deleted and release tags cannot be moved or deleted. The "CI" workflow can still be run by hand from the Actions tab for a clean pass on macOS, Windows and Linux.
 
 Keep each pull request focused on one problem, with the tests and documentation that change needs. Leave unrelated refactors, formatting and dependency updates for separate pull requests.
 

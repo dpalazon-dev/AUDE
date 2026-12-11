@@ -1,0 +1,21 @@
+# Tests that fail on Windows for reasons of the platform (see scripts/ci-local.mjs). One name per line, as the test runner prints it.
+AuthStore adapter
+LH_DATA_DIR seam
+Next compression keeps drain listeners bounded through backpressure, payload delivery and disconnect
+catalogProviders() marks claude-code absent and modelCatalog() hides it when the CLI is missing
+constructs light native chrome before renderer reporting and accepts appearance only from its exact main-frame origin
+desktop appearance boot and IPC
+external desktop development reads the server's directory rather than the shell's -dev profile
+github-copilot: independent default-ON file, restart, explicit OAuth lease and local disconnect
+learner image source safety
+main loader resolves Pi's import-only PUBLIC package exports and native OAuth without a CLI or network
+native inline/fenced code opts in without changing prose or diagrams
+offline native Pi Google initialization gate
+private JSON file round-trips global state; creation and atomic replacement are owner-only
+providerKeyPresent("claude-code") requires both explicit opt-in and executable presence
+reaches the sentinel for Google, Google-backed OpenCode and Bedrock adapters using the real SDKs
+the claude-code provider (native CLI authentication, no LearnHarness key)
+the file is mode 0600 (secrets), also after rewrites
+unset = the repo data/ exactly as before (fresh child process, no env)
+uses the shared sensitive-path guard for displays and annotation dispatch
+xai: independent default-ON file, restart, explicit OAuth lease and local disconnect

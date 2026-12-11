@@ -1,0 +1,11 @@
+#!/bin/sh
+# Runs the local CI (typecheck, lint, tests) before anything is pushed to main.
+# Enable it once per clone with: git config core.hooksPath .githooks
+# Skip it for one push with: git push --no-verify
+while read -r local_ref local_sha remote_ref remote_sha; do
+	if [ "$remote_ref" = "refs/heads/main" ]; then
+		echo "pre-push: running the local CI before updating main (skip with --no-verify)"
+		exec node scripts/ci-local.mjs
+	fi
+done
+exit 0

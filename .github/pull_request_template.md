@@ -10,9 +10,7 @@
 
 <!-- How you checked it, and what you did not test (for example, real model or mocked responses). -->
 
-- [ ] `npm run typecheck`
-- [ ] `npm test` (note any failure that also fails on `main`)
-- [ ] `npm run lint`
+- [ ] `npm run ci` (typecheck, lint and tests; note any failure that also fails on `main`)
 - [ ] Checked in the running app, if the interface changed
 
 ## Checklist
