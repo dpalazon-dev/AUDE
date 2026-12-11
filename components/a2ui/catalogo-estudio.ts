@@ -215,6 +215,7 @@ const BorradorDeConocimiento = createComponentImplementation(BorradorDeConocimie
 		resumen: props.resumen,
 		formulacion: props.formulacion,
 		cita: props.cita,
+		homonimos: props.homonimos,
 		ocupado: props.ocupado as boolean | undefined,
 		error: props.error as string | undefined,
 		confirmar: props.confirmar as (() => unknown) | undefined,

@@ -156,6 +156,23 @@ describe("vistas", () => {
 		assert.ok(crearProcesador(borradorDeConocimiento({ ...BORRADOR, estado: "pendiente", origen: "tutor" }), "BorradorDeConocimiento:d1", () => {}));
 	});
 
+	it("un borrador que reutiliza una entidad nacida en otro Espacio lo avisa junto a Confirmar y Descartar, que no cambian", () => {
+		const homonimos = [{ entidad: "Modelo", espacio: "Sistemas" }];
+		const s = borradorDeConocimiento({ ...BORRADOR, estado: "pendiente", homonimos });
+		const r = raiz(s) as Record<string, unknown>;
+		assert.deepEqual(r.homonimos, homonimos);
+		assert.deepEqual(r.confirmar, { functionCall: { "@call": "confirmarBorrador", args: { id: "d1" } } });
+		assert.ok(crearProcesador(s, "BorradorDeConocimiento:d1", () => {}), "el catálogo acepta el campo");
+		for (const sin of [undefined, []]) assert.equal((raiz(borradorDeConocimiento({ ...BORRADOR, estado: "pendiente", homonimos: sin })) as Record<string, unknown>).homonimos, undefined);
+
+		const html = renderToStaticMarkup(<BorradorDeConocimientoVista estado="pendiente" {...BORRADOR} homonimos={homonimos} confirmar={() => {}} descartar={() => {}} />);
+		assert.match(html, /«Modelo» ya existe, nacida en Sistemas\./);
+		assert.match(html, /Confirmar la reutiliza[\s\S]*descarta el borrador[\s\S]*otro nombre/);
+		assert.match(html, />Confirmar<[\s\S]*>Descartar</);
+		assert.doesNotMatch(renderToStaticMarkup(<BorradorDeConocimientoVista estado="pendiente" {...BORRADOR} confirmar={() => {}} descartar={() => {}} />), /ya existe/);
+		assert.doesNotMatch(renderToStaticMarkup(<BorradorDeConocimientoVista estado="confirmado" {...BORRADOR} homonimos={homonimos} />), /ya existe/, "resuelto, ya no hay nada que decidir");
+	});
+
 	it("BorradorDeConocimiento resuelto: una línea con el estado y el resumen", () => {
 		const html = renderToStaticMarkup(<BorradorDeConocimientoVista estado="confirmado" {...BORRADOR} />);
 		assert.match(html, /Hecho para la base ·[\s\S]*confirmado:[\s\S]*ModeloA obtiene F1 0,81 en AlphaSet\./);

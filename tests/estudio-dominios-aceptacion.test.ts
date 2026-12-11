@@ -297,3 +297,53 @@ test('the grammar of a language: the learner writes, and the model judges it aga
   const cerrado = await f.call<{ attempt: { judgment?: { rationale: string } | null; modelJudgment?: unknown } }>('intento', { attemptId: abierto.attempt.id });
   assert.match(JSON.stringify(cerrado), /falla en los irregulares/);
 });
+
+test('two concepts that share a name across Spaces: the Borrador says where the existing entity was born, and confirming still reuses it', async t => {
+  // «Modelo» means one thing in distributed systems and another in a grammar. The entity is reused by name (KBOL is not split by Space), so the
+  // draft of the second Space tells the learner, who confirms the reuse or discards the draft to name it otherwise.
+  const [sistemas, gramatica] = [DOMINIOS[1]!, DOMINIOS[2]!];
+  const f = await fachada(t, { ...sistemas, fuentes: [...sistemas.fuentes, ...gramatica.fuentes] });
+  const ids = await f.incorporar();
+  const espacio = async (name: string) => {
+    const { id } = await f.call<{ id: string }>('crear-espacio', { name });
+    await f.call('activar-espacio', { areaId: id });
+  };
+  const unidad = async (dominio: Dominio) => (await f.call<{ id: string }>('crear-unidad', { title: dominio.tema, ...dominio.unidad })).id;
+  const capturar = async (fuente: Fuente, contexto: Record<string, string> | undefined, entidad = { nombre: 'Modelo', clase_entidad: 'concepto' }) => (await f.call<{ id: string }>('kb-capturar-hecho', {
+    documentId: ids.get(fuente), quote: fuente.hecho.quote, afirmacion: fuente.hecho.afirmacion, ...(fuente.hecho.page ? { page: fuente.hecho.page } : { lines: fuente.hecho.lines }),
+    entidades: [entidad], ...(contexto ? { contexto } : {}),
+  })).id;
+  const homonimos = async (draftId: string) => {
+    const { surface } = (await f.call<{ surface: { createSurface: { components: { homonimos?: unknown }[] } } }>('superficie', { componente: 'BorradorDeConocimiento', id: draftId }));
+    return surface.createSurface.components[0]!.homonimos;
+  };
+
+  await espacio('Sistemas');
+  const enSistemas = await unidad(sistemas);
+  const primero = await capturar(sistemas.fuentes[0]!, { unidadId: enSistemas });
+  assert.equal(await homonimos(primero), undefined, 'a new entity is not a homonym of anything');
+  await f.confirmar(primero);
+
+  // The same Space: the same name is the same concept, nothing to say.
+  assert.equal(await homonimos(await capturar(sistemas.fuentes[1]!, { unidadId: enSistemas })), undefined);
+
+  // Another Space: the entity was born in «Sistemas», and the draft says so.
+  await espacio('Gramática');
+  const enGramatica = await unidad(gramatica);
+  const segundo = await capturar(gramatica.fuentes[0]!, { unidadId: enGramatica });
+  assert.deepEqual(await homonimos(segundo), [{ entidad: 'Modelo', espacio: 'Sistemas' }]);
+
+  // A draft that does not know where it was born cannot be compared, so it says nothing.
+  assert.equal(await homonimos(await capturar(gramatica.fuentes[1]!, undefined)), undefined);
+
+  // A suggestion, not a gate: confirming reuses the entity, and the graph keeps one node for the two facts.
+  await f.confirmar(segundo);
+  const grafo = await f.call<{ nodos: { tipo: string }[] }>('kb-grafo');
+  assert.equal(grafo.nodos.filter(n => n.tipo === 'entidad').length, 1);
+  assert.equal(grafo.nodos.filter(n => n.tipo === 'hecho').length, 2);
+
+  // An entity with no Nacimiento (born before they were kept) is not reported either.
+  const presupuesto = { nombre: 'Presupuesto de lectura', clase_entidad: 'metrica' };
+  await f.confirmar(await capturar(sistemas.fuentes[2]!, undefined, presupuesto));
+  assert.equal(await homonimos(await capturar(gramatica.fuentes[0]!, { unidadId: enGramatica }, presupuesto)), undefined);
+});

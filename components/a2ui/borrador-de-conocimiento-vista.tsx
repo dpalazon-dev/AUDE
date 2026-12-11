@@ -20,6 +20,8 @@ export interface BorradorDeConocimientoVistaProps {
 	resumen: string;
 	formulacion?: string;
 	cita?: { texto: string; pagina?: number; lineas?: string; convertida?: true };
+	/** Entidades que reutiliza y nacieron en otro Espacio; solo se dicen mientras espera. */
+	homonimos?: { entidad: string; espacio: string }[];
 	ocupado?: boolean;
 	error?: string;
 	confirmar?: () => unknown;
@@ -62,6 +64,12 @@ export function BorradorDeConocimientoVista(v: BorradorDeConocimientoVistaProps)
 			<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{TIPO[v.tipo]} para la base de conocimiento{v.origen === "tutor" && " · del tutor"}</div>
 			<div className="font-medium">{v.resumen}</div>
 			<Detalle formulacion={v.formulacion} cita={v.cita} />
+			{v.homonimos && v.homonimos.length > 0 && (
+				<div className="flex flex-col gap-0.5 text-sm text-muted-foreground" data-homonimos="">
+					{v.homonimos.map(h => <p key={h.entidad}>«{h.entidad}» ya existe, nacida en {h.espacio}.</p>)}
+					<p>Confirmar la reutiliza. Para usar otro nombre, descarta el borrador y pide al tutor que lo proponga de nuevo con otro nombre.</p>
+				</div>
+			)}
 			{v.error && <p role="alert" className="text-sm text-destructive">{v.error}</p>}
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
 				<Button size="sm" disabled={ocupado || !v.confirmar} onClick={() => void v.confirmar?.()}>{ocupado ? "Un momento…" : "Confirmar"}</Button>
