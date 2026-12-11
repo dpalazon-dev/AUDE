@@ -64,7 +64,7 @@ async function fachada(t: TestContext) {
     const r = await tool.execute('t', { consulta }, undefined as never) as { content: { text: string }[] };
     return r.content.map(c => c.text).join('\n');
   };
-  return { estudio, store, call, buscar, prompts };
+  return { estudio, store, repo, call, buscar, prompts };
 }
 
 test('las operaciones de la fachada listan los dependientes y rechazan la Retirada hasta resolverlos', async t => {
@@ -114,4 +114,27 @@ test('el tutor no tiene ninguna herramienta de retirada', async t => {
     const nombres = f.estudio.herramientas({ chatId: 'chat-1', agent }).map(x => x.name);
     assert.deepEqual(nombres.filter(n => /retir|retire|borr|elimin|delete|remove|dependient/i.test(n)), []);
   }
+});
+
+test('la lectura del intento señala, derivado y sin tocar nada, los registros de la tarea que ya no están en la base (retirados) o tienen sucesor (sustituidos)', async t => {
+  const f = await fachada(t);
+  const { attempt } = await f.call<{ attempt: { id: string; taskId: string } }>('empezar', { unitId: 'u1', confidence: 60 });
+  type Lectura = { registrosSinVigencia: { id: string; estado: string; sustituidoEl: string | null }[] };
+  const lee = () => f.call<Lectura>('intento', { attemptId: attempt.id }).then(l => l.registrosSinVigencia);
+  assert.deepEqual(await lee(), [], 'con todo vigente no hay nada que señalar');
+  const tarea = f.store.getTask(attempt.taskId)!;
+  const intentoAntes = f.store.getAttempt(attempt.id);
+
+  // Un sucesor de S-firme entra por git; retirar S-sobre (que nada más cita) refresca la lectura de la base.
+  const nueva = { ...sintesis('S-nueva', 'Grafos dinámicos', 'Kiwi: lo que entiendo ahora de los grafos.'), supersedes: ['S-firme'] };
+  await f.repo.commit([{ path: 'kb/sintesis/S-nueva.md', text: renderRecord(nueva as never, '# Grafos dinámicos') }], 'Confirma una síntesis\n\nSustituye S-firme por S-nueva');
+  await f.call('kb-retirar', { id: 'S-sobre' });
+  const sustituido = await lee();
+  assert.deepEqual(sustituido.map(r => [r.id, r.estado]), [['S-firme', 'sustituido']]);
+  assert.match(sustituido[0]!.sustituidoEl!, /^\d{4}-\d{2}-\d{2}T/, 'con la fecha del commit de la Sustitución');
+
+  await f.call('kb-retirar', { id: 'S-flojo' });
+  assert.deepEqual((await lee()).map(r => [r.id, r.estado, r.sustituidoEl === null]), [['S-flojo', 'retirado', true], ['S-firme', 'sustituido', false]]);
+  assert.deepEqual(f.store.getTask(tarea.id), tarea, 'la tarea no se toca');
+  assert.deepEqual(f.store.getAttempt(attempt.id), intentoAntes, 'el Intento no se toca');
 });

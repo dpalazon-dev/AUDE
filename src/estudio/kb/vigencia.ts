@@ -43,6 +43,23 @@ export function versionVigente(id: string, sucesores: ReadonlyMap<string, readon
   }
 }
 
+/** Un registro que ya no vale como lo que una tarea citó: *retirado* (ya no está en la base) o *sustituido* (tiene sucesor; `sustituidoEl` es el instante del commit de la Sustitución, o null si no se sabe). */
+export interface RegistroSinVigencia { id: string; estado: 'retirado' | 'sustituido'; sustituidoEl: string | null }
+
+/** De los registros que una tarea declaró, los que hoy están retirados o sustituidos, en el orden de la tarea. Se deriva cada vez: no se guarda nada.
+ * `fechas` (el historial de git) solo se pide si algún registro está sustituido. */
+export function registrosSinVigencia(ids: readonly string[], headers: Iterable<Cabecera>, fechas: () => ReadonlyMap<string, string>): RegistroSinVigencia[] {
+  const todos = [...headers];
+  const presentes = new Set(todos.flatMap(h => (typeof h.id === 'string' ? [sinAncla(h.id)] : [])));
+  const sucesores = sucesoresPorAnterior(todos);
+  let fecha: ReadonlyMap<string, string> | null = null;
+  return ids.flatMap((id): RegistroSinVigencia[] => {
+    if (!presentes.has(id)) return [{ id, estado: 'retirado', sustituidoEl: null }];
+    if (!sucesores.has(id)) return [];
+    return [{ id, estado: 'sustituido', sustituidoEl: (fecha ??= fechas()).get(id) ?? null }];
+  });
+}
+
 /** Si un registro `nuevo` que sustituye a `anteriores` cerraría un ciclo: algún anterior lo es (o, por su propia cadena de sustituciones, depende de él). */
 export function cierraCiclo(nuevo: string, anteriores: readonly string[], sustituyeDe: ReadonlyMap<string, readonly string[]>): boolean {
   const vistos = new Set<string>();

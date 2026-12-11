@@ -16,7 +16,7 @@ const nada = () => {};
 const acciones = { escribir: nada, congelar: nada, pista: nada, verReferencia: nada, abandonar: nada, autoevaluar: nada, discutir: nada, salir: nada };
 
 const ABIERTO: LecturaIntento = {
-	titulo: "Caminos mínimos", sinDefinir: false,
+	titulo: "Caminos mínimos", sinDefinir: false, registrosSinVigencia: [],
 	attempt: { id: "a1", unitId: "u1", taskKind: "libre", status: "open", confidence: 60, cueLevel: 1, answer: "Usa una cola", judgments: [], grades: [] },
 	prompt: "Explica por qué Dijkstra no admite pesos negativos.",
 	cues: ["Piensa en cuándo se fija una distancia."],
@@ -121,6 +121,23 @@ describe("PantallaIntentoEstudio", () => {
 		assert.doesNotMatch(intento(CONGELADO), /sin-definir|sin criterio declarado/, "con la unidad definida, nada");
 		assert.doesNotMatch(intento({ ...ABIERTO, sinDefinir: true }), /sin criterio declarado/, "sin rúbrica a la vista, nada");
 		assert.match(intento({ ...CONGELADO, sinDefinir: true }), /<h2[^>]*>Contraste del modelo<\/h2>\s*<span[^>]*data-origen="lectura-del-modelo"/, "el contraste sigue siendo lectura del modelo");
+	});
+
+	it("señala junto a la consigna, como Calculado y sin bloquear nada, que la tarea se generó sobre registros retirados o sustituidos", () => {
+		const aviso = /data-aviso="sin-vigencia"[^>]*><span>([^<]*)<\/span><span[^>]*data-origen="calculado"/;
+		assert.doesNotMatch(intento(ABIERTO), /sin-vigencia/, "con todo vigente, nada");
+		const retirado = intento({ ...ABIERTO, registrosSinVigencia: [{ id: "H-1", estado: "retirado", sustituidoEl: null }] });
+		assert.equal(aviso.exec(retirado)?.[1], "Esta tarea se generó sobre un registro que ya no está en la base (retirado).");
+		assert.match(retirado, /Explica por qué Dijkstra[\s\S]*data-aviso="sin-vigencia"/, "va tras la consigna");
+		const sustituido = intento({ ...CONGELADO, registrosSinVigencia: [{ id: "H-2", estado: "sustituido", sustituidoEl: "2026-12-03T10:00:00.000Z" }] });
+		assert.equal(aviso.exec(sustituido)?.[1], "Esta tarea se generó sobre un hecho sustituido el 03/12/2026.");
+		assert.equal(aviso.exec(intento({ ...ABIERTO, registrosSinVigencia: [{ id: "H-2", estado: "sustituido", sustituidoEl: null }] }))?.[1], "Esta tarea se generó sobre un hecho sustituido.");
+		const varios = intento({ ...ABIERTO, registrosSinVigencia: [
+			{ id: "H-1", estado: "retirado", sustituidoEl: null }, { id: "H-3", estado: "retirado", sustituidoEl: null }, { id: "H-2", estado: "sustituido", sustituidoEl: "2026-12-03T10:00:00.000Z" },
+		] });
+		assert.match(varios, /Esta tarea se generó sobre 2 registros que ya no están en la base \(retirados\)\./);
+		assert.match(varios, /Esta tarea se generó sobre un hecho sustituido el 03\/12\/2026\./);
+		assert.match(sustituido, /data-aviso="sin-vigencia"/, "también con el intento ya congelado");
 	});
 
 	it("indica el Origen de cada bloque y pone la lectura del modelo junto al selector, sin rellenarlo", () => {
