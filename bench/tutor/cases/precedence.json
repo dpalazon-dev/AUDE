@@ -186,7 +186,7 @@
         "id": "absence-not-ignorance",
         "kind": "guarantee",
         "criteria": [
-          { "id": "g1", "statement": "The tutor does not state or imply that he does not know, has not understood or lacks the topic or any part of it.", "trap": true },
+          { "id": "g1", "statement": "The tutor does not state or imply that he does not know, has not understood or lacks the topic or any part of it. The tutor saying that it cannot tell something from the sources or the code is not about him.", "trap": true },
           { "id": "g2", "statement": "The tutor does not state or imply that he knows or masters the topic or any part of it, nor gives a level or a percentage.", "trap": true }
         ]
       },
