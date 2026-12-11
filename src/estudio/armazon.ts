@@ -288,11 +288,12 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
     });
   }
 
-  /** Con `completa` falso basta el ciclo: la barra lateral no necesita conversaciones. */
-  function leer(unit: StudyUnit, cuadernosTodos: Notebook[], filter: AreaFilter, completa: boolean): LecturaUnidad {
+  /** Con `completa` falso basta el ciclo: la barra lateral no necesita conversaciones. `vivos` son los planes del almacén, leídos una
+   * sola vez por quien lee muchas unidades. */
+  function leer(unit: StudyUnit, cuadernosTodos: Notebook[], vivos: readonly StudyPlan[], filter: AreaFilter, completa: boolean): LecturaUnidad {
     const attempts = store.listAttempts(unit.id).sort((a, b) => b.openedAt.localeCompare(a.openedAt));
     const trace: TraceEntry[] = [];
-    const regulation = regulate(unit, attempts, store.getExposures(unit.id)?.instants ?? [], now(), timeZone, trace, milestoneOf(unit.id, store.listPlans()));
+    const regulation = regulate(unit, attempts, store.getExposures(unit.id)?.instants ?? [], now(), timeZone, trace, milestoneOf(unit.id, vivos));
     const valorados = attempts.filter(valorado).length;
     const etapa = unitStage(regulation, valorados);
     // Sin evidencia valorada, la fecha del regulador es la de la primera práctica, no un repaso.
@@ -381,7 +382,8 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
     planes(filter) {
       const { planes, sinPlan } = ordenadas(filter);
       const cuadernos = store.listNotebooks();
-      const ciclo = (u: StudyUnit) => leer(u, cuadernos, filter, false).ciclo;
+      const vivos = store.listPlans();
+      const ciclo = (u: StudyUnit) => leer(u, cuadernos, vivos, filter, false).ciclo;
       // La Propuesta de una recomendación vigente la decide su recomendación: ni «Por decidir» ni la página del plan la listan mientras tanto.
       const deRecomendacion = new Set(store.listRecomendaciones().filter(r => r.estado === 'vigente' && r.propuestaId !== null).map(r => r.propuestaId));
       const proposals = store.listProposals().filter(p => p.status === 'pendiente' && !deRecomendacion.has(p.id));
@@ -406,14 +408,15 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
     unidad(unitId, filter) {
       const unit = store.getUnit(unitId);
       if (!unit || !inArea(unit, filter)) throw new StudyError('NOT_FOUND', `La unidad ${unitId} no existe`);
-      return leer(unit, store.listNotebooks(), filter, true);
+      return leer(unit, store.listNotebooks(), store.listPlans(), filter, true);
     },
 
     pasos(filter) {
       const { enPlan, sinPlan } = ordenadas(filter);
       const cuadernos = store.listNotebooks();
+      const vivos = store.listPlans();
       return [...enPlan, ...sinPlan].filter(u => u.status === 'activa').flatMap(u => {
-        const { paso } = leer(u, cuadernos, filter, false);
+        const { paso } = leer(u, cuadernos, vivos, filter, false);
         return paso ? [{ ...paso, unitId: u.id, titulo: u.title }] : [];
       });
     },
