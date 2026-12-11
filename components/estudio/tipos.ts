@@ -203,7 +203,12 @@ export interface IntentoPublico {
 
 /** La lectura `intento`: el intento, el título de su unidad y si esta sigue sin Capacidad o Criterio (del estado actual
  * de la unidad: mientras sea así, la Rúbrica la dedujo el modelo del título). */
-export interface LecturaIntento extends IntentoPublico { titulo: string; sinDefinir: boolean }
+export interface LecturaIntento extends IntentoPublico {
+	titulo: string;
+	sinDefinir: boolean;
+	/** Los registros que la tarea declaró y hoy están retirados o sustituidos (`RegistroSinVigencia` en `src/estudio/kb/vigencia.ts`); derivado, no se guarda. */
+	registrosSinVigencia: { id: string; estado: "retirado" | "sustituido"; sustituidoEl: string | null }[];
+}
 
 /** Etapas del regulador (`src/estudio/practice/stage.ts`): describen la evidencia, no son un veredicto. */
 export type TipoEtapa = "nueva" | "practicada" | "reaprendiendo" | "intervalo" | "mantenimiento" | "fuera";

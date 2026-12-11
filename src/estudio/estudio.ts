@@ -19,6 +19,7 @@ import { StudyError, type StudyUnit } from './study/types.ts';
 import { kbConfig, openKbRepo } from './kb/repo.ts';
 import { createKbService } from './kb/service.ts';
 import { createKbCache } from './kb/cache.ts';
+import { registrosSinVigencia } from './kb/vigencia.ts';
 import { createGrafoService, fuentesOriginales } from './grafo/servicio.ts';
 import { separarContexto, unidadesRelacionadas } from './grafo/nacimiento.ts';
 import { modeloGrafo } from './grafo/modelo.ts';
@@ -117,6 +118,11 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   const kbCache = createKbCache(kbRepo);
   invalidateKb = () => kbCache.invalidate();
   const kbRecords = () => { try { return kbCache.list(); } catch { return []; } };
+  // Lo que una tarea declaró y hoy está retirado o sustituido, derivado cada vez; una base que no se puede leer no señala nada.
+  const registrosSinVigenciaDe = (ids: readonly string[]) => {
+    if (ids.length === 0) return [];
+    try { return registrosSinVigencia(ids, kbCache.list().map(r => r.header), () => kbRepo.sustituciones()); } catch { return []; }
+  };
   const grafo = createGrafoService({ registros: kbRecords, sustituciones: () => kbRepo.sustituciones(), store: study, now, timeZone: TIME_ZONE });
   invalidateGrafo = () => grafo.invalidate();
   const libraryDir = path.join(/*turbopackIgnore: true*/ deps.dataDirectory, 'biblioteca');
@@ -312,7 +318,10 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
       const shown = practice.attempt(input);
       const unit = study.getUnit(shown.attempt.unitId);
       // Del estado actual de la unidad, no de cuando se generó la tarea: la pantalla avisa mientras la Rúbrica no salga de un Criterio declarado.
-      return { ...shown, titulo: unit?.title ?? shown.attempt.unitId, sinDefinir: unit ? faltaDefinir(unit.capability, unit.criterion) : false };
+      return {
+        ...shown, titulo: unit?.title ?? shown.attempt.unitId, sinDefinir: unit ? faltaDefinir(unit.capability, unit.criterion) : false,
+        registrosSinVigencia: registrosSinVigenciaDe(study.getTask(shown.attempt.taskId)?.registros ?? []),
+      };
     },
     'empezar': writeAsync(practice.start),
     'pista': write(practice.cue),

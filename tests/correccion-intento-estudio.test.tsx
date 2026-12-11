@@ -15,7 +15,7 @@ import type { LecturaIntento } from "../components/estudio/tipos.ts";
 
 const nada = () => {};
 const VALORADO: LecturaIntento = {
-	titulo: "Caminos mínimos", sinDefinir: false,
+	titulo: "Caminos mínimos", sinDefinir: false, registrosSinVigencia: [],
 	attempt: {
 		id: "a1", unitId: "u1", taskKind: "libre", status: "graded", confidence: 60, cueLevel: 0, answer: "Porque no revisa distancias fijadas.",
 		judgments: [{ fidelity: 2, failureType: "precision", rationale: "Le falta el porqué." }],

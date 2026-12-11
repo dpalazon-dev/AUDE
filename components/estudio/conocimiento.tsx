@@ -22,6 +22,7 @@ import {
 	CLUSTER_LIGHTNESS, GraphCanvasRenderer, type CanvasCluster, type CanvasColors, type CanvasData, type NodeMark,
 } from "@/components/graph-canvas";
 import { llamarEstudio } from "./llamar";
+import { fechaCorta } from "./fecha";
 import { BandaSuperior, CabeceraPagina, Vacio } from "./marco";
 import { rutaCuaderno } from "./cuadernos";
 import { rutaLector } from "./documentos";
@@ -379,13 +380,6 @@ const resumen = (n: NodoGrafo): DetalleNodo => ({
 
 const dos = (n: number) => String(n).padStart(2, "0");
 const hoyLocal = () => { const d = new Date(); return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`; };
-/** `12/11/2026` de un instante (en la zona local) o de un día `AAAA-MM-DD`. */
-export function fechaCorta(valor: string): string {
-	const dia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
-	if (dia) return `${dia[3]}/${dia[2]}/${dia[1]}`;
-	const d = new Date(valor);
-	return Number.isNaN(d.getTime()) ? valor : `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}`;
-}
 
 const TIPO_PRUEBA: Record<PruebaGrafo["tipo"], string> = { intento: "Intento", reconstruccion: "Reconstrucción", volcado: "Volcado" };
 

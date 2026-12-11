@@ -23,6 +23,7 @@ import { useAbrirConversacion } from "./abrir-conversacion";
 import { TextoConMates } from "./texto-con-mates";
 import { EditorMarkdown } from "./editor-markdown";
 import { Origen } from "./origen";
+import { fechaCorta } from "./fecha";
 import type { IntentoPublico, LecturaIntento, LecturaUnidad, Tarea, TipoFallo } from "./tipos";
 import { useConfirmar } from "@/components/use-confirmar";
 
@@ -55,6 +56,18 @@ const conVuelta = (ruta: string, volver?: string, otros: Record<string, string> 
 /** Lo que dice la pantalla, en la unidad y junto a la rúbrica, mientras la unidad no tenga Capacidad y Criterio. Se calcula
  * del estado actual (`sinDefinir` de la lectura) y no se guarda. */
 export const AVISO_SIN_DEFINIR = "sin criterio declarado: la rúbrica la dedujo el modelo del título";
+
+/** Una frase por estado de los registros sobre los que se generó la tarea y que hoy están retirados o sustituidos: informa, no bloquea ni cambia nada.
+ * De varios sustituidos solo se dice la fecha si es uno. */
+export function avisosSinVigencia(registros: LecturaIntento["registrosSinVigencia"]): string[] {
+	const retirados = registros.filter(r => r.estado === "retirado").length;
+	const sustituidos = registros.filter(r => r.estado === "sustituido");
+	const el = sustituidos.length === 1 && sustituidos[0]!.sustituidoEl ? ` el ${fechaCorta(sustituidos[0]!.sustituidoEl)}` : "";
+	return [
+		...(retirados === 0 ? [] : [`Esta tarea se generó sobre ${retirados === 1 ? "un registro que ya no está" : `${retirados} registros que ya no están`} en la base (${retirados === 1 ? "retirado" : "retirados"}).`]),
+		...(sustituidos.length === 0 ? [] : [`Esta tarea se generó sobre ${sustituidos.length === 1 ? "un hecho sustituido" : `${sustituidos.length} hechos sustituidos`}${el}.`]),
+	];
+}
 
 /** Una pregunta de recuperación de un cuaderno (ticket 09): se practica en vez de la tarea que prepara el modelo. */
 export interface PreguntaCuaderno { cuaderno: string; bloque: string }
@@ -272,6 +285,12 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 					{intento.cues.map((c, i) => <li key={i}><TextoConMates className="[--lh-prose-size:14px] [&_p]:inline">{c}</TextoConMates></li>)}
 				</ol>
 			)}
+			{avisosSinVigencia(intento.registrosSinVigencia).map(texto => (
+				<p key={texto} data-aviso="sin-vigencia" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+					<span>{texto}</span>
+					<Origen origen="calculado" />
+				</p>
+			))}
 		</section>
 	);
 
@@ -558,7 +577,7 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 	const pintar = (r: IntentoPublico | { attempt: IntentoPublico; warning: string | null }) => {
 		const publico = "warning" in r ? r.attempt : r;
 		setAviso("warning" in r ? r.warning : null);
-		setIntento(prev => ({ ...publico, titulo: prev?.titulo ?? "", sinDefinir: prev?.sinDefinir ?? false }));
+		setIntento(prev => ({ ...publico, titulo: prev?.titulo ?? "", sinDefinir: prev?.sinDefinir ?? false, registrosSinVigencia: prev?.registrosSinVigencia ?? [] }));
 	};
 	const operar = async (operacion: string, entrada: Record<string, unknown> = {}, espera: string | null = null) => {
 		setOcupado(true);
