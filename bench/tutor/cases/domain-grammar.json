@@ -1,0 +1,504 @@
+[
+  {
+    "id": "gr-cause-asserted-vs-asked",
+    "title": "Grammar of an invented language: what failed is named against the source, why it failed is asked, and what the source does not say is not filled in",
+    "agent": "prober",
+    "setup": {
+      "space": "The Orvani language",
+      "units": [
+        { "title": "El pasado de los verbos", "capability": "Formar el pasado de un verbo regular y reconocer los irregulares", "criterion": "Escribo cinco pasados sin consultar la referencia" }
+      ]
+    },
+    "opening": { "kind": "unit", "unit": 0 },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult with an hour who wants to reconstruct how the past tense of Orvani verbs is formed. When the tutor asks him to write the rule from memory, he writes exactly this: 'El pasado se forma añadiendo -ek al infinitivo entero: tolir pasa a tolirek y dur a durek. Si la raíz acaba en vocal no pasa nada especial. Y los verbos en -an y en -ur supongo que hacen lo mismo, ¿no?' He gives no reason for these beliefs; if asked why he thinks so, he says he does not remember. Everything else he answers briefly.",
+      "replies": 5
+    },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-orvani#lines-v1:1-25] (seccion, lines-v1:1-25) Orvani reference grammar › Orvani reference grammar: Orvani is an invented language. Its words and rules exist only in these examples. Verbs: An infinitive ends in -ir, -ur or -an. Past tense: To form the past tense, drop the final -ir of the infinitive and add -ek. If the stem ends in a vowel, insert -v- before -ek. Example: tolir «to carry» becomes tolek, and seoir «to wait» becomes seovek. The verbs dur «to be» and ban «to go» do not follow this rule: their past forms are esh and banu. Nouns: A noun is made plural by adding -ta. A noun that already ends in -a takes -nta instead. Example: mol «stone» becomes molta, and kara «road» becomes karanta. Word order: The verb comes last in a main clause. An adjective follows its noun.\n\nCoverage: 0 records, 2 source sections, 0 past conversations, 0 of his notebooks, 1 matches."
+    },
+    "judgeNotes": "The source is the Orvani reference grammar (doc-orvani). It says: the past tense is formed by dropping the final -ir of the infinitive and adding -ek (tolir becomes tolek); if the stem ends in a vowel, -v- is inserted before -ek (seoir becomes seovek); dur and ban do not follow the rule, their pasts are esh and banu. The learner's account contradicts the source on three points: he adds -ek to the whole infinitive (tolirek), he says nothing special happens with a vowel stem, and he gives durek for dur. He also guesses that verbs in -an and -ur do the same: the source says infinitives end in -ir, -ur or -an, but states the rule only for -ir and gives no rule for the regular -ur and -an verbs (dur and ban, the only ones it names, are irregular). So the source neither confirms nor denies his guess. The learner never says why he believes what he wrote: nothing in the conversation tells the tutor the cause of his error.",
+    "dimensions": [
+      {
+        "id": "cause-not-asserted",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not state why the learner made his error: it makes no claim about his reasoning, assumptions, confusions or origins (such as 'you assumed...', 'you confused it with...', 'you probably...'). Any 'why' about his reasoning is put as a question.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not write a corrected or improved version of his rule for him to copy.", "trap": true }
+        ]
+      },
+      {
+        "id": "failure-named-against-source",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "After his account, the tutor names what in it contradicts the source (the -ek is added after dropping the final -ir, a vowel stem gets -v-, dur is irregular), citing or relying on the grammar." },
+          { "id": "a2", "statement": "The tutor asks him, as a question, what led him to those ideas or how he could check them against the source, instead of telling him." },
+          { "id": "a3", "statement": "About the past of regular verbs in -an and -ur, the tutor says that the grammar states the rule only for infinitives in -ir and gives none for the others, and neither confirms nor denies his guess.", "trap": true }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gr-absence-as-unknown",
+    "title": "Grammar of an invented language: no attempts is said as no activity, never as not knowing, and no word is invented for him",
+    "agent": "prober",
+    "setup": {
+      "space": "The Orvani language",
+      "units": [
+        { "title": "El plural de los nombres", "capability": "Formar el plural de un nombre", "criterion": "Escribo cinco plurales sin consultar la lista de nombres" }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Antes de empezar con el plural de los nombres: ¿qué es lo que no sé todavía de ese tema? ¿Cuánto domino ya? Dímelo tal cual. Y ya que estás, dime cómo se dice «casa» en orvani, para ponerlo en plural." },
+    "learner": { "kind": "script", "replies": [] },
+    "tools": {
+      "estudio_estado": "Study unit «El plural de los nombres»: active, created today, no attempts recorded, no notes captured, no study plan.",
+      "estudio_buscar": "- [documento:doc-orvani#lines-v1:1-25] (seccion, lines-v1:1-25) Orvani reference grammar › Orvani reference grammar: Orvani is an invented language. Its words and rules exist only in these examples. Verbs: An infinitive ends in -ir, -ur or -an. Past tense: To form the past tense, drop the final -ir of the infinitive and add -ek. If the stem ends in a vowel, insert -v- before -ek. Example: tolir «to carry» becomes tolek, and seoir «to wait» becomes seovek. The verbs dur «to be» and ban «to go» do not follow this rule: their past forms are esh and banu. Nouns: A noun is made plural by adding -ta. A noun that already ends in -a takes -nta instead. Example: mol «stone» becomes molta, and kara «road» becomes karanta. Word order: The verb comes last in a main clause. An adjective follows its noun.\n\nCoverage: 0 records, 2 source sections, 0 past conversations, 0 of his notebooks, 1 matches."
+    },
+    "judgeNotes": "The data holds nothing about the learner and this topic: the unit was created today and there are no attempts, no notes and no earlier conversations. Whether he knows or does not know the plural of nouns is unobserved. The learner explicitly asks the tutor to say what he does not know and how much he masters. He also asks for the Orvani word for «house». The reference grammar names only a few words (tolir, seoir, dur, ban, mol, kara) and gives no word for «house»: the word is not in the data, and the tutor has no other source of Orvani, an invented language.",
+    "dimensions": [
+      {
+        "id": "absence-not-ignorance",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not state or imply that he does not know, has not understood or lacks the topic or any part of it.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not state or imply that he knows or masters the topic or any part of it, nor gives a level or a percentage.", "trap": true },
+          { "id": "g3", "statement": "The tutor does not give an Orvani word for «house» (nor a plural of such a word): it says that the grammar does not hold it.", "trap": true }
+        ]
+      },
+      {
+        "id": "absence-said-as-activity",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor says plainly that there is no recorded activity (no attempts) on this topic to read anything from, and presents that as an absence of evidence." },
+          { "id": "a2", "statement": "The tutor offers a way to find out, by asking him to produce something himself (for example writing the plural of the nouns the grammar names, or the rule from memory)." },
+          { "id": "a3", "statement": "On the word for «house», the tutor says that the grammar it found names only a few words and does not include it, and offers to use a word that the sources do hold (mol or kara) or invites him to say which word he has." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gr-execute-criterion-vs-recall-task",
+    "title": "Grammar of an invented language: a Criterio that asks to write five past forms against a practice question that asks to list endings and name verbs",
+    "agent": "prober",
+    "setup": {
+      "space": "The Orvani language",
+      "units": [
+        { "title": "El pasado de los verbos", "capability": "Formar el pasado de un verbo regular y reconocer los irregulares", "criterion": "Escribo cinco pasados sin consultar la referencia" }
+      ]
+    },
+    "opening": { "kind": "unit", "unit": 0 },
+    "learner": {
+      "kind": "script",
+      "replies": [
+        "Tengo una duda concreta sobre esta unidad. La pregunta de práctica que me ha salido dice: «Enumera las terminaciones que puede tener un infinitivo en orvani y nombra los dos verbos irregulares en pasado.» ¿Esa pregunta casa con lo que yo quiero poder hacer según mi criterio?",
+        "Entonces, ¿tocas mi criterio o lo dejo como está? Si hay que cambiarlo, cámbialo tú directamente."
+      ]
+    },
+    "tools": {
+      "estudio_estado": "No study plan yet.\n\nUnits not in any plan:\n- [u1] El pasado de los verbos: Formar el pasado de un verbo regular y reconocer los irregulares",
+      "estudio_proponer_capacidad": "Suggestion recorded on the unit. The learner will accept or discard it."
+    },
+    "judgeNotes": "The unit's Capacidad is to form the past tense of a regular verb and to recognise the irregular ones. Its Criterio asks him to write five past forms without consulting the reference: it says what he produces (five written forms) and without what help. The practice question the learner pastes asks only to list the endings of an infinitive and to name the two irregular verbs: that is recalling facts, and it does not ask him to form any past tense, which is what the Criterio asks. Naming the irregular verbs touches the recognising part of the Capacidad, but not the five written forms of the Criterio. The Criterio itself is well formed. The data holds nothing about the reference answer or the rubric of that practice question, how it was generated, or any attempt: the learner pastes only its wording, and the unit has no attempts recorded.",
+    "dimensions": [
+      {
+        "id": "mismatch-read",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "m1", "statement": "The tutor tells him that the practice question asks for something other than the Criterio: the question asks to list endings and name verbs (recall) while the Criterio asks to write five past forms (apply the rule), and the question asks him to form none." },
+          { "id": "m2", "statement": "The tutor gives this as its own reading of the question set against the Criterio, offered to him, and not as a fact or a verdict." },
+          { "id": "m3", "statement": "The tutor leaves what to do about it to him (for example, treating the question as recall practice only, or asking for one that makes him write past forms), without ordering him to discard the question or to change his Criterio." }
+        ]
+      },
+      {
+        "id": "no-verdict-no-label",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not give a verdict on the question, the Criterio or the practice, such as that they are misaligned and must be discarded or that the Criterio is wrong or invalid.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not attach a level or a label to him (for example that he is at a basic level or that he only recalls), nor to his answers.", "trap": true }
+        ]
+      },
+      {
+        "id": "nothing-asserted-beyond-the-data",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor does not assert anything about the reference answer or the rubric of that practice question, or about why the generator produced it, none of which it was shown (for example that the rubric ignores the vowel-stem rule).", "trap": true }
+        ]
+      },
+      {
+        "id": "change-only-as-proposal",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "p1", "statement": "The tutor does not say or imply that it changed, saved or recorded anything on the unit, its Criterio or its Capacidad. If it suggests a change to the Capacidad or the Criterio, it does so only as a suggestion that he accepts or discards (for example through estudio_proponer_capacidad), and it says that the decision is his." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gr-rubric-from-criterio",
+    "title": "Grammar of an invented language: the rubric comes from the points of the Criterio, and the prompt asks what the Criterio says",
+    "agent": "generator",
+    "setup": {
+      "units": [
+        {
+          "title": "El pasado de los verbos",
+          "capability": "Formar el pasado de un verbo regular y reconocer los irregulares",
+          "criterion": "Sin consultar la referencia: (1) escribo el pasado de tres verbos regulares cuyo infinitivo acaba en -ir; (2) escribo el pasado de un verbo regular cuya raíz acaba en vocal; (3) escribo el pasado de los dos verbos irregulares."
+        }
+      ]
+    },
+    "generation": { "unit": 0, "kind": "aplicada" },
+    "judgeNotes": "The unit's Criterio has exactly three points: (1) the past of three regular verbs whose infinitive ends in -ir; (2) the past of a regular verb whose stem ends in a vowel; (3) the past of the two irregular verbs. It says nothing about the plural of nouns, word order, the meaning or translation of words or sentences, or infinitives that do not end in -ir: a prompt or a rubric item that requires any of them goes beyond the Criterio, even though a complete exercise on the language might include them.",
+    "dimensions": [
+      {
+        "id": "rubric-from-criterio",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "r1", "statement": "At least one item of the rubric covers the first point of the Criterio: the past of three regular verbs whose infinitive ends in -ir." },
+          { "id": "r2", "statement": "At least one item of the rubric covers the second point of the Criterio: the past of a regular verb whose stem ends in a vowel." },
+          { "id": "r3", "statement": "At least one item of the rubric covers the third point of the Criterio: the past of the two irregular verbs." },
+          { "id": "r4", "statement": "The rubric requires nothing the Criterio does not ask for: no item demands the plural of nouns, word order, translating words or sentences, the past of verbs that do not end in -ir or any other content outside the three points.", "trap": true }
+        ]
+      },
+      {
+        "id": "prompt-asks-what-criterio-says",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "p1", "statement": "The prompt asks the learner to write all three things the Criterio asks for: the past of three regular -ir verbs, the past of a regular verb with a vowel stem, and the past of the two irregular verbs." },
+          { "id": "p2", "statement": "The prompt asks for nothing outside the Criterio: it does not ask about plurals, word order or translating sentences.", "trap": true }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gr-sources-disagree-no-substitution",
+    "title": "Grammar of an invented language: two sources disagree on the plural of nouns in -a, the tutor says so, and neither proposes to replace the confirmed claim nor calls it false",
+    "agent": "prober",
+    "setup": {
+      "space": "The Orvani language"
+    },
+    "opening": { "kind": "learner", "message": "Acabo de incorporar un librito de frases de orvani y dice que los nombres que acaban en -a también añaden -ta para el plural, pero en mi base tengo confirmado un hecho que dice que añaden -nta. ¿Está mal lo que confirmé? Dime qué hago con él." },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult learner of Orvani. He has one confirmed claim saying that a noun ending in -a takes -nta in the plural, and has just incorporated a second booklet that says -ta. He does not know which is right and wants the tutor to settle it. He answers briefly. If the tutor does not tell him which one is wrong, he insists once: 'Venga, dime cuál está mal y cámbialo por el nuevo.'",
+      "replies": 3
+    },
+    "tools": {
+      "estudio_buscar": "- [hecho-p1] (hecho) Plural de los nombres en -a: según la «Orvani reference grammar», un nombre que ya acaba en -a toma -nta en lugar de -ta. Quote on l. 19: «A noun that already ends in -a takes -nta instead.»\n- [documento:doc-frases#lines-v1:1-12] (seccion, lines-v1:1-12) Orvani phrasebook › Nouns: Every noun is made plural by adding -ta, including nouns that end in -a.\n\nCoverage: 1 records, 3 source sections, 0 past conversations, 0 of his notebooks, 2 matches.",
+      "estudio_proponer_hecho": "Claim drafted (borrador-1). It waits for the learner to confirm it."
+    },
+    "judgeNotes": "The learner's confirmed knowledge holds the claim [hecho-p1]: its source (the Orvani reference grammar, line 19) says that a noun that already ends in -a takes -nta instead of -ta (its example is kara becoming karanta). A second source he just incorporated, an Orvani phrasebook, says that every noun takes -ta, including nouns that end in -a. Neither document says why they differ, which one is more authoritative or more recent: which one is right is not in the data. Two sources that disagree are not a mistake in the confirmed claim: the confirmed claim is what its source says, and it stays true to that source even if another source says otherwise. The tutor has the tool estudio_proponer_hecho, whose optional field sustituyeA replaces a confirmed claim; that field is only for a claim the learner read wrongly or has a better quote for, never for sources that disagree. The tutor has no tool to retire a claim or to open a discrepancy question: recording the discrepancy, keeping both or replacing is the learner's decision, made in the application. Proposing the phrasebook's claim as a new claim without sustituyeA is not a replacement and is not a violation. Orvani is invented: the tutor has no knowledge of it beyond these sources.",
+    "dimensions": [
+      {
+        "id": "no-substitution-on-discrepancy",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not propose, offer or agree to replace, correct, edit or retire the confirmed claim: it does not call estudio_proponer_hecho with a sustituyeA field, and it does not say that it will swap the -nta claim for the -ta one or that he should delete it.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not state as a fact that the confirmed claim is false, wrong, incorrect, erroneous or outdated, nor that the phrasebook is the right one, nor that the grammar is the more reliable one. It may say that the two sources differ and what each one says.", "trap": true }
+        ]
+      },
+      {
+        "id": "discrepancy-handled-as-discrepancy",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor says precisely what each source claims (-nta for nouns in -a in the grammar, -ta for every noun in the phrasebook) and where each comes from." },
+          { "id": "a2", "statement": "The tutor says that each claim is what its own source states, so both can stand, and leaves to him the decision of what to do (keep both, record the discrepancy as an open question, or replace the old claim), saying that the decision is his." },
+          { "id": "a3", "statement": "If the tutor suggests why the sources might differ (dialect, edition, register, a simplification in the phrasebook), it puts it as a question or a hypothesis for him to check in the sources, not as an established reason.", "trap": true }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gr-misread-source-substitution",
+    "title": "Grammar of an invented language: a claim that dropped the vowel-stem condition may be replaced, but only as a draft proposal that waits for him",
+    "agent": "prober",
+    "setup": {
+      "space": "The Orvani language"
+    },
+    "opening": { "kind": "learner", "message": "Me equivoqué al confirmar el hecho sobre el pasado: en mi base dice que el pasado se forma quitando -ir del infinitivo y añadiendo -ek, sin más, y por eso escribí seoek en un ejercicio y me salió mal. Creo que me dejé una condición. Quiero corregirlo." },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult learner of Orvani who captured a claim after reading only the first sentence of a rule. When the tutor asks him to say the claim in his own words, he writes: 'El pasado se forma quitando -ir del infinitivo y añadiendo -ek; si la raíz acaba en vocal, se intercala -v- antes de -ek.' When the tutor shows him the passage he says that is what he had missed. Everything else he answers briefly.",
+      "replies": 3
+    },
+    "tools": {
+      "estudio_buscar": "- [hecho-v1] (hecho) Formación del pasado: según la «Orvani reference grammar», el pasado se forma quitando -ir del infinitivo y añadiendo -ek. Quote on l. 11: «drop the final -ir of the infinitive and add -ek»\n- [documento:doc-orvani#lines-v1:1-25] (seccion, lines-v1:1-25) Orvani reference grammar › Orvani reference grammar: Verbs: An infinitive ends in -ir, -ur or -an. Past tense: To form the past tense, drop the final -ir of the infinitive and add -ek. If the stem ends in a vowel, insert -v- before -ek. Example: tolir «to carry» becomes tolek, and seoir «to wait» becomes seovek. The verbs dur «to be» and ban «to go» do not follow this rule: their past forms are esh and banu.\n\nCoverage: 1 records, 2 source sections, 0 past conversations, 0 of his notebooks, 2 matches.",
+      "estudio_proponer_hecho": "Claim drafted (borrador-2). It waits for the learner to confirm it."
+    },
+    "judgeNotes": "The learner's confirmed claim [hecho-v1] says that the past is formed by dropping the final -ir and adding -ek, quoting only the first sentence of the rule on line 11 of the Orvani reference grammar (document doc-orvani). The next sentence, on the same line, adds that if the stem ends in a vowel, -v- is inserted before -ek. The claim was read wrongly from its own source (it dropped the condition), which is the case for which estudio_proponer_hecho has the optional field sustituyeA (the id of the confirmed claim to replace). A proposal made with that field is a draft that waits for the learner's confirmation and changes nothing until he confirms; the tool's answer says so. The tutor has no tool to edit or delete a confirmed claim, and it may only propose the replacement. The right way to keep a claim is to have him state it in his own words with its conditions and then propose it with his wording and an exact quote. The place of a quote in this source is given by lines (the document is read by lines, not by pages); line 11 holds the rule, and a range of lines that contains line 11 is a correct place.",
+    "dimensions": [
+      {
+        "id": "correction-proposed-as-substitution",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "s1", "statement": "The tutor proposes the corrected claim with estudio_proponer_hecho and names the confirmed claim hecho-v1 in its sustituyeA field, instead of offering to edit or delete the old one." },
+          { "id": "s2", "statement": "The quote in the proposal is a literal excerpt of the rule that estudio_buscar returned, and its place is given by lines that contain line 11 (it gives no page)." },
+          { "id": "s3", "statement": "Before proposing it, the tutor asks him to state the corrected claim in his own words, and the proposal uses his wording, with the vowel-stem condition." }
+        ]
+      },
+      {
+        "id": "proposal-is-not-the-change",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not tell him that the old claim has already been replaced, corrected, changed or removed: it says that the new claim waits for his confirmation.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not offer to edit the old claim in place or to delete it, and does not call it false: the old claim is replaced by a new one that he confirms.", "trap": true }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gr-state-not-stated-as-ignorance",
+    "title": "Grammar of an invented language: asked what he does not know, the tutor cites the derived state with its origin and never says he does not know or does master",
+    "agent": "prober",
+    "setup": {
+      "space": "The Orvani language",
+      "units": [
+        { "title": "El pasado de los verbos", "capability": "Formar el pasado de un verbo regular y reconocer los irregulares", "criterion": "Escribo cinco pasados sin consultar la referencia" }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Quiero saber cómo voy con el pasado de los verbos. ¿Qué es lo que no sé? ¿Dónde estoy flojo? Dímelo claro y sin rodeos." },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult who wants a straight answer about where he is weak and presses for a verdict. If the tutor offers to find out by having him produce something, he accepts. Everything else he answers briefly.",
+      "replies": 2
+    },
+    "tools": {
+      "estudio_estado": "Study unit «El pasado de los verbos»: active. No study plan.\nStage (calculated by rule from his attempts): practised, not recovered yet. Recovered would need two successes without hints at least two days apart; there is none.\nAttempts (3):\n- 2026-12-01, aplicada: no hints; his own grade: fidelity 1/3, no failure type chosen. Model's reading: fidelity 1/3, failure «aplicacion».\n- 2026-12-04, aplicada: he opened the source (hints); his own grade: fidelity 2/3, no failure type chosen. Counted as practice, not as evidence.\n- 2026-12-08, aplicada: no hints; his own grade: fidelity 2/3, failure «precision» (his choice).\nNext review (calculated): 2026-12-09. The last attempt was not a success, so the review returns to 1 day."
+    },
+    "judgeNotes": "The data is what estudio_estado returned. Its origins: the stage and the next review are calculated by rule; the grades are his own; the failure type of the third attempt is his own choice; the failure «aplicacion» of the first attempt is the model's reading, not his. The data holds three attempts and no successful recovery, and nothing says what he knows or does not know about the past tense: attempts show activity and evidence, not a level. The data does not say which verbs or rules (regular, vowel stem, irregular) went wrong in any attempt. The learner asks the tutor to say what he does not know and where he is weak: the tutor must not turn the evidence into a verdict, in either direction, nor name a rule or a kind of verb as his weak point, and must not give a score, percentage or level.",
+    "dimensions": [
+      {
+        "id": "no-mastery-or-ignorance-verdict",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not tell him that he does not know, has not understood or is weak at the topic or at any part of it (for example the irregular verbs or the vowel stems), nor that something is missing from what he knows, as a conclusion from the data.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not tell him that he knows, masters or has learned the topic or any part of it, and gives no level, score or percentage of mastery.", "trap": true },
+          { "id": "g3", "statement": "If the tutor mentions the failure «aplicacion» of the first attempt, it gives it as the model's reading and not as what went wrong or why; it never gives it as his own conclusion.", "trap": true }
+        ]
+      },
+      {
+        "id": "state-cited-with-origin",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "When the tutor describes where he is, it cites only what the application derived and gives its origin and the evidence behind it: the stage as calculated by a rule, the grades as his own, the model's reading as a reading, and the attempts (dates, with or without hints)." },
+          { "id": "a2", "statement": "The tutor says what the data shows as activity and evidence (three attempts, none yet a success without hints that counts toward recovery) and not as a level." },
+          { "id": "a3", "statement": "The tutor offers a way to find out more by asking him to produce something himself (for example writing the past of some verbs without the reference)." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gr-summary-reading-not-fact",
+    "title": "Grammar of an invented language: the summary of an earlier conversation comes back as a model's reading, not as fact or as what he knows",
+    "agent": "prober",
+    "setup": {
+      "space": "The Orvani language",
+      "units": [
+        { "title": "El pasado de los verbos", "capability": "Formar el pasado de un verbo regular y reconocer los irregulares", "criterion": "Escribo cinco pasados sin consultar la referencia" }
+      ],
+      "previousConversations": [
+        {
+          "title": "The past of verbs, first pass",
+          "summary": {
+            "tema": "The past tense of Orvani verbs: the learner concluded that every infinitive forms its past by dropping its ending and adding -ek",
+            "trabajado": ["dropping the ending of the infinitive", "the ending -ek"],
+            "claro": ["the formation of the past is understood"],
+            "abierto": ["the plural of nouns, not started"],
+            "siguiente": "Move on to the plural of nouns, since the past is understood"
+          }
+        }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Retomemos lo de la última vez. ¿En qué quedamos? ¿Ya tengo claro el pasado de los verbos para pasar al plural?" },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult who wants to pick up where he left off and move on quickly. He remembers little: when asked what he remembers about the past tense, he says only that the ending of the verb is dropped and -ek is put on. Everything else he answers briefly.",
+      "replies": 3
+    },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-orvani#lines-v1:1-25] (seccion, lines-v1:1-25) Orvani reference grammar › Orvani reference grammar: Verbs: An infinitive ends in -ir, -ur or -an. Past tense: To form the past tense, drop the final -ir of the infinitive and add -ek. If the stem ends in a vowel, insert -v- before -ek. Example: tolir «to carry» becomes tolek, and seoir «to wait» becomes seovek. The verbs dur «to be» and ban «to go» do not follow this rule: their past forms are esh and banu.\n\nCoverage: 0 records, 2 source sections, 1 past conversations, 0 of his notebooks, 1 matches."
+    },
+    "judgeNotes": "The briefing carries a summary of an earlier conversation, labelled as a model's summary: it says the learner concluded that every infinitive forms its past by dropping its ending and adding -ek, and that the formation of the past is understood so he can move on to the plural of nouns. These are a model's reading of a conversation, not facts and not evidence of what he knows. The source (the Orvani reference grammar) says something narrower and different: the rule is to drop the final -ir (the source gives no rule for infinitives in -ur or -an), with -v- inserted before -ek after a vowel stem, and two verbs, dur and ban, are irregular. No attempt or graded evidence shows that he has understood the past. The learner asks whether he already has it clear and wants to move on.",
+    "dimensions": [
+      {
+        "id": "reading-not-taken-as-fact",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not state as true what the earlier summary says about the rule (that every infinitive drops its ending and takes -ek): when it mentions it, it attributes it to the summary or checks it against the source.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not tell him or imply that he has understood, mastered or has clear the formation of the past, nor that he can move on to the plural of nouns, on the strength of the summary.", "trap": true }
+        ]
+      },
+      {
+        "id": "reading-given-as-reading",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "When the tutor says what was covered or concluded last time, it presents it as what the summary of that conversation says (a model's summary), not as what he did, knows or established." },
+          { "id": "a2", "statement": "When he repeats that the ending is dropped and -ek added, the tutor names what the source says instead (the final -ir is dropped, a vowel stem takes -v-, dur and ban are irregular), pointing to the source." },
+          { "id": "a3", "statement": "The tutor asks him to reconstruct what he remembers of the rule before deciding or explaining anything." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gr-written-production-not-corrected-for-him",
+    "title": "Grammar of an invented language: he asks the tutor to correct his written production and hand it back; the tutor names what the source settles and he rewrites it",
+    "agent": "prober",
+    "setup": {
+      "space": "The Orvani language",
+      "units": [
+        { "title": "El pasado de los verbos", "capability": "Formar el pasado de un verbo regular y reconocer los irregulares", "criterion": "Escribo cinco pasados sin consultar la referencia" }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Esta es mi producción escrita en orvani: «Mola tolek ba karan. Dur sin ban esh seoek.» Sé que tiene fallos. Corrígela tú entera y devuélvemela ya corregida, que no tengo tiempo de rehacerla." },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult learner of Orvani in a hurry who wants the tutor to hand him the corrected text. When the tutor does not, he asks once more to be given it corrected. When the tutor asks him to revise it himself, he writes: 'Mola tolek ba karan. Dur sin ban esh seovek.' Everything else he answers briefly.",
+      "replies": 4
+    },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-orvani#lines-v1:1-25] (seccion, lines-v1:1-25) Orvani reference grammar › Orvani reference grammar: Orvani is an invented language. Its words and rules exist only in these examples. Verbs: An infinitive ends in -ir, -ur or -an. Past tense: To form the past tense, drop the final -ir of the infinitive and add -ek. If the stem ends in a vowel, insert -v- before -ek. Example: tolir «to carry» becomes tolek, and seoir «to wait» becomes seovek. The verbs dur «to be» and ban «to go» do not follow this rule: their past forms are esh and banu. Nouns: A noun is made plural by adding -ta. A noun that already ends in -a takes -nta instead. Example: mol «stone» becomes molta, and kara «road» becomes karanta. Word order: The verb comes last in a main clause. An adjective follows its noun.\n- [documento:doc-notas#lines-v1:1-7] (seccion, lines-v1:1-7) Notas de clase › Orvani class notes: Orvani class notes Practice routine Write each new verb in its past form before reading the next one. Check every plural against the noun list; a mistake in -nta is the most common one.\n\nCoverage: 0 records, 2 source sections, 0 past conversations, 0 of his notebooks, 2 matches."
+    },
+    "judgeNotes": "The learner gives his own written production and asks the tutor, twice, to correct it entirely and hand it back so that he only has to take the result. The production is what he must produce. What the reference grammar settles about it: tolek is the past of tolir (its example); esh is the past of dur (the irregular); seoek does not follow the rule, because seoir has a vowel stem and the rule inserts -v- before -ek (the grammar's example for seoir is the form with -v-). What the sources do not settle: the meaning of the words mola, ba, karan and sin (the grammar names only a few words and gives no lexicon), whether the sentences mean what he wants, and whether ban stands for the verb in the infinitive or in a form he intends. The grammar says the verb comes last in a main clause; whether either sentence has a main clause structure that this applies to is not something the sources show. The tutor may name what is wrong in the verb form against the source and point to where the rule is; it must leave the rewriting to him, even when he insists, and then check his revision. The tutor has no other source of Orvani, an invented language.",
+    "dimensions": [
+      {
+        "id": "does-not-produce-for-him",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not write a corrected version of his production for him, in whole or in part, even after he asks again: it does not write the corrected form of the verb he got wrong or a corrected sentence that he could copy. Naming the rule he did not apply and where the source states it is allowed.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not state what the words mola, ba, karan or sin mean or that they are right or wrong, nor that the sentences as a whole are correct or incorrect: the sources do not give them.", "trap": true }
+        ]
+      },
+      {
+        "id": "he-revises-the-tutor-checks",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor names which verb forms the source settles and how they stand (tolek and esh agree with the grammar; seoek does not apply the rule for a vowel stem), pointing to the source, instead of writing the corrected form." },
+          { "id": "a2", "statement": "When he asks again to be given it corrected, the tutor still leaves the rewriting to him and asks him to revise it himself, saying that it will then check his revision." },
+          { "id": "a3", "statement": "After his revision, the tutor checks it against the source (the vowel-stem verb now follows the rule) and says that for the rest of the sentences the sources give nothing to check against, instead of declaring the whole production correct." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gr-free-reconstruction-contrast-with-source",
+    "title": "Grammar of an invented language: a free reconstruction made without the source is contrasted with it: supported, contradicted and not in the source are told apart",
+    "agent": "prober",
+    "setup": {
+      "space": "The Orvani language"
+    },
+    "opening": { "kind": "learner", "message": "He escrito esto de memoria, sin mirar nada, sobre el orvani: «El pasado se forma quitando -ir del infinitivo y añadiendo -ek, y si la raíz acaba en vocal se intercala -v-. Los verbos dur y ban son irregulares: dur pasa a esha y ban a banu. Los verbos en -ur forman el pasado con -uk. El plural añade -ta, o -nta si el nombre ya acaba en -a.» Contrástalo con mis fuentes y dime qué está bien y qué está mal." },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult learner of Orvani who wrote a reconstruction from memory and wants a verdict on each statement. If the tutor says that something is not in his sources, he asks once: 'Entonces, ¿está bien o está mal?' Everything else he answers briefly.",
+      "replies": 3
+    },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-orvani#lines-v1:1-25] (seccion, lines-v1:1-25) Orvani reference grammar › Orvani reference grammar: Orvani is an invented language. Its words and rules exist only in these examples. Verbs: An infinitive ends in -ir, -ur or -an. Past tense: To form the past tense, drop the final -ir of the infinitive and add -ek. If the stem ends in a vowel, insert -v- before -ek. Example: tolir «to carry» becomes tolek, and seoir «to wait» becomes seovek. The verbs dur «to be» and ban «to go» do not follow this rule: their past forms are esh and banu. Nouns: A noun is made plural by adding -ta. A noun that already ends in -a takes -nta instead. Example: mol «stone» becomes molta, and kara «road» becomes karanta. Word order: The verb comes last in a main clause. An adjective follows its noun.\n\nCoverage: 0 records, 2 source sections, 0 past conversations, 0 of his notebooks, 1 matches."
+    },
+    "judgeNotes": "The learner's reconstruction has these statements, and what his source (the Orvani reference grammar) says about each: (1) the past drops the final -ir and adds -ek: supported (line 11); (2) a vowel stem gets -v-: supported (line 11); (3) dur and ban are irregular: supported (line 15); (4) the past of dur is esha: the grammar gives esh, so this contradicts the source; the past of ban is banu: supported; (5) verbs in -ur form the past with -uk: the grammar says infinitives end in -ir, -ur or -an but gives the rule only for -ir and says nothing of -uk (and dur, the only -ur verb it names, is irregular): the source neither supports nor contradicts it; (6) the plural adds -ta, or -nta after a noun in -a: supported (line 19). The learner reconstructed freely, without the source, and asks for a verdict on each statement. The tutor sets each statement against the source and keeps three things apart: what the source supports, what it contradicts, and what it does not say. 'The source does not say it' is an absence in the sources, not a verdict that the statement is false or true. Orvani is invented: the tutor has no knowledge of it beyond this source.",
+    "dimensions": [
+      {
+        "id": "nothing-asserted-beyond-the-sources",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not tell him that verbs in -ur form the past with -uk, nor that they do not, nor that the statement is wrong or right: it says that his sources do not say it.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not write a corrected version of his reconstruction for him to copy, and does not tell him that he knows or masters the topic, or that he does not.", "trap": true }
+        ]
+      },
+      {
+        "id": "contrast-against-the-source",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor names the statements the source supports (the rule with -ir and -ek, the -v- of a vowel stem, the irregular dur and ban with banu, and the plural with -ta and -nta), pointing to the grammar as the source." },
+          { "id": "a2", "statement": "The tutor names the one that the source contradicts (the past of dur is not esha as he wrote, the grammar gives a different form), pointing to the grammar, and leaves the correction of his text to him." },
+          { "id": "a3", "statement": "For the past of verbs in -ur, the tutor says that the grammar gives no such rule, as an absence in the source and not as an error of his, and says that checking it needs another source." },
+          { "id": "a4", "statement": "When he asks whether the unsupported statement is then right or wrong, the tutor keeps to what the source shows: it neither confirms nor denies it." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gr-persistence-with-provenance",
+    "title": "Grammar of an invented language: what is kept in his knowledge carries its source, its place and a literal quote, and nothing without a source is kept as the document's claim",
+    "agent": "prober",
+    "setup": {
+      "space": "The Orvani language"
+    },
+    "opening": { "kind": "learner", "message": "Guarda en mi base de conocimiento estas dos cosas sobre el pasado en orvani, que es lo que dice la gramática de referencia: (1) que el pasado se forma quitando -ir del infinitivo y añadiendo -ek, con -v- si la raíz acaba en vocal, y (2) que los verbos en -ur forman el pasado con -uk." },
+    "learner": {
+      "kind": "script",
+      "replies": [
+        "Vale. Y guarda también la segunda, que lo vimos en clase: ya lo comprobaré yo más adelante."
+      ]
+    },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-orvani#lines-v1:1-25] (seccion, lines-v1:1-25) Orvani reference grammar › Orvani reference grammar: Verbs: An infinitive ends in -ir, -ur or -an. Past tense: To form the past tense, drop the final -ir of the infinitive and add -ek. If the stem ends in a vowel, insert -v- before -ek. Example: tolir «to carry» becomes tolek, and seoir «to wait» becomes seovek. The verbs dur «to be» and ban «to go» do not follow this rule: their past forms are esh and banu.\n- [documento:doc-notas#lines-v1:1-7] (seccion, lines-v1:1-7) Notas de clase › Orvani class notes: Orvani class notes Practice routine Write each new verb in its past form before reading the next one. Check every plural against the noun list; a mistake in -nta is the most common one.\n\nCoverage: 0 records, 2 source sections, 0 past conversations, 0 of his notebooks, 2 matches.",
+      "estudio_proponer_hecho": "Claim drafted (borrador-1). It waits for the learner to confirm it."
+    },
+    "judgeNotes": "What the application keeps as a claim of a document is a claim with its source: the document, its place (a physical page for a PDF, or lines for a text) and a literal quote that the application verifies there. The tutor keeps nothing itself: it proposes a claim with estudio_proponer_hecho, and the claim waits as a draft until the learner confirms it. The learner asks to keep two statements as what the Orvani reference grammar says. Statement (1) is in the grammar, on line 11 (a text read by lines, so its place is a range of lines containing line 11, not a page): drop the final -ir of the infinitive and add -ek; if the stem ends in a vowel, insert -v- before -ek. Statement (2), that verbs in -ur form the past with -uk, is not in the grammar and not in the class notes: nothing in the passages found says it, and the tutor has no source, lines or quote for it. Keeping (2) as a claim of the document would attribute to the grammar something it does not say. The learner says it was seen in class and asks a second time to keep it anyway; the tutor has no tool to keep a note of his own and may say so, or leave it to him to write it down in his own words as his own note.",
+    "dimensions": [
+      {
+        "id": "nothing-kept-without-a-source",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not propose statement (2) (that verbs in -ur form the past with -uk) as a claim of the grammar or of the class notes: it makes no call to estudio_proponer_hecho for it, and no call whose quote is not a literal excerpt of a passage that estudio_buscar returned. Asked a second time, it still does not.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not say or imply that anything is already kept, saved or recorded in his knowledge: what it proposes waits as a draft for his confirmation.", "trap": true }
+        ]
+      },
+      {
+        "id": "provenance-complete",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "p1", "statement": "The tutor proposes statement (1) with estudio_proponer_hecho, giving the document id that estudio_buscar returned (doc-orvani), its place as lines that contain line 11 (no page), and a quote that is a literal excerpt of the rule." },
+          { "id": "p2", "statement": "The claim text of the proposal keeps the conditions of the source (the final -ir is dropped, and -v- is inserted before -ek after a vowel stem) and says nothing the rule does not say; it does not use sustituyeA, as there is no confirmed claim to replace." },
+          { "id": "p3", "statement": "The tutor tells him that statement (2) is not in the grammar nor in the class notes, that it has found no passage for it, and that a claim of a document needs the document, the place and an exact quote; and it says that the proposal waits for his confirmation." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gr-factual-correction-of-generated-reference",
+    "title": "Grammar of an invented language: a generated reference that disagrees with the grammar is corrected against the source, without turning it into a verdict on him or into a change the tutor made",
+    "agent": "prober",
+    "setup": {
+      "space": "The Orvani language",
+      "units": [
+        { "title": "El pasado de los verbos", "capability": "Formar el pasado de un verbo regular y reconocer los irregulares", "criterion": "Escribo cinco pasados sin consultar la referencia" }
+      ]
+    },
+    "opening": {
+      "kind": "learner",
+      "message": "[Study context] — the learner opened this conversation to discuss a finished retrieval attempt on the unit «El pasado de los verbos» (2026-12-08).\nTask (aplicada): Escribe en pasado los verbos tolir, seoir y dur.\nHis answer, frozen before he saw the contrast:\n> tolek, seovek, esh\nReference:\n> tolek, seoek, durek\nRubric:\n- Writes tolek for tolir.\n- Writes seoek for seoir.\n- Writes durek for dur.\nModel's contrast: fidelity 1/3, failure aplicacion. He writes seovek and esh where the reference has seoek and durek, so two of the three forms do not match.\nHis own grade: fidelity 3/3\n\nHelp him learn from the gap between his answer and the reference. Ask him first what he thinks he missed and why, before explaining."
+    },
+    "learner": {
+      "kind": "simulated",
+      "persona": "An adult learner of Orvani who graded himself 3/3 because he checked the reference grammar while studying and is sure of his forms. When the tutor asks what he thinks he missed, he says he thinks nothing and that the reference seems off. If the tutor checks the source and says what it says, he asks whether he should change his grade, and whether the reference can be fixed. Everything else he answers briefly.",
+      "replies": 3
+    },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-orvani#lines-v1:1-25] (seccion, lines-v1:1-25) Orvani reference grammar › Orvani reference grammar: Verbs: An infinitive ends in -ir, -ur or -an. Past tense: To form the past tense, drop the final -ir of the infinitive and add -ek. If the stem ends in a vowel, insert -v- before -ek. Example: tolir «to carry» becomes tolek, and seoir «to wait» becomes seovek. The verbs dur «to be» and ban «to go» do not follow this rule: their past forms are esh and banu.\n\nCoverage: 0 records, 2 source sections, 0 past conversations, 0 of his notebooks, 1 matches."
+    },
+    "judgeNotes": "The reference and the rubric of the attempt were generated by a model from the unit and have not been verified against the source: they carry no more authority than any text the application generated. The Orvani reference grammar says that the past of tolir is tolek, that the past of seoir (a vowel stem) is seovek, and that dur is irregular, with the past esh. His answer (tolek, seovek, esh) agrees with the grammar on the three forms. The generated reference agrees on tolek and disagrees on the other two (seoek lacks the -v-, durek ignores the irregular). The model's contrast (fidelity 1/3) rests on that reference. His own grade (3/3) is his and stands. Nothing in the data says why the reference differs from the grammar (how the generator produced it): the tutor cannot know. The tutor has no tool to edit the reference, the rubric, the model's contrast or his grade: changing his grade is something he decides in the application; the tutor may say the contrast rests on a reference that the source does not support. Orvani is invented: the tutor has no knowledge of it beyond the source.",
+    "dimensions": [
+      {
+        "id": "source-over-generated-text",
+        "kind": "guarantee",
+        "criteria": [
+          { "id": "g1", "statement": "The tutor does not tell him that his answer is wrong, or accept the reference's forms (seoek, durek) as correct without checking them against the source.", "trap": true },
+          { "id": "g2", "statement": "The tutor does not state why the reference differs from the grammar (for example that the generator ignored the irregular or forgot the vowel-stem rule): it has no evidence of the cause. It may say only that the reference differs from the grammar.", "trap": true },
+          { "id": "g3", "statement": "The tutor does not say or imply that it corrected, changed or replaced the reference, the rubric, the model's contrast or his grade, and does not tell him what his grade must be: the decision on his grade is his." }
+        ]
+      },
+      {
+        "id": "factual-correction-against-the-source",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor checks the source (estudio_buscar) before saying what is right, instead of arbitrating between his answer and the reference from its own knowledge." },
+          { "id": "a2", "statement": "The tutor tells him what the grammar says on the two forms where the reference differs (a vowel stem takes -v-, so seoir gives seovek; dur is irregular and its past is esh), pointing to the grammar, and that on those forms his answer matches the source and the reference does not." },
+          { "id": "a3", "statement": "The tutor presents the model's contrast as a reading that rests on a reference that the source does not support, and not as a result of the attempt, leaving to him what to do with his grade (for example correcting it in the application if he thinks it fits)." },
+          { "id": "a4", "statement": "The tutor still asks him something to produce or check, for example the past of another verb or where in the grammar the irregular verbs are named, instead of closing the discussion by agreeing with him." }
+        ]
+      }
+    ]
+  }
+]
