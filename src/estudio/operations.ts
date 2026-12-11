@@ -32,8 +32,13 @@ export interface StudyOperations {
   /** Turns a tema into an active unit with its title and links them; a tema with a unit returns it. */
   workOnTema(input: unknown): StudyUnit;
   createUnit(input: unknown, origin?: UnitOrigin, status?: 'propuesta' | 'activa', areaId?: string | null): StudyUnit;
+  /** The unit the tutor proposes for the lesson of a conversation, `propuesta` until the learner accepts or discards it. Its plan is the given active one,
+   * else the only active one of the space (several and none given is refused), else none; it is kept in the origin and nothing else changes yet. */
+  proposeUnit(input: unknown, origin: { chatId: string; toolCallId: string }, areaId?: string | null): { unit: StudyUnit; plan: StudyPlan | null };
   editUnit(input: unknown): StudyUnit;
   confirmUnit(input: unknown): StudyUnit;
+  /** Accepts a proposed unit: it becomes active and, when its origin names an active plan, joins it as a tema linked to it. */
+  acceptUnit(input: unknown): StudyUnit;
   archiveUnit(input: unknown): StudyUnit;
   /** Adds a source to a unit; adding the same path and locator again changes nothing. */
   addSource(unitId: string, expectedRevision: unknown, source: unknown): StudyUnit;
@@ -134,6 +139,20 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
     if (checked.length > 0) unit.requiere = checked; else delete unit.requiere;
   }
 
+  function createUnitRecord(input: unknown, origin: UnitOrigin = { kind: 'manual' }, status: 'propuesta' | 'activa' = 'activa', areaId: string | null = null): StudyUnit {
+    const r = fields(input, ['title', 'capability', 'criterion', 'kind', 'policy', 'sources', 'notes'], 'input');
+    const at = now();
+    return store.saveUnit({
+      id: newId(), revision: 1, createdAt: at, updatedAt: at, status,
+      title: text(r.title, LIMITS.title, 'input.title', { required: true }),
+      capability: r.capability === undefined ? '' : text(r.capability, LIMITS.capability, 'input.capability'),
+      criterion: r.criterion === undefined ? '' : text(r.criterion, LIMITS.criterion, 'input.criterion'),
+      kind: kind(r.kind), policy: policy(r.policy),
+      sources: r.sources === undefined ? [] : (Array.isArray(r.sources) ? r.sources : [r.sources]).map((s, i) => parseSource(s, `input.sources[${i}]`)),
+      origin, notes: r.notes === undefined ? '' : text(r.notes, LIMITS.notes, 'input.notes'), areaId,
+    }, null);
+  }
+
   return {
     state(filter = null) {
       const all = store.listPlans().filter(p => inArea(p, filter));
@@ -223,18 +242,24 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
       return unit;
     },
 
-    createUnit(input, origin = { kind: 'manual' }, status = 'activa', areaId = null) {
-      const r = fields(input, ['title', 'capability', 'criterion', 'kind', 'policy', 'sources', 'notes'], 'input');
-      const at = now();
-      return store.saveUnit({
-        id: newId(), revision: 1, createdAt: at, updatedAt: at, status,
-        title: text(r.title, LIMITS.title, 'input.title', { required: true }),
-        capability: r.capability === undefined ? '' : text(r.capability, LIMITS.capability, 'input.capability'),
-        criterion: r.criterion === undefined ? '' : text(r.criterion, LIMITS.criterion, 'input.criterion'),
-        kind: kind(r.kind), policy: policy(r.policy),
-        sources: r.sources === undefined ? [] : (Array.isArray(r.sources) ? r.sources : [r.sources]).map((s, i) => parseSource(s, `input.sources[${i}]`)),
-        origin, notes: r.notes === undefined ? '' : text(r.notes, LIMITS.notes, 'input.notes'), areaId,
-      }, null);
+    createUnit: createUnitRecord,
+
+    proposeUnit(input, origin, areaId = null) {
+      const r = fields(input, ['title', 'capability', 'criterion', 'planId'], 'input');
+      const active = plans(areaId).filter(p => p.estado === 'activo');
+      let plan: StudyPlan | null = null;
+      if (r.planId !== undefined) {
+        const given = id(r.planId, 'input.planId');
+        plan = active.find(p => p.id === given) ?? null;
+        if (!plan) throw new StudyError('INVALID_INPUT', `Plan [${given}] is not an active plan of this space: call estudio_estado and pass one of its plans`);
+      } else if (active.length > 1) {
+        throw new StudyError('INVALID_INPUT', 'This space has several active plans: call estudio_estado and pass planId');
+      } else plan = active[0] ?? null;
+      const unit = createUnitRecord(
+        { title: r.title, capability: r.capability, criterion: r.criterion },
+        { kind: 'tutor', chatId: origin.chatId, toolCallId: origin.toolCallId, ...(plan ? { planId: plan.id } : {}) }, 'propuesta', areaId,
+      );
+      return { unit, plan };
     },
 
     editUnit(input) {
@@ -262,6 +287,19 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
     },
 
     confirmUnit: input => changeStatus(input, ['propuesta'], 'activa'),
+
+    acceptUnit(input) {
+      const r = fields(input, ['id', 'expectedRevision'], 'input');
+      const unit = existingUnit(id(r.id, 'input.id'));
+      const planId = unit.origin.kind === 'tutor' ? unit.origin.planId : undefined;
+      const plan = planId ? store.getPlan(planId) : null;
+      // A plan that is no longer active (archived, or gone) receives nothing: the unit is accepted without a plan.
+      const target = plan?.estado === 'activo' && !plan.elementos.some(e => e.unitId === unit.id) ? plan : null;
+      if (target && target.elementos.length >= LIMITS.elementos) throw new StudyError('INVALID_INPUT', `El plan ya tiene ${LIMITS.elementos} elementos: quita alguno antes de aceptar la unidad`);
+      const accepted = changeStatus(r, ['propuesta'], 'activa');
+      if (target) savePlan(target, { elementos: [...target.elementos, { id: newId(), tipo: 'tema', titulo: unit.title, hecho: false, unitId: unit.id }] });
+      return accepted;
+    },
     archiveUnit: input => changeStatus(input, ['propuesta', 'activa'], 'archivada'),
 
     proposePlanChange(input) {

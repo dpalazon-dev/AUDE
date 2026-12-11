@@ -11,7 +11,7 @@ import {
 import { AnfitrionDeSuperficies, EsqueletoDeSuperficie } from "./anfitrion-de-superficies";
 
 /** Los componentes cuyo enlace «abrir» lleva a una unidad (los demás, al plan). */
-const ENLAZAN_A_UNIDAD: ReadonlySet<ComponenteDeRegistro> = new Set(["PropuestaDeCapacidad", "CierreDeBloque"]);
+const ENLAZAN_A_UNIDAD: ReadonlySet<ComponenteDeRegistro> = new Set(["PropuestaDeCapacidad", "PropuestaDeUnidad", "CierreDeBloque"]);
 
 /**
  * Una superficie del catálogo `estudio` que es la proyección de un registro de dominio de Estudio (spec, decisión de

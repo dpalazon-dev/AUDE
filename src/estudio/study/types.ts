@@ -13,6 +13,8 @@ export interface UnitOrigin {
   chatId?: string;
   toolCallId?: string;
   strand?: string;
+  /** Only for kind 'tutor': the plan the unit proposed for a lesson joins as a tema when the learner accepts it. */
+  planId?: string;
 }
 
 /** A capability the learner wants to be able to perform, not a single graph proposition. */

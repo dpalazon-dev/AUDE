@@ -1981,6 +1981,7 @@ ${m.texto}` : m.texto);
 													case "tool-estudio_proponer_plan":
 													case "tool-estudio_cambiar_plan":
 													case "tool-estudio_proponer_capacidad":
+													case "tool-estudio_proponer_unidad":
 													case "tool-estudio_cerrar_bloque":
 													case "tool-estudio_proponer_hecho": {
 														// La propuesta del tutor (A2UI, tickets 22 y 23): su superficie es la proyección de su registro de Estudio.

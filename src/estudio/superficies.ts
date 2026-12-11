@@ -7,6 +7,7 @@ import { describirRecomendacion, empezarDe } from './recomendaciones/descripcion
 import { consejoDe } from './recomendaciones/consejo.ts';
 import { esDeLaRecomendacion } from './recomendaciones/registro.ts';
 import { propuestaDeCapacidad } from '../core/a2ui/propuesta-de-capacidad.ts';
+import { propuestaDeUnidad } from '../core/a2ui/propuesta-de-unidad.ts';
 import { cambioDelPlan, esComponenteDeRegistro, propuestaDePlan } from '../core/a2ui/propuestas-del-plan.ts';
 import type { A2uiCreateSurface } from '../core/a2ui/protocolo.ts';
 import { localDate } from './calendar.ts';
@@ -59,6 +60,19 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
       id: unit.id, revision: unit.revision, unidad: unit.title, capacidad: unit.sugerencia.capability, criterio: unit.sugerencia.criterion,
       // Una unidad archivada ya no puede aceptar la sugerencia: la que seguía pendiente se lee como descartada.
       estado: unit.sugerencia.estado === 'pendiente' && unit.status === 'archivada' ? 'descartada' : unit.sugerencia.estado,
+    });
+  }
+
+  /** La unidad que el tutor propone para la lección: pendiente mientras es `propuesta`, aceptada una vez activa, descartada si se archivó. */
+  function unidadPropuesta(unitId: string): A2uiCreateSurface | null {
+    const unit = store.getUnit(unitId);
+    if (!unit || unit.origin.kind !== 'tutor' || !unit.origin.toolCallId) return null;
+    const plan = unit.origin.planId ? store.getPlan(unit.origin.planId) : null;
+    // Pendiente, solo se nombra el plan al que de verdad se añadiría (uno activo); resuelta, el que se eligió.
+    const nombrado = unit.status === 'propuesta' ? (plan?.estado === 'activo' ? plan : null) : plan;
+    return propuestaDeUnidad({
+      id: unit.id, revision: unit.revision, unidad: unit.title, capacidad: unit.capability, criterio: unit.criterion, ...(nombrado ? { plan: nombrado.goal } : {}),
+      estado: unit.status === 'propuesta' ? 'pendiente' : unit.status === 'activa' ? 'aceptada' : 'descartada',
     });
   }
 
@@ -146,6 +160,7 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
       const surface = r.componente === 'PropuestaDePlan' ? propuesta(clave)
         : r.componente === 'CambioDelPlan' ? cambio(clave)
         : r.componente === 'PropuestaDeCapacidad' ? capacidad(clave)
+        : r.componente === 'PropuestaDeUnidad' ? unidadPropuesta(clave)
         : r.componente === 'CierreDeBloque' ? cierre(clave)
         : r.componente === 'OfertaDelMargen' ? oferta(clave)
         : r.componente === 'DibujoDelTutor' ? dibujo(clave)

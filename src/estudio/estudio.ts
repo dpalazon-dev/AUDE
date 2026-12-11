@@ -201,6 +201,15 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     unidad: () => study.getConversation(context.chatId)?.unitId ?? null,
   });
 
+  /** Acepta una unidad propuesta: la activa, la añade como tema al plan que eligió el tutor y, si nació en una conversación que sigue libre, la ata a ella. */
+  const aceptarUnidad = (input: unknown) => {
+    const unit = ops.acceptUnit(input);
+    const chatId = unit.origin.chatId;
+    const conversation = chatId ? study.getConversation(chatId) : null;
+    if (chatId && conversation && !conversation.unitId) sessions.register(chatId, { areaId: conversation.areaId, unitId: unit.id, origen: 'unidad' });
+    return unit;
+  };
+
   const operaciones: Record<string, Operacion> = {
     'espacios': () => { assertActive(); return areas.view(); },
     'crear-espacio': write(areas.create),
@@ -251,7 +260,8 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'descartar-requisito': write(ops.discardRequisito),
     'crear-unidad': write(input => ops.createUnit(input, undefined, undefined, filter())),
     'editar-unidad': write(ops.editUnit),
-    'confirmar-unidad': write(ops.confirmUnit),
+    // Aceptar una unidad propuesta: la misma operación desde la tarjeta del chat y desde «Revisar propuesta» en la página de la unidad.
+    'confirmar-unidad': write(aceptarUnidad),
     'archivar-unidad': write(ops.archiveUnit),
     'aplicar-propuesta': input => {
       assertActive();

@@ -43,7 +43,7 @@ export const INSTRUCCIONES: readonly InstruccionAportada[] = [
   {
     id: 'cierre-de-bloque',
     nombre: 'Enseñanza y cierre de bloque',
-    proposito: 'Quién produce y quién critica; al terminar un bloque del plan, tú lo reconstruyes, el tutor contrasta, tú reparas y se registra el cierre.',
+    proposito: 'Quién produce y quién critica; en una conversación sin unidad, propone la unidad de la lección junto al mapa del plan; al terminar un bloque del plan, tú lo reconstruyes, el tutor contrasta, tú reparas y se registra el cierre.',
     agentes: ['teacher'],
   },
   {
@@ -68,6 +68,7 @@ export const HERRAMIENTAS: Readonly<Record<string, string>> = {
   estudio_proponer_plan: 'Propone un plan completo (objetivo y elementos: temas, tareas e hitos); queda propuesto hasta que lo aceptes.',
   estudio_cambiar_plan: 'Propone añadir, quitar o reordenar elementos de un plan activo; nada cambia hasta que lo apliques.',
   estudio_proponer_capacidad: 'Sugiere la capacidad y el criterio de una unidad; espera a que los aceptes o los descartes.',
+  estudio_proponer_unidad: 'Propone la unidad de la lección (título, capacidad y criterio) y el plan al que va; al aceptarla, la conversación queda atada a ella.',
   estudio_proponer_requisito: 'Sugiere qué unidades conviene trabajar antes que otra; nunca bloquea nada y espera a que lo aceptes o lo descartes.',
   estudio_cerrar_bloque: 'Registra en una unidad el cierre de un bloque de trabajo.',
 };
