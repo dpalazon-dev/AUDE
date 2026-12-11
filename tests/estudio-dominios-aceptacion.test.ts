@@ -370,7 +370,7 @@ test("the Space an entity was born in is found through its notebook, its documen
   const cuaderno = await f.call<{ id: string }>("crear-cuaderno", { title: "Notas de sistemas" });
   const unidadSistemas = (await f.call<{ id: string }>("crear-unidad", { title: sistemas.tema, ...sistemas.unidad })).id;
   await f.call("contexto-conversacion", { chatId: "chat-sistemas", tipo: "unidad", unitId: unidadSistemas });
-  const nacimientos = [
+  const nacimientos: { nombre: string; contexto: Record<string, string> }[] = [
     { nombre: "Nodo", contexto: { cuadernoId: cuaderno.id } },
     { nombre: "Réplica", contexto: { documentoId: ids.get(sistemas.fuentes[1]!)! } },
     { nombre: "Líder", contexto: { chatId: "chat-sistemas" } },
