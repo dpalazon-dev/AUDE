@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { decodeText, formatLinesAnchor, formatLinesLocator, lineRange, parseLinesAnchor, parseLinesLocator, placeOf, splitLines, verifyLines } from '../src/estudio/documents/lineas.ts';
+import { decodeText, formatLinesAnchor, formatLinesLocator, lineRange, markdownHeadings, parseLinesAnchor, parseLinesLocator, placeOf, splitLines, verifyLines } from '../src/estudio/documents/lineas.ts';
 
 // The vectors are KBOL's own (kbol/tests/test_citations.py::test_lines, kbol/tests/test_locator.py).
 const TEXT = 'one\ntwo\nthree\nfour\n';
@@ -59,4 +59,14 @@ test('a quote that crosses a hyphenated line break or has words split by the con
   assert.equal(verifyLines('la obli-\ngación no cesa\n', { start: 1, end: 2 }, 'la obligación no cesa').estado, 'resuelta');
   const split = verifyLines('el fabri cante notifica\n', { start: 1, end: 1 }, 'El fabricante notifica');
   assert.deepEqual([split.estado, split.coincidencia], ['resuelta', 'sin espacios']);
+});
+
+test("a code fence closes only with a run at least as long as the one that opened it", () => {
+  const lines = ["# Real", "````md", "```sh", "# comment inside the example", "```", "# still inside the long fence", "````", "## After"];
+  assert.deepEqual(markdownHeadings(lines), [{ titulo: "Real", nivel: 1, linea: 1 }, { titulo: "After", nivel: 2, linea: 8 }]);
+});
+
+test("a fence closes with a longer run, and a tilde run does not close a backtick fence", () => {
+  const lines = ["```", "# code", "~~~", "# code too", "````", "# Heading"];
+  assert.deepEqual(markdownHeadings(lines), [{ titulo: "Heading", nivel: 1, linea: 6 }]);
 });
