@@ -17,6 +17,9 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const full = process.argv.includes("--full");
 const node = process.execPath;
+// A git hook runs with GIT_DIR, GIT_INDEX_FILE and friends set for the repository being pushed. Tests that create
+// their own temporary repositories would inherit them and operate on the wrong one, so the checks get a clean git environment.
+const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
 const bin = (...parts) => join(root, "node_modules", ...parts);
 
 const quality = [
@@ -39,7 +42,7 @@ function run(step) {
 		const child = spawn(node, step.args, {
 			cwd: root,
 			stdio: ["ignore", "pipe", "inherit"],
-			env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
+			env: { ...env, NEXT_TELEMETRY_DISABLED: "1" },
 		});
 		const scan = (line) => {
 			const hit = /^\s*✖ (.+?)(?: \(\d+(?:\.\d+)?ms\))?$/.exec(line);
