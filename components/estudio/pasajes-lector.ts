@@ -7,6 +7,7 @@ import { rawRangeFor } from "@/components/selection-text";
 import { segmentos } from "./margen";
 import { estadoDeNota, type Nota } from "./pagina";
 import { paginaDeLocalizador } from "./estado-nota";
+import { lineasDeLocalizador, type RangoDeLineas } from "./documentos";
 import type { Cuaderno, EstadoNota, Simbolo } from "./cuadernos";
 
 /** Los símbolos que el lector ofrece al anotar, con lo que dicen al pasar el ratón. */
@@ -27,6 +28,8 @@ export interface PasajeAnotado {
 	/** Solo las notas `?` y `⚠` tienen estado. */
 	estado: EstadoNota | null;
 	resolucion: string | null;
+	/** Las líneas que cubre, si el documento se lee por líneas («l. 12–18»); un pasaje de un PDF no lo lleva. */
+	rango?: RangoDeLineas;
 }
 
 /**
@@ -55,6 +58,53 @@ export function pasajesDePagina(cuaderno: Cuaderno | null, pagina: number): Pasa
 		}];
 	});
 }
+
+/**
+ * Las notas con cita de esa nota de fuente que dicen sus líneas («l. 12–18») en el localizador: los pasajes de un texto, un Markdown
+ * o un programa. Una nota sin cita o cuyo localizador no son líneas no cuenta; el orden es el de la nota de fuente.
+ */
+export function pasajesDeLineas(cuaderno: Cuaderno | null): PasajeAnotado[] {
+	if (!cuaderno) return [];
+	return cuaderno.blocks.flatMap((b): PasajeAnotado[] => {
+		if (b.kind !== "nota" || !b.quote.trim()) return [];
+		const rango = lineasDeLocalizador(b.locator);
+		if (!rango) return [];
+		return [{
+			notebookId: cuaderno.id, blockId: b.id, cita: b.quote.trim(), simbolo: b.symbol, texto: b.text,
+			estado: estadoDeNota(b as Nota), resolucion: b.resolucion ?? null, rango,
+		}];
+	});
+}
+
+/** La nota que manda en una línea y si esa es la primera línea donde manda (donde se pone su símbolo). */
+export interface LineaAnotada { pasaje: PasajeAnotado; primera: boolean }
+
+/**
+ * Qué nota manda en cada línea anotada de un texto de `total` líneas (solo están las anotadas). Donde dos notas se pisan manda la
+ * primera, la de más arriba en la nota de fuente; un rango que pasa del final se recorta.
+ */
+export function pasajeDeCadaLinea(pasajes: readonly PasajeAnotado[], total: number): Map<number, LineaAnotada> {
+	const porLinea = new Map<number, LineaAnotada>();
+	for (const p of pasajes) {
+		if (!p.rango) continue;
+		let conSimbolo = false;
+		for (let n = Math.max(1, p.rango.inicio); n <= Math.min(total, p.rango.fin); n++) {
+			if (porLinea.has(n)) continue;
+			porLinea.set(n, { pasaje: p, primera: !conSimbolo });
+			conSimbolo = true;
+		}
+	}
+	return porLinea;
+}
+
+/** El fondo de una línea anotada: la tinta de su símbolo, o un fondo neutro (distinto del de un salto) si no tiene o no es de los del lector. */
+export function clasesDeLinea(p: PasajeAnotado): string {
+	return (p.simbolo && FONDO_DE_LINEA[p.simbolo]) || "bg-muted";
+}
+
+const FONDO_DE_LINEA: Partial<Record<Simbolo, string>> = {
+	"?": "bg-warning/20", "⚠": "bg-warning/20", "X": "bg-error/20", "★": "bg-success/20",
+};
 
 /** Un trozo de un párrafo cubierto (o no) por la cita de un pasaje anotado. */
 export interface Trozo { texto: string; pasaje: PasajeAnotado | null; primero: boolean }
