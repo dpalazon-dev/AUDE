@@ -1,26 +1,24 @@
-# Atribuciones y licencias
+# Attributions and licences
 
-Estudio se distribuye bajo AGPL-3.0-only, la misma licencia que LearnHarness (véase `LICENSE`). Este archivo recoge el material de terceros que contiene y lo que se consultó sin copiar.
+Estudio is distributed under AGPL-3.0-only, the same licence as LearnHarness (see `LICENSE`). This file lists the third-party material it contains and what was consulted without copying.
 
-## StudyHarness (lógica adaptada)
+## StudyHarness (adapted logic)
 
-- Repositorio: https://github.com/Ihjas-tk/study-harness
-- Commit revisado: `fd6eb70a035ac6014ae00862c3bea5e589fabda5`
-- Licencia: MIT, Copyright (c) 2026 Ihjas-tk
+- Repository: https://github.com/Ihjas-tk/study-harness
+- Commit reviewed: `fd6eb70a035ac6014ae00862c3bea5e589fabda5`
+- Licence: MIT, Copyright (c) 2026 Ihjas-tk
 
-Tres archivos de un módulo de evaluación (`src/assessment/`, después `src/estudio/assessment/`) adaptaron lógica de StudyHarness, traducida de Python a TypeScript:
+Three files of an assessment module (`src/assessment/`, later `src/estudio/assessment/`) adapted logic from StudyHarness, translated from Python to TypeScript:
 
-| Archivo retirado | Origen en StudyHarness | Qué adaptaba |
+| Removed file | Origin in StudyHarness | What it adapted |
 | --- | --- | --- |
-| `calibration.ts` | `learn/src/learn/ladder.py` | Puntuación de Brier |
-| `policy.ts` | `learn/src/learn/ladder.py` | Vocabulario de la política y escalera de repaso |
-| `queue.ts` | `learn/src/learn/queue.py` | Orden de la cola de vencidos |
+| `calibration.ts` | `learn/src/learn/ladder.py` | Brier score |
+| `policy.ts` | `learn/src/learn/ladder.py` | Policy vocabulary and review ladder |
+| `queue.ts` | `learn/src/learn/queue.py` | Order of the due-items queue |
 
-Ese módulo no tenía ningún importador de producción y se retiró entero; el código adaptado ya no está en el árbol. Las versiones publicadas antes del retiro sí lo distribuyeron, con el aviso de copyright y la licencia MIT en la cabecera de cada archivo; por eso se conserva aquí la atribución y el texto de la licencia. El resto del módulo (almacén, copias de seguridad, bloqueo, esquema, servicio, proyecciones, transiciones, calendario y tipos) era código propio del fork; solo el calendario sigue en uso, en `src/estudio/calendar.ts`.
+That module had no production importer and was removed in full; the adapted code is no longer in the tree. The versions published before the removal did distribute it, with the copyright notice and the MIT licence in the header of each file; for that reason the attribution and the licence text are kept here. The rest of the module (store, backups, locking, schema, service, projections, transitions, calendar and types) was the fork's own code; only the calendar is still in use, in `src/estudio/calendar.ts`.
 
-Nota de procedencia: `docs/integration/upstreams.json`, en la rama anterior `prep/t01-s01`, describe StudyHarness como «reference only; no code imported». Esa anotación es del 24 de octubre de 2026 y quedó superada por la adaptación descrita aquí.
-
-Texto de la licencia:
+Licence text:
 
 ```text
 MIT License
@@ -46,16 +44,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## DeepTutor (referencia, sin código)
+## DeepTutor (reference, no code)
 
-- Repositorio: https://github.com/HKUDS/DeepTutor
-- Commit consultado: `60fb3bdfddb30b7740c7ce3bd9b28d908f2af6db` (versión 1.7.2)
-- Licencia: Apache-2.0
+- Repository: https://github.com/HKUDS/DeepTutor
+- Commit consulted: `60fb3bdfddb30b7740c7ce3bd9b28d908f2af6db` (version 1.7.2)
+- Licence: Apache-2.0
 
-DeepTutor sirvió de referencia para reglas de evaluación y para la organización de la interfaz. No se ha copiado ni adaptado código, texto ni recursos gráficos suyos, por lo que su licencia no impone obligaciones sobre este módulo. Comprobado el 14 de noviembre de 2026 comparando las líneas del fork con su código fuente.
+DeepTutor served as a reference for assessment rules and for the organisation of the interface. No code, text or graphic assets of theirs have been copied or adapted, so its licence imposes no obligations on this module. Checked on 14 November 2026 by comparing the fork's lines against their source code.
 
 ## js-yaml 4.3.2
 
 https://github.com/nodeca/js-yaml
 
-Licencia MIT. Dependencia de ejecución instalada desde npm; su licencia viaja en el propio paquete.
+MIT licence. Runtime dependency installed from npm; its licence travels in the package itself.
