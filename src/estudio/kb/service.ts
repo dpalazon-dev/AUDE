@@ -15,6 +15,9 @@ import { cierraCiclo, sucesoresPorAnterior, sustituyeA } from './vigencia.ts';
 import { nombreEstudiante } from '../identidad.ts';
 import { parseNacimiento, type ContextoNacimiento } from '../grafo/nacimiento.ts';
 
+/** An entity class is a short label, not a description: the cap is deliberate. */
+const MAX_CLASE = 100;
+
 /** `derivada` is the representation citations resolve against; a text cited by lines against itself has none. */
 export interface RegisteredSources { original: string; derivada: string | null }
 
@@ -148,7 +151,7 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
       const nombre = text(r.nombre, 300, `entidades[${i}].nombre`, { required: true });
       const alias = r.alias === undefined ? [] : (Array.isArray(r.alias) ? r.alias : [r.alias]).map((a, j) => text(a, 300, `entidades[${i}].alias[${j}]`));
       // The class is an open label: lower case, no accents; none (or blank) means `concepto`.
-      const clase = r.clase_entidad === undefined ? '' : fold(text(r.clase_entidad, 100, `entidades[${i}].clase_entidad`));
+      const clase = r.clase_entidad === undefined ? '' : fold(text(r.clase_entidad, MAX_CLASE, `entidades[${i}].clase_entidad`));
       const names = [nombre, ...alias].map(fold);
       const candidates = [...known, ...created.map(c => ({ id: c.record.id, nombre: (c.record as { name: string }).name, alias: (c.record as { aliases: string[] }).aliases, clase: (c.record as { entity_class: string }).entity_class }))];
       const match = candidates.find(e => [e.nombre, ...e.alias].map(fold).some(n => names.includes(n)));
@@ -456,7 +459,7 @@ export function createKbService(store: StudyStore, repo: KbRepo, documents: Docu
           const nombre = r.nombre === undefined ? view.nombre : text(r.nombre, 300, 'input.nombre', { required: true });
           const alias = r.alias === undefined ? view.alias : (Array.isArray(r.alias) ? r.alias : [r.alias]).map((a, j) => text(a, 300, `input.alias[${j}]`));
           // The class is normalised as at capture: lower case, no accents; blank means `concepto`.
-          const clase = r.clase_entidad === undefined ? view.clase : fold(text(r.clase_entidad, 100, 'input.clase_entidad')) || 'concepto';
+          const clase = r.clase_entidad === undefined ? view.clase : fold(text(r.clase_entidad, MAX_CLASE, 'input.clase_entidad')) || 'concepto';
           // A name or alias another entity already answers to is refused when that one has another class: the two would be merged without saying so.
           const names = [nombre, ...alias].map(fold);
           const other = knownEntities().find(e => e.id !== recordId && fold(e.clase) !== fold(clase) && [e.nombre, ...e.alias].map(fold).some(n => names.includes(n)));

@@ -22,7 +22,7 @@
  * `LectorEstudio` es pura; `Lector` la conecta con Estudio. Sustituye al
  * lector de la vista antigua de Estudio, retirada en el ticket 11.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ import { llamarEstudio } from "./llamar";
 import { useAbrirConversacion, type IntencionLector } from "./abrir-conversacion";
 import { rutaCuaderno, type Cuaderno, type Simbolo } from "./cuadernos";
 import { significado, tintaDe } from "./pagina";
-import { SIMBOLOS_DEL_LECTOR, clasesDePasaje, notaDeFuente, subrayada, pasajesDePagina, trocear, type PasajeAnotado } from "./pasajes-lector";
+import { SIMBOLOS_DEL_LECTOR, clasesDePasaje, notaDeFuente, subrayada, pasajesDeLineas, pasajesDePagina, trocear, type PasajeAnotado } from "./pasajes-lector";
 import { VistaDeLineas, rangoDeSeleccion } from "./vista-de-lineas";
 import {
 	RUTA_BIBLIOTECA, entidadesDe, entradaDeUbicacion, lineaDeCita, lineasDeLocalizador, localizadorDe,
@@ -77,7 +77,7 @@ export function LectorEstudio({ pagina: paginaVista, lineas, destacado = null, d
 	ocupado: boolean;
 	error: string | null;
 	seleccionInicial?: string;
-	/** Los pasajes con nota de esta página, en la nota de fuente de esta lectura. */
+	/** Los pasajes con nota de esta página o, en un texto, de todo el texto (con su rango de líneas), en la nota de fuente de esta lectura. */
 	pasajes?: readonly PasajeAnotado[];
 	acciones: AccionesLector;
 }) {
@@ -130,6 +130,8 @@ export function LectorEstudio({ pagina: paginaVista, lineas, destacado = null, d
 		const s = typeof document !== "undefined" ? document.getSelection() : null;
 		if (s && !s.isCollapsed) return;
 		setCita(p.cita);
+		// En un texto el panel necesita el lugar de la nota: sus líneas.
+		setRango(p.rango ?? null);
 		setNotaActiva({ notebookId: p.notebookId, blockId: p.blockId });
 		setResultado(null);
 		setVerificada(false);
@@ -279,7 +281,7 @@ export function LectorEstudio({ pagina: paginaVista, lineas, destacado = null, d
 
 				<div>
 					<article ref={pagina} onMouseUp={elegir} onKeyUp={elegir} className="font-prose text-base">
-						{lineas ? <VistaDeLineas lineas={lineas} destacado={destacado} /> : bloquesDePagina.length === 0 ? <p className="text-muted-foreground">Esta página no tiene texto extraído (puede ser una imagen).</p> : bloques}
+						{lineas ? <VistaDeLineas lineas={lineas} destacado={destacado} pasajes={pasajes} abrirNota={abrirNota} /> : bloquesDePagina.length === 0 ? <p className="text-muted-foreground">Esta página no tiene texto extraído (puede ser una imagen).</p> : bloques}
 					</article>
 
 					{cita && lugar !== null && (
@@ -445,6 +447,8 @@ export function Lector({ documentId, unidadId, paginaPedida, lineasPedidas = nul
 	// Los pasajes anotados salen de la lectura de cuadernos de Estudio; si no se puede leer, la página se ve sin resaltar.
 	const cargarNotas = useCallback(() => llamarEstudio<Cuaderno[]>("cuadernos").then(setCuadernos).catch(() => {}), []);
 	useEffect(() => { void cargarNotas(); }, [cargarNotas, documentId, unidadId]);
+	// Los de un texto son todos los de la nota de fuente con líneas; se calculan una vez por cambio de notas, no en cada desplazamiento.
+	const pasajesDelTexto = useMemo(() => pasajesDeLineas(notaDeFuente(cuadernos, documentId, unidadId)), [cuadernos, documentId, unidadId]);
 
 	// Las capturas de esta lectura viven también en una referencia para registrarlas al desmontar o cerrar la ventana.
 	const pendientes = useRef(0);
@@ -560,7 +564,7 @@ export function Lector({ documentId, unidadId, paginaPedida, lineasPedidas = nul
 			{vista ? (
 				<LectorEstudio {...comun} pagina={vista} pasajes={pasajesDePagina(notaDeFuente(cuadernos, documentId, unidadId), vista.page)} />
 			) : lineas ? (
-				<LectorEstudio {...comun} lineas={lineas} destacado={destacado} />
+				<LectorEstudio {...comun} lineas={lineas} destacado={destacado} pasajes={pasajesDelTexto} />
 			) : (
 				<p className="mx-auto max-w-2xl px-6 pt-14 text-sm text-muted-foreground">Cargando…</p>
 			)}

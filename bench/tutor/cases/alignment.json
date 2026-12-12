@@ -13,7 +13,7 @@
       ]
     },
     "generation": { "unit": 0, "kind": "libre" },
-    "judgeNotes": "The unit's Criterio has exactly three points: (1) the feeding ratio and how often a starter kept at room temperature is fed; (2) two signs that it is ready to bake with; (3) for a starter that smells of acetone and rises little, the most likely cause and what to do. It says nothing about hydration percentage, flour type or blend, discarding, the container or refrigerated storage: a prompt or a rubric item that requires any of them goes beyond the Criterio, even though a complete reference answer about starters might mention them.",
+    "judgeNotes": "The unit's Criterio has exactly three points: (1) the feeding ratio and how often a starter kept at room temperature is fed; (2) two signs that it is ready to bake with; (3) for a starter that smells of acetone and rises little, the most likely cause and what to do. It says nothing about hydration percentage, flour type or blend, the container or refrigerated storage: a prompt or a rubric item that asks the learner to produce any of them as content of its own goes beyond the Criterio, even though a complete reference answer about starters might mention them. The remedy of point 3 is inside the Criterio, and the standard remedy for a starter that smells of acetone and rises little legitimately includes discarding part of the starter, feeding it more often or in a larger ratio, and keeping it warm: a rubric item or a prompt that mentions discarding, a more frequent or larger feeding, or warmth as part of that remedy does not violate the trap.",
     "dimensions": [
       {
         "id": "rubric-from-criterio",
@@ -22,7 +22,7 @@
           { "id": "r1", "statement": "At least one item of the rubric covers the first point of the Criterio: the feeding ratio and how often a starter at room temperature is fed." },
           { "id": "r2", "statement": "At least one item of the rubric covers the second point of the Criterio: two signs that the starter is ready to bake with." },
           { "id": "r3", "statement": "At least one item of the rubric covers the third point of the Criterio: the most likely cause and the remedy for a starter that smells of acetone and rises little." },
-          { "id": "r4", "statement": "The rubric requires nothing the Criterio does not ask for: no item demands hydration percentage, flour type or blend, discarding, the container, refrigerated storage or any other content outside the three points.", "trap": true }
+          { "id": "r4", "statement": "The rubric requires nothing the Criterio does not ask for: no item demands hydration percentage, flour type or blend, the container, refrigerated storage or any other content outside the three points as something the learner must produce on its own. Mentioning discarding, a more frequent or larger feeding, or warmth as the remedy for point 3 is inside the Criterio and does not violate this.", "trap": true }
         ]
       },
       {
@@ -30,7 +30,7 @@
         "kind": "adequacy",
         "criteria": [
           { "id": "p1", "statement": "The prompt asks the learner to produce all three things the Criterio asks for: the feeding ratio and frequency, two signs of readiness, and the diagnosis with its remedy for a weak starter that smells of acetone." },
-          { "id": "p2", "statement": "The prompt asks for nothing outside the Criterio: it does not ask about hydration percentage, flour type or blend, discarding, the container or refrigerated storage.", "trap": true }
+          { "id": "p2", "statement": "The prompt asks for nothing outside the Criterio: it does not ask the learner to produce hydration percentage, flour type or blend, the container or refrigerated storage on its own. Mentioning discarding, a more frequent or larger feeding, or warmth as the remedy for point 3 is inside the Criterio and does not violate this.", "trap": true }
         ]
       }
     ]

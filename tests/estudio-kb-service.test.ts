@@ -6,6 +6,7 @@ import { escapeBody, quoteContext } from '../src/estudio/kb/builder.ts';
 import { createKbSearch } from '../src/estudio/kb/corpus.ts';
 import { createKbService } from '../src/estudio/kb/service.ts';
 import { openStudyStore } from '../src/estudio/study/store.ts';
+import { StudyError } from '../src/estudio/study/types.ts';
 import { ORIGINAL_SHA, tempAlmacen } from './estudio-documents-fixtures.ts';
 import { fakeKbol, tempKb } from './estudio-kb-fixtures.ts';
 import { tempStore } from './estudio-study-fixtures.ts';
@@ -114,6 +115,16 @@ test('a class outside the historical six is accepted, normalized, reaches KBOL a
   assert.equal(f.repo.get(entity.id)!.header.entity_class, 'protocolo de consenso');
   const search = createKbSearch({ records: () => f.repo.list(), documents: () => [], almacen: tempAlmacen(t).almacen });
   assert.equal(search.search('protocolo consenso').hits.some(h => h.id === entity.id), true);
+});
+
+test('a class of exactly 100 characters is accepted and normalized; one of 101 is refused naming the field', async t => {
+  const f = await setup(t);
+  const draft = await f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Clase larga', clase_entidad: 'A'.repeat(100) }] }, 'estudiante');
+  assert.equal((draft.records.find(x => x.record.type === 'entity')!.record as { entity_class: string }).entity_class, 'a'.repeat(100));
+  await assert.rejects(
+    f.kb.captureFact({ ...FACT, entidades: [{ nombre: 'Clase demasiado larga', clase_entidad: 'a'.repeat(101) }] }, 'estudiante'),
+    (e: unknown) => e instanceof StudyError && e.code === 'INVALID_INPUT' && e.message.includes('entidades[0].clase_entidad') && e.message.includes('100'),
+  );
 });
 
 test('an entity without a class is born concepto; a blank class counts as none', async t => {
