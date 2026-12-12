@@ -2,6 +2,45 @@
 
 All notable changes to Aude (formerly HarnessAcademico). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
 
+## [0.4.0] - 2026-12-12
+
+The pedagogical layer: the tutor and the study screens now keep apart what you declared, what the app calculates and what the model reads, and the lesson can create its own Unit. Records can be replaced, edited and retired, and more kinds of files can be a source.
+
+### Added
+
+- The lesson proposes its Unit. When a conversation has no Unit, the tutor can propose one (`estudio_proponer_unidad`) on a card; accepting it activates the Unit, adds it as a topic to an active plan and ties the conversation to it, and discarding it archives the Unit and leaves the chat free. The card that closes a block now offers *Practicar esta unidad* ("Practise this unit"). The tool is offered to the lesson tutor only.
+- *Requisito* ("Requirement") between Units: a Unit you should work on before another, declared by you or proposed by the tutor and confirmed by you like any proposal. It never blocks or reorders anything; it only appears as the reason for a suggested step (*Conviene antes: …*) and in what the tutor sees. A cycle, including a Unit requiring itself, is rejected on save.
+- Replace, edit and retire records. A confirmed fact is never edited: a new fact with its own verified quote can replace it, the old one stays visible as superseded (not as wrong), search reads only the current version, and what still cites the old one is flagged. Entities, questions and syntheses can be edited from the node panel; a record that nothing else cites can be retired, which deletes it in a commit of its own so the history keeps it. Tasks built on a retired or superseded record are not touched but are flagged on the attempt screen. A record affected by an open discrepancy question shows as *Discutido* ("Discussed"), and retiring that question is offered when its fact is replaced. The tutor never retires or edits records.
+- Correct a self-grade: a graded attempt offers *Corregir mi valoración* ("Correct my grade"). The latest grade drives the stage and the calendar, earlier ones stay visible as *Valoración anterior conservada* ("Previous grade kept"), and the regulator trace marks a corrected grade.
+- Progress and the Unit page label every block with its origin: *Tuyo* ("Yours", what you declared), *Calculado* ("Calculated", with its rule and the attempts behind it) or *Lectura del modelo* ("Model reading", with its authorship). Without graded attempts they say *Sin evidencia* ("No evidence") instead of showing a level, and the calibration verdict appears only with five or more eligible attempts, next to their count. The Unit page also shows the regulator trace, how a review date is computed, the coverage of task types and how often you asked for help.
+- The attempt screen no longer preselects a failure type: you pick it, and the model's reading is shown apart as its own. The tutor's briefing cites only the failure type you chose, and labels conversation summaries as the model's reading.
+- A Unit with no Capacity or Criterion gets a proposed *definir* ("define") step, with two ways out (write it in place or ask the tutor for a proposal) and a warning, also on the attempt screen, while the rubric is deduced by the model. Nothing blocks practice.
+- A dated *Hito* ("Milestone") can shorten a review so it falls before the first pending milestone that follows the Unit's topic. It cuts to a fraction of the time left (20 %, an adjustable hypothesis), never below one day, and never lengthens a review; the trace shows the cut.
+- More kinds of sources. PowerPoint, Word, spreadsheet and HTML files are converted through Document Intelligence (a slide is a page; the others are cited by lines of the converted Markdown, as a derived source whose quality is not evaluated), and text, Markdown and code files are added directly and cited by numbered lines. The reader shows them as one continuous view with line numbers, an outline when there are headings, a jump to a line range and selection of a passage by its lines; you can note, search and discuss passages, and the tutor can propose a fact by lines. Long texts are virtualised and annotated passages highlighted. Audio, video, images, binary data, the old Office formats and a PDF with no text layer are refused with a clear message, and the Library and the tutorial name every readable format.
+- The Draft card warns when it reuses an entity born in another Space. Entity classes are now open and normalised, and the tutor sees the classes in use.
+- Offline tutor bench: a set of reference cases (precedence, quality and alignment of the rubric, the tutor's autonomy, Domain cases with synthetic files) that checks changes to the tutor's instructions before they ship.
+- `npm run ci` runs the checks locally (`--full` adds the standalone build and smoke tests), with a pre-push hook for `main`; Windows-only test failures already known are listed in `scripts/ci-known-failures.win32.txt`.
+- The English first-steps documentation has English demos, with their sources under `tools/demos`, and the README and the architecture reference gain infographics.
+
+### Changed
+
+- The tutor's instructions follow a precedence rule (study context, then the Study instructions, then the native doctrine) and add reading lenses (Bloom, DOK, SOLO, ICAP), a quality reading before proposing a Capacity, Criterion or plan, and an alignment reading that is offered, not a gate. The tutor keeps your work yours, does not conclude why you failed, names what the sources do not settle instead of filling it in, flags sources that differ, and does not claim anything is saved unless a tool saved it. Every change stays a proposal.
+- The task generator follows the Unit's Criterio: with one, the task asks what it says and the rubric comes from its points; without one, it keeps deducing from the Capacity or the title.
+- Two new ADRs (0011, 0012) and glossary terms (Dominio, Requisito, Rúbrica, Alineación, Corrección, Sustitución, Retirada, Derivado, Interpretación, Declarado, Origen) record that the three knowledge spaces are roles over what already exists, not separate stores, and that an interpretation by the model informs but never advances your state. ADR 0006 is updated for the knowledge graph over KBOL.
+- The GitHub CI workflow is manual only (`workflow_dispatch`); the checks run locally with `npm run ci`.
+- `desktop:dist` no longer carries the upstream author's notarization profile: signing and notarization take their credentials from the environment.
+- The old assessment module and the always-empty `checkIds`/`graphNodeIds` of the Unit are removed; older records that still carry them read and save without them.
+- Commit messages, pull requests and public docs are written in English; `THIRD-PARTY.md` is translated.
+
+### Fixed
+
+- `arrancar.ps1` no longer fails on a stray backspace character in a path.
+- A Markdown code fence now closes only with a run at least as long as the one that opened it.
+- A retirement that was committed stays successful when its birth record cannot be moved to the bin.
+- Retiring a record no longer leaks its state to other nodes in the panel.
+- Reading a Unit no longer reads the plans once per Unit but once per read.
+- The local CI gets a clean git environment when it runs from a hook.
+
 ## [0.3.0] - 2026-12-09
 
 The first public release under the name Aude. Version 0.2.0 was prepared but never published; its changes are part of this release.
@@ -118,6 +157,7 @@ HarnessAcademico numbers its own releases from 0.1.0. Plugin compatibility still
 
 - Security fixes from LearnHarness 0.7.0: hardened desktop IPC, a restricted environment for spawned CLI providers, and stricter handling of ChatGPT credentials.
 
+[0.4.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.3.0
 [0.1.1]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.1.1
 [0.1.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.1.0
