@@ -7,6 +7,7 @@ import { describirRecomendacion, empezarDe } from './recomendaciones/descripcion
 import { consejoDe } from './recomendaciones/consejo.ts';
 import { esDeLaRecomendacion } from './recomendaciones/registro.ts';
 import { propuestaDeCapacidad } from '../core/a2ui/propuesta-de-capacidad.ts';
+import { propuestaDeUnidad } from '../core/a2ui/propuesta-de-unidad.ts';
 import { cambioDelPlan, esComponenteDeRegistro, propuestaDePlan } from '../core/a2ui/propuestas-del-plan.ts';
 import type { A2uiCreateSurface } from '../core/a2ui/protocolo.ts';
 import { localDate } from './calendar.ts';
@@ -62,13 +63,28 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     });
   }
 
+  /** La unidad que el tutor propone para la lección: pendiente mientras es `propuesta`, aceptada una vez activa, descartada si se archivó. */
+  function unidadPropuesta(unitId: string): A2uiCreateSurface | null {
+    const unit = store.getUnit(unitId);
+    if (!unit || unit.origin.kind !== 'tutor' || !unit.origin.toolCallId) return null;
+    const plan = unit.origin.planId ? store.getPlan(unit.origin.planId) : null;
+    // Pendiente, solo se nombra el plan al que de verdad se añadiría (uno activo); resuelta, el que se eligió.
+    const nombrado = unit.status === 'propuesta' ? (plan?.estado === 'activo' ? plan : null) : plan;
+    return propuestaDeUnidad({
+      id: unit.id, revision: unit.revision, unidad: unit.title, capacidad: unit.capability, criterio: unit.criterion, ...(nombrado ? { plan: nombrado.goal } : {}),
+      estado: unit.status === 'propuesta' ? 'pendiente' : unit.status === 'activa' ? 'aceptada' : 'descartada',
+    });
+  }
+
   function cierre(cierreId: string): A2uiCreateSurface | null {
     const m = /^([A-Za-z0-9_-]+):(\d+)$/.exec(cierreId);
     if (!m) return null;
     const unit = store.getUnit(m[1]!);
     const hecho = store.getHechos(m[1]!)?.hechos[Number(m[2])];
     if (!unit || hecho?.tipo !== 'cierre-bloque') return null;
-    return cierreDeBloque({ id: cierreId, unitId: unit.id, unidad: unit.title, fecha: localDate(hecho.fecha, timeZone), delta: hecho.delta, dudas: hecho.dudas });
+    return cierreDeBloque({ id: cierreId, unitId: unit.id, unidad: unit.title, fecha: localDate(hecho.fecha, timeZone), delta: hecho.delta, dudas: hecho.dudas,
+      // Practicar solo se ofrece con la unidad activa; la ruta es la de `rutaPracticar` (components/estudio/intento.tsx).
+      ...(unit.status === 'activa' ? { rutaPracticar: `/practicar/${unit.id}` } : {}) });
   }
 
   function borrador(draftId: string): A2uiCreateSurface | null {
@@ -146,6 +162,7 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
       const surface = r.componente === 'PropuestaDePlan' ? propuesta(clave)
         : r.componente === 'CambioDelPlan' ? cambio(clave)
         : r.componente === 'PropuestaDeCapacidad' ? capacidad(clave)
+        : r.componente === 'PropuestaDeUnidad' ? unidadPropuesta(clave)
         : r.componente === 'CierreDeBloque' ? cierre(clave)
         : r.componente === 'OfertaDelMargen' ? oferta(clave)
         : r.componente === 'DibujoDelTutor' ? dibujo(clave)

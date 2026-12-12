@@ -65,6 +65,23 @@ export const PropuestaDeCapacidadApi = {
 	}),
 };
 
+export const PropuestaDeUnidadApi = {
+	name: "PropuestaDeUnidad",
+	schema: z.object({
+		estado: z.enum(["pendiente", "aceptada", "descartada"]),
+		/** El título de la unidad. */
+		unidad: z.string(),
+		capacidad: z.string(),
+		criterio: z.string(),
+		/** El objetivo del plan al que se añadirá como tema; ausente si la unidad queda sin plan. */
+		plan: z.string().optional(),
+		...INTERACCION,
+		abrir: CommonSchemas.Action.optional(),
+		aceptar: CommonSchemas.Action.optional(),
+		descartar: CommonSchemas.Action.optional(),
+	}),
+};
+
 export const BorradorDeConocimientoApi = {
 	name: "BorradorDeConocimiento",
 	schema: z.object({
@@ -160,6 +177,8 @@ export const CierreDeBloqueApi = {
 		delta: z.string().optional(),
 		dudas: z.string().optional(),
 		abrir: CommonSchemas.Action.optional(),
+		/** «Practicar esta unidad»: solo con la unidad activa. */
+		practicar: CommonSchemas.Action.optional(),
 	}),
 };
 
@@ -226,6 +245,24 @@ export const DescartarCapacidadFn = {
 	requiresUserActivation: true,
 	schema: z.object({ id: z.string(), revision: z.number() }),
 	description: "Descarta la capacidad y el criterio que el tutor sugiere para una unidad, sin abrir turno.",
+};
+
+export const AceptarUnidadFn = {
+	name: "aceptarUnidad",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string(), revision: z.number() }),
+	description: "Acepta la unidad que el tutor propone para la lección: la activa, la añade al plan y ata la conversación a ella, sin abrir turno.",
+};
+
+export const DescartarUnidadFn = {
+	name: "descartarUnidad",
+	returnType: "void" as const,
+	allowedCallers: "rendererOnly" as const,
+	requiresUserActivation: true,
+	schema: z.object({ id: z.string(), revision: z.number() }),
+	description: "Descarta la unidad que el tutor propone para la lección; la conversación sigue libre, sin abrir turno.",
 };
 
 export const ConfirmarBorradorFn = {

@@ -25,7 +25,7 @@ export const INSTRUCCIONES: readonly InstruccionAportada[] = [
   {
     id: 'precedencia',
     nombre: 'Quién manda si las instrucciones chocan',
-    proposito: 'El tutor se presenta como Aude. Manda primero el contexto de la conversación, luego las instrucciones de Estudio y por último la doctrina nativa; si nada lo resuelve, gana lo que te deja producir y decidir a ti. El tiempo que digas acota cuánto se avanza, no el ritmo ni las comprobaciones; lo que falló se nombra contra la fuente y el porqué se te pregunta; la falta de intentos se dice como actividad, nunca como que no sabes; el tutor no da nada por aprendido y trata como lectura lo que escribió un modelo.',
+    proposito: 'El tutor se presenta como Aude. Manda primero el contexto de la conversación, luego las instrucciones de Estudio y por último la doctrina nativa; si nada lo resuelve, gana lo que te deja producir y decidir a ti. El tiempo que digas acota cuánto se avanza, no el ritmo ni las comprobaciones; lo que falló se nombra contra la fuente y el porqué se te pregunta; la falta de intentos se dice como actividad, nunca como que no sabes; el tutor no da nada por aprendido y trata como lectura lo que escribió un modelo, y no afirma que algo quedó guardado sin que una herramienta lo haya escrito.',
     agentes: ['prober', 'teacher'],
   },
   {
@@ -43,7 +43,7 @@ export const INSTRUCCIONES: readonly InstruccionAportada[] = [
   {
     id: 'cierre-de-bloque',
     nombre: 'Enseñanza y cierre de bloque',
-    proposito: 'Quién produce y quién critica; al terminar un bloque del plan, tú lo reconstruyes, el tutor contrasta, tú reparas y se registra el cierre.',
+    proposito: 'Quién produce y quién critica; en una conversación sin unidad, propone la unidad de la lección junto al mapa del plan; al terminar un bloque del plan, tú lo reconstruyes, el tutor contrasta, tú reparas y se registra el cierre, con una tarjeta que ofrece practicar la unidad.',
     agentes: ['teacher'],
   },
   {
@@ -68,6 +68,7 @@ export const HERRAMIENTAS: Readonly<Record<string, string>> = {
   estudio_proponer_plan: 'Propone un plan completo (objetivo y elementos: temas, tareas e hitos); queda propuesto hasta que lo aceptes.',
   estudio_cambiar_plan: 'Propone añadir, quitar o reordenar elementos de un plan activo; nada cambia hasta que lo apliques.',
   estudio_proponer_capacidad: 'Sugiere la capacidad y el criterio de una unidad; espera a que los aceptes o los descartes.',
+  estudio_proponer_unidad: 'Propone la unidad de la lección (título, capacidad y criterio) y el plan al que va; al aceptarla, la conversación queda atada a ella.',
   estudio_proponer_requisito: 'Sugiere qué unidades conviene trabajar antes que otra; nunca bloquea nada y espera a que lo aceptes o lo descartes.',
   estudio_cerrar_bloque: 'Registra en una unidad el cierre de un bloque de trabajo.',
 };

@@ -19,9 +19,9 @@ import {
 	type DetalleDeAbrirPlan, type DetalleDeAbrirRuta, type DetalleDeAbrirUnidad, type DetalleDeAntesDeDecidir, type DetalleDeDecision,
 } from "@/src/core";
 import {
-	AbrirDestinoFn, AbrirPlanFn, AbrirUnidadFn, AceptarCapacidadFn, AceptarOfertaFn, AceptarPlanFn, AplicarCambioFn, BorradorDeConocimientoApi, CambioDelPlanApi,
-	CierreDeBloqueApi, ConfirmarBorradorFn, DibujoDelTutorApi, DescartarBorradorFn, DescartarCambioFn, DescartarCapacidadFn, DescartarOfertaFn, DescartarPlanFn, DescartarRecomendacionFn, HablarRecomendacionFn, OfertaDelMargenApi,
-	PropuestaDeCapacidadApi, PropuestaDePlanApi, QuitarDibujoFn, RecomendacionDelTutorApi,
+	AbrirDestinoFn, AbrirPlanFn, AbrirUnidadFn, AceptarCapacidadFn, AceptarOfertaFn, AceptarPlanFn, AceptarUnidadFn, AplicarCambioFn, BorradorDeConocimientoApi, CambioDelPlanApi,
+	CierreDeBloqueApi, ConfirmarBorradorFn, DibujoDelTutorApi, DescartarBorradorFn, DescartarCambioFn, DescartarCapacidadFn, DescartarOfertaFn, DescartarPlanFn, DescartarRecomendacionFn, DescartarUnidadFn, HablarRecomendacionFn, OfertaDelMargenApi,
+	PropuestaDeCapacidadApi, PropuestaDePlanApi, PropuestaDeUnidadApi, QuitarDibujoFn, RecomendacionDelTutorApi,
 } from "@/src/core/a2ui/estudio.api";
 import { crearConversacion } from "@/components/estudio/abrir-conversacion";
 import { llamarEstudio } from "@/components/estudio/llamar";
@@ -32,6 +32,7 @@ import { DibujoDelTutorVista } from "./dibujo-del-tutor-vista";
 import { OfertaDelMargenVista } from "./oferta-del-margen-vista";
 import { PropuestaDeCapacidadVista } from "./propuesta-de-capacidad-vista";
 import { PropuestaDePlanVista } from "./propuesta-de-plan-vista";
+import { PropuestaDeUnidadVista } from "./propuesta-de-unidad-vista";
 import { RecomendacionDelTutorVista } from "./recomendacion-del-tutor-vista";
 
 /** Una decisión sobre un registro de Estudio: bloquea la superficie mientras sale y deja el fallo a la vista. Si Estudio
@@ -100,6 +101,11 @@ export const aceptarCapacidad = createFunctionImplementation(AceptarCapacidadFn,
 	decidir(context, "aceptar-sugerencia", { id }, { id, expectedRevision: revision }) as never);
 export const descartarCapacidad = createFunctionImplementation(DescartarCapacidadFn, ({ id, revision }, context) =>
 	decidir(context, "descartar-sugerencia", { id }, { id, expectedRevision: revision }) as never);
+/** Aceptar la unidad propuesta es confirmarla: la operación activa la unidad, la añade al plan y ata la conversación (la misma que «Revisar propuesta»). */
+export const aceptarUnidad = createFunctionImplementation(AceptarUnidadFn, ({ id, revision }, context) =>
+	decidir(context, "confirmar-unidad", { id }, { id, expectedRevision: revision }) as never);
+export const descartarUnidad = createFunctionImplementation(DescartarUnidadFn, ({ id, revision }, context) =>
+	decidir(context, "archivar-unidad", { id }, { id, expectedRevision: revision }) as never);
 export const confirmarBorrador = createFunctionImplementation(ConfirmarBorradorFn, ({ id }, context) =>
 	decidir(context, "kb-confirmar", { id }, { draftIds: [id] }) as never);
 export const descartarBorrador = createFunctionImplementation(DescartarBorradorFn, ({ id }, context) =>
@@ -147,6 +153,21 @@ const PropuestaDeCapacidad = createComponentImplementation(PropuestaDeCapacidadA
 		unidad: props.unidad,
 		capacidad: props.capacidad,
 		criterio: props.criterio,
+		ocupado: props.ocupado as boolean | undefined,
+		error: props.error as string | undefined,
+		abrir: props.abrir as (() => unknown) | undefined,
+		aceptar: props.aceptar as (() => unknown) | undefined,
+		descartar: props.descartar as (() => unknown) | undefined,
+	}),
+);
+
+const PropuestaDeUnidad = createComponentImplementation(PropuestaDeUnidadApi, ({ props }) =>
+	createElement(PropuestaDeUnidadVista, {
+		estado: props.estado,
+		unidad: props.unidad,
+		capacidad: props.capacidad,
+		criterio: props.criterio,
+		plan: props.plan,
 		ocupado: props.ocupado as boolean | undefined,
 		error: props.error as string | undefined,
 		abrir: props.abrir as (() => unknown) | undefined,
@@ -230,12 +251,13 @@ const CierreDeBloque = createComponentImplementation(CierreDeBloqueApi, ({ props
 		delta: props.delta,
 		dudas: props.dudas,
 		abrir: props.abrir as (() => unknown) | undefined,
+		practicar: props.practicar as (() => unknown) | undefined,
 	}),
 );
 
 /** El catálogo `estudio`. Sin catálogo básico, sin primitivas y sin composición libre. */
 export const estudio = new Catalog(
 	ESTUDIO_CATALOG_ID, "1.0",
-	[PropuestaDePlan, CambioDelPlan, PropuestaDeCapacidad, CierreDeBloque, BorradorDeConocimiento, OfertaDelMargen, DibujoDelTutor, RecomendacionDelTutor],
-	[abrirPlan, abrirUnidad, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio, aceptarCapacidad, descartarCapacidad, confirmarBorrador, descartarBorrador, abrirDestino, aceptarOferta, descartarOferta, quitarDibujo, hablarRecomendacion, descartarRecomendacion],
+	[PropuestaDePlan, CambioDelPlan, PropuestaDeCapacidad, PropuestaDeUnidad, CierreDeBloque, BorradorDeConocimiento, OfertaDelMargen, DibujoDelTutor, RecomendacionDelTutor],
+	[abrirPlan, abrirUnidad, aceptarPlan, descartarPlan, aplicarCambio, descartarCambio, aceptarCapacidad, descartarCapacidad, aceptarUnidad, descartarUnidad, confirmarBorrador, descartarBorrador, abrirDestino, aceptarOferta, descartarOferta, quitarDibujo, hablarRecomendacion, descartarRecomendacion],
 );

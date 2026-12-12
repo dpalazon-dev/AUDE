@@ -15,9 +15,9 @@
 import { ESTUDIO_CATALOG_ID, type A2uiCreateSurface } from "./protocolo.ts";
 
 /** Los componentes del catálogo `estudio` que proyectan un registro de Estudio (plan, unidad, base de conocimiento o comentario del margen). */
-export type ComponenteDeRegistro = "PropuestaDePlan" | "CambioDelPlan" | "PropuestaDeCapacidad" | "CierreDeBloque" | "BorradorDeConocimiento" | "OfertaDelMargen" | "DibujoDelTutor" | "RecomendacionDelTutor";
+export type ComponenteDeRegistro = "PropuestaDePlan" | "CambioDelPlan" | "PropuestaDeCapacidad" | "PropuestaDeUnidad" | "CierreDeBloque" | "BorradorDeConocimiento" | "OfertaDelMargen" | "DibujoDelTutor" | "RecomendacionDelTutor";
 
-export const COMPONENTES_DE_REGISTRO: readonly ComponenteDeRegistro[] = ["PropuestaDePlan", "CambioDelPlan", "PropuestaDeCapacidad", "CierreDeBloque", "BorradorDeConocimiento", "OfertaDelMargen", "DibujoDelTutor", "RecomendacionDelTutor"];
+export const COMPONENTES_DE_REGISTRO: readonly ComponenteDeRegistro[] = ["PropuestaDePlan", "CambioDelPlan", "PropuestaDeCapacidad", "PropuestaDeUnidad", "CierreDeBloque", "BorradorDeConocimiento", "OfertaDelMargen", "DibujoDelTutor", "RecomendacionDelTutor"];
 
 export const esComponenteDeRegistro = (value: unknown): value is ComponenteDeRegistro =>
 	typeof value === "string" && (COMPONENTES_DE_REGISTRO as readonly string[]).includes(value);
@@ -167,6 +167,7 @@ export function registroDeHerramienta(herramienta: string, output: unknown): { c
 			return id(o.proposalId) ? { componente: "CambioDelPlan", id: id(o.proposalId)! } : undefined;
 		case "estudio_cambiar_plan": return id(o.proposalId) ? { componente: "CambioDelPlan", id: id(o.proposalId)! } : undefined;
 		case "estudio_proponer_capacidad": return id(o.unitId) ? { componente: "PropuestaDeCapacidad", id: id(o.unitId)! } : undefined;
+		case "estudio_proponer_unidad": return id(o.unitId) ? { componente: "PropuestaDeUnidad", id: id(o.unitId)! } : undefined;
 		case "estudio_cerrar_bloque": return id(o.cierreId) ? { componente: "CierreDeBloque", id: id(o.cierreId)! } : undefined;
 		case "estudio_proponer_hecho": return id(o.draftId) ? { componente: "BorradorDeConocimiento", id: id(o.draftId)! } : undefined;
 		default: return undefined;

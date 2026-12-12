@@ -115,11 +115,15 @@ export function parseSource(value: unknown, path: string): SourceRef {
 }
 
 function parseOrigin(value: unknown, path: string): UnitOrigin {
-  const r = fields(value, ['kind', 'chatId', 'toolCallId', 'strand'], path);
+  const r = fields(value, ['kind', 'chatId', 'toolCallId', 'strand', 'planId'], path);
   const origin: UnitOrigin = { kind: member(r.kind, ['sondeo', 'manual', 'tutor'] as const, `${path}.kind`) };
   if (r.chatId !== undefined) origin.chatId = text(r.chatId, 200, `${path}.chatId`, { required: true });
   if (r.toolCallId !== undefined) origin.toolCallId = text(r.toolCallId, 200, `${path}.toolCallId`, { required: true });
   if (r.strand !== undefined) origin.strand = text(r.strand, LIMITS.title, `${path}.strand`);
+  if (r.planId !== undefined) {
+    if (origin.kind !== 'tutor') invalid(`${path}.planId only applies to an origin of the tutor`);
+    origin.planId = id(r.planId, `${path}.planId`);
+  }
   return origin;
 }
 

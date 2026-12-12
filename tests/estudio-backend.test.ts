@@ -75,7 +75,7 @@ test('operations validate input and reject unknown fields', async t => {
 test('the tutor drafts a whole plan in one call and proposes changes; only the learner accepting or applying changes the plan', async t => {
   const f = await fixture(t);
   assert.deepEqual(f.tools().map(tool => tool.name).filter(n => n !== 'estudio_buscar' && n !== 'estudio_proponer_hecho'),
-    ['estudio_estado', 'estudio_proponer_plan', 'estudio_cambiar_plan', 'estudio_proponer_capacidad', 'estudio_proponer_requisito', 'estudio_cerrar_bloque']);
+    ['estudio_estado', 'estudio_proponer_plan', 'estudio_cambiar_plan', 'estudio_proponer_capacidad', 'estudio_proponer_requisito', 'estudio_cerrar_bloque', 'estudio_proponer_unidad']);
   const tool = (name: string) => f.tools().find(x => x.name === name)!;
   const drafted = await tool('estudio_proponer_plan').execute('t1', { goal: 'Cálculo', elementos: [{ tipo: 'tema', titulo: 'Regla de la cadena' }, { tipo: 'hito', titulo: 'Parcial', fecha: '2027-01-15' }] });
   const planId = (drafted.details as { planId: string }).planId;
@@ -137,7 +137,7 @@ test('the precedence rule opens the Study instructions of both agents, and no li
     assert.match(first, /You are Aude's tutor[^\n]*never present yourself as the agent of another product/, agent);
     assert.match(first, /1\. The study context[\s\S]*2\. These Study instructions[\s\S]*3\. The native teaching doctrine/, agent);
     assert.match(first, /the reading that leaves production and decision with the learner wins/, agent);
-    for (const rule of [/Declared time bounds the scope/, /Whose material decides the sequence/, /The click is not learning/, /What failed, and why/, /Absence is activity/, /His work stays his/, /What the record says/, /What you never conclude/, /Readings stay readings/]) assert.match(first, rule, agent);
+    for (const rule of [/Declared time bounds the scope/, /Whose material decides the sequence/, /The click is not learning/, /What failed, and why/, /Absence is activity/, /His work stays his/, /What the record says/, /What you never conclude/, /Readings stay readings/, /Nothing is saved unless a tool saved it/]) assert.match(first, rule, agent);
     assert.match(first, /«Model's summary», «Model's contrast» or «Model's reading»/, agent);
   }
   // The line that told the tutor to state the likely cause of an error contradicts ADR 0012 and is gone.
@@ -205,6 +205,21 @@ test('a free conversation chats briefly until he asks to start, then frames it',
   assert.match(chat, /opened with a context skips this chat/);
   assert.ok(probe.indexOf('## Chat before starting') < probe.indexOf('## Framing the conversation'));
   assert.doesNotMatch(f.teach(), /Chat before starting/);
+});
+
+test('the teacher is told to propose one unit per lesson with the plan map, and the study rules no longer forbid proposing it', async t => {
+  const f = await fixture(t);
+  const teach = f.teach();
+  assert.match(teach, /## The unit of this lesson\n\nIn a conversation without a unit, in the same turn where you first present the plan map, propose one unit for the whole lesson with estudio_proponer_unidad — one unit per lesson, not one per node of the map\. Read its capability and criterion through the lenses first\. If he discards it, do not propose it again in this conversation unless he asks\./);
+  assert.ok(teach.indexOf('## The unit of this lesson') < teach.indexOf('## Closing a block'));
+  assert.doesNotMatch(f.probe(), /estudio_proponer_unidad/);
+  const study = f.study();
+  assert.match(study, /only when he decides to work on it: he turns it into one himself, or accepts the unit you propose for a lesson\./);
+  assert.match(study, /Do not propose units to plan: a unit is proposed only for the lesson you are teaching\./);
+  assert.doesNotMatch(study, /Never create units/);
+  const description = f.tools().find(tool => tool.name === 'estudio_proponer_unidad')!.description;
+  assert.match(description, /^Propose the study unit this lesson works on: a title, the capability/);
+  assert.match(description, /accepting ties this conversation to the unit, so the block closing and his practice land on it\.$/);
 });
 
 // Punto 4: Ajustes › Estudio shows what Estudio gives the tutor; the catalog follows the real tools.

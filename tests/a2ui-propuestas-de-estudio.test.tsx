@@ -19,12 +19,15 @@ import { ServerEventsProvider, type NotifySource } from "../components/server-ev
 import { BorradorDeConocimientoVista } from "../components/a2ui/borrador-de-conocimiento-vista.tsx";
 import { CierreDeBloqueVista } from "../components/a2ui/cierre-de-bloque-vista.tsx";
 import { PropuestaDeCapacidadVista } from "../components/a2ui/propuesta-de-capacidad-vista.tsx";
+import { PropuestaDeUnidadVista } from "../components/a2ui/propuesta-de-unidad-vista.tsx";
 import { crearProcesador } from "../components/a2ui/procesador.ts";
 import { SuperficieDeRegistro } from "../components/a2ui/superficie-de-registro.tsx";
 import Superficie from "../components/a2ui/superficie.tsx";
 import { borradorDeConocimiento } from "../src/core/a2ui/borrador-de-conocimiento.ts";
 import { cierreDeBloque } from "../src/core/a2ui/cierre-de-bloque.ts";
+import { rutaPracticar } from "../components/estudio/intento.tsx";
 import { propuestaDeCapacidad } from "../src/core/a2ui/propuesta-de-capacidad.ts";
+import { propuestaDeUnidad } from "../src/core/a2ui/propuesta-de-unidad.ts";
 import type { A2uiActionMessage, A2uiCreateSurface } from "../src/core/a2ui/protocolo.ts";
 
 const roots: { root: Root; host: HTMLElement }[] = [];
@@ -38,6 +41,7 @@ afterEach(async () => {
 });
 
 const CAPACIDAD = { id: "u1", revision: 3, unidad: "Regla de la cadena", capacidad: "Derivar con la regla de la cadena", criterio: "Sin mirar, a la semana" } as const;
+const UNIDAD = { ...CAPACIDAD, plan: "Dominar derivadas" } as const;
 const BORRADOR = { id: "d1", tipo: "hecho", resumen: "ModeloA obtiene F1 0,81 en AlphaSet.", cita: { texto: "achieves an F1 of 0.81", pagina: 7 } } as const;
 const CIERRE = { id: "u1:0", unitId: "u1", unidad: "Regla de la cadena", fecha: "2026-11-20", delta: "Distingo la cadena del producto", dudas: "¿Y con tres funciones?" } as const;
 const raiz = (s: A2uiCreateSurface) => s.createSurface.components[0]!;
@@ -94,6 +98,25 @@ describe("plantillas", () => {
 		}
 	});
 
+	it("la unidad propuesta pendiente lleva aceptar y descartar con la revisión leída, abrir la unidad y su plan; resuelta, solo contenido", () => {
+		const s = propuestaDeUnidad({ ...UNIDAD, estado: "pendiente" });
+		assert.equal(s.createSurface.surfaceId, "PropuestaDeUnidad:u1");
+		assert.deepEqual(s.createSurface.dataModel, { ocupado: false, error: "" });
+		const r = raiz(s) as Record<string, unknown>;
+		assert.deepEqual([r.unidad, r.capacidad, r.criterio, r.plan], ["Regla de la cadena", "Derivar con la regla de la cadena", "Sin mirar, a la semana", "Dominar derivadas"]);
+		assert.deepEqual(r.aceptar, { functionCall: { "@call": "aceptarUnidad", args: { id: "u1", revision: 3 } } });
+		assert.deepEqual(r.descartar, { functionCall: { "@call": "descartarUnidad", args: { id: "u1", revision: 3 } } });
+		assert.deepEqual(r.abrir, { functionCall: { "@call": "abrirUnidad", args: { id: "u1" } } });
+		for (const estado of ["pendiente", "aceptada", "descartada"] as const) {
+			assert.ok(crearProcesador(propuestaDeUnidad({ ...UNIDAD, estado }), "PropuestaDeUnidad:u1", () => {}), estado);
+			assert.ok(crearProcesador(propuestaDeUnidad({ ...CAPACIDAD, estado }), "PropuestaDeUnidad:u1", () => {}), `${estado} sin plan`);
+			if (estado === "pendiente") continue;
+			const c = raiz(propuestaDeUnidad({ ...UNIDAD, estado })) as Record<string, unknown>;
+			assert.deepEqual([c.aceptar, c.descartar, c.abrir, c.ocupado], [undefined, undefined, undefined, undefined]);
+		}
+		assert.equal((raiz(propuestaDeUnidad({ ...CAPACIDAD, estado: "pendiente" })) as Record<string, unknown>).plan, undefined);
+	});
+
 	it("el borrador pendiente lleva confirmar y descartar; resuelto, solo contenido; sin formulación repetida", () => {
 		const r = raiz(borradorDeConocimiento({ ...BORRADOR, estado: "pendiente", formulacion: BORRADOR.resumen })) as Record<string, unknown>;
 		assert.deepEqual(r.confirmar, { functionCall: { "@call": "confirmarBorrador", args: { id: "d1" } } });
@@ -132,6 +155,17 @@ describe("vistas", () => {
 		const html = renderToStaticMarkup(<PropuestaDeCapacidadVista estado="pendiente" {...CAPACIDAD} aceptar={() => {}} descartar={() => {}} abrir={() => {}} />);
 		assert.match(html, /Capacidad y criterio · Regla de la cadena[\s\S]*Derivar con la regla de la cadena[\s\S]*Sabrás que puedes cuando: Sin mirar, a la semana[\s\S]*>Aceptar<[\s\S]*>Descartar<[\s\S]*>Abrir la unidad</);
 		assert.doesNotMatch(renderToStaticMarkup(<PropuestaDeCapacidadVista estado="pendiente" {...CAPACIDAD} aceptar={() => {}} descartar={() => {}} />), /Abrir la unidad/);
+	});
+
+	it("PropuestaDeUnidad pendiente: título, capacidad, criterio y plan, Aceptar como botón y Descartar como enlace; resuelta, una línea con el estado", () => {
+		const html = renderToStaticMarkup(<PropuestaDeUnidadVista estado="pendiente" {...UNIDAD} aceptar={() => {}} descartar={() => {}} abrir={() => {}} />);
+		assert.match(html, /Unidad propuesta · Regla de la cadena[\s\S]*Derivar con la regla de la cadena[\s\S]*Sabrás que puedes cuando: Sin mirar, a la semana[\s\S]*Plan: Dominar derivadas[\s\S]*>Aceptar<[\s\S]*>Descartar<[\s\S]*>Abrir la unidad</);
+		assert.doesNotMatch(renderToStaticMarkup(<PropuestaDeUnidadVista estado="pendiente" {...CAPACIDAD} aceptar={() => {}} descartar={() => {}} />), /Plan:|Abrir la unidad/);
+		for (const estado of ["aceptada", "descartada"] as const) {
+			const resuelta = renderToStaticMarkup(<PropuestaDeUnidadVista estado={estado} {...UNIDAD} />);
+			assert.match(resuelta, new RegExp(`Unidad propuesta ·[\\s\\S]*${estado}:[\\s\\S]*Regla de la cadena`));
+			assert.doesNotMatch(resuelta, /<button[^>]*>(Aceptar|Descartar)</);
+		}
 	});
 
 	it("PropuestaDeCapacidad resuelta: una línea con el estado y la capacidad, sin botones", () => {
@@ -199,6 +233,19 @@ describe("las acciones son funciones locales que llaman a Estudio sin abrir turn
 		assert.deepEqual(llamadas, [
 			{ operation: "aceptar-sugerencia", input: { id: "u1", expectedRevision: 3 } },
 			{ operation: "descartar-sugerencia", input: { id: "u1", expectedRevision: 3 } },
+		]);
+		assert.deepEqual([...a.haciaElAgente, ...d.haciaElAgente], []);
+	});
+
+	it("Aceptar la unidad propuesta llama a confirmar-unidad, la misma operación que «Revisar propuesta»; Descartar, a archivar-unidad", async () => {
+		const llamadas = estudioFalso(() => ({ body: { result: {} } }));
+		const a = await montarSuperficie(propuestaDeUnidad({ ...UNIDAD, estado: "pendiente" }));
+		await a.pulsar(a.boton(/^Aceptar$/));
+		const d = await montarSuperficie(propuestaDeUnidad({ ...UNIDAD, estado: "pendiente" }));
+		await d.pulsar(d.boton(/^Descartar$/));
+		assert.deepEqual(llamadas, [
+			{ operation: "confirmar-unidad", input: { id: "u1", expectedRevision: 3 } },
+			{ operation: "archivar-unidad", input: { id: "u1", expectedRevision: 3 } },
 		]);
 		assert.deepEqual([...a.haciaElAgente, ...d.haciaElAgente], []);
 	});
@@ -284,6 +331,33 @@ describe("el chat, la unidad y «Por decidir» leen lo mismo: el registro", () =
 		const sin = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="CierreDeBloque" id="u1:0" /></ServerEventsProvider>);
 		await esperar(() => /Cierre ·/.test(sin.host.textContent ?? ""));
 		assert.equal(sin.boton(/Regla de la cadena/), undefined, "sin a dónde ir, la unidad es texto");
+	});
+
+	it("CierreDeBloque: «Practicar esta unidad» solo con unidad activa y a dónde navegar, y lleva a la pantalla de práctica de la unidad", async () => {
+		const vista = (practicar?: () => void) => renderToStaticMarkup(<CierreDeBloqueVista unidad="Regla de la cadena" fecha="2026-11-20" practicar={practicar} />);
+		assert.match(vista(() => {}), /<button[^>]*>Practicar esta unidad<\/button>/);
+		assert.doesNotMatch(vista(), /Practicar esta unidad/);
+
+		const activa = { ...CIERRE, rutaPracticar: rutaPracticar(CIERRE.unitId) };
+		assert.ok(JSON.stringify(raiz(cierreDeBloque(activa))).includes('"practicar":{"functionCall":{"@call":"abrirDestino","args":{"ruta":"/practicar/u1"}}}'), "la ruta es la de rutaPracticar");
+		assert.equal((raiz(cierreDeBloque(CIERRE)) as Record<string, unknown>).practicar, undefined, "sin ruta, sin acción");
+
+		let conRuta = true;
+		estudioFalso(() => ({ body: { result: { surface: cierreDeBloque(conRuta ? activa : CIERRE) } } }));
+		const rutas: string[] = [];
+		const m = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="CierreDeBloque" id="u1:0" navegarRuta={(r) => rutas.push(r)} /></ServerEventsProvider>);
+		await esperar(() => m.boton(/Practicar esta unidad/));
+		await m.pulsar(m.boton(/Practicar esta unidad/));
+		assert.ok(rutas.length === 1 && rutas[0] === rutaPracticar("u1"), "navega a la práctica de la unidad: " + rutas.join(","));
+
+		const sinDestino = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="CierreDeBloque" id="u1:0" /></ServerEventsProvider>);
+		await esperar(() => /Cierre ·/.test(sinDestino.host.textContent ?? ""));
+		assert.equal(sinDestino.boton(/Practicar esta unidad/), undefined, "sin a dónde navegar, no se ofrece");
+
+		conRuta = false;
+		const archivada = await montar(<ServerEventsProvider connect={() => canal().fuente}><SuperficieDeRegistro componente="CierreDeBloque" id="u1:0" navegarRuta={(r) => rutas.push(r)} /></ServerEventsProvider>);
+		await esperar(() => /Cierre ·/.test(archivada.host.textContent ?? ""));
+		assert.equal(archivada.boton(/Practicar esta unidad/), undefined, "unidad no activa: sin botón");
 	});
 
 	it("un registro que Estudio no tiene cae a la alternativa (en el chat, la traza)", async () => {

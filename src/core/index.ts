@@ -39,6 +39,7 @@ export * from "./a2ui/explorador.ts";
 export * from "./expresion.ts";
 export * from "./a2ui/propuestas-del-plan.ts";
 export * from "./a2ui/propuesta-de-capacidad.ts";
+export * from "./a2ui/propuesta-de-unidad.ts";
 export * from "./a2ui/cierre-de-bloque.ts";
 export * from "./a2ui/borrador-de-conocimiento.ts";
 export * from "./a2ui/oferta-del-margen.ts";

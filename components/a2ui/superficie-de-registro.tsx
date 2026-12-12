@@ -11,7 +11,7 @@ import {
 import { AnfitrionDeSuperficies, EsqueletoDeSuperficie } from "./anfitrion-de-superficies";
 
 /** Los componentes cuyo enlace «abrir» lleva a una unidad (los demás, al plan). */
-const ENLAZAN_A_UNIDAD: ReadonlySet<ComponenteDeRegistro> = new Set(["PropuestaDeCapacidad", "CierreDeBloque"]);
+const ENLAZAN_A_UNIDAD: ReadonlySet<ComponenteDeRegistro> = new Set(["PropuestaDeCapacidad", "PropuestaDeUnidad", "CierreDeBloque"]);
 
 /**
  * Una superficie del catálogo `estudio` que es la proyección de un registro de dominio de Estudio (spec, decisión de
@@ -100,7 +100,7 @@ export function SuperficieDeRegistro({ componente, id, fallback = null, navegar,
 	return (
 		<AnfitrionDeSuperficies
 			key={version}
-			mensaje={(componente === "OfertaDelMargen" ? navegarRuta : ENLAZAN_A_UNIDAD.has(componente) ? navegarUnidad : navegar) ? mensaje : sinAbrir(mensaje)}
+			mensaje={sinAccionesSinDestino(componente, mensaje, { navegar, navegarUnidad, navegarRuta })}
 			surfaceId={surfaceId}
 			activa
 			// Sus acciones son funciones de dominio locales: nunca un `event` hacia el agente.
@@ -110,7 +110,14 @@ export function SuperficieDeRegistro({ componente, id, fallback = null, navegar,
 	);
 }
 
-/** La misma superficie sin la acción de abrir (el plan o la unidad). */
-function sinAbrir(mensaje: A2uiCreateSurface): A2uiCreateSurface {
-	return { ...mensaje, createSurface: { ...mensaje.createSurface, components: mensaje.createSurface.components.map(({ abrir: _abrir, ...resto }) => resto as typeof mensaje.createSurface.components[number]) } };
+/** La misma superficie sin la acción de abrir (el plan o la unidad) y, si no hay a dónde navegar, sin la de practicar. */
+function sinAcciones(mensaje: A2uiCreateSurface, quitar: readonly string[]): A2uiCreateSurface {
+	const sin = (c: Record<string, unknown>) => Object.fromEntries(Object.entries(c).filter(([k]) => !quitar.includes(k)));
+	return { ...mensaje, createSurface: { ...mensaje.createSurface, components: mensaje.createSurface.components.map((c) => sin(c as Record<string, unknown>) as typeof mensaje.createSurface.components[number]) } };
+}
+
+function sinAccionesSinDestino(componente: ComponenteDeRegistro, mensaje: A2uiCreateSurface, d: { navegar?: unknown; navegarUnidad?: unknown; navegarRuta?: unknown }): A2uiCreateSurface {
+	const abre = componente === "OfertaDelMargen" ? d.navegarRuta : ENLAZAN_A_UNIDAD.has(componente) ? d.navegarUnidad : d.navegar;
+	const quitar = [...(abre ? [] : ["abrir"]), ...(componente === "CierreDeBloque" && !d.navegarRuta ? ["practicar"] : [])];
+	return quitar.length ? sinAcciones(mensaje, quitar) : mensaje;
 }
