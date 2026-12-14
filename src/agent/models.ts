@@ -23,6 +23,7 @@ import { streamClaudeCode } from "./claude-code/stream.ts";
 import { nativeSubscriptionId, nativeSubscriptionModel } from "./subscription-bridge.ts";
 import { nativeSubscriptionStream } from "./subscription-stream.ts";
 import { withIdleTimeout } from "./idle-timeout.ts";
+import { CLAUDE_CODE_PROVIDER } from "./claude-code/constants.ts";
 
 /** App identity is immutable and shared by Models and every native Agent.
  * Agent's default Pi attribution otherwise overrides the Models identity. */
@@ -125,6 +126,10 @@ function defaultThinkingLevel(model: Model<Api>): ThinkingLevel {
 	return supported[0] ?? "off";
 }
 
+function idleCut(skip: boolean, stream: PiEngine["streamFn"]): PiEngine["streamFn"] {
+	return skip ? stream : withIdleTimeout(stream);
+}
+
 /** The production engine for a RESOLVED spec (model slots wave,
  *  2026-09-20): provider-aware catalog lookup + thinking clamp. The API
  *  key is resolved by pi-ai itself from the environment per request (the
@@ -149,6 +154,10 @@ export function piEngineForSpec(spec: ResolvedModelSpec, background: boolean | (
 	const level = thinkingPreference
 		? clampThinkingLevel(model, thinkingPreference)
 		: defaultThinkingLevel(model);
+	// ChatGPT, native subscriptions and Claude Code run the app's tools inside the
+	// same stream, so a slow tool can legitimately outlast the idle cut: only
+	// API-key providers (built-ins and custom) get it.
+	const unbounded = spec.provider === "chatgpt" || nativeId !== undefined || spec.provider === CLAUDE_CODE_PROVIDER;
 	// A lesson's agent loop can stay alive through many tool calls. Remember
 	// only that this is a custom route, never its configuration for that run.
 	return {
@@ -157,7 +166,7 @@ export function piEngineForSpec(spec: ResolvedModelSpec, background: boolean | (
 		// The agent loop forwards state.thinkingLevel as `reasoning` (undefined
 		// = off on pi-ai's scale). Built-ins keep the factory clamp; custom
 		// requests re-resolve thinking against their current metadata below.
-		streamFn: withIdleTimeout((requestModel, context, options) => {
+		streamFn: idleCut(unbounded, (requestModel, context, options) => {
 			// Read the slot preference for every operation, not just engine creation.
 			// Unset adds NOTHING: native defaults/env and explicit caller options survive.
 			const retention = cacheRetention?.();
