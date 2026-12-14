@@ -264,18 +264,18 @@ export function PaginaUnidadEstudio({
 								{activa && !sinAyudas && (
 									<Button
 										variant={tutorPrimario ? "default" : "outline"} disabled={ocupado} onClick={acciones.estudiar}
-										className="h-9 gap-2.5 rounded-[10px] px-5 text-base font-medium"
+										className="h-9 gap-2.5 rounded-[10px] px-5 text-base"
 									>
 										<PlayIcon className="size-4 fill-current" />Estudiar con el tutor
 									</Button>
 								)}
-								<Button variant="outline" onClick={() => acciones.navegar(`${RUTA_CONOCIMIENTO}?unidad=${encodeURIComponent(u.id)}`)} className="h-9 gap-2.5 rounded-[10px] px-5 text-base font-medium">
+								<Button variant="outline" onClick={() => acciones.navegar(`${RUTA_CONOCIMIENTO}?unidad=${encodeURIComponent(u.id)}`)} className="h-9 gap-2.5 rounded-[10px] px-5 text-base">
 									Ver en Conocimiento
 								</Button>
 								{activa && (
 									<Button
 										variant={principal === "practicar" ? "default" : "outline"} disabled={ocupado} onClick={practicar}
-										className="h-9 gap-2.5 rounded-[10px] px-5 text-base font-medium"
+										className="h-9 gap-2.5 rounded-[10px] px-5 text-base"
 									>
 										<ZapIcon className="size-4" />{textoPracticar}
 									</Button>
@@ -363,7 +363,7 @@ export function PaginaUnidadEstudio({
 									<ArrowRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
 									<div className="min-w-0 flex-1">
 										<p className="flex items-center gap-2 text-sm text-muted-foreground">Siguiente paso <Origen origen="calculado" /></p>
-										<p className="font-medium">{u.paso.accion}</p>
+										<p className="font-semibold">{u.paso.accion}</p>
 										<p className="text-sm text-muted-foreground">{u.paso.motivo}</p>
 									</div>
 									{u.paso.tipo === "definir"
@@ -438,7 +438,7 @@ function PestanasCiclo({ ciclo, actual, elegir }: { ciclo: CicloUnidad; actual: 
 							// Sin anillo: el foco de teclado se marca con un fondo suave, para que solo se vea el borde inferior.
 							"flex shrink-0 items-center gap-3 rounded-t-md px-5 py-5 text-left text-base outline-none focus-visible:bg-foreground/[0.06]",
 							// El subrayado es una sombra interior: en esta app `* { border-color }` (sin capa) gana a `border-foreground`.
-							elegida ? "font-bold text-foreground shadow-[inset_0_-3px_0_0_var(--color-foreground)]" : "text-foreground/75 hover:text-foreground",
+							elegida ? "font-semibold text-foreground shadow-[inset_0_-3px_0_0_var(--color-foreground)]" : "text-foreground/75 hover:text-foreground",
 						)}
 					>
 						<span
@@ -463,7 +463,7 @@ function Seccion({ titulo, accion, children, className, grande, origen, bloque }
 	return (
 		<section className={cn("mt-8 first:mt-0", className)} aria-label={titulo} data-bloque={bloque}>
 			<div className="mb-2 flex items-center gap-2">
-				<h2 className={cn("tracking-tight", grande ? "text-xl font-bold leading-tight" : "text-base font-semibold")}>{titulo}</h2>
+				<h2 className={grande ? "titulo-bloque" : "titulo-seccion"}>{titulo}</h2>
 				{origen}
 				{accion && <div className="ml-auto">{accion}</div>}
 			</div>
@@ -611,9 +611,9 @@ function Orientar({ unidad: u, ocupado, editable, confirmarYContinuar }: {
 						{borrador === "limite" ? `El volcado no puede pasar de ${VOLCADO_MAX} caracteres.` : borrador === "vacio" ? "Escribe algo antes de confirmar el volcado." : borrador === "recuperado" ? "Borrador recuperado de este equipo" : borrador === "guardado" ? "Borrador guardado en este equipo" : ""}
 					</p>
 				</div>
-				<Button type="button" variant="outline" disabled={ocupado} onClick={guardarBorrador} className="h-9 rounded-[10px] px-5 text-base font-medium">Guardar borrador</Button>
+				<Button type="button" variant="outline" disabled={ocupado} onClick={guardarBorrador} className="h-9 rounded-[10px] px-5 text-base">Guardar borrador</Button>
 				{/* Siempre activo, como en el diseño: vacío, avisa y lleva al editor en vez de quedarse gris. */}
-				<Button type="button" disabled={ocupado} onClick={() => { if (vacio) { setBorrador("vacio"); editor?.commands.focus(); } else confirmarYContinuar(texto); }} className="h-9 rounded-[10px] px-5 text-base font-medium">Confirmar y continuar</Button>
+				<Button type="button" disabled={ocupado} onClick={() => { if (vacio) { setBorrador("vacio"); editor?.commands.focus(); } else confirmarYContinuar(texto); }} className="h-9 rounded-[10px] px-5 text-base">Confirmar y continuar</Button>
 			</div>
 		</Seccion>
 	);
@@ -940,7 +940,7 @@ function PanelContexto({ unidad: u, ahora, ocupado, acciones, cerrar }: { unidad
 						return (
 							<li key={c.id}>
 								<button type="button" onClick={() => acciones.navegar(`/chat/${c.id}`)} className="anillo-foco w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/60" data-chat-id={c.id}>
-									<span className="block truncate font-medium">{t.fechaEsPrincipal ? fecha : t.principal}</span>
+									<span className="block truncate font-semibold">{t.fechaEsPrincipal ? fecha : t.principal}</span>
 									{!t.fechaEsPrincipal && <span className="block text-xs text-muted-foreground">{fecha}</span>}
 									<ResumenConversacion conversacion={c} />
 								</button>
@@ -971,7 +971,7 @@ function GrupoPanel({ icono: Icono, titulo, n, vacio, abierto, origen, children 
 		<details className="group/panel border-b border-border" data-grupo-panel={titulo} open={abierto}>
 			<summary className="anillo-foco -mx-1 flex min-h-10 cursor-pointer list-none items-center gap-3.5 rounded-md px-1 text-base hover:bg-accent/60 [&::-webkit-details-marker]:hidden">
 				<Icono aria-hidden="true" strokeWidth={1.5} className="size-4 shrink-0" />
-				<span className="flex-1 font-medium">{titulo}</span>
+				<span className="flex-1 font-semibold">{titulo}</span>
 				{origen}
 				<span className="min-w-6 rounded-md bg-muted px-1.5 text-center text-sm tabular-nums text-muted-foreground">{n}</span>
 				<ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open/panel:rotate-90" />

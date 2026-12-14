@@ -52,8 +52,8 @@ export function PropuestaDeUnidadVista(v: PropuestaDeUnidadVistaProps) {
 	const ocupado = v.ocupado === true;
 	return (
 		<div className="flex flex-col gap-2" data-estado="pendiente">
-			<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Unidad propuesta · {v.unidad}</div>
-			<div className="font-medium">{v.capacidad}</div>
+			<div className="cuerpo-ui-fuerte text-foreground">Unidad propuesta · {v.unidad}</div>
+			<div className="font-semibold">{v.capacidad}</div>
 			<Detalle criterio={v.criterio} plan={v.plan} tema={v.tema} />
 			{v.error && <p role="alert" className="text-sm text-destructive">{v.error}</p>}
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-1">

@@ -166,7 +166,7 @@ export function AgendaInicio({ datos, error, reintentar, ahora = new Date(), ocu
 					// Referencia 1: el mes a la izquierda con su icono y las flechas a la derecha.
 					<div className="mb-3 flex items-center gap-2.5">
 						<CalendarDaysIcon className="size-5" aria-hidden />
-						<h2 className="flex-1 text-lg font-bold first-letter:uppercase">{MES_LARGO.format(fechaLocal(estado.mes))} {estado.mes.slice(0, 4)}</h2>
+						<h2 className="flex-1 text-lg font-semibold first-letter:uppercase">{MES_LARGO.format(fechaLocal(estado.mes))} {estado.mes.slice(0, 4)}</h2>
 						<button type="button" aria-label="Mes anterior" onClick={() => setEstado(e => ({ ...e, mes: primeroDeMes(sumar(e.mes, -1)) }))} className="anillo-foco rounded-md p-1 hover:bg-accent"><ChevronLeftIcon className="size-4" /></button>
 						<button type="button" aria-label="Mes siguiente" onClick={() => setEstado(e => ({ ...e, mes: sumar(ultimoDeMes(e.mes), 1) }))} className="anillo-foco rounded-md p-1 hover:bg-accent"><ChevronRightIcon className="size-4" /></button>
 					</div>
@@ -190,7 +190,7 @@ export function AgendaInicio({ datos, error, reintentar, ahora = new Date(), ocu
 						root: cn("w-full", pordefecto.root),
 						day: cn("relative w-full p-0 text-center select-none group/day", pordefecto.day),
 						today: cn("rounded-md", pordefecto.today),
-						caption_label: cn("select-none text-sm font-medium first-letter:uppercase", pordefecto.caption_label),
+						caption_label: cn("select-none text-sm font-semibold first-letter:uppercase", pordefecto.caption_label),
 						...(panel ? { month_caption: "hidden" } : {}),
 					}}
 					modifiers={{
@@ -331,7 +331,7 @@ function ListaAgenda({ datos, error, reintentar, hoy, seleccion, ocupado, accion
 			{panel && (
 				<div className="flex items-center gap-2.5 pb-2">
 					<ActivityIcon className="size-5" aria-hidden />
-					<h2 className="flex-1 text-lg font-bold">Actividad reciente</h2>
+					<h2 className="flex-1 text-lg font-semibold">Actividad reciente</h2>
 					<small className="shrink-0 text-sm text-muted-foreground">{resumen || plural(0, "pendiente", "pendientes")}</small>
 				</div>
 			)}
@@ -358,7 +358,7 @@ function ListaAgenda({ datos, error, reintentar, hoy, seleccion, ocupado, accion
 						{filas.map(f => (
 							<li key={f.dia} data-dia-lista={f.dia} className="grid grid-cols-[44px_1fr] items-start gap-3 border-t border-border px-2 py-2 first:border-t-0">
 								<div className={cn("flex flex-col items-center leading-tight", f.dia === hoy && "text-[var(--lh-accent)]")}>
-									<span className={cn("text-xs uppercase tracking-[0.06em]", f.dia !== hoy && "text-muted-foreground")}>{f.dia === hoy ? "hoy" : sinPunto(diaSemana.format(fechaLocal(f.dia)))}</span>
+									<span className={cn("rotulo", f.dia !== hoy && "text-muted-foreground")}>{f.dia === hoy ? "hoy" : sinPunto(diaSemana.format(fechaLocal(f.dia)))}</span>
 									<b className="text-lg">{fechaLocal(f.dia).getDate()}</b>
 								</div>
 								<ul className="flex min-w-0 flex-col gap-0.5">

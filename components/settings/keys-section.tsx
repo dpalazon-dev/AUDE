@@ -223,14 +223,14 @@ function KeyTableRow({
 						data-testid={`${testid}-input`}
 						disabled={busy}
 						autoFocus
-						className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+						className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-muted-foreground/50"
 					/>
 					<button
 						type="button"
 						onClick={() => void save()}
 						disabled={busy || !value.trim()}
 						data-testid={`${testid}-save`}
-						className="anillo-foco shrink-0 text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground/40 disabled:no-underline"
+						className="anillo-foco shrink-0 text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground disabled:no-underline"
 					>
 						Guardar
 					</button>
@@ -239,7 +239,7 @@ function KeyTableRow({
 						onClick={onCancel}
 						disabled={busy}
 						data-testid={`${testid}-cancel`}
-						className="anillo-foco shrink-0 text-xs text-muted-foreground/70 underline-offset-2 hover:text-foreground hover:underline"
+						className="anillo-foco shrink-0 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
 					>
 						Cancelar
 					</button>
@@ -249,7 +249,7 @@ function KeyTableRow({
 							onClick={() => void onDelete()}
 							disabled={busy}
 							data-testid={`${testid}-delete`}
-							className="anillo-foco shrink-0 text-xs text-muted-foreground/70 underline-offset-2 hover:text-error hover:underline"
+							className="anillo-foco shrink-0 text-xs text-muted-foreground underline-offset-2 hover:text-error hover:underline"
 						>
 							Borrar
 						</button>
@@ -283,7 +283,7 @@ function KeyTableRow({
 							target="_blank"
 							rel="noreferrer"
 							onClick={(e) => e.stopPropagation()}
-							className="anillo-foco text-xs text-muted-foreground/60 underline-offset-2 hover:text-foreground hover:underline"
+							className="anillo-foco text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
 						>
 							clave ↗
 						</a>
@@ -470,7 +470,7 @@ export function KeysSection({
 	}
 
 	if (loading || statuses === null) {
-		return <p className="px-6 py-5 text-xs text-muted-foreground/70">Cargando claves…</p>;
+		return <p className="px-6 py-5 text-xs text-muted-foreground">Cargando claves…</p>;
 	}
 
 	const { providerRows, toolRows, unknownRows, addable } = classifyKeys(statuses, providers);
@@ -641,14 +641,14 @@ function AddProviderEditor({
 				aria-label={`Clave de ${provider.label}`}
 				data-testid={`key-${provider.id}-input`}
 				autoFocus={active}
-				className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+				className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-muted-foreground/50"
 			/>
 			<button
 				type="button"
 				onClick={() => value.trim() && onSave(value)}
 				disabled={!value.trim()}
 				data-testid={`key-${provider.id}-save`}
-				className="anillo-foco shrink-0 text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground/40 disabled:no-underline"
+				className="anillo-foco shrink-0 text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground disabled:no-underline"
 			>
 				Guardar
 			</button>
@@ -656,7 +656,7 @@ function AddProviderEditor({
 				type="button"
 				onClick={onCancel}
 				data-testid={`key-${provider.id}-cancel`}
-				className="anillo-foco shrink-0 text-xs text-muted-foreground/70 underline-offset-2 hover:text-foreground hover:underline"
+				className="anillo-foco shrink-0 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
 			>
 				Cancelar
 			</button>
@@ -895,7 +895,7 @@ function CustomEndpointEditor({
 					data-testid="custom-baseurl-input"
 					disabled={busy}
 					autoFocus={active}
-					className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+					className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-muted-foreground/50"
 				/>
 			</div>
 			<input
@@ -906,7 +906,7 @@ function CustomEndpointEditor({
 				aria-label="ID de los modelos del servidor propio"
 				data-testid="custom-models-input"
 				disabled={busy}
-				className="h-7 min-w-0 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+				className="h-7 min-w-0 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-muted-foreground/50"
 			/>
 			<label className="flex items-center gap-2 text-xs">Autenticación
 				<Select value={authMode} disabled={busy || pinsBusy} onValueChange={(v) => { setAuthMode(v as "keyless" | "apiKey"); setReuseKey(false); }}>
@@ -931,14 +931,14 @@ function CustomEndpointEditor({
 					aria-label="Clave de API del servidor propio"
 					data-testid="custom-key-input"
 					disabled={busy || pinsBusy || keySource === "env"}
-					className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+					className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-muted-foreground/50"
 				/>}
 				<button
 					type="button"
 					onClick={() => void save()}
 					disabled={busy || pinsBusy || !canConnect}
 					data-testid="custom-save"
-					className="anillo-foco shrink-0 text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground/40 disabled:no-underline"
+					className="anillo-foco shrink-0 text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground disabled:no-underline"
 				>
 					{busy ? "Conectando…" : "Conectar"}
 				</button>
@@ -947,7 +947,7 @@ function CustomEndpointEditor({
 					onClick={onCancel}
 					disabled={busy}
 					data-testid="custom-cancel"
-					className="anillo-foco shrink-0 text-xs text-muted-foreground/70 underline-offset-2 hover:text-foreground hover:underline"
+					className="anillo-foco shrink-0 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
 				>
 					Cancelar
 				</button>
@@ -960,7 +960,7 @@ function CustomEndpointEditor({
 						onClick={async () => { setBusy(true); const err = await onDelete(revision); if (err) setError(err); setBusy(false); }}
 						disabled={busy || pinsBusy}
 						data-testid="custom-delete"
-						className="anillo-foco shrink-0 text-xs text-muted-foreground/70 underline-offset-2 hover:text-error hover:underline"
+						className="anillo-foco shrink-0 text-xs text-muted-foreground underline-offset-2 hover:text-error hover:underline"
 					>
 						Desconectar
 					</button>
@@ -986,7 +986,7 @@ function CustomEndpointEditor({
 										aria-label={`${m.id}: ventana de contexto en tokens`}
 										data-testid={pinTestid("custom-pin-context", m.id)}
 										disabled={pinsBusy}
-										className="h-7 w-20 shrink-0 rounded-sm border border-border bg-background px-1.5 text-right font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+										className="h-7 w-20 shrink-0 rounded-sm border border-border bg-background px-1.5 text-right font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-muted-foreground/50"
 									/>
 									<input
 										type="text"
@@ -997,7 +997,7 @@ function CustomEndpointEditor({
 										aria-label={`${m.id}: máximo de tokens de salida`}
 										data-testid={pinTestid("custom-pin-maxtokens", m.id)}
 										disabled={pinsBusy}
-										className="h-7 w-20 shrink-0 rounded-sm border border-border bg-background px-1.5 text-right font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+										className="h-7 w-20 shrink-0 rounded-sm border border-border bg-background px-1.5 text-right font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-muted-foreground/50"
 									/>
 									<Select
 										value={d.reasoning || SELECT_VACIO}
@@ -1031,7 +1031,7 @@ function CustomEndpointEditor({
 							onClick={() => void savePins()}
 							disabled={pinsBusy || !dirty}
 							data-testid="custom-pins-save"
-							className="anillo-foco ml-auto shrink-0 text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground/40 disabled:no-underline"
+							className="anillo-foco ml-auto shrink-0 text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground disabled:no-underline"
 						>
 							{pinsBusy ? "Guardando…" : "Guardar límites"}
 						</button>

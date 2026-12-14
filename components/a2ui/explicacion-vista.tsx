@@ -177,8 +177,8 @@ function ExplicacionPendiente(v: ExplicacionVistaProps & { razon: Razon }) {
 
 	return (
 		<div ref={raiz} className="flex flex-col gap-2" data-estado="pendiente">
-			<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{v.etiqueta}</div>
-			<div className="font-medium">
+			<div className="cuerpo-ui-fuerte text-foreground">{v.etiqueta}</div>
+			<div>
 				<v.Md markdown={v.enunciado} />
 			</div>
 			{v.detalles && (
@@ -256,7 +256,7 @@ function ExplicacionResuelta(v: ExplicacionVistaProps & { resultado: ResultadoEx
 /** Lo que se ve al desplegar: el enunciado, lo que escribió quien estudia, la respuesta del tutor y su razonamiento. */
 export function DetalleDeExplicacion(v: ExplicacionVistaProps & { resultado: ResultadoExplicacion }) {
 	const r = v.resultado;
-	const titulo = "text-xs font-medium uppercase tracking-wide text-muted-foreground";
+	const titulo = "cuerpo-ui-fuerte text-foreground";
 	return (
 		<>
 			<div className="flex flex-col gap-2 pt-2 text-sm">

@@ -235,7 +235,7 @@ export function MermaidOverlay({
 			aria-label={image ? "Imagen ampliada" : "Diagrama ampliado"}
 		>
 			<div className="mb-2 flex items-center gap-2">
-				<span className="text-sm font-medium">{mediaName}</span>
+				<span className="text-sm font-semibold">{mediaName}</span>
 				<span className="text-xs text-muted-foreground">de esta lección</span>
 				<Hint label="Cerrar" binding="escape" side="left">
 <button
@@ -307,7 +307,7 @@ export function MermaidOverlay({
 							)}
 						</div>
 						<div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between p-2">
-							<span className="text-xs text-muted-foreground/60">Arrastra para mover · desplaza para hacer zoom</span>
+							<span className="text-xs text-muted-foreground">Arrastra para mover · desplaza para hacer zoom</span>
 							<div className="flex gap-1">
 								<Hint label="Alejar" side="bottom">
 <button

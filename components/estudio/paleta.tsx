@@ -152,7 +152,7 @@ export function ContenidoPaleta({
 	useEffect(() => { setSeleccion(firma.split("|")[0] ?? ""); }, [firma]);
 
 	return (
-		<Command shouldFilter={false} loop value={seleccion} onValueChange={setSeleccion} className="font-prose [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
+		<Command shouldFilter={false} loop value={seleccion} onValueChange={setSeleccion} className="font-prose [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
 			<CommandInput
 				value={consulta}
 				onValueChange={onConsulta}

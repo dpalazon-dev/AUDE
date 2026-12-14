@@ -185,7 +185,7 @@ export interface RendererCallbacks {
 // ─── Constants (ported verbatim from the sigma view) ────────────────────────
 
 const LABEL_SIZE = 12; // the reference label size the wrap-width ratio is taken against
-const LABEL_WEIGHT = "500";
+const LABEL_WEIGHT = "600";
 
 /** Region (cluster) labels — wave 7's session names made the labels
  *  LONG: imported-file paths and renamed chat titles. They wrap at a
@@ -634,9 +634,9 @@ function wrapLabel(context: CanvasRenderingContext2D, text: string, maxWidth: nu
 }
 
 /** Con `textBands` el texto de nodo tiene tamano constante en pantalla (px a DPR 1), no escala con el zoom:
- *  titulo 12, detalle 11 (el area usa `clusterLabelSize`, 14 por defecto). Las bandas deciden que se ve, no a que tamano. */
+ *  titulo 12, detalle 12 (el area usa `clusterLabelSize`, 14 por defecto). Las bandas deciden que se ve, no a que tamano. */
 const TEXT_TITLE_PX = 12;
-const TEXT_DETAIL_PX = 11;
+const TEXT_DETAIL_PX = 12;
 const TEXT_MAX_WIDTH_PX = 170;
 const TEXT_GAP_PX = 4;
 

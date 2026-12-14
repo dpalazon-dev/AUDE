@@ -180,7 +180,7 @@ function Pliegue({ clave, nivel, etiqueta, total, plegado, forzado, onAlternar, 
 				title={etiqueta}
 				className={cn(
 					"anillo-foco flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left hover:bg-accent/60 disabled:hover:bg-transparent",
-					nivel === 0 ? "text-base font-medium text-foreground" : "text-sm text-foreground",
+					nivel === 0 ? "text-base font-semibold text-foreground" : "text-sm text-foreground",
 				)}
 			>
 				<ChevronRightIcon aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !cerrado && "rotate-90")} />

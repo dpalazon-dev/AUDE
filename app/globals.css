@@ -41,6 +41,44 @@
 	line-height: 1.25;
 }
 
+/* Typographic roles of docs/sistema-de-diseno.md ("Tipografía"). Sizes come from the --text-* ladder
+   (via @apply, because @theme inline emits no runtime variables); weights are only 400 and 600. */
+@utility titulo-bloque {
+	@apply text-2xl font-semibold;
+}
+
+@utility titulo-seccion {
+	@apply text-xl font-semibold;
+}
+
+@utility cuerpo-ui {
+	@apply text-base font-normal;
+}
+
+@utility cuerpo-ui-fuerte {
+	@apply text-base font-semibold;
+}
+
+@utility etiqueta {
+	@apply text-sm font-normal;
+}
+
+/* The only role in capitals: a real label ("Tú", "Tutor", a status). Tutor ones add the prusia colour. */
+@utility rotulo {
+	@apply text-xs font-semibold uppercase;
+	letter-spacing: 0.06em;
+}
+
+@utility tutor-nota {
+	font-size: 15px;
+	font-weight: 400;
+}
+
+@utility codigo {
+	@apply font-mono text-sm font-normal;
+	line-height: 1.6;
+}
+
 /* Palette (the original dark Default, kept as a preset): main #141414, raised #1C1C1C, edges #434343.
    Mono chrome = JetBrains Mono; prose = Source Sans 3; titles = CMU Serif.
    Light (Aude) is the :root default; the `.dark` class on <html> flips the UA scheme.
@@ -226,7 +264,7 @@ body {
    smeared strokes. No weight synthesis: real bold/black faces still win
    the 900 match, a single-weight family draws as designed. */
 .font-title {
-	font-weight: 700;
+	font-weight: 600;
 	/* Aude (aspecto «limpio»): títulos con el interletrado ajustado de Inter. */
 	letter-spacing: -0.02em;
 	font-synthesis-weight: none;

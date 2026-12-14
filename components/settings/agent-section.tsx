@@ -666,14 +666,14 @@ export function AgentSection({
 						setOpenSegment(open ? null : info.path);
 						setSegmentStatus(null);
 					}}
-					className="anillo-foco text-xs text-muted-foreground/70 underline-offset-2 hover:text-foreground hover:underline"
+					className="anillo-foco text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
 				>
 					{open ? "Ocultar texto" : "Ver texto"}
 				</button>
 				{open && (
 					<div className="mt-1 flex flex-col gap-2">
 						<div>
-							<p className="mb-1 text-xs uppercase tracking-widest text-muted-foreground/70">Original · {info.path}</p>
+							<p className="etiqueta mb-1 text-muted-foreground">Original · {info.path}</p>
 							<textarea
 								readOnly
 								value={info.sourceText}
@@ -682,7 +682,7 @@ export function AgentSection({
 							/>
 						</div>
 						<div>
-							<p className="mb-1 text-xs uppercase tracking-widest text-muted-foreground/70">Tu versión</p>
+							<p className="etiqueta mb-1 text-muted-foreground">Tu versión</p>
 							<textarea
 								value={segmentDraft[info.path] ?? info.overrideText ?? ""}
 								onChange={(e) => setSegmentDraft({ ...segmentDraft, [info.path]: e.target.value })}
@@ -699,7 +699,7 @@ export function AgentSection({
 								className={`anillo-foco ${
 									dirty
 										? "text-xs text-foreground underline-offset-2 hover:underline"
-										: "cursor-not-allowed text-xs text-muted-foreground/40 underline-offset-2"
+										: "cursor-not-allowed text-xs text-muted-foreground underline-offset-2"
 								}`}
 							>
 								Guardar
@@ -708,7 +708,7 @@ export function AgentSection({
 								<button
 									type="button"
 									onClick={() => void deleteSegment(info.path)}
-									className="anillo-foco text-xs text-muted-foreground/70 underline-offset-2 hover:text-error hover:underline"
+									className="anillo-foco text-xs text-muted-foreground underline-offset-2 hover:text-error hover:underline"
 								>
 									Borrar
 								</button>
@@ -720,7 +720,7 @@ export function AgentSection({
 							    open at a time (openSegment), so one shared
 							    status reads unambiguously. */}
 							{segmentStatus && (
-								<p className="text-xs text-muted-foreground/70" data-testid="segment-status">
+								<p className="text-xs text-muted-foreground" data-testid="segment-status">
 									{segmentStatus}
 								</p>
 							)}
@@ -1181,10 +1181,10 @@ export function AgentSection({
 
 			<SettingsGroup label="Instrucciones del sistema" testid="group-prompts">
 				{prompts === null ? (
-					<p className="text-xs text-muted-foreground/70">Cargando instrucciones…</p>
+					<p className="text-xs text-muted-foreground">Cargando instrucciones…</p>
 				) : (
 					<div className="flex flex-col gap-4">
-						<p className="text-xs text-muted-foreground/70" data-testid="prompts-help">{AYUDA_INSTRUCCIONES}</p>
+						<p className="text-xs text-muted-foreground" data-testid="prompts-help">{AYUDA_INSTRUCCIONES}</p>
 						{/* Aude (maqueta 23-nov-2026, variante C): una tarjeta por agente con su cadena de
 						    instrucciones en el orden en que las recibe, las de Estudio al final; el detalle, al abrirla. */}
 						{PROMPT_CARDS.map(({ id, label }) => {
@@ -1193,7 +1193,7 @@ export function AgentSection({
 							const abierta = openCard === id;
 							return (
 								<div key={id} data-testid={`prompt-card-${id}`} className="rounded-lg border border-border bg-card p-3">
-									<p className="text-xs uppercase tracking-widest text-muted-foreground/70">
+									<p className="cuerpo-ui-fuerte text-foreground">
 										{label} · {cadena.length} instrucciones
 									</p>
 									<p className="mt-1 font-prose text-sm text-card-foreground">
@@ -1202,7 +1202,7 @@ export function AgentSection({
 									<button
 										type="button"
 										onClick={() => { setOpenCard(abierta ? null : id); setOpenSegment(null); }}
-										className="mt-1 text-xs text-muted-foreground/70 underline-offset-2 hover:text-foreground hover:underline"
+										className="mt-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
 									>
 										{abierta ? "Ocultar" : "Ver una a una"}
 									</button>
@@ -1211,7 +1211,7 @@ export function AgentSection({
 											{prompts[id].map((info) => segmentRow({ ...info, usageHint: sharedUsage.get(info.path) }))}
 											{id !== "practice" && (
 												<div data-testid="prompt-section-estudio">
-													<p className="mb-1 text-xs uppercase tracking-widest text-muted-foreground/70">Añadidas por Estudio</p>
+													<p className="cuerpo-ui-fuerte mb-1 text-foreground">Añadidas por Estudio</p>
 													{aportacion !== null && "aportacion" in aportacion ? (
 														<ListaAportacion
 															soloInstrucciones

@@ -294,7 +294,8 @@ export const EDGE_WIDTH_LADDER = [0.1, 0.2, 0.4, 0.6, 0.8, 1, 1.5, 2, 3, 4, 6] a
 export const ARROW_LENGTH_LADDER = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12] as const;
 export const LABEL_SIZE_LADDER = [0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16] as const;
 // Screen px at any zoom (drawn at size / k). 14 = the old REGION_LABEL_SIZE.
-export const CLUSTER_LABEL_SIZE_LADDER = [7, 8, 9, 10, 12, 14, 16, 18, 20, 24, 28] as const;
+// Floor is 12 (owner, 2026-12-14): smaller stored values (the old 7-10 stops) read as 12 via the snap. 11 stops keep the slider geometry; the default 14 is stop #2, not dead-center.
+export const CLUSTER_LABEL_SIZE_LADDER = [12, 13, 14, 16, 18, 20, 22, 24, 26, 28, 32] as const;
 // Camera-ratio gates; the DISPLAY ladder reads 1.5×, 2×, 3×, 4×, 6×, 8×,
 // 12×, 16×, 24×, 32×, 48× (labelZoomDisplay) with the user's tuned 8×
 // (ratio 4) dead-center — it used to sit at the very end of the axis.

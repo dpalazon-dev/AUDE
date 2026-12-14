@@ -39,3 +39,28 @@ describe("escala tipográfica", () => {
 		assert.match(css, /--lh-prose-leading: 1\.7;/);
 	});
 });
+
+describe("roles tipográficos (docs/sistema-de-diseno.md)", () => {
+	const css = fs.readFileSync(path.join(RAIZ, "app/globals.css"), "utf8");
+	const cuerpo = (rol: string) => css.match(new RegExp(`@utility ${rol} \\{([^}]*)\\}`))?.[1]?.replace(/\s+/g, " ").trim();
+
+	it("cada rol fija los valores de la tabla", () => {
+		assert.deepEqual(
+			["titulo-bloque", "titulo-seccion", "cuerpo-ui", "cuerpo-ui-fuerte", "etiqueta", "rotulo", "tutor-nota", "codigo"].map(cuerpo),
+			[
+				"@apply text-2xl font-semibold;",
+				"@apply text-xl font-semibold;",
+				"@apply text-base font-normal;",
+				"@apply text-base font-semibold;",
+				"@apply text-sm font-normal;",
+				"@apply text-xs font-semibold uppercase; letter-spacing: 0.06em;",
+				"font-size: 15px; font-weight: 400;",
+				"@apply font-mono text-sm font-normal; line-height: 1.6;",
+			],
+		);
+	});
+
+	it("los títulos (.font-title) pesan 600, no 700", () => {
+		assert.match(css, /\.font-title \{\s*font-weight: 600;/);
+	});
+});

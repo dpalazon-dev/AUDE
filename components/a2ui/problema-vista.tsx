@@ -149,8 +149,8 @@ function ProblemaPendiente(v: ProblemaVistaProps) {
 
 	return (
 		<div ref={raiz} className="flex flex-col gap-2" data-estado="pendiente">
-			<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Problema</div>
-			<div className="font-medium">
+			<div className="cuerpo-ui-fuerte text-foreground">Problema</div>
+			<div>
 				<v.Md markdown={v.enunciado} />
 			</div>
 			{v.dibujo?.abierto && <PanelDibujo dibujo={v.dibujo} />}
@@ -205,7 +205,7 @@ function ProblemaResuelto(v: ProblemaVistaProps & { resultado: ResultadoProblema
 /** Lo que se ve al desplegar: el enunciado y los intentos de quien estudia (con cuántos dibujos llevó cada uno). */
 export function DetalleDeProblema(v: Pick<ProblemaVistaProps, "enunciado" | "Md"> & { resultado: ResultadoProblema }) {
 	const intentos = v.resultado.intentos;
-	const titulo = "text-xs font-medium uppercase tracking-wide text-muted-foreground";
+	const titulo = "cuerpo-ui-fuerte text-foreground";
 	return (
 		<div className="flex flex-col gap-2 pt-2 text-sm">
 			<v.Md markdown={v.enunciado} />

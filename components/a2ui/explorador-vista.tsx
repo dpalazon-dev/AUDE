@@ -100,13 +100,13 @@ export function ExploradorVista({ especificacion: e, valores, setValores, Md }: 
 					)}
 				</g>
 			</svg>
-			{estado && <p className="mt-1 mb-3 text-base font-medium" aria-live="polite">{estado}</p>}
+			{estado && <p className="mt-1 mb-3 text-base" aria-live="polite">{estado}</p>}
 			<div className="grid grid-cols-[auto_1fr_3rem] items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
 				{e.parametros.map((p) => (
 					<label key={p.nombre} className="contents">
 						<span>{p.etiqueta}</span>
 						<input type="range" min={p.min} max={p.max} step={p.paso} value={s[p.nombre]} onChange={(ev) => fijar({ [p.nombre]: Number(ev.target.value) })} style={{ accentColor: acento }} />
-						<output className="text-right font-medium tabular-nums text-foreground">{formatear(s[p.nombre]!, p.paso < 1 ? 1 : 0)}</output>
+						<output className="text-right tabular-nums text-foreground">{formatear(s[p.nombre]!, p.paso < 1 ? 1 : 0)}</output>
 					</label>
 				))}
 			</div>
@@ -115,7 +115,7 @@ export function ExploradorVista({ especificacion: e, valores, setValores, Md }: 
 					{c.lecturas.map((l) => (
 						<div key={l.etiqueta} className="rounded-md bg-muted px-3 py-2.5">
 							<div className="text-xs text-muted-foreground">{l.etiqueta}</div>
-							<div className="text-xl font-medium tabular-nums">{formatear(l.f(s), l.decimales ?? 2)}{l.sufijo ?? ""}</div>
+							<div className="text-xl font-semibold tabular-nums">{formatear(l.f(s), l.decimales ?? 2)}{l.sufijo ?? ""}</div>
 						</div>
 					))}
 				</div>

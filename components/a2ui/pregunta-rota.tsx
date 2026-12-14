@@ -11,7 +11,7 @@ export function PreguntaRota({ input, onDescartar }: { input: unknown; onDescart
 	const enunciado = typeof pregunta === "string" && pregunta.trim() !== "" ? pregunta.trim() : "Esta pregunta no se puede mostrar.";
 	return (
 		<div data-a2ui-respaldo="" className="my-3 flex flex-col gap-1 text-sm">
-			<p className="whitespace-pre-wrap font-medium">{enunciado}</p>
+			<p className="whitespace-pre-wrap">{enunciado}</p>
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
 				<span className="text-muted-foreground">No se puede mostrar la pregunta completa.</span>
 				{onDescartar && (

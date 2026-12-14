@@ -43,8 +43,8 @@ export function PropuestaDeCapacidadVista(v: PropuestaDeCapacidadVistaProps) {
 	const ocupado = v.ocupado === true;
 	return (
 		<div className="flex flex-col gap-2" data-estado="pendiente">
-			<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Capacidad y criterio · {v.unidad}</div>
-			<div className="font-medium">{v.capacidad}</div>
+			<div className="cuerpo-ui-fuerte text-foreground">Capacidad y criterio · {v.unidad}</div>
+			<div className="font-semibold">{v.capacidad}</div>
 			<Criterio criterio={v.criterio} />
 			{v.error && <p role="alert" className="text-sm text-destructive">{v.error}</p>}
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-1">

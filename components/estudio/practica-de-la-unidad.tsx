@@ -18,7 +18,7 @@ function proximoRepaso(fecha: string): string {
 export function UnitPracticeLine({ data }: { data: UnitPracticeDetails }) {
 	const n = data.calificados;
 	return (
-		<div data-testid="unit-practice-line" className="my-1 px-1.5 text-xs text-muted-foreground/70">
+		<div data-testid="unit-practice-line" className="my-1 px-1.5 text-xs text-muted-foreground">
 			Práctica de «{data.titulo}»: {n} {n === 1 ? "intento valorado" : "intentos valorados"}, el último el {dia(data.ultima)} ({data.fidelidad}/3)
 			{data.proximoRepaso ? ` · próximo repaso: ${proximoRepaso(data.proximoRepaso)}` : ""}.
 		</div>

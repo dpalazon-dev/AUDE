@@ -195,7 +195,7 @@ function CheatSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 			/>}
 		>
 				<div className="mb-4 flex items-baseline justify-between">
-					<span id={headingId} role="heading" aria-level={2} className="text-sm font-medium text-card-foreground">Atajos de teclado</span>
+					<span id={headingId} role="heading" aria-level={2} className="cuerpo-ui-fuerte text-card-foreground">Atajos de teclado</span>
 					<span className="text-xs text-muted-foreground">Esc para cerrar</span>
 				</div>
 				{scopes.map((scope) => {
@@ -203,7 +203,7 @@ function CheatSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 					if (actions.length === 0) return null;
 					return (
 						<div key={scope} className="mb-4">
-							<div className="mb-1.5 text-xs uppercase tracking-widest text-muted-foreground/70">
+							<div className="cuerpo-ui-fuerte mb-1.5 text-foreground">
 								{scopeLabels[scope]}
 							</div>
 							<div className="flex flex-col gap-1">

@@ -40,7 +40,7 @@ export function SubagentSteerCard({ message }: { message: LhViewMessage }) {
 		// learner aborts and do not invent an outcome for an unreadable task.
 		if (typeof aborted?.data?.failure === "string") return (
 			<div data-testid="job-delivery-failure" role="alert" className="space-y-1 rounded-xl border bg-card p-4 text-sm">
-				<p className="font-medium">Ha fallado la recuperación o la entrega de la tarea en segundo plano</p>
+				<p className="font-semibold">Ha fallado la recuperación o la entrega de la tarea en segundo plano</p>
 				<p className="whitespace-pre-wrap break-words text-muted-foreground">{aborted.data.failure}</p>
 			</div>
 		);
@@ -93,7 +93,7 @@ function AbortedBadge({ kind }: { kind: string }) {
 	return (
 		<div data-testid="job-aborted-badge" className="flex items-center gap-2 text-xs text-muted-foreground">
 			<CircleX className="size-3.5" />
-			<span className="font-medium uppercase tracking-wide">{ABORTED_KIND_LABEL[kind] ?? kind}</span>
+			<span className="rotulo">{ABORTED_KIND_LABEL[kind] ?? kind}</span>
 			<span>detenido por ti</span>
 		</div>
 	);
@@ -109,7 +109,7 @@ function PdfCompleteBadge({ result }: { result: PdfResult }) {
 	const readPages = result.pagesRead ?? result.pagesConsulted;
 	return (
 		<WorkerResultDetails testId="pdf-complete-badge" heading={<>
-				<span className="font-medium uppercase tracking-wide">PDF</span>
+				<span className="rotulo">PDF</span>
 				<span>lectura terminada</span>
 				{readPages.length > 0 && (
 					<span>
@@ -130,7 +130,7 @@ function PdfCompleteBadge({ result }: { result: PdfResult }) {
 function ResearchCompleteBadge({ result }: { result: ResearchResult }) {
 	return (
 		<WorkerResultDetails testId="research-complete-badge" heading={<>
-				<span className="font-medium uppercase tracking-wide">Investigación</span>
+				<span className="rotulo">Investigación</span>
 				<span>terminada</span>
 				{result.sources.length > 0 && <span>· {result.sources.length === 1 ? "1 fuente consultada" : `${result.sources.length} fuentes consultadas`}</span>}
 			</>}>

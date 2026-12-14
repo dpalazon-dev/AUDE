@@ -40,7 +40,7 @@ function Contenido(v: OfertaDelMargenVistaProps) {
 	if (v.tipo === "recuperacion") {
 		return (
 			<>
-				<p data-campo-propuesta="pregunta" className="font-medium">{v.pregunta}</p>
+				<p data-campo-propuesta="pregunta">{v.pregunta}</p>
 				<p className="text-xs text-muted-foreground"><span className="font-sans">Respuesta propuesta, la editas tú:</span> <span data-campo-propuesta="respuesta" className="whitespace-pre-wrap">{v.respuesta}</span></p>
 			</>
 		);
@@ -48,7 +48,7 @@ function Contenido(v: OfertaDelMargenVistaProps) {
 	if (v.tipo === "hecho") {
 		return (
 			<>
-				<p data-campo-propuesta="afirmacion" className="font-medium">{v.afirmacion}</p>
+				<p data-campo-propuesta="afirmacion">{v.afirmacion}</p>
 				<p data-campo-propuesta="cita" className="text-xs italic text-muted-foreground">«{recorte(v.cita ?? "", 160)}» <span className="not-italic">(p. {v.pagina})</span></p>
 			</>
 		);
@@ -76,12 +76,12 @@ export function OfertaDelMargenVista(v: OfertaDelMargenVistaProps) {
 	const ocupado = v.ocupado === true;
 	return (
 		<section data-propuesta={v.tipo} data-estado="pendiente" aria-label={ETIQUETA[v.tipo]} className="flex flex-col gap-1 border-t border-border/60 pt-2">
-			<p className="font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">{ETIQUETA[v.tipo]}{v.tipo === "conexion" && ` ${v.destino === "unidad" ? "una unidad" : "un cuaderno"}`}</p>
-			{v.tipo === "conexion" && !v.abrir && <p className="font-medium">{v.titulo}</p>}
+			<p className="cuerpo-ui-fuerte text-foreground">{ETIQUETA[v.tipo]}{v.tipo === "conexion" && ` ${v.destino === "unidad" ? "una unidad" : "un cuaderno"}`}</p>
+			{v.tipo === "conexion" && !v.abrir && <p className="font-semibold">{v.titulo}</p>}
 			{v.tipo === "conexion" && v.abrir && (
 				<a
 					href={v.ruta} data-recorrido data-abrir-conexion onClick={(e) => { e.preventDefault(); void v.abrir?.(); }}
-					className={cn("inline-block w-fit rounded-sm font-medium underline underline-offset-2", FOCO)}
+					className={cn("inline-block w-fit rounded-sm underline underline-offset-2", FOCO)}
 				>{v.titulo}</a>
 			)}
 			<Contenido {...v} />

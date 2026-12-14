@@ -392,7 +392,7 @@ function Prueba({ p }: { p: PruebaGrafo }) {
 	return (
 		<li className="rounded-md border border-border px-2 py-1.5">
 			<p className="flex flex-wrap items-baseline gap-x-2">
-				<span className="font-medium tabular-nums">{fechaCorta(p.fecha)}</span>
+				<span className="tabular-nums">{fechaCorta(p.fecha)}</span>
 				<span className="text-xs text-muted-foreground">{TIPO_PRUEBA[p.tipo]}</span>
 			</p>
 			{notas && <p className="text-sm text-muted-foreground">{notas}</p>}
@@ -483,7 +483,7 @@ export function FormularioEdicion({ editable: e, guardar, cancelar }: { editable
 	};
 	const campo = (clave: string, etiqueta: string, ayuda?: string) => (
 		<div className="space-y-1">
-			<label htmlFor={`editar-${clave}`} className="block text-xs font-medium text-muted-foreground">{etiqueta}</label>
+			<label htmlFor={`editar-${clave}`} className="etiqueta block text-muted-foreground">{etiqueta}</label>
 			{clave === "texto" || clave === "alias"
 				? <Textarea id={`editar-${clave}`} rows={clave === "texto" ? 5 : 2} value={valores[clave]} onChange={cambia(clave)} />
 				: <Input id={`editar-${clave}`} value={valores[clave]} onChange={cambia(clave)} />}
@@ -569,7 +569,7 @@ export function PanelNodo({ detalle: d, sinDetalle = false, hoy, navegar, cerrar
 			)}
 			{d.discutidoPor.length > 0 && (
 				<section aria-label="Discutido" className="space-y-1">
-					<p className="font-medium">Discutido</p>
+					<p className="font-semibold">Discutido</p>
 					<p className="text-muted-foreground">Hay una pregunta de discrepancia abierta que afecta a este registro. Las fuentes que discrepan conviven: Aude no decide cuál sostienes.</p>
 					<ul className="space-y-0.5 text-muted-foreground">{d.discutidoPor.map(p => <li key={p.id}>«{p.titulo}»</li>)}</ul>
 				</section>
@@ -588,7 +588,7 @@ export function PanelNodo({ detalle: d, sinDetalle = false, hoy, navegar, cerrar
 				</section>
 			)}
 			<section aria-label="Evidencia del registro">
-				<p className="font-medium">{peldano.titulo}</p>
+				<p className="font-semibold">{peldano.titulo}</p>
 				<p className="text-muted-foreground">{peldano.evidencia}</p>
 			</section>
 			{sinDetalle
@@ -648,7 +648,7 @@ export function PanelArea({ area, navegar, cerrar }: { area: AreaLectura; navega
 								const ruta = `/unidad/${encodeURIComponent(u.unidadId)}`;
 								return (
 									<li key={u.unidadId} className="rounded-md border border-border px-2 py-1.5">
-										<a href={ruta} onClick={e => { e.preventDefault(); navegar(ruta); }} className="anillo-foco rounded-sm font-medium underline-offset-2 hover:underline">{u.titulo}</a>
+										<a href={ruta} onClick={e => { e.preventDefault(); navegar(ruta); }} className="anillo-foco rounded-sm underline-offset-2 hover:underline">{u.titulo}</a>
 										<p className="text-muted-foreground">{u.registrosAqui === 1 ? "1 registro aquí" : `${u.registrosAqui} registros aquí`}</p>
 										<p className="text-muted-foreground">{textoEtapa(u.etapa)}</p>
 										{u.pruebasSinRegistro > 0 && <p className="text-muted-foreground">{u.pruebasSinRegistro === 1 ? "1 prueba" : `${u.pruebasSinRegistro} pruebas`} sin registro declarado</p>}

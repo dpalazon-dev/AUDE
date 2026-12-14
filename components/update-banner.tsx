@@ -25,13 +25,13 @@ export default function UpdateBanner() {
 			className="fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-lg border border-border bg-popover px-4 py-3 shadow-lg"
 		>
 			<div className="text-sm">
-				<span className="font-medium">{ready.version ? `Hay una versión nueva (${ready.version}).` : "Hay una versión nueva."}</span>
+				<span className="font-semibold">{ready.version ? `Hay una versión nueva (${ready.version}).` : "Hay una versión nueva."}</span>
 				<span className="text-muted-foreground"> Se instalará al cerrar la app.</span>
 			</div>
 			<button
 				type="button"
 				onClick={() => window.lh?.installUpdate?.()}
-				className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent/80"
+				className="rounded-md bg-accent px-3 py-1.5 text-sm transition-colors hover:bg-accent/80"
 			>
 				Reiniciar ahora
 			</button>

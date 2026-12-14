@@ -98,7 +98,7 @@ export function DictadoModeloControl({ estado, error, preparar, cancelar }: Retu
 					>
 						<div className="h-full bg-foreground/60 transition-[width]" style={{ width: `${estado.porcentaje ?? 0}%` }} />
 					</div>
-					<span className="text-right text-xs text-muted-foreground/70" data-testid="dictado-modelo-linea">
+					<span className="text-right text-xs text-muted-foreground" data-testid="dictado-modelo-linea">
 						{estado.fase ? `${estado.fase} · ` : ""}{megas(estado.descargado)} de {megas(estado.total)} MB
 					</span>
 				</div>

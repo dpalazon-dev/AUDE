@@ -154,10 +154,8 @@ export const ReasoningTrigger = memo(
     return (
       <CollapsibleTrigger
         className={cn(
-          /* The heading register (owner round 4, 2026-10-05): the small
-             mono caps of the card eyebrows — matching YOUR THINKING, whose
-             rail offsets it by exactly the one-character difference. */
-          "flex w-full items-center gap-2 text-muted-foreground text-xs font-medium uppercase tracking-wide transition-colors hover:text-foreground",
+          /* The turn-indicator register: the rotulo role, matching YOUR THINKING. */
+          "flex w-full items-center gap-2 rotulo text-muted-foreground transition-colors hover:text-foreground",
           className
         )}
         {...props}
@@ -251,7 +249,7 @@ function ReasoningWorking({ className }: { className?: string }) {
   return (
     <div
       data-testid="reasoning-working"
-      className={cn("not-prose mb-4 flex items-center gap-2 text-muted-foreground text-xs font-medium uppercase tracking-wide", className)}
+      className={cn("not-prose mb-4 flex items-center gap-2 rotulo text-muted-foreground", className)}
     >
       <BrailleSpinner label="Razonando" />
       <Shimmer duration={1}>Razonando…</Shimmer>

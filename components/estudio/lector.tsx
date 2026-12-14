@@ -240,7 +240,7 @@ export function LectorEstudio({ pagina: paginaVista, lineas, destacado = null, d
 				{/* Un texto tiene índice solo si tiene títulos (un Markdown); un programa o un texto llano no lo tienen. */}
 				{lineas ? lineas.indice.length > 0 && (
 					<nav aria-label="Índice" className="hidden text-sm md:block">
-						<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Índice</h2>
+						<h2 className="mb-2 cuerpo-ui-fuerte text-foreground">Índice</h2>
 						<ol className="sticky top-4 max-h-[70vh] space-y-0.5 overflow-y-auto">
 							{lineas.indice.map(h => (
 								<li key={h.linea}>
@@ -259,7 +259,7 @@ export function LectorEstudio({ pagina: paginaVista, lineas, destacado = null, d
 					</nav>
 				) : (
 					<nav aria-label="Índice" className="hidden text-sm md:block">
-						<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Índice</h2>
+						<h2 className="mb-2 cuerpo-ui-fuerte text-foreground">Índice</h2>
 						{indice.length === 0 ? <p className="text-xs text-muted-foreground">{detalle ? "La extracción no encontró secciones con título." : "Cargando…"}</p> : (
 							<ol className="sticky top-4 max-h-[70vh] space-y-0.5 overflow-y-auto">
 								{indice.map(s => (
@@ -394,7 +394,7 @@ function CapturaHecho({ ocupado, capturar }: { ocupado: boolean; capturar(datos:
 	const cambiar = (k: keyof DatosHecho) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDatos({ ...datos, [k]: e.target.value });
 	return (
 		<form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); void capturar(datos).catch(() => {}); }}>
-			<h4 className="text-sm font-medium">Capturar como hecho</h4>
+			<h4 className="text-sm font-semibold">Capturar como hecho</h4>
 			<textarea name="afirmacion" aria-label="Afirmación" rows={3} value={datos.afirmacion} onChange={cambiar("afirmacion")} placeholder="Qué afirma la fuente, con sus condiciones, en tus palabras" className={campo} />
 			<input name="titulo" aria-label="Título breve" value={datos.titulo} onChange={cambiar("titulo")} placeholder="Título breve (opcional)" className={campo} />
 			<input name="fecha" aria-label="Fecha de la fuente" value={datos.fecha} onChange={cambiar("fecha")} placeholder="Fecha de la fuente: AAAA, AAAA-MM o AAAA-MM-DD (opcional)" className={campo} />

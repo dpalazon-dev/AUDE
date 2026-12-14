@@ -65,7 +65,7 @@ import {
 export interface Vinculable { id: string; titulo: string }
 
 const campo = "lh-input rounded-md border border-border bg-background px-2.5 text-sm text-foreground";
-const etiqueta = "text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground";
+const etiqueta = "etiqueta text-muted-foreground";
 
 export interface AccionesLista {
 	nuevo(): void;
@@ -616,7 +616,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 						<PropiedadesCuaderno cuaderno={c} unidades={unidades} documentos={documentos} ocupado={ocupado} cambiar={cambiar} navegar={acciones.navegar} />
 						{(acciones.fijarProposito || (proactivo?.estado && acciones.fijarTope)) && (
 							<section aria-labelledby="propiedades-tutor" data-propiedades-tutor className="grid gap-6 border-t border-border pt-6">
-								<h3 id="propiedades-tutor" className="font-sans text-sm font-medium text-foreground">Tutor</h3>
+								<h3 id="propiedades-tutor" className="font-sans text-sm font-semibold text-foreground">Tutor</h3>
 								{acciones.fijarProposito && <PropositoCuaderno proposito={c.proposito} fijar={acciones.fijarProposito} />}
 								{proactivo?.estado && acciones.fijarTope && (
 									<div className="grid gap-1.5">
@@ -657,7 +657,7 @@ function Campo({ id, name, etiqueta: pie, texto, valor, escribir, tecla, registr
 function Tarjeta({ nombre, tinta, children }: { nombre: string; tinta: string; children: React.ReactNode }) {
 	return (
 		<div className="my-4 rounded-lg border-l-2 bg-muted/40 py-3 pl-4 pr-4" style={{ borderLeftColor: tinta }}>
-			<p className={etiqueta}>{nombre}</p>
+			<p className="cuerpo-ui-fuerte text-foreground">{nombre}</p>
 			<div className="mt-2 grid gap-3">{children}</div>
 		</div>
 	);
@@ -733,7 +733,7 @@ function Parrafo({ nota: b, primera, escribir, tecla, marcas, resaltado, pedir, 
 	return (
 		<div className="relative">
 			{b.quote && (
-				<blockquote className="mb-2 rounded-md bg-muted px-4 py-2 text-[0.9375rem] italic leading-7 text-muted-foreground">
+				<blockquote className="mb-2 rounded-md bg-muted px-4 py-2 text-(length:--lh-prose-size) italic leading-(--lh-prose-leading) text-muted-foreground">
 					{b.quote}
 					{b.locator && <cite className="ml-2 text-xs not-italic">{b.locator}</cite>}
 				</blockquote>

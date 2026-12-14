@@ -94,12 +94,20 @@ describe("sanitizeRenderSettings", () => {
 	});
 
 	test("clusterLabelSize snaps to its own ladder", () => {
-		// Default 14 is a stop (index 5) → dead-center slider.
+		// Default 14 is a stop (index 2) → dead-center slider.
 		assert.equal(DEFAULT_RENDER_SETTINGS.clusterLabelSize, CLUSTER_LABEL_SIZE_LADDER[ladderIndex(14, CLUSTER_LABEL_SIZE_LADDER)]);
 		const s = sanitizeRenderSettings({ sizeUnits: "world", clusterLabelSize: 999 });
 		assert.equal(s.clusterLabelSize, CLUSTER_LABEL_SIZE_LADDER[CLUSTER_LABEL_SIZE_LADDER.length - 1]);
 		const s2 = sanitizeRenderSettings({ sizeUnits: "world", clusterLabelSize: 1 });
 		assert.equal(s2.clusterLabelSize, CLUSTER_LABEL_SIZE_LADDER[0]);
+	});
+
+	test("clusterLabelSize: stored values below 12 (the old 7-10 stops) read as 12", () => {
+		assert.equal(CLUSTER_LABEL_SIZE_LADDER[0], 12);
+		for (const old of [7, 8, 9, 10, 11]) {
+			assert.equal(sanitizeRenderSettings({ sizeUnits: "world", clusterLabelSize: old }).clusterLabelSize, 12, `${old} -> 12`);
+		}
+		assert.equal(sanitizeRenderSettings({ sizeUnits: "world", clusterLabelSize: 13 }).clusterLabelSize, 13);
 	});
 
 	test("the low ends accept small sizes (ladder floors)", () => {
@@ -243,7 +251,8 @@ describe("ladder mapping (11 stops, default-centered)", () => {
 	test("every ladder has 11 stops; every default is stop #5 (dead-center)", () => {
 		for (const [name, ladder, dflt] of LADDERS) {
 			assert.equal(ladder.length, 11, name);
-			assert.equal(ladder[5], dflt, name); // default at index 5 → position 50
+			// clusterLabelSize: floor 12 (owner, 2026-12-14) leaves no room for five stops below the default 14.
+			assert.equal(ladder[name === "clusterLabelSize" ? 2 : 5], dflt, name);
 		}
 	});
 

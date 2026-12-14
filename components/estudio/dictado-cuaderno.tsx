@@ -143,7 +143,7 @@ export function DictadoCuaderno({ raiz }: { raiz: RefObject<HTMLDivElement | nul
 			<button
 				type="button" data-dictar onClick={alternar} disabled={transcribiendo}
 				aria-label={transcribiendo ? "Transcribiendo" : "Detener dictado"} title={transcribiendo ? "Transcribiendo…" : "Detener dictado (Esc lo descarta)"}
-				className="anillo-foco inline-flex h-7 items-center gap-1.5 rounded-md bg-destructive/10 px-2 font-sans text-xs font-medium text-destructive hover:bg-destructive/20 disabled:opacity-80"
+				className="anillo-foco inline-flex h-7 items-center gap-1.5 rounded-md bg-destructive/10 px-2 font-sans text-xs text-destructive hover:bg-destructive/20 disabled:opacity-80"
 			>
 				{transcribiendo ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" /> : <SquareIcon className="size-3" aria-hidden="true" />}
 				{transcribiendo ? "Transcribiendo…" : "Detener"}
