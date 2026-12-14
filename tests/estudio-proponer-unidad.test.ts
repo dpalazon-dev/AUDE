@@ -15,7 +15,7 @@ import { registroDeHerramienta } from '../src/core/a2ui/propuestas-del-plan.ts';
 import type { A2uiCreateSurface } from '../src/core/a2ui/protocolo.ts';
 
 type Tool = { name: string; execute: (id: string, input: unknown, signal?: AbortSignal) => Promise<{ content: { text: string }[]; details: unknown; isError?: boolean }> };
-interface Plan { id: string; goal: string; revision: number; elementos: { titulo: string; tipo: string; unitId?: string }[] }
+interface Plan { id: string; goal: string; revision: number; elementos: { id: string; titulo: string; tipo: string; unitId?: string }[] }
 interface Unit { id: string; revision: number; status: string; title: string }
 
 async function fixture(t: TestContext) {
@@ -252,4 +252,66 @@ test('planId solo se guarda en un origen de tutor', () => {
   assert.equal(parseUnit({ ...base, origin: { kind: 'tutor', chatId: 'c', toolCallId: 't', planId: 'p1' } }).origin.planId, 'p1');
   assert.throws(() => parseUnit({ ...base, origin: { kind: 'manual', planId: 'p1' } }), /planId only applies/);
   assert.throws(() => parseUnit({ ...base, origin: { kind: 'tutor', planId: 'no valido!' } }), /planId/);
+});
+
+/** Cambios del propio aprendiz al plan (se aplican al momento), con la revisión vigente. */
+async function cambiar(f: Awaited<ReturnType<typeof fixture>>, id: string, ops: unknown[]) {
+  const plan = (await f.planes()).find(p => p.id === id)!;
+  await f.call('cambiar-plan', { id, expectedRevision: plan.revision, ops });
+}
+
+test('con temaId el tema queda guardado en el origen, la tarjeta lo nombra y aceptar enlaza la unidad a ese tema sin añadir otro', async t => {
+  const f = await fixture(t);
+  const plan = await f.plan('Cálculo');
+  await cambiar(f, plan.id, [{ op: 'add', tipo: 'tema', titulo: 'Cadena' }]);
+  const [tema] = (await f.planes()).find(p => p.id === plan.id)!.elementos as { id: string; titulo: string }[];
+  const r = await f.proponer(f.turno(), { temaId: tema!.id });
+  const unitId = unitIdDe(r);
+  assert.equal(r.isError, undefined);
+  assert.deepEqual(f.unidad(unitId).origin, { kind: 'tutor', chatId: 'chat-1', toolCallId: 'tc-1', planId: plan.id, temaId: tema!.id });
+  assert.equal(parseUnit(JSON.parse(JSON.stringify(f.unidad(unitId)))).origin.temaId, tema!.id, 'el origen se lee igual que se guardó');
+  assert.equal(raiz(await f.superficie(unitId)).tema, 'Cadena');
+
+  await f.aceptar(unitId);
+  const elementos = (await f.planes()).find(p => p.id === plan.id)!.elementos;
+  assert.deepEqual(elementos.map(e => [e.tipo, e.titulo, e.unitId]), [['tema', 'Cadena', unitId]]);
+  assert.equal(raiz(await f.superficie(unitId)).tema, 'Cadena');
+});
+
+test('un temaId que no es un tema sin unidad del plan se rechaza con el mensaje de la herramienta y no crea nada', async t => {
+  const f = await fixture(t);
+  const plan = await f.plan('Cálculo');
+  await cambiar(f, plan.id, [
+    { op: 'add', tipo: 'tema', titulo: 'Con unidad' }, { op: 'add', tipo: 'tema', titulo: 'Libre' },
+    { op: 'add', tipo: 'hito', titulo: 'Parcial', fecha: '2027-01-15' }, { op: 'add', tipo: 'tarea', titulo: 'Ficha' },
+  ]);
+  const [conUnidad, , hito, tarea] = (await f.planes()).find(p => p.id === plan.id)!.elementos as { id: string }[];
+  await f.call('trabajar-tema', { planId: plan.id, elementoId: conUnidad!.id });
+  const tools = f.turno();
+  for (const temaId of [conUnidad!.id, hito!.id, tarea!.id, 'no-existe']) {
+    const r = await f.proponer(tools, { temaId });
+    assert.equal(r.isError, true, temaId);
+    assert.equal(r.content[0]!.text, `Refused: Tema [${temaId}] is not a tema without a unit in plan [${plan.id}]. Pass the id of a tema without a unit, or omit temaId to add a new tema.`);
+  }
+  assert.equal((await f.call<{ units: unknown[] }>('estado')).units.length, 1, 'solo la unidad del tema previo');
+});
+
+test('un temaId sin ningún plan se rechaza', async t => {
+  const f = await fixture(t);
+  const r = await f.proponer(f.turno(), { temaId: 'x' });
+  assert.equal(r.isError, true);
+  assert.match(r.content[0]!.text, /Tema \[x\] is not a tema without a unit in plan \[none\]/);
+});
+
+test('si el tema se borró, o ya tiene otra unidad, al aceptar se añade un tema nuevo como hasta ahora', async t => {
+  const f = await fixture(t);
+  const plan = await f.plan('Cálculo');
+  await cambiar(f, plan.id, [{ op: 'add', tipo: 'tema', titulo: 'Cadena' }]);
+  const temaId = (await f.planes()).find(p => p.id === plan.id)!.elementos[0]!.id;
+  const unitId = unitIdDe(await f.proponer(f.turno(), { temaId }));
+  await cambiar(f, plan.id, [{ op: 'remove', elementoId: temaId }]);
+  assert.equal(raiz(await f.superficie(unitId)).tema, undefined, 'la tarjeta ya no nombra un tema que no está');
+  await f.aceptar(unitId);
+  const elementos = (await f.planes()).find(p => p.id === plan.id)!.elementos;
+  assert.deepEqual(elementos.map(e => [e.tipo, e.titulo, e.unitId]), [['tema', 'Regla de la cadena', unitId]]);
 });

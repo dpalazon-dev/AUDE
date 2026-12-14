@@ -15,6 +15,8 @@ export interface UnitOrigin {
   strand?: string;
   /** Only for kind 'tutor': the plan the unit proposed for a lesson joins as a tema when the learner accepts it. */
   planId?: string;
+  /** Only for kind 'tutor' with a planId: the tema of that plan, without a unit, the unit attaches to when the learner accepts it. */
+  temaId?: string;
 }
 
 /** A capability the learner wants to be able to perform, not a single graph proposition. */

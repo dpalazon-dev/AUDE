@@ -247,7 +247,7 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
     createUnit: createUnitRecord,
 
     proposeUnit(input, origin, areaId = null) {
-      const r = fields(input, ['title', 'capability', 'criterion', 'planId'], 'input');
+      const r = fields(input, ['title', 'capability', 'criterion', 'planId', 'temaId'], 'input');
       const active = plans(areaId).filter(p => p.estado === 'activo');
       let plan: StudyPlan | null = null;
       if (r.planId !== undefined) {
@@ -257,9 +257,17 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
       } else if (active.length > 1) {
         throw new StudyError('INVALID_INPUT', 'This space has several active plans: call estudio_estado and pass planId');
       } else plan = active[0] ?? null;
+      let temaId: string | undefined;
+      if (r.temaId !== undefined) {
+        temaId = id(r.temaId, 'input.temaId');
+        const tema = plan?.elementos.find(e => e.id === temaId);
+        if (!plan || tema?.tipo !== 'tema' || tema.unitId) {
+          throw new StudyError('INVALID_INPUT', `Tema [${temaId}] is not a tema without a unit in plan [${plan?.id ?? 'none'}]. Pass the id of a tema without a unit, or omit temaId to add a new tema.`);
+        }
+      }
       const unit = createUnitRecord(
         { title: r.title, capability: r.capability, criterion: r.criterion },
-        { kind: 'tutor', chatId: origin.chatId, toolCallId: origin.toolCallId, ...(plan ? { planId: plan.id } : {}) }, 'propuesta', areaId,
+        { kind: 'tutor', chatId: origin.chatId, toolCallId: origin.toolCallId, ...(plan ? { planId: plan.id } : {}), ...(temaId ? { temaId } : {}) }, 'propuesta', areaId,
       );
       return { unit, plan };
     },
@@ -299,7 +307,16 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
       const target = plan?.estado === 'activo' && !plan.elementos.some(e => e.unitId === unit.id) ? plan : null;
       if (target && target.elementos.length >= LIMITS.elementos) throw new StudyError('INVALID_INPUT', `El plan ya tiene ${LIMITS.elementos} elementos: quita alguno antes de aceptar la unidad`);
       const accepted = changeStatus(r, ['propuesta'], 'activa');
-      if (target) savePlan(target, { elementos: [...target.elementos, { id: newId(), tipo: 'tema', titulo: unit.title, hecho: false, unitId: unit.id }] });
+      if (target) {
+        // The tutor's tema, while it is still in the plan as a tema without a unit, receives the unit; otherwise a new tema is added.
+        const temaId = unit.origin.kind === 'tutor' ? unit.origin.temaId : undefined;
+        const existente = temaId ? target.elementos.find(e => e.id === temaId) : undefined;
+        const enlazable = existente?.tipo === 'tema' && !existente.unitId;
+        savePlan(target, {
+          elementos: enlazable ? target.elementos.map(e => (e.id === temaId ? { ...e, unitId: unit.id } : e))
+            : [...target.elementos, { id: newId(), tipo: 'tema', titulo: unit.title, hecho: false, unitId: unit.id }],
+        });
+      }
       return accepted;
     },
     archiveUnit: input => changeStatus(input, ['propuesta', 'activa'], 'archivada'),

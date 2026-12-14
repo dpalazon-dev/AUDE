@@ -70,8 +70,13 @@ export function createSuperficies(store: StudyStore, caducidad: (proposal: PlanP
     const plan = unit.origin.planId ? store.getPlan(unit.origin.planId) : null;
     // Pendiente, solo se nombra el plan al que de verdad se añadiría (uno activo); resuelta, el que se eligió.
     const nombrado = unit.status === 'propuesta' ? (plan?.estado === 'activo' ? plan : null) : plan;
+    // El tema que nombró el tutor: pendiente, solo si sigue siendo un tema sin unidad; resuelta, el que quedó con la unidad.
+    const temaId = unit.origin.temaId;
+    const elemento = !nombrado || !temaId ? undefined : nombrado.elementos.find(e => (unit.status === 'propuesta' ? e.id === temaId && !e.unitId : e.id === temaId && e.unitId === unit.id));
+    const tema = elemento?.tipo === 'tema' ? elemento.titulo : undefined;
     return propuestaDeUnidad({
       id: unit.id, revision: unit.revision, unidad: unit.title, capacidad: unit.capability, criterio: unit.criterion, ...(nombrado ? { plan: nombrado.goal } : {}),
+      ...(tema ? { tema } : {}),
       estado: unit.status === 'propuesta' ? 'pendiente' : unit.status === 'activa' ? 'aceptada' : 'descartada',
     });
   }

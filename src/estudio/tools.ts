@@ -148,7 +148,7 @@ export function createStudyTools(ops: StudyOperations, lecturas: Pick<LecturasAr
   // The unit of a lesson (one per conversation): only the teacher proposes it, and only while the conversation has none (checked again on execute).
   const unitTool: AgentTool[] = cierre && context.agent === 'teacher' && cierre.unidad() == null ? [{
     name: 'estudio_proponer_unidad', label: 'Propose the unit of this lesson',
-    description: 'Propose the study unit this lesson works on: a title, the capability (what he should be able to do) and the criterion (observable performance that would show it, after an interval and without help). Call it once, in the turn where you present the plan map, only in a conversation that has no unit yet. The unit is added as a tema to an active plan: pass planId when he has more than one (estudio_estado lists them). It stays proposed until the learner accepts or discards it; accepting ties this conversation to the unit, so the block closing and his practice land on it.',
+    description: 'Propose the study unit this lesson works on: a title, the capability (what he should be able to do) and the criterion (observable performance that would show it, after an interval and without help). Call it once, in the turn where you present the plan map, only in a conversation that has no unit yet. The unit is added to an active plan: pass planId when he has more than one (estudio_estado lists them). If the plan already has the tema this unit works on (for example one you just added with estudio_cambiar_plan), pass its id as temaId so the unit attaches to it instead of adding a new tema. It stays proposed until the learner accepts or discards it; accepting ties this conversation to the unit, so the block closing and his practice land on it.',
     parameters: {
       type: 'object',
       properties: {
@@ -156,6 +156,7 @@ export function createStudyTools(ops: StudyOperations, lecturas: Pick<LecturasAr
         capability: { type: 'string', minLength: 1, maxLength: 4000, description: 'E.g. "explain why the derivative is a limit".' },
         criterion: { type: 'string', minLength: 1, maxLength: 4000 },
         planId: { type: 'string', description: 'The active plan the unit is added to as a tema; needed when the space has more than one.' },
+        temaId: { type: 'string', description: 'The id of an existing tema of that plan, without a unit, that this unit works on (estudio_estado lists them). Omit it to add the unit as a new tema.' },
       },
       required: ['title', 'capability', 'criterion'],
       additionalProperties: false,

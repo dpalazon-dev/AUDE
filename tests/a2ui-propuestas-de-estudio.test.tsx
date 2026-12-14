@@ -168,6 +168,13 @@ describe("vistas", () => {
 		}
 	});
 
+	it("PropuestaDeUnidad: con tema, el detalle dice «Plan: <objetivo> · Tema: <título>»; sin tema, solo el plan", () => {
+		for (const estado of ["pendiente"] as const) {
+			assert.match(renderToStaticMarkup(<PropuestaDeUnidadVista estado={estado} {...UNIDAD} tema="Cadena" />), /Plan: Dominar derivadas · Tema: Cadena</);
+			assert.doesNotMatch(renderToStaticMarkup(<PropuestaDeUnidadVista estado={estado} {...UNIDAD} />), /Tema:/);
+		}
+	});
+
 	it("PropuestaDeCapacidad resuelta: una línea con el estado y la capacidad, sin botones", () => {
 		const html = renderToStaticMarkup(<PropuestaDeCapacidadVista estado="aceptada" {...CAPACIDAD} />);
 		assert.match(html, /Capacidad propuesta ·[\s\S]*aceptada:[\s\S]*Derivar con la regla de la cadena/);
