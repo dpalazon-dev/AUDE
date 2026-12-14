@@ -167,7 +167,7 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
     },
     {
       name: 'estudio_proponer_plan', label: 'Propose study plan',
-      description: 'Propose a whole new study plan in one call: a goal and a short flat list of elements (temas to learn, tareas to do, hitos as checkpoints). It stays proposed until the learner accepts or discards it. It creates no study units: the learner turns a tema into a unit when he decides to work on it.',
+      description: 'Propose a whole new study plan in one call: a goal and a short flat list of elements (temas to learn, tareas to do, hitos as checkpoints). It stays proposed until the learner accepts or discards it. It creates no study units: the learner turns a tema into a unit when he decides to work on it. When the space already has an active plan with no elements, fill that plan with estudio_cambiar_plan instead: this tool refuses.',
       parameters: {
         type: 'object',
         properties: {
