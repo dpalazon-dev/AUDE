@@ -2,6 +2,30 @@
 
 All notable changes to Aude (formerly HarnessAcademico). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
 
+## [0.6.0] - 2026-12-14
+
+The tutor knows what you decided on its proposals, model errors say what happened in Spanish, and the type follows one scale.
+
+### Added
+
+- What you decided on the tutor's proposals in a conversation reaches it before your next message: plans and plan changes applied or discarded, suggested capabilities and Requirements, Units accepted or discarded and drafts confirmed or discarded. Each decision is reported once and shows nothing in the chat.
+- The tutor can name the topic a proposed Unit belongs to. When you accept it, the Unit attaches to that topic instead of adding a new one, as long as the topic still exists and has no Unit.
+- A frozen attempt without the model's contrast says so and offers *Pedir el contraste* ("Ask for the contrast"), also after reloading. You can still grade it without one.
+
+### Changed
+
+- The next review says where it stands: due today, overdue by some days or in some days, both in what the tutor reads and in the practice line of the chat (*hoy*, *vencido*).
+- A call to a model with an API key is cancelled after 90 seconds without receiving anything, and ends as an error you can retry. ChatGPT, subscriptions and Claude Code are left out, because they run the app's tools inside the same call.
+- Provider errors are explained in Spanish, with what to do: quota used up, model not available, service overloaded, key rejected, no activity or other. The original text stays folded under *Detalles* ("Details"), in the chat and on the practice screens.
+- When a task or contrast from the model is invalid, the session log records why (no readable reply, or which rule of the format failed) with the start of the reply, and the screen shows the reason under *Detalles*.
+- One type scale across the app, from the design guide: two weights (400 and 600), section headings in sentence case, capitals only for short labels, no faded grey and nothing below 12 px. Page titles are at 600. The smallest size for topic labels in the graph is now 12 px.
+
+### Fixed
+
+- On a frozen attempt, the model's contrast no longer overlaps the rubric of the reference.
+- Creating a plan on the Plans page no longer drags you to it after you have already moved elsewhere.
+- Errors from a model on the practice screens no longer show raw JSON.
+
 ## [0.5.0] - 2026-12-14
 
 The tutor knows what you practised, and a lesson no longer leaves a second plan behind.
@@ -174,6 +198,7 @@ HarnessAcademico numbers its own releases from 0.1.0. Plugin compatibility still
 
 - Security fixes from LearnHarness 0.7.0: hardened desktop IPC, a restricted environment for spawned CLI providers, and stricter handling of ChatGPT credentials.
 
+[0.6.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.6.0
 [0.5.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.5.0
 [0.4.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.3.0
