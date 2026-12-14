@@ -7,6 +7,7 @@ import { createAreaService } from '../src/estudio/study/areas.ts';
 import { createOperations } from '../src/estudio/operations.ts';
 import { createPracticeService } from '../src/estudio/practice/service.ts';
 import { createStudyTools } from '../src/estudio/tools.ts';
+import { createLecturas } from '../src/estudio/armazon.ts';
 import { createNotebookService } from '../src/estudio/notebooks/service.ts';
 import { NOW, plan, tema, tempStore, unit } from './estudio-study-fixtures.ts';
 
@@ -102,7 +103,7 @@ test('a plan the tutor proposes takes the space of its conversation, else the ac
   const mat = areas.create({ name: 'Matemáticas' });
   store.saveConversation(conversation('c-fis', fis.id), null);
   // The active space is Matemáticas, but the conversation was started in Física.
-  const tools = createStudyTools(ops, { chatId: 'c-fis', agent: 'teacher' } as never, () => {}, undefined, undefined, () => areas.forChat('c-fis'));
+  const tools = createStudyTools(ops, createLecturas(store, { now, timeZone: 'UTC', conversaciones: () => [], planes: f => ops.plans(f), caducidad: ops.staleReason }), { chatId: 'c-fis', agent: 'teacher' } as never, () => {}, undefined, undefined, () => areas.forChat('c-fis'));
   await tools.find(x => x.name === 'estudio_proponer_plan')!.execute('t1', { goal: 'Dinámica', elementos: [{ tipo: 'tema', titulo: 'Newton' }] } as never, undefined as never);
   assert.equal(store.listPlans().find(p => p.goal === 'Dinámica')!.areaId, fis.id);
   assert.equal(areas.forChat('c-sin-registro'), mat.id);

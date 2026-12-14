@@ -1,5 +1,6 @@
 import type { ContextoHerramientas, Herramientas } from './entorno.ts';
 import type { StudyOperations } from './operations.ts';
+import type { LecturasArmazon } from './armazon.ts';
 import type { KbService } from './kb/service.ts';
 import type { SearchResult } from './kb/search.ts';
 import { StudyError } from './study/types.ts';
@@ -42,24 +43,32 @@ function refused(error: unknown): ToolResult {
   throw error;
 }
 
-export function describeState(ops: StudyOperations, filter: string | null = null): string {
+export function describeState(ops: StudyOperations, lecturas: Pick<LecturasArmazon, 'unidad'>, filter: string | null = null): string {
   const plans = ops.plans(filter);
   const { units, proposals } = ops.state(filter);
   const byId = new Map(units.map(u => [u.id, u]));
   const linked = new Set(ops.plans(null).flatMap(p => p.elementos.flatMap(e => (e.unitId ? [e.unitId] : []))));
   // The learner's Requisito of a unit (never a block): what he declared worth working on first.
   const requires = (u: { requiere?: string[] }) => (u.requiere?.length ? `; requires first: ${u.requiere.map(r => `[${r}]${byId.has(r) ? ` ${byId.get(r)!.title}` : ''}`).join(', ')}` : '');
+  // His graded attempts and the next review the regulator fixed, as the unit's own reading gives them (the unit study context reads the same).
+  const practice = (u: { id: string }) => {
+    const read = lecturas.unidad(u.id, null);
+    const graded = read.intentos.filter(i => i.estado === 'graded' && i.fidelidad !== null);
+    if (graded.length === 0) return '; no graded attempts yet';
+    const last = graded[0]!;
+    return `; graded attempts: ${graded.length} (last ${last.fecha.slice(0, 10)}, fidelity ${last.fidelidad}/3)${read.proximoRepaso ? `; next review: ${read.proximoRepaso}` : ''}`;
+  };
   const parts: string[] = [];
   if (plans.length === 0) parts.push('No study plan yet.');
   for (const plan of plans) {
     const lines = plan.elementos.map(e => {
       const u = e.unitId ? byId.get(e.unitId) : undefined;
-      return `- [${e.id}] ${e.tipo}: ${e.titulo}${e.fecha ? ` (${e.fecha})` : ''}${e.hecho ? ' (done)' : ''}${u ? ` → unit [${u.id}] (${u.status})${u.capability ? `: ${u.capability}` : ''}${requires(u)}` : ''}`;
+      return `- [${e.id}] ${e.tipo}: ${e.titulo}${e.fecha ? ` (${e.fecha})` : ''}${e.hecho ? ' (done)' : ''}${u ? ` → unit [${u.id}] (${u.status})${u.capability ? `: ${u.capability}` : ''}${requires(u)}${practice(u)}` : ''}`;
     });
     parts.push(`Plan [${plan.id}] (${plan.estado === 'propuesto' ? 'proposed, awaiting the learner' : 'active'}) goal: ${plan.goal}\n${lines.length ? lines.join('\n') : '(no elements yet)'}`);
   }
   const loose = units.filter(u => u.status === 'activa' && !linked.has(u.id));
-  if (loose.length) parts.push(`Units not in any plan:\n${loose.map(u => `- [${u.id}] ${u.title}${u.capability ? `: ${u.capability}` : ''}${requires(u)}`).join('\n')}`);
+  if (loose.length) parts.push(`Units not in any plan:\n${loose.map(u => `- [${u.id}] ${u.title}${u.capability ? `: ${u.capability}` : ''}${requires(u)}${practice(u)}`).join('\n')}`);
   const open = proposals.filter(p => p.status === 'pendiente');
   if (open.length) {
     parts.push(`Pending plan changes awaiting the learner:\n${open.map(p => `- [${p.id}] on plan [${p.planId}]: ${p.ops.map(o => (o.op === 'add' ? `add ${o.tipo} "${o.titulo}"` : `${o.op} ${o.elementoId}`)).join(', ')}${p.rationale ? ` — ${p.rationale}` : ''}`).join('\n')}`);
@@ -84,7 +93,7 @@ export interface CierreBloque {
 }
 
 /** `area` is the conversation's space (or the active one): the plan the tutor reads and what it proposes belong to it. */
-export function createStudyTools(ops: StudyOperations, context: ContextoHerramientas, active: () => void, kb?: KbService, searchKb?: (input: unknown) => SearchResult,
+export function createStudyTools(ops: StudyOperations, lecturas: Pick<LecturasArmazon, 'unidad'>, context: ContextoHerramientas, active: () => void, kb?: KbService, searchKb?: (input: unknown) => SearchResult,
   area: () => string | null = () => null, cierre?: CierreBloque): AgentTool[] {
   const guard = (signal?: AbortSignal) => { if (signal?.aborted) throw new Error('Cancelled'); active(); };
   const searchTools: AgentTool[] = searchKb ? [{
@@ -161,9 +170,9 @@ export function createStudyTools(ops: StudyOperations, context: ContextoHerramie
   return [
     {
       name: 'estudio_estado', label: 'Study plan',
-      description: "Read the learner's study plans in this space (proposed and active, each with its elements and the units linked to its temas), units not in any plan and pending plan changes.",
+      description: "Read the learner's study plans in this space (proposed and active, each with its elements and the units linked to its temas), units not in any plan and pending plan changes. For each unit it also gives his graded attempts and the next review the regulator fixed.",
       parameters: { type: 'object', properties: {}, additionalProperties: false } as never,
-      execute: async (_id, _input, signal) => { guard(signal); return ok(describeState(ops, area()), { chatId: context.chatId }); },
+      execute: async (_id, _input, signal) => { guard(signal); return ok(describeState(ops, lecturas, area()), { chatId: context.chatId }); },
     },
     {
       name: 'estudio_proponer_plan', label: 'Propose study plan',
