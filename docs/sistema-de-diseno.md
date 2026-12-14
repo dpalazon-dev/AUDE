@@ -74,6 +74,7 @@ Regla de los cinco minutos: si vas a escribir un control que no está en esta ta
 - **Un solo primario por pantalla**: la acción que la pantalla recomienda. `variant="default"`: fondo del color del texto (`--primary`, la `tinta`) y texto `--primary-foreground` (en Aude, `--lh-sobre-tinta`), sin acento del tema.
 - **Secundario**: `outline`. Para la segunda acción importante.
 - **Terciario**: `ghost`. Para acciones frecuentes y de poco peso (barras de herramientas, «Más»).
+- **Peso**: el texto de los botones va en 600 (`font-semibold`); `font-medium` (500) no se usa en la app.
 - **En línea**: `link`. Dentro de una frase o de un aviso («Reintentar», «Abrir Ajustes»).
 - **Destructivo**: `destructive` solo en el botón final de un `AlertDialog`. En un menú, la acción destructiva va al final, separada, con texto en `--lh-error`.
 - Los diálogos llevan el primario a la derecha y «Cancelar» (`ghost` u `outline`) a su izquierda.
@@ -95,6 +96,7 @@ Regla de los cinco minutos: si vas a escribir un control que no está en esta ta
 | `prosa` | 17 px, interlineado 1,7 | 400 | Todo texto largo, sea de la persona o del tutor. Utilidad: `lh-prose` (17 px, interlineado 1,7) |
 | `tutor-nota` | 15 px | 400 | Lo que el tutor dice al margen. Utilidad: `tutor-nota` |
 | `cuerpo-ui` / `cuerpo-ui-fuerte` | 14 px | 400 / 600 | Interfaz. Utilidades: `cuerpo-ui`, `cuerpo-ui-fuerte` |
+| Título de sección de Ajustes | 20 px | 600 | `titulo-seccion`; las etiquetas de grupo dentro siguen en `cuerpo-ui-fuerte` |
 | `etiqueta` | 13 px | 400 | Ayudas y estados. Utilidad: `etiqueta` |
 | `rotulo` | 12 px, 0,06 em | 600 | Rótulos («Tutor»), en mayúsculas solo si es un rótulo. Utilidad: `rotulo` (mayúsculas incluidas) |
 | `codigo` | 13 px, interlineado 1,6 | 400 | JetBrains Mono. Utilidad: `codigo` |

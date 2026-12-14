@@ -13,7 +13,7 @@ import { useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type Rea
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 
-/** A section block: pronounced mono heading + content. */
+/** A section block: section heading (titulo-seccion, 20/600) + content. */
 export function SettingsSection({
 	title,
 	hint,
@@ -28,7 +28,7 @@ export function SettingsSection({
 }) {
 	return (
 		<section data-testid={testid} className="px-6 py-5">
-			<h2 className="cuerpo-ui-fuerte text-foreground">{title}</h2>
+			<h2 className="titulo-seccion text-foreground">{title}</h2>
 			{hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
 			<div className="mt-4 flex flex-col gap-3">{children}</div>
 		</section>
