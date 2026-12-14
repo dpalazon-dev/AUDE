@@ -61,8 +61,9 @@ export async function ask(inference: Inferencia, model: ModeloSpec, system: stri
 
 /** The reply parsed but does not fit the format: says which rule fails, with the start of the reply. */
 function formatError(failure: string, model: ModeloSpec, reply: string, error: unknown): ModelReplyError {
+  const shape = failure === INVALID_JUDGMENT ? 'judgment' : 'task';
   const rule = error instanceof Error ? error.message : String(error);
-  return new ModelReplyError(failure, `the reply does not match the task format: ${rule}`, model.id, 'format', reply.slice(0, EXCERPT_MAX));
+  return new ModelReplyError(failure, `the reply does not match the ${shape} format: ${rule}`, model.id, 'format', reply.slice(0, EXCERPT_MAX));
 }
 
 const checkCues = (cues: unknown): unknown[] => {

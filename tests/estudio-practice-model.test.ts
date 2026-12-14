@@ -138,4 +138,5 @@ test('the same three reasons come out of the own-question scaffold and of the ju
   const bad = await refusal(judge(JSON.stringify({ fidelity: 9, rationale: 'x' })));
   assert.equal(bad.kind, 'format');
   assert.match(bad.summary, /contraste válido/);
+  assert.match(bad.detail, /^the reply does not match the judgment format: /);
 });
