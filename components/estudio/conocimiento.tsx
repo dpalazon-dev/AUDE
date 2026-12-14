@@ -483,7 +483,7 @@ export function FormularioEdicion({ editable: e, guardar, cancelar }: { editable
 	};
 	const campo = (clave: string, etiqueta: string, ayuda?: string) => (
 		<div className="space-y-1">
-			<label htmlFor={`editar-${clave}`} className="block text-xs font-semibold text-muted-foreground">{etiqueta}</label>
+			<label htmlFor={`editar-${clave}`} className="etiqueta block text-muted-foreground">{etiqueta}</label>
 			{clave === "texto" || clave === "alias"
 				? <Textarea id={`editar-${clave}`} rows={clave === "texto" ? 5 : 2} value={valores[clave]} onChange={cambia(clave)} />
 				: <Input id={`editar-${clave}`} value={valores[clave]} onChange={cambia(clave)} />}

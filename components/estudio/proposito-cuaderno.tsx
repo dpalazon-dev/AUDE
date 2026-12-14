@@ -24,7 +24,7 @@ export interface PropositoCuadernoProps {
 /** Una línea: sin saltos y con los espacios colapsados, como la guarda Estudio. */
 const enUnaLinea = (s: string) => s.replace(/\s+/g, " ").trim();
 
-const etiqueta = "cuerpo-ui-fuerte text-foreground";
+const etiqueta = "etiqueta text-muted-foreground";
 
 /** Las propuestas de un clic que se ofrecen. «Solo escucha» ya no es una: apagar al tutor es el interruptor de la cabecera. Un
  * cuaderno que la guardó sigue en «Solo escucha» y la nota lo dice. */

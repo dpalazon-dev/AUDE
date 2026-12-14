@@ -65,7 +65,7 @@ import {
 export interface Vinculable { id: string; titulo: string }
 
 const campo = "lh-input rounded-md border border-border bg-background px-2.5 text-sm text-foreground";
-const etiqueta = "cuerpo-ui-fuerte text-foreground";
+const etiqueta = "etiqueta text-muted-foreground";
 
 export interface AccionesLista {
 	nuevo(): void;
@@ -657,7 +657,7 @@ function Campo({ id, name, etiqueta: pie, texto, valor, escribir, tecla, registr
 function Tarjeta({ nombre, tinta, children }: { nombre: string; tinta: string; children: React.ReactNode }) {
 	return (
 		<div className="my-4 rounded-lg border-l-2 bg-muted/40 py-3 pl-4 pr-4" style={{ borderLeftColor: tinta }}>
-			<p className={etiqueta}>{nombre}</p>
+			<p className="cuerpo-ui-fuerte text-foreground">{nombre}</p>
 			<div className="mt-2 grid gap-3">{children}</div>
 		</div>
 	);

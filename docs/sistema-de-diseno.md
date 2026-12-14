@@ -105,6 +105,7 @@ Regla de los cinco minutos: si vas a escribir un control que no está en esta ta
 - **Ecuaciones**: siempre renderizadas con KaTeX (`$…$` en línea y `$$…$$` en bloque, plugin de matemáticas de streamdown). Nunca se enseña LaTeX en crudo ni una fórmula como código. KaTeX conserva su letra matemática con cualquier fuente de lectura.
 - **Rótulos de sección** (el «eyebrow»): `rotulo`, en `muted-foreground` o, si es del tutor, en `prusia`. Se usa poco; un título de sección suele bastar.
 - **Encabezados de sección**: en frase normal, `cuerpo-ui-fuerte` en `foreground`, nunca en mayúsculas. Si el bloque ya tiene un título que lo nombra, el encabezado sobra.
+- **Etiquetas de campo** (el texto que nombra un campo de formulario: «Unidad», «Fuente», «Para qué»): `etiqueta` en `muted-foreground`; no son encabezados de sección. Los encabezados de sección usan `cuerpo-ui-fuerte`.
 - Mayúscula solo al principio de frase y en nombres propios («Crear plan», no «Crear Plan»). Sin «·» como separador ni dos puntos en las etiquetas.
 
 ## Espaciado, radios, superficies y color

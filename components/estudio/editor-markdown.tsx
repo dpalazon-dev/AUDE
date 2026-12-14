@@ -417,7 +417,7 @@ function RecuadroTexto({ entrada, alCerrar }: { entrada: EstadoEntrada; alCerrar
 			className="fixed z-50 w-80 rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg"
 		>
 			<>
-					<label htmlFor={idCampo} className="mb-1.5 block text-xs font-semibold text-muted-foreground">{opciones.etiqueta}</label>
+					<label htmlFor={idCampo} className="etiqueta mb-1.5 block text-muted-foreground">{opciones.etiqueta}</label>
 					<input
 						id={idCampo} ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={opciones.ejemplo}
 						spellCheck={false} autoComplete="off"
