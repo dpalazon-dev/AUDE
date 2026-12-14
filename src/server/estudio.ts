@@ -2,6 +2,7 @@ import { PATHS } from "../../config.ts";
 import { tutorRecommendationsEnabled } from "../core/settings-resolution.ts";
 import { emit, subscribe } from "../core/events.ts";
 import { crearEstudio, type Estudio } from "../estudio/estudio.ts";
+import { isModelReplyError } from "../estudio/study/types.ts";
 import { compactionInFlight } from "./compaction.ts";
 import { crearInferenciaEstudio } from "./estudio-inferencia.ts";
 import { migrarDatosDeEstudio } from "./migrar-datos-estudio.ts";
@@ -34,6 +35,7 @@ export function estudio(): Estudio {
 		},
 		avisar: (topic) => emit("estudio-changed", { topic }),
 		recomendacionesActivas: () => tutorRecommendationsEnabled(effectiveSettings()),
+		registrarEvento: (evento, datos) => registrar(evento, datos, "aviso"),
 	});
 	// Lo que el núcleo anuncia por el bus de eventos: cambios en la lista de conversaciones y turnos terminados.
 	subscribe((event) => {
@@ -68,6 +70,8 @@ export async function llamarEstudio(request: Request): Promise<Response> {
 			mensaje: error instanceof Error ? error.message : String(error),
 			pila: error instanceof Error ? error.stack?.split("\n").slice(0, 6).join("\n") : undefined,
 		}, "error");
-		return json({ error: error instanceof Error ? error.message : "Estudio request failed" }, 500);
+		// A failed model call also carries its parts, so the screen can explain the provider error and fold the original away.
+		const failure = isModelReplyError(error) ? { summary: error.summary, detail: error.detail, model: error.model, kind: error.kind } : undefined;
+		return json({ error: error instanceof Error ? error.message : "Estudio request failed", ...(failure ? { failure } : {}) }, 500);
 	}
 }

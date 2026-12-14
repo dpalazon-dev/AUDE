@@ -142,3 +142,38 @@ export class StudyError extends Error {
     this.code = code;
   }
 }
+
+/** Why a model call gave nothing usable: the provider failed, the reply has no JSON object, or it does not fit the format. */
+export type ModelReplyKind = 'provider' | 'no-json' | 'format';
+
+/** A failed call to the model, with what the screen needs to explain it: the model that was asked and the reason.
+ * `message` stays the whole text (`summary: detail`) for logs and for clients that show it as is. `excerpt` is the start
+ * of the reply text, for the log. */
+export class ModelReplyError extends StudyError {
+  readonly summary: string;
+  readonly detail: string;
+  readonly model: string;
+  readonly kind: ModelReplyKind;
+  readonly excerpt: string;
+  constructor(summary: string, detail: string, model: string, kind: ModelReplyKind, excerpt = '') {
+    super('INVALID_INPUT', `${summary}: ${detail}`);
+    this.name = 'ModelReplyError';
+    this.summary = summary;
+    this.detail = detail;
+    this.model = model;
+    this.kind = kind;
+    this.excerpt = excerpt;
+  }
+}
+
+const MODEL_REPLY_KINDS: readonly string[] = ['provider', 'no-json', 'format'];
+
+/** Whether `error` is a ModelReplyError, by its shape rather than `instanceof`: the server bundler can load this module
+ * more than once (the route and the code that throws get their own copies of the class), and then `instanceof` is false
+ * for a real error. */
+export function isModelReplyError(error: unknown): error is ModelReplyError {
+  if (!(error instanceof Error) || error.name !== 'ModelReplyError') return false;
+  const { summary, detail, model, kind } = error as Partial<Record<keyof ModelReplyError, unknown>>;
+  return typeof summary === 'string' && typeof detail === 'string' && typeof model === 'string'
+    && typeof kind === 'string' && MODEL_REPLY_KINDS.includes(kind);
+}

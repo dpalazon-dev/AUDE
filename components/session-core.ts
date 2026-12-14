@@ -213,7 +213,8 @@ export interface SessionState {
 	contextTokens: number | null;
 	status: SessionStatus;
 	reconciliation: "ready" | "syncing" | "failed";
-	error: { message: string } | null;
+	/** `provider` and `model` are set only for the stored error of a failed model response, so the chat can explain it. */
+	error: { message: string; provider?: string; model?: string } | null;
 	/** Steers sent but not yet drained (composer steering, 2026-10-03):
 	 *  the queued indicator's truth. An entry dies when its id lands in
 	 *  the messages (the drain's verbatim events upsert the real card) —
@@ -356,7 +357,7 @@ export class SessionModel {
 		const providerError =
 			latest !== undefined &&
 			!this.incompleteUsageIds.has(latest.id) && (!live || latest.id === this.liveFailureId)
-				? { message: latest.errorMessage ?? "Se produjo un error." }
+				? { message: latest.errorMessage ?? "Se produjo un error.", ...(latest.errorMessage ? { provider: latest.provider, model: latest.model } : {}) }
 				: null;
 		return {
 			messages: projectView(messages, live),

@@ -10,7 +10,7 @@ import { useDibujo } from "./dibujar/use-dibujo";
 import { contenidoConDibujo } from "./dibujar/contenido";
 import type { Trazo } from "./dibujar/trazos";
 import { activeProblemOccurrenceOf, claveDeBorradorDeProblema, esHerramientaDeTrabajo, imagenResueltaAntigua, superficieDeSteer, registroDeHerramienta, surfaceOfDetails, trabajoPendiente, problemaPendiente, resolucionesDeProblemas, textoDeIntento, toClientQuestion, trabajoEnCurso, vistaDeProblema, type A2uiActionMessage, type BorradorDeSuperficie, type QuestionData } from "@/src/core";
-import { INVESTIGACION_BLOQUEADA_PREFIJO, newMessageId } from "@/src/core";
+import { INVESTIGACION_BLOQUEADA_PREFIJO, newMessageId, explicarErrorDelProveedor, NATIVE_SUBSCRIPTIONS, IDLE_TIMEOUT_MESSAGE } from "@/src/core";
 import { EstadoDeDivulgacion } from "@/components/aviso-divulgacion";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
@@ -120,6 +120,7 @@ import {
 import { AnfitrionDeSuperficies } from "@/components/a2ui/anfitrion-de-superficies";
 import { PreguntaRota } from "@/components/a2ui/pregunta-rota";
 import { SuperficieDeRegistro } from "@/components/a2ui/superficie-de-registro";
+import { DetallesDelError } from "@/components/detalles-del-error";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { ImageCard } from "@/components/artifacts/image-card";
 import { currentUserThinkingOpen, setAllUserThinkingOpen } from "@/components/thinking-block";
@@ -252,6 +253,17 @@ export function localizeFixedNotice(message: string): string {
 	return message
 		.replace(/^Could not prepare submission \(([^)]*)\): /, "No se pudo preparar el envío ($1): ")
 		.replaceAll("Your input has been kept.", "Se ha conservado lo que habías escrito.");
+}
+
+/** Lo que el chat muestra de un error: la frase y, plegado, el texto original. El error guardado de un modelo de
+ *  proveedor con clave se explica por su código; ChatGPT y las suscripciones ya traen su mensaje en español, y un
+ *  error que no viene de una respuesta del modelo se deja como está. */
+export function errorDelChat(error: { message: string; provider?: string; model?: string }): { texto: string; detalle?: string } {
+	const { provider, model } = error;
+	const conMensajePropio = provider === undefined || provider === "chatgpt" || NATIVE_SUBSCRIPTIONS.some((s) => s.logicalId === provider);
+	if (conMensajePropio && !error.message.includes(IDLE_TIMEOUT_MESSAGE)) return { texto: `Algo salió mal: ${localizeFixedNotice(error.message)}` };
+	const { frase } = explicarErrorDelProveedor(error.message, model ?? "");
+	return { texto: `Algo salió mal: ${frase}`, ...(error.message.trim() !== frase ? { detalle: error.message } : {}) };
 }
 
 function isSubagentSteer(m: LhViewMessage): boolean {
@@ -2099,16 +2111,22 @@ ${m.texto}` : m.texto);
 								</div>
 							)}
 							{openingError && <p role="alert" className="text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
-							{error && (
-								<div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
-									<span>Algo salió mal: {localizeFixedNotice(error.message)}</span>
-									{retryable && (
-										<Button variant="outline" size="xs" data-testid="retry-failed-turn" onClick={retryFailedTurn}>
-											Reintentar
-										</Button>
-									)}
-								</div>
-							)}
+							{error && (() => {
+								const { texto, detalle } = errorDelChat(error);
+								return (
+									<div className="rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
+										<div className="flex items-center justify-between gap-3">
+											<span>{texto}</span>
+											{retryable && (
+												<Button variant="outline" size="xs" data-testid="retry-failed-turn" onClick={retryFailedTurn}>
+													Reintentar
+												</Button>
+											)}
+										</div>
+										{detalle && <DetallesDelError detalle={detalle} />}
+									</div>
+								);
+							})()}
 						</div>
 
 						{/* The dock's reserved tail (DockOverlay reports its height):

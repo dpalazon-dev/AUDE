@@ -13,7 +13,7 @@ import { sinBarraLateral } from "../components/estudio/barra-lateral.tsx";
 import type { LecturaIntento } from "../components/estudio/tipos.ts";
 
 const nada = () => {};
-const acciones = { escribir: nada, congelar: nada, pista: nada, verReferencia: nada, abandonar: nada, autoevaluar: nada, discutir: nada, salir: nada };
+const acciones = { escribir: nada, congelar: nada, pista: nada, verReferencia: nada, pedirContraste: nada, abandonar: nada, autoevaluar: nada, discutir: nada, salir: nada };
 
 const ABIERTO: LecturaIntento = {
 	titulo: "Caminos mínimos", sinDefinir: false, registrosSinVigencia: [],
@@ -32,7 +32,7 @@ const CONGELADO: LecturaIntento = {
 };
 
 const intento = (i: LecturaIntento, extra: Partial<React.ComponentProps<typeof PantallaIntentoEstudio>> = {}) =>
-	renderToStaticMarkup(<PantallaIntentoEstudio intento={i} borrador={i.attempt.answer} aviso={null} ocupado={false} mensaje={null} error={null} acciones={acciones} {...extra} />);
+	renderToStaticMarkup(<PantallaIntentoEstudio intento={i} borrador={i.attempt.answer} ocupado={false} mensaje={null} error={null} acciones={acciones} {...extra} />);
 
 /** Nada que lleve a una fuente ni a otra parte de la app mientras dura el intento. */
 function sinFuentes(html: string) {
@@ -158,10 +158,33 @@ describe("PantallaIntentoEstudio", () => {
 		assert.match(intento({ ...CONGELADO, attempt: { ...CONGELADO.attempt, taskKind: "aplicada" } }), /¿Lo aplicaste\?[\s\S]*Sin pistas/);
 	});
 
-	it("si el contraste del modelo falló, lo avisa y deja valorar igualmente", () => {
-		const html = intento({ ...CONGELADO, attempt: { ...CONGELADO.attempt, judgments: [] } }, { aviso: "No se pudo obtener el contraste del modelo (sin red). Puedes autoevaluar igualmente." });
-		assert.match(html, /role="alert"[^>]*>No se pudo obtener el contraste/);
-		assert.match(html, />Completo<\/button>/);
+	describe("sin contraste del modelo", () => {
+		const SIN_CONTRASTE = { ...CONGELADO, attempt: { ...CONGELADO.attempt, judgments: [] } };
+
+		it("avisa en el sitio del contraste, ofrece pedirlo y deja valorar igualmente", () => {
+			const html = intento(SIN_CONTRASTE);
+			assert.match(html, /role="alert"|data-aviso="sin-contraste"/);
+			assert.match(html, /Este intento no tiene contraste del modelo\. Puedes pedirlo otra vez o valorarlo sin él\./);
+			assert.match(html, /<button[^>]*>Pedir el contraste<\/button>/);
+			assert.match(html, />Completo<\/button>/);
+		});
+
+		it("mientras se pide, el botón lo dice y está desactivado", () => {
+			const html = intento(SIN_CONTRASTE, { pidiendoContraste: true });
+			assert.match(html, /<button[^>]*disabled[^>]*>Pidiendo el contraste…<\/button>/);
+			assert.doesNotMatch(html, />Pedir el contraste</);
+		});
+
+		it("con el contraste, o ya valorado, ni aviso ni botón", () => {
+			for (const con of [CONGELADO, { ...SIN_CONTRASTE, attempt: { ...SIN_CONTRASTE.attempt, status: "graded" as const, grades: [{ fidelity: 3, use: null, failureType: null }] } }]) {
+				const html = intento(con);
+				assert.doesNotMatch(html, /sin-contraste|Pedir el contraste|Este intento no tiene contraste/);
+			}
+		});
+
+		it("un intento abierto no lo ofrece", () => {
+			assert.doesNotMatch(intento(ABIERTO), /Pedir el contraste/);
+		});
 	});
 
 	it("un intento valorado muestra la valoración, vuelve a la unidad y se puede discutir", () => {

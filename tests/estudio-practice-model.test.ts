@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Inferencia } from '../src/estudio/entorno.ts';
-import { firstJsonObject, generateTask, judgeAttempt } from '../src/estudio/practice/model.ts';
+import { firstJsonObject, generateTask, judgeAttempt, scaffoldOwnTask } from '../src/estudio/practice/model.ts';
+import { ModelReplyError } from '../src/estudio/study/types.ts';
 import { task } from './estudio-practice-fixtures.ts';
 import { NOW, unit } from './estudio-study-fixtures.ts';
 
@@ -80,4 +81,62 @@ test('a source excerpt grounds the task and the judgment; document sources are n
   const judge = inference(JSON.stringify({ fidelity: 3, failureType: null, rationale: 'ok' }));
   await judgeAttempt(judge.service, task(), 'r', NOW, signal, 'TEXTO DEL PAPER');
   assert.match((judge.requests[0] as { context: { messages: { content: string }[] } }).context.messages[0]!.content, /manda sobre la referencia[\s\S]*TEXTO DEL PAPER/);
+});
+
+test('a provider failure keeps its parts, with the model that was asked, so the screen can explain it', async () => {
+  const body = '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}';
+  await assert.rejects(generateTask(inference({ stopReason: 'error', errorMessage: body }).service, unit(), 'libre', [], signal), (error: unknown) => {
+    assert.ok(error instanceof ModelReplyError);
+    assert.deepEqual({ summary: error.summary, detail: error.detail, model: error.model }, { summary: 'El modelo no devolvió una tarea válida', detail: body, model: 'm' });
+    assert.equal(error.message, `El modelo no devolvió una tarea válida: ${body}`);
+    return true;
+  });
+});
+
+async function refusal(run: Promise<unknown>): Promise<ModelReplyError> {
+  try { await run; } catch (error) { assert.ok(error instanceof ModelReplyError, String(error)); return error; }
+  throw new Error('the reply was accepted');
+}
+
+test('a reply with no readable JSON says so and keeps the start of the reply', async () => {
+  const reply = 'Lo siento, no puedo. ' + 'x'.repeat(3000);
+  const error = await refusal(generateTask(inference(reply).service, unit(), 'libre', [], signal));
+  assert.equal(error.kind, 'no-json');
+  assert.equal(error.detail, 'the reply has no readable JSON object');
+  assert.equal(error.excerpt, reply.slice(0, 2000));
+  assert.equal(error.model, 'm');
+});
+
+test('a reply that does not fit the format says which rule fails', async () => {
+  const cases: [string, unknown, string][] = [
+    ['cue count', { ...TASK_JSON, cues: ['1', '2'] }, 'expected 5 cues, got 2'],
+    ['cues not a list', { ...TASK_JSON, cues: 'nope' }, 'expected 5 cues, got string'],
+    ['empty rubric', { ...TASK_JSON, rubric: [] }, 'rubric must have 1 to 20 items'],
+    ['unknown field', { ...TASK_JSON, extra: 1 }, 'task.extra is not allowed'],
+    ['missing prompt', { ...TASK_JSON, prompt: undefined }, 'prompt must be text'],
+    ['text over the limit', { ...TASK_JSON, prompt: 'p'.repeat(100_000) }, 'prompt exceeds'],
+  ];
+  for (const [name, reply, rule] of cases) {
+    const text = JSON.stringify(reply);
+    const error = await refusal(generateTask(inference(text).service, unit(), 'libre', [], signal));
+    assert.equal(error.kind, 'format', name);
+    assert.ok(error.detail.startsWith(`the reply does not match the task format: ${rule}`), `${name}: ${error.detail}`);
+    assert.equal(error.excerpt, text.slice(0, 2000), name);
+  }
+});
+
+test('the same three reasons come out of the own-question scaffold and of the judgment', async () => {
+  const own = (reply: string | { stopReason: string; errorMessage?: string }) => scaffoldOwnTask(inference(reply).service, 'Pregunta', 'Respuesta', signal);
+  assert.equal((await refusal(own('nada'))).kind, 'no-json');
+  const scaffold = await refusal(own(JSON.stringify({ cues: ['1'], rubric: ['a'] })));
+  assert.equal(scaffold.kind, 'format');
+  assert.match(scaffold.detail, /expected 5 cues, got 1/);
+  assert.equal((await refusal(own({ stopReason: 'error', errorMessage: 'rate limit' }))).kind, 'provider');
+
+  const judge = (reply: string) => judgeAttempt(inference(reply).service, task(), 'respuesta', NOW, signal);
+  assert.equal((await refusal(judge('nada'))).kind, 'no-json');
+  const bad = await refusal(judge(JSON.stringify({ fidelity: 9, rationale: 'x' })));
+  assert.equal(bad.kind, 'format');
+  assert.match(bad.summary, /contraste válido/);
+  assert.match(bad.detail, /^the reply does not match the judgment format: /);
 });

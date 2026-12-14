@@ -290,9 +290,9 @@ test('a retrieval question from a notebook is practised as a task: his question,
   assert.equal(attempt.reference, null, 'the reference stays hidden until freezing');
   assert.equal(attempt.attempt.confidence, 70);
   f.call('guardar-respuesta', { attemptId: attempt.attempt.id, answer: 'Un vector denso.' });
-  const frozen = await f.call('congelar', { attemptId: attempt.attempt.id }) as { attempt: { reference: string; rubric: string[] } };
-  assert.equal(frozen.attempt.reference, 'Un vector denso aprendido.');
-  assert.deepEqual(frozen.attempt.rubric, ['Dice que es denso']);
+  const frozen = await f.call('congelar', { attemptId: attempt.attempt.id }) as { reference: string; rubric: string[] };
+  assert.equal(frozen.reference, 'Un vector denso aprendido.');
+  assert.deepEqual(frozen.rubric, ['Dice que es denso']);
   const found = await f.call('paleta', { consulta: 'embedding vector denso' }) as { grupos: { resultados: { id: string; destino: unknown }[] }[] };
   const hit = found.grupos.flatMap(g => g.resultados).find(r => r.id === `cuaderno:${nb.id}`);
   assert.deepEqual(hit?.destino, { tipo: 'unidad', unitId: created.id }, 'his notebook is searchable and leads to its unit');

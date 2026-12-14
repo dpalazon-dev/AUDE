@@ -2,7 +2,7 @@ import type { Inferencia } from '../entorno.ts';
 import { localDate } from '../calendar.ts';
 import { fields, id, idList, MAX_REGISTROS, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
-import { StudyError, type StudyPlan, type StudyUnit } from '../study/types.ts';
+import { ModelReplyError, StudyError, type StudyPlan, type StudyUnit } from '../study/types.ts';
 import { inArea, type AreaFilter } from '../study/areas.ts';
 import { abandon, addJudgment, freeze, grade, openSource, publicAttempt, revealCue, saveAnswer, type PublicAttempt } from './attempts.ts';
 import type { Registro } from './registros.ts';
@@ -14,7 +14,6 @@ import type { FailureType, PracticeAttempt } from './types.ts';
 
 export interface TodayItem extends UnitRegulation { title: string }
 export interface Today { queue: TodayItem[]; open: PublicAttempt[] }
-export interface FrozenResult { attempt: PublicAttempt; warning: string | null }
 /** One active unit as the route shows it: its stage, when it is due and what comes next. */
 export interface UnitOverview extends UnitRegulation { title: string; stage: UnitStage; graded: number; lastGradedAt: string | null; open: boolean }
 /** A unit with every graded attempt and what the regulator did with it, newest first. */
@@ -38,9 +37,11 @@ export interface PracticeService {
   /** A retrieval question the learner wrote, practised like any task: same attempt, same evidence. `registros` are the records it puts to the test. */
   startOwn(input: unknown): Promise<PublicAttempt>;
   cue(input: unknown): PublicAttempt;
-  openSource(input: unknown): Promise<FrozenResult>;
+  openSource(input: unknown): Promise<PublicAttempt>;
   saveAnswer(input: unknown): PublicAttempt;
-  freeze(input: unknown): Promise<FrozenResult>;
+  freeze(input: unknown): Promise<PublicAttempt>;
+  /** Asks the model again for the contrast of a frozen attempt that has none and is not graded yet; a failure leaves the attempt as it was. */
+  askContrast(input: unknown): Promise<PublicAttempt>;
   grade(input: unknown): PublicAttempt;
   abandon(input: unknown): PublicAttempt;
   /** A native session turn in a chat a unit came from exposes that unit. */
@@ -58,6 +59,8 @@ export interface PracticeOptions {
   sourceExcerpt?: (unit: StudyUnit) => string | null;
   /** Los registros KBOL de la base que la unidad puede poner a prueba: hechos que citan las fuentes de sus documentos y síntesis de la unidad. */
   registrosDeUnidad?: (unit: StudyUnit) => Registro[];
+  /** Anota un evento en el registro de la sesión, si está activo. */
+  registrarEvento?: (evento: string, datos: Record<string, unknown>) => void;
 }
 
 const PREVIOUS_PROMPTS = 10;
@@ -96,21 +99,37 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
     store.saveExposures({ id: unitId, revision: (current?.revision ?? 0) + 1, instants }, current?.revision ?? null);
   }
 
+  /** Runs a model call; if the reply is unusable, logs why (reason and start of the reply) and lets the error through. */
+  async function watched<T>(operation: string, call: () => Promise<T>): Promise<T> {
+    try { return await call(); }
+    catch (error) {
+      if (error instanceof ModelReplyError) options.registrarEvento?.('estudio-modelo-invalido', { operacion: operation, modelo: error.model, causa: error.kind, motivo: error.detail, ...(error.excerpt ? { extracto: error.excerpt } : {}) });
+      throw error;
+    }
+  }
+
+  /** The model's judgment of a frozen attempt, logging an unusable reply. */
+  function judgeFrozen(frozen: PracticeAttempt) {
+    const unit = store.getUnit(frozen.unitId);
+    const excerpt = unit ? options.sourceExcerpt?.(unit) ?? null : null;
+    return watched('contrastar', () => judgeAttempt(inference, store.getTask(frozen.taskId)!, frozen.answer, now(), signal, excerpt));
+  }
+
   /** Freezes, records the contrast as an exposure and asks for the model's judgment. Never throws after freezing:
-   * the attempt is already final, so a failed judgment becomes a warning and the learner grades on his own. */
-  async function freezeAndJudge(attempt: PracticeAttempt): Promise<FrozenResult> {
+   * the attempt is already final, so a failed judgment is logged and the attempt stays without contrast; the learner can
+   * ask for it again or grade on his own. */
+  async function freezeAndJudge(attempt: PracticeAttempt): Promise<PublicAttempt> {
     const at = now();
     const frozen = store.saveAttempt(freeze(attempt, at), attempt.revision);
     expose(attempt.unitId, at);
     try {
-      const unit = store.getUnit(frozen.unitId);
-      const excerpt = unit ? options.sourceExcerpt?.(unit) ?? null : null;
-      const judgment = await judgeAttempt(inference, store.getTask(frozen.taskId)!, frozen.answer, now(), signal, excerpt);
+      const judgment = await judgeFrozen(frozen);
       const current = store.getAttempt(frozen.id)!;
-      return { attempt: view(store.saveAttempt(addJudgment(current, judgment), current.revision)), warning: null };
+      return view(store.saveAttempt(addJudgment(current, judgment), current.revision));
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      return { attempt: view(store.getAttempt(frozen.id)!), warning: `No se pudo obtener el contraste del modelo (${message}). Puedes autoevaluar igualmente.` };
+      const reply = error instanceof ModelReplyError ? error : undefined;
+      options.registrarEvento?.('estudio-contraste-fallido', { motivo: reply?.detail ?? (error instanceof Error ? error.message : String(error)), ...(reply ? { modelo: reply.model, causa: reply.kind } : {}) });
+      return view(store.getAttempt(frozen.id)!);
     }
   }
 
@@ -204,7 +223,7 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
       return begin(unit, r.confidence, () => {
         const kind = regulation(unit).nextTaskKind;
         const previous = store.listTasks(unit.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, PREVIOUS_PROMPTS).map(t => t.prompt);
-        return generateTask(inference, unit, kind, previous, signal, options.sourceExcerpt?.(unit) ?? null, options.registrosDeUnidad?.(unit) ?? []);
+        return watched('generar-tarea', () => generateTask(inference, unit, kind, previous, signal, options.sourceExcerpt?.(unit) ?? null, options.registrosDeUnidad?.(unit) ?? []));
       });
     },
 
@@ -214,7 +233,7 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
       const question = text(r.question, LIMITS.prompt, 'input.question', { required: true }).trim();
       const answer = text(r.answer, LIMITS.reference, 'input.answer', { required: true }).trim();
       const registros = r.registros === undefined ? [] : idList(r.registros, MAX_REGISTROS, 'input.registros');
-      return begin(unit, r.confidence, () => scaffoldOwnTask(inference, question, answer, signal), registros);
+      return begin(unit, r.confidence, () => watched('andamiar-tarea', () => scaffoldOwnTask(inference, question, answer, signal)), registros);
     },
 
     cue(input) {
@@ -238,6 +257,16 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
     async freeze(input) {
       const { attempt } = loadAttempt(input);
       return freezeAndJudge(attempt);
+    },
+
+    async askContrast(input) {
+      const { attempt } = loadAttempt(input);
+      if (attempt.status !== 'frozen' || attempt.judgments.length > 0) throw new StudyError('INVALID_TRANSITION', `Attempt ${attempt.id} cannot ask for a contrast: it is ${attempt.status}${attempt.judgments.length > 0 ? ' and already has one' : ''}`);
+      const judgment = await judgeFrozen(attempt);
+      // The learner may have graded while the model was answering: the contrast no longer belongs to a frozen attempt.
+      const current = store.getAttempt(attempt.id)!;
+      if (current.status !== 'frozen' || current.judgments.length > 0) throw new StudyError('CONFLICT', `Attempt ${attempt.id} changed while the contrast was being asked`);
+      return view(store.saveAttempt(addJudgment(current, judgment), current.revision));
     },
 
     grade(input) {

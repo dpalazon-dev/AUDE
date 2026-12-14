@@ -69,6 +69,8 @@ export interface EstudioDeps {
   avisar(tema: string): void;
   /** El interruptor «Recomendaciones del tutor» de Ajustes; se lee al evaluar. */
   recomendacionesActivas(): boolean;
+  /** Anota un evento en el registro de la sesión, si está activo. */
+  registrarEvento?(evento: string, datos: Record<string, unknown>): void;
 }
 
 export interface Estudio {
@@ -120,7 +122,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
   // The knowledge base is opened lazily: nothing is created on disk until the learner uses it.
   const kbRepo = openKbRepo(kbConfig(), now);
   const kb = createKbService(study, kbRepo, documents, now);
-  const practice = createPracticeService(study, { inference: deps.inference, now, newId: randomUUID, timeZone: TIME_ZONE, signal: deps.signal, sourceExcerpt, registrosDeUnidad: unit => registrosDeUnidad(unit) });
+  const practice = createPracticeService(study, { inference: deps.inference, now, newId: randomUUID, timeZone: TIME_ZONE, signal: deps.signal, sourceExcerpt, registrosDeUnidad: unit => registrosDeUnidad(unit), registrarEvento: deps.registrarEvento });
   const kbCache = createKbCache(kbRepo);
   invalidateKb = () => kbCache.invalidate();
   const kbRecords = () => { try { return kbCache.list(); } catch { return []; } };
@@ -344,6 +346,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'abrir-fuente': writeAsync(practice.openSource),
     'guardar-respuesta': input => { assertActive(); return practice.saveAnswer(input); },
     'congelar': writeAsync(practice.freeze),
+    'pedir-contraste': writeAsync(practice.askContrast),
     'autoevaluar': write(practice.grade),
     'abandonar': write(practice.abandon),
     'documentos': () => { assertActive(); const f = filter(); return documents.list().filter(d => inArea(d, f)); },

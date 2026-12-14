@@ -289,8 +289,8 @@ test('the grammar of a language: the learner writes, and the model judges it aga
 
   // The production is judged by the model: a contrast that informs, which the learner then grades himself.
   await f.call('guardar-respuesta', { attemptId: abierto.attempt.id, answer: dominio.produccion });
-  const congelado = await f.call<{ warning: string | null; attempt: { id: string } }>('congelar', { attemptId: abierto.attempt.id });
-  assert.equal(congelado.warning, null);
+  const congelado = await f.call<{ attempt: { id: string; judgments: unknown[] } }>('congelar', { attemptId: abierto.attempt.id });
+  assert.equal(congelado.attempt.judgments.length, 1, 'the contrast came with the freeze');
   const juicio = f.llamadas.find(l => l.system.includes('contraste'))!;
   assert.ok(juicio.user.includes(dominio.produccion!), 'the model is given the production as it was written');
   assert.match(juicio.user, /drop the final -ir of the infinitive/, 'and the source, which prevails over the reference');
