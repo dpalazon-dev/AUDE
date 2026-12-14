@@ -33,6 +33,7 @@ import { createStudyTools } from './tools.ts';
 import { createSessionService } from './sessions/service.ts';
 import { createContextos } from './sessions/contexto.ts';
 import { notaDePractica, type MensajeDeConversacion, type NotaDePractica } from './sessions/practica-en-contexto.ts';
+import { notaDeDecisiones, type NotaDeDecisiones } from './sessions/decisiones-en-contexto.ts';
 import { filasConversaciones } from './sessions/lista.ts';
 import { createUploadService } from './documents/subidas.ts';
 import { createNotebookService } from './notebooks/service.ts';
@@ -77,6 +78,8 @@ export interface Estudio {
   instruccionesPara(context: ContextoHerramientas): string[];
   /** La práctica de la unidad de la conversación para escribirla antes del siguiente mensaje de quien estudia, o null si no hay nada nuevo que decir (solo lee). */
   practicaDeLaUnidad(chatId: string, mensajes: readonly MensajeDeConversacion[]): NotaDePractica | null;
+  /** Lo que quien estudia decidió sobre las propuestas del tutor en la conversación y el modelo aún no sabe, para escribirlo antes de su siguiente mensaje; null si no hay nada nuevo (solo lee). */
+  decisionesDeLasPropuestas(chatId: string, mensajes: readonly MensajeDeConversacion[]): NotaDeDecisiones | null;
   /** Herramientas del sondeador y del tutor para un turno (ninguna para otros agentes). */
   herramientas(context: ContextoHerramientas): ReturnType<Herramientas['create']>;
   /** La lista de conversaciones cambió (se creó, renombró, borró…). */
@@ -412,6 +415,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
       });
     },
     practicaDeLaUnidad: (chatId, mensajes) => notaDePractica(study.getConversation(chatId)?.unitId, lecturas, mensajes),
+    decisionesDeLasPropuestas: (chatId, mensajes) => notaDeDecisiones(chatId, study, mensajes),
     herramientas: context => context.agent === 'practice' ? [] : herramientas(context).map(tool => {
       const execute = tool.execute;
       return { ...tool, execute: async (...args: Parameters<typeof execute>) => { const result = await execute(...args); changed(); return result; } };

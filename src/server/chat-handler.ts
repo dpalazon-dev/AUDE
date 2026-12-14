@@ -61,7 +61,7 @@ import { COMPACTION_RESERVE_TOKENS } from "../core/compaction.ts";
 import { catalogContextLimits, refreshConnectionCatalog } from "./model-catalog.ts";
 import { emit } from "../core/events.ts";
 import { settledTurnResponse } from "./turn-runs.ts";
-import { asAgentMessages, newUnitPracticeMessage, type LhMessage } from "../core/native-messages.ts";
+import { asAgentMessages, newCardDecisionsMessage, newUnitPracticeMessage, type LhMessage } from "../core/native-messages.ts";
 import { QUESTION_TOOLS } from "../core/pending.ts";
 import { A2uiActionError } from "../core/a2ui/protocolo.ts";
 import { despacharAccionA2ui } from "../core/a2ui/propietarios.ts";
@@ -471,13 +471,20 @@ export async function handleChatInput(
 		appends = input.type === "steers"
 			? input.steers.filter((s) => !steerDelivered(record.messages, s.id))
 			: inputAppends(record, input);
-		// The practice of the conversation's unit, as a marker right BEFORE the learner's message
-		// (only if it changed since the last one): the tutor reads it as history, no tool call needed.
+		// What the conversation's unit practice is and what the learner decided on the tutor's proposals,
+		// as markers right BEFORE the learner's message (only what changed since the last ones): the tutor
+		// reads them as history, no tool call needed. Decisions first, then practice. Each fails alone.
 		if (input.type === "text" && record.kind !== "practice" && estudioDelTurno) {
+			const markers: LhMessage[] = [];
+			try {
+				const decisiones = estudioDelTurno.decisionesDeLasPropuestas(chatId, record.messages);
+				if (decisiones) markers.push(newCardDecisionsMessage(decisiones.content, decisiones.details));
+			} catch (error) { console.error(`[chat ${chatId}] card decisions marker skipped:`, error); }
 			try {
 				const nota = estudioDelTurno.practicaDeLaUnidad(chatId, record.messages);
-				if (nota) appends = [...appends.slice(0, -1), newUnitPracticeMessage(nota.content, nota.details), ...appends.slice(-1)];
+				if (nota) markers.push(newUnitPracticeMessage(nota.content, nota.details));
 			} catch (error) { console.error(`[chat ${chatId}] unit practice marker skipped:`, error); }
+			if (markers.length > 0) appends = [...appends.slice(0, -1), ...markers, ...appends.slice(-1)];
 		}
 	} catch (err) {
 		if (err instanceof ChatInputError) {

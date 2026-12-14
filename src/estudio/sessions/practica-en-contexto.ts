@@ -2,12 +2,14 @@ import type { UnitPracticeDetails } from '../../core/native-messages.ts';
 import type { LecturasArmazon } from '../armazon.ts';
 import { repasoRelativo } from '../calendar.ts';
 
-/** Lo que se lee de los mensajes de la conversación: solo los marcadores `study-context` y `unit-practice`. */
+/** Lo que se lee de los mensajes de la conversación: los marcadores `study-context`, `unit-practice` y `card-decisions`, y los resultados de herramientas. */
 export interface MensajeDeConversacion {
   role: string;
   customType?: string;
   timestamp?: number;
   details?: unknown;
+  toolName?: string;
+  isError?: boolean;
 }
 
 export interface NotaDePractica { content: string; details: UnitPracticeDetails }
