@@ -112,6 +112,14 @@ describe("PantallaIntentoEstudio", () => {
 		sinFuentes(html);
 	});
 
+	it("en el intento congelado las dos columnas llevan min-w-0 y la referencia va envuelta, para que la rúbrica no se salga de su celda y el contraste no se solape", () => {
+		const html = intento(CONGELADO);
+		const secciones = html.match(/<section class="min-w-0">/g) ?? [];
+		assert.equal(secciones.length, 2, "tu respuesta y referencia");
+		assert.match(html, /Referencia<\/h2><div>(?!<h)/, "la referencia no cuelga directa de la celda");
+		assert.doesNotMatch(html, /Referencia<\/h2><div class="size-full/);
+	});
+
 	it("junto a la rúbrica avisa de que el modelo la dedujo del título mientras la unidad esté sin definir, y no antes de verla ni después", () => {
 		const aviso = /data-aviso="sin-definir"[^>]*><span>sin criterio declarado: la rúbrica la dedujo el modelo del título<\/span>/;
 		const html = intento({ ...CONGELADO, sinDefinir: true });

@@ -339,14 +339,16 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, pid
 		<Marco titulo={intento.titulo} paso={paso} salir={acciones.salir} salirTexto={textoVolver(volver)} ocupado={ocupado}>
 			{enunciado}
 			<div className="mt-8 grid gap-6 sm:grid-cols-2">
-				<section>
+				<section className="min-w-0">
 					<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Tu respuesta</h2>
 					<div className="rounded-xl border border-border px-4 py-3">{a.answer ? <TextoConMates className="[--lh-prose-size:14px]">{a.answer}</TextoConMates> : <p className="text-sm">(vacía)</p>}</div>
 					{a.cueLevel === FUENTE_ABIERTA && <p className="mt-1.5 text-xs text-muted-foreground">Viste la referencia antes de terminar: cuenta como no recuperado.</p>}
 				</section>
-				<section>
+				<section className="min-w-0">
 					<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Referencia</h2>
-					<TextoConMates className="[--lh-prose-size:14px]">{intento.reference ?? ""}</TextoConMates>
+					<div>
+						<TextoConMates className="[--lh-prose-size:14px]">{intento.reference ?? ""}</TextoConMates>
+					</div>
 					{(intento.rubric?.length ?? 0) > 0 && (
 						<ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground" aria-label="Rúbrica">
 							{intento.rubric!.map((r, i) => <li key={i}><TextoConMates className="[--lh-prose-size:14px] [&_p]:inline">{r}</TextoConMates></li>)}
