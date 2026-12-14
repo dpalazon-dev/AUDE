@@ -127,7 +127,7 @@ describe("Intento: tipo de fallo", () => {
 		prompt: "Explica por qué Dijkstra no admite pesos negativos.",
 		cues: ["c1"], reference: "Porque fija distancias definitivas.", rubric: null,
 	};
-	const acciones = { escribir: nada, congelar: nada, pista: nada, verReferencia: nada, abandonar: nada, autoevaluar: nada, discutir: nada, salir: nada };
+	const acciones = { escribir: nada, congelar: nada, pista: nada, verReferencia: nada, pedirContraste: nada, abandonar: nada, autoevaluar: nada, discutir: nada, salir: nada };
 
 	const valorar = async (m: Awaited<ReturnType<typeof montar>>, texto: string) => {
 		const boton = [...m.dom.document.querySelectorAll<HTMLButtonElement>("button")].find(b => b.textContent === texto)!;
@@ -137,7 +137,7 @@ describe("Intento: tipo de fallo", () => {
 	it("valorar la fidelidad sin elegir tipo no manda el del modelo; lo elegido, sí; «Sin fallo», no", async () => {
 		const valoraciones: unknown[] = [];
 		const con = { ...acciones, autoevaluar: (v: unknown) => { valoraciones.push(v); } };
-		const m = await montar(<PantallaIntentoEstudio intento={CONGELADO} borrador="" aviso={null} ocupado={false} mensaje={null} error={null} acciones={con} />);
+		const m = await montar(<PantallaIntentoEstudio intento={CONGELADO} borrador="" ocupado={false} mensaje={null} error={null} acciones={con} />);
 		await valorar(m, "Incompleto");
 		await elegirOpcion(act, m.selector("Tipo de fallo"), "Estructura");
 		await valorar(m, "Incompleto");
@@ -149,7 +149,7 @@ describe("Intento: tipo de fallo", () => {
 	});
 
 	it("no preselecciona el fallo del modelo: lo muestra al lado, ofrece «Sin fallo» y los seis tipos, y deja elegir", async () => {
-		const m = await montar(<PantallaIntentoEstudio intento={CONGELADO} borrador="" aviso={null} ocupado={false} mensaje={null} error={null} acciones={acciones} />);
+		const m = await montar(<PantallaIntentoEstudio intento={CONGELADO} borrador="" ocupado={false} mensaje={null} error={null} acciones={acciones} />);
 		const fallo = m.selector("Tipo de fallo");
 		assert.equal(fallo.textContent, "Sin elegir");
 		assert.match(m.dom.document.body.textContent ?? "", /El modelo lee: fallo de precisión/);

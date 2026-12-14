@@ -44,8 +44,8 @@ async function montar(intento: LecturaIntento, autoevaluar: (v: unknown) => void
 	restore = () => { for (const [key, d] of saved) { if (d) Object.defineProperty(globalThis, key, d); else Reflect.deleteProperty(globalThis, key); } };
 	root = createRoot(dom.document.querySelector("#root")!);
 	await act(async () => {
-		root!.render(<PantallaIntentoEstudio intento={intento} borrador="" aviso={null} ocupado={false} mensaje={null} error={null}
-			acciones={{ escribir: nada, congelar: nada, pista: nada, verReferencia: nada, abandonar: nada, autoevaluar, discutir: nada, salir: nada }} />);
+		root!.render(<PantallaIntentoEstudio intento={intento} borrador="" ocupado={false} mensaje={null} error={null}
+			acciones={{ escribir: nada, congelar: nada, pista: nada, verReferencia: nada, pedirContraste: nada, abandonar: nada, autoevaluar, discutir: nada, salir: nada }} />);
 	});
 	const boton = (texto: string) => [...dom.document.querySelectorAll("button")].find(b => b.textContent?.trim() === texto);
 	const clic = async (texto: string) => { const b = boton(texto); assert.ok(b, `hay un botón «${texto}»`); await act(async () => { b.click(); }); };

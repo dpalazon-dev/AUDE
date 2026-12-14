@@ -346,6 +346,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
     'abrir-fuente': writeAsync(practice.openSource),
     'guardar-respuesta': input => { assertActive(); return practice.saveAnswer(input); },
     'congelar': writeAsync(practice.freeze),
+    'pedir-contraste': writeAsync(practice.askContrast),
     'autoevaluar': write(practice.grade),
     'abandonar': write(practice.abandon),
     'documentos': () => { assertActive(); const f = filter(); return documents.list().filter(d => inArea(d, f)); },

@@ -160,7 +160,7 @@ test('each generated question is practised as an attempt of the unit, and gradin
   assert.equal(empezado.prompt, q.question);
   f.practica.saveAnswer({ attemptId: empezado.attempt.id, answer: 'Sobre los sensores' });
   const congelado = await f.practica.freeze({ attemptId: empezado.attempt.id });
-  assert.equal(congelado.attempt.reference, q.answer);
+  assert.equal(congelado.reference, q.answer);
   f.practica.grade({ attemptId: empezado.attempt.id, fidelity: 3, failureType: null });
   const [ruta] = f.practica.overview();
   assert.equal(ruta!.unitId, 'u1');

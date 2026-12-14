@@ -18,19 +18,21 @@ async function fixture(t: TestContext) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-intento-'));
   const controller = new AbortController();
   const dataDirectory = path.join(root, 'data');
+  const juez = { cae: false };
   const estudio = crearEstudio({
     dataDirectory, signal: controller.signal, avisar() {}, recomendacionesActivas: () => true,
     learning: { getSession: () => null, listSessions: () => [] },
     inference: {
       async catalog() { return { slots: { strong: { model: { provider: 'test', id: 'strong' } } } }; },
       async complete(request: { context: { systemPrompt: string } }) {
+        if (juez.cae && !request.context.systemPrompt.includes('generador de tareas')) return { stopReason: 'error', errorMessage: '{"error":{"code":503,"status":"UNAVAILABLE"}}', content: [] };
         const json = request.context.systemPrompt.includes('generador de tareas') ? TAREA : { fidelity: 2, failureType: 'precision', rationale: 'Le falta el porqué.' };
         return { stopReason: 'stop', content: [{ type: 'text', text: JSON.stringify(json) }] };
       },
     },
   } as unknown as Parameters<typeof crearEstudio>[0]);
   t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
-  return async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
+  return Object.assign(async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T, { juez });
 }
 
 interface Publico { attempt: { id: string; unitId: string; status: string; answer: string; confidence: number }; prompt: string; reference: string | null; rubric: string[] | null; titulo?: string }
@@ -56,9 +58,8 @@ test('un intento hecho desde la pantalla llega al regulador como antes', async t
   assert.equal(otraVez.attempt.id, abierto.attempt.id, 'practicar de nuevo retoma el intento abierto');
   assert.equal(otraVez.attempt.confidence, 60);
 
-  const congelado = await call<{ attempt: Publico; warning: string | null }>('congelar', { attemptId: abierto.attempt.id });
-  assert.equal(congelado.warning, null);
-  assert.equal(congelado.attempt.reference, TAREA.reference);
+  const congelado = await call<Publico>('congelar', { attemptId: abierto.attempt.id });
+  assert.equal(congelado.reference, TAREA.reference);
   assert.equal((await call<Unidad>('unidad', { id: unidad.id })).intentos[0]?.estado, 'frozen');
 
   await call('autoevaluar', { attemptId: abierto.attempt.id, fidelity: 2, failureType: 'precision' });
@@ -100,8 +101,8 @@ test('el tipo de fallo que lee el modelo no llega a los datos si quien estudia n
     const abierto = await call<Publico & { attempt: { taskKind: string } }>('empezar', { unitId: unidad.id, confidence: 60 });
     const uso = abierto.attempt.taskKind === 'aplicada' ? { use: 1 } : {};
     await call('guardar-respuesta', { attemptId: abierto.attempt.id, answer: 'Porque una vez fijada una distancia no se revisa.' });
-    const congelado = await call<{ attempt: { attempt: { judgments: { failureType: string | null }[] } } }>('congelar', { attemptId: abierto.attempt.id });
-    assert.equal(congelado.attempt.attempt.judgments[0]?.failureType, 'precision', 'el modelo sí lee un fallo');
+    const congelado = await call<{ attempt: { judgments: { failureType: string | null }[] } }>('congelar', { attemptId: abierto.attempt.id });
+    assert.equal(congelado.attempt.judgments[0]?.failureType, 'precision', 'el modelo sí lee un fallo');
     await call('autoevaluar', { attemptId: abierto.attempt.id, ...uso, ...valoracion });
   };
 
@@ -149,4 +150,26 @@ test('una Corrección añade una valoración a un intento valorado: la última m
 
   const leido = await call<Leido>('intento', { attemptId });
   assert.deepEqual(leido.attempt.grades.map(g => [g.fidelity, g.correction]), [[0, false], [3, true]], 'la valoración anterior se conserva');
+});
+
+test('un contraste que falló se puede pedir otra vez, también tras recargar la lectura del intento', async t => {
+  const call = await fixture(t);
+  const unidad = await call<{ id: string }>('crear-unidad', { title: 'Caminos mínimos' });
+  const abierto = await call<Publico>('empezar', { unitId: unidad.id, confidence: 60 });
+  await call('guardar-respuesta', { attemptId: abierto.attempt.id, answer: 'Porque no se revisa.' });
+  call.juez.cae = true;
+  const congelado = await call<{ attempt: { status: string; judgments: unknown[] } }>('congelar', { attemptId: abierto.attempt.id });
+  assert.deepEqual([congelado.attempt.status, congelado.attempt.judgments], ['frozen', []]);
+
+  const recargado = await call<{ attempt: { status: string; judgments: unknown[] } }>('intento', { attemptId: abierto.attempt.id });
+  assert.deepEqual([recargado.attempt.status, recargado.attempt.judgments], ['frozen', []], 'la lectura trae lo que la pantalla necesita para el aviso');
+
+  await assert.rejects(call('pedir-contraste', { attemptId: abierto.attempt.id }), /no devolvió un contraste válido/);
+  assert.equal((await call<{ attempt: { judgments: unknown[] } }>('intento', { attemptId: abierto.attempt.id })).attempt.judgments.length, 0, 'un fallo no cambia el intento');
+
+  call.juez.cae = false;
+  const pedido = await call<{ attempt: { status: string; judgments: { failureType: string }[] } }>('pedir-contraste', { attemptId: abierto.attempt.id });
+  assert.equal(pedido.attempt.status, 'frozen');
+  assert.equal(pedido.attempt.judgments[0]?.failureType, 'precision');
+  assert.equal((await call<{ attempt: { judgments: unknown[] } }>('intento', { attemptId: abierto.attempt.id })).attempt.judgments.length, 1);
 });

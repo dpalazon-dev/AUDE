@@ -57,6 +57,7 @@ const conVuelta = (ruta: string, volver?: string, otros: Record<string, string> 
 /** Lo que dice la pantalla, en la unidad y junto a la rúbrica, mientras la unidad no tenga Capacidad y Criterio. Se calcula
  * del estado actual (`sinDefinir` de la lectura) y no se guarda. */
 export const AVISO_SIN_DEFINIR = "sin criterio declarado: la rúbrica la dedujo el modelo del título";
+export const AVISO_SIN_CONTRASTE = "Este intento no tiene contraste del modelo. Puedes pedirlo otra vez o valorarlo sin él.";
 
 /** Una frase por estado de los registros sobre los que se generó la tarea y que hoy están retirados o sustituidos: informa, no bloquea ni cambia nada.
  * De varios sustituidos solo se dice la fecha si es uno. */
@@ -218,6 +219,8 @@ export interface AccionesIntento {
 	verReferencia(): void;
 	abandonar(): void;
 	autoevaluar(valoracion: { fidelity: number; failureType: TipoFallo | null; use?: number }): void;
+	/** Pide otra vez el contraste del modelo a un intento congelado que no lo tiene. */
+	pedirContraste(): void;
 	/** Abre una conversación nueva con la respuesta congelada y el contraste. */
 	discutir(): void;
 	/** Vuelve a la unidad (o al destino de vuelta); un intento a medias se conserva. */
@@ -251,7 +254,7 @@ function CajaRespuesta({ borrador, ocupado, escribir }: { borrador: string; ocup
 }
 
 /** Pasos 2 a 4: respuesta sin fuente, contraste y valoración, o el intento ya cerrado. */
-export function PantallaIntentoEstudio({ intento, borrador, guardado = null, aviso, ocupado, mensaje, error, volver = null, acciones }: {
+export function PantallaIntentoEstudio({ intento, borrador, guardado = null, pidiendoContraste = false, ocupado, mensaje, error, volver = null, acciones }: {
 	intento: LecturaIntento;
 	/** Cómo va el guardado de la respuesta mientras se escribe; null antes de escribir nada. */
 	guardado?: EstadoGuardadoRespuesta | null;
@@ -259,8 +262,8 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 	volver?: string | null;
 	/** La respuesta tal como quien estudia la está escribiendo. */
 	borrador: string;
-	/** El contraste del modelo falló: se valora igualmente. */
-	aviso: string | null;
+	/** Se está pidiendo otra vez el contraste del modelo. */
+	pidiendoContraste?: boolean;
 	ocupado: boolean;
 	mensaje: string | null;
 	error: ErrorVisible | string | null;
@@ -330,6 +333,8 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 
 	const juicio = a.judgments.at(-1) ?? null;
 	const valoracion = a.grades.at(-1) ?? null;
+	// Se deduce de los datos, no de un aviso pasajero: sigue ahí tras recargar y se va al valorar.
+	const sinContraste = a.status === "frozen" && !juicio;
 	return (
 		<Marco titulo={intento.titulo} paso={paso} salir={acciones.salir} salirTexto={textoVolver(volver)} ocupado={ocupado}>
 			{enunciado}
@@ -355,7 +360,14 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 					)}
 				</section>
 			</div>
-			{aviso && <p role="alert" className="mt-4 text-sm text-destructive">{aviso}</p>}
+			{sinContraste && (
+				<section className="mt-8" data-aviso="sin-contraste">
+					<p className="text-sm text-destructive">{AVISO_SIN_CONTRASTE}</p>
+					<Button variant="outline" size="sm" className="mt-2" disabled={ocupado || pidiendoContraste} onClick={acciones.pedirContraste}>
+						{pidiendoContraste ? "Pidiendo el contraste…" : "Pedir el contraste"}
+					</Button>
+				</section>
+			)}
 			{juicio && (
 				<section className="mt-8">
 					<div className="mb-2 flex flex-wrap items-center gap-2">
@@ -549,7 +561,7 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 	const { confirmar, dialogo } = useConfirmar();
 	const [intento, setIntento] = useState<LecturaIntento | null>(null);
 	const [borrador, setBorrador] = useState("");
-	const [aviso, setAviso] = useState<string | null>(null);
+	const [pidiendoContraste, setPidiendoContraste] = useState(false);
 	const [ocupado, setOcupado] = useState(false);
 	const [mensaje, setMensaje] = useState<string | null>(null);
 	const [error, setError] = useState<ErrorVisible | null>(null);
@@ -574,10 +586,8 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 	}, [guardar, router, unidad, confirmar]);
 	useEscape(salir, ocupado || conversacion.abriendo);
 
-	/** Pinta lo que devuelve una operación; `empezar`, `pista` y `autoevaluar` traen el intento, `congelar` y `abrir-fuente` además el aviso. */
-	const pintar = (r: IntentoPublico | { attempt: IntentoPublico; warning: string | null }) => {
-		const publico = "warning" in r ? r.attempt : r;
-		setAviso("warning" in r ? r.warning : null);
+	/** Pinta el intento que devuelve una operación. */
+	const pintar = (publico: IntentoPublico) => {
 		setIntento(prev => ({ ...publico, titulo: prev?.titulo ?? "", sinDefinir: prev?.sinDefinir ?? false, registrosSinVigencia: prev?.registrosSinVigencia ?? [] }));
 	};
 	const operar = async (operacion: string, entrada: Record<string, unknown> = {}, espera: string | null = null) => {
@@ -586,7 +596,7 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 		setError(null);
 		try {
 			await guardar();
-			const r = await llamarEstudio<IntentoPublico | { attempt: IntentoPublico; warning: string | null }>(operacion, { attemptId: id, ...entrada });
+			const r = await llamarEstudio<IntentoPublico>(operacion, { attemptId: id, ...entrada });
 			pintar(r);
 			return r;
 		} catch (e) {
@@ -611,7 +621,7 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 				intento={intento}
 				borrador={borrador}
 				guardado={respuesta.guardado}
-				aviso={aviso}
+				pidiendoContraste={pidiendoContraste}
 				ocupado={ocupado || conversacion.abriendo}
 				mensaje={mensaje}
 				error={error ?? conversacion.error}
@@ -623,6 +633,10 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 					},
 					congelar: () => void operar("congelar", {}, "Respuesta terminada; ya no se puede cambiar. El modelo está preparando el contraste…"),
 					pista: () => void operar("pista"),
+					pedirContraste: () => {
+						setPidiendoContraste(true);
+						void operar("pedir-contraste").finally(() => setPidiendoContraste(false));
+					},
 					verReferencia: () => {
 						void confirmar({ titulo: "¿Ver la referencia ahora?", descripcion: "El intento contará como no recuperado.", confirmar: "Ver la referencia" }).then(acepta => {
 							if (acepta) void operar("abrir-fuente", {}, "El modelo está preparando el contraste…");

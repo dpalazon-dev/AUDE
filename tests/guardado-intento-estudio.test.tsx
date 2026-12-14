@@ -17,14 +17,14 @@ import {
 import type { LecturaIntento } from "../components/estudio/tipos.ts";
 
 const nada = () => {};
-const acciones = { escribir: nada, congelar: nada, pista: nada, verReferencia: nada, abandonar: nada, autoevaluar: nada, discutir: nada, salir: nada };
+const acciones = { escribir: nada, congelar: nada, pista: nada, verReferencia: nada, pedirContraste: nada, abandonar: nada, autoevaluar: nada, discutir: nada, salir: nada };
 const ABIERTO: LecturaIntento = {
 	titulo: "Caminos mínimos", sinDefinir: false, registrosSinVigencia: [],
 	attempt: { id: "a1", unitId: "u1", taskKind: "libre", status: "open", confidence: 60, cueLevel: 1, answer: "Usa una cola", judgments: [], grades: [] },
 	prompt: "Explica por qué Dijkstra no admite pesos negativos.", cues: [], reference: null, rubric: null,
 };
 const intento = (extra: Partial<React.ComponentProps<typeof PantallaIntentoEstudio>> = {}) =>
-	renderToStaticMarkup(<PantallaIntentoEstudio intento={ABIERTO} borrador="Usa una cola" aviso={null} ocupado={false} mensaje={null} error={null} acciones={acciones} {...extra} />);
+	renderToStaticMarkup(<PantallaIntentoEstudio intento={ABIERTO} borrador="Usa una cola" ocupado={false} mensaje={null} error={null} acciones={acciones} {...extra} />);
 
 describe("pantalla de intento, pintada", () => {
 	it("cuenta cómo va el guardado, y el fallo en rojo con su motivo", () => {
