@@ -25,7 +25,7 @@ This reference describes the [repository source](README.md#about-these-docs). Se
 
 ## Conversations and turns
 
-A **conversation** is a durable `ChatRecord` with native `LhMessage[]`, settings, optional plan, and usage logs. Missing `kind` means teaching; `practice` selects the practitioner. An **engine** is the resolved Pi model, stream function, and thinking level. An application **turn** constructs a fresh native Pi `Agent` from saved history; it can make several model calls and execute tools. It is not an HTTP connection or a single generation.
+A **conversation** is a durable `ChatRecord` with native `LhMessage[]`, settings, optional plan, and usage logs. Missing `kind` means teaching (chat → probe → plan → teach); `practice` selects the practitioner. An **engine** is the resolved Pi model, stream function, and thinking level. An application **turn** constructs a fresh native Pi `Agent` from saved history; it can make several model calls and execute tools. It is not an HTTP connection or a single generation.
 
 ```mermaid
 flowchart LR
@@ -74,6 +74,7 @@ A side answer is **not an application turn**. [`server/side-chat.ts`](../src/ser
 
 | Agent | Interaction | Other tools |
 | --- | --- | --- |
+| Chat | `ask_user_question` (framing only), `start_probe` | Read-only files, research/PDF dispatch; gated graph readers; inline visuals |
 | Prober | `probe` or `recall`, `ask_user_question`, `probe_done` | Read-only files, research/PDF dispatch; gated graph readers |
 | Teacher | `quiz` or `explain`, `ask_user_question`, `plan_init` | Read-only files, research/PDF/demo/visual dispatch; `show_image` |
 | Practitioner | `problem`, `conclude` | Read-only files, research/PDF dispatch; gated graph readers |
@@ -81,6 +82,8 @@ A side answer is **not an application turn**. [`server/side-chat.ts`](../src/ser
 Mechanic choices, settings toggles, and readiness affect availability. Practice side tools are composed separately from teaching toggles. Claude-family agents can receive `send_to_user`. Argument healing precedes semantic validation; invalid calls return errors the model can correct.
 
 Question tools validate and execute server-side, returning a synthetic terminating placeholder. It stops a clean question pose, including mixed tool batches, but is not saved. The actual learner answer becomes the call's result later: it arrives as an A2UI `action`, and the server validates and grades it (see below). `quiz`/`probe` options are shuffled with a seed derived from the call id; `explain`/`recall` are not graded in the client and expose the committed answer for model judgment. Sibling pending questions are answered without inference until the last is resolved.
+
+A teaching conversation starts in the chat phase ([ADR 0013](adr/0013-la-charla-es-una-fase-no-un-tipo-de-chat.md)): the chat agent answers without probing and owns the framing. A matching successful `start_probe` result selects the prober and queues a wake carrying the framing (intent, time, the learner's request); a doubt, a reader passage or a retrieval attempt stays in chat. Records that predate the phase and already hold `probe`/`recall`/`probe_done` calls read as probing from the first of them.
 
 A matching successful `probe_done` result selects the teacher and queues a fresh-agent handoff. A bare/refused call does not. Planning begins at that seam; displayed teaching begins at the first node-tagged `quiz`/`explain`, not `plan_init`. The plan is a validated Mermaid DAG, replaceable through `plan_init`. Current/visited positions derive from tagged calls, not grades. Waiting for the learner's natural reply to the plan is prompt doctrine, not an acceptance transaction.
 

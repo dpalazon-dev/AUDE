@@ -97,6 +97,10 @@ _Avoid_: «sesión» a secas
 Un chat de quien estudia con el tutor.
 _Avoid_: sesión, chat (en la interfaz)
 
+**Charla**:
+El primer tramo de toda conversación de enseñanza: el tutor responde a lo que se le dice, sin sondear ni planificar. Termina solo cuando quien estudia elige aprender, repasar o aplicar algo; resolver una duda, o hablar de un pasaje o de un intento, se queda en charla.
+_Avoid_: conversación (para este tramo), modo libre
+
 **Paso propuesto**:
 La siguiente acción que la aplicación sugiere para una unidad o para el día, con su motivo en una frase. Nunca bloquea otras acciones.
 _Avoid_: tarea obligatoria, siguiente fase
