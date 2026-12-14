@@ -2,6 +2,23 @@
 
 All notable changes to Aude (formerly HarnessAcademico). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
 
+## [0.5.0] - 2026-12-14
+
+The tutor knows what you practised, and a lesson no longer leaves a second plan behind.
+
+### Added
+
+- In a conversation tied to a Unit, the Unit's practice reaches the tutor before your next message: graded attempts (how many, the last one's date and fidelity) and the next review. It is added only when that changed since the last time, the chat shows it as one line (*Práctica de «…»* ("Practice of «…»")), and the tutor reads it as part of the conversation without having to look it up.
+- The study state the tutor reads lists, for each Unit, its graded attempts and the next review.
+
+### Changed
+
+- When you ask the tutor to keep the day's work or to ask you again another day, it checks your practice first: if the Unit already has a graded attempt it names the next review instead of asking you to practise again.
+
+### Fixed
+
+- Accepting what the tutor proposes no longer creates a second plan next to an empty one you had just made: while the space has an active plan with no elements, the tutor fills that plan instead of proposing a new one.
+
 ## [0.4.0] - 2026-12-12
 
 The pedagogical layer: the tutor and the study screens now keep apart what you declared, what the app calculates and what the model reads, and the lesson can create its own Unit. Records can be replaced, edited and retired, and more kinds of files can be a source.
@@ -157,6 +174,7 @@ HarnessAcademico numbers its own releases from 0.1.0. Plugin compatibility still
 
 - Security fixes from LearnHarness 0.7.0: hardened desktop IPC, a restricted environment for spawned CLI providers, and stricter handling of ChatGPT credentials.
 
+[0.5.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.5.0
 [0.4.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.3.0
 [0.1.1]: https://github.com/dpalazon-dev/AUDE/releases/tag/v0.1.1
