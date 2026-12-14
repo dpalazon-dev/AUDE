@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import type { Api, AssistantMessage, Model, StreamFunction } from "@earendil-works/pi-ai";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import { IDLE_TIMEOUT_MESSAGE, withIdleTimeout } from "../src/agent/idle-timeout.ts";
+import { IDLE_TIMEOUT_MESSAGE } from "../src/core/error-del-proveedor.ts";
+import { withIdleTimeout } from "../src/agent/idle-timeout.ts";
 
 const model = { id: "fixture-model", provider: "fixture", api: "openai-completions" } as unknown as Model<Api>;
 const context = { messages: [] } as never;

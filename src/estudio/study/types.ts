@@ -142,3 +142,18 @@ export class StudyError extends Error {
     this.code = code;
   }
 }
+
+/** A failed call to the model, with what the screen needs to explain it: the model that was asked and the stored detail.
+ * `message` stays the whole text (`summary: detail`) for logs and for clients that show it as is. */
+export class ModelReplyError extends StudyError {
+  readonly summary: string;
+  readonly detail: string;
+  readonly model: string;
+  constructor(summary: string, detail: string, model: string) {
+    super('INVALID_INPUT', `${summary}: ${detail}`);
+    this.name = 'ModelReplyError';
+    this.summary = summary;
+    this.detail = detail;
+    this.model = model;
+  }
+}

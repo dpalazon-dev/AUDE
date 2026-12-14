@@ -1,3 +1,17 @@
+/** Una llamada al modelo que falló: sus partes, para que la pantalla explique el error del proveedor y pliegue el original. */
+export interface FalloDelModelo { summary: string; detail: string; model: string }
+
+/** El error de una operación de Estudio; `failure` solo viene cuando falló la llamada al modelo. */
+export class ErrorDeEstudio extends Error {
+	readonly failure?: FalloDelModelo;
+	constructor(message: string, failure?: FalloDelModelo) {
+		super(message);
+		this.name = "ErrorDeEstudio";
+		this.failure = failure;
+	}
+}
+
+
 /** Llama a una operación de Estudio por su ruta RPC, `/api/estudio`. */
 export async function llamarEstudio<T = unknown>(operation: string, input?: unknown): Promise<T> {
 	const res = await fetch("/api/estudio", {
@@ -6,8 +20,8 @@ export async function llamarEstudio<T = unknown>(operation: string, input?: unkn
 		body: JSON.stringify({ operation, input }),
 		cache: "no-store",
 	});
-	const body = await res.json().catch(() => null) as { result?: unknown; error?: unknown } | null;
-	if (!res.ok) throw new Error(typeof body?.error === "string" ? body.error : `Estudio no respondió (${res.status})`);
+	const body = await res.json().catch(() => null) as { result?: unknown; error?: unknown; failure?: FalloDelModelo } | null;
+	if (!res.ok) throw new ErrorDeEstudio(typeof body?.error === "string" ? body.error : `Estudio no respondió (${res.status})`, body?.failure);
 	return body?.result as T;
 }
 

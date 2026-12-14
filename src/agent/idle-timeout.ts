@@ -1,12 +1,9 @@
 import type { Api, AssistantMessage, AssistantMessageEvent, Model, SimpleStreamOptions, StreamFunction } from "@earendil-works/pi-ai";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
+import { IDLE_TIMEOUT_MESSAGE } from "../core/error-del-proveedor.ts";
 
 /** How long a model call may go without any event before it is cancelled. */
 export const IDLE_TIMEOUT_MS = 90_000;
-
-/** The stored `errorMessage` of a call cancelled for silence. It stays in English like the other provider errors;
- * the error-explaining code recognises it by this exact text. */
-export const IDLE_TIMEOUT_MESSAGE = "No data from the model for 90 s; the request was cancelled.";
 
 function emptyMessage(model: Model<Api>): AssistantMessage {
 	return { role: "assistant", api: model.api, provider: model.provider, model: model.id, content: [], stopReason: "error", timestamp: Date.now(), usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } };

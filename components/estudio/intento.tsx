@@ -26,6 +26,7 @@ import { Origen } from "./origen";
 import { fechaCorta } from "./fecha";
 import type { IntentoPublico, LecturaIntento, LecturaUnidad, Tarea, TipoFallo } from "./tipos";
 import { useConfirmar } from "@/components/use-confirmar";
+import { AvisoDeError, errorVisible, type ErrorVisible } from "./error-visible";
 
 export const TAREA: Record<Tarea, string> = {
 	guiada: "Pregunta guiada", libre: "Reconstrucción libre", estructural: "Reconstrucción estructural",
@@ -122,7 +123,7 @@ export function PantallaConfianzaEstudio({ titulo, confianza, ocupado, mensaje, 
 	ocupado: boolean;
 	/** Qué espera mientras el modelo prepara la tarea. */
 	mensaje: string | null;
-	error: string | null;
+	error: ErrorVisible | string | null;
 	acciones: { cambiar(valor: number): void; empezar(): void; salir(): void };
 }) {
 	return (
@@ -145,7 +146,7 @@ export function PantallaConfianzaEstudio({ titulo, confianza, ocupado, mensaje, 
 				<Button disabled={ocupado} onClick={acciones.empezar}>Empezar</Button>
 				{mensaje && <p className="text-sm text-muted-foreground" aria-live="polite">{mensaje}</p>}
 			</div>
-			{error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
+			{error && <AvisoDeError error={error} className="mt-4" />}
 		</Marco>
 	);
 }
@@ -262,7 +263,7 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 	aviso: string | null;
 	ocupado: boolean;
 	mensaje: string | null;
-	error: string | null;
+	error: ErrorVisible | string | null;
 	acciones: AccionesIntento;
 }) {
 	const { attempt: a } = intento;
@@ -270,7 +271,7 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, avi
 	const pie = (
 		<>
 			{mensaje && <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">{mensaje}</p>}
-			{error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
+			{error && <AvisoDeError error={error} className="mt-4" />}
 		</>
 	);
 	const enunciado = (
@@ -478,7 +479,7 @@ export function PantallaPracticar({ unitId, volver: pedido, pregunta }: { unitId
 	const [unidad, setUnidad] = useState<LecturaUnidad | null>(null);
 	const [confianza, setConfianza] = useState(50);
 	const [ocupado, setOcupado] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [error, setError] = useState<ErrorVisible | null>(null);
 	const volver = useCallback(() => router.push(destino ?? `/unidad/${unitId}`), [router, unitId, destino]);
 
 	useEffect(() => {
@@ -488,7 +489,7 @@ export function PantallaPracticar({ unitId, volver: pedido, pregunta }: { unitId
 			const abierto = u.intentos.find(i => i.estado === "open" || i.estado === "frozen");
 			if (abierto) router.replace(rutaIntento(abierto.id, { volver: destino ?? undefined }));
 			else setUnidad(u);
-		}, (e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : "No se pudo leer la unidad."); });
+		}, (e: unknown) => { if (vivo) setError(errorVisible(e, "No se pudo leer la unidad.")); });
 		return () => { vivo = false; };
 	}, [router, unitId, destino]);
 	useEscape(volver, ocupado);
@@ -502,7 +503,7 @@ export function PantallaPracticar({ unitId, volver: pedido, pregunta }: { unitId
 				: await llamarEstudio<IntentoPublico>("empezar", { unitId, confidence: confianza });
 			router.replace(rutaIntento(intento.attempt.id, { volver: destino ?? undefined }));
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "No se pudo preparar la tarea.");
+			setError(errorVisible(e, "No se pudo preparar la tarea."));
 			setOcupado(false);
 		}
 	};
@@ -510,7 +511,7 @@ export function PantallaPracticar({ unitId, volver: pedido, pregunta }: { unitId
 	if (!unidad) {
 		return (
 			<Marco titulo="" paso={0} salir={volver} salirTexto={textoVolver(destino)} ocupado={false}>
-				<p className={cn("mt-10 text-sm", error ? "text-destructive" : "text-muted-foreground")} role={error ? "alert" : undefined}>{error ?? "Cargando…"}</p>
+				<p className={cn("mt-10 text-sm", error ? "text-destructive" : "text-muted-foreground")} role={error ? "alert" : undefined}>{error?.texto ?? "Cargando…"}</p>
 			</Marco>
 		);
 	}
@@ -551,7 +552,7 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 	const [aviso, setAviso] = useState<string | null>(null);
 	const [ocupado, setOcupado] = useState(false);
 	const [mensaje, setMensaje] = useState<string | null>(null);
-	const [error, setError] = useState<string | null>(null);
+	const [error, setError] = useState<ErrorVisible | null>(null);
 	const abierto = intento?.attempt.status === "open";
 	const respuesta = useGuardarRespuesta(id, abierto);
 	const { guardar, cargar } = respuesta;
@@ -563,7 +564,7 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 			setIntento(leido);
 			setBorrador(leido.attempt.answer);
 			cargar(leido.attempt.answer);
-		}, (e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : "No se pudo leer el intento."); });
+		}, (e: unknown) => { if (vivo) setError(errorVisible(e, "No se pudo leer el intento.")); });
 		return () => { vivo = false; };
 	}, [id, cargar]);
 
@@ -589,7 +590,7 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 			pintar(r);
 			return r;
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "No se pudo completar la operación.");
+			setError(errorVisible(e, "No se pudo completar la operación."));
 			return null;
 		} finally {
 			setOcupado(false);
@@ -600,7 +601,7 @@ export function PantallaIntento({ id, initialConfigured, volver: pedido }: { id:
 	if (!intento) {
 		return (
 			<Marco titulo="" paso={1} salir={() => router.push("/")} salirTexto="Ir a Inicio" ocupado={false}>
-				<p className={cn("mt-10 text-sm", error ? "text-destructive" : "text-muted-foreground")} role={error ? "alert" : undefined}>{error ?? "Cargando…"}</p>
+				<p className={cn("mt-10 text-sm", error ? "text-destructive" : "text-muted-foreground")} role={error ? "alert" : undefined}>{error?.texto ?? "Cargando…"}</p>
 			</Marco>
 		);
 	}

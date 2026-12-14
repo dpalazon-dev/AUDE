@@ -1,6 +1,6 @@
 import type { Inferencia, ModeloSpec } from '../entorno.ts';
 import { fields, text } from '../study/schema.ts';
-import { StudyError, type StudyUnit } from '../study/types.ts';
+import { ModelReplyError, StudyError, type StudyUnit } from '../study/types.ts';
 import { JUDGE_SYSTEM, judgeRequest, SCAFFOLD_SYSTEM, scaffoldRequest, TASK_SYSTEM, taskRequest } from './prompts.ts';
 import { entregarRegistros, idsDeclarados, type Registro } from './registros.ts';
 import { failureType, fidelity, LIMITS } from './schema.ts';
@@ -42,7 +42,7 @@ export async function ask(inference: Inferencia, model: ModeloSpec, system: stri
     context: { systemPrompt: system, messages: [{ role: 'user', content: user, timestamp: Date.now() }] },
   });
   if (message.stopReason === 'error' || message.stopReason === 'aborted') {
-    throw new StudyError('INVALID_INPUT', `${failure}: ${message.errorMessage ?? message.stopReason}`);
+    throw new ModelReplyError(failure, message.errorMessage ?? message.stopReason, model.id);
   }
   const raw = message.content.filter(block => block.type === 'text').map(block => (block as { text: string }).text).join('');
   const parsed = firstJsonObject(raw);

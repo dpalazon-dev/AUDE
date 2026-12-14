@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Inferencia } from '../src/estudio/entorno.ts';
 import { firstJsonObject, generateTask, judgeAttempt } from '../src/estudio/practice/model.ts';
+import { ModelReplyError } from '../src/estudio/study/types.ts';
 import { task } from './estudio-practice-fixtures.ts';
 import { NOW, unit } from './estudio-study-fixtures.ts';
 
@@ -80,4 +81,14 @@ test('a source excerpt grounds the task and the judgment; document sources are n
   const judge = inference(JSON.stringify({ fidelity: 3, failureType: null, rationale: 'ok' }));
   await judgeAttempt(judge.service, task(), 'r', NOW, signal, 'TEXTO DEL PAPER');
   assert.match((judge.requests[0] as { context: { messages: { content: string }[] } }).context.messages[0]!.content, /manda sobre la referencia[\s\S]*TEXTO DEL PAPER/);
+});
+
+test('a provider failure keeps its parts, with the model that was asked, so the screen can explain it', async () => {
+  const body = '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}';
+  await assert.rejects(generateTask(inference({ stopReason: 'error', errorMessage: body }).service, unit(), 'libre', [], signal), (error: unknown) => {
+    assert.ok(error instanceof ModelReplyError);
+    assert.deepEqual({ summary: error.summary, detail: error.detail, model: error.model }, { summary: 'El modelo no devolvió una tarea válida', detail: body, model: 'm' });
+    assert.equal(error.message, `El modelo no devolvió una tarea válida: ${body}`);
+    return true;
+  });
 });

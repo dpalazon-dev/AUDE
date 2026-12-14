@@ -25,6 +25,7 @@ export * from "./source-label.ts";
 export * from "./render-settings.ts";
 
 export * from "./question-core.ts";
+export * from "./error-del-proveedor.ts";
 // A2UI (ADR 0008): protocolo, plantillas y dueñas de superficie. La API del catálogo (`a2ui/nucleo.api.ts`, zod 3 y
 // web_core) NO sale por el barril: solo la carga el chunk diferido del renderer.
 export * from "./a2ui/protocolo.ts";
