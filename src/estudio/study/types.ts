@@ -165,3 +165,15 @@ export class ModelReplyError extends StudyError {
     this.excerpt = excerpt;
   }
 }
+
+const MODEL_REPLY_KINDS: readonly string[] = ['provider', 'no-json', 'format'];
+
+/** Whether `error` is a ModelReplyError, by its shape rather than `instanceof`: the server bundler can load this module
+ * more than once (the route and the code that throws get their own copies of the class), and then `instanceof` is false
+ * for a real error. */
+export function isModelReplyError(error: unknown): error is ModelReplyError {
+  if (!(error instanceof Error) || error.name !== 'ModelReplyError') return false;
+  const { summary, detail, model, kind } = error as Partial<Record<keyof ModelReplyError, unknown>>;
+  return typeof summary === 'string' && typeof detail === 'string' && typeof model === 'string'
+    && typeof kind === 'string' && MODEL_REPLY_KINDS.includes(kind);
+}
