@@ -478,7 +478,7 @@ test('estudio_estado da por cada unidad, en un plan o suelta, sus intentos valor
   intento(f.store, practicada!.id, 'a2', hace(30), false);
   const estado = ((await f.tool('estudio_estado').execute('t1', {})).content[0] as { text: string }).text;
   const dia = hace(60).slice(0, 10);
-  assert.match(estado, new RegExp(`unit \\[${practicada!.id}\\][^\\n]*; graded attempts: 1 \\(last ${dia}, fidelity 3/3\\); next review: \\d{4}-\\d{2}-\\d{2}\\n`));
+  assert.match(estado, new RegExp(`unit \\[${practicada!.id}\\][^\\n]*; graded attempts: 1 \\(last ${dia}, fidelity 3/3\\); next review: \\d{4}-\\d{2}-\\d{2} \\((?:today: it is due now|overdue by \\d+ days?|in \\d+ days?)\\)\\n`));
   assert.match(estado, new RegExp(`unit \\[${virgen!.id}\\][^\\n]*; no graded attempts yet`));
   assert.match(estado, new RegExp(`Units not in any plan:[\\s\\S]*\\[${suelta.id}\\] Flujos[^\\n]*; no graded attempts yet`));
 });

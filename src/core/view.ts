@@ -428,6 +428,9 @@ function projectMarker(marker: LhMarkerMessage, out: LhViewMessage[]): void {
 			});
 			return;
 		}
+		case "card-decisions":
+			// Model-only: the card already shows how the learner decided.
+			return;
 		case "probe-handoff": {
 			out.push({
 				id: marker.id,

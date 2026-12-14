@@ -73,6 +73,7 @@ export interface LhMarkerMessage {
 		| "graph-context"
 		| "study-context"
 		| "unit-practice"
+		| "card-decisions"
 		| "probe-handoff"
 		| "subagent-steer"
 		| "subagent-abort"
@@ -400,6 +401,28 @@ export function newUnitPracticeMessage(content: string, details: UnitPracticeDet
 		customType: "unit-practice",
 		content,
 		display: true,
+		details,
+		timestamp: Date.now(),
+	};
+}
+
+/** The card-decisions marker's payload (model-only, never rendered): the decisions the marker reported, so the next one
+ *  of the chat tells only what is new. `id` names the proposal (and, for a suggestion, the moment it was made, so a newer
+ *  one is told again); `estado` is how the learner decided it. */
+export interface CardDecisionsDetails {
+	reportadas: { id: string; estado: "aceptada" | "descartada" }[];
+}
+
+/** What the learner decided on the proposals the tutor made in this conversation, as a marker written right BEFORE his
+ *  next message (Aude): the tutor's own tool results still say "it waits for the learner". Model-only: the card already
+ *  shows its state. Estudio composes `content` and `details`; the core only writes them. */
+export function newCardDecisionsMessage(content: string, details: CardDecisionsDetails): LhMarkerMessage {
+	return {
+		id: newMessageId(),
+		role: "custom",
+		customType: "card-decisions",
+		content,
+		display: false,
 		details,
 		timestamp: Date.now(),
 	};
@@ -1022,7 +1045,7 @@ export function nativeInputCause(message: AgentMessage, history: readonly AgentM
 	if (message.role === "custom") {
 		if (["probe-handoff", "subagent-steer", "subagent-abort"].includes(message.customType)) return "automatic";
 		if (["practice-thinking", "practice-next"].includes(message.customType)) return "learner";
-		return ["graph-context", "study-context", "unit-practice", "plan-block", "problem-dismissed", "compaction", "side-question", "side-question-told"].includes(message.customType) ? "neutral" : "unrecognizable";
+		return ["graph-context", "study-context", "unit-practice", "card-decisions", "plan-block", "problem-dismissed", "compaction", "side-question", "side-question-told"].includes(message.customType) ? "neutral" : "unrecognizable";
 	}
 	if (message.role === "toolResult") {
 		if (message.isError && (message.details as { questionRecovery?: unknown } | null)?.questionRecovery === true) {

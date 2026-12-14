@@ -209,6 +209,8 @@ export interface LecturasArmazon {
   /** Los pasos propuestos de las unidades activas, en el orden de los planes y de sus temas, y después las que no
    * están en ningún plan. */
   pasos(filter: AreaFilter): PasoDeUnidad[];
+  /** La fecha de hoy (`AAAA-MM-DD`) en la zona horaria del espacio, la misma con la que se calculan los repasos vencidos. */
+  hoy(): string;
 }
 
 export interface OpcionesLecturas {
@@ -410,6 +412,8 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
       if (!unit || !inArea(unit, filter)) throw new StudyError('NOT_FOUND', `La unidad ${unitId} no existe`);
       return leer(unit, store.listNotebooks(), store.listPlans(), filter, true);
     },
+
+    hoy: () => localDate(now(), timeZone),
 
     pasos(filter) {
       const { enPlan, sinPlan } = ordenadas(filter);
