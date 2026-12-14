@@ -19,6 +19,8 @@ export interface PropuestaDeUnidadVistaProps {
 	criterio: string;
 	/** El objetivo del plan al que se añadirá como tema; ausente si queda sin plan. */
 	plan?: string;
+	/** El título del tema del plan al que se enlaza la unidad; ausente si se añade un tema nuevo. */
+	tema?: string;
 	ocupado?: boolean;
 	error?: string;
 	/** Navega a la unidad; ausente donde ya se está en ella. */
@@ -27,10 +29,10 @@ export interface PropuestaDeUnidadVistaProps {
 	descartar?: () => unknown;
 }
 
-const Detalle = ({ criterio, plan }: { criterio: string; plan?: string }) => (
+const Detalle = ({ criterio, plan, tema }: { criterio: string; plan?: string; tema?: string }) => (
 	<>
 		<p className="text-sm text-muted-foreground">Sabrás que puedes cuando: {criterio}</p>
-		{plan && <p className="text-sm text-muted-foreground">Plan: {plan}</p>}
+		{plan && <p className="text-sm text-muted-foreground">{tema ? `Plan: ${plan} · Tema: ${tema}` : `Plan: ${plan}`}</p>}
 	</>
 );
 
@@ -43,7 +45,7 @@ export function PropuestaDeUnidadVista(v: PropuestaDeUnidadVistaProps) {
 					<span className="shrink-0">{v.estado}:</span>
 					<span className="min-w-0 flex-1 truncate text-muted-foreground group-data-[state=open]:whitespace-normal">{v.unidad}</span>
 				</CollapsibleTrigger>
-				<CollapsibleContent><div className="flex flex-col gap-1 pt-2"><p className="text-sm">{v.capacidad}</p><Detalle criterio={v.criterio} plan={v.plan} /></div></CollapsibleContent>
+				<CollapsibleContent><div className="flex flex-col gap-1 pt-2"><p className="text-sm">{v.capacidad}</p><Detalle criterio={v.criterio} plan={v.plan} tema={v.tema} /></div></CollapsibleContent>
 			</Collapsible>
 		);
 	}
@@ -52,7 +54,7 @@ export function PropuestaDeUnidadVista(v: PropuestaDeUnidadVistaProps) {
 		<div className="flex flex-col gap-2" data-estado="pendiente">
 			<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Unidad propuesta · {v.unidad}</div>
 			<div className="font-medium">{v.capacidad}</div>
-			<Detalle criterio={v.criterio} plan={v.plan} />
+			<Detalle criterio={v.criterio} plan={v.plan} tema={v.tema} />
 			{v.error && <p role="alert" className="text-sm text-destructive">{v.error}</p>}
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
 				<Button size="sm" disabled={ocupado || !v.aceptar} onClick={() => void v.aceptar?.()}>{ocupado ? "Un momento…" : "Aceptar"}</Button>

@@ -168,6 +168,7 @@ const PropuestaDeUnidad = createComponentImplementation(PropuestaDeUnidadApi, ({
 		capacidad: props.capacidad,
 		criterio: props.criterio,
 		plan: props.plan,
+		tema: props.tema,
 		ocupado: props.ocupado as boolean | undefined,
 		error: props.error as string | undefined,
 		abrir: props.abrir as (() => unknown) | undefined,

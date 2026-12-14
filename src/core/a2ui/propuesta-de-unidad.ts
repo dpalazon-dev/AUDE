@@ -22,13 +22,15 @@ export interface DatosDePropuestaDeUnidad {
 	criterio: string;
 	/** El objetivo del plan al que se añadirá como tema; ausente si la unidad queda sin plan. */
 	plan?: string;
+	/** El título del tema del plan al que se enlazará (o al que se enlazó) la unidad; ausente si se añade un tema nuevo. */
+	tema?: string;
 	estado: "pendiente" | "aceptada" | "descartada";
 }
 
 const funcion = (nombre: string, args: Record<string, unknown>) => ({ functionCall: { "@call": nombre, args } });
 
 export function propuestaDeUnidad(d: DatosDePropuestaDeUnidad): A2uiCreateSurface {
-	const contenido = { id: "root", component: "PropuestaDeUnidad", estado: d.estado, unidad: d.unidad, capacidad: d.capacidad, criterio: d.criterio, ...(d.plan ? { plan: d.plan } : {}) };
+	const contenido = { id: "root", component: "PropuestaDeUnidad", estado: d.estado, unidad: d.unidad, capacidad: d.capacidad, criterio: d.criterio, ...(d.plan ? { plan: d.plan } : {}), ...(d.plan && d.tema ? { tema: d.tema } : {}) };
 	return {
 		version: "1.0",
 		createSurface: {

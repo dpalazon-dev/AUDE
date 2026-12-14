@@ -75,6 +75,8 @@ export const PropuestaDeUnidadApi = {
 		criterio: z.string(),
 		/** El objetivo del plan al que se añadirá como tema; ausente si la unidad queda sin plan. */
 		plan: z.string().optional(),
+		/** El título del tema del plan al que se enlaza la unidad; ausente si se añade un tema nuevo. */
+		tema: z.string().optional(),
 		...INTERACCION,
 		abrir: CommonSchemas.Action.optional(),
 		aceptar: CommonSchemas.Action.optional(),
