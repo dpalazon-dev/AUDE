@@ -213,7 +213,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 			data-margen-id={item.id} data-bloque={sitio?.blockId} data-estado={c ? c.state : p!.estado} data-sin-frase={sitio ? undefined : ""} data-hilo-abierto={abierto ? "" : undefined}
 			onMouseEnter={() => resaltar(true)} onMouseLeave={() => resaltar(false)} onFocus={() => resaltar(true)} onBlur={() => resaltar(false)}
 			style={{ ...estilo, backgroundColor: `color-mix(in oklab, ${TINTA_MARGEN} 10%, var(--card))`, ...(error ? { outline: "1px solid var(--lh-error)" } : {}) }}
-			className={cn("group/margen rounded-md px-3 py-1 font-prose text-[0.8125rem] leading-[1.35rem] text-foreground/90", puesto)}
+			className={cn("group/margen rounded-md px-3 py-1 font-prose etiqueta text-foreground/90", puesto)}
 		>
 			<header className="flex items-center gap-1.5 font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">
 				<span data-firma>{c ? item.firma ?? firmaDe(c) : p?.firma ?? "Tutor"}</span>

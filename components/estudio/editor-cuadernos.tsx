@@ -733,7 +733,7 @@ function Parrafo({ nota: b, primera, escribir, tecla, marcas, resaltado, pedir, 
 	return (
 		<div className="relative">
 			{b.quote && (
-				<blockquote className="mb-2 rounded-md bg-muted px-4 py-2 text-[0.9375rem] italic leading-7 text-muted-foreground">
+				<blockquote className="mb-2 rounded-md bg-muted px-4 py-2 text-(length:--lh-prose-size) italic leading-(--lh-prose-leading) text-muted-foreground">
 					{b.quote}
 					{b.locator && <cite className="ml-2 text-xs not-italic">{b.locator}</cite>}
 				</blockquote>

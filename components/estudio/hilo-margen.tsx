@@ -89,7 +89,7 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 					e.preventDefault();
 					if (e.ctrlKey || e.metaKey) volver(); else mandar();
 				}}
-				className="field-sizing-content mt-3 block max-h-48 min-h-8 w-full resize-none border-0 border-b border-border bg-transparent px-0 py-1 font-prose text-[0.8125rem] leading-[1.35rem] outline-none placeholder:text-muted-foreground/60 focus:border-foreground/40"
+				className="field-sizing-content mt-3 block max-h-48 min-h-8 w-full resize-none border-0 border-b border-border bg-transparent px-0 py-1 font-prose etiqueta outline-none placeholder:text-muted-foreground/60 focus:border-foreground/40"
 			/>
 			<div className="mt-2 flex items-center gap-1">
 				<button type="button" data-recorrido data-hilo-volver onClick={volver} className={boton} title="Ctrl+Intro">
