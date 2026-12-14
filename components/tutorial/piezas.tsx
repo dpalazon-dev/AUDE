@@ -44,7 +44,7 @@ export interface DatosRecorrido {
 function CabeceraRecorrido({ contador, pedirSalir }: { contador: string | null; pedirSalir(): void }) {
 	return (
 		<div className="mb-1 flex items-center justify-between gap-2">
-			<p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{contador}</p>
+			<p className="rotulo text-muted-foreground">{contador}</p>
 			<Button type="button" variant="ghost" size="xs" onClick={pedirSalir} className="-mr-2 text-muted-foreground">Salir</Button>
 		</div>
 	);
@@ -110,7 +110,7 @@ export function Globo({ ancla, lado, titulo, texto, contador, confirmando, desca
 			{confirmando ? <Salir descartar={descartar} seguir={seguir} /> : (
 				<>
 					{recorrido ? <CabeceraRecorrido contador={contador} pedirSalir={pedirSalir} />
-						: contador && <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{contador}</p>}
+						: contador && <p className="mb-1 rotulo text-muted-foreground">{contador}</p>}
 					<h2 className="flex items-center gap-1.5 font-title text-base font-semibold leading-snug">{hecho && <CheckIcon aria-hidden className="size-4" />}{titulo}</h2>
 					<p className="mt-1 text-sm leading-relaxed text-muted-foreground">{texto}</p>
 					{recorrido && <PieRecorrido recorrido={recorrido} />}
@@ -152,7 +152,7 @@ export function TarjetaCentral({ def, texto, contador, confirmando, descartar, s
 				{confirmando ? <Salir descartar={descartar} seguir={seguir} /> : (
 					<>
 						{recorrido ? <CabeceraRecorrido contador={contador} pedirSalir={pedirSalir} />
-							: contador && <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{contador}</p>}
+							: contador && <p className="mb-1 rotulo text-muted-foreground">{contador}</p>}
 						<h2 id="tutorial-titulo" className="font-title text-xl font-semibold leading-snug">{def.titulo}</h2>
 						<p className="mt-2 text-base leading-relaxed text-muted-foreground">{texto ?? def.texto}</p>
 						{def.id === "bienvenida" && <p className="mt-3 text-sm text-muted-foreground">Si prefieres dejarlo, puedes verlo después en Ajustes → General.</p>}
@@ -175,7 +175,7 @@ export function Recuperar({ contador, confirmando, descartar, seguir, reintentar
 		<div role="region" aria-label="Tutorial" data-tutorial-recuperar="" className="pointer-events-auto fixed bottom-4 right-4 z-[200] w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-4 font-prose text-popover-foreground shadow-xl">
 			{confirmando ? <Salir descartar={descartar} seguir={seguir} /> : (
 				<>
-					{contador && <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{contador}</p>}
+					{contador && <p className="mb-1 rotulo text-muted-foreground">{contador}</p>}
 					<h2 className="font-title text-base font-semibold leading-snug">No encuentro lo que toca</h2>
 					<p className="mt-1 text-sm leading-relaxed text-muted-foreground">Puede que esta pantalla sea distinta de lo esperado. Reintenta o sigue con el siguiente paso.</p>
 					<div className="mt-3 flex justify-end gap-2">

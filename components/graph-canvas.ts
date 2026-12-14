@@ -185,7 +185,7 @@ export interface RendererCallbacks {
 // ─── Constants (ported verbatim from the sigma view) ────────────────────────
 
 const LABEL_SIZE = 12; // the reference label size the wrap-width ratio is taken against
-const LABEL_WEIGHT = "500";
+const LABEL_WEIGHT = "600";
 
 /** Region (cluster) labels — wave 7's session names made the labels
  *  LONG: imported-file paths and renamed chat titles. They wrap at a

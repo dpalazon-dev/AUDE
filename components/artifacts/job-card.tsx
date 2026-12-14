@@ -25,7 +25,7 @@ export function PdfBriefCard({ output }: { output: unknown }) {
 	const consultedList = result.pagesConsulted ?? [];
 	return (
 		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="pdf-brief-card">
-			<div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+			<div className="mb-1 flex items-center gap-2 rotulo text-muted-foreground">
 				Informe del PDF
 				{failed && <span className="rounded bg-error/15 px-1.5 py-0.5 text-error">ha fallado</span>}
 			</div>
@@ -62,7 +62,7 @@ export function ResearchBriefCard({ output }: { output: unknown }) {
 	const failed = result.brief.startsWith("Research failed");
 	return (
 		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="research-brief-card">
-			<div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+			<div className="mb-1 flex items-center gap-2 rotulo text-muted-foreground">
 				Informe de la investigación
 				{failed && <span className="rounded bg-error/15 px-1.5 py-0.5 text-error">ha fallado</span>}
 			</div>
@@ -71,7 +71,7 @@ export function ResearchBriefCard({ output }: { output: unknown }) {
 			</div>
 			{result.sources.length > 0 && (
 				<div className="mt-3 border-t pt-2">
-					<div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Fuentes consultadas</div>
+					<div className="cuerpo-ui-fuerte mb-1 text-foreground">Fuentes consultadas</div>
 					<ul className="flex flex-col gap-0.5 text-xs">
 						{result.sources.map((s) => (
 							<li key={s.url} className="truncate">

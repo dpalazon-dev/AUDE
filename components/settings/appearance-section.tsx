@@ -404,9 +404,9 @@ export function AppearanceSection({
 			/>
 			<div data-testid="group-colors" className="mt-5 flex flex-col gap-2">
 				<div className="flex items-end justify-between gap-4">
-					<p className="text-xs uppercase tracking-widest text-muted-foreground">
+					<p className="cuerpo-ui-fuerte text-foreground">
 						Colores{" "}
-						<span className="normal-case tracking-normal text-muted-foreground/70">
+						<span className="etiqueta text-muted-foreground">
 							· cambios sobre el tema, que se conservan al cambiar de tema
 						</span>
 					</p>
@@ -432,7 +432,7 @@ export function AppearanceSection({
 					))}
 				</div>
 			</div>
-			<p className="mt-5 mb-2 text-xs uppercase tracking-widest text-muted-foreground">Tipografía</p>
+			<p className="cuerpo-ui-fuerte mt-5 mb-2 text-foreground">Tipografía</p>
 			<FontPickerRow
 				label="Letra de lectura"
 				hint={`Por defecto, ${DEFAULT_READING_FONT}`}

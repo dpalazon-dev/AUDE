@@ -350,11 +350,11 @@ export function ActivitySection({ feed: feedProp }: { feed?: ActivityFeed }) {
 	// alone (the cost span is population, not decoration).
 	return (
 		<section data-testid="activity-section" className="border-t border-border px-3 pb-3 pt-2">
-			<div className="mb-1 flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground/70">
+			<div className="mb-1 flex items-center gap-1.5 cuerpo-ui-fuerte text-foreground">
 				<ActivityIcon className="size-3" />
 				En segundo plano
 				{blobs.length > 0 && (
-					<span className="ml-auto tabular-nums" data-testid="activity-total-cost" title="Coste total en curso (estimado)">
+					<span className="ml-auto font-normal tabular-nums text-muted-foreground" data-testid="activity-total-cost" title="Coste total en curso (estimado)">
 						{planCostLabel(totalCost, subscriptionLabels(blobs.map((blob) => blob.model)))}
 				</span>
 				)}
@@ -421,13 +421,13 @@ function ActivityBlobRow({
 			>
 				<Icon className="size-3.5 shrink-0 text-muted-foreground" />
 				<span className="min-w-0 flex-1">
-					<span className="block truncate font-medium text-card-foreground">{blob.title}</span>
+					<span className="block truncate font-semibold text-card-foreground">{blob.title}</span>
 					{blob.activity ? (
 						<span className="block truncate text-muted-foreground" title={blob.activity}>
 							{blob.activity}
 						</span>
 					) : (
-						<span className="block truncate text-muted-foreground/80">{label}</span>
+						<span className="block truncate text-muted-foreground">{label}</span>
 					)}
 				</span>
 				<span className="flex shrink-0 items-center gap-2 tabular-nums text-muted-foreground">
@@ -445,7 +445,7 @@ function ActivityBlobRow({
 				disabled={abortState !== undefined}
 				title={abortState === "failed" ? "No se pudo detener; inténtalo de nuevo" : "Detener este proceso en segundo plano"}
 				aria-label={`Detener ${label} en ${blob.title}`}
-				className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground/70 transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+				className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
 			>
 				<SquareIcon className="size-3" />
 			</button>
@@ -457,7 +457,7 @@ function ActivityBlobRow({
 				>
 					<div className="mb-1.5 flex items-center gap-2">
 						<Icon className="size-3.5 text-muted-foreground" />
-						<span className="font-medium">{label}</span>
+						<span className="font-semibold">{label}</span>
 						<span className="ml-auto tabular-nums text-muted-foreground">
 							{formatElapsed(now - blob.startedAt)}
 						</span>
@@ -499,7 +499,7 @@ function ActivityBlobRow({
 							</a>
 						)}
 					</div>
-					<div className="mt-2 text-muted-foreground/80">
+					<div className="mt-2 text-muted-foreground">
 					{abortState === "failed" && "No se pudo detener; inténtalo de nuevo"}
 					{abortState === "pending" && "Deteniendo…"}
 				</div>

@@ -24,7 +24,7 @@ export const MermaidError = ({
 		)}
 		data-streamdown="mermaid-error"
 	>
-		<p className="text-sm font-medium text-destructive">
+		<p className="text-sm font-semibold text-destructive">
 			No se pudo representar el diagrama
 		</p>
 		<p className="mt-1 font-mono text-xs break-words text-muted-foreground">

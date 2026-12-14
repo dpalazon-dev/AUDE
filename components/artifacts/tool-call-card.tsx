@@ -85,7 +85,7 @@ export function ToolCallCard({ part }: ArtifactPartProps) {
 				) : (
 					<Check data-estado-herramienta="hecha" aria-label="Hecho" className="size-3 shrink-0 text-success" />
 				)}
-				<span className={`font-medium ${failed ? "text-error" : "text-foreground"}`}>
+				<span className={`font-semibold ${failed ? "text-error" : "text-foreground"}`}>
 					{enMarcha(p) && !failed ? `${nombreHerramienta(tool).enCurso}…` : nombreHerramienta(tool).hecho}
 				</span>
 				{arg && <span className="truncate">{arg}</span>}
@@ -94,7 +94,7 @@ export function ToolCallCard({ part }: ArtifactPartProps) {
 			<div className="mt-2 space-y-2 rounded-xl border bg-card p-3 text-xs">
 				{p.input != null && (
 					<div>
-						<div className="mb-1 font-medium uppercase tracking-wide text-muted-foreground">
+						<div className="etiqueta mb-1 text-muted-foreground">
 							Entrada
 						</div>
 						<pre className="max-h-32 overflow-auto whitespace-pre-wrap break-all font-mono text-xs leading-relaxed">
@@ -104,7 +104,7 @@ export function ToolCallCard({ part }: ArtifactPartProps) {
 				)}
 				{typeof p.errorText === "string" ? (
 					<div>
-						<div className="mb-1 font-medium uppercase tracking-wide text-muted-foreground">
+						<div className="etiqueta mb-1 text-muted-foreground">
 							Error
 						</div>
 						<pre className="whitespace-pre-wrap break-all font-mono text-xs text-error">
@@ -113,7 +113,7 @@ export function ToolCallCard({ part }: ArtifactPartProps) {
 					</div>
 				) : out != null ? (
 					<div>
-						<div className="mb-1 font-medium uppercase tracking-wide text-muted-foreground">
+						<div className="etiqueta mb-1 text-muted-foreground">
 							Salida
 						</div>
 						<pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all font-mono text-xs leading-relaxed">

@@ -208,7 +208,7 @@ Plan, no se migra en esta sesión. Ordenado por impacto (frecuencia × visibilid
 | 8 | Chips con `aria-pressed` usados como grupo de elección; etiquetas de estado de 9–10 px | `estudio/agenda.tsx:204-211`, `intento.tsx:282`, `inicio.tsx:256`, `margen-cuaderno.tsx:198`; `barra-lateral.tsx:236,272`, `biblioteca.tsx:150` | `ToggleGroup` segmentado, `Badge` | Sin navegación con flechas; tamaños ilegibles |
 | 9 | Paletas de color con `aria-pressed` | `estudio/personaje-cuaderno.tsx:148-158`, `proposito-cuaderno.tsx:57-60` | `RadioGroup` con muestras | Es una elección única; nombre solo en `title` |
 | 10 | Plegables a mano | `estudio/contexto-card.tsx:22-32`, `barra-lateral.tsx:445-456` | `Collapsible` | Sin `aria-controls` ni foco visible |
-| 11 | Tokens: hexadecimales, y tamaños sueltos y opacidades sobre `muted-foreground` fuera de Estudio y el chat (ajustes, artefactos, tarjetas de práctica, grafo, divisores de fase) | `estudio/agenda.tsx:262-264`; `settings/controls.tsx:60,77` | Escala y tokens | Contraste y coherencia con los temas |
+| 11 | Tokens: colores hexadecimales escritos a mano en componentes | `estudio/agenda.tsx:262-265` (colores de tipo de sesión), `confidence-rail.tsx:22-27` | Tokens `--lh-*` | Coherencia con los temas |
 
 Orden de trabajo recomendado: el cambio de tokens (`--text-xs` y el foco global) primero, porque arregla toda la app de golpe; luego crear `Switch`, `Select`, `Alert`, `AlertDialog`, `Popover`, `ToggleGroup`, `Badge` y `RadioGroup` en `components/ui/`; después migrar por pantallas, empezando por la cabecera de Cuadernos y la barra lateral, que son las más vistas.
 

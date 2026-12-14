@@ -456,8 +456,8 @@ const BOX: Record<PlanNodeStatus, string> = {
 };
 const TEXT: Record<PlanNodeStatus, string> = {
 	visited: "fill-line-strong text-xs",
-	current: "fill-line-strong text-xs font-medium",
-	upcoming: "fill-muted-foreground/80 text-xs",
+	current: "fill-line-strong text-xs font-semibold",
+	upcoming: "fill-muted-foreground text-xs",
 };
 // The in-chat block speaks the dock language now (owner, plan-hug
 // round 2026-10-07): boxes in the lighter background variant like
@@ -882,7 +882,7 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 			}}
 		>
 			<div className="mb-2 flex items-center gap-2">
-				<span className="text-sm font-medium">Mapa de la lección</span>
+				<span className="text-sm font-semibold">Mapa de la lección</span>
 				<span className="text-xs text-muted-foreground">en vivo: los estados se derivan del resultado de tus comprobaciones</span>
 				<Hint label="Cerrar" binding="escape" side="left">
 <button
@@ -936,7 +936,7 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 							/>
 						</div>
 						<div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between p-2">
-							<span className="text-xs text-muted-foreground/60">Arrastra para desplazar · usa la rueda para acercar</span>
+							<span className="text-xs text-muted-foreground">Arrastra para desplazar · usa la rueda para acercar</span>
 							<div className="flex gap-1">
 								<Hint label="Alejar" side="bottom">
 <button

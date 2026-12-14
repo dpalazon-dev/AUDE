@@ -131,7 +131,7 @@ export function ThemeCards({
 			<div className="flex items-end justify-between gap-4">
 				<span className="min-w-0">
 					<span className="block font-prose text-(length:--lh-prose-size)">Tema</span>
-					<span data-testid="theme-hint" className="block text-xs text-muted-foreground/70">
+					<span data-testid="theme-hint" className="block text-xs text-muted-foreground">
 						{active.name} · {modeLabel(active.mode)} · fija todos los colores de abajo
 					</span>
 				</span>
@@ -166,7 +166,7 @@ export function ThemeCards({
 										{selected && <CheckIcon className="size-3.5 shrink-0" strokeWidth={2.5} />}
 										<span className="truncate">{theme.name}</span>
 									</span>
-									<span className="shrink-0 rounded-sm border border-border px-1.5 font-ui text-xs uppercase tracking-wider text-muted-foreground">
+									<span className="shrink-0 rounded-sm border border-border px-1.5 font-ui rotulo text-muted-foreground">
 										{theme.builtin ? modeLabel(theme.mode) : "propio"}
 									</span>
 								</span>
@@ -197,7 +197,7 @@ export function ThemeCards({
 					{importError ? (
 						<span data-testid="theme-import-error" className="text-error">{importError}</span>
 					) : (
-						<span className="text-muted-foreground/70">nombre · modo · colores</span>
+						<span className="text-muted-foreground">nombre · modo · colores</span>
 					)}
 				</button>
 				<input
