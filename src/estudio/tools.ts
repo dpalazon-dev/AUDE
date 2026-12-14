@@ -5,6 +5,7 @@ import type { KbService } from './kb/service.ts';
 import type { SearchResult } from './kb/search.ts';
 import { StudyError } from './study/types.ts';
 import { CIERRE_LINEA_MAX } from './study/hechos.ts';
+import { repasoRelativo } from './calendar.ts';
 
 type AgentTool = ReturnType<Herramientas['create']>[number];
 type ToolResult = Awaited<ReturnType<AgentTool['execute']>>;
@@ -43,7 +44,7 @@ function refused(error: unknown): ToolResult {
   throw error;
 }
 
-export function describeState(ops: StudyOperations, lecturas: Pick<LecturasArmazon, 'unidad'>, filter: string | null = null): string {
+export function describeState(ops: StudyOperations, lecturas: Pick<LecturasArmazon, 'unidad' | 'hoy'>, filter: string | null = null): string {
   const plans = ops.plans(filter);
   const { units, proposals } = ops.state(filter);
   const byId = new Map(units.map(u => [u.id, u]));
@@ -51,12 +52,13 @@ export function describeState(ops: StudyOperations, lecturas: Pick<LecturasArmaz
   // The learner's Requisito of a unit (never a block): what he declared worth working on first.
   const requires = (u: { requiere?: string[] }) => (u.requiere?.length ? `; requires first: ${u.requiere.map(r => `[${r}]${byId.has(r) ? ` ${byId.get(r)!.title}` : ''}`).join(', ')}` : '');
   // His graded attempts and the next review the regulator fixed, as the unit's own reading gives them (the unit study context reads the same).
+  const hoy = lecturas.hoy();
   const practice = (u: { id: string }) => {
     const read = lecturas.unidad(u.id, null);
     const graded = read.intentos.filter(i => i.estado === 'graded' && i.fidelidad !== null);
     if (graded.length === 0) return '; no graded attempts yet';
     const last = graded[0]!;
-    return `; graded attempts: ${graded.length} (last ${last.fecha.slice(0, 10)}, fidelity ${last.fidelidad}/3)${read.proximoRepaso ? `; next review: ${read.proximoRepaso}` : ''}`;
+    return `; graded attempts: ${graded.length} (last ${last.fecha.slice(0, 10)}, fidelity ${last.fidelidad}/3)${read.proximoRepaso ? `; next review: ${read.proximoRepaso} (${repasoRelativo(read.proximoRepaso, hoy)})` : ''}`;
   };
   const parts: string[] = [];
   if (plans.length === 0) parts.push('No study plan yet.');
@@ -93,7 +95,7 @@ export interface CierreBloque {
 }
 
 /** `area` is the conversation's space (or the active one): the plan the tutor reads and what it proposes belong to it. */
-export function createStudyTools(ops: StudyOperations, lecturas: Pick<LecturasArmazon, 'unidad'>, context: ContextoHerramientas, active: () => void, kb?: KbService, searchKb?: (input: unknown) => SearchResult,
+export function createStudyTools(ops: StudyOperations, lecturas: Pick<LecturasArmazon, 'unidad' | 'hoy'>, context: ContextoHerramientas, active: () => void, kb?: KbService, searchKb?: (input: unknown) => SearchResult,
   area: () => string | null = () => null, cierre?: CierreBloque): AgentTool[] {
   const guard = (signal?: AbortSignal) => { if (signal?.aborted) throw new Error('Cancelled'); active(); };
   const searchTools: AgentTool[] = searchKb ? [{

@@ -57,3 +57,12 @@ export function addDays(date: string, days: number): string {
 export function daysBetween(first: string, last: string): number {
   return (dateMillis(last) - dateMillis(first)) / DAY_MS;
 }
+
+/** El próximo repaso dicho respecto de hoy, para el modelo: hoy, vencido (con cuántos días) o por venir. Las dos fechas son `YYYY-MM-DD`. */
+export function repasoRelativo(proximoRepaso: string, hoy: string): string {
+  const days = daysBetween(hoy, proximoRepaso);
+  if (days === 0) return 'today: it is due now';
+  const n = Math.abs(days);
+  const unit = n === 1 ? 'day' : 'days';
+  return days < 0 ? `overdue by ${n} ${unit}` : `in ${n} ${unit}`;
+}

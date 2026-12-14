@@ -49,7 +49,7 @@ test('tras una calificación nueva da el marcador con el texto aprobado', async 
   const nota = f.estudio.practicaDeLaUnidad('chat-u', [contexto(abierta)])!;
   assert.ok(nota);
   const dia = hace(30).slice(0, 10);
-  assert.match(nota.content, new RegExp(`^\\[Study context\\] — the practice of this conversation's unit «Leyes de Newton», as the application records it now: graded attempts: 1 \\(last ${dia}, fidelity 3/3\\); next review: \\d{4}-\\d{2}-\\d{2}\\.$`));
+  assert.match(nota.content, new RegExp(`^\\[Study context\\] — the practice of this conversation's unit «Leyes de Newton», as the application records it now: graded attempts: 1 \\(last ${dia}, fidelity 3/3\\); next review: \\d{4}-\\d{2}-\\d{2} \\((?:today: it is due now|overdue by \\d+ days?|in \\d+ days?)\\)\\.$`));
   assert.equal(nota.details.titulo, 'Leyes de Newton');
   assert.equal(nota.details.calificados, 1);
   assert.equal(nota.details.ultima, dia);
