@@ -419,6 +419,15 @@ function projectMarker(marker: LhMarkerMessage, out: LhViewMessage[]): void {
 			});
 			return;
 		}
+		case "unit-practice": {
+			// The unit's practice as it was when the learner wrote: one muted line.
+			out.push({
+				id: marker.id,
+				role: "user",
+				parts: [{ type: "data-unit-practice", id: `up_${marker.id}`, data: marker.details }],
+			});
+			return;
+		}
 		case "probe-handoff": {
 			out.push({
 				id: marker.id,

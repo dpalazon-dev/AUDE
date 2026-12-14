@@ -87,8 +87,9 @@ import { practiceProblemForCall } from "@/src/core";
 import { ThinkingCard, ProblemCard, type PracticeThinkingData } from "@/components/practice-cards";
 import { GraphContextCard, type GraphContextData } from "@/components/graph-context-card";
 import { StudyContextCard } from "@/components/estudio/contexto-card";
+import { UnitPracticeLine } from "@/components/estudio/practica-de-la-unidad";
 import { NotaDeLaConversacion } from "@/components/estudio/nota-de-la-conversacion";
-import type { StudyContextDetails } from "@/src/core";
+import type { StudyContextDetails, UnitPracticeDetails } from "@/src/core";
 import { TopBar } from "@/components/top-bar";
 import type { JobRecord, QuestionAnswerData, TurnUsage, SessionPricing } from "@/src/core";
 import type { LhViewMessage } from "@/src/core";
@@ -1724,6 +1725,8 @@ ${m.texto}` : m.texto);
 													</Fragment>
 												);
 											}
+											case "data-unit-practice":
+												return <UnitPracticeLine key={pi} data={part.data as UnitPracticeDetails} />;
 											case "data-compaction":
 												return <CompactionMomentDivider key={pi} data={part.data as CompactionDividerData} />;
 											case "data-compaction-cut":

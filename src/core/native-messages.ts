@@ -72,6 +72,7 @@ export interface LhMarkerMessage {
 	customType:
 		| "graph-context"
 		| "study-context"
+		| "unit-practice"
 		| "probe-handoff"
 		| "subagent-steer"
 		| "subagent-abort"
@@ -368,6 +369,35 @@ export function newStudyContextMessage(content: string, details: StudyContextDet
 		id: newMessageId(),
 		role: "custom",
 		customType: "study-context",
+		content,
+		display: true,
+		details,
+		timestamp: Date.now(),
+	};
+}
+
+/** The unit-practice marker's UI payload: what the unit's practice was when the marker
+ *  was written. `clave` is the "only if changed" key (graded count, latest grade, its
+ *  fidelity, next review): the next marker of the chat is written only when it differs. */
+export interface UnitPracticeDetails {
+	clave: string;
+	titulo: string;
+	calificados: number;
+	/** Date (YYYY-MM-DD) and fidelity of the latest graded attempt. */
+	ultima: string;
+	fidelidad: number;
+	proximoRepaso: string | null;
+}
+
+/** The practice of the conversation's unit, as the application records it now:
+ *  a marker written right BEFORE the learner's next message (Aude), so the model
+ *  reads it as history without having to call a tool. Estudio composes `content`
+ *  and `details`; the core only writes them. */
+export function newUnitPracticeMessage(content: string, details: UnitPracticeDetails): LhMarkerMessage {
+	return {
+		id: newMessageId(),
+		role: "custom",
+		customType: "unit-practice",
 		content,
 		display: true,
 		details,
@@ -992,7 +1022,7 @@ export function nativeInputCause(message: AgentMessage, history: readonly AgentM
 	if (message.role === "custom") {
 		if (["probe-handoff", "subagent-steer", "subagent-abort"].includes(message.customType)) return "automatic";
 		if (["practice-thinking", "practice-next"].includes(message.customType)) return "learner";
-		return ["graph-context", "study-context", "plan-block", "problem-dismissed", "compaction", "side-question", "side-question-told"].includes(message.customType) ? "neutral" : "unrecognizable";
+		return ["graph-context", "study-context", "unit-practice", "plan-block", "problem-dismissed", "compaction", "side-question", "side-question-told"].includes(message.customType) ? "neutral" : "unrecognizable";
 	}
 	if (message.role === "toolResult") {
 		if (message.isError && (message.details as { questionRecovery?: unknown } | null)?.questionRecovery === true) {
