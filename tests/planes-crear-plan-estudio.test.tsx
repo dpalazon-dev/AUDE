@@ -114,3 +114,45 @@ describe("PaginaPlanes: crear un plan", () => {
 		assert.deepEqual(empujes, []);
 	});
 });
+
+describe("PaginaPlanes: navegar mientras se crea el plan", () => {
+	/** Un control fuera de Planes, como los de la barra lateral: navega con su propio `router.push`, que aquí no existe. */
+	function controlFuera(etiqueta: string) {
+		const boton = document.createElement("button") as unknown as HTMLElement;
+		boton.textContent = etiqueta;
+		document.body.append(boton);
+		return boton;
+	}
+
+	it("si pulsas un control de fuera (la barra lateral) antes de que responda, el plan queda creado y no hay salto", async () => {
+		await montar("/planes");
+		const inicio = controlFuera("Inicio");
+		await crearPlan("Entender las GNN");
+		await act(async () => { inicio.click(); });
+		await responder();
+		inicio.remove();
+		assert.deepEqual(empujes, []);
+	});
+
+	it("si pulsas un enlace de fuera antes de que responda, tampoco salta", async () => {
+		await montar("/planes");
+		const enlace = document.createElement("a") as unknown as HTMLElement;
+		enlace.setAttribute("href", "/");
+		document.body.append(enlace);
+		await crearPlan("Entender las GNN");
+		await act(async () => { enlace.click(); });
+		await responder();
+		enlace.remove();
+		assert.deepEqual(empujes, []);
+	});
+
+	it("una pulsación anterior a la creación no la cancela", async () => {
+		await montar("/planes");
+		const inicio = controlFuera("Inicio");
+		await act(async () => { inicio.click(); });
+		await crearPlan("Entender las GNN");
+		await responder();
+		inicio.remove();
+		assert.deepEqual(empujes, ["/plan/p-nuevo"]);
+	});
+});

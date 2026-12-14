@@ -170,6 +170,10 @@ export function PaginaPlanes() {
 		enPlanes.current = pathname === RUTA_PLANES;
 		return () => { enPlanes.current = false; };
 	}, [pathname]);
+	// Vigilancia de la creación en curso; `crearPlan` la pone, y se retira al responder, al navegar desde Planes o al desmontar.
+	const soltarVigilancia = useRef<(() => void) | null>(null);
+	useEffect(() => () => soltarVigilancia.current?.(), []);
+	const raiz = useRef<HTMLDivElement>(null);
 	const [planes, setPlanes] = useState<LecturaPlanes | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const favoritos = useFavoritos();
@@ -187,22 +191,39 @@ export function PaginaPlanes() {
 	useServerResync(() => void leer());
 
 	return (
-		<div className="relative h-dvh overflow-y-auto font-prose">
+		<div ref={raiz} className="relative h-dvh overflow-y-auto font-prose">
 			<BandaSuperior />
 			<PlanesEstudio
 				planes={planes}
 				favoritos={favoritos.favoritos}
 				error={error}
 				acciones={{
-					navegar: (ruta) => router.push(ruta),
+					navegar: (ruta) => { soltarVigilancia.current?.(); router.push(ruta); },
 					crearPlan: (objetivo) => void (async () => {
 						setError(null);
+						soltarVigilancia.current?.();
+						// `usePathname` solo cambia cuando la navegación nueva termina de cargar: hasta entonces, la pulsación en la barra
+						// lateral, un enlace o la paleta es la única señal de que te vas, y el salto al plan pisaría esa navegación.
+						let tePasaste = false;
+						const alPulsar = (e: Event) => {
+							const destino = e.target instanceof Element ? e.target.closest('a[href], button, [role="menuitem"], [role="option"]') : null;
+							// Lo de dentro de Planes que navega pasa por `navegar`; fuera, cualquier enlace o control cuenta como intención.
+							if (destino && !raiz.current?.contains(destino)) tePasaste = true;
+						};
+						document.addEventListener("click", alPulsar, true);
+						const soltar = () => {
+							document.removeEventListener("click", alPulsar, true);
+							if (soltarVigilancia.current === soltar) soltarVigilancia.current = null;
+						};
+						soltarVigilancia.current = soltar;
 						try {
 							const plan = await llamarEstudio<{ id: string }>("crear-plan", { goal: objetivo });
-							if (enPlanes.current) router.push(rutaPlan(plan.id));
+							if (enPlanes.current && !tePasaste && soltarVigilancia.current === soltar) router.push(rutaPlan(plan.id));
 						} catch (e) {
 							setError(e instanceof Error ? e.message : "No se pudo crear el plan.");
 							await leer();
+						} finally {
+							soltar();
 						}
 					})(),
 					alternarFavorito: favoritos.alternar,
