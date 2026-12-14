@@ -42,6 +42,7 @@ import {
 	CONCLUDE_ACK_TEXT,
 	HANDOFF_TEXT,
 	NEXT_PROBLEM_TEXT,
+	PROBE_START_TEXT,
 	THINKING_LABEL,
 } from "./contracts/chat.ts";
 import { compactAnswerForModel, type QuestionAnswerData } from "./question-core.ts";
@@ -270,6 +271,21 @@ export function newHandoffMessage(chatId: string): LhMarkerMessage {
 		content: HANDOFF_TEXT,
 		display: true,
 		details: { chatId },
+		timestamp: Date.now(),
+	};
+}
+
+/** The chat→probe wake: same scaffolding contract as the probe→teach handoff (it rides the
+ *  "probe-handoff" marker so the wake pipeline starts the prober's run), but `details.to` says
+ *  the seam being crossed. */
+export function newProbeStartMessage(chatId: string): LhMarkerMessage {
+	return {
+		id: `steer_probe_start_${chatId}`,
+		role: "custom",
+		customType: "probe-handoff",
+		content: PROBE_START_TEXT,
+		display: true,
+		details: { chatId, to: "probe" },
 		timestamp: Date.now(),
 	};
 }
@@ -931,6 +947,59 @@ export function probeDoneResultIds(messages: readonly LhMessage[]): Set<string> 
 		}
 	}
 	return results;
+}
+
+/** The prober-only tools of records that predate the chat phase: a call to one while still chatting
+ *  means the probe had already started. */
+export const LEGACY_PROBE_TOOLS = ["probe", "recall", "probe_done"] as const;
+
+/** Whether a tool call's arguments carry a non-empty string `nodeId` (teach-only tag). */
+export function hasNodeTag(input: unknown): boolean {
+	return (
+		typeof input === "object" &&
+		input !== null &&
+		typeof (input as { nodeId?: unknown }).nodeId === "string" &&
+		(input as { nodeId: string }).nodeId.length > 0
+	);
+}
+
+/** A call that, seen while still in `chat`, proves a record predates the chat phase and was already probing:
+ *  a prober-only tool, or (before 2026-10-09) the prober's quiz/explain, which carried NO nodeId — the
+ *  teacher's are tagged. The chat agent has no quiz/explain tools, so an untagged one can only be legacy. */
+export function isLegacyProbeCall(name: string | undefined, input: unknown): boolean {
+	if (name === undefined) return false;
+	if ((LEGACY_PROBE_TOOLS as readonly string[]).includes(name)) return true;
+	return (name === "quiz" || name === "explain") && !hasNodeTag(input);
+}
+
+/** Successful start_probe result MESSAGE ids, in transcript order (same rule as probe_done:
+ *  non-failed call, matching successful result, no explicit ok:false). */
+export function startProbeResultIds(messages: readonly LhMessage[]): Set<string> {
+	const calls = new Set<string>();
+	const results = new Set<string>();
+	for (const m of messages) {
+		if (m.role === "assistant") {
+			if (m.stopReason === "error" || m.stopReason === "aborted") continue;
+			for (const block of m.content) {
+				if (block.type === "toolCall" && block.name === "start_probe") calls.add(block.id);
+			}
+		} else if (
+			m.role === "toolResult" && m.toolName === "start_probe" &&
+			calls.has(m.toolCallId) && !m.isError &&
+			(m.details as { ok?: unknown } | null | undefined)?.ok !== false
+		) {
+			results.add(m.id);
+		}
+	}
+	return results;
+}
+
+/** The chat→probe construction seam: the probe has started when start_probe concluded, or (legacy)
+ *  when any probe/recall/probe_done call or untagged quiz/explain call exists. Anything else is still the chat phase. */
+export function hasProbeStarted(messages: readonly LhMessage[]): boolean {
+	if (startProbeResultIds(messages).size > 0) return true;
+	return messages.some((m) => m.role === "assistant" &&
+		m.content.some((b) => b.type === "toolCall" && isLegacyProbeCall(b.name, b.arguments)));
 }
 
 /** The probe→teach construction seam (chat-handler and the tool guard):

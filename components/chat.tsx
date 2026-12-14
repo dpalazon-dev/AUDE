@@ -94,7 +94,7 @@ import { TopBar } from "@/components/top-bar";
 import type { JobRecord, QuestionAnswerData, TurnUsage, SessionPricing } from "@/src/core";
 import type { LhViewMessage } from "@/src/core";
 import { PhaseChip, PhaseDivider } from "@/components/phase-divider";
-import { ACCIONES_FUTURAS, agenteDelMensaje, charlaEnCurso, MENSAJE_EMPEZAR } from "@/components/estudio/presentacion";
+import { ACCIONES_FUTURAS, agenteDelMensaje, empezarDisponible, MENSAJE_EMPEZAR } from "@/components/estudio/presentacion";
 import {
 	CompactionCutDivider,
 	CompactionMomentDivider,
@@ -1094,8 +1094,8 @@ ${m.texto}` : m.texto);
 					(b, contentIndex) => b.type === "toolCall" && !!practiceProblemForCall(nativeMessages, { messageId: m.id, contentIndex, toolCallId: b.id, toolName: b.name }),
 				),
 		);
-	/* La charla antes de empezar (23-nov-2026): el botón solo cuando nada está en marcha ni pendiente. */
-	const empezarListo = !busy && !pending && !compacting && charlaEnCurso(messages, kind);
+	/* La fase de charla: el botón «Empezar» solo cuando nada está en marcha ni pendiente. */
+	const empezarListo = !busy && !pending && !compacting && empezarDisponible(phases.at(-1), kind);
 	const sendNext = useCallback(() => {
 		if (!nextReady || submissionRunner.occupied) return;
 		if (pendingTextInput) { void prepareText(); return; }
@@ -1673,7 +1673,7 @@ ${m.texto}` : m.texto);
 							Practice
 						</span>
 					) : (
-						<PhaseChip phase={phases.at(-1) ?? "probe"} />
+						<PhaseChip phase={phases.at(-1) ?? "chat"} />
 					)}
 				</TopBar>
 
@@ -1706,7 +1706,7 @@ ${m.texto}` : m.texto);
 									// can still hold empty ids — the index keeps keys unique for them.
 									<SteerDeTrabajo key={m.id || `m-${mi}`} message={m} ultimoTurno={mi > ultimoMensajeDelEstudiante} />
 								) : m.role === "user" && m.parts.some((p) => p.type === "data-probe-handoff") ? (
-								// The probe→teach handoff wake (custom-message scheme): the
+								// The probe→teach handoff wake (custom-message scheme; the chat→probe wake rides the same marker with details.to = "probe"): the
 								// PLANNING DIVIDER IS the seam (owner ruling 2026-09-26 — it
 								// replaced the "Preparing your plan…" system line; the marker
 								// renders in the right spot by record construction, so the old
@@ -1714,7 +1714,7 @@ ${m.texto}` : m.texto);
 								// Wave D grouping merged the whole probe into one giant
 								// assistant group — is gone). Never a user bubble: the wake is
 								// scaffolding; the model-facing instruction lives in the adapter.
-								<PhaseDivider key={m.id || `m-${mi}`} phase="plan" />
+								<PhaseDivider key={m.id || `m-${mi}`} phase={m.parts.some((p) => p.type === "data-probe-handoff" && (p as { data?: { to?: unknown } }).data?.to === "probe") ? "probe" : "plan"} />
 							) : m.role === "user" && m.parts.length > 0 && m.parts.every((p) => p.type.startsWith("data-")) ? (
 								// Marker cards (custom messages, 2026-10-04): user-side
 								// scaffolding — the graph-context pick, the practice

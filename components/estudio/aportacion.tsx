@@ -5,13 +5,13 @@ import { llamarEstudio } from "./llamar";
 
 /** Lo que devuelve la operación `aporta` de Estudio (src/estudio/aporta.ts). */
 export interface Aportacion {
-	instrucciones: { id: string; nombre: string; proposito: string; agentes: ("prober" | "teacher")[] }[];
+	instrucciones: { id: string; nombre: string; proposito: string; agentes: ("chat" | "prober" | "teacher")[] }[];
 	herramientas: { nombre: string; descripcion: string }[];
 }
 
-const AGENTE: Record<"prober" | "teacher", string> = { prober: "Sondeador", teacher: "Tutor" };
+const AGENTE: Record<"chat" | "prober" | "teacher", string> = { chat: "Charla", prober: "Sondeador", teacher: "Tutor" };
 
-function agentes(lista: readonly ("prober" | "teacher")[]): string {
+function agentes(lista: readonly ("chat" | "prober" | "teacher")[]): string {
 	const nombres = lista.map((a) => AGENTE[a]);
 	return nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : (nombres[0] ?? "");
 }

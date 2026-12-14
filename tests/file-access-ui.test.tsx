@@ -49,7 +49,7 @@ async function fixture(options: Options = {}) {
 				const r = answer(call);
 				return Response.json(r.body, { status: r.status });
 			}
-			if (url === "/api/settings/prompts") return Response.json({ prober: [], teacher: [], practice: [] });
+			if (url === "/api/settings/prompts") return Response.json({ chat: [], prober: [], teacher: [], practice: [] });
 			if (url === "/api/models") return Response.json({ models: [], slots: {}, providers: [] });
 			if (url === "/api/search") return Response.json({ available: false, engine: null, reason: "" });
 			if (url === "/api/keys") return Response.json({ keys: [], providers: [] });

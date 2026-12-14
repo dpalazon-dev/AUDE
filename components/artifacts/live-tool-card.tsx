@@ -18,6 +18,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
 	pdf: "Leyendo un PDF…",
 	plan_init: "Trazando el mapa de la lección…",
 	probe_done: "Cerrando la evaluación…",
+	start_probe: "Empezando el sondeo…",
 };
 function activityLabel(tool: string): string {
 	return ACTIVITY_LABELS[tool] ?? "Trabajando…";

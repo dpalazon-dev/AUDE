@@ -18,6 +18,7 @@ import type { JobStore } from "../core/ports.ts";
 import { jobTools, type DemoInput, type PdfInput, type ResearchInput, type VisualInput } from "./tools/jobs.ts";
 import { planTools, type PlanToolContext } from "./tools/plan.ts";
 import { probeDoneTool, type ProbeDoneContext } from "./tools/probe.ts";
+import { startProbeTool, type StartProbeContext } from "./tools/start-probe.ts";
 import { proberGraphTools } from "./tools/graph.ts";
 import { readTool } from "./tools/read.ts";
 import { lsTool } from "./tools/ls.ts";
@@ -33,6 +34,7 @@ import type { GraphStore } from "../core/ports.ts";
 
 export { jobTools };
 export type { ProbeDoneContext } from "./tools/probe.ts";
+export type { StartProbeContext } from "./tools/start-probe.ts";
 
 /**
  * The agent-split tool composition (docs/archive/probe-teach-split.md §1): the
@@ -355,6 +357,52 @@ export function createProberTools(
 			),
 			...done,
 		}, ctx.chatId));
+}
+
+/** The chat agent's registry context: start_probe's needs plus the same job wiring and graph gate as the prober's. */
+export interface ChatToolContext extends StartProbeContext {
+	jobStore: JobStore;
+	spawn: (job: JobRecord, input: ResearchInput | DemoInput | VisualInput | PdfInput) => void;
+	searchAvailable?: () => boolean;
+	/** The map readers, behind the same gate as the prober's (present = registered). */
+	graphStore?: GraphStore;
+}
+
+/** The chat agent's tool set (the conversation phase): ask_user_question (only for the framing), the learner-fs
+ *  set, widget + explore_function, research + pdf, the gated map readers and start_probe. NO probe/recall,
+ *  probe_done, plan, teaching quiz/explain, demo or visual. start_probe is re-added AFTER the filter, always-on:
+ *  it is how the phase ENDS; a chat agent that can never start the study is a lockout. */
+export function createChatTools(
+	ctx: ChatToolContext,
+	enabled?: EnabledTools,
+): Record<string, AgentTool<any>> {
+	const start = startProbeTool(ctx);
+	const jobs = jobTools({
+		chatId: ctx.chatId,
+		jobStore: ctx.jobStore,
+		spawn: ctx.spawn,
+		searchAvailable: ctx.searchAvailable,
+	});
+	return healToolRecord(conConcesionesDelChat({
+		...filterEnabledTools(
+			{
+				ask_user_question: askUserQuestionTool,
+				read: readTool,
+				ls: lsTool,
+				find: findTool,
+				grep: grepTool,
+				widget: createWidgetTool(),
+				explore_function: createExploreFunctionTool(),
+				...(jobs.research ? { research: jobs.research } : {}),
+				pdf: jobs.pdf!,
+				...(ctx.graphStore
+					? proberGraphTools({ chatStore: ctx.chatStore, graphStore: ctx.graphStore })
+					: {}),
+			},
+			withoutMechanics(enabled),
+		),
+		...start,
+	}, ctx.chatId));
 }
 
 // ─── the teacher's question tools (quiz carries the position field) ──────────

@@ -39,7 +39,7 @@ it("tras «Limitar» el dialogo relee los ajustes: el aviso desaparece y el regi
 		if (url === "/api/settings") return Response.json({ settings: { version: 1, agent: { fileAccess: { restricted: !amplio, folders: [] } } }, ...(amplio ? { fileAccessUnrestricted: true } : {}) });
 		if (url === "/api/acceso-archivos/restringir") { amplio = false; return Response.json({ restricted: true, folders: [], sinRestriccion: false, concesionesDisponibles: false }); }
 		if (url === "/api/acceso-archivos") return Response.json({ restricted: !amplio, folders: [], sinRestriccion: amplio, concesionesDisponibles: false });
-		if (url === "/api/settings/prompts") return Response.json({ prober: [], teacher: [], practice: [] });
+		if (url === "/api/settings/prompts") return Response.json({ chat: [], prober: [], teacher: [], practice: [] });
 		if (url === "/api/models") return Response.json({ models: [], slots: {}, providers: [] });
 		if (url === "/api/search") return Response.json({ available: false });
 		if (url === "/api/keys") return Response.json({ keys: [], providers: [] });

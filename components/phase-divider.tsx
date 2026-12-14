@@ -1,4 +1,4 @@
-import type { Phase3 } from "@/src/core";
+import type { Phase } from "@/src/core";
 
 /**
  * The in-session phase presentation (owner, minimal-color round —
@@ -13,9 +13,9 @@ import type { Phase3 } from "@/src/core";
  * inside a tool part.
  *
  * Quiet register (matches the old divider): hairline rules, small chips —
- * never a banner. Probe never renders a divider: phases only advance, so
- * probe is the start of the transcript and "Planning"/"Teaching" are the two
- * visible seams.
+ * never a banner. Chat never renders a divider: phases only advance, so
+ * chat is the start of the transcript and "Sondeo"/"Planificación"/"Enseñanza"
+ * are the three visible seams.
  *
  * Owner, minimal-color round 2: the chip is LABEL-ONLY, deliberately — a
  * working-state spinner was tried here and rejected: the pill's curve and
@@ -25,7 +25,8 @@ import type { Phase3 } from "@/src/core";
  */
 
 /** Header-chip labels: the phases as the learner thinks of them. */
-const CHIP_LABEL: Record<Phase3, string> = {
+const CHIP_LABEL: Record<Phase, string> = {
+	chat: "Charla",
 	probe: "Sondeo",
 	plan: "Planificación",
 	teach: "Enseñanza",
@@ -38,7 +39,7 @@ const CHIP_LABEL: Record<Phase3, string> = {
  *  tooltip, not selectable, not interactive in any way — no pointer events
  *  at all, so it is part of the drag surface instead of a carved-out
  *  target. */
-export function PhaseChip({ phase }: { phase: Phase3 }) {
+export function PhaseChip({ phase }: { phase: Phase }) {
 	return (
 		<span
 			data-testid="phase-chip"
@@ -56,11 +57,11 @@ export function PhaseChip({ phase }: { phase: Phase3 }) {
  * the session enters `phase` (owner, minimal-color round — the label
  * carries the transition; the phase color never did). The plan seam
  * carries its node count ("Mapa · 4 nodos"); teaching is just the label.
- * Null for probe (defensive — the fold never emits a probe transition
+ * Null for chat (defensive — the fold never emits a chat transition
  * after the start).
  */
-export function PhaseDivider({ phase, nodeCount }: { phase: Phase3; nodeCount?: number }) {
-	if (phase === "probe") return null;
+export function PhaseDivider({ phase, nodeCount }: { phase: Phase; nodeCount?: number }) {
+	if (phase === "chat") return null;
 	const label =
 		phase === "plan" && nodeCount
 			? `Mapa · ${nodeCount} ${nodeCount === 1 ? "nodo" : "nodos"}`

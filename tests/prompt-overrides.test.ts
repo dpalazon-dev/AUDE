@@ -480,6 +480,64 @@ describe("Practice settings API and effective prompt loading", () => {
 	});
 });
 
+describe("Chat agent (conversation phase) prompt composition and overrides", () => {
+	const SHARED = ["shared/10-voice.md", "shared/15-accuracy.md", "shared/16-mental-model.md", "shared/35-side-conversations.md", "shared/40-formatting.md"];
+
+	it("GET exposes chat/ fragments plus the same curated appendix as Practice, and no teaching base", async () => {
+		const view = await (await getPromptSegments()).json();
+		assert.deepEqual(view.chat, effectivePromptSegments("chat", readSettingsRecord()?.agent?.prompts ?? {}));
+		assert.deepEqual(view.chat.map((s: { path: string }) => s.path), ["chat/00-base.md", ...SHARED]);
+		assert.ok(!view.chat.some((s: { path: string }) => s.path === "system-prompt.md"));
+	});
+
+	it("the composed prompt starts from chat/00-base.md, carries the appendix and none of the teaching base or question mechanics", () => {
+		const composed = teacherAgent.composeInstructions("chat");
+		const base = effectivePromptSegments("chat", {})[0]!.sourceText.trim();
+		assert.ok(composed.startsWith(base));
+		const teachingBase = effectivePromptSegments("teacher", {}).find((s) => s.path === "system-prompt.md")!.sourceText.trim();
+		assert.ok(!composed.includes(teachingBase));
+		const questionTools = effectivePromptSegments("teacher", {}).find((s) => s.path === "shared/20-question-tools.md")!.sourceText.trim();
+		assert.ok(!composed.includes(questionTools));
+		for (const shared of SHARED) {
+			assert.ok(composed.includes(effectivePromptSegments("chat", {}).find((s) => s.path === shared)!.sourceText.trim()), shared);
+		}
+	});
+
+	it("chat/00-base.md: save, enable, disable and delete swap exactly one fragment without touching other agents", async () => {
+		const segment = "chat/00-base.md";
+		const defaults = Object.fromEntries((["chat", "teacher", "prober", "practice"] as const).map((kind) => [kind, teacherAgent.composeInstructions(kind)]));
+		const text = "SYNTHETIC CHAT OVERRIDE";
+		const context = { params: Promise.resolve({ segment: segment.split("/") }) };
+		const saved = await putPromptText(new Request("http://test/api/settings/prompts", {
+			method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+		}), context);
+		assert.equal(saved.status, 200);
+		const loaded = () => teacherAgent.composeInstructions("chat", readSettingsRecord()?.agent?.prompts ?? {});
+		assert.equal((await putSection("agent", { prompts: {} })).status, 200);
+		assert.equal(loaded(), defaults.chat, "saving text alone does not enable it");
+		assert.equal((await putSection("agent", { prompts: { [segment]: true } })).status, 200);
+		const expected = effectivePromptSegments("chat", {}).map((s) => (s.path === segment ? text : s.sourceText).trim()).filter(Boolean).join("\n\n---\n\n");
+		assert.equal(loaded(), expected);
+		for (const kind of ["teacher", "prober", "practice"] as const) {
+			assert.equal(teacherAgent.composeInstructions(kind, readSettingsRecord()?.agent?.prompts ?? {}), defaults[kind]);
+		}
+		assert.equal((await deleteSegment(segment.split("/"))).status, 200);
+		assert.equal(loaded(), defaults.chat);
+	});
+
+	it("shared edits reach the chat agent only for its curated members", () => {
+		for (const segment of ["system-prompt.md", "shared/10-voice.md", "shared/20-question-tools.md"]) {
+			const text = `SYNTHETIC SHARED OVERRIDE ${segment}`;
+			promptOverrides.writeOverride(segment, text);
+			try {
+				const member = effectivePromptSegments("chat", {}).some((s) => s.path === segment);
+				assert.equal(member, segment === "shared/10-voice.md");
+				assert.equal(teacherAgent.composeInstructions("chat", { [segment]: true }).includes(text), member);
+			} finally { promptOverrides.deleteOverride(segment); }
+		}
+	});
+});
+
 describe("test isolation (the suite must never touch real user data)", () => {
 	it("every write this suite makes lands under the LH_DATA_DIR seam, not the repo data dir", () => {
 		assert.ok(

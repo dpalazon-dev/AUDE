@@ -2,6 +2,10 @@
  * Teaching-session phases derived sequentially from transcript events,
  * not from plan-tree occupancy or an explicit plan-acceptance flag:
  *
+ * - chat: free conversation, until start_probe has a successful tool result.
+ *   LEGACY: a record that already carries a probe/recall/probe_done call, or an untagged
+ *   quiz/explain call (the old prober's, no nodeId), was mid-probe before the chat phase
+ *   existed, so it counts as probe from that call.
  * - probe: until probe_done has a successful tool result.
  * - plan: after probe completion, until a node-tagged teaching question call.
  * - teach: from that first call onward, without waiting for its answer.
@@ -11,8 +15,8 @@
  * advance the displayed phase to teach.
  */
 
-/** The three phases of a session, as the picker / header / dividers see them. */
-export type Phase3 = "probe" | "plan" | "teach";
+/** The four phases of a teaching session, as the picker / header / dividers see them. */
+export type Phase = "chat" | "probe" | "plan" | "teach";
 
 /**
  * Minimal structural slice of a UI message for the phase scan: parts with
@@ -26,12 +30,7 @@ export interface PhaseMessage {
 /** A quiz call's part input carries `nodeId` iff it is tagged (teach-only —
  *  the probe quiz schema has no nodeId field). */
 function taggedNodeId(input: unknown): boolean {
-	return (
-		typeof input === "object" &&
-		input !== null &&
-		typeof (input as { nodeId?: unknown }).nodeId === "string" &&
-		(input as { nodeId: string }).nodeId.length > 0
-	);
+	return hasNodeTag(input);
 }
 
 function isTeachQuestionPart(part: PhaseMessage["parts"][number]): boolean {
@@ -39,8 +38,8 @@ function isTeachQuestionPart(part: PhaseMessage["parts"][number]): boolean {
 }
 
 /** The phase at `upToIndex` (inclusive; default: the last message). */
-export function phaseAt3(messages: readonly PhaseMessage[], upToIndex?: number): Phase3 {
-	let phase: Phase3 = "probe";
+export function phaseAt3(messages: readonly PhaseMessage[], upToIndex?: number): Phase {
+	let phase: Phase = "chat";
 	const last = Math.min(upToIndex ?? messages.length - 1, messages.length - 1);
 	for (let i = 0; i <= last; i++) {
 		phase = advance(phase, messages[i]?.parts);
@@ -50,11 +49,22 @@ export function phaseAt3(messages: readonly PhaseMessage[], upToIndex?: number):
 
 /** One message's advance of the phase (pure fold step). */
 function advance(
-	phase: Phase3,
+	phase: Phase,
 	parts: PhaseMessage["parts"] | undefined,
-): Phase3 {
+): Phase {
 	if (!parts) return phase;
 	for (const part of parts) {
+		// chat → probe via a concluded start_probe, or (legacy) via the first
+		// probe/recall/probe_done call of a record that predates the chat phase.
+		if (
+			phase === "chat" && (
+				(part.type === "tool-start_probe" && part.state === "output-available" &&
+					(part.output as { ok?: unknown } | null | undefined)?.ok !== false) ||
+				(part.type.startsWith("tool-") && isLegacyProbeCall(part.type.slice("tool-".length), part.input))
+			)
+		) {
+			phase = "probe";
+		}
 		// STRICTLY SEQUENTIAL: probe → plan only via a concluded probe_done,
 		// plan → teach only via the first nodeId-tagged quiz CALL (the call,
 		// not its answer — an errored-and-retried call still proves teaching
@@ -118,9 +128,9 @@ export function teachStepIndex(
  * 0..i each time (quadratic); this is the same derivation, linear.
  * out[i] === phaseAt3(messages, i) for every i.
  */
-export function phaseTimeline(messages: readonly PhaseMessage[]): Phase3[] {
-	const out: Phase3[] = [];
-	let phase: Phase3 = "probe";
+export function phaseTimeline(messages: readonly PhaseMessage[]): Phase[] {
+	const out: Phase[] = [];
+	let phase: Phase = "chat";
 	for (let i = 0; i < messages.length; i++) {
 		phase = advance(phase, messages[i]?.parts);
 		out.push(phase);
@@ -130,24 +140,30 @@ export function phaseTimeline(messages: readonly PhaseMessage[]): Phase3[] {
 
 // ─── the native fold (Wave D: record-side phase over LhMessage[]) ───────────
 
-import { probeDoneResultIds, type LhMessage } from "./native-messages.ts";
+import { hasNodeTag, isLegacyProbeCall, probeDoneResultIds, startProbeResultIds, type LhMessage } from "./native-messages.ts";
 
 /** The phase at `upToIndex` (inclusive; default: the last message) of a
  *  NATIVE record. probe→plan advances at the probe_done call's clean
  *  toolResult; plan→teach at the assistant message carrying the first
  *  nodeId-tagged quiz CALL (mirrors the view fold — same seam, native
  *  shape). */
-export function phaseAt3Lh(messages: readonly LhMessage[], upToIndex?: number): Phase3 {
-	let phase: Phase3 = "probe";
+export function phaseAt3Lh(messages: readonly LhMessage[], upToIndex?: number): Phase {
+	let phase: Phase = "chat";
 	const last = Math.min(upToIndex ?? messages.length - 1, messages.length - 1);
-	const concluded = probeDoneResultIds(messages.slice(0, last + 1));
+	const upTo = messages.slice(0, last + 1);
+	const concluded = probeDoneResultIds(upTo);
+	const started = startProbeResultIds(upTo);
 	for (let i = 0; i <= last; i++) {
 		const m = messages[i]!;
 		const role = (m as { role?: string }).role;
 		if (role === "toolResult") {
+			if (phase === "chat" && started.has(m.id)) phase = "probe";
 			if (phase === "probe" && concluded.has(m.id)) phase = "plan";
 		} else if (role === "assistant") {
 			const content = (m as { content?: ReadonlyArray<{ type?: string; name?: string; arguments?: unknown }> }).content ?? [];
+			if (phase === "chat" && content.some((b) => b.type === "toolCall" && isLegacyProbeCall(b.name, b.arguments))) {
+				phase = "probe";
+			}
 			if (phase === "plan") {
 				for (const block of content) {
 					if (

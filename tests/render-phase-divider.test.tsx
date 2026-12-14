@@ -18,6 +18,7 @@ import { teachStepIndex } from "../src/core/phases.ts";
 describe("PhaseChip (header)", () => {
 	it("renders the learner-facing label — no colored dot (phase color retired)", () => {
 		for (const [phase, label] of [
+			["chat", "Charla"],
 			["probe", "Sondeo"],
 			["plan", "Planificación"],
 			["teach", "Enseñanza"],
@@ -75,8 +76,15 @@ describe("PhaseDivider (transcript boundary)", () => {
 		assert.match(html, /Planificación/);
 	});
 
-	it("probe renders null (never a boundary — phases only advance)", () => {
-		assert.equal(renderToStaticMarkup(<PhaseDivider phase="probe" />), "");
+	it("the probe seam: the chat→probe boundary renders its \"Sondeo\" rule", () => {
+		const html = renderToStaticMarkup(<PhaseDivider phase="probe" />);
+		assert.ok(html.includes('data-testid="phase-divider-probe"'));
+		assert.match(html, /Sondeo/);
+		assert.ok(html.includes("border-dotted"), "dotted rule");
+	});
+
+	it("chat renders null (never a boundary — it is the start of the transcript)", () => {
+		assert.equal(renderToStaticMarkup(<PhaseDivider phase="chat" />), "");
 	});
 });
 

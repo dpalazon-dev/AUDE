@@ -6,8 +6,9 @@
  * master. Pure types + protocol docs + tiny pure helpers. See docs/archive/vision.md.
  */
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
+import { Type, type Static } from "typebox";
 import type { LhMessage } from "../native-messages.ts";
-import type { Phase3 } from "../phases.ts";
+import type { Phase } from "../phases.ts";
 import type { PlanNodeStatus, PlanTree } from "./plan.ts";
 import type { EmissionStats } from "./graph.ts";
 
@@ -279,6 +280,35 @@ export const HANDOFF_TEXT =
 	"Take your time here and really think this through. " +
 	"When it's genuinely reasoned out, call plan_init and present the plan; I'll accept it or ask for changes.";
 
+// ─── Chat phase: the chat→probe seam (docs: conversation phase) ─────────────
+
+/** start_probe tool input: the framing the chat agent gathered. It travels in the CALL (durable in the
+ *  transcript), so the prober reads it from history and never asks it again. */
+export const startProbeInputSchema = Type.Object({
+	intent: Type.Union([Type.Literal("learn"), Type.Literal("review"), Type.Literal("apply")], {
+		description: "What he wants to do: learn something new, review or reconstruct what he knows, or apply it to a problem of his own.",
+	}),
+	time: Type.Union([Type.String(), Type.Null()], {
+		description: "The time he has, in his own terms (e.g. \"20 min\"), or null when he gave none.",
+	}),
+	request: Type.String({
+		description: "One sentence with what he asked for, in his words as far as possible.",
+	}),
+});
+export type StartProbeInput = Static<typeof startProbeInputSchema>;
+
+/** The start_probe ack's model-facing text: the framing lives once, as the call's arguments, so the
+ *  result is a fixed line (same doctrine as PROBE_DONE_ACK_TEXT). */
+export const START_PROBE_ACK_TEXT =
+	"Framing recorded — the prober takes over from here. Say at most one short closing sentence and end your turn; do not start measuring or teaching yourself.";
+
+/** The model-facing text of the chat→probe wake. Single-sourced here (the marker law): the wake
+ *  message carries only a marker and the adapter flattens it to THIS. The framing is in the
+ *  start_probe call already in the transcript. */
+export const PROBE_START_TEXT =
+	"The conversation phase is over: he asked to start, and the framing (intent, time, request) is in the start_probe call above. " +
+	"Do not ask it again. Begin the probe now, per your instructions.";
+
 // ─── Practice sessions (owner, 2026-10-04) — marker + ack texts ──────────────
 // Single-sourced here per the marker law: the model-facing text of every
 // custom marker lives in core/contracts, never in the flattening seam.
@@ -348,7 +378,7 @@ export interface ChatSummary {
 	messageCount: number;
 	/** Transcript-derived phase: probe ends at successful probe_done completion;
 	 * plan ends at the first node-tagged teaching question call, not its answer. */
-	phase: Phase3;
+	phase: Phase;
 	/** An unanswered quiz/ask question is waiting for the learner. */
 	pendingQuestion: boolean;
 	/** A practice problem is posed but not concluded. False on teaching sessions. */

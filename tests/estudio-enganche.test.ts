@@ -73,6 +73,9 @@ test("el aviso de turno terminado del núcleo llega a Estudio: el volcado del so
 	const chat = chatStore.createChat("Sondeo");
 	chatStore.saveMessages(chat.id, [
 		{ id: "m0", role: "custom", customType: "study-context", content: "[Study context]", display: true, details: { tipo: "unidad", titulo: "Caminos mínimos", lineas: [], unidadId: unidad.id }, timestamp: 1 },
+		// El paso de la charla al sondeo: lo que se pregunta antes no es el volcado.
+		{ id: "ms", role: "assistant", content: [{ type: "toolCall", id: "sp", name: "start_probe", arguments: {} }], stopReason: "toolUse", timestamp: 2 },
+		{ id: "mr", role: "toolResult", toolCallId: "sp", toolName: "start_probe", content: [], details: { ok: true }, isError: false, timestamp: 2 },
 		{ id: "m1", role: "assistant", content: [{ type: "toolCall", id: "q1", name: "ask_user_question", arguments: {} }], stopReason: "toolUse", timestamp: 2 },
 		{ id: "m2", role: "toolResult", toolCallId: "q1", toolName: "ask_user_question", content: [], details: { kind: "ask", questionText: "¿Qué sabes ya?", text: "Que relaja aristas." }, isError: false, timestamp: 3 },
 	] as never);
