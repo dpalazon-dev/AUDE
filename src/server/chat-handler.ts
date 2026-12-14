@@ -61,7 +61,7 @@ import { COMPACTION_RESERVE_TOKENS } from "../core/compaction.ts";
 import { catalogContextLimits, refreshConnectionCatalog } from "./model-catalog.ts";
 import { emit } from "../core/events.ts";
 import { settledTurnResponse } from "./turn-runs.ts";
-import { asAgentMessages, type LhMessage } from "../core/native-messages.ts";
+import { asAgentMessages, newUnitPracticeMessage, type LhMessage } from "../core/native-messages.ts";
 import { QUESTION_TOOLS } from "../core/pending.ts";
 import { A2uiActionError } from "../core/a2ui/protocolo.ts";
 import { despacharAccionA2ui } from "../core/a2ui/propietarios.ts";
@@ -471,6 +471,14 @@ export async function handleChatInput(
 		appends = input.type === "steers"
 			? input.steers.filter((s) => !steerDelivered(record.messages, s.id))
 			: inputAppends(record, input);
+		// The practice of the conversation's unit, as a marker right BEFORE the learner's message
+		// (only if it changed since the last one): the tutor reads it as history, no tool call needed.
+		if (input.type === "text" && record.kind !== "practice" && estudioDelTurno) {
+			try {
+				const nota = estudioDelTurno.practicaDeLaUnidad(chatId, record.messages);
+				if (nota) appends = [...appends.slice(0, -1), newUnitPracticeMessage(nota.content, nota.details), ...appends.slice(-1)];
+			} catch (error) { console.error(`[chat ${chatId}] unit practice marker skipped:`, error); }
+		}
 	} catch (err) {
 		if (err instanceof ChatInputError) {
 			return Response.json({ error: err.message }, { status: 400 });

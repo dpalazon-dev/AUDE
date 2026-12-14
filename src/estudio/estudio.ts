@@ -32,6 +32,7 @@ import { createAreaService, inArea, type AreaFilter } from './study/areas.ts';
 import { createStudyTools } from './tools.ts';
 import { createSessionService } from './sessions/service.ts';
 import { createContextos } from './sessions/contexto.ts';
+import { notaDePractica, type MensajeDeConversacion, type NotaDePractica } from './sessions/practica-en-contexto.ts';
 import { filasConversaciones } from './sessions/lista.ts';
 import { createUploadService } from './documents/subidas.ts';
 import { createNotebookService } from './notebooks/service.ts';
@@ -74,6 +75,8 @@ export interface Estudio {
   operaciones: Record<string, Operacion>;
   /** Lo que Estudio añade a las instrucciones del agente en este turno (vacío si no es el sondeador ni el tutor). */
   instruccionesPara(context: ContextoHerramientas): string[];
+  /** La práctica de la unidad de la conversación para escribirla antes del siguiente mensaje de quien estudia, o null si no hay nada nuevo que decir (solo lee). */
+  practicaDeLaUnidad(chatId: string, mensajes: readonly MensajeDeConversacion[]): NotaDePractica | null;
   /** Herramientas del sondeador y del tutor para un turno (ninguna para otros agentes). */
   herramientas(context: ContextoHerramientas): ReturnType<Herramientas['create']>;
   /** La lista de conversaciones cambió (se creó, renombró, borró…). */
@@ -408,6 +411,7 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
         try { const text = i.text(context); return text.trim() ? [text] : []; } catch { return []; }
       });
     },
+    practicaDeLaUnidad: (chatId, mensajes) => notaDePractica(study.getConversation(chatId)?.unitId, lecturas, mensajes),
     herramientas: context => context.agent === 'practice' ? [] : herramientas(context).map(tool => {
       const execute = tool.execute;
       return { ...tool, execute: async (...args: Parameters<typeof execute>) => { const result = await execute(...args); changed(); return result; } };
