@@ -9,7 +9,7 @@
  * `PlanesEstudio` es pura (datos dentro, marcado fuera); `PaginaPlanes` la conecta con Estudio y el router.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { GraduationCapIcon, PlusIcon, StarIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useServerEvent, useServerResync } from "@/components/server-events";
@@ -163,6 +163,13 @@ function CampoObjetivo({ onAceptar, onCancelar }: { onAceptar(objetivo: string):
 /** La página conectada: lee los planes del espacio activo y se refresca con los avisos de Estudio. */
 export function PaginaPlanes() {
 	const router = useRouter();
+	const pathname = usePathname();
+	// El plan se crea en segundo plano: si mientras tanto te fuiste de Planes, su navegación llegaría tarde y pisaría la tuya.
+	const enPlanes = useRef(false);
+	useEffect(() => {
+		enPlanes.current = pathname === RUTA_PLANES;
+		return () => { enPlanes.current = false; };
+	}, [pathname]);
 	const [planes, setPlanes] = useState<LecturaPlanes | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const favoritos = useFavoritos();
@@ -192,7 +199,7 @@ export function PaginaPlanes() {
 						setError(null);
 						try {
 							const plan = await llamarEstudio<{ id: string }>("crear-plan", { goal: objetivo });
-							router.push(rutaPlan(plan.id));
+							if (enPlanes.current) router.push(rutaPlan(plan.id));
 						} catch (e) {
 							setError(e instanceof Error ? e.message : "No se pudo crear el plan.");
 							await leer();
