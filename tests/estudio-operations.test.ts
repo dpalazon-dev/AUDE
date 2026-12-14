@@ -124,3 +124,22 @@ test('adding a source is idempotent and guarded by the unit revision', t => {
   assert.throws(() => ops.addSource('u1', 1, { path: 'documento:d2' }), /cambió mientras tanto.*revisión 1 y está en la 2/);
   assert.throws(() => ops.addSource('u1', 2, { path: 'documento:d2', page: 3 }), /not allowed/);
 });
+
+test('a new plan proposal is refused while the space has an empty active plan, and says which one to fill', t => {
+  const { store, ops } = setup(t);
+  const vacio = ops.createPlan({ goal: 'Cálculo' }, 'mat');
+  const propuesta = { goal: 'Otro', elementos: [{ tipo: 'tema', titulo: 'T' }] };
+  assert.throws(() => ops.proposePlan(propuesta, 'c', 'mat'), new RegExp(`active plan with no elements: \\[${vacio.id}\\] «Cálculo»\\. Fill it with estudio_cambiar_plan \\(planId ${vacio.id}\\)`));
+  assert.equal(store.listPlans().length, 1);
+  // Another space, a proposed plan or an archived one do not trigger it.
+  assert.equal(ops.proposePlan(propuesta, 'c', 'fis').estado, 'propuesto');
+  ops.editPlan({ id: vacio.id, expectedRevision: 1, estado: 'archivado' });
+  assert.equal(ops.proposePlan(propuesta, 'c', 'mat').estado, 'propuesto');
+});
+
+test('a new plan proposal is accepted while the active plan of the space has elements', t => {
+  const { ops } = setup(t);
+  const activo = ops.createPlan({ goal: 'Cálculo' }, 'mat');
+  ops.changePlan({ id: activo.id, expectedRevision: 1, ops: [{ op: 'add', tipo: 'tema', titulo: 'Límites' }] });
+  assert.equal(ops.proposePlan({ goal: 'Otro', elementos: [{ tipo: 'tema', titulo: 'T' }] }, 'c', 'mat').estado, 'propuesto');
+});

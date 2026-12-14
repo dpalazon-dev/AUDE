@@ -36,7 +36,8 @@ async function fixture(t: TestContext) {
   const store = openStudyStore(path.join(dataDirectory, 'study'));
   t.after(() => { estudio.detener(); fs.rmSync(root, { recursive: true, force: true }); });
   const call = async <T>(name: string, input?: unknown) => await estudio.operaciones[name]!(input) as T;
-  return { call, store, chats };
+  const tool = (name: string) => estudio.herramientas({ chatId: 'chat-t', agent: 'teacher' }).find(x => x.name === name)!;
+  return { call, store, chats, tool };
 }
 
 type Unit = { id: string; revision: number; title: string };
@@ -466,4 +467,18 @@ test('cada conversación de la unidad trae su resumen (tema, quedó abierto, sig
   assert.deepEqual(por.get('chat-al-dia'), { ...por.get('chat-al-dia'), resumen: { tema: resumen.tema, abierto: resumen.abierto, siguiente: resumen.siguiente }, resumenAntiguo: false, resumenError: null });
   assert.equal(por.get('chat-viejo')!.resumenAntiguo, true);
   assert.deepEqual([por.get('chat-sin')!.resumen, por.get('chat-sin')!.resumenError], [null, 'El modelo no respondió']);
+});
+
+test('estudio_estado da por cada unidad, en un plan o suelta, sus intentos valorados y el próximo repaso, o que aún no hay ninguno', async t => {
+  const f = await fixture(t);
+  await espacio(f, 'Grafos');
+  const [practicada, virgen] = await planCon(f, ['Caminos mínimos', 'Recorridos']);
+  const suelta = await f.call<Unit>('crear-unidad', { title: 'Flujos', capability: 'Explicar flujos', criterion: 'Lo explico sin mirar' });
+  intento(f.store, practicada!.id, 'a1', hace(60), true);
+  intento(f.store, practicada!.id, 'a2', hace(30), false);
+  const estado = ((await f.tool('estudio_estado').execute('t1', {})).content[0] as { text: string }).text;
+  const dia = hace(60).slice(0, 10);
+  assert.match(estado, new RegExp(`unit \\[${practicada!.id}\\][^\\n]*; graded attempts: 1 \\(last ${dia}, fidelity 3/3\\); next review: \\d{4}-\\d{2}-\\d{2}\\n`));
+  assert.match(estado, new RegExp(`unit \\[${virgen!.id}\\][^\\n]*; no graded attempts yet`));
+  assert.match(estado, new RegExp(`Units not in any plan:[\\s\\S]*\\[${suelta.id}\\] Flujos[^\\n]*; no graded attempts yet`));
 });

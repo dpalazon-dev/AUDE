@@ -179,6 +179,8 @@ export function createOperations(store: StudyStore, now: () => string, newId: ()
       if (!Array.isArray(r.elementos) || r.elementos.length === 0) throw new StudyError('INVALID_INPUT', 'elementos must be a non-empty list');
       if (r.elementos.length > LIMITS.elementos) throw new StudyError('INVALID_INPUT', `elementos exceeds ${LIMITS.elementos} items`);
       const adds = r.elementos.map((e, i) => parsePlanOp({ ...(e as object), op: 'add' }, `input.elementos[${i}]`));
+      const vacio = plans(areaId).find(p => p.estado === 'activo' && p.elementos.length === 0);
+      if (vacio) throw new StudyError('INVALID_INPUT', `This space already has an active plan with no elements: [${vacio.id}] «${vacio.goal}». Fill it with estudio_cambiar_plan (planId ${vacio.id}) instead of proposing a new plan.`);
       const at = now();
       return store.savePlan({
         id: newId(), revision: 1, createdAt: at, updatedAt: at, goal: text(r.goal, LIMITS.goal, 'input.goal', { required: true }).trim(),
