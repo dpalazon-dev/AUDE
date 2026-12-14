@@ -234,8 +234,8 @@ function Stepper({ ciclo, actual }: { ciclo: CicloUnidad; actual: keyof CicloUni
 					<li key={g.id} data-estado={e} data-fase={g.id} aria-current={esActual ? "step" : undefined} title={g.nombre} className={cn("flex items-center", i > 0 && "min-w-0 flex-1")}>
 						{i > 0 && <span aria-hidden className="mx-3 h-px min-w-3 flex-1 bg-border" />}
 						<span className={cn("inline-flex shrink-0 items-center gap-2.5 rounded-full py-1 text-base", esActual ? "bg-foreground/[0.06] pl-1 pr-4" : "pr-1")}>
-							<span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-sm font-medium", esActual ? "bg-foreground text-background" : "border border-foreground/30 bg-background")}>{i + 1}</span>
-							<span className={cn(esActual ? "font-medium" : e === "vacio" && "text-muted-foreground")}>{nombreCorto(g.nombre)}</span>
+							<span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-sm", esActual ? "bg-foreground text-background" : "border border-foreground/30 bg-background")}>{i + 1}</span>
+							<span className={cn(esActual ? "font-semibold" : e === "vacio" && "text-muted-foreground")}>{nombreCorto(g.nombre)}</span>
 							<span className="sr-only">: {TEXTO_ESTADO[e]}</span>
 						</span>
 					</li>
@@ -261,7 +261,7 @@ function MenuContinuar({ lectura, paso, contexto, ocupado, acciones }: {
 				<DropdownMenuLabel className="text-xs text-muted-foreground">Otra cosa</DropdownMenuLabel>
 				{demas.map(p => (
 					<DropdownMenuItem key={`${p.unitId}-${p.tipo}`} onSelect={() => acciones.paso(p)} className="flex-col items-start gap-0">
-						<span className="max-w-full truncate font-medium">{p.accion}</span>
+						<span className="max-w-full truncate font-semibold">{p.accion}</span>
 						<span className="max-w-full truncate text-xs text-muted-foreground">{p.titulo}</span>
 					</DropdownMenuItem>
 				))}
@@ -301,7 +301,7 @@ function Continuar({ lectura, planes, plan, sinPlanes, ocupado, acciones, contex
 	const paso = lectura.paso;
 	const continuacion = !paso && plan ? continuacionDelPlan(plan) : null;
 	const menu = <MenuContinuar lectura={lectura} paso={paso} contexto={contexto} ocupado={ocupado} acciones={acciones} />;
-	const BOTON = "h-9 gap-2.5 rounded-xl px-7 text-base font-medium";
+	const BOTON = "h-9 gap-2.5 rounded-xl px-7 text-base";
 
 	let titulo: React.ReactNode;
 	let linea: React.ReactNode = null;
@@ -321,7 +321,7 @@ function Continuar({ lectura, planes, plan, sinPlanes, ocupado, acciones, contex
 		const ciclo = ubicada?.ciclo ?? CICLO_VACIO;
 		const fase = pestanaInicial({ paso, ciclo });
 		titulo = tituloDe(ubicada?.plan.objetivo ?? null, paso.titulo);
-		linea = <p className="mt-1.5 truncate text-base"><span className="font-medium">Fase actual: {nombreDeFase(fase)}.</span> <span className="text-muted-foreground">{paso.accion}</span></p>;
+		linea = <p className="mt-1.5 truncate text-base"><span className="font-semibold">Fase actual: {nombreDeFase(fase)}.</span> <span className="text-muted-foreground">{paso.accion}</span></p>;
 		stepper = <Stepper ciclo={ciclo} actual={fase} />;
 		boton = <Button data-ficha="continuar" data-origen="paso" data-destacada="true" title={paso.motivo} onClick={() => acciones.paso(paso)} disabled={ocupado} className={BOTON}><PlayIcon aria-hidden />Continuar</Button>;
 	} else if (plan && continuacion) {
@@ -336,7 +336,7 @@ function Continuar({ lectura, planes, plan, sinPlanes, ocupado, acciones, contex
 		const ciclo = e.unidad && e.unidad.estado === "activa" ? e.unidad.ciclo : null;
 		const fase = ciclo ? pestanaInicial({ paso: null, ciclo }) : null;
 		titulo = tituloDe(plan.objetivo, e.titulo);
-		linea = <p className="mt-1.5 truncate text-base">{fase && <><span className="font-medium">Fase actual: {nombreDeFase(fase)}.</span> </>}<span className="text-muted-foreground">{estado}</span></p>;
+		linea = <p className="mt-1.5 truncate text-base">{fase && <><span className="font-semibold">Fase actual: {nombreDeFase(fase)}.</span> </>}<span className="text-muted-foreground">{estado}</span></p>;
 		stepper = ciclo && fase ? <Stepper ciclo={ciclo} actual={fase} /> : null;
 		boton = <Button data-ficha="continuar" data-origen="plan" data-destacada="true" onClick={hacer} disabled={ocupado} className={BOTON}><PlayIcon aria-hidden />{etiqueta}</Button>;
 	} else {
@@ -354,7 +354,7 @@ function Continuar({ lectura, planes, plan, sinPlanes, ocupado, acciones, contex
 			<div className="flex flex-wrap items-center gap-x-5 gap-y-4">
 				<span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-xl border border-border bg-background"><BoxIcon className="size-6" /></span>
 				<div className="min-w-0 flex-1 basis-72">
-					<p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">Continuar aprendiendo</p>
+					<p className="cuerpo-ui-fuerte text-foreground">Continuar aprendiendo</p>
 					{titulo}
 					{linea}
 				</div>
@@ -411,7 +411,7 @@ function PlanEnCurso({ plan, acciones }: { plan: PlanLeido; acciones: AccionesIn
 					<h2 id="inicio-plan" className={TITULO_TARJETA}>Plan en curso</h2>
 					<p className="mt-1 truncate text-base text-muted-foreground" title={plan.objetivo}>{plan.objetivo}</p>
 				</div>
-				<Enlace ruta={verPlan} navegar={acciones.navegar} className="inline-flex shrink-0 items-center gap-1.5 text-base font-medium underline-offset-2 hover:underline">Ver plan<ArrowRightIcon className="size-4" aria-hidden /></Enlace>
+				<Enlace ruta={verPlan} navegar={acciones.navegar} className="inline-flex shrink-0 items-center gap-1.5 text-base underline-offset-2 hover:underline">Ver plan<ArrowRightIcon className="size-4" aria-hidden /></Enlace>
 			</div>
 			<div className="mt-2 flex items-center justify-end gap-3 text-sm text-muted-foreground">
 				<span className="tabular-nums">{plan.hechos} de {plan.total}{" · "}{pct}{" "}%</span>
@@ -427,7 +427,7 @@ function PlanEnCurso({ plan, acciones }: { plan: PlanLeido; acciones: AccionesIn
 								<Enlace ruta={e.unidad ? `/unidad/${e.unidad.id}` : verPlan} navegar={acciones.navegar} className={FILA_PLAN}>
 									<Icono className="size-4 shrink-0" aria-hidden />
 									<span className="min-w-0 flex-1 truncate" title={e.titulo}>{e.titulo}</span>
-									<span className={cn(PILDORA, esActual ? "bg-foreground/[0.1] font-medium text-foreground" : e.hecho ? "bg-foreground/[0.05] text-foreground" : "bg-foreground/[0.05] text-muted-foreground")}>{esActual ? "En curso" : e.hecho ? "Hecho" : "Pendiente"}</span>
+									<span className={cn(PILDORA, esActual ? "bg-foreground/[0.1] font-semibold text-foreground" : e.hecho ? "bg-foreground/[0.05] text-foreground" : "bg-foreground/[0.05] text-muted-foreground")}>{esActual ? "En curso" : e.hecho ? "Hecho" : "Pendiente"}</span>
 									<ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
 								</Enlace>
 							</li>

@@ -113,7 +113,7 @@ export function DibujoMarco({ estado, codigo, firma, quitar, ocupado = false, er
 			style={{ backgroundColor: `color-mix(in oklab, ${TINTA} 8%, var(--card))`, ...(estado && "error" in estado ? { outline: "1px solid var(--lh-error)" } : {}) }}
 			className="group/dibujo relative rounded-lg px-3 py-2 font-prose"
 		>
-			<figcaption className="flex items-center gap-1.5 font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">
+			<figcaption className="flex items-center gap-1.5 font-sans rotulo text-[var(--lh-accent)]">
 				<span>Dibujo</span>
 				<span aria-hidden="true">·</span>
 				<span data-firma>{firma}</span>

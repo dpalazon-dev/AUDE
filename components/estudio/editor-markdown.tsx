@@ -387,7 +387,7 @@ function MenuBloques({ idMenu, menu, alMover }: { idMenu: string; menu: EstadoMe
 					>
 						<span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-background"><Icono className="size-4" /></span>
 						<span className="min-w-0">
-							<span className="block truncate text-sm font-medium">{c.titulo}</span>
+							<span className="block truncate text-sm font-semibold">{c.titulo}</span>
 							<span className="block truncate text-xs text-muted-foreground">{c.descripcion}</span>
 						</span>
 					</li>
@@ -417,7 +417,7 @@ function RecuadroTexto({ entrada, alCerrar }: { entrada: EstadoEntrada; alCerrar
 			className="fixed z-50 w-80 rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg"
 		>
 			<>
-					<label htmlFor={idCampo} className="mb-1.5 block text-xs font-medium text-muted-foreground">{opciones.etiqueta}</label>
+					<label htmlFor={idCampo} className="mb-1.5 block text-xs font-semibold text-muted-foreground">{opciones.etiqueta}</label>
 					<input
 						id={idCampo} ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={opciones.ejemplo}
 						spellCheck={false} autoComplete="off"
@@ -425,7 +425,7 @@ function RecuadroTexto({ entrada, alCerrar }: { entrada: EstadoEntrada; alCerrar
 					/>
 					<div className="mt-2.5 flex justify-end gap-2">
 						<button type="button" onClick={alCerrar} className="h-8 rounded-md px-3 text-sm text-muted-foreground hover:bg-accent">Cancelar</button>
-						<button type="button" onClick={aceptar} className="h-8 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground">{opciones.boton ?? "Aceptar"}</button>
+						<button type="button" onClick={aceptar} className="h-8 rounded-md bg-primary px-3 text-sm text-primary-foreground">{opciones.boton ?? "Aceptar"}</button>
 					</div>
 			</>
 		</div>,

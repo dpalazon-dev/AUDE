@@ -422,7 +422,7 @@ function PreguntaPendiente(v: PreguntaVistaProps & { razon: Razon }) {
 	const congelada = paso === 2;
 	return (
 		<div ref={raiz} className="flex flex-col gap-2" data-estado="pendiente" data-paso={paso}>
-			<div className="font-medium">
+			<div>
 				<v.Md markdown={v.enunciado} />
 			</div>
 			{v.detalles && (
@@ -460,7 +460,7 @@ function PreguntaPendiente(v: PreguntaVistaProps & { razon: Razon }) {
 									className={cn(
 										"flex w-full items-start gap-3 rounded-md px-2 py-1.5 text-left text-sm",
 										FOCO,
-										on ? "bg-accent font-medium" : !congelada && "hover:bg-accent",
+										on ? "bg-accent" : !congelada && "hover:bg-accent",
 										congelada && !on && "opacity-50",
 									)}
 								>
@@ -598,7 +598,7 @@ function PreguntaResuelta(v: PreguntaVistaProps & { resultado: ResultadoPregunta
 					)
 				) : (
 					<>
-						<span className={cn("shrink-0 font-medium", tonoTexto[ver.tono])}>
+						<span className={cn("shrink-0 font-semibold", tonoTexto[ver.tono])}>
 							{ver.texto}
 							{hayEleccion ? ":" : ""}
 						</span>
@@ -635,7 +635,7 @@ export function RazonamientoDelEstudiante({ resultado: r }: { resultado: Pick<Re
 		<div className="flex flex-col gap-2 pt-2 text-sm" data-razonamiento="">
 			{bloques.map((b) => (
 				<div key={b.clave} data-razonamiento-de={b.clave}>
-					<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{b.titulo}</div>
+					<div className="cuerpo-ui-fuerte text-foreground">{b.titulo}</div>
 					<p className="whitespace-pre-wrap">{b.texto}</p>
 				</div>
 			))}

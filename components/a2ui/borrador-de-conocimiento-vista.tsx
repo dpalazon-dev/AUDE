@@ -61,8 +61,8 @@ export function BorradorDeConocimientoVista(v: BorradorDeConocimientoVistaProps)
 	const ocupado = v.ocupado === true;
 	return (
 		<div className="flex flex-col gap-2" data-estado="pendiente">
-			<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{TIPO[v.tipo]} para la base de conocimiento{v.origen === "tutor" && " · del tutor"}</div>
-			<div className="font-medium">{v.resumen}</div>
+			<div className="cuerpo-ui-fuerte text-foreground">{TIPO[v.tipo]} para la base de conocimiento{v.origen === "tutor" && " · del tutor"}</div>
+			<div className="font-semibold">{v.resumen}</div>
 			<Detalle formulacion={v.formulacion} cita={v.cita} />
 			{v.homonimos && v.homonimos.length > 0 && (
 				<div className="flex flex-col gap-0.5 text-sm text-muted-foreground" data-homonimos="">

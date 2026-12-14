@@ -103,7 +103,7 @@ function Seccion({ id, titulo, nota, children, className, origen }: { id?: strin
 	return (
 		<section id={id} className={cn("scroll-mt-16", className)} aria-labelledby={id ? `t-${id}` : undefined} aria-label={id ? undefined : titulo}>
 			<div className="flex items-center gap-2">
-				<h2 id={id ? `t-${id}` : undefined} className="text-lg font-semibold tracking-tight">{titulo}</h2>
+				<h2 id={id ? `t-${id}` : undefined} className="titulo-seccion">{titulo}</h2>
 				{origen && <Origen origen={origen} />}
 			</div>
 			{nota && <p className="mt-1 text-sm text-muted-foreground">{nota}</p>}
@@ -129,7 +129,7 @@ function Subseccion({ titulo, nota, children, origen }: { titulo: string; nota?:
 function Cifra({ titulo, valor, definicion, ancla, enlace, origen }: { titulo: string; valor: ReactNode; definicion: string; ancla: string; enlace: string; origen: TipoOrigen }) {
 	return (
 		<div className="flex flex-col rounded-xl border border-border bg-card p-4" data-cifra={titulo}>
-			<p className="flex items-center gap-2 text-sm font-medium">{titulo}<Origen origen={origen} /></p>
+			<p className="flex items-center gap-2 text-sm font-semibold">{titulo}<Origen origen={origen} /></p>
 			<p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{valor}</p>
 			<p className="mt-1 flex-1 text-sm text-muted-foreground">{definicion}</p>
 			<a href={`#${ancla}`} className="anillo-foco mt-3 inline-flex items-center gap-1.5 self-start rounded-sm text-sm hover:underline">
@@ -168,7 +168,7 @@ function Fila({ titulo, detalle, derecha, onClick, href }: { titulo: string; det
 		<li>
 			<a href={href} onClick={(e) => { e.preventDefault(); onClick(); }} className="anillo-foco flex items-center gap-3 px-4 py-3 hover:bg-accent/40">
 				<span className="min-w-0 flex-1">
-					<span className="block text-base font-medium leading-snug">{titulo}</span>
+					<span className="block text-base font-semibold leading-snug">{titulo}</span>
 					<span className="block truncate text-sm text-muted-foreground">{detalle}</span>
 				</span>
 				{derecha && <span className="shrink-0 text-sm text-muted-foreground">{derecha}</span>}
@@ -215,7 +215,7 @@ function Planes({ planes, navegar }: { planes: Carga<LecturaPlanes>; navegar(rut
 						<li key={p.id}>
 							<a href={rutaPlan(p.id)} onClick={(e) => { e.preventDefault(); navegar(rutaPlan(p.id)); }} className="anillo-foco block px-4 py-3 hover:bg-accent/40">
 								<span className="flex items-baseline gap-3">
-									<span className="min-w-0 flex-1 text-base font-medium leading-snug">{p.objetivo}</span>
+									<span className="min-w-0 flex-1 text-base font-semibold leading-snug">{p.objetivo}</span>
 									<span className="shrink-0 text-sm tabular-nums text-muted-foreground">{p.estado === "propuesto" ? "Propuesto" : `${p.hechos} de ${p.total} hechos`}</span>
 								</span>
 								<BarraProgreso className="mt-2" valor={p.hechos} total={p.total} etiqueta={`«${p.objetivo}»: elementos marcados como hechos`} />
@@ -268,7 +268,7 @@ function Etapas({ unidades, abrirUnidad }: { unidades: LecturaProgreso["units"];
 				return (
 					<li key={e.kind} data-etapa={e.kind}>
 						<div className="flex items-baseline gap-3">
-							<span className="font-medium">{e.titulo}</span>
+							<span className="font-semibold">{e.titulo}</span>
 							<span className="tabular-nums text-muted-foreground">{suyas.length}</span>
 						</div>
 						<p className="text-sm text-muted-foreground">{e.pista}</p>
@@ -327,7 +327,7 @@ function Calibracion({ c }: { c: LecturaProgreso["calibration"] }) {
 			{/* El cálculo, plegado: el veredicto y las barras bastan para leer la calibración. */}
 			<ComoSeCalcula regla={REGLA_DE_LA_CALIBRACION}>
 				<p className="mt-2">
-					<span className="font-medium">Brier {coma(c.brier)}</span>
+					<span>Brier {coma(c.brier)}</span>
 					<span className="text-muted-foreground">{` en ${sobreIntentos(c.attempts)}.`}</span>
 				</p>
 			</ComoSeCalcula>

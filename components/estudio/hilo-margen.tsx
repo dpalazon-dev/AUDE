@@ -29,7 +29,7 @@ export function EstadoEspera({ espera, reintentar }: { espera: EsperaHilo; reint
 	);
 }
 
-const boton = "inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-sans text-xs font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+const boton = "inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-sans text-xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorrador, enviar, volver, cerrar, reintentar, dibujos, voz }: {
 	comentario: Comentario;
@@ -63,7 +63,7 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 				{c.thread.map(m => (
 					<li key={m.id} data-rol={m.role} className={cn(m.role === "estudiante" && "rounded-md bg-muted/60 px-2.5 py-1.5")}>
 						<div className="flex items-center gap-1.5">
-							<p className="font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">{m.role === "estudiante" ? "Tú" : firma ?? firmaDe(c)}</p>
+							<p className={cn("font-sans rotulo", m.role === "estudiante" ? "text-muted-foreground" : "text-[var(--lh-accent)]")}>{m.role === "estudiante" ? "Tú" : firma ?? firmaDe(c)}</p>
 							{voz && m.role === "tutor" && <BotonEscuchar mensajeId={m.id} texto={m.text} firma={firma ?? firmaDe(c)} voz={voz} className="ml-auto" />}
 						</div>
 						<p className="mt-0.5 whitespace-pre-wrap">{m.text}</p>
@@ -74,7 +74,7 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 				))}
 				{espera?.pendiente && (
 					<li data-rol="estudiante" data-pendiente="" className="rounded-md bg-muted/60 px-2.5 py-1.5 opacity-70">
-						<p className="font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">Tú</p>
+						<p className="font-sans rotulo text-muted-foreground">Tú</p>
 						<p className="mt-0.5 whitespace-pre-wrap">{espera.pendiente}</p>
 					</li>
 				)}
@@ -89,7 +89,7 @@ export function HiloMargen({ comentario: c, firma, espera, borrador, cambiarBorr
 					e.preventDefault();
 					if (e.ctrlKey || e.metaKey) volver(); else mandar();
 				}}
-				className="field-sizing-content mt-3 block max-h-48 min-h-8 w-full resize-none border-0 border-b border-border bg-transparent px-0 py-1 font-prose etiqueta outline-none placeholder:text-muted-foreground/60 focus:border-foreground/40"
+				className="field-sizing-content mt-3 block max-h-48 min-h-8 w-full resize-none border-0 border-b border-border bg-transparent px-0 py-1 font-prose etiqueta outline-none placeholder:text-muted-foreground focus:border-foreground/40"
 			/>
 			<div className="mt-2 flex items-center gap-1">
 				<button type="button" data-recorrido data-hilo-volver onClick={volver} className={boton} title="Ctrl+Intro">

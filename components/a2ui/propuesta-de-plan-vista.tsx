@@ -53,8 +53,8 @@ export function PropuestaDePlanVista(v: PropuestaDePlanVistaProps) {
 	const ocupado = v.ocupado === true;
 	return (
 		<div className="flex flex-col gap-2" data-estado="pendiente">
-			<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Plan propuesto</div>
-			<div className="font-medium">{v.objetivo}</div>
+			<div className="cuerpo-ui-fuerte text-foreground">Plan propuesto</div>
+			<div className="font-semibold">{v.objetivo}</div>
 			<ElementosDelPlan elementos={v.elementos} />
 			{v.error && <p role="alert" className="text-sm text-destructive">{v.error}</p>}
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-1">

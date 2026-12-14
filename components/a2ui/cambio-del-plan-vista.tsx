@@ -43,7 +43,7 @@ export function CambioDelPlanVista(v: CambioDelPlanVistaProps) {
 	const ocupado = v.ocupado === true;
 	return (
 		<div className="flex flex-col gap-2" data-estado="pendiente">
-			<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Cambio del plan{v.objetivo && ` · ${v.objetivo}`}</div>
+			<div className="cuerpo-ui-fuerte text-foreground">Cambio del plan{v.objetivo && ` · ${v.objetivo}`}</div>
 			<Detalle cambios={v.cambios} motivo={v.motivo} />
 			{v.caducado && <p className="text-sm text-destructive" data-caducado="">Ya no se puede aplicar: {v.caducado}.</p>}
 			{v.error && <p role="alert" className="text-sm text-destructive">{v.error}</p>}

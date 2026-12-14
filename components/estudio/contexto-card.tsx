@@ -32,7 +32,7 @@ export function StudyContextCard({ data }: { data: StudyContextDetails }) {
 				className="anillo-foco flex w-full cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border/70 px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
 			>
 				<ChevronRightIcon aria-hidden="true" className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
-				<span className="font-medium">Contexto · {ETIQUETA[tipo] ?? tipo}</span>
+				<span className="font-semibold">Contexto · {ETIQUETA[tipo] ?? tipo}</span>
 				<span className="min-w-0 flex-1 truncate">{titulo}</span>
 			</button>
 			{intencion && INTENCION[intencion] && <p data-testid="study-context-intencion" className="mt-1 px-3 text-xs text-muted-foreground">{INTENCION[intencion]}</p>}

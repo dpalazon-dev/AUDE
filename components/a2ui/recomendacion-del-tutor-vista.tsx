@@ -79,12 +79,12 @@ export function RecomendacionDelTutorVista({ estado, tipo, consejo, porque, vist
 			</div>
 			{propuesta.length > 0 && (
 				<div data-mensaje="propuesta" className="w-full rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-					<p className="text-xs font-medium text-muted-foreground">{ENCABEZADO_DE_LA_PROPUESTA[propuestaDe]}</p>
+					<p className="text-xs font-semibold text-muted-foreground">{ENCABEZADO_DE_LA_PROPUESTA[propuestaDe]}</p>
 					<ul className="mt-1 list-disc space-y-0.5 pl-4">{propuesta.map((linea, i) => <li key={i}>{linea}</li>)}</ul>
 				</div>
 			)}
 			<Collapsible className="w-full">
-				<CollapsibleTrigger data-desplegable className="group flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+				<CollapsibleTrigger data-desplegable className="group flex items-center gap-1 rounded-sm text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
 					<ChevronRight aria-hidden="true" className="size-3 transition-transform group-data-[state=open]:rotate-90" />
 					Por qué te lo digo
 				</CollapsibleTrigger>

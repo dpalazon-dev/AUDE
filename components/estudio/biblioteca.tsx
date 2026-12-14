@@ -122,7 +122,7 @@ export function BibliotecaEstudio({ documentos, subiendo, detalle, unidades, ocu
 				) : (
 					<>
 						<UploadIcon className="mx-auto size-5 text-muted-foreground" />
-						<p className="mt-2 font-medium">Arrastra aquí tus documentos</p>
+						<p className="mt-2 font-semibold">Arrastra aquí tus documentos</p>
 						<p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
 							Libros, apuntes, artículos o manuales: PDF, PowerPoint, Word, hojas de cálculo, HTML, textos y programas. De un PDF o una presentación se extraen su texto y su estructura por páginas (una diapositiva es una página); un Word, una hoja, una página HTML, un texto, un Markdown o un programa se lee por líneas numeradas. Quedan listos para leer, buscar y citar. No se incorporan audio, vídeo ni imágenes.
 						</p>
@@ -248,7 +248,7 @@ function Detalle({ detalle, unidades, ocupado, acciones }: { detalle: DetalleDoc
 				<ul className="space-y-1 text-muted-foreground">{detalle.document.revisar.map(r => <li key={r}>Revisar: {r}</li>)}</ul>
 			)}
 			<div>
-				<h3 className="mb-1.5 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Estructura</h3>
+				<h3 className="mb-1.5 cuerpo-ui-fuerte text-foreground">Estructura</h3>
 				{secciones.length === 0 ? <p className="text-muted-foreground">La extracción no encontró secciones con título.</p> : (
 					<ol className="max-h-64 space-y-0.5 overflow-y-auto">
 						{secciones.map(s => (
@@ -265,7 +265,7 @@ function Detalle({ detalle, unidades, ocupado, acciones }: { detalle: DetalleDoc
 				</p>
 			</div>
 			<div>
-				<h3 className="mb-1.5 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Vincular a una unidad</h3>
+				<h3 className="mb-1.5 cuerpo-ui-fuerte text-foreground">Vincular a una unidad</h3>
 				{unidades.length === 0 ? <p className="text-muted-foreground">No hay unidades activas en este espacio.</p> : (
 					<form
 						className="flex flex-wrap gap-2"

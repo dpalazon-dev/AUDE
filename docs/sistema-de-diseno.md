@@ -89,21 +89,22 @@ Regla de los cinco minutos: si vas a escribir un control que no está en esta ta
 
 | Estilo | Tamaño | Peso | Uso |
 |---|---|---|---|
-| `titulo-pagina` | 32 px | 600 | Título de página. Utilidad `titulo-pagina` (32 px, interlineado 1,25) en `globals.css`; `text-3xl` (30 px) queda para otros usos, como las cifras grandes |
-| `titulo-bloque` | 24 px | 600 | `text-2xl` |
-| `titulo-seccion` | 20 px | 600 | `text-xl` |
-| `prosa` | 17 px, interlineado 1,7 | 400 | Todo texto largo, sea de la persona o del tutor |
-| `tutor-nota` | 15 px | 400 | Lo que el tutor dice al margen |
-| `cuerpo-ui` / `cuerpo-ui-fuerte` | 14 px | 400 / 600 | Interfaz |
-| `etiqueta` | 13 px | 400 | Ayudas y estados |
-| `rotulo` | 12 px, 0,06 em | 600 | Rótulos («Tutor»), en mayúsculas solo si es un rótulo |
-| `codigo` | 13 px, interlineado 1,6 | 400 | JetBrains Mono |
+| `titulo-pagina` | 32 px | 600 | Título de página. Utilidad: `titulo-pagina` (32 px, interlineado 1,25) en `globals.css`; `text-3xl` (30 px) queda para otros usos, como las cifras grandes |
+| `titulo-bloque` | 24 px | 600 | Utilidad: `titulo-bloque` (`text-2xl`) |
+| `titulo-seccion` | 20 px | 600 | Utilidad: `titulo-seccion` (`text-xl`) |
+| `prosa` | 17 px, interlineado 1,7 | 400 | Todo texto largo, sea de la persona o del tutor. Utilidad: `lh-prose` (17 px, interlineado 1,7) |
+| `tutor-nota` | 15 px | 400 | Lo que el tutor dice al margen. Utilidad: `tutor-nota` |
+| `cuerpo-ui` / `cuerpo-ui-fuerte` | 14 px | 400 / 600 | Interfaz. Utilidades: `cuerpo-ui`, `cuerpo-ui-fuerte` |
+| `etiqueta` | 13 px | 400 | Ayudas y estados. Utilidad: `etiqueta` |
+| `rotulo` | 12 px, 0,06 em | 600 | Rótulos («Tutor»), en mayúsculas solo si es un rótulo. Utilidad: `rotulo` (mayúsculas incluidas) |
+| `codigo` | 13 px, interlineado 1,6 | 400 | JetBrains Mono. Utilidad: `codigo` |
 
 - **Mínimo 12 px** (`--text-xs`, `rotulo`). Quedan prohibidos 9, 10 y 11 px en cualquier sitio, incluidos los rótulos en mayúsculas.
 - **Dos colores de texto**: `foreground` (`tinta`) y `muted-foreground` (`grafito`). **Sin opacidad añadida** sobre `muted-foreground` (`/40`, `/50`, `/70`, `/80`): si algo tiene que pesar menos, se quita o se pliega. Excepción única: el `placeholder` de un campo usa `muted-foreground` sin más.
 - **Prosa** en una columna de 47 rem (`columna-lectura`, ≈ 75 caracteres por línea), alineada a la izquierda ([WCAG 1.4.8](https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation)). `--lh-prose-size` es 17 px y `--lh-prose-leading` 1,7 (el ajuste «Tamaño de la letra de lectura» de Ajustes lo sustituye; por defecto, 17).
 - **Ecuaciones**: siempre renderizadas con KaTeX (`$…$` en línea y `$$…$$` en bloque, plugin de matemáticas de streamdown). Nunca se enseña LaTeX en crudo ni una fórmula como código. KaTeX conserva su letra matemática con cualquier fuente de lectura.
 - **Rótulos de sección** (el «eyebrow»): `rotulo`, en `muted-foreground` o, si es del tutor, en `prusia`. Se usa poco; un título de sección suele bastar.
+- **Encabezados de sección**: en frase normal, `cuerpo-ui-fuerte` en `foreground`, nunca en mayúsculas. Si el bloque ya tiene un título que lo nombra, el encabezado sobra.
 - Mayúscula solo al principio de frase y en nombres propios («Crear plan», no «Crear Plan»). Sin «·» como separador ni dos puntos en las etiquetas.
 
 ## Espaciado, radios, superficies y color
@@ -206,7 +207,7 @@ Plan, no se migra en esta sesión. Ordenado por impacto (frecuencia × visibilid
 | 8 | Chips con `aria-pressed` usados como grupo de elección; etiquetas de estado de 9–10 px | `estudio/agenda.tsx:204-211`, `intento.tsx:282`, `inicio.tsx:256`, `margen-cuaderno.tsx:198`; `barra-lateral.tsx:236,272`, `biblioteca.tsx:150` | `ToggleGroup` segmentado, `Badge` | Sin navegación con flechas; tamaños ilegibles |
 | 9 | Paletas de color con `aria-pressed` | `estudio/personaje-cuaderno.tsx:148-158`, `proposito-cuaderno.tsx:57-60` | `RadioGroup` con muestras | Es una elección única; nombre solo en `title` |
 | 10 | Plegables a mano | `estudio/contexto-card.tsx:22-32`, `barra-lateral.tsx:445-456` | `Collapsible` | Sin `aria-controls` ni foco visible |
-| 11 | Tokens: tamaños sueltos (9/10/11/11,5/13/15 px en ~16 archivos), hexadecimales y opacidades sobre `muted-foreground` | `estudio/agenda.tsx:234-237,337`, `barra-lateral.tsx:236,460`, `hilo-margen.tsx:66,77`, `editor-cuadernos.tsx:51,559`, `inicio.tsx:106`; `settings/controls.tsx:60,77` | Escala y tokens | Contraste y coherencia con los temas |
+| 11 | Tokens: hexadecimales, y tamaños sueltos y opacidades sobre `muted-foreground` fuera de Estudio y el chat (ajustes, artefactos, tarjetas de práctica, grafo, divisores de fase) | `estudio/agenda.tsx:262-264`; `settings/controls.tsx:60,77` | Escala y tokens | Contraste y coherencia con los temas |
 
 Orden de trabajo recomendado: el cambio de tokens (`--text-xs` y el foco global) primero, porque arregla toda la app de golpe; luego crear `Switch`, `Select`, `Alert`, `AlertDialog`, `Popover`, `ToggleGroup`, `Badge` y `RadioGroup` en `components/ui/`; después migrar por pantallas, empezando por la cabecera de Cuadernos y la barra lateral, que son las más vistas.
 

@@ -65,7 +65,7 @@ import {
 export interface Vinculable { id: string; titulo: string }
 
 const campo = "lh-input rounded-md border border-border bg-background px-2.5 text-sm text-foreground";
-const etiqueta = "text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground";
+const etiqueta = "cuerpo-ui-fuerte text-foreground";
 
 export interface AccionesLista {
 	nuevo(): void;
@@ -616,7 +616,7 @@ export function EditorCuadernoEstudio({ cuaderno: c, unidades, documentos, guard
 						<PropiedadesCuaderno cuaderno={c} unidades={unidades} documentos={documentos} ocupado={ocupado} cambiar={cambiar} navegar={acciones.navegar} />
 						{(acciones.fijarProposito || (proactivo?.estado && acciones.fijarTope)) && (
 							<section aria-labelledby="propiedades-tutor" data-propiedades-tutor className="grid gap-6 border-t border-border pt-6">
-								<h3 id="propiedades-tutor" className="font-sans text-sm font-medium text-foreground">Tutor</h3>
+								<h3 id="propiedades-tutor" className="font-sans text-sm font-semibold text-foreground">Tutor</h3>
 								{acciones.fijarProposito && <PropositoCuaderno proposito={c.proposito} fijar={acciones.fijarProposito} />}
 								{proactivo?.estado && acciones.fijarTope && (
 									<div className="grid gap-1.5">

@@ -74,7 +74,7 @@ export function PlanesEstudio({ planes, favoritos = [], error, acciones }: {
 										className="anillo-foco grid min-w-0 flex-1 gap-2 rounded-md py-1 text-left"
 									>
 										<span className="flex min-w-0 items-baseline gap-2">
-											<span className={cn("truncate text-lg font-medium", propuesto && "italic text-muted-foreground")}>{p.objetivo}</span>
+											<span className={cn("truncate text-lg font-semibold", propuesto && "italic text-muted-foreground")}>{p.objetivo}</span>
 											{propuesto && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs text-muted-foreground">Propuesto</span>}
 										</span>
 										<span className="flex items-center gap-3">

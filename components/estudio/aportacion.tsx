@@ -21,24 +21,24 @@ export function ListaAportacion({ aportacion, soloInstrucciones = false }: { apo
 	return (
 		<div className="flex flex-col gap-4" data-testid="aportacion-estudio">
 			<div>
-				{!soloInstrucciones && <p className="mb-1 text-xs uppercase tracking-widest text-muted-foreground/70">Instrucciones que añade</p>}
+				{!soloInstrucciones && <p className="mb-1 cuerpo-ui-fuerte text-foreground">Instrucciones que añade</p>}
 				<ul className="flex flex-col gap-2">
 					{aportacion.instrucciones.map((i) => (
 						<li key={i.id} data-testid={`aporta-instruccion-${i.id}`}>
 							<span className="block font-prose text-(length:--lh-prose-size)">{i.nombre}</span>
-							<span className="block text-xs text-muted-foreground/70">{i.proposito} · Las usa: {agentes(i.agentes)}</span>
+							<span className="block text-xs text-muted-foreground">{i.proposito} · Las usa: {agentes(i.agentes)}</span>
 						</li>
 					))}
 				</ul>
 			</div>
 			{!soloInstrucciones && (
 				<div>
-					<p className="mb-1 text-xs uppercase tracking-widest text-muted-foreground/70">Herramientas que da al tutor</p>
+					<p className="mb-1 cuerpo-ui-fuerte text-foreground">Herramientas que da al tutor</p>
 					<ul className="flex flex-col gap-2">
 						{aportacion.herramientas.map((h) => (
 							<li key={h.nombre} data-testid={`aporta-herramienta-${h.nombre}`}>
 								<code className="block text-xs">{h.nombre}</code>
-								<span className="block text-xs text-muted-foreground/70">{h.descripcion}</span>
+								<span className="block text-xs text-muted-foreground">{h.descripcion}</span>
 							</li>
 						))}
 					</ul>
@@ -69,7 +69,7 @@ export function useAportacion(): EstadoAportacion {
 
 /** Pinta lo que aporta Estudio; si no responde, lo dice. */
 export function VistaAportacion({ estado, soloInstrucciones = false }: { estado: EstadoAportacion; soloInstrucciones?: boolean }) {
-	if (estado === null) return <p className="text-xs text-muted-foreground/70">Cargando lo que aporta Estudio…</p>;
-	if ("error" in estado) return <p className="text-xs text-muted-foreground/70">Estudio no respondió: {estado.error}</p>;
+	if (estado === null) return <p className="text-xs text-muted-foreground">Cargando lo que aporta Estudio…</p>;
+	if ("error" in estado) return <p className="text-xs text-muted-foreground">Estudio no respondió: {estado.error}</p>;
 	return <ListaAportacion aportacion={estado.aportacion} soloInstrucciones={soloInstrucciones} />;
 }

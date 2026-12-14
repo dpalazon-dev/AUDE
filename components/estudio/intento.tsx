@@ -340,12 +340,12 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, pid
 			{enunciado}
 			<div className="mt-8 grid gap-6 sm:grid-cols-2">
 				<section className="min-w-0">
-					<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Tu respuesta</h2>
+					<h2 className="mb-2 cuerpo-ui-fuerte text-foreground">Tu respuesta</h2>
 					<div className="rounded-xl border border-border px-4 py-3">{a.answer ? <TextoConMates className="[--lh-prose-size:14px]">{a.answer}</TextoConMates> : <p className="text-sm">(vacía)</p>}</div>
 					{a.cueLevel === FUENTE_ABIERTA && <p className="mt-1.5 text-xs text-muted-foreground">Viste la referencia antes de terminar: cuenta como no recuperado.</p>}
 				</section>
 				<section className="min-w-0">
-					<h2 className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Referencia</h2>
+					<h2 className="mb-2 cuerpo-ui-fuerte text-foreground">Referencia</h2>
 					<div>
 						<TextoConMates className="[--lh-prose-size:14px]">{intento.reference ?? ""}</TextoConMates>
 					</div>
@@ -373,10 +373,10 @@ export function PantallaIntentoEstudio({ intento, borrador, guardado = null, pid
 			{juicio && (
 				<section className="mt-8">
 					<div className="mb-2 flex flex-wrap items-center gap-2">
-							<h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Contraste del modelo</h2>
+							<h2 className="cuerpo-ui-fuerte text-foreground">Contraste del modelo</h2>
 							<Origen origen="lectura-del-modelo" />
 						</div>
-					<p className="text-sm font-medium">{FIDELIDAD[juicio.fidelity]}{juicio.failureType && ` · fallo de ${FALLO[juicio.failureType].toLowerCase()}`}.</p>
+					<p className="text-sm font-semibold">{FIDELIDAD[juicio.fidelity]}{juicio.failureType && ` · fallo de ${FALLO[juicio.failureType].toLowerCase()}`}.</p>
 					<TextoConMates className="mt-1 [--lh-prose-size:14px]">{juicio.rationale}</TextoConMates>
 				</section>
 			)}
@@ -446,7 +446,7 @@ function Valorar({ intento, ocupado, autoevaluar }: { intento: IntentoPublico; o
 	return (
 		<section className="mt-8 space-y-4" aria-label="Valoración">
 			<div className="flex flex-wrap items-center gap-2">
-				<h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Tu valoración</h2>
+				<h2 className="cuerpo-ui-fuerte text-foreground">Tu valoración</h2>
 				<Origen origen="tuyo" />
 			</div>
 			<div className="flex flex-wrap items-end gap-x-4 gap-y-2">

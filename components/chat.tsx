@@ -237,7 +237,7 @@ function SystemLine({ children, testId }: { children: React.ReactNode; testId?: 
 /** One immediate optimistic placeholder while the model starts thinking. */
 export function PendingTurnIndicator() {
 	return (
-		<span className="flex items-center gap-2 font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
+		<span className="flex items-center gap-2 font-ui rotulo text-muted-foreground">
 			<BrailleSpinner label="Razonando" />
 			<Shimmer duration={1}>RAZONANDO…</Shimmer>
 		</span>
@@ -974,7 +974,7 @@ export function Chat({
 			<Button type="button" variant="ghost" size="icon-xs" data-testid="side-conversation-button" data-side-segment-id={sourceMessageId}
 				data-has-history={hasHistory} aria-label={hasHistory ? "Abrir la conversación al margen" : "Hacer una pregunta al margen"}
 				title={hasHistory ? "Abrir la conversación al margen" : "Hacer una pregunta al margen"}
-				className={hasHistory ? "border border-border/60 text-muted-foreground" : "text-muted-foreground/40 hover:text-muted-foreground"}
+				className={hasHistory ? "border border-border/60 text-muted-foreground" : "text-muted-foreground hover:text-foreground"}
 				onClick={(event) => openSideThread({ sourceMessageId, anchor: { kind: "element", element: event.currentTarget } })}>
 				<MessageCircleQuestionIcon aria-hidden className="size-3.5" fill="currentColor" fillOpacity={hasHistory ? 0.12 : 0} />
 			</Button>
@@ -1645,7 +1645,7 @@ ${m.texto}` : m.texto);
 								blurAfterPointerClick(e);
 								setPlanOpen(true);
 							}}
-							className="lh-no-drag flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border/80 px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground transition-colors hover:border-border hover:text-foreground"
+							className="lh-no-drag flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border/80 px-2 py-0.5 rotulo text-muted-foreground transition-colors hover:border-border hover:text-foreground"
 						>
 							<WaypointsIcon className="size-3.5 text-primary" aria-hidden />
 							Mapa
@@ -1667,7 +1667,7 @@ ${m.texto}` : m.texto);
 							data-testid="phase-chip"
 							data-phase="practice"
 							aria-hidden="true"
-							className="pointer-events-none flex shrink-0 select-none items-center gap-1 text-xs font-medium uppercase tracking-wide text-muted-foreground"
+							className="pointer-events-none flex shrink-0 select-none items-center gap-1 rotulo text-muted-foreground"
 						>
 							<DumbbellIcon className="size-3" />
 							Practice
@@ -1755,7 +1755,7 @@ ${m.texto}` : m.texto);
 													<div
 														key={pi}
 														data-testid="practice-next-line"
-														className="my-4 flex items-center justify-center gap-1.5 font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground"
+														className="my-4 flex items-center justify-center gap-1.5 font-ui rotulo text-muted-foreground"
 													>
 														<ArrowRightIcon className="size-3" />
 														Siguiente problema
@@ -1831,7 +1831,7 @@ ${m.texto}` : m.texto);
 									<MessageContent className="w-full">
 											{/* Aude: el agente que atiende esta respuesta, en el registro de «Tú». */}
 											<div>
-												<span data-testid="agent-label" className="inline-block rounded-full border border-border/80 px-2.5 py-0.5 font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
+												<span data-testid="agent-label" className="inline-block rounded-full border border-border/80 px-2.5 py-0.5 font-ui rotulo text-muted-foreground">
 													{agenteDelMensaje(phases, mi, kind)}
 												</span>
 											</div>
@@ -2089,7 +2089,7 @@ ${m.texto}` : m.texto);
 						    the THINKING placeholder by construction (the gate sits
 						    BEFORE beginTurn; the settle kick runs after endTurn). */}
 							{compacting && (
-								<span className="flex items-center gap-2 font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
+								<span className="flex items-center gap-2 font-ui rotulo text-muted-foreground">
 									<BrailleSpinner label="Compactando el contexto" />
 									<Shimmer duration={1}>COMPACTANDO EL CONTEXTO…</Shimmer>
 								</span>

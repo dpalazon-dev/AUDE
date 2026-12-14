@@ -240,7 +240,7 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 									// Lo siguiente va en la descripción emergente: la referencia no lleva la línea «Sigue con».
 							title={siguiente ? `Sigue con «${partirTitulo(siguiente.elemento.titulo).titulo}»` : "Todos los elementos están marcados"}
 									data-continuar={siguiente?.tipo ?? "nada"}
-									className="h-9 gap-2.5 rounded-[10px] px-6 text-base font-medium"
+									className="h-9 gap-2.5 rounded-[10px] px-6 text-base"
 								>
 									<PlayIcon className="size-4 fill-current" />Continuar
 								</Button>
@@ -727,7 +727,7 @@ export function Calendario({ plan: p, ahora }: { plan: PlanLeido; ahora: Date })
 										<li key={h.id} data-hito-fecha={h.fecha} className={cn("flex items-center gap-4 px-4 py-3", esHoy && "bg-foreground/[0.06]")}>
 											<span className="w-16 shrink-0 text-base tabular-nums text-foreground/80">{fechaHitoCorta(h.fecha!, ahora.getFullYear())}</span>
 											<FlagIcon aria-hidden="true" strokeWidth={1.5} className="size-5 shrink-0 text-foreground/80" />
-											<span className={cn("min-w-0 flex-1 text-base font-medium", h.hecho && "text-muted-foreground line-through")}>{h.titulo}</span>
+											<span className={cn("min-w-0 flex-1 text-base font-semibold", h.hecho && "text-muted-foreground line-through")}>{h.titulo}</span>
 											{esHoy && <span className="rounded-full bg-foreground px-2.5 py-0.5 text-sm text-background" data-hoy>Hoy</span>}
 											{vencido && <span className="text-sm text-muted-foreground">Vencido</span>}
 											<span className="w-20 shrink-0 text-right text-base text-muted-foreground">{h.hecho ? "Hecho" : "Pendiente"}</span>
@@ -777,7 +777,7 @@ export function ProgresoDelPlan({ plan: p, acciones }: { plan: PlanLeido; accion
 					<h2 id="titulo-progreso" className="font-title text-xl font-semibold leading-tight tracking-tight">Progreso</h2>
 					<p className="mt-1 text-base text-muted-foreground">Son marcas tuyas y la evidencia de cada unidad, no una medida de dominio.</p>
 				</div>
-				<a href={RUTA_PROGRESO} onClick={(ev) => { ev.preventDefault(); acciones.navegar(RUTA_PROGRESO); }} className="anillo-foco rounded-sm text-base font-medium underline-offset-4 hover:underline">
+				<a href={RUTA_PROGRESO} onClick={(ev) => { ev.preventDefault(); acciones.navegar(RUTA_PROGRESO); }} className="anillo-foco rounded-sm text-base underline-offset-4 hover:underline">
 					Ver progreso completo →
 				</a>
 			</div>

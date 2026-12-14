@@ -96,9 +96,9 @@ export function LecturaPdfControl({ estado, error, preparar, cancelar }: ReturnT
 					{listo ? "Preparada" : preparando ? "Preparando…" : estado?.estado === "error" ? "Reintentar" : `Preparar la lectura de PDF (${TAMANO_DOCLING})`}
 				</Button>
 			</div>
-			{preparando && estado.linea && <span className="max-w-72 truncate text-xs text-muted-foreground/70" data-testid="lectura-pdf-linea" title={estado.linea}>{estado.linea}</span>}
+			{preparando && estado.linea && <span className="max-w-72 truncate text-xs text-muted-foreground" data-testid="lectura-pdf-linea" title={estado.linea}>{estado.linea}</span>}
 			{fallo && <span role="alert" className="max-w-72 whitespace-pre-line text-xs text-destructive" data-testid="lectura-pdf-error">{fallo}</span>}
-			{aviso && <span className="max-w-72 text-xs text-muted-foreground/70" data-testid="lectura-pdf-aviso">{aviso}</span>}
+			{aviso && <span className="max-w-72 text-xs text-muted-foreground" data-testid="lectura-pdf-aviso">{aviso}</span>}
 		</div>
 	);
 }

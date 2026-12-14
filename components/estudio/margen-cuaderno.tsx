@@ -74,7 +74,7 @@ export function BarraSeleccion({ top, left, pedir, personajes, alSalir }: {
 	/** `volver`: Escape, y el foco regresa al párrafo. */ alSalir?(volver?: boolean): void;
 }) {
 	const [eligiendo, setEligiendo] = useState(false);
-	const boton = "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:outline-none";
+	const boton = "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:outline-none";
 	return (
 		<div
 			role="toolbar" aria-label="Pedir al tutor" data-barra-seleccion
@@ -215,7 +215,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 			style={{ ...estilo, backgroundColor: `color-mix(in oklab, ${TINTA_MARGEN} 10%, var(--card))`, ...(error ? { outline: "1px solid var(--lh-error)" } : {}) }}
 			className={cn("group/margen rounded-md px-3 py-1 font-prose etiqueta text-foreground/90", puesto)}
 		>
-			<header className="flex items-center gap-1.5 font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground">
+			<header className="flex items-center gap-1.5 font-sans rotulo text-[var(--lh-accent)]">
 				<span data-firma>{c ? item.firma ?? firmaDe(c) : p?.firma ?? "Tutor"}</span>
 				<span aria-hidden="true">·</span>
 				<span>{PETICIONES[kind].etiqueta}</span>
@@ -228,7 +228,7 @@ export function TarjetaMargen({ item, sitio, top, resaltar, quitar, hilos, accio
 			</header>
 			{!sitio && (
 				<p className="mt-1 text-xs italic text-muted-foreground">
-					<span className="not-italic font-sans font-medium uppercase tracking-[0.08em] text-xs">Sin su frase</span> · «{recorte(item.anchor.text, 70)}»
+					<span className="not-italic font-sans rotulo">Sin su frase</span> · «{recorte(item.anchor.text, 70)}»
 				</p>
 			)}
 			{p?.estado === "pensando" && <p className="mt-1 text-muted-foreground motion-safe:animate-pulse" role="status">{p.kind === "dibujo" ? "Dibujando…" : "Pensando…"}</p>}
