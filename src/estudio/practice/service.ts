@@ -2,7 +2,7 @@ import type { Inferencia } from '../entorno.ts';
 import { localDate } from '../calendar.ts';
 import { fields, id, idList, MAX_REGISTROS, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
-import { StudyError, type StudyPlan, type StudyUnit } from '../study/types.ts';
+import { ModelReplyError, StudyError, type StudyPlan, type StudyUnit } from '../study/types.ts';
 import { inArea, type AreaFilter } from '../study/areas.ts';
 import { abandon, addJudgment, freeze, grade, openSource, publicAttempt, revealCue, saveAnswer, type PublicAttempt } from './attempts.ts';
 import type { Registro } from './registros.ts';
@@ -58,6 +58,8 @@ export interface PracticeOptions {
   sourceExcerpt?: (unit: StudyUnit) => string | null;
   /** Los registros KBOL de la base que la unidad puede poner a prueba: hechos que citan las fuentes de sus documentos y síntesis de la unidad. */
   registrosDeUnidad?: (unit: StudyUnit) => Registro[];
+  /** Anota un evento en el registro de la sesión, si está activo. */
+  registrarEvento?: (evento: string, datos: Record<string, unknown>) => void;
 }
 
 const PREVIOUS_PROMPTS = 10;
@@ -96,6 +98,15 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
     store.saveExposures({ id: unitId, revision: (current?.revision ?? 0) + 1, instants }, current?.revision ?? null);
   }
 
+  /** Runs a model call; if the reply is unusable, logs why (reason and start of the reply) and lets the error through. */
+  async function watched<T>(operation: string, call: () => Promise<T>): Promise<T> {
+    try { return await call(); }
+    catch (error) {
+      if (error instanceof ModelReplyError) options.registrarEvento?.('estudio-modelo-invalido', { operacion: operation, modelo: error.model, causa: error.kind, motivo: error.detail, ...(error.excerpt ? { extracto: error.excerpt } : {}) });
+      throw error;
+    }
+  }
+
   /** Freezes, records the contrast as an exposure and asks for the model's judgment. Never throws after freezing:
    * the attempt is already final, so a failed judgment becomes a warning and the learner grades on his own. */
   async function freezeAndJudge(attempt: PracticeAttempt): Promise<FrozenResult> {
@@ -105,7 +116,7 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
     try {
       const unit = store.getUnit(frozen.unitId);
       const excerpt = unit ? options.sourceExcerpt?.(unit) ?? null : null;
-      const judgment = await judgeAttempt(inference, store.getTask(frozen.taskId)!, frozen.answer, now(), signal, excerpt);
+      const judgment = await watched('contrastar', () => judgeAttempt(inference, store.getTask(frozen.taskId)!, frozen.answer, now(), signal, excerpt));
       const current = store.getAttempt(frozen.id)!;
       return { attempt: view(store.saveAttempt(addJudgment(current, judgment), current.revision)), warning: null };
     } catch (error) {
@@ -204,7 +215,7 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
       return begin(unit, r.confidence, () => {
         const kind = regulation(unit).nextTaskKind;
         const previous = store.listTasks(unit.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, PREVIOUS_PROMPTS).map(t => t.prompt);
-        return generateTask(inference, unit, kind, previous, signal, options.sourceExcerpt?.(unit) ?? null, options.registrosDeUnidad?.(unit) ?? []);
+        return watched('generar-tarea', () => generateTask(inference, unit, kind, previous, signal, options.sourceExcerpt?.(unit) ?? null, options.registrosDeUnidad?.(unit) ?? []));
       });
     },
 
@@ -214,7 +225,7 @@ export function createPracticeService(store: StudyStore, options: PracticeOption
       const question = text(r.question, LIMITS.prompt, 'input.question', { required: true }).trim();
       const answer = text(r.answer, LIMITS.reference, 'input.answer', { required: true }).trim();
       const registros = r.registros === undefined ? [] : idList(r.registros, MAX_REGISTROS, 'input.registros');
-      return begin(unit, r.confidence, () => scaffoldOwnTask(inference, question, answer, signal), registros);
+      return begin(unit, r.confidence, () => watched('andamiar-tarea', () => scaffoldOwnTask(inference, question, answer, signal)), registros);
     },
 
     cue(input) {

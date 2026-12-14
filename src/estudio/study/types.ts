@@ -143,17 +143,25 @@ export class StudyError extends Error {
   }
 }
 
-/** A failed call to the model, with what the screen needs to explain it: the model that was asked and the stored detail.
- * `message` stays the whole text (`summary: detail`) for logs and for clients that show it as is. */
+/** Why a model call gave nothing usable: the provider failed, the reply has no JSON object, or it does not fit the format. */
+export type ModelReplyKind = 'provider' | 'no-json' | 'format';
+
+/** A failed call to the model, with what the screen needs to explain it: the model that was asked and the reason.
+ * `message` stays the whole text (`summary: detail`) for logs and for clients that show it as is. `excerpt` is the start
+ * of the reply text, for the log. */
 export class ModelReplyError extends StudyError {
   readonly summary: string;
   readonly detail: string;
   readonly model: string;
-  constructor(summary: string, detail: string, model: string) {
+  readonly kind: ModelReplyKind;
+  readonly excerpt: string;
+  constructor(summary: string, detail: string, model: string, kind: ModelReplyKind, excerpt = '') {
     super('INVALID_INPUT', `${summary}: ${detail}`);
     this.name = 'ModelReplyError';
     this.summary = summary;
     this.detail = detail;
     this.model = model;
+    this.kind = kind;
+    this.excerpt = excerpt;
   }
 }

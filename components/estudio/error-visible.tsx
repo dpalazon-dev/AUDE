@@ -6,10 +6,12 @@ import { ErrorDeEstudio } from "@/components/estudio/llamar";
 export interface ErrorVisible { texto: string; detalle?: string }
 
 /** El error de una operación de Estudio, listo para pintar. Si falló la llamada al modelo, la frase del proveedor sigue
- * al mensaje de la operación y el texto original queda plegado; cualquier otro error se muestra tal cual. */
+ * al mensaje de la operación y el texto original queda plegado; si el modelo respondió algo inservible, el mensaje va solo
+ * y el motivo, plegado. Cualquier otro error se muestra tal cual. */
 export function errorVisible(e: unknown, porDefecto: string): ErrorVisible {
 	if (e instanceof ErrorDeEstudio && e.failure) {
-		const { summary, detail, model } = e.failure;
+		const { summary, detail, model, kind } = e.failure;
+		if (kind !== "provider") return { texto: `${summary}.`, detalle: detail };
 		const { frase } = explicarErrorDelProveedor(detail, model);
 		return { texto: `${summary}: ${frase}`, ...(detail.trim() !== frase ? { detalle: detail } : {}) };
 	}

@@ -12,6 +12,7 @@ function fixture(t: TestContext, { judge = JSON.stringify(JUDGE) as string | nul
   let clock = Date.UTC(2026, 10, 11, 9);
   let n = 0;
   const calls: string[] = [];
+  const events: { evento: string; datos: Record<string, unknown> }[] = [];
   const inference = {
     async catalog() { return { slots: { strong: { model: { provider: 'p', id: 'm' } } } }; },
     async complete(request: { context: { systemPrompt: string } }) {
@@ -24,9 +25,10 @@ function fixture(t: TestContext, { judge = JSON.stringify(JUDGE) as string | nul
   } as unknown as Inferencia;
   const service = createPracticeService(store, {
     inference, now: () => new Date(clock += 60_000).toISOString(), newId: () => `id${++n}`, timeZone: 'Europe/Madrid', signal: new AbortController().signal,
+    registrarEvento: (evento, datos) => { events.push({ evento, datos }); },
   });
   store.saveUnit(unit({ id: 'u1', createdAt: '2026-11-10T09:00:00.000Z', origin: { kind: 'sondeo', chatId: 'chat-1' } }), null);
-  return { store, service, calls, advance: (ms: number) => { clock += ms; } };
+  return { store, service, calls, events, advance: (ms: number) => { clock += ms; } };
 }
 
 test('a full attempt: start, cue, answer, freeze with contrast, self-grade', async t => {
@@ -106,4 +108,33 @@ test('a malformed task from the model writes neither a task nor an attempt', asy
   await assert.rejects(f.service.start({ unitId: 'u1', confidence: 50 }), /tarea válida/);
   assert.deepEqual(f.store.listTasks(), []);
   assert.deepEqual(f.store.listAttempts(), []);
+});
+
+test('a task reply that cannot be used leaves its reason and the start of the reply in the log', async t => {
+  const long = 'sin json '.repeat(400);
+  for (const [task, causa, motivo] of [
+    [long, 'no-json', 'the reply has no readable JSON object'],
+    [JSON.stringify({ ...TASK, cues: ['1', '2'] }), 'format', 'the reply does not match the task format: expected 5 cues, got 2'],
+  ] as const) {
+    const f = fixture(t, { task });
+    await assert.rejects(f.service.start({ unitId: 'u1', confidence: 50 }), /no devolvió una tarea válida/);
+    assert.equal(f.events.length, 1);
+    const { evento, datos } = f.events[0]!;
+    assert.equal(evento, 'estudio-modelo-invalido');
+    assert.deepEqual({ operacion: datos.operacion, modelo: datos.modelo, causa: datos.causa, motivo: datos.motivo }, { operacion: 'generar-tarea', modelo: 'm', causa, motivo });
+    assert.equal(datos.extracto, task.slice(0, 2000));
+  }
+});
+
+test('a judgment that cannot be used is logged with its operation when the attempt is frozen', async t => {
+  const f = fixture(t, { judge: 'ni una llave' });
+  const { attempt } = await f.service.start({ unitId: 'u1', confidence: 50 });
+  await f.service.freeze({ attemptId: attempt.id });
+  assert.deepEqual(f.events.map(e => [e.evento, e.datos.operacion, e.datos.causa]), [['estudio-modelo-invalido', 'contrastar', 'no-json']]);
+});
+
+test('the own-question scaffold is logged under its own operation', async t => {
+  const f = fixture(t);
+  await assert.rejects(f.service.startOwn({ unitId: 'u1', confidence: 50, question: 'P', answer: 'R' }), /no devolvió una tarea válida/);
+  assert.deepEqual(f.events.map(e => [e.evento, e.datos.operacion, e.datos.causa]), [['estudio-modelo-invalido', 'andamiar-tarea', 'format']]);
 });

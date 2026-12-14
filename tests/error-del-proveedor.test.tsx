@@ -40,24 +40,24 @@ describe("explicarErrorDelProveedor", () => {
 
 describe("el chat", () => {
 	it("explica el error guardado de un proveedor con clave y pliega el original", () => {
-		assert.deepEqual(errorDelChat({ message: GEMINI_429, provider: "google", model: MODELO }), {
+		assert.deepEqual(errorDelChat({ message: GEMINI_429, provider: "google", model: MODELO}), {
 			texto: `Algo salió mal: Se ha agotado la cuota de ${MODELO}. Espera a que se renueve o elige otro modelo.`,
 			detalle: GEMINI_429,
 		});
 	});
 	it("un error de texto libre sale como «Otro», con el detalle", () => {
-		assert.deepEqual(errorDelChat({ message: "fetch failed", provider: "google", model: MODELO }), { texto: "Algo salió mal: El proveedor devolvió un error.", detalle: "fetch failed" });
+		assert.deepEqual(errorDelChat({ message: "fetch failed", provider: "google", model: MODELO}), { texto: "Algo salió mal: El proveedor devolvió un error.", detalle: "fetch failed" });
 	});
 	it("ChatGPT y las suscripciones conservan su mensaje", () => {
 		for (const provider of ["chatgpt", "xai-subscription"]) {
-			assert.deepEqual(errorDelChat({ message: "Tu sesión de ChatGPT ha caducado.", provider, model: MODELO }), { texto: "Algo salió mal: Tu sesión de ChatGPT ha caducado." });
+			assert.deepEqual(errorDelChat({ message: "Tu sesión de ChatGPT ha caducado.", provider, model: MODELO}), { texto: "Algo salió mal: Tu sesión de ChatGPT ha caducado." });
 		}
 	});
 	it("un error que no es de una respuesta del modelo se deja como está", () => {
 		assert.deepEqual(errorDelChat({ message: "Boom" }), { texto: "Algo salió mal: Boom" });
 	});
 	it("la falta de actividad se explica también en ChatGPT", () => {
-		assert.match(errorDelChat({ message: IDLE_TIMEOUT_MESSAGE, provider: "chatgpt", model: MODELO }).texto, /El modelo dejó de responder durante 90 s/);
+		assert.match(errorDelChat({ message: IDLE_TIMEOUT_MESSAGE, provider: "chatgpt", model: MODELO}).texto, /El modelo dejó de responder durante 90 s/);
 	});
 });
 
@@ -68,7 +68,7 @@ describe("la pantalla del Intento", () => {
 	);
 
 	it("la frase sigue al mensaje de la operación y el JSON queda solo dentro de «Detalles»", () => {
-		const e = new ErrorDeEstudio("x", { summary: "El modelo no devolvió una tarea válida", detail: GEMINI_429, model: MODELO });
+		const e = new ErrorDeEstudio("x", { summary: "El modelo no devolvió una tarea válida", detail: GEMINI_429, model: MODELO, kind: "provider" });
 		const html = pantalla(errorVisible(e, "por defecto"));
 		assert.match(html, /El modelo no devolvió una tarea válida: Se ha agotado la cuota de modelo-de-prueba\./);
 		assert.match(html, /<details[^>]*><summary[^>]*>Detalles<\/summary><pre[^>]*>[^<]*RESOURCE_EXHAUSTED/);
@@ -77,7 +77,7 @@ describe("la pantalla del Intento", () => {
 	});
 
 	it("un error de texto libre del proveedor sale como «Otro» con el detalle", () => {
-		const html = pantalla(errorVisible(new ErrorDeEstudio("x", { summary: "El modelo no devolvió una tarea válida", detail: "fetch failed", model: MODELO }), ""));
+		const html = pantalla(errorVisible(new ErrorDeEstudio("x", { summary: "El modelo no devolvió una tarea válida", detail: "fetch failed", model: MODELO, kind: "provider" }), ""));
 		assert.match(html, /El modelo no devolvió una tarea válida: El proveedor devolvió un error\./);
 		assert.match(html, /Detalles<\/summary><pre[^>]*>fetch failed/);
 	});
@@ -86,5 +86,25 @@ describe("la pantalla del Intento", () => {
 		const html = pantalla(errorVisible(new Error("Configura el modelo fuerte en Ajustes."), "por defecto"));
 		assert.match(html, /Configura el modelo fuerte en Ajustes\./);
 		assert.doesNotMatch(html, /Detalles/);
+	});
+});
+
+describe("la pantalla del Intento ante una respuesta inservible (ticket 16)", () => {
+	const nada = () => {};
+	const html = (detail: string, kind: "no-json" | "format") => renderToStaticMarkup(
+		<PantallaConfianzaEstudio titulo="Caminos mínimos" confianza={50} ocupado={false} mensaje={null} acciones={{ cambiar: nada, empezar: nada, salir: nada }}
+			error={errorVisible(new ErrorDeEstudio("x", { summary: "El modelo no devolvió una tarea válida", detail, model: MODELO, kind }), "")} />,
+	);
+
+	it("el mensaje va solo y el motivo plegado en «Detalles»", () => {
+		const motivo = "the reply does not match the task format: expected 5 cues, got 2";
+		const salida = html(motivo, "format");
+		assert.match(salida, /El modelo no devolvió una tarea válida\./);
+		assert.doesNotMatch(salida, /válida: /);
+		assert.match(salida, new RegExp(`Detalles</summary><pre[^>]*>${motivo}`));
+	});
+
+	it("sin JSON también deja el motivo en «Detalles»", () => {
+		assert.match(html("the reply has no readable JSON object", "no-json"), /Detalles<\/summary><pre[^>]*>the reply has no readable JSON object/);
 	});
 });

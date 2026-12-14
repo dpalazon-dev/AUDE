@@ -1,5 +1,5 @@
 /** Una llamada al modelo que falló: sus partes, para que la pantalla explique el error del proveedor y pliegue el original. */
-export interface FalloDelModelo { summary: string; detail: string; model: string }
+export interface FalloDelModelo { summary: string; detail: string; model: string; kind: "provider" | "no-json" | "format" }
 
 /** El error de una operación de Estudio; `failure` solo viene cuando falló la llamada al modelo. */
 export class ErrorDeEstudio extends Error {
