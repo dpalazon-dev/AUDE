@@ -195,6 +195,9 @@ async function montar(extra: Partial<React.ComponentProps<typeof LectorEstudio>>
 		deseleccionar: () => act(async () => { seleccion = null; doc.dispatchEvent(evento("selectionchange")); }),
 		seleccionSinSoltar: (quote: string) => { seleccion = { isCollapsed: false, anchorNode: null, rangeCount: 0, toString: () => quote }; },
 		pulsar: (el: Element) => act(async () => { el.dispatchEvent(evento("click")); }),
+		tecla: (el: Element, key: string) => act(async () => { el.dispatchEvent(evento("keydown", { key })); }),
+		enfocar: (el: Element) => act(async () => { el.dispatchEvent(evento("focusin")); }),
+		desenfocar: (el: Element) => act(async () => { el.dispatchEvent(evento("focusout")); }),
 	};
 }
 const panel = (doc: Document) => doc.querySelector('[aria-label="Pasaje seleccionado"]');
@@ -225,6 +228,51 @@ describe("pulsar una línea con nota", () => {
 		p.seleccionSinSoltar("algo");
 		await p.pulsar(linea(p.doc, 2)!);
 		assert.equal(panel(p.doc), null);
+	});
+});
+
+describe("el teclado en una línea con nota", () => {
+	const A = pasaje("a", 2, 3, { simbolo: "?", texto: "no lo entiendo" });
+
+	it("la primera línea de la nota es un botón focalizable con nombre; las demás líneas y las sin nota, no", () => {
+		const doc = pintar({ pasajes: [A] });
+		const l2 = linea(doc, 2)!;
+		assert.equal(l2.getAttribute("role"), "button");
+		assert.equal(l2.getAttribute("tabindex"), "0");
+		assert.equal(l2.getAttribute("aria-label"), "Abrir la nota de l. 2–3");
+		assert.ok(clases(l2).includes("anillo-foco"));
+		for (const n of [1, 3, 4]) {
+			assert.equal(linea(doc, n)!.getAttribute("role"), null);
+			assert.equal(linea(doc, n)!.getAttribute("tabindex"), null);
+		}
+	});
+
+	it("la nota de una sola línea también es un botón con su nombre", () => {
+		const doc = pintar({ pasajes: [pasaje("s", 4, 4)] });
+		assert.equal(linea(doc, 4)!.getAttribute("aria-label"), "Abrir la nota de l. 4");
+	});
+
+	it("Intro y Espacio abren la nota, como el clic; otras teclas no", async () => {
+		for (const tecla of ["Enter", " "]) {
+			const p = await montar({ pasajes: [A] });
+			await p.tecla(linea(p.doc, 2)!, "Tab");
+			assert.equal(panel(p.doc), null);
+			await p.tecla(linea(p.doc, 2)!, tecla);
+			assert.equal(panel(p.doc)!.getAttribute("data-block-id"), "a");
+			assert.equal(panel(p.doc)!.querySelector("[data-lugar]")!.textContent, "l. 2–3");
+			await act(async () => { root!.unmount(); }); root = null;
+		}
+	});
+
+	it("virtualizado, la línea con el foco sigue pintada aunque salga de la vista, y deja de estarlo al perder el foco", async () => {
+		const p = await montar({ lineas: texto(20000), pasajes: [pasaje("a", 4, 6)] });
+		await p.enfocar(linea(p.doc, 4)!);
+		await p.desplazarA(10000);
+		assert.ok(linea(p.doc, 4) !== null, "la línea con el foco se ha desmontado");
+		assert.equal(linea(p.doc, 4)!.getAttribute("role"), "button");
+		await p.desenfocar(linea(p.doc, 4)!);
+		await p.espera();
+		assert.equal(linea(p.doc, 4), null);
 	});
 });
 

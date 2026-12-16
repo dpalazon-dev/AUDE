@@ -6,7 +6,8 @@
  * con sus espacios.
  *
  * Las líneas que cubre una nota se ven con un fondo (con el símbolo de la nota junto al número, si lo tiene) y al pulsarlas se abre
- * la nota. Hasta `UMBRAL_DE_VIRTUALIZACION` líneas se pintan todas, con la selección y la búsqueda nativas del navegador; por
+ * la nota. Con el teclado, como los pasajes del lector PDF: la primera línea de cada nota es un botón (un Tab por nota) e Intro o
+ * Espacio la abren, con el anillo `anillo-foco` del sistema de diseño. Hasta `UMBRAL_DE_VIRTUALIZACION` líneas se pintan todas, con la selección y la búsqueda nativas del navegador; por
  * encima solo se pintan las que están a la vista (más un margen), y las de los extremos de la selección en curso, para que una
  * selección larga siga citando bien.
  */
@@ -15,7 +16,7 @@ import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/rea
 import { cn } from "@/lib/utils";
 import { significado, tintaDe } from "./pagina";
 import { clasesDeLinea, pasajeDeCadaLinea, type LineaAnotada, type PasajeAnotado } from "./pasajes-lector";
-import type { LineasDocumento, RangoDeLineas } from "./documentos";
+import { localizadorDeLineas, type LineasDocumento, type RangoDeLineas } from "./documentos";
 
 /** Con más líneas que estas, la vista solo pinta las que se ven. */
 export const UMBRAL_DE_VIRTUALIZACION = 5000;
@@ -41,14 +42,18 @@ export function VistaDeLineas(props: PropiedadesVista) {
 /** Dónde está una línea virtualizada: su posición en la lista y cómo se mide, porque las líneas largas se parten. */
 interface PuestoVirtual { indice: number; inicio: number; medir(el: HTMLDivElement | null): void }
 
-function Fila({ n, texto, ancho, marcada, anotada, conSimbolos, abrirNota, puesto }: {
+function Fila({ n, texto, ancho, marcada, anotada, conSimbolos, abrirNota, puesto, alEnfocar, alSoltarElFoco }: {
 	n: number; texto: string; ancho: number; marcada: boolean; anotada: LineaAnotada | undefined;
 	/** Si el texto tiene alguna línea anotada, todas dejan el hueco del símbolo para que el texto quede alineado. */
 	conSimbolos: boolean;
 	abrirNota?(pasaje: PasajeAnotado): void;
 	puesto?: PuestoVirtual;
+	alEnfocar?(n: number): void;
+	alSoltarElFoco?(n: number): void;
 }) {
 	const pasaje = anotada?.pasaje;
+	/** Solo la primera línea de la nota es un botón: el resto de sus líneas sigue respondiendo al ratón. */
+	const comoBoton = pasaje && anotada.primera && pasaje.rango ? pasaje : null;
 	const simbolo = anotada?.primera ? pasaje?.simbolo ?? null : null;
 	return (
 		<div
@@ -57,7 +62,12 @@ function Fila({ n, texto, ancho, marcada, anotada, conSimbolos, abrirNota, puest
 			data-linea={n} data-destacada={marcada ? "true" : undefined}
 			data-pasaje={pasaje?.blockId} data-notebook-id={pasaje?.notebookId} data-estado={pasaje?.estado ?? undefined}
 			onClick={pasaje ? () => abrirNota?.(pasaje) : undefined}
-			className={cn("flex gap-3 rounded-sm px-1", pasaje && ["cursor-pointer", clasesDeLinea(pasaje)], marcada && "bg-accent")}
+			{...(comoBoton && {
+				role: "button", tabIndex: 0, "aria-label": `Abrir la nota de ${localizadorDeLineas(comoBoton.rango!)}`,
+				onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirNota?.(comoBoton); } },
+				onFocus: () => alEnfocar?.(n), onBlur: () => alSoltarElFoco?.(n),
+			})}
+			className={cn("flex gap-3 rounded-sm px-1", pasaje && ["cursor-pointer", clasesDeLinea(pasaje)], comoBoton && "anillo-foco", marcada && "bg-accent")}
 		>
 			<span aria-hidden="true" style={{ minWidth: `${ancho}ch` }} className="shrink-0 select-none text-right tabular-nums text-muted-foreground">{n}</span>
 			{conSimbolos && (simbolo
@@ -117,6 +127,9 @@ function VistaVirtualizada({ lineas, destacado, pasajes = SIN_PASAJES, abrirNota
 	/** Se sabe al pintar: `scroller` es null si la lista no está en nada que se desplace. */
 	const [entorno, setEntorno] = useState<{ scroller: HTMLElement | null; margen: number } | null>(null);
 	const [extremos, setExtremos] = useState<number[]>([]);
+	/** La línea con el foco de teclado: sigue pintada aunque salga de la vista, o el foco caería al documento. */
+	const [enfocada, setEnfocada] = useState<number | null>(null);
+	const soltarElFoco = useCallback((n: number) => setEnfocada(actual => (actual === n ? null : actual)), []);
 
 	useLayoutEffect(() => {
 		const el = lista.current;
@@ -140,8 +153,9 @@ function VistaVirtualizada({ lineas, destacado, pasajes = SIN_PASAJES, abrirNota
 	const rangeExtractor = useCallback((rango: Range) => {
 		const indices = new Set(defaultRangeExtractor(rango));
 		for (const n of extremos) if (n <= rango.count) indices.add(n - 1);
+		if (enfocada !== null && enfocada <= rango.count) indices.add(enfocada - 1);
 		return [...indices].sort((a, b) => a - b);
-	}, [extremos]);
+	}, [extremos, enfocada]);
 
 	const margen = entorno?.margen ?? 0;
 	const virtualizador = useVirtualizer({
@@ -167,7 +181,7 @@ function VistaVirtualizada({ lineas, destacado, pasajes = SIN_PASAJES, abrirNota
 				return (
 					<Fila
 						key={item.key} n={n} texto={lineas.lines[item.index]!} ancho={ancho} marcada={marcada} anotada={porLinea.get(n)}
-						conSimbolos={porLinea.size > 0} abrirNota={abrirNota}
+						conSimbolos={porLinea.size > 0} abrirNota={abrirNota} alEnfocar={setEnfocada} alSoltarElFoco={soltarElFoco}
 						puesto={{ indice: item.index, inicio: item.start - margen, medir: virtualizador.measureElement }}
 					/>
 				);
