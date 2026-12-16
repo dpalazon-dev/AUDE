@@ -2,7 +2,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Inferencia, Instrucciones, Aprendizaje, ContextoHerramientas, Herramientas } from './entorno.ts';
 import { aportacion } from './aporta.ts';
-import { LENSES, PRECEDENCE, PROBE_INSTRUCTIONS, STUDY_INSTRUCTIONS, TEACH_INSTRUCTIONS } from './instructions.ts';
+import { CHAT_INSTRUCTIONS, LENSES, PRECEDENCE, PROBE_INSTRUCTIONS, STUDY_INSTRUCTIONS, TEACH_INSTRUCTIONS } from './instructions.ts';
 import { createOperations } from './operations.ts';
 import { createLecturas, faltaDefinir } from './armazon.ts';
 import { leerInicio, leerPorDecidir } from './inicio.ts';
@@ -76,13 +76,13 @@ export interface EstudioDeps {
 export interface Estudio {
   /** Las operaciones de la interfaz (`/api/estudio`), por nombre. */
   operaciones: Record<string, Operacion>;
-  /** Lo que Estudio añade a las instrucciones del agente en este turno (vacío si no es el sondeador ni el tutor). */
+  /** Lo que Estudio añade a las instrucciones del agente en este turno (vacío si no es el agente de charla, el sondeador ni el tutor). */
   instruccionesPara(context: ContextoHerramientas): string[];
   /** La práctica de la unidad de la conversación para escribirla antes del siguiente mensaje de quien estudia, o null si no hay nada nuevo que decir (solo lee). */
   practicaDeLaUnidad(chatId: string, mensajes: readonly MensajeDeConversacion[]): NotaDePractica | null;
   /** Lo que quien estudia decidió sobre las propuestas del tutor en la conversación y el modelo aún no sabe, para escribirlo antes de su siguiente mensaje; null si no hay nada nuevo (solo lee). */
   decisionesDeLasPropuestas(chatId: string, mensajes: readonly MensajeDeConversacion[]): NotaDeDecisiones | null;
-  /** Herramientas del sondeador y del tutor para un turno (ninguna para otros agentes). */
+  /** Herramientas del agente de charla, el sondeador y el tutor para un turno (ninguna para otros agentes). */
   herramientas(context: ContextoHerramientas): ReturnType<Herramientas['create']>;
   /** La lista de conversaciones cambió (se creó, renombró, borró…). */
   alCambiarChats(): void;
@@ -396,12 +396,13 @@ export function crearEstudio(deps: EstudioDeps): Estudio {
 
   // La precedencia va la primera (la ficha `precedencia` de aporta.ts, también): el orden de esta lista es el del prompt.
   const instrucciones: Instrucciones[] = [
-    { agents: ['prober', 'teacher'], text: PRECEDENCE },
-    { agents: ['prober', 'teacher'], text: STUDY_INSTRUCTIONS },
+    { agents: ['chat', 'prober', 'teacher'], text: PRECEDENCE },
+    { agents: ['chat', 'prober', 'teacher'], text: STUDY_INSTRUCTIONS },
+    { agents: ['chat'], text: CHAT_INSTRUCTIONS },
     { agents: ['prober'], text: PROBE_INSTRUCTIONS },
     { agents: ['teacher'], text: TEACH_INSTRUCTIONS },
-    { agents: ['prober', 'teacher'], text: LENSES },
-    { agents: ['prober', 'teacher'], text: context => sessions.briefingFor(context) },
+    { agents: ['chat', 'prober', 'teacher'], text: LENSES },
+    { agents: ['chat', 'prober', 'teacher'], text: context => sessions.briefingFor(context) },
   ];
 
   // Lo borrado mientras Estudio no estaba activo.

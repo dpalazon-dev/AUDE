@@ -43,6 +43,7 @@ import {
 	type SteerMessage,
 	type VisualResult,
 	buildProbeHandoffSteer,
+	buildProbeStartSteer,
 } from "../src/core/contracts.ts";
 import { composeInstructions, createTeacherAgent } from "../src/agent/teacher-agent.ts";
 import { createTeacherTools } from "../src/agent/tools.ts";
@@ -972,6 +973,29 @@ describe("wake pipeline (src/server/jobs.ts)", () => {
 		assert.equal(firedHandoff.chatId, chat.id);
 		assert.equal(firedHandoff.steers.length, 1);
 		assert.equal(firedHandoff.steers[0]!.id, `steer_probe_${chat.id}`, "the handoff IS the wake turn's input");
+	});
+
+	it("delivers a PROBE START steer (chat→probe) the same way — the prober's wake turn", async () => {
+		const chat = chatStore.createChat("Test: probe start wake");
+		trackChat(chat.id);
+		// A concluded start_probe: persisted call + successful result, no open question.
+		chatStore.saveMessages(chat.id, nativeToolMessages("teach me calc", "start_probe", "call-sp", { intent: "learn", time: null, request: "calc" }).map((m) =>
+			m.role === "toolResult" ? ({ ...m, details: { ok: true } } as never) : m));
+		const start = buildProbeStartSteer(chat.id);
+		assert.equal(start.id, `steer_probe_start_${chat.id}`, "its own deterministic id, distinct from the probe_done handoff");
+		let seen: { chatId: string; steers: SteerMessage[] } | undefined;
+		setTurnRunner(async (cid, input) => {
+			seen = { chatId: cid, steers: (input as SteerInput).steers as SteerMessage[] };
+			return 200;
+		});
+
+		await deliverJobResult(start);
+		await waitFor(() => seen !== undefined, 8000, "start wake fired");
+		assert.equal(seen!.chatId, chat.id);
+		assert.equal(seen!.steers.length, 1);
+		assert.equal(seen!.steers[0]!.id, start.id, "the start marker IS the wake turn's input");
+		assert.equal(steerDelivered([start], buildProbeStartSteer(chat.id).id), true);
+		assert.equal(steerDelivered([start], buildProbeHandoffSteer(chat.id).id), false, "the two seams never shadow each other");
 	});
 
 	it("a redelivered handoff dedupes via the transcript (idempotent by steer id)", async () => {

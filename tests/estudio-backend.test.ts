@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { crearEstudio } from '../src/estudio/estudio.ts';
 
-type Agente = 'prober' | 'teacher' | 'practice';
+type Agente = 'chat' | 'prober' | 'teacher' | 'practice';
 
 function dependencias(root: string, controller = new AbortController()) {
   const emitted: string[] = [];
@@ -42,7 +42,7 @@ async function fixture(t: TestContext) {
     precedence: (agent: Agente) => instrucciones(agent)[0]!,
     /** Las lentes y las lecturas de calidad y alineación (ticket 38): siguen a la del sondeador o a la del tutor y preceden al informe. */
     lenses: (agent: Agente) => instrucciones(agent)[3]!,
-    study: () => instrucciones('teacher')[1]!, probe: () => instrucciones('prober')[2]!, teach: () => instrucciones('teacher')[2]!,
+    study: () => instrucciones('teacher')[1]!, chat: () => instrucciones('chat')[2]!, probe: () => instrucciones('prober')[2]!, teach: () => instrucciones('teacher')[2]!,
     briefing: (c: { chatId: string; agent: Agente }) => instrucciones(c.agent, c.chatId).at(-1)!,
   };
 }
@@ -113,8 +113,10 @@ test('a refused tool call reports an error result instead of throwing', async t 
   assert.equal(result.isError, true);
 });
 
-test('instructions and tools go to the prober and teacher only', async t => {
+test('instructions and tools go to the chat agent, the prober and the teacher only', async t => {
   const f = await fixture(t);
+  assert.equal(f.instrucciones('chat').length, 5);
+  assert.deepEqual(f.tools('chat').map(tool => tool.name), f.tools('prober').map(tool => tool.name));
   assert.equal(f.instrucciones('prober').length, 5);
   assert.equal(f.instrucciones('teacher').length, 5);
   assert.deepEqual(f.instrucciones('practice'), []);
@@ -131,7 +133,7 @@ test('instructions and tools go to the prober and teacher only', async t => {
 // Ticket 37 (stories 43 to 45, 49 and 50): who wins when instructions clash is written down, first, for both agents.
 test('the precedence rule opens the Study instructions of both agents, and no line asserts the cause of an error', async t => {
   const f = await fixture(t);
-  for (const agent of ['prober', 'teacher'] as const) {
+  for (const agent of ['chat', 'prober', 'teacher'] as const) {
     const first = f.precedence(agent);
     assert.ok(first.startsWith('## Which instructions win'), agent);
     assert.match(first, /You are Aude's tutor[^\n]*never present yourself as the agent of another product/, agent);
@@ -152,7 +154,7 @@ test('the precedence rule opens the Study instructions of both agents, and no li
 // Ticket 38 (stories 46 and 47; ADR 0012): the lenses read an object each, never the person, and the readings are offered and never saved.
 test('the lenses and the quality and alignment readings are Study instructions of both agents, each lens tied to its object and none to the person', async t => {
   const f = await fixture(t);
-  for (const agent of ['prober', 'teacher'] as const) {
+  for (const agent of ['chat', 'prober', 'teacher'] as const) {
     const lenses = f.lenses(agent);
     assert.ok(lenses.startsWith('## Lenses for reading quality and alignment'), agent);
     assert.match(lenses, /\*\*Bloom, in two dimensions\*\* reads a capability, a criterion or a practice prompt: which cognitive process it asks for and on which kind of knowledge/, agent);
@@ -170,40 +172,41 @@ test('the lenses and the quality and alignment readings are Study instructions o
   assert.ok(f.precedence('prober').startsWith('## Which instructions win'));
 });
 
-// Ticket 07 of the second UX round (story 22): the prober takes every new conversation's first turn (the core builds the teacher only after probe_done),
-// so the framing lives in its prompt alone.
-test('the prober opens a new conversation by asking once what he wants from it and how much time he has', async t => {
+// Fase de charla: the chat agent takes every new conversation's first turns, so the framing lives in its prompt; the prober only reads it.
+test('the chat agent asks once what he wants and how much time he has, then calls start_probe', async t => {
   const f = await fixture(t);
-  const probe = f.probe();
-  const framing = /## Framing the conversation[\s\S]*?(?=\n## |$)/.exec(probe)?.[0] ?? '';
+  const chat = f.chat();
+  const framing = /## Framing the conversation[\s\S]*?(?=\n## |$)/.exec(chat)?.[0] ?? '';
   assert.match(framing, /ask_user_question/);
   for (const intent of [/learn something new/, /reconstruct or review/, /resolve a specific doubt/, /apply it to a problem of his own/]) assert.match(framing, intent);
   assert.match(framing, /how much time he has/);
   assert.match(framing, /once/);
-  // Before the goal is made concrete, and so before his own account: it orients the dump and the probe, it replaces neither.
-  assert.ok(probe.indexOf('## Framing the conversation') < probe.indexOf('## Before bracketing: his own account'));
-  assert.match(framing, /does not replace his own account or the probe/);
+  assert.match(framing, /start_probe with his intent, his time \(null if he gave none\) and one sentence/);
+  // «Empezar» or his own words start it; a conversation opened from a unit is framed without waiting for it.
+  assert.match(framing, /«Empezar»[^\n]*in his own words/);
   // What the study context or his opening message already answers is not asked; a unit does not answer it.
-  assert.match(framing, /retrieval attempt[\s\S]*passage[^\n]*skip the framing/);
+  assert.match(framing, /retrieval attempt[\s\S]*passage[^\n]*do what its context says[^\n]*Never call start_probe/);
   assert.match(framing, /from a unit[^\n]*ask the framing/);
   assert.match(framing, /request to start already states what he wants[^\n]*skip/);
-  assert.match(framing, /specific doubt[^\n]*no time question/);
-  // His answer goes where the teacher reads it: probe_done's summary.
-  assert.match(framing, /probe_done[^\n]*summary/);
+  assert.match(framing, /specific doubt[^\n]*no time question[^\n]*do not call start_probe/);
+  assert.match(framing, /Never repeat the framing/);
+  // The study layers travel with it: roles, lenses, plan and knowledge base.
+  assert.match(chat, /he recalls → he builds → he explains → you critique/);
+  assert.ok(f.precedence('chat').startsWith('## Which instructions win'));
+  assert.ok(f.lenses('chat').startsWith('## Lenses for reading quality and alignment'));
+  assert.match(f.instrucciones('chat')[1]!, /estudio_estado/);
+  // Nobody else carries the framing.
+  assert.doesNotMatch(f.probe(), /Framing the conversation/);
   assert.doesNotMatch(f.teach(), /Framing the conversation/);
 });
 
-// Presentación del tutor (23-nov-2026, punto 3): a free conversation opens as brief chat; «Empezar» or his own words start it.
-test('a free conversation chats briefly until he asks to start, then frames it', async t => {
+test('the prober no longer chats or frames: it reads the framing from the start_probe call and never asks it again', async t => {
   const f = await fixture(t);
   const probe = f.probe();
-  const chat = /## Chat before starting[\s\S]*?(?=\n## |$)/.exec(probe)?.[0] ?? '';
-  assert.match(chat, /without a unit, a passage of the reader or a retrieval attempt/);
-  assert.match(chat, /briefly/);
-  assert.match(chat, /ask him no questions and call no question tool \(ask_user_question, quiz, explain\)/);
-  assert.match(chat, /«Empezar»[^\n]*in his own words/);
-  assert.match(chat, /opened with a context skips this chat/);
-  assert.ok(probe.indexOf('## Chat before starting') < probe.indexOf('## Framing the conversation'));
+  assert.doesNotMatch(probe, /Chat before starting/);
+  assert.match(probe, /## The framing is already done[\s\S]*start_probe call[\s\S]*Never ask it again/);
+  assert.match(probe, /## Before bracketing: his own account/);
+  assert.ok(probe.indexOf('## The framing is already done') < probe.indexOf('## Before bracketing: his own account'));
   assert.doesNotMatch(f.teach(), /Chat before starting/);
 });
 
@@ -226,8 +229,8 @@ test('the teacher is told to propose one unit per lesson with the plan map, and 
 test('aporta lists every instruction it registers and a Spanish line for every tool it gives', async t => {
   const f = await fixture(t);
   const aporta = await f.call('aporta') as { instrucciones: { id: string; agentes: string[] }[]; herramientas: { nombre: string; descripcion: string }[] };
-  assert.deepEqual(aporta.instrucciones.map(i => i.agentes), [['prober', 'teacher'], ['prober', 'teacher'], ['prober'], ['teacher'], ['prober', 'teacher'], ['prober', 'teacher']]);
-  assert.deepEqual(aporta.instrucciones.map(i => i.id), ['precedencia', 'plan-y-conocimiento', 'arranque-y-sondeo', 'cierre-de-bloque', 'lentes', 'resumen-de-arranque']);
+  assert.deepEqual(aporta.instrucciones.map(i => i.agentes), [['chat', 'prober', 'teacher'], ['chat', 'prober', 'teacher'], ['chat'], ['prober'], ['teacher'], ['chat', 'prober', 'teacher'], ['chat', 'prober', 'teacher']]);
+  assert.deepEqual(aporta.instrucciones.map(i => i.id), ['precedencia', 'plan-y-conocimiento', 'charla-y-encuadre', 'arranque-y-sondeo', 'cierre-de-bloque', 'lentes', 'resumen-de-arranque']);
   assert.deepEqual(aporta.herramientas.map(h => h.nombre), f.tools().map(tool => tool.name));
   for (const h of aporta.herramientas) assert.doesNotMatch(h.descripcion, /\b(the|learner)\b/i, h.nombre);
 });

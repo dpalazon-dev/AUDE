@@ -8,8 +8,10 @@ import { APP_IDENTITY, piEngineFor, type PiEngine } from "./models.ts";
 import { effectivePromptSegments } from "./prompt-segments.ts";
 import {
 	askUserQuestionTool,
+	createChatTools,
 	createProberTools,
 	createTeacherTools,
+	type ChatToolContext,
 	type ProbeDoneContext,
 	type ProberToolContext,
 	type TeacherToolContext,
@@ -28,7 +30,7 @@ import type { ChatGPTRequestCycle } from "./chatgpt-request-cycle.ts";
 import { usageWasAdmitted } from "./subscription-request-cycle.ts";
 
 /**
- * The two teaching-side agents (docs/archive/probe-teach-split.md): the PROBER and
+ * The teaching-side agents (docs/archive/probe-teach-split.md): the CHAT agent, the PROBER and
  * the TEACHER. Same transcript, different prompts and tool sets; the
  * chat-handler constructs ONE per request off the transcript's seam
  * (probe_done = teacher) — the STATELESS per-turn engine (docs/
@@ -53,12 +55,12 @@ import { usageWasAdmitted } from "./subscription-request-cycle.ts";
 
 /** Which agent's prompt directory to compose. Practice (2026-10-04)
  *  composes ONLY its own directory — see prompt-segments.ts. */
-export type AgentKind = "prober" | "teacher" | "practice";
+export type AgentKind = "chat" | "prober" | "teacher" | "practice";
 
 /** Reserve conversation builtins even when role/mechanics/settings gates hide them.
  * New builtin names must join this catalog; actual turn tools are reserved too. */
 export const CONVERSATION_TOOL_NAMES = Object.freeze([
-	...QUESTION_TOOLS, ...TOGGLEABLE_TOOLS, "probe_done", "read", "ls", "find", "grep",
+	...QUESTION_TOOLS, ...TOGGLEABLE_TOOLS, "probe_done", "start_probe", "read", "ls", "find", "grep",
 	"plan_init", "list_sessions", "list_propositions", "problem", "conclude", sendToUserTool.name,
 ] as const);
 
@@ -97,6 +99,7 @@ export function composeInstructions(kind: AgentKind, switches?: Record<string, b
 // an override file written while its switch is ON must flip the next
 // turn's composition; the cache serves only the switches-less path.
 const composedInstructions: Record<AgentKind, string> = {
+	chat: composeInstructions("chat"),
 	prober: composeInstructions("prober"),
 	teacher: composeInstructions("teacher"),
 	practice: composeInstructions("practice"),
@@ -309,6 +312,15 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 }
 
 /**
+ * The CHAT agent: free conversation, the first phase of every teaching chat. Its registry is the
+ * conversation set (tools.ts createChatTools); its only exit is start_probe, which queues the
+ * prober's wake (see tools/start-probe.ts) and is the transcript seam the handler keys on.
+ */
+export function createChatAgent(ctx: ChatToolContext, opts: AgentBuildOptions = {}) {
+	return baseAgentOptions("chat", opts, Object.values(createChatTools(ctx, opts.toolToggles)));
+}
+
+/**
  * The PROBER (agent A): the quizzing tool (quiz, or explain under free
  * recall — no nodeId either way) + ask + probe_done, lean on
  * probing doctrine. Its whole job is bracketing the learner's edge and
@@ -384,8 +396,9 @@ export function createPracticeAgent(ctx: PracticeToolContext, opts: AgentBuildOp
 	return baseAgentOptions("practice", opts, Object.values(practiceTools(ctx, gate)));
 }
 
+export type ChatAgent = ReturnType<typeof createChatAgent>;
 export type ProberAgent = ReturnType<typeof createProberAgent>;
 export type TeacherAgent = ReturnType<typeof createTeacherAgent>;
 export type PracticeAgent = ReturnType<typeof createPracticeAgent>;
-export type TeachingAgent = ProberAgent | TeacherAgent | PracticeAgent;
+export type TeachingAgent = ChatAgent | ProberAgent | TeacherAgent | PracticeAgent;
 

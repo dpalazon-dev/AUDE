@@ -18,6 +18,7 @@ export const FICHAS_INSTRUCCIONES: Readonly<Record<string, FichaInstruccion>> = 
 	"teacher/40-jobs.md": { nombre: "Investigación y archivos", proposito: "Encarga verificaciones en la web en segundo plano y lee tus archivos de fuentes." },
 	"teacher/50-demos.md": { nombre: "Demos y figuras", proposito: "Construye demos interactivas y figuras precisas en vez de describirlas." },
 	"teacher/55-images.md": { nombre: "Tus imágenes", proposito: "Muestra y anota sobre las imágenes que aportas." },
+	"chat/00-base.md": { nombre: "Base de la charla", proposito: "Para qué existe la charla: contestar a lo que dices y nada más, sin medir ni enseñar, hasta que pidas empezar." },
 	"practice/00-base.md": { nombre: "Base de la práctica", proposito: "Para qué existe la práctica: que lo que ya sabes salga y funcione; empieza directamente con problemas." },
 	"practice/10-doctrine.md": { nombre: "Cómo practica", proposito: "Plantea problemas en tres modos, según lo que entrena cada uno, y cómo los acompaña y cierra." },
 	"shared/10-voice.md": { nombre: "Voz", proposito: "Sin elogios ni entusiasmo fingido; los errores se nombran claramente." },
@@ -49,7 +50,7 @@ export interface PasoCadena {
 export function cadenaDeAgente(
 	rutas: readonly string[],
 	estudio: readonly { nombre: string; agentes: readonly string[] }[],
-	agente: "teacher" | "prober" | "practice",
+	agente: "chat" | "teacher" | "prober" | "practice",
 ): PasoCadena[] {
 	return [
 		...rutas.map((ruta) => ({ nombre: fichaInstruccion(ruta).nombre, deEstudio: false })),

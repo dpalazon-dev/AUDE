@@ -8,7 +8,7 @@
  */
 import type { CallUsage } from "./chat.ts";
 import type { LhMessage, LhMarkerMessage } from "../native-messages.ts";
-import { newHandoffMessage } from "../native-messages.ts";
+import { newHandoffMessage, newProbeStartMessage } from "../native-messages.ts";
 import { trabajoResuelta } from "../a2ui/trabajo.ts";
 import type { A2uiCreateSurface } from "../a2ui/protocolo.ts";
 
@@ -468,6 +468,12 @@ function abortText(kind: JobKind): string {
 
 export function buildProbeHandoffSteer(chatId: string): SteerMessage {
 	return newHandoffMessage(chatId);
+}
+
+/** The chat→probe wake (queued by start_probe): same pipeline as the probe handoff, content is
+ *  PROBE_START_TEXT. Deterministic id per chat. */
+export function buildProbeStartSteer(chatId: string): SteerMessage {
+	return newProbeStartMessage(chatId);
 }
 
 /** True when the transcript already carries this steer — idempotent

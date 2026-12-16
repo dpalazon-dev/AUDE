@@ -33,7 +33,7 @@ export interface Aprendizaje {
 	getSession(id: string): ChatRecord | null;
 }
 
-export type TipoAgente = "prober" | "teacher" | "practice";
+export type TipoAgente = "chat" | "prober" | "teacher" | "practice";
 export interface ContextoHerramientas {
 	readonly chatId: string;
 	readonly agent: TipoAgente;
