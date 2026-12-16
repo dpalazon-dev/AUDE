@@ -43,7 +43,7 @@ const { chatDeLaLlamada, conConcesionesDelChat, enChat } = await import("../src/
 const { fileAccessPolicy: serverPolicy, conversationFileGrants } = await import("../src/server/file-access.ts");
 const { chatStore } = await import("../src/store/chats.ts");
 const { readTool, createReadTool } = await import("../src/agent/tools/read.ts");
-const { createProberTools, createTeacherTools } = await import("../src/agent/tools.ts");
+const { createChatTools, createProberTools, createTeacherTools } = await import("../src/agent/tools.ts");
 const { practiceTools } = await import("../src/agent/tools/practice.ts");
 const { createTeacherAgent, createProberAgent, createPracticeAgent } = await import("../src/agent/teacher-agent.ts");
 const { runPdfReaderAgent } = await import("../src/agent/subagents/pdf-reader.ts");
@@ -227,6 +227,7 @@ describe("el contexto del chat se fija al construir cada registro", () => {
 	const uno = path.join(solo, "uno.md");
 	const chatStoreFake = (id: string) => ({ chatId: id, chatStore: { getChat: () => null, saveImageSnapshot: () => {} } as unknown as ChatStore, jobStore: {} as JobStore, spawn: () => {}, deliver: () => {} });
 	const builders: Array<[string, (id: string) => Record<string, AgentTool<any>>]> = [
+		["chat", (id) => createChatTools(chatStoreFake(id))],
 		["prober", (id) => createProberTools(chatStoreFake(id))],
 		["teacher", (id) => createTeacherTools(chatStoreFake(id))],
 		["practice", (id) => practiceTools(chatStoreFake(id))],

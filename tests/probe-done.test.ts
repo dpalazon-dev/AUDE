@@ -154,15 +154,20 @@ function probeResult(overrides: Partial<Extract<LhMessage, { role: "toolResult" 
 }
 
 const probeCall = () => assistantWithCall("probe", "probe_done", { assessment: ASSESSMENT });
+/** A prior `probe` call: the record is already mid-probe (legacy start), so the phase is probe, not chat. */
+const probeStarted = (): LhMessage[] => [
+	assistantWithCall("started", "probe", {}),
+	probeResult({ id: "started-result", toolCallId: "call_started", toolName: "probe" }),
+];
 const failedProbeCall = (stopReason: "error" | "aborted"): LhMessage => ({ ...probeCall(), stopReason } as LhMessage);
 const incompleteProbes: Array<[string, () => LhMessage[]]> = [
 	["unmatched call", () => [probeCall()]],
 	["errored result", () => [probeCall(), probeResult({ isError: true })]],
 	["explicit refusal without isError", () => [probeCall(), probeResult({ details: { ok: false, error: "refused" } })]],
-	["result without a call", () => [probeResult()]],
+	["result without a call", () => [...probeStarted(), probeResult()]],
 	["wrong call id", () => [probeCall(), probeResult({ toolCallId: "other" })]],
 	["wrong result tool name", () => [probeCall(), probeResult({ toolName: "plan_init" })]],
-	["wrong call tool name", () => [assistantWithCall("probe", "plan_init", {}), probeResult()]],
+	["wrong call tool name", () => [...probeStarted(), assistantWithCall("probe", "plan_init", {}), probeResult()]],
 	["result before the call", () => [probeResult(), probeCall()]],
 	["failed calling generation", () => [failedProbeCall("error"), probeResult({ details: { ok: true } })]],
 	["aborted calling generation", () => [failedProbeCall("aborted"), probeResult({ details: { ok: true } })]],

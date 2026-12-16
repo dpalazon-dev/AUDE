@@ -1,5 +1,6 @@
 import type { Usage } from "@earendil-works/pi-ai";
 import {
+	createChatAgent,
 	createPracticeAgent,
 	createProberAgent,
 	createTeacherAgent,
@@ -54,7 +55,7 @@ import { sideChats, type SideChatService } from "./side-chat.ts";
 import { SIDE_CONTEXT_BUDGET_ERROR, sideBudgetRetryDrops, sideContextWindow } from "./side-context-budget.ts";
 import { registerTurn, rememberTurnFailure, unregisterTurn } from "./turn-runs.ts";
 import { persistTurn, triggerExtraction, TurnPersistenceError } from "./turn-service.ts";
-import { hasProbeDone, hasUnresolvedQuestion } from "../core/native-messages.ts";
+import { hasProbeDone, hasProbeStarted, hasUnresolvedQuestion } from "../core/native-messages.ts";
 import { composeInstructions } from "../agent/teacher-agent.ts";
 import { ensureCompacted, kickCompaction, effectiveThresholdTokens, projectedContextTokens, compactionInFlight } from "./compaction.ts";
 import { COMPACTION_RESERVE_TOKENS } from "../core/compaction.ts";
@@ -75,7 +76,7 @@ import {
 	type TurnInput,
 } from "../core/input-events.ts";
 import { steerDelivered } from "../core/contracts.ts";
-import type {CallUsage} from "../core/contracts.ts";
+import type {CallUsage, ChatRecord} from "../core/contracts.ts";
 import { motivoDeError } from "../agent/error-de-conexion.ts";
 
 /**
@@ -228,6 +229,19 @@ export async function handleChatRequest(
 	}
 	return handleChatInput(chatId, input, buildAgent, sideContext);
 }
+
+
+/** Which agent serves the next turn, read off the transcript seams (nothing is stored): practice sessions
+ *  always get the practitioner; a concluded probe_done means the teacher; a started probe (a concluded
+ *  start_probe, or a legacy probe call) means the prober; before that the chat is still a conversation. */
+export function agentForTurn(kind: ChatRecord["kind"], messages: readonly LhMessage[]): "practice" | "teacher" | "prober" | "chat" {
+	if (kind === "practice") return "practice";
+	if (hasProbeDone(messages)) return "teacher";
+	return hasProbeStarted(messages) ? "prober" : "chat";
+}
+
+/** The summarizer's wording per agent (compaction). */
+const COMPACTION_KIND = { practice: "practice", teacher: "teach", prober: "probe", chat: "chat" } as const;
 
 /**
  * The turn composition: one input event → native record appends → one
@@ -382,7 +396,7 @@ export async function handleChatInput(
 			engine: compactionEngine,
 			canStart: () => !isTurnRunning(chatId) && connectionBackgroundAllowed(conversation.provider),
 			modelId: modelIdForCompaction,
-			kind: record.kind === "practice" ? "practice" : hasProbeDone(record.messages) ? "teach" : "probe",
+			kind: COMPACTION_KIND[agentForTurn(record.kind, record.messages)],
 			includeReasoning: effective.compaction.includeReasoning,
 			thresholdTokens,
 			systemPromptTokens,
@@ -594,11 +608,13 @@ export async function handleChatInput(
 
 	// AGENT CONSTRUCTION BRANCH (docs/archive/probe-teach-split.md §2): the transcript
 	// is the seam — a probe_done call in the record means the probe is
-	// concluded: build the TEACHER (planning + the full toolset). Otherwise
-	// the session is still probing: build the PROBER (quiz/ask + probe_done).
+	// concluded: build the TEACHER (planning + the full toolset). A started probe
+	// (start_probe concluded, or a legacy probe call) builds the PROBER (quiz/ask +
+	// probe_done); before that the chat is still a conversation: the CHAT agent.
 	// Both share this whole composition (write-ahead persist, liveness,
 	// steers, usage, extraction) — only the agent differs.
-	const teaching = hasProbeDone(agentMessages);
+	const agentKind = agentForTurn(record.kind, agentMessages);
+	const teaching = agentKind === "teacher";
 	// BYOK (owner, 2026-09-22): the conversation chain was resolved by the
 	// turn gate above (chat.model override → strong slot → refused) — the
 	// engine build is pure from here; thinking levels clamp natively.
@@ -725,6 +741,20 @@ export async function handleChatInput(
 						// The registry drop's signal (2026-09-20): no live engine
 						// = no research tool in the teacher's registry.
 						searchAvailable,
+					},
+					agentOpts,
+				)
+			: agentKind === "chat"
+			? createChatAgent(
+					{
+						chatId,
+						chatStore: stores.chatStore,
+						// The chat to probe wake (start_probe), same pipeline as probe_done.
+						deliver: (steer) => void deliverJobResult(steer),
+						jobStore: stores.jobStore,
+						spawn: (job, input) => void jobRunner.runJob(job.id, input),
+						searchAvailable,
+						...(graphToolsEnabled(effective) ? { graphStore: stores.graphStore } : {}),
 					},
 					agentOpts,
 				)
@@ -893,7 +923,7 @@ export async function handleChatInput(
 							engine: kickEngine,
 							canStart: () => !isTurnRunning(chatId) && connectionBackgroundAllowed(spec.provider),
 							modelId: kickModelId,
-							kind: freshRecord.kind === "practice" ? "practice" : hasProbeDone(freshRecord.messages) ? "teach" : "probe",
+							kind: COMPACTION_KIND[agentForTurn(freshRecord.kind, freshRecord.messages)],
 							includeReasoning: fresh.compaction.includeReasoning,
 							thresholdTokens: effectiveThresholdTokens(
 								fresh.compaction?.thresholdTokens,

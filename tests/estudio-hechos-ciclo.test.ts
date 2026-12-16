@@ -121,23 +121,26 @@ const contextoUnidad = (unitId: string) => ({ role: 'custom', customType: 'study
 const pregunta = (id: string, toolName = 'ask_user_question') => ({ role: 'assistant', content: [{ type: 'toolCall', id, name: toolName, arguments: {} }], stopReason: 'toolUse', timestamp: 2 });
 const respuesta = (id: string, details: unknown, toolName = 'ask_user_question') => ({ role: 'toolResult', toolCallId: id, toolName, content: [], details, isError: false, timestamp: 3 });
 
+/** El paso de la charla al sondeo: start_probe concluido. Lo que se pregunta antes es el encuadre, no el volcado. */
+const inicioDelSondeo = () => [pregunta('sp', 'start_probe'), respuesta('sp', { ok: true }, 'start_probe')];
+
 test('sin volcado, la primera respuesta libre al sondeador en una conversación de la unidad se guarda como su volcado', async t => {
   const f = await fixture(t);
   const unit = await unidad(f);
-  f.turno('chat-1', [contextoUnidad(unit.id), pregunta('q1'), respuesta('q1', { kind: 'ask', questionText: '¿Qué sabes ya?', text: 'Que relaja aristas.' })]);
+  f.turno('chat-1', [contextoUnidad(unit.id), ...inicioDelSondeo(), pregunta('q1'), respuesta('q1', { kind: 'ask', questionText: '¿Qué sabes ya?', text: 'Que relaja aristas.' })]);
   const u = await leer(f, unit);
   assert.equal(u.volcado?.texto, 'Que relaja aristas.');
   assert.equal(u.volcado?.origen, 'sondeo');
   assert.equal(u.ciclo.orientar, 'hecho');
   // Un turno posterior con otra respuesta no lo cambia.
-  f.turno('chat-1', [contextoUnidad(unit.id), pregunta('q1'), respuesta('q1', { kind: 'ask', text: 'Que relaja aristas.' }), pregunta('q2'), respuesta('q2', { kind: 'ask', text: 'Otra cosa' })]);
+  f.turno('chat-1', [contextoUnidad(unit.id), ...inicioDelSondeo(), pregunta('q1'), respuesta('q1', { kind: 'ask', text: 'Que relaja aristas.' }), pregunta('q2'), respuesta('q2', { kind: 'ask', text: 'Otra cosa' })]);
   assert.equal((await leer(f, unit)).volcado?.texto, 'Que relaja aristas.');
 });
 
 test('lo escrito en «Otra» de una pregunta con opciones también es respuesta libre', async t => {
   const f = await fixture(t);
   const unit = await unidad(f);
-  f.turno('chat-1', [contextoUnidad(unit.id), pregunta('q1'), respuesta('q1', { kind: 'ask', answers: [], other: 'Sé poco: solo BFS.' })]);
+  f.turno('chat-1', [contextoUnidad(unit.id), ...inicioDelSondeo(), pregunta('q1'), respuesta('q1', { kind: 'ask', answers: [], other: 'Sé poco: solo BFS.' })]);
   assert.equal((await leer(f, unit)).volcado?.texto, 'Sé poco: solo BFS.');
 });
 
@@ -145,7 +148,7 @@ test('el sondeo no deja volcado si quien estudia salta la pregunta, si ya había
   const f = await fixture(t);
   const unit = await unidad(f);
   // Saltada: la respuesta libre de una pregunta posterior no es su volcado.
-  f.turno('salta', [contextoUnidad(unit.id), pregunta('q1'), respuesta('q1', { kind: 'ask', dismissed: true }), pregunta('q2'), respuesta('q2', { kind: 'ask', text: 'Una aclaración' })]);
+  f.turno('salta', [contextoUnidad(unit.id), ...inicioDelSondeo(), pregunta('q1'), respuesta('q1', { kind: 'ask', dismissed: true }), pregunta('q2'), respuesta('q2', { kind: 'ask', text: 'Una aclaración' })]);
   // Después de probe_done ya no es el volcado del sondeo.
   f.turno('tarde', [contextoUnidad(unit.id), pregunta('p', 'probe_done'), respuesta('p', { ok: true }, 'probe_done'), pregunta('q1'), respuesta('q1', { kind: 'ask', text: 'Tarde' })]);
   // Una conversación de pasaje, aunque lleve la unidad, no pide volcado.
@@ -155,8 +158,27 @@ test('el sondeo no deja volcado si quien estudia salta la pregunta, si ya había
   assert.equal((await leer(f, unit)).volcado, null);
 
   await f.call('guardar-volcado', { unitId: unit.id, texto: 'El de la página' });
-  f.turno('despues', [contextoUnidad(unit.id), pregunta('q1'), respuesta('q1', { kind: 'ask', text: 'El del sondeo' })]);
+  f.turno('despues', [contextoUnidad(unit.id), ...inicioDelSondeo(), pregunta('q1'), respuesta('q1', { kind: 'ask', text: 'El del sondeo' })]);
   assert.equal((await leer(f, unit)).volcado?.texto, 'El de la página');
+});
+
+test('el encuadre de la charla no es el volcado: solo cuenta lo que se responde al sondeador tras start_probe', async t => {
+  const f = await fixture(t);
+  const unit = await unidad(f);
+  const encuadre = [pregunta('f1'), respuesta('f1', { kind: 'ask', questionText: '¿Cuánto tiempo tienes?', text: '20 minutos' })];
+  // Solo charla (encuadre respondido, sondeo sin empezar): sin volcado.
+  f.turno('charla', [contextoUnidad(unit.id), ...encuadre]);
+  assert.equal((await leer(f, unit)).volcado, null);
+  // Con el sondeo empezado, la primera pregunta del sondeador es la que cuenta.
+  f.turno('sondeo', [contextoUnidad(unit.id), ...encuadre, ...inicioDelSondeo(), pregunta('q1'), respuesta('q1', { kind: 'ask', text: 'Que relaja aristas.' })]);
+  assert.equal((await leer(f, unit)).volcado?.texto, 'Que relaja aristas.');
+});
+
+test('un registro anterior a la fase de charla (con una llamada de sondeo y sin start_probe) conserva su volcado', async t => {
+  const f = await fixture(t);
+  const unit = await unidad(f);
+  f.turno('antiguo', [contextoUnidad(unit.id), pregunta('q1'), respuesta('q1', { kind: 'ask', text: 'Sé poco.' }), pregunta('p1', 'probe')]);
+  assert.equal((await leer(f, unit)).volcado?.texto, 'Sé poco.');
 });
 
 // ─── Fuente trabajada y reconstrucción ───────────────────────────────────────

@@ -1,5 +1,6 @@
 import type { LecturasArmazon, EstadoGrupo } from '../armazon.ts';
 import { formatLinesLocator, placeOf } from '../documents/lineas.ts';
+import { repasoRelativo } from '../calendar.ts';
 import { fields, id, text } from '../study/schema.ts';
 import type { StudyStore } from '../study/store.ts';
 import { describirOp } from '../study/proposals.ts';
@@ -75,6 +76,7 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
   function deUnidad(unitId: string): ContextoConversacion {
     unidadActiva(unitId);
     const u = deps.lecturas.unidad(unitId, null);
+    const hoy = deps.lecturas.hoy();
     const ciclo = (labels: Record<EstadoGrupo, string>, names: [string, string, string, string]) =>
       [u.ciclo.orientar, u.ciclo.exponer, u.ciclo.reconstruir, u.ciclo.mantener].map((g, i) => `${names[i]} ${labels[g]}`).join('; ');
     const fuentes = u.fuentes.map(f => ({
@@ -97,7 +99,8 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
       `Study cycle: ${ciclo(GRUPO_EN, ['orient', 'expose and capture', 'reconstruct and contrast', 'maintain and use'])}.`,
       ...(fuentes.length ? ['Sources:', ...fuentes.map(f => `- ${f.en}`)] : ['No sources linked yet.']),
       ...(intentos.length ? ['Recent attempts, most recent first:', ...intentos.map(i => `- ${i.en}`)] : ['No attempts yet.']),
-      ...(u.proximoRepaso ? [`Next review fixed by the regulator: ${u.proximoRepaso}`] : []),
+      ...(u.proximoRepaso ? [`Next review fixed by the regulator: ${u.proximoRepaso} (${repasoRelativo(u.proximoRepaso, hoy)})`] : []),
+      ...(u.proximoRepaso && u.proximoRepaso <= hoy ? ['This review is due now. The application fixed that date and it decides when he reviews: do not advise against it or postpone it for spacing, and if he asks whether to review now, say it is due and offer to start.'] : []),
       ...(u.volcado
         ? [`His initial dump for this unit (${u.volcado.fecha.slice(0, 10)}), written by him without AI: what he knew, believed, did not know and wondered before studying it.`, ...quoted(cut(u.volcado.texto, DUMP_MAX))]
         : ['He has not written his initial dump for this unit yet.']),

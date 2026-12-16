@@ -117,7 +117,7 @@ interface SegmentInfo {
 	shared: boolean;
 }
 
-type PromptView = Record<"teacher" | "prober" | "practice", SegmentInfo[]>;
+type PromptView = Record<"chat" | "teacher" | "prober" | "practice", SegmentInfo[]>;
 type PromptRow = SegmentInfo & { usageHint?: string };
 
 /** Compose: one tool toggled, the rest of the section carried verbatim.
@@ -276,6 +276,7 @@ export interface PromptSection {
  *  Pure — exported for tests. */
 export function sectionedSegments(view: PromptView): PromptSection[] {
 	const agents = [
+		{ id: "chat", label: "Charla" },
 		{ id: "teacher", label: "Tutor" },
 		{ id: "prober", label: "Sondeador" },
 		{ id: "practice", label: "Práctica" },
@@ -302,6 +303,7 @@ export function sectionedSegments(view: PromptView): PromptSection[] {
 
 /** Las tarjetas de «Instrucciones del sistema», en el orden en que actúan los agentes. */
 const PROMPT_CARDS = [
+	{ id: "chat", label: "Charla" },
 	{ id: "prober", label: "Sondeador" },
 	{ id: "teacher", label: "Tutor" },
 	{ id: "practice", label: "Práctica" },
