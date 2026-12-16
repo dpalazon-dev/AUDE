@@ -2,6 +2,16 @@
 
 All notable changes to Aude (formerly HarnessAcademico). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
 
+## [Unreleased]
+
+### Changed
+
+- In the chat, the tutor's activity (the tools it consults and its own reasoning) is now one readable line, for example "Consultó tu plan · Buscó en tu estudio (1 resultado)", instead of raw tool inputs and outputs and the model's reasoning in English. A tool that failed says so in plain words, and a tool without a readable name shows as "Usó una herramienta". Questions, proposals and interactive cards are unchanged.
+
+### Added
+
+- A new setting, "Mostrar detalles técnicos" (Ajustes, Apariencia, off by default), brings back the full detail: each tool's input and output, and the model's reasoning.
+
 ## [0.7.0] - 2026-12-16
 
 Teaching conversations open with a chat before any probing, the tutor no longer talks you out of a review that is due today, and annotated lines can be opened from the keyboard.

@@ -480,6 +480,13 @@ export function AppearanceSection({
 					onChange={(on) => onSectionChange({ ...appearance, showReasoning: on })}
 				/>
 			</SettingsRow>
+			<SettingsRow label="Mostrar detalles técnicos" hint="Entradas y salidas de las herramientas y el razonamiento del modelo, tal cual. Si no, una línea legible" testid="row-show-technical-details">
+				<Toggle
+					checked={resolved.showTechnicalDetails}
+					label="Mostrar detalles técnicos"
+					onChange={(on) => onSectionChange({ ...appearance, showTechnicalDetails: on })}
+				/>
+			</SettingsRow>
 			{/* Letra de títulos (Aude, ux2 ticket 08): replaces the
 			    "Session names in serif" toggle. The section went Spanish in
 			    ux2 ticket 11b. */}

@@ -310,6 +310,12 @@ export function parseAppearanceSettingsBody(body: unknown): SettingsBodyResult<A
 		}
 		settings.showReasoning = raw.showReasoning;
 	}
+	if (raw.showTechnicalDetails !== undefined) {
+		if (typeof raw.showTechnicalDetails !== "boolean") {
+			return { ok: false, error: "showTechnicalDetails must be a boolean" };
+		}
+		settings.showTechnicalDetails = raw.showTechnicalDetails;
+	}
 	if (raw.sessionNameSerif !== undefined) {
 		if (typeof raw.sessionNameSerif !== "boolean") {
 			return { ok: false, error: "sessionNameSerif must be a boolean" };
