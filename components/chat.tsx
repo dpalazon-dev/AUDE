@@ -887,6 +887,7 @@ export function Chat({
 		phase: recording.destinationId === "main" ? recording.phase : "idle",
 		active: recording.destinationId === "main" && recording.active,
 		error: recording.destinationId === "main" ? recording.error : null,
+		aviso: recording.destinationId === "main" ? recording.aviso : null,
 		blocked: recording.destinationId !== "main" && recording.active,
 	};
 	/* When a dictation run ends, the bare composer takes focus (owner

@@ -2,6 +2,15 @@
 
 All notable changes to Aude (formerly HarnessAcademico). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
 
+## [Unreleased]
+
+Dictation now tells you why it produced no text, and Settings tells the truth about its language.
+
+### Added
+
+- When a dictation ends without text, the dictation bar and the notebook header say so in plain words: either the microphone gave no signal (the recorded audio is checked for any sound), or audio was heard but nothing was understood, which also points to Settings.
+- Settings → General → *Dictado por voz* now states that dictation detects the language by itself, that it cannot be forced, and which 25 languages it understands.
+
 ## [0.7.0] - 2026-12-16
 
 Teaching conversations open with a chat before any probing, the tutor no longer talks you out of a review that is due today, and annotated lines can be opened from the keyboard.

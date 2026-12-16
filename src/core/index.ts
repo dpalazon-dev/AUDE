@@ -133,3 +133,5 @@ export * from "./docling-estado.ts";
 export * from "./dictado-modelo.ts";
 // Aislamiento de widgets y demos: CSP sin red y reescritura de URLs antiguas de CDN a /vendor/ (H1/H7).
 export * from "./sandbox-html.ts";
+// Aude: señal del audio dictado e idiomas que entiende el dictado.
+export * from "./dictado-senal.ts";

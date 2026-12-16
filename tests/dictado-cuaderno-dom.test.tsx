@@ -87,3 +87,57 @@ test("el texto transcrito entra en el párrafo donde estaba el cursor, por su on
 	assert.equal(area.value, "Primera idea y segunda");
 	assert.equal(dom.document.activeElement, area);
 });
+
+test("un dictado sin texto en el cuaderno dice por qué, a la vista: sin señal del micrófono, o con audio que no se entendió (y entonces señala Ajustes)", async () => {
+	const dom = parseHTML("<html><body><div id='root'></div></body></html>");
+	const React = (await import("react")).default;
+	const { act } = await import("react");
+	const previous = new Map<string, PropertyDescriptor | undefined>();
+	class Worklet { static all: Worklet[] = []; port: { onmessage?: (e: { data: unknown }) => void } = {}; constructor() { Worklet.all.push(this); } connect() {} disconnect() {} }
+	let reply!: (r: Response) => void;
+	for (const [key, value] of Object.entries({
+		React, window: dom.window, document: dom.document, CustomEvent: dom.window.CustomEvent, Event: dom.window.Event,
+		HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
+		navigator: { userAgent: "", platform: "", mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } },
+		AudioContext: class { state = "running"; destination = {}; audioWorklet = { addModule: async () => {} }; createMediaStreamSource() { return { connect() {}, disconnect() {} }; } },
+		AudioWorkletNode: Worklet,
+		fetch: (url: string) => url === "/api/stt/model"
+			? Promise.resolve(Response.json({ estado: "listo", fase: null, descargado: 1, total: 1, porcentaje: null, mensaje: null }))
+			: new Promise<Response>((done) => { reply = done; }),
+	})) {
+		previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+		Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+	}
+	restore = () => { for (const [key, d] of previous) { if (d) Object.defineProperty(globalThis, key, d); else delete (globalThis as Record<string, unknown>)[key]; } };
+	const { DictadoCuaderno } = await import("../components/estudio/dictado-cuaderno.tsx");
+	function Pagina() {
+		const raiz = React.useRef<HTMLDivElement>(null);
+		return <div ref={raiz}><DictadoCuaderno raiz={raiz} /></div>;
+	}
+	const { createRoot } = await import("react-dom/client");
+	const root = createRoot(dom.document.getElementById("root")!);
+	dispose = async () => { await act(async () => { root.unmount(); }); };
+	await act(async () => { root.render(<Pagina />); });
+	const boton = () => dom.document.querySelector<HTMLButtonElement>("[data-dictar]")!;
+	const dictarYPararSin = async (muestra: number, indice: number) => {
+		await act(async () => { boton().click(); });
+		await act(async () => { Worklet.all[indice]!.port.onmessage?.({ data: { type: "audio", buffer: new Int16Array(2048).fill(muestra).buffer } }); });
+		await act(async () => { boton().click(); });
+		await act(async () => { reply(Response.json({ text: "" })); });
+	};
+
+	assert.equal(dom.document.querySelector("[data-dictado-aviso]"), null);
+	await dictarYPararSin(0, 0);
+	const sinSenal = dom.document.querySelector("[data-dictado-aviso]")!;
+	assert.equal(sinSenal.getAttribute("data-dictado-aviso"), "sin-senal");
+	assert.match(sinSenal.textContent!, /micrófono/);
+	assert.equal(sinSenal.querySelector("[data-abrir-ajustes]"), null, "Ajustes no arregla un micrófono mudo");
+
+	await dictarYPararSin(3000, 1);
+	const sinTexto = dom.document.querySelector("[data-dictado-aviso]")!;
+	assert.equal(sinTexto.getAttribute("data-dictado-aviso"), "sin-texto");
+	let abierto = 0;
+	dom.window.addEventListener("lh:ajustes-dictado", () => { abierto++; });
+	await act(async () => { sinTexto.querySelector<HTMLButtonElement>("[data-abrir-ajustes]")!.click(); });
+	assert.equal(abierto, 1);
+});

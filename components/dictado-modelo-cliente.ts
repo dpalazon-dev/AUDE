@@ -36,3 +36,9 @@ export const EVENTO_OFERTA_DICTADO = "lh:oferta-dictado";
 export function ofrecerPrepararDictado(): void {
 	window.dispatchEvent(new CustomEvent(EVENTO_OFERTA_DICTADO));
 }
+
+/** El aviso con el que el dictado pide abrir Ajustes en la fila del dictado (lo atiende `AbreAjustesDelDictado`). */
+export const EVENTO_AJUSTES_DICTADO = "lh:ajustes-dictado";
+export function abrirAjustesDelDictado(): void {
+	window.dispatchEvent(new CustomEvent(EVENTO_AJUSTES_DICTADO));
+}
