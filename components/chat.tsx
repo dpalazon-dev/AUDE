@@ -1581,6 +1581,10 @@ ${m.texto}` : m.texto);
 						if (renaming && e.target !== titleInputRef.current) titleInputRef.current?.blur();
 					}}
 				>
+					{/* The header content sits in the same 47rem column as the messages and the composer, so the title
+					    lines up with the column's left edge and the chips stay beside it. The header's own right
+					    padding (the window-controls gutter) still keeps everything clear of the Windows overlay. */}
+					<div className="mx-auto flex min-w-0 w-full max-w-[47rem] items-center gap-3 px-6">
 					{renaming ? (
 						<>
 							<input
@@ -1604,10 +1608,6 @@ ${m.texto}` : m.texto);
 								title="Renombrar esta conversación"
 								className="lh-no-drag min-w-[8ch] max-w-[70%] shrink-0 bg-transparent font-title text-xl tracking-tight caret-current outline-none [field-sizing:content]"
 							/>
-							{/* flex-1 spacer during rename too, so the chips stay at
-							    the right edge; clicks here commit via the header
-							    mousedown handler. */}
-							<div className="min-w-4 flex-1" aria-hidden="true" />
 						</>
 					) : (
 					<>
@@ -1628,9 +1628,6 @@ ${m.texto}` : m.texto);
 							{titleText}
 							</button>
 						</Hint>
-							{/* flex-1 spacer: keeps the chips at the right edge AND stays a
-							    drag surface (no carve-out) — the freed bar is grippable. */}
-							<div className="min-w-4 flex-1" aria-hidden="true" />
 					</>
 					)}
 					{/* The plan chip (owner, plan-placement round): session-level
@@ -1675,6 +1672,10 @@ ${m.texto}` : m.texto);
 					) : (
 						<PhaseChip phase={phases.at(-1) ?? "chat"} />
 					)}
+					{/* flex-1 spacer after the chips: they follow the title, and the free part of the bar stays a
+					    drag surface (during rename, clicks here commit via the header mousedown handler). */}
+					<div className="min-w-4 flex-1" aria-hidden="true" />
+					</div>
 				</TopBar>
 
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
