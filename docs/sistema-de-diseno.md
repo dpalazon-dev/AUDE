@@ -15,6 +15,20 @@ Todo el sistema sirve a una regla: **lo que es de la persona y lo que viene del 
 - Nada del tutor entra en las notas de la persona sin que lo acepte; mientras tanto sigue en el margen, en `prusia`. Al aceptarlo pasa al cuerpo y a `tinta`: ya es suyo.
 - Nunca pongas un texto de la persona en `prusia` ni una nota del tutor dentro del cuerpo de la persona.
 
+## Mínima interfaz, máxima claridad
+
+Cada pantalla responde a una pregunta de quien la mira: **«¿qué hago ahora?»**. Lo que no ayuda a responderla se quita, se pliega o espera a que haga falta. Ante una duda de diseño, primero se prueba a quitar y solo después a añadir. Decidido por David el 2026-12-16, tras su primer uso real.
+
+1. **Una acción principal por pantalla.** Lo secundario va al menú «…». Una acción no aparece en dos sitios de la misma pantalla.
+2. **Nada a cero ni vacío a la vista.** Una sección sin contenido no se pinta (ni contadores a 0 ni listas vacías); aparece cuando tiene algo, o se ofrece como acción cuando toca. El estado vacío de una pantalla entera sí se muestra, con su acción (ver «Estados»).
+3. **La procedencia, por excepción.** La regla de las dos voces se cumple marcando lo que escribió o dedujo el modelo, no etiquetando cada bloque de la persona como suyo: lo de la persona es lo normal y no lleva rótulo.
+4. **Un nombre y un icono por concepto.** Tutor (nunca «Profesor» ni «agente» en la interfaz), Unidad, Tema, Plan: el mismo nombre y el mismo icono en la barra lateral, los títulos y los botones. El glosario (`GLOSSARY.md`) manda sobre los nombres.
+5. **El estado se lee en la acción.** «Empezar» o «Continuar» ya dicen si algo está en marcha; no se añade una pastilla de estado que repita lo mismo. Un interruptor se rotula con lo que hace, no con un estado («Guardado» no es un interruptor).
+6. **Solo la fase actual.** Un proceso por pasos se ve como progreso y enseña el paso en curso; los demás no se abren hasta que tocan.
+7. **Cada aviso dice qué hacer, y una sola vez.** Un aviso sin acción posible sobra; el mismo hecho no se avisa en dos sitios de la misma pantalla.
+
+No entran en esta poda, porque sostienen el producto: la confirmación de toda Propuesta del tutor, la distinción entre lo tuyo y lo que dedujo la IA (aunque se muestre por excepción), el acceso por teclado y el foco visible.
+
 ## Referente
 
 Estilo **«papel tranquilo»**, del tipo de Notion: claro y cálido, sin líneas entre zonas (la barra lateral, la cabecera y el contenido se separan por un fondo apenas distinto), mucho aire y una columna de lectura estrecha con letra grande. Superficies planas, un color de texto fuerte y uno apagado, sin sombras salvo en lo que flota (menús, diálogos), movimiento corto y solo cuando explica un cambio. La página es del contenido (la prosa del tutor, las notas de quien estudia); los controles se retiran a la periferia y aparecen cuando hacen falta, como las acciones de un mensaje al pasar el ratón.
