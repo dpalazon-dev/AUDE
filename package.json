@@ -68,7 +68,7 @@
 		"@tiptap/starter-kit": "3.35.2",
 		"@tiptap/suggestion": "3.35.2",
 		"aria-hidden": "1.2.6",
-		"chart.js": "4.6.3",
+		"chart.js": "4.6.1",
 		"class-variance-authority": "^0.7.1",
 		"clsx": "^2.1.1",
 		"cmdk": "^1.1.1",
@@ -88,7 +88,7 @@
 		"mermaid": "^11.17.2",
 		"micromark-extension-math": "3.1.0",
 		"motion": "^13.5.1",
-		"next": "^16.5.1",
+		"next": "^16.4.6",
 		"pdfjs-dist": "^6.5.438",
 		"puppeteer-core": "^25.19.0",
 		"radix-ui": "^1.8.4",
@@ -109,7 +109,7 @@
 		"katex": "$katex"
 	},
 	"devDependencies": {
-		"@next/eslint-plugin-next": "^16.5.1",
+		"@next/eslint-plugin-next": "^16.4.6",
 		"@tailwindcss/postcss": "^4.3.5",
 		"@types/js-yaml": "4.0.9",
 		"@types/node": "^24.19.5",
