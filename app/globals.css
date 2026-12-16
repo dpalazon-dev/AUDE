@@ -131,11 +131,11 @@
 	--lh-lumbre-resaltado: #e9a93a59;
 	--lh-sobre-tinta: #faf8f5;
 	--lh-sobre-prusia: #ffffff;
-	/* THE READING SIZE = guide `prosa`: 17px (above the ladder's 16px
-	   --text-lg rung). Can't be var()-linked: @theme inline inlines
+	/* THE READING SIZE = guide `prosa`: 14px (same as the UI body
+	   rung; the 16px --text-lg rung sits above it). Can't be var()-linked: @theme inline inlines
 	   literals into utilities without emitting runtime vars. The Settings
 	   reading-size preference overrides it inline on <html>. */
-	--lh-prose-size: 17px;
+	--lh-prose-size: 14px;
 	/* Guide `prosa`: line-height 1.7. */
 	--lh-prose-leading: 1.7;
 	/* Markdown heading weight (appearance settings; 900 = the Black cut). */
