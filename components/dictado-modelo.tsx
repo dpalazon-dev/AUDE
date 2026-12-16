@@ -16,7 +16,7 @@ import { HostDialog } from "@/components/host-dialog";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { useNotifyHub } from "@/components/server-events";
 import { SettingsRow } from "@/components/settings/controls";
-import { DICTADO_TEMA, TAMANO_DICTADO, type DictadoEstado, type OperacionDictado } from "@/src/core";
+import { DICTADO_TEMA, TAMANO_DICTADO, TEXTO_IDIOMAS_DICTADO, type DictadoEstado, type OperacionDictado } from "@/src/core";
 import { EVENTO_OFERTA_DICTADO, leerEstadoDictado, pedirDictado } from "./dictado-modelo-cliente";
 
 /** Lee el estado y se suscribe a sus cambios (aviso `estudio-changed` de tema `dictado-estado`, y reconexión del canal).
@@ -119,6 +119,7 @@ export function DictadoModeloFila() {
 				<>
 					<span className="block" role="status" data-testid="dictado-modelo-estado">{textoDeEstado(modelo.estado)}</span>
 					{modelo.estado?.estado !== "listo" && <span className="block">{EXPLICACION}</span>}
+					<span className="block" data-testid="dictado-idiomas">{TEXTO_IDIOMAS_DICTADO}</span>
 				</>
 			}
 		>

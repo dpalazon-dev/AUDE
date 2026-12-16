@@ -14,6 +14,8 @@ All notable changes to Aude (formerly HarnessAcademico). The format follows [Kee
 ### Added
 
 - A new setting, "Mostrar detalles técnicos" (Ajustes, Apariencia, off by default), brings back the full detail: each tool's input and output, and the model's reasoning.
+- When a dictation ends without text, the dictation bar and the notebook header say so in plain words: either the microphone gave no signal (the recorded audio is checked for any sound), or audio was heard but nothing was understood, which also points to Settings.
+- Settings → General → *Dictado por voz* now states that dictation detects the language by itself, that it cannot be forced, and which 25 languages it understands.
 
 ## [0.7.0] - 2026-12-16
 

@@ -167,13 +167,43 @@ test("a missing engine shows the server's explanation and appends nothing", asyn
 	assert.equal(f.dictation.phase, "recording");
 });
 
-test("stopping with no captured audio sends no request", async () => {
+test("stopping with no captured audio sends no request and says the microphone gave no signal", async () => {
 	const f = await fixture(); await f.mount();
 	await act(async () => { f.dictation.toggle(); });
 	await act(async () => { f.dictation.stop(); });
 	assert.equal(f.state.requests.length, 0);
 	assert.equal(f.dictation.phase, "idle");
 	assert.deepEqual(f.state.appends, []);
+	assert.equal(f.dictation.aviso?.motivo, "sin-senal");
+});
+
+test("a silent recording that comes back empty says there was no microphone signal; the next click clears it", async () => {
+	const f = await fixture(); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	await act(async () => { Worklet.all[0]!.frame(0); f.dictation.stop(); });
+	await f.reply("");
+	assert.deepEqual(f.state.appends, []);
+	assert.equal(f.dictation.error, null);
+	assert.equal(f.dictation.aviso?.motivo, "sin-senal");
+	await act(async () => { f.dictation.toggle(); });
+	assert.equal(f.dictation.aviso, null);
+});
+
+test("a recording with signal that comes back empty says audio was heard but nothing understood", async () => {
+	const f = await fixture(); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	await act(async () => { Worklet.all[0]!.frame(3000); f.dictation.stop(); });
+	await f.reply("   ");
+	assert.deepEqual(f.state.appends, []);
+	assert.equal(f.dictation.aviso?.motivo, "sin-texto");
+});
+
+test("a dictation that produced text leaves no notice", async () => {
+	const f = await fixture(); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	await act(async () => { Worklet.all[0]!.frame(3000); f.dictation.stop(); });
+	await f.reply("Hola");
+	assert.equal(f.dictation.aviso, null);
 });
 
 test("cancel during transcription aborts the request and discards its text", async () => {
@@ -270,4 +300,18 @@ test("joinPcmFrames keeps frame order and bytes", () => {
 	const a = new Int16Array([1, 2]).buffer;
 	const b = new Int16Array([3]).buffer;
 	assert.deepEqual([...new Int16Array(joinPcmFrames([a, b]).buffer)], [1, 2, 3]);
+});
+
+test("the dictation bar shows a no-text notice in plain words, with a way to Settings only when audio was heard", async () => {
+	const { renderToStaticMarkup } = await import("react-dom/server");
+	const { DictationBar } = await import("../components/dictation.tsx");
+	const { AVISOS_SIN_TEXTO } = await import("../src/core/dictado-senal.ts");
+	const base = { phase: "idle", destinationId: "main", error: null, levelRef: { current: 0 }, active: false, toggle() {}, stop() {}, finish: async () => {}, cancel() {}, clearError() {}, toggleFor() {}, finishFor: async () => {} } as unknown as Dictation;
+	const sinSenal = renderToStaticMarkup(<DictationBar dictation={{ ...base, aviso: { motivo: "sin-senal", ...AVISOS_SIN_TEXTO["sin-senal"] } }} />);
+	assert.match(sinSenal, /No llega señal del micrófono/);
+	assert.doesNotMatch(sinSenal, /data-abrir-ajustes/);
+	const sinTexto = renderToStaticMarkup(<DictationBar dictation={{ ...base, aviso: { motivo: "sin-texto", ...AVISOS_SIN_TEXTO["sin-texto"] } }} />);
+	assert.match(sinTexto, /Se oyó audio, pero no se entendió/);
+	assert.match(sinTexto, /data-abrir-ajustes/);
+	assert.match(renderToStaticMarkup(<DictationBar dictation={base} />), /Dictar/);
 });

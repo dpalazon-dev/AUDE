@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2Icon, MicIcon } from "lucide-react";
 import { Hint } from "@/components/ui/hint";
 import { setDictationActive } from "@/components/dictation-state";
-import { leerEstadoDictado, ofrecerPrepararDictado } from "@/components/dictado-modelo-cliente";
-import { FALTA_DICTADO } from "@/src/core";
+import { abrirAjustesDelDictado, leerEstadoDictado, ofrecerPrepararDictado } from "@/components/dictado-modelo-cliente";
+import { AVISOS_SIN_TEXTO, FALTA_DICTADO, motivoSinTexto, type MotivoSinTexto } from "@/src/core";
 export { isDictationActive } from "@/components/dictation-state";
 
 /**
@@ -235,6 +235,10 @@ export function useDictationTarget(append: (text: string) => void, claimed: bool
 	}, [append, claimed]);
 }
 
+/** Un dictado que terminó sin texto, y por qué: `corto` cabe en la barra, `detalle` va en el tooltip. */
+export interface DictationNotice { motivo: MotivoSinTexto; corto: string; detalle: string }
+const avisoDe = (motivo: MotivoSinTexto): DictationNotice => ({ motivo, ...AVISOS_SIN_TEXTO[motivo] });
+
 export type DictationPhase = "idle" | "connecting" | "recording" | "stopping";
 
 export interface DictationDestination { id: string; append: (text: string) => void | Promise<void> }
@@ -248,6 +252,8 @@ export type Dictation = {
 	finishFor: (destinationId: string) => Promise<void>;
 	/** Terminal-state explanation, shown inside the wide button (cleared on the next start). */
 	error: string | null;
+	/** The run ended with no text (not a failure): no microphone signal, or audio the engine could not read. Cleared on the next start. */
+	aviso?: DictationNotice | null;
 	/** Latest observed RMS, 0..1 — sampled by the meter's own tick, never reset. */
 	levelRef: { current: number };
 	/** Not idle — from the click until the stop completes (the optimistic window). */
@@ -298,6 +304,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 	const disabledRef = useRef(disabled);
 	disabledRef.current = disabled;
 	const [error, setError] = useState<string | null>(null);
+	const [aviso, setAviso] = useState<DictationNotice | null>(null);
 	/** Latest RMS from the worklet — the meter samples this (dictate pattern). */
 	const levelRef = useRef(0);
 	/** Fresh fallback for the next start; a live run retains its own target. */
@@ -406,6 +413,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 		recordingTarget = target.append;
 		setDictationActive(true);
 		setError(null);
+		setAviso(null);
 		appendFailureRef.current = null;
 		setPhase("connecting");
 		bufferRef.current = []; // fresh run, fresh buffer (round 2)
@@ -493,16 +501,19 @@ export function useDictation({ append, destination = "primary", disabled = false
 		const frames = audioRef.current;
 		audioRef.current = [];
 		if (frames.length === 0) {
+			setAviso(avisoDe(motivoSinTexto(null)));
 			cleanup();
 			return;
 		}
 		const request = new AbortController();
 		requestRef.current = request;
-		transcribeLocally(joinPcmFrames(frames), request.signal).then(
+		const pcm = joinPcmFrames(frames);
+		transcribeLocally(pcm, request.signal).then(
 			(text) => {
 				if (gen !== genRef.current) return;
 				requestRef.current = null;
 				if (text) bufferRef.current.push(text);
+				else setAviso(avisoDe(motivoSinTexto(pcm)));
 				cleanup();
 			},
 			(e: unknown) => {
@@ -577,13 +588,14 @@ export function useDictation({ append, destination = "primary", disabled = false
 		toggleFor,
 		finishFor,
 		error,
+		aviso,
 		levelRef,
 		active: phase !== "idle",
 		toggle,
 		stop,
 		finish,
 		cancel,
-		clearError: () => setError(null),
+		clearError: () => { setError(null); setAviso(null); },
 	};
 }
 
@@ -600,7 +612,7 @@ export function useDictation({ append, destination = "primary", disabled = false
  *             (full text in the tooltip), cleared on the next click.
  */
 export function DictationBar({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
-	const { phase, error, levelRef, toggle, active, blocked } = dictation;
+	const { phase, error, aviso, levelRef, toggle, active, blocked } = dictation;
 	const [levels, setLevels] = useState<number[]>(() => new Array(METER_CELLS).fill(0));
 	/** Adaptive cell count (owner round 2): derived from the meter's
 	 *  measured width — narrow rows show fewer bars instead of
@@ -641,6 +653,32 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 		ro.observe(el);
 		return () => ro.disconnect();
 	}, [active]);
+
+	if (!active && aviso && !error) {
+		// Ended with no text: say why in plain words, right where the dictation is (the button still retries).
+		return (
+			<div className="flex w-full min-w-0 items-center gap-1.5" data-testid="dictation-aviso" data-motivo={aviso.motivo}>
+				<Hint label={aviso.detalle} side="top">
+					<button
+						type="button"
+						onClick={toggle}
+						disabled={disabled || blocked}
+						aria-label={`Dictado sin texto: ${aviso.detalle} Pulsa para intentarlo de nuevo`}
+						data-testid="dictation-toggle"
+						className="flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs text-muted-foreground shadow-lg backdrop-blur transition-colors hover:border-border hover:text-foreground"
+					>
+						<MicIcon className="size-3.5 shrink-0" />
+						<span role="status" className="min-w-0 truncate">{aviso.corto}</span>
+					</button>
+				</Hint>
+				{aviso.motivo === "sin-texto" && (
+					<button type="button" data-abrir-ajustes onClick={abrirAjustesDelDictado} className="h-7 shrink-0 rounded-md px-1.5 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+						Ajustes
+					</button>
+				)}
+			</div>
+		);
+	}
 
 	if (!active) {
 		return (

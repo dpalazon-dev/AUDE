@@ -15,6 +15,7 @@ import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { SettingsDialogProvider, useSettingsDialog } from "@/components/settings/settings-dialog.tsx";
 import { Tutorial } from "@/components/tutorial/tutorial";
 import { OfertaDictado } from "@/components/dictado-modelo";
+import { AbreAjustesDelDictado } from "@/components/abre-ajustes-del-dictado";
 import { Hint } from "@/components/ui/hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -973,6 +974,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 				<Tutorial />
 				{/* Sin el modelo de voz, el micrófono y Ctrl+D abren este cuadro para prepararlo. */}
 				<OfertaDictado />
+				<AbreAjustesDelDictado />
 			</SettingsDialogProvider></InteractionLayersProvider>
 		</HostContentRootContext.Provider>
 		</HostRouteLifetimeProvider>

@@ -87,6 +87,15 @@ describe("textos para quien no es técnico", () => {
 		assert.match(html, /data-tutorial="preparar-dictado"/);
 		assert.match(html, /audio nunca sale de tu equipo/);
 	});
+
+	it("la fila de Ajustes dice la verdad sobre el idioma: se detecta solo, no se elige, y cuáles entiende", () => {
+		const html = renderToStaticMarkup(<DictadoModeloFila />);
+		assert.match(html, /data-testid="dictado-idiomas"/);
+		assert.match(html, /detecta el idioma solo/);
+		assert.match(html, /no se puede forzar/);
+		assert.match(html, /español/);
+		assert.match(html, /inglés/);
+	});
 });
 
 /** Un canal de avisos que se dirige a mano. */

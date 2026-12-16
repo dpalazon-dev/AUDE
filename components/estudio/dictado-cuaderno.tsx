@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Loader2Icon, MicIcon, SquareIcon } from "lucide-react";
 import { METER_TICK_MS, rmsToMeter, useDictation } from "@/components/dictation";
+import { abrirAjustesDelDictado } from "@/components/dictado-modelo-cliente";
 import { cn } from "@/lib/utils";
 
 /** Los campos de la página donde se puede dictar. */
@@ -114,7 +115,7 @@ export function DictadoCuaderno({ raiz }: { raiz: RefObject<HTMLDivElement | nul
 		return () => { r.removeEventListener("focusout", salir); window.removeEventListener("lh:kbd-toggle-dictation", atajo); };
 	}, [raiz]);
 
-	const { phase, error, levelRef, active } = dictado;
+	const { phase, error, aviso, levelRef, active } = dictado;
 	const [niveles, setNiveles] = useState<number[]>(() => new Array(CELDAS).fill(0));
 	useEffect(() => {
 		if (!active) return;
@@ -134,6 +135,15 @@ export function DictadoCuaderno({ raiz }: { raiz: RefObject<HTMLDivElement | nul
 					title={error ? `Falló el dictado: ${error}. Pulsa para intentarlo de nuevo` : "Dictar donde está el cursor"}
 					className={cn("anillo-foco inline-flex size-7 items-center justify-center rounded-md hover:bg-accent", error ? "text-destructive" : "text-muted-foreground hover:text-foreground")}
 				><MicIcon className="size-4" aria-hidden="true" /></button>
+				{/* Terminó sin texto (no es un fallo): se dice por qué, a la vista, y si procede se señala Ajustes. */}
+				{aviso && !error && (
+					<span className="inline-flex min-w-0 items-center gap-1.5 font-sans text-xs text-muted-foreground" data-dictado-aviso={aviso.motivo}>
+						<span role="status" title={aviso.detalle} className="max-w-[16rem] truncate">{aviso.corto}</span>
+						{aviso.motivo === "sin-texto" && (
+							<button type="button" data-abrir-ajustes onClick={abrirAjustesDelDictado} className="anillo-foco shrink-0 rounded-sm underline underline-offset-2 hover:text-foreground">Ajustes</button>
+						)}
+					</span>
+				)}
 			</>
 		);
 	}
