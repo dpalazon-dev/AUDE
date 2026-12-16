@@ -18,8 +18,8 @@
  *
  * `PaginaPlanEstudio` es pura; `PaginaPlan` la conecta con Estudio.
  */
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
 	ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BookOpenIcon, CalendarIcon, ChartColumnIcon, ChevronDownIcon, ChevronRightIcon,
 	CircleCheckIcon, FileTextIcon, FlagIcon, GripVerticalIcon, LayersIcon, ListIcon, ListTodoIcon, NotebookPenIcon, PencilIcon, PlayIcon,
@@ -103,6 +103,9 @@ const ESTADOS: Record<FiltroEstado, string> = { todos: "Todos los estados", pend
 
 const idFila = (elementoId: string) => `elemento-${elementoId}`;
 
+/** Cuánto dura el resalte de la fila a la que lleva un tema de la barra lateral. */
+const MS_RESALTE_TEMA = 2500;
+
 /** La segunda línea de una fila: el estado real del tema (su unidad y su ciclo), sin inventar descripciones. */
 export function lineaDeEstado(e: ElementoPlan): string | null {
 	if (e.tipo !== "tema") return null;
@@ -128,7 +131,7 @@ const PESTANAS: { id: PestanaPlan; nombre: string; icono: typeof ListIcon }[] = 
 ];
 export const esPestanaPlan = (v: string | null | undefined): v is PestanaPlan => PESTANAS.some(p => p.id === v);
 
-export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, ocupado, error, acciones, pestana: pedida, alCambiarPestana, ahora }: {
+export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, ocupado, error, acciones, pestana: pedida, alCambiarPestana, tema = null, alConsumirTema, ahora }: {
 	plan: PlanLeido;
 	/** El plan está entre los favoritos de la barra lateral. */
 	favorito?: boolean;
@@ -140,6 +143,10 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 	/** La pestaña a la vista; sin ella, la página la lleva sola. `alCambiarPestana` avisa de lo que elige quien estudia. */
 	pestana?: PestanaPlan;
 	alCambiarPestana?: (p: PestanaPlan) => void;
+	/** El elemento al que se pidió llegar (`?tema=`, desde la barra lateral): se centra en el itinerario y se resalta un momento. */
+	tema?: string | null;
+	/** Avisa de que el elemento pedido ya se atendió, para que quien monta la página retire el parámetro. */
+	alConsumirTema?: () => void;
 	ahora?: Date;
 }) {
 	const propuesto = p.estado === "propuesto";
@@ -161,6 +168,29 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 	}, [ocupado, enfocar, p]);
 
 	const elegirPestana = (n: PestanaPlan) => { setLocal(n); alCambiarPestana?.(n); };
+
+	// Llegar a un tema: el itinerario sin filtros, la fila al centro y resaltada un momento. Si el plan aún no trae
+	// el elemento (todavía carga, o ya no existe), espera a la siguiente lectura.
+	const [llegando, setLlegando] = useState<string | null>(null);
+	const existe = tema !== null && p.elementos.some(e => e.id === tema);
+	useEffect(() => {
+		if (tema === null || !existe) return;
+		setTipo("todos");
+		setEstado("todos");
+		if (pestana !== "itinerario") elegirPestana("itinerario");
+		setLlegando(tema);
+		alConsumirTema?.();
+		// (se atiende una vez por tema pedido: solo depende de él y de que exista)
+	}, [tema, existe]);
+	useEffect(() => {
+		if (llegando === null || pestana !== "itinerario") return;
+		const fila = document.getElementById(idFila(llegando));
+		fila?.scrollIntoView({ block: "center", behavior: "smooth" });
+		fila?.focus({ preventScroll: true });
+		setSenalado(llegando);
+		const t = setTimeout(() => { setSenalado(s => (s === llegando ? null : s)); setLlegando(null); }, MS_RESALTE_TEMA);
+		return () => clearTimeout(t);
+	}, [llegando, pestana]);
 	const siguiente = continuacionDelPlan(p);
 	const visibles = p.elementos
 		.map((e, indice) => ({ e, indice }))
@@ -523,6 +553,7 @@ function FilaItinerario({ elemento: e, indice, anterior, siguiente, ocupado, pro
 				"group relative flex min-h-14 items-center gap-4 border-b border-border px-4 py-3 outline-none last:border-b-0",
 				"hover:bg-foreground/[0.03] focus-within:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
 				encima && "shadow-[inset_0_2px_0_0_var(--color-ring)]",
+				"transition-colors duration-700",
 				senalado && "bg-foreground/[0.06]",
 			)}
 		>
@@ -985,6 +1016,13 @@ function Configuracion({ plan: p, propuesto, favorito, espacios, ocupado, accion
 	);
 }
 
+/** Lee `?tema=` de la URL y lo pasa a la página; con la barra lateral, el parámetro cambia sin recargar la página. */
+function TemaPedido({ alLeer }: { alLeer: (tema: string | null) => void }) {
+	const pedido = useSearchParams().get("tema");
+	useEffect(() => { if (pedido) alLeer(pedido); }, [pedido, alLeer]);
+	return null;
+}
+
 /** La página conectada: lee el plan entre los del espacio activo y se refresca con los avisos de Estudio. */
 export function PaginaPlan({ id }: { id: string }) {
 	const router = useRouter();
@@ -995,6 +1033,7 @@ export function PaginaPlan({ id }: { id: string }) {
 	const [espacios, setEspacios] = useState<{ id: string; name: string; archived: boolean }[] | null>(null);
 	const [activo, setActivo] = useState<string | null>(null);
 	const [pestana, setPestana] = useState<PestanaPlan>("itinerario");
+	const [tema, setTema] = useState<string | null>(null);
 	const favoritos = useFavoritos();
 
 	// La pestaña vive en la URL (`?pestana=`): se lee al montar, en el navegador, y se escribe sin añadir historial.
@@ -1006,6 +1045,15 @@ export function PaginaPlan({ id }: { id: string }) {
 		setPestana(n);
 		const url = new URL(window.location.href);
 		if (n === "itinerario") url.searchParams.delete("pestana"); else url.searchParams.set("pestana", n);
+		window.history.replaceState(window.history.state, "", url);
+	}, []);
+	// El tema pedido (`?tema=`) se atiende y se retira de la URL, sin añadir historial: pulsar el mismo tema otra vez
+	// vuelve a llevar a él.
+	const consumirTema = useCallback(() => {
+		setTema(null);
+		const url = new URL(window.location.href);
+		if (!url.searchParams.has("tema")) return;
+		url.searchParams.delete("tema");
 		window.history.replaceState(window.history.state, "", url);
 	}, []);
 	const leerUnidad = useCallback((unidadId: string) => llamarEstudio<LecturaUnidad>("unidad", { id: unidadId }), []);
@@ -1057,6 +1105,7 @@ export function PaginaPlan({ id }: { id: string }) {
 
 	return (
 		<div className="relative h-dvh overflow-y-auto font-prose">
+			<Suspense fallback={null}><TemaPedido alLeer={setTema} /></Suspense>
 			{plan ? (
 				<PaginaPlanEstudio
 					plan={plan}
@@ -1066,6 +1115,8 @@ export function PaginaPlan({ id }: { id: string }) {
 					error={error}
 					pestana={pestana}
 					alCambiarPestana={cambiarPestana}
+					tema={tema}
+					alConsumirTema={consumirTema}
 					acciones={{
 						cambiar: (...ops) => void operar(p => cambiarPlan(p, ...ops)),
 						editarObjetivo: (goal) => void operar(p => llamarEstudio("editar-plan", { id: p.id, expectedRevision: p.revision, goal })),

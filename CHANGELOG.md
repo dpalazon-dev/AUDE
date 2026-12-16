@@ -7,6 +7,9 @@ All notable changes to Aude (formerly HarnessAcademico). The format follows [Kee
 ### Changed
 
 - In the chat, the tutor's activity (the tools it consults and its own reasoning) is now one readable line, for example "Consultó tu plan · Buscó en tu estudio (1 resultado)", instead of raw tool inputs and outputs and the model's reasoning in English. A tool that failed says so in plain words, and a tool without a readable name shows as "Usó una herramienta". Questions, proposals and interactive cards are unchanged.
+- The reading text, the conversation included, now defaults to 14 px, the same size as the sidebar. The *Tamaño de la letra de lectura* setting keeps working; a size you had already chosen is not touched.
+- In a conversation, the title and the phase label now sit in the same centred column as the messages and the composer, aligned with its left edge, instead of against the panel's corner.
+- In the sidebar, a topic without a Unit now opens its plan scrolled to that topic, with the row briefly highlighted. Topics that have a Unit still open the Unit, and the plan itself still opens the plan.
 
 ### Added
 

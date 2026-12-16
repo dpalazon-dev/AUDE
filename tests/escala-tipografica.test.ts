@@ -32,10 +32,10 @@ describe("escala tipográfica", () => {
 		assert.deepEqual(["xs", "sm", "base", "lg", "xl", "2xl", "3xl"].map(valor), ["12", "13", "14", "16", "20", "24", "30"]);
 	});
 
-	it("titulo-pagina es 32 px y la prosa 17 px con interlineado 1,7 (guía de diseño)", () => {
+	it("titulo-pagina es 32 px y la prosa 14 px con interlineado 1,7 (guía de diseño)", () => {
 		const css = fs.readFileSync(path.join(RAIZ, "app/globals.css"), "utf8");
 		assert.match(css, /@utility titulo-pagina \{\s*font-size: 32px;/);
-		assert.match(css, /--lh-prose-size: 17px;/);
+		assert.match(css, /--lh-prose-size: 14px;/);
 		assert.match(css, /--lh-prose-leading: 1\.7;/);
 	});
 });

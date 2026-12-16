@@ -563,7 +563,7 @@ export const FACTORY_SETTINGS: FactorySettings = {
 		background: null, // null = the active theme's background
 		colors: {}, // no overrides: every color is the theme's
 		fontFamily: null, // Atkinson Hyperlegible Next (Aude)
-		proseFontSize: 17, // Aude (guía de diseño, `prosa`): 17 px, interlineado 1,7
+		proseFontSize: 14, // Aude (guía de diseño, `prosa`): 14 px, interlineado 1,7
 		codeLigatures: false,
 		showReasoning: true,
 		showTechnicalDetails: false,
