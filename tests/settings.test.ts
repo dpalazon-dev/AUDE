@@ -32,7 +32,7 @@ describe("FACTORY_SETTINGS (the compiled factory layer)", () => {
 		assert.equal(a.background, null); // the theme's own background, not a factory hex
 		assert.deepEqual(a.colors, {});
 		assert.equal(a.fontFamily, null); // Inter (Aude)
-		assert.equal(a.proseFontSize, 17); // guía de diseño: prosa a 17 px
+		assert.equal(a.proseFontSize, 14); // guía de diseño: prosa a 14 px
 		assert.equal(a.sessionNameSerif, true);
 		assert.equal(a.mdRendering.headingWeight, 700); // Aude
 		assert.equal(a.mdRendering.boldColor, null); // white

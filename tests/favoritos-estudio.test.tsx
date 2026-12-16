@@ -223,6 +223,30 @@ describe("«Más acciones del plan»: favoritos", () => {
 	});
 });
 
+describe("el plan desplazado a un tema (?tema=)", () => {
+	const acciones = { cambiar: nada, editarObjetivo: nada, archivar: nada, trabajar: nada, moverAEspacio: nada, navegar: nada, alternarFavorito: nada };
+	const PLAN_SIN_UNIDAD: PlanLeido = { ...PLAN, elementos: [...PLAN.elementos, { id: "e2", tipo: "tema", titulo: "Árboles", hecho: false, fecha: null, unidad: null }] };
+
+	it("lo lleva al centro, lo resalta de forma temporal y consume el parámetro", async () => {
+		const m = montar();
+		const desplazadas: string[] = [];
+		Object.assign(m.dom.window.HTMLElement.prototype, { scrollIntoView(this: HTMLElement) { desplazadas.push(this.id); } });
+		Object.assign(globalThis, { requestAnimationFrame: (f: () => void) => setTimeout(f, 0) });
+		const consumido: string[] = [];
+		await act(async () => {
+			root!.render(<PaginaPlanEstudio plan={PLAN_SIN_UNIDAD} ocupado={false} error={null} acciones={acciones} tema="e2" alConsumirTema={() => consumido.push("hecho")} />);
+		});
+		await act(async () => { await new Promise(r => setTimeout(r, 20)); });
+		const fila = m.dom.document.getElementById("elemento-e2")!;
+		assert.deepEqual(desplazadas, ["elemento-e2"]);
+		assert.match(fila.className, /bg-foreground\/\[0\.06\]/);
+		assert.deepEqual(consumido, ["hecho"]);
+		assert.doesNotMatch(m.dom.document.getElementById("elemento-e1")!.className, /bg-foreground\/\[0\.06\]/);
+		await act(async () => { await new Promise(r => setTimeout(r, 2700)); });
+		assert.doesNotMatch(fila.className, /bg-foreground\/\[0\.06\]/);
+	});
+});
+
 describe("la barra lateral montada", () => {
 	async function pintar(datos: Record<string, unknown> = {}) {
 		const m = montar();
@@ -267,13 +291,13 @@ describe("la barra lateral montada", () => {
 		assert.deepEqual(p.llamadas, ["navegar /", "navegar /planes", "navegar /biblioteca", "navegar /cuadernos", "navegar /conversaciones", "navegar /progreso", "ajustes"]);
 	});
 
-	it("el título de un plan abre su página; «Ver todo», también; un tema, su unidad o el plan", async () => {
+	it("el título de un plan abre su página; «Ver todo», también; un tema, su unidad o el plan desplazado a ese tema", async () => {
 		const p = await pintar();
 		await p.pulsar('[data-plan="p1"] [data-testid="plan-arbol"]');
 		await p.pulsar('[data-testid="ver-todo"]');
 		await p.pulsar('[data-tema="e1"] button');
 		await p.pulsar('[data-tema="e-sin"] button, [data-tema="e2"] button');
-		assert.deepEqual(p.llamadas, ["navegar /plan/p1", "navegar /plan/p1", "navegar /unidad/u1", "navegar /plan/p1"]);
+		assert.deepEqual(p.llamadas, ["navegar /plan/p1", "navegar /plan/p1", "navegar /unidad/u1", "navegar /plan/p1?tema=e2"]);
 	});
 
 	it("el chevrón de un plan pide plegarlo o desplegarlo, según esté", async () => {
