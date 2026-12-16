@@ -22,7 +22,7 @@ const contexto = (proximoRepaso: string | null) => createContextos({
 test('un repaso que vence hoy se dice como debido ahora, y la fecha manda sobre el espaciado', () => {
   const texto = contexto('2026-12-14');
   assert.match(texto, /Next review fixed by the regulator: 2026-12-14 \(today: it is due now\)/);
-  assert.match(texto, /Do not advise against it or postpone it/);
+  assert.match(texto, /do not advise against it or postpone it/);
 });
 
 test('un repaso vencido se dice con sus días de retraso', () => {
@@ -32,5 +32,5 @@ test('un repaso vencido se dice con sus días de retraso', () => {
 test('un repaso futuro se dice con los días que faltan y sin la consigna de hacerlo ya', () => {
   const texto = contexto('2026-12-17');
   assert.match(texto, /2026-12-17 \(in 3 days\)/);
-  assert.doesNotMatch(texto, /Do not advise against it/);
+  assert.doesNotMatch(texto, /do not advise against it/);
 });
