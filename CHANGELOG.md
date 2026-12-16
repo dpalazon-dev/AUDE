@@ -2,6 +2,24 @@
 
 All notable changes to Aude (formerly HarnessAcademico). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
 
+## [0.7.0] - 2026-12-16
+
+Teaching conversations open with a chat before any probing, the tutor no longer talks you out of a review that is due today, and annotated lines can be opened from the keyboard.
+
+### Added
+
+- Every teaching conversation starts in a *Charla* (chat) phase, answered by the tutor without the probe's doctrine. A doubt, a passage or an attempt stays in the chat; the probe starts only when you ask to begin (or press *Empezar*), and the tutor hands over to it. Conversations that had already started probing stay in the probe.
+- In the line reader, the first line of each annotated passage is a button: Tab reaches it and Enter or Space opens its note, with a visible focus ring. The line keeps its focus while you scroll a long, virtualized text.
+
+### Changed
+
+- When a conversation opens from a Unit whose review is due today or overdue, the tutor is told so in words, and that the app's date decides: it no longer advises postponing it.
+- Dependencies updated, including Electron 44.12.2. Next.js, sharp and Chart.js stay at their previous versions for now.
+
+### Fixed
+
+- Two tests no longer write chats into the repository's `data/` folder.
+
 ## [0.6.0] - 2026-12-14
 
 The tutor knows what you decided on its proposals, model errors say what happened in Spanish, and the type follows one scale.
