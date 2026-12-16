@@ -112,8 +112,9 @@ export const MAXIMO_TEMAS_ARBOL = 4;
 export const sinBarraLateral = (ruta: string | null): boolean => ruta !== null && /^\/(practicar|intento)\//.test(ruta);
 
 const rutaUnidad = (id: string) => `/unidad/${id}`;
-/** A dónde lleva un tema del árbol: su unidad si ya la tiene; si no, la página del plan, donde se trabaja. */
-const rutaTema = (plan: PlanLeido, tema: ElementoPlan) => (tema.unidad ? rutaUnidad(tema.unidad.id) : rutaPlan(plan.id));
+/** A dónde lleva un tema del árbol: su unidad si ya la tiene; si no, la página del plan desplazada a ese tema
+ * (`?tema=`: la página lo centra y lo resalta un momento), donde se trabaja. */
+const rutaTema = (plan: PlanLeido, tema: ElementoPlan) => (tema.unidad ? rutaUnidad(tema.unidad.id) : `${rutaPlan(plan.id)}?tema=${encodeURIComponent(tema.id)}`);
 
 /** Los temas que enseña el árbol de un plan: los cuatro primeros, en el orden del plan. Si la unidad abierta es otra
  * posterior, ocupa el último sitio: lo abierto siempre se ve. `masTemas`: hay más y se ofrece «Ver todo». */

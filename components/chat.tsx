@@ -30,6 +30,9 @@ import { ReasoningPart } from "@/components/ai-elements/reasoning";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { ToolPartRenderer } from "@/components/tool-part-renderer";
+import { agruparActividad, type ParteDeActividad } from "@/components/actividad";
+import { ResumenDeActividad } from "@/components/resumen-de-actividad";
+import { useAppearance } from "@/components/settings/appearance";
 import { PreguntaDeCodigoRetirada } from "@/components/artifacts/pregunta-de-codigo-retirada";
 import { Separator } from "@/components/ui/separator";
 import { AnsweredCard } from "@/components/answered-card";
@@ -355,6 +358,8 @@ export function Chat({
 	const controller = useOptionalInteractionLayers();
 	const sessionFindScopeRef = useRef<HTMLDivElement | null>(null);
 	const pathname = usePathname();
+	// «Mostrar detalles técnicos»: apagado (de fábrica), la actividad del tutor es una línea legible.
+	const detallesTecnicos = useAppearance().appearance.showTechnicalDetails;
 	const [, submissionChanged] = useState(0);
 	const [preparationError, setPreparationError] = useState<string>();
 	const [submissionRunner] = useState(() => new SubmissionRunner(() => submissionChanged(n => n + 1)));
@@ -1582,6 +1587,10 @@ ${m.texto}` : m.texto);
 						if (renaming && e.target !== titleInputRef.current) titleInputRef.current?.blur();
 					}}
 				>
+					{/* The header content sits in the same 47rem column as the messages and the composer, so the title
+					    lines up with the column's left edge and the chips stay beside it. The header's own right
+					    padding (the window-controls gutter) still keeps everything clear of the Windows overlay. */}
+					<div className="mx-auto flex min-w-0 w-full max-w-[47rem] items-center gap-3 px-6">
 					{renaming ? (
 						<>
 							<input
@@ -1605,10 +1614,6 @@ ${m.texto}` : m.texto);
 								title="Renombrar esta conversación"
 								className="lh-no-drag min-w-[8ch] max-w-[70%] shrink-0 bg-transparent font-title text-xl tracking-tight caret-current outline-none [field-sizing:content]"
 							/>
-							{/* flex-1 spacer during rename too, so the chips stay at
-							    the right edge; clicks here commit via the header
-							    mousedown handler. */}
-							<div className="min-w-4 flex-1" aria-hidden="true" />
 						</>
 					) : (
 					<>
@@ -1629,9 +1634,6 @@ ${m.texto}` : m.texto);
 							{titleText}
 							</button>
 						</Hint>
-							{/* flex-1 spacer: keeps the chips at the right edge AND stays a
-							    drag surface (no carve-out) — the freed bar is grippable. */}
-							<div className="min-w-4 flex-1" aria-hidden="true" />
 					</>
 					)}
 					{/* The plan chip (owner, plan-placement round): session-level
@@ -1676,6 +1678,10 @@ ${m.texto}` : m.texto);
 					) : (
 						<PhaseChip phase={phases.at(-1) ?? "chat"} />
 					)}
+					{/* flex-1 spacer after the chips: they follow the title, and the free part of the bar stays a
+					    drag surface (during rename, clicks here commit via the header mousedown handler). */}
+					<div className="min-w-4 flex-1" aria-hidden="true" />
+					</div>
 				</TopBar>
 
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
@@ -1836,8 +1842,18 @@ ${m.texto}` : m.texto);
 													{agenteDelMensaje(phases, mi, kind)}
 												</span>
 											</div>
-											{m.parts.map((part, pi) => {
+											{(() => {
+											// La actividad del tutor (razonamiento y herramientas sin presentación propia) en una sola línea
+											// legible; con los detalles técnicos activados no se agrupa y cada parte se pinta como siempre.
+											const grupos = agruparActividad(m.parts, detallesTecnicos);
+											return m.parts.map((part, pi) => {
 												const isLastPart = mi === messages.length - 1 && pi === m.parts.length - 1;
+												const miembros = grupos.inicio.get(pi);
+												if (miembros) {
+													const ultimo = miembros[miembros.length - 1]!;
+													return <ResumenDeActividad key={`actividad-${pi}`} partes={miembros.map(i => m.parts[i] as ParteDeActividad)} transmitiendo={status === "streaming" && mi === messages.length - 1 && ultimo === m.parts.length - 1} />;
+												}
+												if (grupos.omitidas.has(pi)) return null;
 												// The step boundary where teaching begins (round 8): when
 												// the teach flip happens in a LATER step, its PhaseDivider
 												// replaces this boundary's plain hairline.
@@ -1847,6 +1863,7 @@ ${m.texto}` : m.texto);
 													phases[mi] === "teach" &&
 													phases[mi - 1] !== "teach" &&
 													teachStepIndex(m.parts) === pi;
+												if (grupos.pasoInterior.has(pi)) return <Fragment key={`step-${pi}`}>{renderSideEntry(sideEntries.get(m.id)?.get(pi))}{teachBoundary ? <PhaseDivider phase="teach" /> : null}</Fragment>;
 												// A tool call that errored BACK TO THE AGENT (validation
 												// failure, malformed args) is invisible work — the agent
 												// reads the error and retries. Owner ruling 2026-09-26:
@@ -2034,7 +2051,8 @@ ${m.texto}` : m.texto);
 														return null;
 													}
 												}
-											})}
+											});
+											})()}
 										</MessageContent>
 										{m.role === "assistant" && renderSideEntry(sideEntries.get(m.id)?.get(m.parts.length))}
 										{/* Harness conversacional (diseño 3A): copiar, bifurcar y fijar al pasar el ratón; la última

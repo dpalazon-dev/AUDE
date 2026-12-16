@@ -220,6 +220,7 @@ export function resolveSettings(record: UserSettings | null): EffectiveSettings 
 			proseFontSize: appearance.proseFontSize ?? factoryAppearance.proseFontSize,
 			codeLigatures: appearance.codeLigatures ?? factoryAppearance.codeLigatures,
 			showReasoning: appearance.showReasoning ?? factoryAppearance.showReasoning,
+			showTechnicalDetails: appearance.showTechnicalDetails ?? factoryAppearance.showTechnicalDetails,
 			sessionNameSerif: appearance.sessionNameSerif ?? factoryAppearance.sessionNameSerif,
 			titleFont: appearance.titleFont ?? factoryAppearance.titleFont,
 			mdRendering: {
