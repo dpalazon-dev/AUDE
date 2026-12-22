@@ -17,17 +17,17 @@ import { OPENING_PROMPT_FAILURE, stashOpeningPrompt } from "@/components/opening
 export type IntencionLector = "entender" | "contrastar" | "contradiccion";
 
 export type ContextoEstudio =
-	| { tipo: "unidad"; unitId: string }
+	| { tipo: "unidad"; unitId: string; /** Solo desde «Empezar»: el tutor ya sabe qué quiere quien estudia y solo pregunta el tiempo. */ intencion?: "aprender" }
 	| { tipo: "pasaje"; documentId: string; page?: number; lines?: { start: number; end?: number }; quote: string; unitId?: string; intencion?: IntencionLector; nota?: { notebookId: string; blockId: string } }
 	| { tipo: "intento"; attemptId: string }
 	| { tipo: "recomendacion"; recomendacionId: string };
 
 /** Crea la conversación con su contexto; devuelve su id o lanza con el motivo. */
-export async function crearConversacion(titulo: string, contexto: ContextoEstudio): Promise<string> {
+export async function crearConversacion(titulo: string, contexto?: ContextoEstudio): Promise<string> {
 	const res = await fetch("/api/chats", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ title: titulo, studyContext: contexto }),
+		body: JSON.stringify(contexto ? { title: titulo, studyContext: contexto } : { title: titulo }),
 	});
 	const body = await res.json().catch(() => null) as { id?: unknown; error?: unknown } | null;
 	if (!res.ok) throw new Error(typeof body?.error === "string" ? body.error : "No se pudo abrir la conversación.");
@@ -52,7 +52,7 @@ export function useAbrirConversacion(initialConfigured: boolean) {
 	const [error, setError] = useState<string | null>(null);
 
 	/** Con `mensaje`, la conversación nace con ese primer mensaje ya enviado; sin él, deja la plantilla escrita para retocarla. */
-	const abrir = async (titulo: string, contexto: ContextoEstudio, mensaje?: string) => {
+	const abrir = async (titulo: string, contexto: ContextoEstudio | undefined, mensaje?: string) => {
 		if (!configured || zeroKeys) { setConfigurar(true); return; }
 		const strong = catalog?.slots.strong?.model;
 		if (selectedModelUnavailable(catalog, strong ? `${strong.provider}:${strong.id}` : undefined)) { openModelPicker(); return; }
@@ -64,7 +64,7 @@ export function useAbrirConversacion(initialConfigured: boolean) {
 			// compositor en vez de mandarla (components/chat.tsx, apertura interrumpida).
 			if (mensaje) {
 				if (!stashOpeningPrompt(id, mensaje)) throw new Error(OPENING_PROMPT_FAILURE);
-			} else {
+			} else if (contexto) {
 				const texto = plantillaDe(titulo, contexto);
 				if (texto) stashOpeningPrompt(id, texto, true);
 			}
@@ -75,6 +75,9 @@ export function useAbrirConversacion(initialConfigured: boolean) {
 		}
 	};
 
+	/** Una conversación sin contexto de estudio que nace con su primer mensaje ya enviado. */
+	const preguntar = (titulo: string, mensaje: string) => abrir(titulo, undefined, mensaje);
+
 	const dialogo = <SetupDialog open={configurar} onClose={() => setConfigurar(false)} onDone={() => setConfigurar(false)} />;
-	return { abrir, abriendo, error, dialogo };
+	return { abrir, preguntar, abriendo, error, dialogo };
 }

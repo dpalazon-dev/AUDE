@@ -14,7 +14,7 @@ import type { ElementoPlan, PlanLeido } from "../components/estudio/tipos.ts";
 
 const nada = () => {};
 const acciones = {
-	cambiar: nada, editarObjetivo: nada, archivar: nada, trabajar: nada, moverAEspacio: nada, navegar: nada,
+	cambiar: nada, editarObjetivo: nada, archivar: nada, empezar: nada, pedirAlTutor: nada, moverAEspacio: nada, navegar: nada,
 };
 const ciclo = { orientar: "hecho", exponer: "pendiente", reconstruir: "vacio", mantener: "vacio" } as const;
 const PLAN: PlanLeido = {
@@ -31,13 +31,21 @@ const pagina = (cambios: Partial<PlanLeido> = {}, extra: Partial<React.Component
 	renderToStaticMarkup(<PaginaPlanEstudio plan={{ ...PLAN, ...cambios }} ocupado={false} error={null} acciones={acciones} {...extra} />);
 
 describe("PaginaPlanEstudio", () => {
-	it("pinta el objetivo editable, el progreso como marca de quien estudia y los elementos en orden, con su tipo", () => {
+	it("pinta el objetivo editable, el progreso como marca de quien estudia y los elementos en orden, sin chip de tipo ni eyebrow", () => {
 		const html = pagina();
 		assert.match(html, /aria-label="Objetivo del plan"[^>]*>Aprender Machine Learning<\/textarea>/);
 		assert.match(html, /role="progressbar" aria-label="Elementos del plan marcados como hechos"[^>]*aria-valuemax="4" aria-valuenow="1"/);
-		assert.match(html, /data-testid="progreso-plan"[^>]*><span>1 de 4 elementos completados<\/span><span[^>]*>25 %<\/span>/);
+		// Un solo indicador, sin porcentaje.
+		assert.match(html, /data-testid="progreso-plan"[^>]*>1 de 4 completados</);
+		assert.doesNotMatch(html, /25 %/);
 		assert.deepEqual([...html.matchAll(/data-elemento="([^"]+)"/g)].map(m => m[1]), ["tema", "tema", "tarea", "hito"]);
-		assert.deepEqual([...html.matchAll(/data-tipo-fila="true">([^<]+)</g)].map(m => m[1]), ["Tema", "Tema", "Tarea", "Hito"]);
+		assert.doesNotMatch(html, /data-tipo-fila/, "el tipo lo dice el icono, no un chip");
+		assert.doesNotMatch(html, /Plan de aprendizaje/, "la miga ya dice que es un plan");
+	});
+
+	it("a cero no se pinta ni barra ni «0 %» ni «Sin elementos»", () => {
+		const html = pagina({ hechos: 0, elementos: PLAN.elementos.map(e => ({ ...e, hecho: false })) });
+		assert.doesNotMatch(html, /role="progressbar"|progreso-plan|0 %|Sin elementos/);
 	});
 
 	it("es un itinerario único en el orden del plan, sin columnas por tipo", () => {
@@ -47,17 +55,32 @@ describe("PaginaPlanEstudio", () => {
 		assert.match(html, /Leer el capítulo 3[\s\S]*Regresión lineal[\s\S]*Examen parcial[\s\S]*Árboles de decisión/);
 	});
 
-	it("la fila de un tema con unidad es su enlace y dice en qué fase está; uno sin unidad ofrece «Trabajar»", () => {
+	it("la fila de un tema con unidad es su enlace y dice «Continuar»; uno sin unidad dice «Empezar», sin estados que repitan lo mismo", () => {
 		const html = pagina();
 		assert.match(html, /<a href="\/unidad\/u1"[^>]*>Regresión lineal<\/a>/);
-		assert.match(html, /<button[^>]*>Trabajar<svg/);
-		assert.deepEqual([...html.matchAll(/data-linea-estado="true">([^<]+)</g)].map(m => m[1]), ["Exponer y capturar pendiente", "Sin empezar", "Tarea", "20 de enero de 2027"]);
+		assert.deepEqual([...html.matchAll(/data-accion-tema="([^"]+)"/g)].map(m => m[1]), ["Continuar", "Empezar"]);
+		assert.match(html, /<button[^>]*data-accion-tema="Empezar"[^>]*>.*Empezar<\/button>/);
+		assert.doesNotMatch(html, /Trabajar|Sin empezar|pendiente|data-linea-estado/);
+		assert.doesNotMatch(html, /data-sin-fecha/, "ninguna fecha vacía");
+	});
+
+	it("el botón del siguiente tema se ve siempre; el de los demás, solo al pasar el ratón o enfocar la fila", () => {
+		const html = pagina();
+		const boton = (accion: string) => html.match(new RegExp(`<button[^>]*data-accion-tema="${accion}"[^>]*>`))![0];
+		assert.match(boton("Continuar"), /bg-primary/, "e1 es el siguiente tema: primario y a la vista");
+		assert.doesNotMatch(boton("Continuar"), /opacity-0/);
+		assert.match(boton("Empezar"), /opacity-0/);
+		assert.match(boton("Empezar"), /group-hover:opacity-100/);
+		assert.match(boton("Empezar"), /focus-visible:opacity-100/);
+		const siguienteEmpezar = pagina({ elementos: [{ ...PLAN.elementos[0]!, hecho: true }, PLAN.elementos[1]!] });
+		assert.doesNotMatch(siguienteEmpezar.match(/<button[^>]*data-accion-tema="Empezar"[^>]*>/)![0], /opacity-0/);
 	});
 
 	it("cada elemento se marca, y un hito enseña su fecha sin campo vacío", () => {
 		const html = pagina();
 		assert.match(html, /<button(?=[^>]*role="checkbox")(?=[^>]*aria-label="Desmarcar «Leer el capítulo 3» como hecho")(?=[^>]*data-state="checked")/);
 		assert.match(html, /aria-label="Fecha de «Examen parcial»: 20 de enero de 2027. Cambiar"[^>]*>.*20 ene 2027/);
+		assert.doesNotMatch(pagina({ elementos: [{ ...PLAN.elementos[3]!, fecha: null }] }), /Fecha de «Examen parcial»|Poner fecha a/, "sin fecha no hay botón: se pone desde el menú de la fila");
 		assert.doesNotMatch(html, /type="date"/);
 	});
 
@@ -68,23 +91,23 @@ describe("PaginaPlanEstudio", () => {
 		assert.equal(html.match(/draggable="true"/g)?.length, 4);
 	});
 
-	it("«Continuar» va al primer elemento sin marcar: abre su unidad, trabaja el tema o señala la tarea o el hito", () => {
+	it("el botón de arriba va al primer elemento sin marcar: abre su unidad («Continuar»), empieza el tema («Empezar») o señala la tarea o el hito", () => {
 		const [e1, e2, e3, e4] = PLAN.elementos as [ElementoPlan, ElementoPlan, ElementoPlan, ElementoPlan];
 		assert.deepEqual(continuacionDelPlan({ elementos: [e1, e2] }), { tipo: "abrir", elemento: e1, unidadId: "u1" });
 		assert.equal(continuacionDelPlan({ elementos: [{ ...e1, hecho: true }, e2] })?.tipo, "trabajar");
 		assert.equal(continuacionDelPlan({ elementos: [e3, e4] })?.tipo, "senalar");
 		assert.equal(continuacionDelPlan({ elementos: [e3] }), null);
-		assert.match(pagina(), /data-continuar="abrir"/);
-		assert.match(pagina(), /title="Sigue con «Regresión lineal»"[^>]*data-continuar="abrir"/);
+		assert.match(pagina(), /title="Sigue con «Regresión lineal»"[^>]*data-continuar="abrir"[^>]*>.*Continuar<\/button>/);
+		assert.match(pagina({ elementos: [{ ...e1, hecho: true }, e2] }), /data-continuar="trabajar"[^>]*>.*Empezar<\/button>/);
 		assert.doesNotMatch(pagina(), /data-testid="siguiente-plan"/, "como la referencia: sin línea «Sigue con»");
-		assert.match(pagina({ elementos: [e3] }), /<button[^>]*disabled=""[^>]*title="Todos los elementos están marcados"[^>]*data-continuar="nada"/);
+		assert.doesNotMatch(pagina({ elementos: [e3] }), /data-continuar/, "con todo marcado no hay nada que continuar: sin botón deshabilitado");
 	});
 
 	it("un plan propuesto monta la propuesta del registro (A2UI), y sus temas no se trabajan hasta aceptarlo", () => {
 		const html = pagina({ estado: "propuesto" });
 		// La propuesta es el componente `PropuestaDePlan`, leído de Estudio: en estático solo está su sitio y el esqueleto.
 		assert.match(html, /data-testid="plan-propuesto"[^>]*>\s*<div[^>]*data-a2ui-esqueleto/);
-		assert.match(html, /<button[^>]*disabled=""[^>]*title="Acepta primero el plan"[^>]*>Trabajar<svg/);
+		assert.match(html, /<button[^>]*disabled=""[^>]*title="Acepta primero el plan"[^>]*data-accion-tema="Empezar"/);
 		assert.doesNotMatch(html, /Más acciones del plan/);
 		assert.doesNotMatch(html, /data-continuar/);
 		assert.doesNotMatch(pagina(), /data-testid="plan-propuesto"/);
@@ -100,14 +123,27 @@ describe("PaginaPlanEstudio", () => {
 		assert.doesNotMatch(pagina(), /data-testid="cambios-propuestos"/);
 	});
 
-	it("se añade desde el botón del itinerario; un plan vacío lo dice y ofrece añadir un tema", () => {
-		assert.match(pagina(), /aria-labelledby="titulo-itinerario"[\s\S]*>Añadir elemento<svg[\s\S]*?<\/svg><\/button>/);
-		assert.match(pagina({ elementos: [], total: 0, hechos: 0 }), /El plan aún no tiene elementos[\s\S]*Añadir un tema/);
+	it("se añade desde el botón del itinerario cuando hay elementos", () => {
+		assert.match(pagina(), /aria-label="Itinerario del plan"[\s\S]*>Añadir elemento<svg/);
+		assert.doesNotMatch(pagina(), /Itinerario de aprendizaje|Secuencia de temas, tareas e hitos/, "el encabezado repetía el nombre de la pestaña");
 	});
 
-	it("filtra por tipo y estado solo si hay elementos", () => {
-		assert.match(pagina(), /aria-label="Filtrar por tipo: Todos los tipos"[\s\S]*aria-label="Filtrar por estado: Todos los estados"/);
-		assert.doesNotMatch(pagina({ elementos: [], total: 0, hechos: 0 }), /Filtrar por/);
+	it("un plan vacío no enseña pestañas ni filtros ni el botón de arriba ni «Continuar»: título, frase y dos acciones", () => {
+		const html = pagina({ elementos: [], total: 0, hechos: 0 });
+		assert.match(html, /data-testid="plan-vacio"[\s\S]*Este plan todavía no tiene temas[\s\S]*Un plan es tu objetivo dividido en temas, tareas e hitos\.[\s\S]*Añadir un tema[\s\S]*Pedírselo al tutor/);
+		assert.equal(html.match(/>Añadir un tema</g)?.length, 1);
+		assert.doesNotMatch(html, /Añadir elemento|role="tab|role="tablist"|Continuar|Empezar|Filtrar por|Sin elementos|El plan aún no tiene/);
+		// Aunque la URL pida otra pestaña, un plan vacío solo tiene su vacío.
+		assert.match(pagina({ elementos: [], total: 0, hechos: 0 }, { pestana: "calendario" }), /data-testid="plan-vacio"/);
+		// Un plan propuesto aún no es de nadie a quien pedirle elementos: solo se puede añadir a mano.
+		assert.doesNotMatch(pagina({ elementos: [], total: 0, hechos: 0, estado: "propuesto" }), /Pedírselo al tutor/);
+	});
+
+	it("filtra por tipo y estado solo cuando hay más de diez elementos", () => {
+		assert.doesNotMatch(pagina(), /Filtrar por/);
+		const muchos = Array.from({ length: 11 }, (_, i): ElementoPlan => ({ id: `m${i}`, tipo: "tarea", titulo: `Tarea ${i}`, hecho: false, fecha: null, unidad: null }));
+		assert.match(pagina({ elementos: muchos, total: 11, hechos: 0 }), /aria-label="Filtrar por tipo: Todos los tipos"[\s\S]*aria-label="Filtrar por estado: Todos los estados"/);
+		assert.doesNotMatch(pagina({ elementos: muchos.slice(0, 10), total: 10, hechos: 0 }), /Filtrar por/);
 	});
 
 	it("llevarlo a otro espacio y archivarlo van en su menú, no al pie", () => {
@@ -116,31 +152,36 @@ describe("PaginaPlanEstudio", () => {
 		assert.doesNotMatch(html, /Archivar el plan/);
 	});
 
-	it("migas «Planes › objetivo», eyebrow, y subtítulo solo si el objetivo tiene «:»", () => {
+	it("migas «Planes › objetivo» sin eyebrow, y subtítulo solo si el objetivo tiene «:»", () => {
 		const html = pagina();
 		assert.match(html, /<nav aria-label="Ruta"[\s\S]*href="\/planes"[^>]*>Planes<\/a>[\s\S]*aria-current="page"[^>]*>Aprender Machine Learning</);
-		assert.match(html, /Plan de aprendizaje/);
 		assert.doesNotMatch(html, /data-testid="subtitulo-plan"/);
 		const conSub = pagina({ objetivo: "Álgebra lineal: de vectores a aplicaciones" });
 		assert.match(conSub, /aria-label="Objetivo del plan"[^>]*>Álgebra lineal<\/textarea>/);
 		assert.match(conSub, /data-testid="subtitulo-plan"[^>]*>De vectores a aplicaciones</);
 	});
 
-	it("la fila parte el título en dos: la parte corta y, debajo, el resto; el estado del ciclo queda en el title", () => {
+	it("la fila parte el título en dos: la parte corta y, debajo, el resto", () => {
 		const e = { ...PLAN.elementos[0]!, titulo: "Vectores: suma, producto y norma" };
 		const html = pagina({ elementos: [e] });
 		assert.match(html, /<a href="\/unidad\/u1"[^>]*>Vectores<\/a>/);
 		assert.match(html, /data-linea-estado="true">Suma, producto y norma</);
-		assert.match(html, /title="Vectores: suma, producto y norma\. Exponer y capturar pendiente"/);
 		assert.match(html, /aria-label="Marcar «Vectores: suma, producto y norma» como hecho"/);
 	});
 
-	it("las pestañas son un tablist con la del itinerario activa; cada fila lleva su columna de fecha con «—»", () => {
+	it("una unidad propuesta o archivada lo dice en la fila", () => {
+		const unidad = (estado: "propuesta" | "archivada") => ({ ...PLAN.elementos[0]!, unidad: { ...PLAN.elementos[0]!.unidad!, estado } });
+		assert.match(pagina({ elementos: [unidad("propuesta")] }), /data-linea-estado="true">Unidad propuesta por el tutor</);
+		const archivada = pagina({ elementos: [unidad("archivada")] });
+		assert.match(archivada, /data-linea-estado="true">Unidad archivada</);
+		assert.doesNotMatch(archivada, /data-accion-tema/, "una unidad archivada ya no se continúa");
+	});
+
+	it("las pestañas son un tablist con la del itinerario activa; sin Configuración, que vive en el menú del plan", () => {
 		const html = pagina();
 		assert.match(html, /role="tablist"/);
-		assert.deepEqual([...html.matchAll(/role="tab"[^>]*aria-selected="(true|false)"/g)].map(m => m[1]), ["true", "false", "false", "false", "false"]);
-		assert.equal(html.match(/data-sin-fecha/g)?.length, 3);
-		assert.match(html, /Itinerario de aprendizaje[\s\S]*Secuencia de temas, tareas e hitos del plan\./);
+		assert.deepEqual([...html.matchAll(/role="tab"[^>]*aria-selected="(true|false)"/g)].map(m => m[1]), ["true", "false", "false", "false"]);
+		assert.doesNotMatch(html, />Configuración</);
 	});
 
 	it("Calendario agrupa los hitos con fecha por mes, marca hoy y lista aparte los que no la tienen", () => {
@@ -152,7 +193,7 @@ describe("PaginaPlanEstudio", () => {
 		assert.match(html, /data-testid="hoy"[^>]*>.*Hoy: 27 de noviembre de 2026/);
 		assert.match(html, /data-hito-fecha="2026-11-27"[\s\S]*?Entrega B[\s\S]*?data-hoy="true">Hoy</);
 		assert.match(html, /data-sin-fecha-seccion[\s\S]*Sin fecha[\s\S]*Sin día/);
-		assert.match(pagina({ elementos: [] }, { pestana: "calendario" }), /Ningún hito tiene fecha todavía/);
+		assert.match(pagina({ elementos: [PLAN.elementos[1]!] }, { pestana: "calendario" }), /Ningún hito tiene fecha todavía/);
 	});
 
 	it("Progreso cuenta temas, tareas e hitos y da el ciclo de cada tema con unidad, con enlace al progreso completo", () => {
@@ -169,18 +210,6 @@ describe("PaginaPlanEstudio", () => {
 	it("Recursos carga las unidades del plan al abrirse y, sin unidades, lo dice", () => {
 		assert.match(pagina({}, { pestana: "recursos" }), /role="status"[^>]*>Cargando recursos/);
 		assert.match(pagina({ elementos: [PLAN.elementos[1]!, PLAN.elementos[3]!] }, { pestana: "recursos" }), /Ningún tema tiene unidad todavía/);
-	});
-
-	it("Configuración ofrece objetivo, espacio, favoritos y archivar el plan; uno propuesto solo el objetivo", () => {
-		const html = pagina({}, { pestana: "configuracion", espacios: [{ id: "a2", name: "Idiomas" }], acciones: { ...acciones, alternarFavorito: nada } });
-		assert.match(html, /id="config-objetivo"[^>]*value="Aprender Machine Learning"/);
-		// La lista de espacios («Idiomas», «Sin espacio») se comprueba montado, en select-estudio.test.tsx.
-		assert.match(html, /<button(?=[^>]*role="combobox")(?=[^>]*id="config-espacio")/);
-		assert.match(html, /data-testid="config-favorito"[^>]*>Añadir a favoritos/);
-		assert.match(html, /data-testid="config-archivar"[^>]*>Archivar el plan…/);
-		const propuesto = pagina({ estado: "propuesto" }, { pestana: "configuracion" });
-		assert.match(propuesto, /id="config-objetivo"/);
-		assert.doesNotMatch(propuesto, /config-archivar/);
 	});
 
 	it("muestra el error de la última operación", () => {
