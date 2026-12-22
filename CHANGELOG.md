@@ -2,7 +2,9 @@
 
 All notable changes to Aude (formerly HarnessAcademico). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
 
-## [Unreleased]
+## [0.8.0] - 2026-12-22
+
+A plan now leads straight to work: one *Empezar* per topic opens the conversation, and the plan, Unit and chat pages show less.
 
 ### Changed
 
