@@ -619,7 +619,7 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 		setOcupado(true);
 		setError(null);
 		try {
-			await empezarTema(conversacion.abrir, planId, elementoId);
+			await empezarTema(conversacion, planId, elementoId);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : "No se pudo preparar el tema.");
 			leer();

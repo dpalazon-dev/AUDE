@@ -671,25 +671,23 @@ function Exponer({ unidad: u, ocupado, generando, acciones }: { unidad: LecturaU
 			</Seccion>
 			{/* Sin cuadernos no hay sección: «Nuevo cuaderno» se ofrece en el panel de contexto. */}
 			{u.cuadernos.length > 0 && <Seccion titulo="Cuadernos">
-				{(
-					<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-						{u.cuadernos.map(c => (
-							<li key={c.id} data-notebook-id={c.id}>
-								<a
-									href={rutaCuaderno(c.id)}
-									onClick={(e) => { e.preventDefault(); acciones.navegar(rutaCuaderno(c.id)); }}
-									className="anillo-foco flex items-center gap-3 px-4 py-3 hover:bg-accent/40"
-								>
-									<NotebookPenIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-									<span className="min-w-0 flex-1 truncate text-base">{c.titulo}</span>
-									<span className="shrink-0 text-sm text-muted-foreground">
-										{[notas(c.notas), c.preguntas ? preguntas(c.preguntas) : ""].filter(Boolean).join(", ")}
-									</span>
-								</a>
-							</li>
-						))}
-					</ul>
-				)}
+				<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+					{u.cuadernos.map(c => (
+						<li key={c.id} data-notebook-id={c.id}>
+							<a
+								href={rutaCuaderno(c.id)}
+								onClick={(e) => { e.preventDefault(); acciones.navegar(rutaCuaderno(c.id)); }}
+								className="anillo-foco flex items-center gap-3 px-4 py-3 hover:bg-accent/40"
+							>
+								<NotebookPenIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+								<span className="min-w-0 flex-1 truncate text-base">{c.titulo}</span>
+								<span className="shrink-0 text-sm text-muted-foreground">
+									{[notas(c.notas), c.preguntas ? preguntas(c.preguntas) : ""].filter(Boolean).join(", ")}
+								</span>
+							</a>
+						</li>
+					))}
+				</ul>
 			</Seccion>}
 		</>
 	);
@@ -748,39 +746,35 @@ function Mantener({ unidad: u, ahora, ocupado, enCurso, acciones }: { unidad: Le
 				<Dato titulo="Se practica" bloque="practica">{u.practica ? PRACTICA[u.practica] : `Según el tipo: ${u.practicaEfectiva}`}</Dato>
 			</dl>
 			{u.preguntas.length > 0 && <Seccion titulo="Preguntas de recuperación" className="mt-8">
-				{(
-					<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-						{u.preguntas.map(q => (
-							<li key={`${q.cuadernoId}/${q.id}`} className="flex items-center gap-3 px-4 py-2.5">
-								<HelpCircleIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-								<span className="min-w-0 flex-1 text-base">{q.pregunta}</span>
-								{u.estado === "activa" && !enCurso && (
-									<Button size="sm" variant="ghost" disabled={ocupado}
-										onClick={() => acciones.navegar(rutaPracticar(u.id, { pregunta: { cuaderno: q.cuadernoId, bloque: q.id } }))}>Practicar</Button>
-								)}
-							</li>
-						))}
-					</ul>
-				)}
+				<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+					{u.preguntas.map(q => (
+						<li key={`${q.cuadernoId}/${q.id}`} className="flex items-center gap-3 px-4 py-2.5">
+							<HelpCircleIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+							<span className="min-w-0 flex-1 text-base">{q.pregunta}</span>
+							{u.estado === "activa" && !enCurso && (
+								<Button size="sm" variant="ghost" disabled={ocupado}
+									onClick={() => acciones.navegar(rutaPracticar(u.id, { pregunta: { cuaderno: q.cuadernoId, bloque: q.id } }))}>Practicar</Button>
+							)}
+						</li>
+					))}
+				</ul>
 			</Seccion>}
 			{u.intentos.length > 0 && <Seccion titulo="Intentos">
-				{(
-					<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-						{u.intentos.map(i => (
-							<li key={i.id} className="flex items-center gap-3 px-4 py-1.5 text-sm">
-								<button type="button" onClick={() => acciones.navegar(rutaIntento(i.id))} className="anillo-foco flex min-w-0 flex-1 items-baseline gap-3 rounded-sm py-1.5 text-left">
-									<span className="w-16 shrink-0 tabular-nums text-muted-foreground">{corta(new Date(i.fecha))}</span>
-									<span className="min-w-0 flex-1">
-										{TAREA[i.tarea]}, <span className="text-muted-foreground">{i.estado === "graded" && i.fidelidad !== null ? FIDELIDAD[i.fidelidad] : ESTADO_INTENTO[i.estado as keyof typeof ESTADO_INTENTO] ?? "Valorado"}</span>
-									</span>
-								</button>
-								{(i.estado === "frozen" || i.estado === "graded") && (
-									<Button size="sm" variant="ghost" disabled={ocupado} onClick={() => acciones.discutir(i.id)}>Discutir</Button>
-								)}
-							</li>
-						))}
-					</ul>
-				)}
+				<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+					{u.intentos.map(i => (
+						<li key={i.id} className="flex items-center gap-3 px-4 py-1.5 text-sm">
+							<button type="button" onClick={() => acciones.navegar(rutaIntento(i.id))} className="anillo-foco flex min-w-0 flex-1 items-baseline gap-3 rounded-sm py-1.5 text-left">
+								<span className="w-16 shrink-0 tabular-nums text-muted-foreground">{corta(new Date(i.fecha))}</span>
+								<span className="min-w-0 flex-1">
+									{TAREA[i.tarea]}, <span className="text-muted-foreground">{i.estado === "graded" && i.fidelidad !== null ? FIDELIDAD[i.fidelidad] : ESTADO_INTENTO[i.estado as keyof typeof ESTADO_INTENTO] ?? "Valorado"}</span>
+								</span>
+							</button>
+							{(i.estado === "frozen" || i.estado === "graded") && (
+								<Button size="sm" variant="ghost" disabled={ocupado} onClick={() => acciones.discutir(i.id)}>Discutir</Button>
+							)}
+						</li>
+					))}
+				</ul>
 			</Seccion>}
 			{u.cobertura.some(c => c.intentos > 0) && <CoberturaCalculada unidad={u} />}
 			{u.ayuda.length > 0 && <AyudaCalculada unidad={u} />}
@@ -828,20 +822,18 @@ function AyudaCalculada({ unidad: u }: { unidad: LecturaUnidad }) {
 	return (
 		<Seccion titulo="Ayuda en tus intentos" bloque="ayuda">
 			<div className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
-				{(
-					<>
-						<p data-resumen-ayuda>
-							{intentos(u.ayuda.length)}: {sin} sin pistas, {con} con pistas, {fuente} con la fuente abierta{tras > 0 && `; ${tras} ${tras === 1 ? "hecho" : "hechos"} tras ver la unidad`}
-						</p>
-						<ul className="mt-2 space-y-0.5">
-							{u.ayuda.map(a => (
-								<li key={a.attemptId} data-intento={a.attemptId}>
-									<span className="tabular-nums text-muted-foreground">{diaCorto(a.dia)} · {TAREA[a.tarea]}</span>: {a.fuenteAbierta ? "fuente abierta" : a.pistas ? pistas(a.pistas) : "sin pistas"}{a.trasExposicion && ", tras ver la unidad en las 24 horas previas"}
-								</li>
-							))}
-						</ul>
-					</>
-				)}
+				<>
+					<p data-resumen-ayuda>
+						{intentos(u.ayuda.length)}: {sin} sin pistas, {con} con pistas, {fuente} con la fuente abierta{tras > 0 && `; ${tras} ${tras === 1 ? "hecho" : "hechos"} tras ver la unidad`}
+					</p>
+					<ul className="mt-2 space-y-0.5">
+						{u.ayuda.map(a => (
+							<li key={a.attemptId} data-intento={a.attemptId}>
+								<span className="tabular-nums text-muted-foreground">{diaCorto(a.dia)} · {TAREA[a.tarea]}</span>: {a.fuenteAbierta ? "fuente abierta" : a.pistas ? pistas(a.pistas) : "sin pistas"}{a.trasExposicion && ", tras ver la unidad en las 24 horas previas"}
+							</li>
+						))}
+					</ul>
+				</>
 				<ComoSeCalcula regla={REGLA_DE_LA_AYUDA} />
 			</div>
 		</Seccion>

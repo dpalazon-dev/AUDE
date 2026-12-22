@@ -1060,7 +1060,7 @@ export function PaginaPlan({ id, initialConfigured }: { id: string; initialConfi
 						cambiar: (...ops) => void operar(p => cambiarPlan(p, ...ops)),
 						editarObjetivo: (goal) => void operar(p => llamarEstudio("editar-plan", { id: p.id, expectedRevision: p.revision, goal })),
 						archivar: () => void operar(p => llamarEstudio("editar-plan", { id: p.id, expectedRevision: p.revision, estado: "archivado" }), () => router.push("/")),
-						empezar: (elementoId) => void operar(p => empezarTema(conversacion.abrir, p.id, elementoId)),
+						empezar: (elementoId) => void operar(p => empezarTema(conversacion, p.id, elementoId)),
 						pedirAlTutor: () => void conversacion.preguntar(plan.objetivo, `Añade a mi plan «${plan.objetivo}» los temas, tareas e hitos que hagan falta.`),
 						moverAEspacio: (areaId) => void operar(p => llamarEstudio("mover-a-espacio", { kind: "plan", id: p.id, areaId })),
 						navegar: (ruta) => router.push(ruta),

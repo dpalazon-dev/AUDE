@@ -51,11 +51,17 @@ export function useAbrirConversacion(initialConfigured: boolean) {
 	const [abriendo, setAbriendo] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
+	/** Si hay modelo con el que responder; si no, ofrece configurarlo y devuelve false. */
+	const puedeAbrir = (): boolean => {
+		if (!configured || zeroKeys) { setConfigurar(true); return false; }
+		const strong = catalog?.slots.strong?.model;
+		if (selectedModelUnavailable(catalog, strong ? `${strong.provider}:${strong.id}` : undefined)) { openModelPicker(); return false; }
+		return true;
+	};
+
 	/** Con `mensaje`, la conversación nace con ese primer mensaje ya enviado; sin él, deja la plantilla escrita para retocarla. */
 	const abrir = async (titulo: string, contexto: ContextoEstudio | undefined, mensaje?: string) => {
-		if (!configured || zeroKeys) { setConfigurar(true); return; }
-		const strong = catalog?.slots.strong?.model;
-		if (selectedModelUnavailable(catalog, strong ? `${strong.provider}:${strong.id}` : undefined)) { openModelPicker(); return; }
+		if (!puedeAbrir()) return;
 		setAbriendo(true);
 		setError(null);
 		try {
@@ -79,5 +85,5 @@ export function useAbrirConversacion(initialConfigured: boolean) {
 	const preguntar = (titulo: string, mensaje: string) => abrir(titulo, undefined, mensaje);
 
 	const dialogo = <SetupDialog open={configurar} onClose={() => setConfigurar(false)} onDone={() => setConfigurar(false)} />;
-	return { abrir, preguntar, abriendo, error, dialogo };
+	return { abrir, preguntar, puedeAbrir, abriendo, error, dialogo };
 }

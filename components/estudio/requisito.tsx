@@ -28,20 +28,18 @@ export function RequisitoUnidad({ requiere, candidatas, propuesta, ocupado, guar
 		<section aria-label="Requisito de la unidad" data-testid="requisito" className="mt-6 grid gap-3 rounded-xl border border-border bg-card p-4">
 			{requiere.length > 0 && <p className="text-sm font-semibold">Conviene trabajar antes</p>}
 			{requiere.length > 0 && (
-				(
-					<ul className="flex flex-wrap gap-2">
-						{requiere.map(r => (
-							<li key={r.id} className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-sm">
-								<button type="button" className="anillo-foco rounded-sm underline-offset-2 hover:underline" onClick={() => abrir(r.id)}>{r.titulo}</button>
-								<button
-									type="button" aria-label={`Quitar «${r.titulo}» del requisito`} disabled={ocupado}
-									className="anillo-foco rounded-sm px-1 text-muted-foreground hover:text-foreground disabled:opacity-50"
-									onClick={() => guardar(ids.filter(id => id !== r.id))}
-								>×</button>
-							</li>
-						))}
-					</ul>
-				)
+				<ul className="flex flex-wrap gap-2">
+					{requiere.map(r => (
+						<li key={r.id} className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-sm">
+							<button type="button" className="anillo-foco rounded-sm underline-offset-2 hover:underline" onClick={() => abrir(r.id)}>{r.titulo}</button>
+							<button
+								type="button" aria-label={`Quitar «${r.titulo}» del requisito`} disabled={ocupado}
+								className="anillo-foco rounded-sm px-1 text-muted-foreground hover:text-foreground disabled:opacity-50"
+								onClick={() => guardar(ids.filter(id => id !== r.id))}
+							>×</button>
+						</li>
+					))}
+				</ul>
 			)}
 			{candidatas.length > 0 && (
 				<select

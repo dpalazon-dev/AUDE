@@ -9,11 +9,16 @@ import type { ContextoEstudio } from "./abrir-conversacion";
 /** El primer mensaje de la conversación que nace de «Empezar»: la plantilla sin enviar queda para «Preguntar al tutor». */
 export const mensajeDeEmpezar = (titulo: string) => `Quiero aprender «${titulo}».`;
 
-/** `abrir` de `useAbrirConversacion`: con mensaje, la conversación nace con él ya enviado. */
-type AbrirConversacion = (titulo: string, contexto: ContextoEstudio, mensaje?: string) => Promise<void>;
+/** Lo que hace falta de `useAbrirConversacion`: si hay modelo con el que responder (si no, lo ofrece configurar) y
+ * abrir, que con mensaje hace nacer la conversación con él ya enviado. */
+interface Conversacion {
+	puedeAbrir(): boolean;
+	abrir(titulo: string, contexto: ContextoEstudio, mensaje?: string): Promise<void>;
+}
 
-/** Lanza si el tema no se puede trabajar; los fallos al abrir la conversación los explica `abrir` en su propio estado. */
-export async function empezarTema(abrir: AbrirConversacion, planId: string, elementoId: string): Promise<void> {
+/** Sin modelo no crea nada: una Unidad sin su conversación dejaría el tema en «Continuar» sin haber empezado. Lanza si el tema no se puede trabajar; los fallos al abrir la conversación los explica `abrir` en su propio estado. */
+export async function empezarTema(conversacion: Conversacion, planId: string, elementoId: string): Promise<void> {
+	if (!conversacion.puedeAbrir()) return;
 	const unidad = await llamarEstudio<{ id: string; title: string }>("trabajar-tema", { planId, elementoId });
-	await abrir(unidad.title, { tipo: "unidad", unitId: unidad.id, intencion: "aprender" }, mensajeDeEmpezar(unidad.title));
+	await conversacion.abrir(unidad.title, { tipo: "unidad", unitId: unidad.id, intencion: "aprender" }, mensajeDeEmpezar(unidad.title));
 }
