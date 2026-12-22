@@ -3,7 +3,8 @@
 /**
  * El Requisito de la unidad (ADR 0011, ticket 27): lo que quien estudia dejó anotado que conviene trabajar antes. Se
  * declara, se edita y se quita aquí; el tutor puede proponer unidades que se suman al aceptarlas. Nunca bloquea nada:
- * es una anotación que el paso propuesto y el tutor leen como motivo.
+ * es una anotación que el paso propuesto y el tutor leen como motivo. Sin nada anotado no se pinta: la página lo ofrece
+ * desde el menú «…» («Añadir requisito…»).
  */
 import { Button } from "@/components/ui/button";
 import { Origen } from "./origen";
@@ -25,13 +26,9 @@ export function RequisitoUnidad({ requiere, candidatas, propuesta, ocupado, guar
 	const ids = requiere.map(r => r.id);
 	return (
 		<section aria-label="Requisito de la unidad" data-testid="requisito" className="mt-6 grid gap-3 rounded-xl border border-border bg-card p-4">
-			<div className="flex flex-wrap items-center gap-2">
-				<p className="text-sm font-semibold">Conviene trabajar antes</p>
-				<Origen origen="tuyo" />
-			</div>
-			{requiere.length === 0
-				? <p className="text-sm text-muted-foreground">Nada anotado. Es solo una nota para ti: no impide trabajar esta unidad.</p>
-				: (
+			{requiere.length > 0 && <p className="text-sm font-semibold">Conviene trabajar antes</p>}
+			{requiere.length > 0 && (
+				(
 					<ul className="flex flex-wrap gap-2">
 						{requiere.map(r => (
 							<li key={r.id} className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-sm">
@@ -44,7 +41,8 @@ export function RequisitoUnidad({ requiere, candidatas, propuesta, ocupado, guar
 							</li>
 						))}
 					</ul>
-				)}
+				)
+			)}
 			{candidatas.length > 0 && (
 				<select
 					aria-label="Añadir una unidad que conviene trabajar antes" className={selector} disabled={ocupado} value=""
