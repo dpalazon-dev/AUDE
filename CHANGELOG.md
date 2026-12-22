@@ -6,6 +6,10 @@ All notable changes to Aude (formerly HarnessAcademico). The format follows [Kee
 
 ### Changed
 
+- Each topic in a plan now has one action: *Empezar* (creates its Unit and opens the conversation with the first message already sent) or *Continuar* (opens the Unit). It is always visible on the next topic, and on hover or keyboard focus on the rest. A conversation opened with *Empezar* asks only how much time you have, not what you want to do.
+- A new Unit suggests writing what you already know before defining its goal; defining it is only suggested after its first conversation, and the tutor proposes *Capacidad* and *Criterio* at the end of the probe.
+- The plan page is lighter: no progress bar at zero, no type chips or empty dates, filters only with more than ten elements, no *Configuración* tab (its actions are in the «…» menu), and an empty plan shows only two actions, adding a topic or asking the tutor.
+- The Unit page has a single primary action (the suggested step until it is done, then *Estudiar con el tutor*), shows only the current phase (the others under *Ver otras partes de la unidad*), labels the goal *Qué podrás hacer* and *Cómo lo sabrás*, drops the *Tuyo* and *Calculado* tags, empty sections and the status pill, and merges the context panel and quick actions into one list.
 - In the chat, the tutor's activity (the tools it consults and its own reasoning) is now one readable line, for example "Consultó tu plan · Buscó en tu estudio (1 resultado)", instead of raw tool inputs and outputs and the model's reasoning in English. A tool that failed says so in plain words, and a tool without a readable name shows as "Usó una herramienta". Questions, proposals and interactive cards are unchanged.
 - The reading text, the conversation included, now defaults to 14 px, the same size as the sidebar. The *Tamaño de la letra de lectura* setting keeps working; a size you had already chosen is not touched.
 - In a conversation, the title and the phase label now sit in the same centred column as the messages and the composer, aligned with its left edge, instead of against the panel's corner.
