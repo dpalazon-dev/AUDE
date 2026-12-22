@@ -67,37 +67,42 @@ const en = (pestana: NonNullable<Props["pestana"]>, cambios: Partial<LecturaUnid
 const panel = (html: string) => html.slice(html.indexOf('data-testid="panel-contexto"'));
 
 describe("entrada a Conocimiento", () => {
-	it("la página de la unidad ofrece verla en Conocimiento, también archivada", () => {
-		assert.ok(pagina().includes("Ver en Conocimiento"));
-		assert.ok(pagina({ estado: "archivada" }).includes("Ver en Conocimiento"));
+	it("ya no es un botón de la cabecera: vive en el menú «…» (se prueba montado en unidad-montada-estudio.test.tsx)", () => {
+		assert.doesNotMatch(pagina(), />Ver en Conocimiento</);
+		assert.match(pagina(), /aria-label="Más acciones de la unidad"/);
+		assert.match(pagina({ estado: "archivada" }), /aria-label="Más acciones de la unidad"/);
 	});
 });
 
 describe("el Requisito en la página de la unidad (ticket 27)", () => {
-	it("aparece en una unidad activa y propuesta, y no en una archivada", () => {
-		assert.match(pagina(), /data-testid="requisito"/);
-		assert.match(pagina({ estado: "propuesta" }), /data-testid="requisito"/);
-		assert.doesNotMatch(pagina({ estado: "archivada" }), /data-testid="requisito"/);
+	const ANTES = [{ id: "u0", titulo: "Grafos básicos", estado: "activa" as const }];
+	it("sin nada anotado no se pinta (ni «Nada anotado»): se ofrece desde el menú «…»", () => {
+		for (const estado of ["activa", "propuesta", "archivada"] as const) assert.doesNotMatch(pagina({ estado }), /data-testid="requisito"|Conviene trabajar antes|Nada anotado/, estado);
+	});
+
+	it("con requisito anotado aparece en una unidad activa y propuesta, y no en una archivada", () => {
+		assert.match(pagina({ requiere: ANTES }), /data-testid="requisito"[\s\S]*Conviene trabajar antes[\s\S]*Grafos básicos/);
+		assert.match(pagina({ estado: "propuesta", requiere: ANTES }), /data-testid="requisito"/);
+		assert.doesNotMatch(pagina({ estado: "archivada", requiere: ANTES }), /data-testid="requisito"/);
+	});
+
+	it("una propuesta del tutor sobre el requisito se ve aunque no haya nada anotado, con su autoría", () => {
+		const html = pagina({ propuestaRequisito: { requiere: ANTES, motivo: "Parte de ahí" } });
+		assert.match(html, /data-testid="propuesta-requisito"[\s\S]*Grafos básicos[\s\S]*Lectura del modelo · del tutor/);
 	});
 });
 
-describe("Origen de cada bloque de la Unidad", () => {
-	const origenes = (html: string) => [...html.matchAll(/<h2[^>]*>([^<]+)<\/h2>\s*<span[^>]*data-origen="([^"]+)"[^>]*>([^<]+)<\/span>/g)].map(m => [m[1], m[2], m[3]]);
-
-	it("cabecera: el objetivo y el criterio son tuyos", () => {
-		assert.match(pagina(), /<b[^>]*>Objetivo:<\/b>[\s\S]*?data-origen="tuyo"[^>]*>Tuyo</);
+describe("Origen de cada bloque de la Unidad: solo lo que dedujo el modelo lleva etiqueta", () => {
+	it("ningún bloque de la persona lleva «Tuyo» ni «Calculado», en ninguna parte de la página ni del panel", () => {
+		for (const pestana of ["orientar", "exponer", "reconstruir", "mantener"] as const) {
+			const html = en(pestana, { volcado: { texto: "Sé", fecha: "2026-11-12T09:00:00.000Z", origen: "pagina" }, paso: { tipo: "reconstruir", accion: "Reconstruye sin mirar", motivo: "Capturaste 4 notas", boton: "Empezar reconstrucción" } });
+			assert.doesNotMatch(html, /data-origen="(tuyo|calculado)"|>Tuyo<|>Calculado</, pestana);
+		}
 	});
 
-	it("orientar, exponer y mantener rotulan cada bloque", () => {
-		assert.deepEqual(origenes(en("orientar", { volcado: { texto: "Sé", fecha: "2026-11-12T09:00:00.000Z", origen: "pagina" } })), [["1. Lo que sabía antes", "tuyo", "Tuyo"]]);
-		assert.deepEqual(origenes(en("orientar")), [["1. Lo que sabía antes", "tuyo", "Tuyo"]]);
-		assert.deepEqual(origenes(en("exponer")), [["Fuentes", "tuyo", "Tuyo"], ["Cuadernos", "tuyo", "Tuyo"]]);
-		assert.deepEqual(origenes(en("reconstruir")), [["Pendiente de reconstruir", "calculado", "Calculado"]]);
-		assert.deepEqual(origenes(en("mantener")), [["Evidencia", "calculado", "Calculado"], ["Preguntas de recuperación", "tuyo", "Tuyo"], ["Intentos", "tuyo", "Tuyo"], ["Tipos de tarea practicados", "calculado", "Calculado"], ["Ayuda en tus intentos", "calculado", "Calculado"]]);
-	});
-
-	it("lo calculado fuera de la evidencia lleva también su regla plegada", () => {
-		assert.match(en("reconstruir"), /Pendiente de reconstruir<\/h2>\s*<span[^>]*data-origen="calculado"[\s\S]*data-como-se-calcula/);
+	it("«Cómo se calcula» sigue plegado donde algo se calcula, sin etiqueta", () => {
+		assert.match(en("reconstruir"), /Pendiente de reconstruir<\/h2>[\s\S]*data-como-se-calcula/);
+		assert.match(en("mantener"), /Evidencia<\/h2>[\s\S]*data-como-se-calcula/);
 	});
 
 	it("la sugerencia y la propuesta del tutor son lectura del modelo, con su autoría", () => {
@@ -106,30 +111,28 @@ describe("Origen de cada bloque de la Unidad", () => {
 		assert.match(pagina({ estado: "propuesta" }), /El tutor propuso esta unidad[\s\S]*?data-origen="lectura-del-modelo"[^>]*>Lectura del modelo · del tutor</);
 	});
 
-	it("el siguiente paso es calculado", () => {
-		const paso = { tipo: "reconstruir" as const, accion: "Reconstruye sin mirar", motivo: "Capturaste 4 notas", boton: "Empezar reconstrucción" };
-		assert.match(pagina({ paso }), /data-paso="reconstruir"[\s\S]*?data-origen="calculado"/);
-	});
-
-	it("el panel de contexto rotula sus grupos: lo tuyo y el resumen de las conversaciones, del tutor", () => {
+	it("el resumen de una conversación es lectura del modelo; la conversación en sí, no", () => {
 		const html = panel(pagina());
-		for (const grupo of ["Fuentes", "Cuadernos", "Notas", "Preguntas"]) {
-			assert.match(html, new RegExp(`data-grupo-panel="${grupo}"[^>]*>[\\s\\S]*?<span[^>]*data-origen="tuyo"`), grupo);
-		}
-		assert.match(html, /data-grupo-panel="Conversaciones"[^>]*>[\s\S]*?<span[^>]*data-origen="lectura-del-modelo"[^>]*>Lectura del modelo · del tutor</);
+		assert.match(html, /data-chat-id="c1"[\s\S]*?data-origen="lectura-del-modelo"[^>]*>Lectura del modelo · del tutor<\/span><\/span>\s*<span[^>]*>Dijkstra con pesos negativos/);
+		const sinResumen = panel(pagina({ conversaciones: [{ ...BASE.conversaciones[0]!, resumen: null }] }));
+		assert.doesNotMatch(sinResumen, /data-origen/);
 	});
 });
 
 describe("PaginaUnidadEstudio", () => {
-	it("pinta título en serifa, objetivo, criterio y estado (con el tipo en la píldora)", () => {
+	it("pinta título en serifa, «Qué podrás hacer» y «Cómo lo sabrás», sin «Objetivo» y sin pastilla de estado", () => {
 		const html = pagina();
 		assert.match(html, /<h1[^>]*font-title[^>]*>Caminos mínimos<\/h1>/);
-		assert.match(html, /<b[^>]*>Objetivo:<\/b> Explicar por qué Dijkstra encuentra el camino más corto/);
-		assert.match(html, /Lo demuestro sin mirar sobre un grafo nuevo/);
-		assert.match(html, /aria-label="Estado de la unidad: En progreso\. Procedimiento"/);
-		assert.match(html, /data-testid="estado-unidad"[^>]*>En progreso</, "con alguna fase con evidencia; la etapa va en el desplegable");
+		assert.match(html, /<b[^>]*>Qué podrás hacer:<\/b> Explicar por qué Dijkstra encuentra el camino más corto/);
+		assert.match(html, /<b[^>]*>Cómo lo sabrás:<\/b>[^<]*<\/b>?[\s\S]*?Lo demuestro sin mirar sobre un grafo nuevo|Cómo lo sabrás:<\/b> Lo demuestro sin mirar sobre un grafo nuevo/);
+		assert.doesNotMatch(html, /Objetivo|Sabrás que puedes cuando|sin escribir/, "«Objetivo» es del Plan");
+		assert.doesNotMatch(html, /estado-unidad|Estado de la unidad|En progreso|Sin empezar/, "«Estudiar» ya dice si hay algo en marcha");
 		assert.doesNotMatch(html, /subtitulo-unidad/, "sin «:» no hay subtítulo");
-		assert.match(pagina({ capacidad: "" }), /<b[^>]*>Objetivo:<\/b> <span[^>]*>sin escribir<\/span>/);
+		// Lo que aún no está escrito no se pinta.
+		const sinCapacidad = pagina({ capacidad: "", criterio: "" });
+		assert.doesNotMatch(sinCapacidad, /Qué podrás hacer|Cómo lo sabrás/);
+		assert.match(pagina({ capacidad: "", criterio: "Lo demuestro" }), /Cómo lo sabrás/);
+		assert.doesNotMatch(pagina({ capacidad: "", criterio: "Lo demuestro" }), /Qué podrás hacer/);
 	});
 
 	it("el título se parte en el primer «:»: título corto y subtítulo con mayúscula", () => {
@@ -143,16 +146,15 @@ describe("PaginaUnidadEstudio", () => {
 		assert.match(html, /data-testid="subtitulo-unidad"[^>]*>Suma y norma</);
 	});
 
-	it("el ciclo son cuatro pestañas numeradas del 1 al 4, con el estado que sale de la evidencia como texto accesible", () => {
+	it("del ciclo solo se ve la parte en curso, sin números, con su estado como texto accesible; las demás se despliegan a petición", () => {
 		const html = pagina();
-		assert.match(html, /role="tablist" aria-label="Ciclo de la unidad"/);
-		assert.equal(html.match(/role="tab"/g)?.length, 4);
-		const estados = [["orientar", "1", "Orientar", "Pendiente"], ["exponer", "2", "Exponer y capturar", "Hecho"], ["reconstruir", "3", "Reconstruir y contrastar", "Pendiente"], ["mantener", "4", "Mantener y usar", "Hecho"]];
-		for (const [grupo, n, nombre, estado] of estados) {
-			assert.match(html, new RegExp(`data-grupo="${grupo}"[^>]*>[^]*?>${n}</span><span>${nombre}<span class="sr-only">, ${estado}</span>`), grupo);
-		}
-		assert.doesNotMatch(html, />(Pendiente|Sin empezar)<\/span><\/button>/, "sin segunda línea visible");
-		assert.doesNotMatch(html, /Completar/, "nada marca un grupo a mano");
+		assert.match(html, /data-ciclo-plegado[\s\S]*<h2 id="parte-orientar" data-grupo="orientar" data-estado="pendiente"[^>]*>Orientar<span class="sr-only">, Pendiente<\/span><\/h2>/);
+		assert.match(html, /<button[^>]*aria-expanded="false"[^>]*>Ver otras partes de la unidad<\/button>/);
+		assert.doesNotMatch(html, /role="tab"|role="tablist"/, "las cuatro, solo al desplegar");
+		assert.doesNotMatch(html, /Exponer y capturar<\/h2>|Reconstruir y contrastar|Mantener y usar/);
+		assert.doesNotMatch(html, />[1-4]<\/span><span>/, "sin números que sugieran orden");
+		assert.match(en("mantener"), /<h2 id="parte-mantener"[^>]*>Mantener y usar<span class="sr-only">, Hecho<\/span>/);
+		assert.match(html, /aria-labelledby="parte-orientar"/);
 	});
 
 	it("se abre en la pestaña del paso propuesto; sin paso, en la primera pendiente o sin empezar", () => {
@@ -163,7 +165,7 @@ describe("PaginaUnidadEstudio", () => {
 		assert.equal(pestanaInicial({ ciclo: BASE.ciclo, paso: paso("volcado") }), "orientar");
 		assert.equal(pestanaInicial({ ciclo: { orientar: "hecho", exponer: "hecho", reconstruir: "pendiente", mantener: "vacio" }, paso: null }), "reconstruir");
 		assert.equal(pestanaInicial({ ciclo: { orientar: "hecho", exponer: "hecho", reconstruir: "hecho", mantener: "vacio" }, paso: null }), "mantener");
-		assert.match(pagina({ paso: paso("repasar") }), /aria-selected="true"[^>]*data-grupo="mantener"/);
+		assert.match(pagina({ paso: paso("repasar") }), /data-pestana="mantener"/);
 	});
 
 	it("exponer: fuentes con capturas y reconstrucción, que abren el lector con la unidad (ticket 05)", () => {
@@ -210,15 +212,16 @@ describe("PaginaUnidadEstudio", () => {
 		assert.match(html, />Generar preguntas</);
 	});
 
-	it("exponer: sus cuadernos, también vacíos, con enlace a su editor, y crear uno (ticket 09)", () => {
+	it("exponer: sus cuadernos con enlace a su editor; sin cuadernos no hay sección (se crean desde el panel)", () => {
 		const html = en("exponer");
 		assert.match(html, /Cuadernos<\/h2>/);
 		assert.match(html, /href="\/cuadernos\/nb1"[^>]*>[\s\S]*?Dijkstra[\s\S]*?1 nota, 1 pregunta/);
 		assert.match(html, /href="\/cuadernos\/nb2"[^>]*>[\s\S]*?Cuaderno sin título[\s\S]*?0 notas</);
 		assert.doesNotMatch(html, /Cuaderno libre|Nota de fuente|Síntesis/);
-		assert.match(html, />Nuevo cuaderno</);
-		assert.match(en("exponer", { cuadernos: [] }), /Ningún cuaderno vinculado a esta unidad/);
-		assert.doesNotMatch(en("exponer", { estado: "archivada" }), /<button[^>]*>.{0,200}Nuevo cuaderno</);
+		const sin = en("exponer", { cuadernos: [] });
+		assert.doesNotMatch(sin, /Cuadernos<\/h2>|Ningún cuaderno vinculado/);
+		assert.match(panel(sin), /aria-label="Nuevo cuaderno"/);
+		assert.doesNotMatch(panel(en("exponer", { cuadernos: [], estado: "archivada" })), /aria-label="Nuevo cuaderno"/);
 	});
 
 	it("exponer: sin fuentes dice qué hacer a continuación", () => {
@@ -232,10 +235,10 @@ describe("PaginaUnidadEstudio", () => {
 		assert.doesNotMatch(enCurso, /pesos negativos\?<\/span><button/);
 	});
 
-	it("mantener: la etapa como descripción de la evidencia, con su Origen, su regla y el próximo repaso", () => {
+	it("mantener: la etapa como descripción de la evidencia, con su regla plegada y el próximo repaso, sin etiqueta", () => {
 		const html = en("mantener");
 		const bloque = html.slice(html.indexOf('data-bloque="evidencia"'), html.indexOf('data-bloque="practica"'));
-		assert.match(bloque, /Evidencia<\/h2>\s*<span[^>]*data-origen="calculado"[^>]*>Calculado<\/span>/);
+		assert.doesNotMatch(bloque, /data-origen/);
 		assert.match(bloque, /data-testid="etapa-unidad">Recuperada · intervalo de 7 días/);
 		assert.match(bloque, /data-testid="proximo-repaso">19 nov</);
 		assert.match(bloque, /<details[^>]*data-como-se-calcula[^>]*><summary[^>]*>Cómo se calcula<\/summary>/);
@@ -250,12 +253,18 @@ describe("PaginaUnidadEstudio", () => {
 		assert.doesNotMatch(calculo.slice(0, calculo.indexOf("</details>")), /probabilidad|dominio|%/i, "ninguna cifra de dominio ni probabilidad de recuerdo");
 	});
 
-	it("mantener: sin intentos valorados dice «sin evidencia» y no un nivel ni una fecha", () => {
-		const html = en("mantener", { intentos: [], preguntas: [], etapa: { kind: "nueva", label: "Sin practicar", days: null }, proximoRepaso: null, traza: [] });
+	it("mantener: sin intentos valorados pero con repaso fijado dice «sin evidencia» y no un nivel", () => {
+		const html = en("mantener", { intentos: [], preguntas: [], etapa: { kind: "nueva", label: "Sin practicar", days: null }, proximoRepaso: "2026-11-20", traza: [] });
 		const bloque = html.slice(html.indexOf('data-bloque="evidencia"'), html.indexOf('data-bloque="practica"'));
 		assert.match(bloque, /data-testid="etapa-unidad">Sin evidencia</);
-		assert.doesNotMatch(bloque, /Sin practicar|proximo-repaso|data-traza/);
+		assert.doesNotMatch(bloque, /Sin practicar|data-traza/);
 		assert.match(bloque, /Sin intentos valorados todavía/);
+	});
+
+	it("mantener: sin nada que enseñar se dice una sola vez, sin bloques vacíos ni contadores a cero", () => {
+		const html = en("mantener", { intentos: [], preguntas: [], etapa: { kind: "nueva", label: "Sin practicar", days: null }, proximoRepaso: null, traza: [], cobertura: BASE.cobertura.map(c => ({ ...c, intentos: 0 })), ayuda: [] });
+		assert.match(html, /Aquí verás tu próximo repaso, tus preguntas de recuperación y tus intentos cuando practiques\./);
+		assert.doesNotMatch(html, /data-bloque="(evidencia|cobertura|ayuda)"|Preguntas de recuperación<|Intentos<\/h2>|Sin intentos|Sin programar|Ninguna pregunta/);
 	});
 
 	describe("actividad y ayuda (ticket 33)", () => {
@@ -267,9 +276,10 @@ describe("PaginaUnidadEstudio", () => {
 		};
 		const texto = (html: string) => html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
 
-		it("la cobertura dice qué se ha practicado, como actividad y con Origen Calculado y su regla plegada", () => {
+		it("la cobertura dice qué se ha practicado, como actividad y con su regla plegada", () => {
 			const html = bloque(en("mantener"), "cobertura");
-			assert.match(html, /^[\s\S]*Tipos de tarea practicados<\/h2>\s*<span[^>]*data-origen="calculado"[^>]*>Calculado<\/span>/);
+			assert.match(html, /^[\s\S]*Tipos de tarea practicados<\/h2>/);
+			assert.doesNotMatch(html, /data-origen/);
 			assert.match(html, /<details[^>]*data-como-se-calcula[^>]*><summary[^>]*>Cómo se calcula<\/summary>/);
 			assert.doesNotMatch(html, /<details[^>]* open/);
 			const filas = [...html.matchAll(/<li[^>]*data-tarea="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map(m => [m[1], texto(m[2]!).trim()]);
@@ -285,16 +295,16 @@ describe("PaginaUnidadEstudio", () => {
 			assert.doesNotMatch(dicho, /falta|laguna|pendiente|deber|debería|completa|cubiert|nivel|dominio|%/i);
 		});
 
-		it("sin intentos terminados no lista seis «sin practicar»: dice solo que no hay intentos", () => {
+		it("sin intentos terminados la cobertura no se pinta (ni seis «sin practicar» ni un aviso de vacío)", () => {
 			const cero = BASE.cobertura.map(c => ({ ...c, intentos: 0 }));
-			const html = bloque(en("mantener", { cobertura: cero, ayuda: [] }), "cobertura");
-			assert.match(texto(html), /Sin intentos terminados todavía/);
-			assert.doesNotMatch(html, /data-tarea=/);
+			const html = en("mantener", { cobertura: cero, ayuda: [] });
+			assert.doesNotMatch(html, /data-bloque="cobertura"|data-tarea=|Sin intentos terminados/);
 		});
 
 		it("la ayuda describe cada intento, del más reciente al más antiguo, y resume sin puntuar", () => {
 			const html = bloque(en("mantener"), "ayuda");
-			assert.match(html, /^[\s\S]*Ayuda en tus intentos<\/h2>\s*<span[^>]*data-origen="calculado"[^>]*>Calculado<\/span>/);
+			assert.match(html, /^[\s\S]*Ayuda en tus intentos<\/h2>/);
+			assert.doesNotMatch(html, /data-origen/);
 			assert.match(html, /<details[^>]*data-como-se-calcula/);
 			const filas = [...html.matchAll(/<li[^>]*data-intento="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map(m => [m[1], texto(m[2]!).trim()]);
 			assert.deepEqual(filas, [
@@ -316,27 +326,19 @@ describe("PaginaUnidadEstudio", () => {
 			assert.doesNotMatch(texto(html), /autonom[ií]a (ganada|lograda|alcanzada)|mejora|progres|avanz|nivel|puntos?\b|bien|mal|domin|%/i);
 		});
 
-		it("sin intentos terminados la ayuda dice que no hay nada que describir", () => {
-			const html = bloque(en("mantener", { cobertura: BASE.cobertura.map(c => ({ ...c, intentos: 0 })), ayuda: [] }), "ayuda");
-			assert.match(texto(html), /Sin intentos terminados todavía/);
-			assert.doesNotMatch(html, /data-intento=/);
+		it("sin intentos terminados la ayuda no se pinta", () => {
+			const html = en("mantener", { cobertura: BASE.cobertura.map(c => ({ ...c, intentos: 0 })), ayuda: [] });
+			assert.doesNotMatch(html, /data-bloque="ayuda"|Ayuda en tus intentos/);
 		});
 	});
 
-	it("mantener: forma de practicar e intentos, con su Origen", () => {
+	it("mantener: forma de practicar e intentos, sin etiqueta de origen", () => {
 		const html = en("mantener");
-		assert.match(html, /Se practica<span[^>]*data-origen="tuyo"[^>]*>Tuyo<\/span><\/dt><dd[^>]*>Según el tipo: ejecutar/);
-		assert.match(html, /data-bloque="practica"[\s\S]*data-origen="tuyo"/);
-		assert.match(html, /Intentos<\/h2>\s*<span[^>]*data-origen="tuyo"/);
+		assert.match(html, /Se practica<\/dt><dd[^>]*>Según el tipo: ejecutar/);
+		assert.doesNotMatch(html.slice(html.indexOf('data-bloque="practica"'), html.indexOf("Intentos</h2>")), /data-origen/);
+		assert.match(html, /Intentos<\/h2>/);
 		assert.match(html, /Reconstrucción libre, <span[^>]*>Completo/);
 		assert.match(html, /Caso aplicado, <span[^>]*>Abandonado/);
-	});
-
-	it("mantener: sin intentos ni repaso lo dice", () => {
-		const html = en("mantener", { intentos: [], preguntas: [], proximoRepaso: null });
-		assert.match(html, /Sin intentos todavía/);
-		assert.match(html, /Sin programar/);
-		assert.match(html, /Ninguna pregunta todavía/);
 	});
 
 	it("un intento terminado se puede discutir; uno abierto o abandonado, no", () => {
@@ -352,20 +354,20 @@ describe("PaginaUnidadEstudio", () => {
 		const html = en("reconstruir");
 		assert.match(html, /Pendiente de reconstruir[\s\S]*Cormen[\s\S]*4 notas, sin reconstruir/);
 		assert.match(html, /<button[^>]*aria-pressed="false"[^>]*>.*Ocultar ayudas/);
-		assert.match(en("reconstruir", { fuentes: [] }), /Nada capturado pendiente de reconstruir/);
+		assert.doesNotMatch(en("reconstruir", { fuentes: [] }), /Pendiente de reconstruir|Nada capturado pendiente/, "sin nada pendiente no hay sección");
 	});
 
-	it("estado (con tipo y práctica) en su desplegable; espacio y archivar en «…»; nada compite con el ciclo", () => {
+	it("tipo, práctica, Conocimiento, espacio y archivar viven en «…»; no hay pastilla de estado ni selectores a la vista", () => {
 		const html = pagina({}, { espacios: [{ id: "a1", name: "Grafos" }] });
 		assert.match(html, /aria-label="Más acciones de la unidad"/);
-		assert.match(html, /<button[^>]*aria-label="Estado de la unidad[^>]*aria-haspopup="menu"/);
+		assert.doesNotMatch(html, /Estado de la unidad|data-testid="estado-unidad"/);
 		assert.doesNotMatch(html, /<select/);
 		assert.doesNotMatch(html, /Archivar unidad/);
 	});
 
 	it("una unidad propuesta se puede confirmar o archivar", () => {
 		const html = pagina({ estado: "propuesta" });
-		assert.match(html, /Propuesta del tutor/);
+		assert.match(html, /El tutor propuso esta unidad/);
 		assert.match(html, />Confirmar</);
 		assert.match(html, />Archivar</);
 	});
@@ -380,12 +382,27 @@ describe("PaginaUnidadEstudio", () => {
 		for (const estado of ["propuesta", "archivada"] as const) assert.doesNotMatch(pagina({ estado }), /Estudiar con el tutor/, estado);
 	});
 
-	it("una acción dominante: la de la pestaña, salvo que haya paso propuesto", () => {
+	it("una sola acción principal: el paso propuesto hasta que se hace; después, estudiar con el tutor (o practicar, en las partes de práctica)", () => {
 		const primaria = /bg-primary text-primary-foreground[^"]*"[^>]*>(?:<svg[\s\S]*?<\/svg>)?([^<]+)</g;
-		const dominantes = (html: string) => [...html.slice(0, html.indexOf('role="tablist"')).matchAll(primaria)].map(m => m[1]);
+		const dominantes = (html: string) => [...html.slice(0, html.indexOf('data-pestana='))
+			.matchAll(primaria)].map(m => m[1]);
+		const volcado = { tipo: "volcado" as const, accion: "Escribe lo que ya sabes", motivo: "Sin volcado", boton: "Empezar a escribir" };
+		// Sin paso: el tutor, también en Orientar.
 		assert.deepEqual(dominantes(en("exponer")), ["Estudiar con el tutor"]);
+		assert.deepEqual(dominantes(en("orientar")), ["Estudiar con el tutor"]);
 		assert.deepEqual(dominantes(en("mantener")), ["Practicar"]);
+		// Con paso: el paso manda y el tutor pasa a secundario.
 		assert.deepEqual(dominantes(en("exponer", { paso: { tipo: "repasar", accion: "Repasa", motivo: "Toca", boton: "Repasar" } })), ["Repasar"]);
+		assert.deepEqual(dominantes(en("exponer", { paso: volcado })), ["Empezar a escribir"]);
+		// Escribir lo que ya sabes, con el editor a la vista: su «Confirmar y continuar» es el primario, no el tutor.
+		const orientar = en("orientar", { paso: volcado });
+		assert.deepEqual(dominantes(orientar), []);
+		assert.match(orientar, /bg-primary[^>]*>Confirmar y continuar<\/button>/);
+		assert.match(orientar, /data-variant="outline"[^>]*>(?:<svg[\s\S]*?<\/svg>)Estudiar con el tutor</);
+		// El paso de hablar con el tutor es el botón de la cabecera: no se repite en una tarjeta.
+		const tutor = en("exponer", { paso: { tipo: "tutor", accion: "Estudia con el tutor", motivo: "Tienes el volcado pero ninguna fuente", boton: "Estudiar con el tutor" } });
+		assert.deepEqual(dominantes(tutor), ["Estudiar con el tutor"]);
+		assert.doesNotMatch(tutor, /data-paso=/);
 	});
 
 	it("enseña el error de la última operación", () => {
@@ -399,10 +416,10 @@ describe("PaginaUnidadEstudio", () => {
 
 	it("orientar sin volcado: editor amplio sin ayuda, borrador local y aviso de que no se cambia", () => {
 		const html = en("orientar");
-		assert.match(html, /Lo que sabía antes/);
 		assert.match(html, /<div id="volcado" role="textbox" aria-multiline="true" aria-label="Volcado inicial"/);
 		assert.doesNotMatch(html, /<textarea/);
-		assert.match(html, />1\. Lo que sabía antes</);
+		assert.match(html, />Lo que ya sabes</, "el nombre llano del volcado, sin número");
+		assert.doesNotMatch(html, /Lo que sabía antes|1\. /);
 		assert.match(html, /qué sabes, qué crees, qué no sabes y qué te preguntas sobre el tema/);
 		assert.match(html, /Este volcado inicial se mantiene sin editar una vez confirmado/);
 		assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*>Confirmar y continuar<\/button>/, "siempre activo: vacío avisa en vez de quedarse gris");
@@ -415,6 +432,8 @@ describe("PaginaUnidadEstudio", () => {
 	it("orientar: barra de formato con botones nombrados que operan sobre el volcado", () => {
 		const barra = en("orientar");
 		assert.match(barra, /role="toolbar" aria-label="Formato del volcado"/);
+		// Plegada hasta que se enfoca el editor (o mientras un menú suyo está abierto): los controles, a la periferia.
+		assert.match(barra, /role="toolbar"[^>]*class="hidden [^"]*group-focus-within\/volcado:flex[^"]*has-\[\[data-state=open\]\]:flex"/);
 		for (const nombre of ["Negrita", "Cursiva", "Subrayado", "Tachado", "Código", "Lista con viñetas", "Lista numerada", "Enlace", "Deshacer", "Rehacer", "Estilo del párrafo"]) {
 			assert.match(barra, new RegExp(`aria-label="${nombre}" title="${nombre}"`), nombre);
 		}
@@ -422,7 +441,7 @@ describe("PaginaUnidadEstudio", () => {
 
 	it("orientar con volcado: lo muestra con su fecha y su origen, sin campo para reescribirlo", () => {
 		const html = en("orientar", { volcado: { texto: "Sé que usa una cola.\n¿Y con pesos negativos?", fecha: "2026-11-12T09:00:00.000Z", origen: "sondeo" } });
-		assert.match(html, /Lo que sabía antes/);
+		assert.match(html, />Lo que ya sabes</);
 		assert.match(html, /Sé que usa una cola\.[\s\S]*¿Y con pesos negativos\?/);
 		assert.match(html, /Escrito el 12 de noviembre de 2026, al pedírtelo el tutor\./);
 		assert.doesNotMatch(html, /<textarea/);
@@ -459,7 +478,7 @@ describe("PaginaUnidadEstudio", () => {
 	});
 
 	it("el paso de escribir el volcado no se repite cuando su editor está a la vista", () => {
-		const volcado = { tipo: "volcado" as const, accion: "Escribe lo que ya sabes", motivo: "Sin volcado", boton: "Escribir volcado" };
+		const volcado = { tipo: "volcado" as const, accion: "Escribe lo que ya sabes", motivo: "Sin volcado", boton: "Empezar a escribir" };
 		assert.doesNotMatch(en("orientar", { paso: volcado }), /data-paso=/);
 		assert.match(en("exponer", { paso: volcado }), /data-paso="volcado"/);
 	});
@@ -484,7 +503,7 @@ describe("PaginaUnidadEstudio", () => {
 				assert.match(html, />Pedir una Propuesta al tutor<\/button>/);
 				assert.doesNotMatch(html, />Definir<\/button>/);
 			}
-			assert.match(pagina(SIN_DEFINIR), /data-paso="definir"[\s\S]*?data-origen="calculado"/);
+			assert.doesNotMatch(pagina(SIN_DEFINIR, { panelAbierto: false }), /Siguiente paso|data-origen="calculado"/, "la tarjeta es el paso, sin rótulo ni etiqueta");
 		});
 
 		it("no bloquea nada: sigue pudiéndose practicar y estudiar con el tutor", () => {
@@ -495,37 +514,32 @@ describe("PaginaUnidadEstudio", () => {
 			assert.match(html, /Estudiar con el tutor/);
 		});
 
-		it("mientras no esté definida, un aviso bajo la cabecera dice que la rúbrica la dedujo el modelo; definida, desaparece", () => {
-			const html = pagina({ capacidad: "", sinDefinir: true });
-			assert.match(html, /data-testid="sin-definir"[^>]*>[\s\S]*?sin criterio declarado: la rúbrica la dedujo el modelo del título/);
-			assert.match(html.slice(html.indexOf('data-testid="sin-definir"')), /^[\s\S]{0,600}data-origen="calculado"/);
-			assert.ok(html.indexOf("</header>") < html.indexOf('data-testid="sin-definir"'), "bajo la cabecera");
-			assert.doesNotMatch(pagina(), /sin-definir|sin criterio declarado/);
-			// Aunque haya una Propuesta pendiente (y por eso no haya paso), la unidad sigue sin definir.
-			assert.match(pagina({ sinDefinir: true, sugerencia: { capacidad: "Resolver caminos", criterio: "Lo hago sin mirar" } }), /data-testid="sin-definir"/);
-			assert.doesNotMatch(pagina({ sinDefinir: true, sugerencia: { capacidad: "Resolver caminos", criterio: "Lo hago sin mirar" } }), /data-paso=/);
-		});
-
-		it("la advertencia es de una unidad que se practica: ni propuesta ni archivada la enseñan", () => {
-			assert.doesNotMatch(pagina({ sinDefinir: true, estado: "propuesta" }), /sin criterio declarado/);
-			assert.doesNotMatch(pagina({ sinDefinir: true, estado: "archivada" }), /sin criterio declarado/);
+		it("sin definir no hay un aviso aparte ni «sin escribir»: la tarjeta del paso dice una vez lo de la rúbrica, con su acción", () => {
+			const html = pagina(SIN_DEFINIR);
+			assert.doesNotMatch(html, /sin-definir|sin criterio declarado|Objetivo|sin escribir|Qué podrás hacer|Cómo lo sabrás/);
+			assert.equal(html.match(/la rúbrica del título/g)?.length, 1);
+			// Aunque haya una Propuesta pendiente (y por eso no haya paso), no se avisa aparte.
+			const conPropuesta = pagina({ sinDefinir: true, sugerencia: { capacidad: "Resolver caminos", criterio: "Lo hago sin mirar" } });
+			assert.doesNotMatch(conPropuesta, /sin criterio declarado|data-paso=/);
 		});
 
 		it("la unidad se abre en Orientar, y el paso lleva desde Inicio y la agenda a la página de la unidad", () => {
 			assert.equal(pestanaInicial({ ciclo: BASE.ciclo, paso: DEFINIR }), "orientar");
-			assert.match(pagina(SIN_DEFINIR), /aria-selected="true"[^>]*data-grupo="orientar"/);
+			assert.match(pagina(SIN_DEFINIR), /data-pestana="orientar"/);
 			assert.deepEqual(destinoDelPaso(DEFINIR, "u1", "inicio"), { tipo: "ruta", ruta: "/unidad/u1" });
 			assert.deepEqual(destinoDelPaso(DEFINIR, "u1", "unidad"), { tipo: "ruta", ruta: "/unidad/u1" });
 		});
 	});
 
-	it("el panel de contexto reúne fuentes, cuadernos, notas, preguntas y conversaciones, con su recuento", () => {
+	it("el panel de contexto es una sola lista: cada grupo con su recuento (solo si hay algo) y su «+»; sin acciones rápidas aparte", () => {
 		const html = panel(pagina());
 		for (const [grupo, n] of [["Fuentes", 1], ["Cuadernos", 2], ["Notas", 1], ["Preguntas", 1], ["Conversaciones", 1]] as const) {
-			assert.match(html, new RegExp(`data-grupo-panel="${grupo}"[\\s\\S]*?${grupo}</span><span[^>]*data-origen[^>]*>[^<]*</span><span[^>]*>${n}<`), grupo);
+			assert.match(html, new RegExp(`data-grupo-panel="${grupo}"[\\s\\S]*?${grupo}</span><span[^>]*>${n}<`), grupo);
 		}
 		assert.match(html, /Relaja aristas por distancia/);
-		assert.match(html, /Vincular fuente[\s\S]*Nuevo cuaderno[\s\S]*Abrir conversación/);
+		for (const accion of ["Vincular fuente", "Nuevo cuaderno", "Nueva nota", "Nueva pregunta"]) assert.match(html, new RegExp(`<button[^>]*aria-label="${accion}"`), accion);
+		assert.doesNotMatch(html, /Acciones rápidas|Abrir conversación/, "«Estudiar con el tutor» ya abre la conversación");
+		assert.doesNotMatch(html, /data-origen="tuyo"|>Tuyo</);
 		assert.doesNotMatch(pagina({}, { panelAbierto: false }), /data-testid="panel-contexto"/);
 	});
 
@@ -542,11 +556,16 @@ describe("PaginaUnidadEstudio", () => {
 		assert.match(fila("c2"), /^\|Dudas de Dijkstra\|Ayer, 16:40\|/);
 	});
 
-	it("el panel dice lo que falta cuando no hay nada", () => {
-		const html = panel(pagina({ notas: [], preguntas: [], conversaciones: [] }));
-		assert.match(html, /Sin notas vinculadas/);
-		assert.match(html, /Sin preguntas de recuperación/);
-		assert.match(html, /Ninguna conversación sobre esta unidad todavía/);
+	it("el panel no pinta contadores a cero ni textos de vacío: un grupo sin nada solo ofrece su «+», y las conversaciones sin nada no aparecen", () => {
+		const html = panel(pagina({ fuentes: [], cuadernos: [], notas: [], preguntas: [], conversaciones: [] }));
+		assert.doesNotMatch(html, /Sin notas vinculadas|Sin preguntas de recuperación|Ninguna conversación|Ninguna fuente|Ningún cuaderno/);
+		assert.doesNotMatch(html, />0</);
+		assert.doesNotMatch(html, /<details/, "nada que desplegar");
+		for (const grupo of ["Fuentes", "Cuadernos", "Notas", "Preguntas"]) assert.match(html, new RegExp(`data-grupo-panel="${grupo}"`), grupo);
+		assert.doesNotMatch(html, /data-grupo-panel="Conversaciones"/);
+		for (const accion of ["Vincular fuente", "Nuevo cuaderno", "Nueva nota", "Nueva pregunta"]) assert.match(html, new RegExp(`aria-label="${accion}"`), accion);
+		// Archivada: no se añade nada a lo que ya no se trabaja.
+		assert.doesNotMatch(panel(pagina({ estado: "archivada", fuentes: [], cuadernos: [], notas: [], preguntas: [] })), /aria-label="(Vincular fuente|Nuevo cuaderno|Nueva nota|Nueva pregunta)"/);
 	});
 
 	it("«Abiertas» es el primer grupo del panel, con su número, y cada fila lleva símbolo, texto y, si es pasaje, fuente y página", () => {
@@ -556,7 +575,7 @@ describe("PaginaUnidadEstudio", () => {
 		];
 		const html = panel(pagina({ abiertas }));
 		assert.ok(html.indexOf('data-grupo-panel="Abiertas"') < html.indexOf('data-grupo-panel="Fuentes"'), "va encima de Fuentes");
-		assert.match(html, /data-grupo-panel="Abiertas"[\s\S]*?Abiertas<\/span><span[^>]*data-origen[^>]*>[^<]*<\/span><span[^>]*>2</);
+		assert.match(html, /data-grupo-panel="Abiertas"[\s\S]*?Abiertas<\/span><span[^>]*>2</);
 		const etiqueta = (grupo: string) => html.match(new RegExp(`<details[^>]*data-grupo-panel="${grupo}"[^>]*>`))?.[0] ?? "";
 		assert.ok(/\sopen(=""|\s|>)/.test(etiqueta("Abiertas")), "«Abiertas» nace desplegado");
 		assert.ok(!/\sopen(=""|\s|>)/.test(etiqueta("Fuentes")), "«Fuentes» sigue plegado");

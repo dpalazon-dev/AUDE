@@ -165,3 +165,39 @@ it("antes del mensaje de quien estudia escribe lo que decidió sobre las propues
 	await enviar("¿y ahora?");
 	assert.equal(tipos().filter((t) => t === "card-decisions").length, 1);
 });
+
+it("una conversación que nace de «Empezar» con su primer mensaje ya enviado sigue en fase de charla, con la intención en el contexto y la regla del tiempo en el prompt", async () => {
+	const { estudio } = await import("../src/server/estudio.ts");
+	const { newStudyContextMessage } = await import("../src/core/native-messages.ts");
+	const { agentForTurn } = await import("../src/server/chat-handler.ts");
+	const call = async <T>(name: string, input?: unknown) => await estudio().operaciones[name]!(input) as T;
+	const unidad = await call<{ id: string }>("crear-unidad", { title: "Error aleatorio y sistemático" });
+	const chat = chatStore.createChat("Error aleatorio y sistemático");
+	chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+	// Lo que hace la apertura: el contexto de la unidad con la intención, y el primer mensaje enviado por la caja del chat.
+	const contexto = await call<{ content: string; details: Parameters<typeof newStudyContextMessage>[1] }>("contexto-conversacion", { chatId: chat.id, tipo: "unidad", unitId: unidad.id, intencion: "aprender" });
+	chatStore.saveMessages(chat.id, [newStudyContextMessage(contexto.content, contexto.details)]);
+
+	const faux = createFauxCore({});
+	faux.setResponses([() => fauxAssistantMessage([fauxText("¿Cuánto tiempo tienes?")])]);
+	const engine = { model: faux.getModel(), streamFn: faux.streamSimple };
+	const vistos: unknown[][] = [];
+	const factory = (opts: Parameters<typeof createTeacherAgent>[1] & object) => {
+		vistos.push([...(opts.messages ?? [])]);
+		return createTeacherAgent(undefined, { engine, messages: opts.messages, chatId: opts.chatId, estudio: opts.estudio });
+	};
+	const ack = await handleChatRequest(new Request("http://test/api/chat", {
+		method: "POST", headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ chatId: chat.id, input: { type: "text", text: "Quiero aprender «Error aleatorio y sistemático»." } }),
+	}), factory);
+	assert.equal(ack.status, 200, await ack.clone().text());
+	const handle = runningTurn(chat.id);
+	if (handle) await new Response(handle.subscribe()).text();
+
+	const mensajes = chatStore.getChat(chat.id)!.messages;
+	assert.deepEqual(mensajes.map((m) => m.role === "custom" ? m.customType : m.role), ["study-context", "user", "assistant"]);
+	assert.match((mensajes[0] as { content: string }).content, /He opened it with «Empezar»: his intent is already known, to learn something new\./);
+	assert.equal(agentForTurn(chatStore.getChat(chat.id)!.kind, mensajes), "chat", "sigue en charla: el sondeo no empieza hasta start_probe");
+	const prompt = estudio().instruccionesPara({ agent: "chat", chatId: chat.id }).join("\n");
+	assert.match(prompt, /Skip the question about what he wants to do[\s\S]*Ask only how much time he has/);
+});

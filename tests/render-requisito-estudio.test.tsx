@@ -19,11 +19,9 @@ const pintar = (props: Partial<React.ComponentProps<typeof RequisitoUnidad>> = {
 );
 
 describe("el Requisito de la unidad", () => {
-	it("sin Requisito dice que es solo una nota y ofrece añadir unidades", () => {
+	it("sin Requisito (abierto desde «Añadir requisito…») solo está el selector: ni título vacío ni etiqueta", () => {
 		const html = pintar({ candidatas: [GRAFOS, ARBOLES] });
-		assert.match(html, /Conviene trabajar antes/);
-		assert.match(html, /data-origen="tuyo"/);
-		assert.match(html, /Nada anotado\. Es solo una nota para ti: no impide trabajar esta unidad\./);
+		assert.doesNotMatch(html, />Conviene trabajar antes<|data-origen|Nada anotado/);
 		assert.match(html, /<select[^>]*aria-label="Añadir una unidad que conviene trabajar antes"/);
 		assert.match(html, /<option value="u-grafos">Grafos<\/option>/);
 		assert.doesNotMatch(html, /data-testid="propuesta-requisito"/);

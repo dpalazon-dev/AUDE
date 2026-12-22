@@ -115,27 +115,36 @@ type Entrada = Parameters<typeof pasoDe>[0];
 const base: Entrada = {
   estado: 'activa', capacidad: 'Explicar Dijkstra', criterio: 'Lo explico sin mirar', sugerenciaPendiente: false, volcado: { texto: 'x', fecha: '2026-11-01T10:00:00Z', origen: 'pagina' },
   fuentes: [{ path: 'documento:d', documentoId: 'd', titulo: 'Cormen', paginas: 1, localizador: null, capturas: 0, ultimaCaptura: null, reconstruida: false }],
-  requiere: [], intentos: [],
+  requiere: [], intentos: [], conversaciones: [],
   proximoRepaso: null, etapa: { kind: 'intervalo', label: 'Recuperada · intervalo de 4 días', days: 4 } as LecturaUnidad['etapa'],
 };
 const HOY = '2026-11-13';
 
-test('el paso propuesto sigue la prioridad de la spec: propuesta, sin definir, sin volcado, fuente sin reconstruir, repaso vencido, sin fuentes, nada', () => {
+test('el paso propuesto sigue la prioridad: propuesta, volcado, sin definir tras la primera conversación, fuente sin reconstruir, repaso vencido, sin fuentes, nada', () => {
   const capturada = { ...base.fuentes[0]!, capturas: 5 };
   const definida = { capacidad: base.capacidad, criterio: base.criterio };
+  const conversada = [{ id: 'c1', title: 'Charla', createdAt: '2026-11-01T10:00:00Z', updatedAt: '2026-11-01T10:00:00Z', resumen: null, resumenAntiguo: false, resumenError: null }];
   const todo: Entrada = { ...base, estado: 'propuesta', capacidad: '', criterio: '', volcado: null, fuentes: [capturada], proximoRepaso: '2026-11-10' };
   assert.equal(pasoDe(todo, HOY)?.tipo, 'decidir');
-  const definir = pasoDe({ ...todo, estado: 'activa' }, HOY);
+  // Una unidad nueva, sin definir y sin conversación, empieza por el volcado: la meta se concreta en el sondeo.
+  const volcado = pasoDe({ ...todo, estado: 'activa' }, HOY);
+  assert.deepEqual([volcado?.tipo, volcado?.accion], ['volcado', 'Escribe lo que ya sabes']);
+  assert.equal(pasoDe({ ...todo, estado: 'activa', conversaciones: conversada }, HOY)?.tipo, 'volcado', 'el volcado va antes que definir aunque ya haya conversación');
+  assert.equal(pasoDe({ ...todo, estado: 'activa', sugerenciaPendiente: true }, HOY)?.tipo, 'volcado');
+  // Con volcado, definir solo se propone después de la primera conversación.
+  const sinConversar: Entrada = { ...todo, estado: 'activa', volcado: base.volcado };
+  assert.equal(pasoDe(sinConversar, HOY)?.tipo, 'reconstruir', 'sin conversación no se pide definir: sigue lo que había');
+  assert.equal(pasoDe({ ...sinConversar, fuentes: [] }, HOY)?.tipo, 'repasar');
+  assert.equal(pasoDe({ ...sinConversar, fuentes: [], proximoRepaso: null }, HOY)?.tipo, 'tutor', 'sin fuentes ni conversación, lo que toca es hablar con el tutor');
+  const sinDefinir: Entrada = { ...sinConversar, conversaciones: conversada };
+  const definir = pasoDe(sinDefinir, HOY);
   assert.deepEqual([definir?.tipo, definir?.accion, definir?.boton], ['definir', 'Define qué quieres poder hacer y cómo lo comprobarás', 'Definir']);
   assert.equal(definir?.motivo, 'Esta unidad no dice qué persigues ni cómo lo reconocerías. Puedes practicar igualmente; el modelo deducirá la rúbrica del título.');
-  assert.equal(pasoDe({ ...todo, estado: 'activa', capacidad: base.capacidad }, HOY)?.tipo, 'definir', 'basta con que falte el criterio');
-  assert.equal(pasoDe({ ...todo, estado: 'activa', criterio: base.criterio }, HOY)?.tipo, 'definir', 'basta con que falte la capacidad');
-  assert.equal(pasoDe({ ...todo, estado: 'activa', capacidad: '  \n ', criterio: base.criterio }, HOY)?.tipo, 'definir', 'los espacios no cuentan');
-  assert.equal(pasoDe({ ...todo, estado: 'activa', sugerenciaPendiente: true }, HOY)?.tipo, 'volcado', 'con una Propuesta pendiente, la decide quien estudia: no se pide definir');
-  assert.equal(pasoDe({ ...todo, estado: 'activa', ...definida }, HOY)?.tipo, 'volcado', 'definida, sigue el volcado');
-  const reconstruir = pasoDe({ ...todo, estado: 'activa', ...definida, volcado: base.volcado }, HOY);
-  assert.equal(reconstruir?.tipo, 'reconstruir');
-  assert.equal(reconstruir?.motivo, 'Capturaste 5 notas de «Cormen» y aún no lo has reconstruido.');
+  assert.equal(pasoDe({ ...sinDefinir, capacidad: base.capacidad }, HOY)?.tipo, 'definir', 'basta con que falte el criterio');
+  assert.equal(pasoDe({ ...sinDefinir, criterio: base.criterio }, HOY)?.tipo, 'definir', 'basta con que falte la capacidad');
+  assert.equal(pasoDe({ ...sinDefinir, capacidad: '  \n ', criterio: base.criterio }, HOY)?.tipo, 'definir', 'los espacios no cuentan');
+  assert.equal(pasoDe({ ...sinDefinir, sugerenciaPendiente: true }, HOY)?.tipo, 'reconstruir', 'con una Propuesta pendiente, la decide quien estudia: no se pide definir');
+  assert.equal(pasoDe({ ...sinDefinir, ...definida }, HOY)?.tipo, 'reconstruir', 'definida, sigue lo demás');
   const repaso = pasoDe({ ...base, proximoRepaso: '2026-11-10' }, HOY);
   assert.deepEqual([repaso?.tipo, repaso?.motivo], ['repasar', 'El regulador lo fijó para el 10 nov: recuperada · intervalo de 4 días.']);
   assert.equal(pasoDe({ ...base, proximoRepaso: HOY }, HOY)?.motivo, 'El regulador lo fijó para hoy: recuperada · intervalo de 4 días.');
@@ -159,7 +168,7 @@ test('la lectura de unidad lleva su paso propuesto', async t => {
   assert.deepEqual([paso?.tipo, paso?.motivo], ['reconstruir', 'Capturaste 3 notas de «Libro doc-1» y aún no lo has reconstruido.']);
 });
 
-test('una unidad sin Capacidad o Criterio propone definir, también en el inicio; la advertencia sale del estado actual y no se guarda', async t => {
+test('una unidad nacida de un tema empieza por el volcado y solo propone definir tras su primera conversación; la advertencia sale del estado actual y no se guarda', async t => {
   const f = await fixture(t);
   await espacio(f, 'Grafos');
   const plan = await f.call<{ id: string }>('crear-plan', { goal: 'Dominar grafos' });
@@ -169,14 +178,22 @@ test('una unidad sin Capacidad o Criterio propone definir, también en el inicio
   const leer = () => f.call<{ revision: number; sinDefinir: boolean; paso: Paso | null }>('unidad', { id: nacida.id });
 
   const sin = await leer();
-  assert.deepEqual([sin.paso?.tipo, sin.sinDefinir], ['definir', true], 'una unidad nacida de un tema nace sin definir');
+  assert.deepEqual([sin.paso?.tipo, sin.sinDefinir], ['volcado', true], 'una unidad nacida de un tema nace sin definir, y lo primero es escribir lo que ya sabe');
   const inicio = await f.call<Inicio>('inicio');
-  assert.deepEqual([inicio.paso?.unitId, inicio.paso?.tipo], [nacida.id, 'definir']);
+  assert.deepEqual([inicio.paso?.unitId, inicio.paso?.tipo], [nacida.id, 'volcado']);
+
+  // Con el volcado hecho y ninguna conversación, no se pide definir: la meta se concreta hablando con el tutor.
+  await volcado(f, nacida);
+  assert.deepEqual([(await leer()).paso?.tipo, (await leer()).sinDefinir], ['tutor', true]);
+  // La primera conversación de la unidad es lo que abre el paso de definir.
+  f.chats.set('c-1', { id: 'c-1', title: 'Recorridos', updatedAt: hace(5), messages: 4 });
+  f.store.saveConversation({ id: 'c-1', revision: 1, briefing: null, briefedAt: null, summaryOf: null, summarizedAt: null, summaryError: null, areaId: f.store.getUnit(nacida.id)!.areaId, unitId: nacida.id, origen: 'unidad', summary: null }, null);
+  assert.deepEqual([(await leer()).paso?.tipo, (await leer()).sinDefinir], ['definir', true]);
 
   // Una Propuesta pendiente la decide quien estudia: no se pide definir, pero la unidad sigue sin definir.
   const unidad = f.store.getUnit(nacida.id)!;
   f.store.saveUnit({ ...unidad, revision: unidad.revision + 1, sugerencia: { capability: 'Recorrer un grafo', criterion: 'Sin mirar', chatId: 'c-x', createdAt: hace(1), estado: 'pendiente' } }, unidad.revision);
-  assert.deepEqual([(await leer()).paso?.tipo, (await leer()).sinDefinir], ['volcado', true]);
+  assert.deepEqual([(await leer()).paso?.tipo, (await leer()).sinDefinir], ['tutor', true]);
   const conPropuesta = f.store.getUnit(nacida.id)!;
   f.store.saveUnit({ ...conPropuesta, revision: conPropuesta.revision + 1, sugerencia: { ...conPropuesta.sugerencia!, estado: 'descartada' } }, conPropuesta.revision);
   assert.equal((await leer()).paso?.tipo, 'definir', 'descartada la Propuesta, vuelve a faltar la definición');
@@ -185,7 +202,7 @@ test('una unidad sin Capacidad o Criterio propone definir, también en el inicio
   const media = await f.call<{ revision: number }>('editar-unidad', { id: nacida.id, expectedRevision: (await leer()).revision, capability: 'Recorrer un grafo' });
   assert.deepEqual([(await leer()).paso?.tipo, (await leer()).sinDefinir], ['definir', true]);
   await f.call('editar-unidad', { id: nacida.id, expectedRevision: media.revision, criterion: 'Lo recorro sin mirar y en orden' });
-  assert.deepEqual([(await leer()).paso?.tipo, (await leer()).sinDefinir], ['volcado', false]);
+  assert.deepEqual([(await leer()).paso?.tipo, (await leer()).sinDefinir], ['tutor', false]);
   assert.ok(!JSON.stringify(f.store.getUnit(nacida.id)).includes('sinDefinir'), 'la advertencia no se guarda');
   // Vaciar el Criterio la vuelve a levantar: se calcula del estado actual.
   await f.call('editar-unidad', { id: nacida.id, expectedRevision: (await leer()).revision, criterion: '  ' });

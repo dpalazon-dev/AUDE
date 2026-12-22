@@ -197,7 +197,7 @@ describe("«Más acciones del plan»: favoritos", () => {
 		const m = montar();
 		const llamadas: string[] = [];
 		const acciones = {
-			cambiar: nada, editarObjetivo: nada, archivar: nada, trabajar: nada,
+			cambiar: nada, editarObjetivo: nada, archivar: nada, empezar: nada, pedirAlTutor: nada,
 			moverAEspacio: nada, navegar: nada, alternarFavorito: () => { llamadas.push("favorito"); },
 		};
 		await act(async () => { root!.render(<PaginaPlanEstudio plan={PLAN} favorito={favorito} ocupado={false} error={null} acciones={acciones} />); });
@@ -224,7 +224,7 @@ describe("«Más acciones del plan»: favoritos", () => {
 });
 
 describe("el plan desplazado a un tema (?tema=)", () => {
-	const acciones = { cambiar: nada, editarObjetivo: nada, archivar: nada, trabajar: nada, moverAEspacio: nada, navegar: nada, alternarFavorito: nada };
+	const acciones = { cambiar: nada, editarObjetivo: nada, archivar: nada, empezar: nada, pedirAlTutor: nada, moverAEspacio: nada, navegar: nada, alternarFavorito: nada };
 	const PLAN_SIN_UNIDAD: PlanLeido = { ...PLAN, elementos: [...PLAN.elementos, { id: "e2", tipo: "tema", titulo: "Árboles", hecho: false, fecha: null, unidad: null }] };
 
 	it("lo lleva al centro, lo resalta de forma temporal y consume el parámetro", async () => {
@@ -244,6 +244,41 @@ describe("el plan desplazado a un tema (?tema=)", () => {
 		assert.doesNotMatch(m.dom.document.getElementById("elemento-e1")!.className, /bg-foreground\/\[0\.06\]/);
 		await act(async () => { await new Promise(r => setTimeout(r, 2700)); });
 		assert.doesNotMatch(fila.className, /bg-foreground\/\[0\.06\]/);
+	});
+});
+
+describe("el plan recién aceptado", () => {
+	const acciones = { cambiar: nada, editarObjetivo: nada, archivar: nada, empezar: nada, pedirAlTutor: nada, moverAEspacio: nada, navegar: nada, alternarFavorito: nada };
+	const TEMAS: PlanLeido = {
+		...PLAN, estado: "propuesto",
+		elementos: [{ id: "t1", tipo: "tarea", titulo: "Leer", hecho: false, fecha: null, unidad: null }, { id: "t2", tipo: "tema", titulo: "Vectores", hecho: false, fecha: null, unidad: null }, { id: "t3", tipo: "tema", titulo: "Matrices", hecho: false, fecha: null, unidad: null }],
+	};
+
+	it("se queda en el plan: el primer tema se resalta y lleva el foco, con su botón «Empezar» a la vista", async () => {
+		const m = montar();
+		Object.assign(m.dom.window.HTMLElement.prototype, { scrollIntoView() {} });
+		Object.assign(globalThis, { requestAnimationFrame: (f: () => void) => setTimeout(f, 0) });
+		const pintar = (plan: PlanLeido) => act(async () => { root!.render(<PaginaPlanEstudio plan={plan} ocupado={false} error={null} acciones={acciones} />); });
+		await pintar(TEMAS);
+		assert.doesNotMatch(m.dom.document.getElementById("elemento-t2")!.className, /bg-foreground\/\[0\.06\]/, "propuesto no resalta nada");
+		await pintar({ ...TEMAS, estado: "activo" });
+		await act(async () => { await new Promise(r => setTimeout(r, 20)); });
+		const fila = m.dom.document.getElementById("elemento-t2")!;
+		assert.match(fila.className, /bg-foreground\/\[0\.06\]/);
+		assert.equal(m.dom.document.activeElement, fila);
+		assert.doesNotMatch(fila.querySelector("[data-accion-tema]")!.className, /opacity-0/, "el siguiente tema lleva su botón a la vista");
+		assert.match(m.dom.document.getElementById("elemento-t3")!.querySelector("[data-accion-tema]")!.className, /opacity-0/);
+	});
+
+	it("«Empezar» de la fila y «Pedírselo al tutor» del plan vacío llaman a sus acciones", async () => {
+		const m = montar();
+		const llamadas: string[] = [];
+		const con = { ...acciones, empezar: (id: string) => { llamadas.push(`empezar ${id}`); }, pedirAlTutor: () => { llamadas.push("tutor"); } };
+		await act(async () => { root!.render(<PaginaPlanEstudio plan={{ ...TEMAS, estado: "activo" }} ocupado={false} error={null} acciones={con} />); });
+		await act(async () => { m.dom.document.getElementById("elemento-t2")!.querySelector<HTMLElement>("[data-accion-tema]")!.click(); });
+		await act(async () => { root!.render(<PaginaPlanEstudio plan={{ ...TEMAS, estado: "activo", elementos: [] }} ocupado={false} error={null} acciones={con} />); });
+		await act(async () => { [...m.dom.document.querySelectorAll<HTMLButtonElement>("button")].find(b => b.textContent === "Pedírselo al tutor")!.click(); });
+		assert.deepEqual(llamadas, ["empezar t2", "tutor"]);
 	});
 });
 

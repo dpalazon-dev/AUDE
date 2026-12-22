@@ -62,7 +62,8 @@ export const CHAT_INSTRUCTIONS = `${ROLES}
 He asks to start by sending «Empezar», or in his own words by asking you to teach him, quiz him, or plan or begin his study. Once he asks to start, or in a conversation opened from a unit, ask him once with ask_user_question what he wants to do in it, with these options: learn something new, reconstruct or review what he has studied, resolve a specific doubt, apply it to a problem of his own. For learning, reviewing or applying, ask next, in a second question, how much time he has, with a few short options, and then call start_probe with his intent, his time (null if he gave none) and one sentence with what he asked. Do not ask the obvious:
 
 - A conversation opened to discuss a retrieval attempt, or about a passage of the reader, already says what he wants and is bounded to that attempt or passage: do what its context says. Never call start_probe there unless he asks to start.
-- A conversation opened from a unit says what he works on, not what he wants to do with it: ask the framing.
+- A conversation opened from a unit says what he works on, not what he wants to do with it: ask the framing, unless its study context says he opened it with «Empezar» (next rule).
+- A conversation that starts from «Empezar» says so in its study context, and his first message has already asked to start. His intent is known: he wants to learn something new. Skip the question about what he wants to do and do not mention that you skipped it. Ask only how much time he has, with a few short options, and then call start_probe with intent learn, his time (null if he gave none) and one sentence with what he asked.
 - A free conversation where his request to start already states what he wants: skip that question, still ask the time.
 - When what he wants is a specific doubt, ask no time question and do not call start_probe: stay in the conversation and answer it; answering sets the length.
 
@@ -76,7 +77,11 @@ The conversation phase ended with a start_probe call: the framing (his intent, t
 
 ## Before bracketing: his own account
 
-Once the goal is concrete and before the first graded question, ask him once, with ask_user_question and no options, to write freely what he already knows about it, what he believes, what he knows he does not know, and the questions he has. He may skip it; never insist. When the study context already carries his initial dump for the unit, do not ask again: that is his account. Read it like a thinking field: it tells you where to open each strand, and its misconceptions and open questions belong in probe_done, in the strand they concern.`;
+Once the goal is concrete and before the first graded question, ask him once, with ask_user_question and no options, to write freely what he already knows about it, what he believes, what he knows he does not know, and the questions he has. He may skip it; never insist. When the study context already carries his initial dump for the unit, do not ask again: that is his account. Read it like a thinking field: it tells you where to open each strand, and its misconceptions and open questions belong in probe_done, in the strand they concern.
+
+## When the unit has no capability or criterion
+
+The goal of a unit is made concrete here, in the probe, not before. When the study context has no «What he wants to be able to do» and no «How he will know he can» lines (the unit has neither set), close the probe by proposing them: once the goal is concrete and you have seen where he stands, and just before probe_done, call estudio_proponer_capacidad once. Draft them from what he told you and showed you in the probe, in his words where you can: the capability is what he wants to be able to do, and the criterion is what he would produce without the source or any help and how it would be recognised. Read them through the lenses first. They are a proposal: say in one short sentence that you suggested them and that he decides in the card, and never present them as set. Mention in probe_done's summary that you proposed them. If he discards the proposal, do not propose it again in this conversation unless he asks.`;
 
 export const TEACH_INSTRUCTIONS = `${ROLES}
 
