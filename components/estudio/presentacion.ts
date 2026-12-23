@@ -24,11 +24,16 @@ const EVENTOS_DE_BOTON: Readonly<Record<string, string>> = {
 /** La plantilla de «Estudiar con el tutor» (`plantillaDe`, en `abrir-conversacion.tsx`), con el tema capturado. */
 const PLANTILLA_DE_ESTUDIAR = /^Quiero estudiar «(.+)»\. Pregúntame primero qué sé y después explícame lo esencial paso a paso\.$/s;
 
+/** El primer mensaje de «Empezar» un tema (`mensajeDeEmpezar`, en `empezar-tema.ts`). */
+const TEMA_EMPEZADO = /^Quiero aprender «(.+)»\.$/s;
+
 /** El evento discreto que sustituye a la burbuja de un mensaje que envió un botón, o `null` si lo escribió la persona. */
 export function eventoDeBoton(texto: string): string | null {
 	const limpio = texto.trim();
 	const fijo = EVENTOS_DE_BOTON[limpio];
 	if (fijo) return fijo;
+	const empezado = TEMA_EMPEZADO.exec(limpio)?.[1];
+	if (empezado) return `Empezar «${empezado}»`;
 	const tema = PLANTILLA_DE_ESTUDIAR.exec(limpio)?.[1];
 	return tema ? `Estudiar «${tema}»` : null;
 }

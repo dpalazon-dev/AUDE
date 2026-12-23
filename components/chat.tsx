@@ -248,6 +248,12 @@ function VacioDeLaConversacion({ onDuda, initialConfigured }: { onDuda: () => vo
 	return <><ConversacionVacia sugerencias={sugerencias} onDuda={onDuda} onEmpezar={(tema) => void empezar(tema)} error={error} />{dialogo}</>;
 }
 
+/** El evento que sustituye a la burbuja cuando el mensaje lo envió un botón (con adjuntos, no: eso lo puso la persona). */
+function eventoDelMensaje(m: LhViewMessage): string | null {
+	if (m.parts.some((p) => p.type === "image")) return null;
+	return eventoDeBoton(m.parts.filter((p) => p.type === "text").map((p) => p.text).join("\n"));
+}
+
 export function PendingTurnIndicator() {
 	return (
 		<span className="flex items-center gap-2 font-ui rotulo text-muted-foreground">
@@ -1746,7 +1752,9 @@ ${m.texto}` : m.texto);
 									teachStepIndex(m.parts) === -1 ? (
 										<PhaseDivider key={`teach-${m.id || `m-${mi}`}`} phase="teach" />
 									) : null}
-									{m.role === "user" ? (
+									{m.role === "user" && eventoDelMensaje(m) ? (
+										<p data-testid="evento-de-boton" data-parada-mensaje="" data-mensaje-id={m.id} className="my-2 text-center text-xs text-muted-foreground">{eventoDelMensaje(m)}</p>
+									) : m.role === "user" ? (
 										/* THE DOCUMENT ROW (owner round, 2026-10-05): no right-aligned
 										    bubble — the transcript reads as a document. User text is a
 										    full-width quote block: muted "You" label, muted rail,

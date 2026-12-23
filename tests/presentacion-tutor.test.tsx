@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { empezarDisponible, eventoDeBoton, MENSAJE_EMPEZAR } from "../components/estudio/presentacion.ts";
+import { mensajeDeEmpezar } from "../components/estudio/empezar-tema.ts";
 import { plantillaDe } from "../components/estudio/abrir-conversacion.tsx";
 import { PEDIR_PROPUESTA } from "../components/estudio/unidad.tsx";
 import { cadenaDeAgente, FICHAS_INSTRUCCIONES, fichaInstruccion } from "../components/estudio/instrucciones-sistema.ts";
@@ -87,5 +88,12 @@ describe("lo que aporta Estudio", () => {
 		const html = renderToStaticMarkup(<ListaAportacion aportacion={aportacion} soloInstrucciones />);
 		assert.match(html, /Cierre de bloque/);
 		assert.doesNotMatch(html, /estudio_estado/);
+	});
+});
+
+describe("el mensaje que envía «Empezar» de un tema", () => {
+	it("es un evento, no una burbuja", () => {
+		assert.equal(eventoDeBoton(mensajeDeEmpezar("Límites")), "Empezar «Límites»");
+		assert.equal(eventoDeBoton("Quiero aprender a tocar el piano."), null);
 	});
 });
