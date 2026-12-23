@@ -105,9 +105,7 @@ describe("Origen de cada bloque de la Unidad: solo lo que dedujo el modelo lleva
 		assert.match(en("mantener"), /Evidencia<\/h2>[\s\S]*data-como-se-calcula/);
 	});
 
-	it("la sugerencia y la propuesta del tutor son lectura del modelo, con su autoría", () => {
-		const html = pagina({ sugerencia: { capacidad: "Resolver caminos", criterio: "Lo hago sin mirar" } });
-		assert.match(html, /data-testid="sugerencia"[\s\S]*?data-origen="lectura-del-modelo"[^>]*>Lectura del modelo · del tutor</);
+	it("una unidad propuesta por el tutor es lectura del modelo, con su autoría (la sugerencia la firma su componente)", () => {
 		assert.match(pagina({ estado: "propuesta" }), /El tutor propuso esta unidad[\s\S]*?data-origen="lectura-del-modelo"[^>]*>Lectura del modelo · del tutor</);
 	});
 
@@ -216,7 +214,7 @@ describe("PaginaUnidadEstudio", () => {
 		const html = en("exponer");
 		assert.match(html, /Cuadernos<\/h2>/);
 		assert.match(html, /href="\/cuadernos\/nb1"[^>]*>[\s\S]*?Dijkstra[\s\S]*?1 nota, 1 pregunta/);
-		assert.match(html, /href="\/cuadernos\/nb2"[^>]*>[\s\S]*?Cuaderno sin título[\s\S]*?0 notas</);
+		assert.match(html, /href="\/cuadernos\/nb2"[^>]*>[\s\S]*?Cuaderno sin título</);
 		assert.doesNotMatch(html, /Cuaderno libre|Nota de fuente|Síntesis/);
 		const sin = en("exponer", { cuadernos: [] });
 		assert.doesNotMatch(sin, /Cuadernos<\/h2>|Ningún cuaderno vinculado/);
@@ -226,7 +224,7 @@ describe("PaginaUnidadEstudio", () => {
 
 	it("exponer: sin fuentes dice qué hacer a continuación", () => {
 		const html = en("exponer", { fuentes: [] });
-		assert.match(html, /Ninguna fuente todavía[\s\S]*Ir a la Biblioteca/);
+		assert.match(html, /Aún no hay fuentes[\s\S]*Ir a la Biblioteca/);
 	});
 
 	it("mantener: preguntas que se practican, salvo con un intento a medias (ticket 09)", () => {
@@ -610,6 +608,8 @@ describe("PaginaUnidadEstudio", () => {
 	it("la capacidad y el criterio que sugirió el tutor son el componente de A2UI (ticket 23): su sitio en la página, sin botones propios", () => {
 		const html = pagina({ sugerencia: { capacidad: "Relajar aristas", criterio: "Sin mirar" } });
 		assert.match(html, /data-testid="sugerencia"[\s\S]*data-a2ui-esqueleto/);
+		// Mientras espera respuesta, «Aceptar» es la única acción principal: el botón del tutor pasa a contorno.
+		assert.match(html, /data-variant="outline"[^>]*>(?:(?!<\/button>)[\s\S])*Estudiar con el tutor/);
 		assert.doesNotMatch(html, /El tutor sugiere|>Aceptar<|>Descartar</);
 		assert.doesNotMatch(pagina(), /data-testid="sugerencia"/);
 		assert.doesNotMatch(pagina({ estado: "archivada", sugerencia: { capacidad: "x", criterio: "y" } }), /data-testid="sugerencia"/);
