@@ -185,9 +185,11 @@ export function Composer({
 		<>
 		{dibujo?.abierto && <div className="p-1.5 pb-0"><PanelDibujo dibujo={dibujo} /></div>}
 		{dictation && <DictationNotice dictation={dictation} />}
+		<div className="@container">
 		<form
 			data-testid="composer"
-			className="flex items-end gap-1 p-1.5"
+			// En una columna estrecha el texto toma su propia fila y los controles quedan debajo: nunca se aplasta.
+			className="flex flex-wrap items-end gap-1 p-1.5 @lg:flex-nowrap"
 			onSubmit={(e) => {
 				e.preventDefault();
 				act();
@@ -227,9 +229,9 @@ export function Composer({
 				}}
 				placeholder={placeholder}
 				autoFocus={autoFocus}
-				className="field-sizing-content lh-input max-h-48 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-1.5 outline-none placeholder:text-muted-foreground"
+				className="field-sizing-content lh-input order-first max-h-48 min-h-9 min-w-0 basis-full resize-none bg-transparent px-2.5 py-[0.5625rem] outline-none placeholder:text-muted-foreground @lg:order-none @lg:basis-0 @lg:flex-1 @lg:px-1.5"
 			/>
-			{modelo}
+			<div className="ml-auto flex h-9 min-w-0 items-center @lg:ml-0">{modelo}</div>
 			{dictation && <DictationButton dictation={dictation} />}
 			{/* The button follows the text (owner report 2026-10-03): while
 				 a turn runs WITH text typed it stays the SEND affordance
@@ -272,6 +274,7 @@ export function Composer({
 					</button>
 				)}
 		</form>
+		</div>
 		</>
 	);
 }

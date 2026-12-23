@@ -64,7 +64,7 @@ export { isDictationActive } from "@/components/dictation-state";
  *     and the mic acquisition run CONCURRENTLY (Promise.all) to shrink
  *     the real gap.
  *
- * Meter rendering lives in <DictationBar> (own 60ms timer over the level
+ * Meter rendering lives in <DictationButton> (own 60ms timer over the level
  * ref) so the 16-renders/sec never touch the page component — only the
  * tiny bar strip repaints.
  *
