@@ -20,7 +20,7 @@ _Avoid_: ruta (como objeto), currículo
 Una línea de un plan: un tema, una tarea o un hito. Quien estudia lo marca como hecho; el ciclo de una unidad no lo marca solo.
 
 **Tema**:
-Algo que aprender dentro de un plan. Se convierte en unidad cuando quien estudia pulsa «Trabajar»; desde entonces abre esa unidad.
+Algo que aprender dentro de un plan. Se convierte en unidad cuando quien estudia pulsa «Empezar» (se abre además su conversación); desde entonces «Continuar» abre esa unidad.
 _Avoid_: unidad (antes de trabajarlo), concepto (como objeto)
 
 **Tarea**:

@@ -416,3 +416,14 @@ test('la intención y la nota no cambian dónde queda la conversación: en la un
   const lectura = await f.call<{ conversaciones: { id: string }[] }>('unidad', { id: unidad.id });
   assert.deepEqual(lectura.conversaciones.map(x => x.id), ['c']);
 });
+
+test('una unidad abierta desde «Empezar» lleva la intención «aprender» en su contexto; sin ella, el contexto es el de siempre', async t => {
+  const f = await fixture(t);
+  const { unidad } = await espacioConUnidad(f);
+  const sin = await f.abrir('chat-sin', { tipo: 'unidad', unitId: unidad.id });
+  assert.doesNotMatch(sin.content, /«Empezar»/);
+  const con = await f.abrir('chat-con', { tipo: 'unidad', unitId: unidad.id, intencion: 'aprender' });
+  assert.match(con.content, /He opened it with «Empezar»: his intent is already known, to learn something new\./);
+  assert.equal(con.content.replace(/\nHe opened it with «Empezar».*\./, ''), sin.content, 'solo añade esa línea');
+  await assert.rejects(async () => f.abrir('chat-mal', { tipo: 'unidad', unitId: unidad.id, intencion: 'entender' }), /intencion/);
+});

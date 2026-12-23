@@ -161,30 +161,13 @@ describe("Intento: tipo de fallo", () => {
 	});
 });
 
-describe("Plan: espacio y tipo del elemento nuevo", () => {
+describe("Plan: tipo del elemento nuevo", () => {
 	const PLAN = {
 		id: "p1", revision: 3, objetivo: "Aprender Machine Learning", estado: "activo" as const, origen: "tutor" as const, hechos: 0, total: 0, elementos: [], cambios: [],
 	};
 
-	it("Configuración: «Elige un espacio» es el texto vacío; «Llevar» manda el espacio elegido o `null` con «Sin espacio»", async () => {
-		const movidos: unknown[] = [];
-		const acciones = { cambiar: nada, editarObjetivo: nada, archivar: nada, trabajar: nada, moverAEspacio: (id: unknown) => { movidos.push(id); }, navegar: nada };
-		const m = await montar(<PaginaPlanEstudio plan={PLAN as never} espacios={[{ id: "a2", name: "Idiomas" }]} ocupado={false} error={null} acciones={acciones} pestana="configuracion" />);
-		const espacio = m.dom.document.getElementById("config-espacio")!;
-		const llevar = () => [...m.dom.document.querySelectorAll<HTMLButtonElement>("button")].find(b => b.textContent === "Llevar")!;
-		assert.equal(espacio.textContent, "Elige un espacio");
-		assert.equal(llevar().disabled, true);
-		assert.deepEqual(await opcionesDelSelect(act, espacio), ["Idiomas", "Sin espacio"]);
-		await elegirOpcion(act, espacio, "Idiomas");
-		assert.equal(espacio.textContent, "Idiomas");
-		await act(async () => { llevar().click(); });
-		await elegirOpcion(act, espacio, "Sin espacio");
-		await act(async () => { llevar().click(); });
-		assert.deepEqual(movidos, ["a2", null]);
-	});
-
 	it("la fila de añadir ofrece los tres tipos y cambia la pista del título al elegir otro", async () => {
-		const acciones = { cambiar: nada, editarObjetivo: nada, archivar: nada, trabajar: nada, moverAEspacio: nada, navegar: nada };
+		const acciones = { cambiar: nada, editarObjetivo: nada, archivar: nada, empezar: nada, pedirAlTutor: nada, moverAEspacio: nada, navegar: nada };
 		const m = await montar(<PaginaPlanEstudio plan={PLAN as never} ocupado={false} error={null} acciones={acciones} pestana="itinerario" />);
 		await act(async () => { [...m.dom.document.querySelectorAll<HTMLButtonElement>("button")].find(b => b.textContent === "Añadir un tema")!.click(); });
 		const tipo = m.selector("Tipo del elemento");

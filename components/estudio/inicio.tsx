@@ -30,6 +30,7 @@ import { ErrorConcesiones } from "@/components/concesiones-cliente";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import { cambiarPlan, llamarEstudio } from "./llamar";
 import { useAbrirConversacion } from "./abrir-conversacion";
+import { empezarTema } from "./empezar-tema";
 import { rutaIntento, rutaPracticar } from "./intento";
 import { usePorDecidir } from "./por-decidir";
 import { isoLocal, lunesDe, sumar, useDatosAgenda, type DatosAgenda, type Rango } from "./agenda";
@@ -70,7 +71,7 @@ export interface AccionesInicio {
 	abrirNotas?(): void;
 	/** Navega a una ruta de la app (el plan, el progreso). Sin ella, los enlaces son enlaces normales. */
 	navegar?(ruta: string): void;
-	/** Decide trabajar un tema del plan sin unidad y abre la unidad que sale. Sin ella, lleva al plan. */
+	/** «Empezar» un tema del plan sin unidad: la misma acción que la fila del plan (crea la unidad y abre su conversación). Sin ella, lleva al plan. */
 	trabajarTema?(planId: string, elementoId: string): void;
 	/** Marca un hito del plan como hecho (la operación «cambiar-plan»). Sin ella, las casillas son de solo lectura. */
 	marcarHito?(planId: string, elementoId: string): void;
@@ -327,7 +328,7 @@ function Continuar({ lectura, planes, plan, sinPlanes, ocupado, acciones, contex
 	} else if (plan && continuacion) {
 		const e = continuacion.elemento;
 		const estado = lineaDeEstado(e) ?? TIPO_ELEMENTO[e.tipo].nombre;
-		const etiqueta = continuacion.tipo === "abrir" ? "Continuar" : continuacion.tipo === "trabajar" ? "Trabajar este tema" : "Abrir el plan";
+		const etiqueta = continuacion.tipo === "abrir" ? "Continuar" : continuacion.tipo === "trabajar" ? "Empezar" : "Abrir el plan";
 		const hacer = () => {
 			if (continuacion.tipo === "abrir") acciones.abrirUnidad(continuacion.unidadId);
 			else if (continuacion.tipo === "trabajar" && acciones.trabajarTema) acciones.trabajarTema(plan.id, e.id);
@@ -613,13 +614,12 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 		setOcupado(false);
 	};
 
-	/** Trabajar un tema del plan sin unidad: la misma operación que la página del plan; abre la unidad que sale. */
+	/** «Empezar» un tema del plan sin unidad: la misma acción que la fila del plan (`empezar-tema.ts`). */
 	const trabajarTema = async (planId: string, elementoId: string) => {
 		setOcupado(true);
 		setError(null);
 		try {
-			const unidad = await llamarEstudio<{ id: string }>("trabajar-tema", { planId, elementoId });
-			router.push(`/unidad/${unidad.id}`);
+			await empezarTema(conversacion, planId, elementoId);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : "No se pudo preparar el tema.");
 			leer();

@@ -6,24 +6,27 @@
  * marcar, mover arrastrando o con Alt+↑/↓, quitar con confirmación, fecha de un hito); un plan que propuso el tutor se
  * acepta o se descarta entero, y los cambios que el tutor propone a uno aceptado se aplican o se descartan aquí; las dos
  * propuestas son el componente de A2UI `PropuestaDePlan` / `CambioDelPlan`, el mismo que en el chat.
- * «Trabajar» convierte un tema en unidad, con su título; un tema con unidad la abre al pulsar su fila.
+ * Cada tema tiene una sola acción (spec `.scratch/progresion-plan`): «Empezar» (sin unidad: la crea y abre su conversación,
+ * ya con el primer mensaje enviado) o «Continuar» (con unidad: abre su página). El botón se ve siempre en el siguiente tema
+ * y, en los demás, al pasar el ratón o enfocar la fila. Pulsar el título de un tema con unidad también la abre.
  *
- * Cinco pestañas (rediseño 27-nov-2026): Itinerario (la lista editable), Calendario (los hitos con fecha por mes),
- * Progreso (las marcas de quien estudia y el ciclo de cada tema con unidad), Recursos (fuentes y cuadernos de las unidades del
- * plan, que se leen al abrir la pestaña) y Configuración (objetivo, espacio, favoritos y archivar).
+ * Cuatro pestañas (rediseño 27-nov-2026): Itinerario (la lista editable), Calendario (los hitos con fecha por mes),
+ * Progreso (las marcas de quien estudia y el ciclo de cada tema con unidad) y Recursos (fuentes y cuadernos de las unidades
+ * del plan, que se leen al abrir la pestaña). Un plan sin elementos no las enseña: solo su vacío con sus dos acciones.
+ * El espacio, los favoritos y archivar viven en el menú «…» de la cabecera.
  *
- * «Continuar» (decisión de quien estudia, 27-nov-2026) lleva al primer elemento sin marcar en el orden del plan: abre la unidad
- * de un tema que la tiene, trabaja el tema que aún no la tiene y, en una tarea o un hito, lo señala en el itinerario.
- * El progreso es la marca de quien estudia; el ciclo de una unidad no la pone (ADR 0007).
+ * «Empezar» o «Continuar» arriba (decisión de quien estudia, 27-nov-2026) lleva al primer elemento sin marcar en el orden del plan:
+ * empieza el tema que aún no tiene unidad, abre la unidad de un tema que la tiene y, en una tarea o un hito, lo señala en el
+ * itinerario. El progreso es la marca de quien estudia; el ciclo de una unidad no la pone (ADR 0007).
  *
  * `PaginaPlanEstudio` es pura; `PaginaPlan` la conecta con Estudio.
  */
 import { Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-	ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, BookOpenIcon, CalendarIcon, ChartColumnIcon, ChevronDownIcon, ChevronRightIcon,
+	ArrowDownIcon, ArrowUpIcon, BookOpenIcon, CalendarIcon, ChartColumnIcon, ChevronDownIcon,
 	CircleCheckIcon, FileTextIcon, FlagIcon, GripVerticalIcon, LayersIcon, ListIcon, ListTodoIcon, NotebookPenIcon, PencilIcon, PlayIcon,
-	PlusIcon, SettingsIcon, Trash2Icon,
+	PlusIcon, Trash2Icon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -44,6 +47,8 @@ import { contarPlanes } from "./progreso";
 import { RUTA_PLANES } from "./planes";
 import { rutaLector } from "./documentos";
 import { rutaCuaderno } from "./cuadernos";
+import { useAbrirConversacion } from "./abrir-conversacion";
+import { empezarTema } from "./empezar-tema";
 import type { ElementoPlan, LecturaPlanes, LecturaUnidad, PlanLeido, TipoElemento } from "./tipos";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -63,7 +68,10 @@ export interface AccionesPlan {
 	cambiar(...ops: CambioDelPlan[]): void;
 	editarObjetivo(objetivo: string): void;
 	archivar(): void;
-	trabajar(elementoId: string): void;
+	/** «Empezar» un tema sin unidad: crea su unidad y abre su conversación (`empezar-tema.ts`). */
+	empezar(elementoId: string): void;
+	/** «Pedírselo al tutor»: abre una conversación nueva para que el tutor proponga los elementos del plan. */
+	pedirAlTutor(): void;
 	/** Lleva el plan, con las unidades de sus temas, a otro espacio; null lo deja sin espacio. */
 	moverAEspacio(areaId: string | null): void;
 	navegar(ruta: string): void;
@@ -86,7 +94,8 @@ const nombreMes = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numer
 const capitalizar = (t: string) => t.charAt(0).toLocaleUpperCase("es-ES") + t.slice(1);
 const aDia = (f: Date) => `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
 
-/** Qué hace «Continuar»: el primer elemento sin marcar, y qué se hace con él. null si todo está marcado. */
+/** Qué hace el botón de arriba: el primer elemento sin marcar, y qué se hace con él. null si todo está marcado.
+ * `trabajar` es «Empezar» (el tema aún no tiene unidad); `abrir`, «Continuar». */
 export type Continuacion =
 	| { tipo: "abrir"; elemento: ElementoPlan; unidadId: string }
 	| { tipo: "trabajar"; elemento: ElementoPlan }
@@ -102,6 +111,9 @@ type FiltroEstado = "todos" | "pendientes" | "hechos";
 const ESTADOS: Record<FiltroEstado, string> = { todos: "Todos los estados", pendientes: "Pendientes", hechos: "Hechos" };
 
 const idFila = (elementoId: string) => `elemento-${elementoId}`;
+
+/** Con tantos elementos o menos, filtrar no sirve de nada y los filtros no se enseñan. */
+const MIN_PARA_FILTRAR = 10;
 
 /** Cuánto dura el resalte de la fila a la que lleva un tema de la barra lateral. */
 const MS_RESALTE_TEMA = 2500;
@@ -121,13 +133,12 @@ export function lineaDeEstado(e: ElementoPlan): string | null {
 	return `${hechos} de ${GRUPOS.length} fases con evidencia`;
 }
 
-export type PestanaPlan = "itinerario" | "calendario" | "progreso" | "recursos" | "configuracion";
+export type PestanaPlan = "itinerario" | "calendario" | "progreso" | "recursos";
 const PESTANAS: { id: PestanaPlan; nombre: string; icono: typeof ListIcon }[] = [
 	{ id: "itinerario", nombre: "Itinerario", icono: ListIcon },
 	{ id: "calendario", nombre: "Calendario", icono: CalendarIcon },
 	{ id: "progreso", nombre: "Progreso", icono: ChartColumnIcon },
 	{ id: "recursos", nombre: "Recursos", icono: FileTextIcon },
-	{ id: "configuracion", nombre: "Configuración", icono: SettingsIcon },
 ];
 export const esPestanaPlan = (v: string | null | undefined): v is PestanaPlan => PESTANAS.some(p => p.id === v);
 
@@ -151,7 +162,8 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 }) {
 	const propuesto = p.estado === "propuesto";
 	const [local, setLocal] = useState<PestanaPlan>("itinerario");
-	const pestana = pedida ?? local;
+	const vacio = p.elementos.length === 0;
+	const pestana = vacio ? "itinerario" : pedida ?? local;
 	const [tipo, setTipo] = useState<TipoElemento | "todos">("todos");
 	const [estado, setEstado] = useState<FiltroEstado>("todos");
 	const [anadiendo, setAnadiendo] = useState<TipoElemento | null>(null);
@@ -191,18 +203,29 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 		const t = setTimeout(() => { setSenalado(s => (s === llegando ? null : s)); setLlegando(null); }, MS_RESALTE_TEMA);
 		return () => clearTimeout(t);
 	}, [llegando, pestana]);
+	// Al aceptar un plan propuesto se queda aquí: el primer tema se resalta, con su botón a la vista (spec, decisión 8).
+	const eraPropuesto = useRef(propuesto);
+	useEffect(() => {
+		if (eraPropuesto.current && !propuesto) {
+			const primero = p.elementos.find(e => e.tipo === "tema");
+			if (primero) setLlegando(primero.id);
+		}
+		eraPropuesto.current = propuesto;
+		// (solo al cambiar de propuesto a aceptado)
+	}, [propuesto]);
 	const siguiente = continuacionDelPlan(p);
+	/** El siguiente tema por trabajar: su botón se ve siempre; el de los demás, al pasar el ratón. */
+	const siguienteTema = p.elementos.find(e => e.tipo === "tema" && !e.hecho)?.id ?? null;
 	const visibles = p.elementos
 		.map((e, indice) => ({ e, indice }))
 		.filter(({ e }) => (tipo === "todos" || e.tipo === tipo) && (estado === "todos" || (estado === "hechos") === e.hecho));
 	const filtrado = tipo !== "todos" || estado !== "todos";
 	const titulo = partirTitulo(p.objetivo);
-	const porcentaje = p.total > 0 ? Math.round((p.hechos / p.total) * 100) : 0;
 
 	const continuar = () => {
 		if (!siguiente) return;
 		if (siguiente.tipo === "abrir") acciones.navegar(rutaUnidad(siguiente.unidadId));
-		else if (siguiente.tipo === "trabajar") acciones.trabajar(siguiente.elemento.id);
+		else if (siguiente.tipo === "trabajar") acciones.empezar(siguiente.elemento.id);
 		else {
 			setTipo("todos");
 			setEstado("todos");
@@ -247,33 +270,33 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 			</BandaSuperior>
 			<article className="w-full max-w-[96rem] px-8 pb-24 pt-3">
 				<header>
-					<p className="flex items-center gap-3 text-base text-foreground/80">
-						<LayersIcon aria-hidden="true" strokeWidth={1.5} className="size-6 shrink-0" />
-						{propuesto ? "Plan propuesto por el tutor" : "Plan de aprendizaje"}
-					</p>
 					<Objetivo key={p.objetivo} objetivo={p.objetivo} ocupado={ocupado} guardar={acciones.editarObjetivo} />
 					{titulo.subtitulo && <p data-testid="subtitulo-plan" className="mt-1.5 text-lg leading-snug text-muted-foreground">{titulo.subtitulo}</p>}
 
 					<div className="mt-6 flex flex-wrap items-start gap-x-8 gap-y-4">
-						<div className="min-w-60 flex-1 pt-3">
-							<BarraProgreso valor={p.hechos} total={p.total} etiqueta="Elementos del plan marcados como hechos" className="h-2.5" />
-							<p className="mt-2.5 flex justify-between gap-4 text-base text-muted-foreground" data-testid="progreso-plan">
-								<span>{p.total === 0 ? "Sin elementos" : `${p.hechos} de ${p.total} ${p.total === 1 ? "elemento completado" : "elementos completados"}`}</span>
-								{p.total > 0 && <span className="tabular-nums">{porcentaje} %</span>}
-							</p>
-						</div>
+						{/* Un solo indicador de progreso, y solo cuando hay algo hecho: a cero no dice nada. */}
+						{p.hechos > 0 && (
+							<div className="min-w-60 flex-1 pt-3">
+								<BarraProgreso valor={p.hechos} total={p.total} etiqueta="Elementos del plan marcados como hechos" className="h-2.5" />
+								<p className="mt-2.5 text-base text-muted-foreground" data-testid="progreso-plan">
+									{p.hechos} de {p.total} {p.total === 1 ? "completado" : "completados"}
+								</p>
+							</div>
+						)}
 						{!propuesto && (
-							<div className="flex items-center gap-3">
-								<Button
-									disabled={ocupado || !siguiente}
-									onClick={continuar}
-									// Lo siguiente va en la descripción emergente: la referencia no lleva la línea «Sigue con».
-							title={siguiente ? `Sigue con «${partirTitulo(siguiente.elemento.titulo).titulo}»` : "Todos los elementos están marcados"}
-									data-continuar={siguiente?.tipo ?? "nada"}
-									className="h-9 gap-2.5 rounded-[10px] px-6 text-base"
-								>
-									<PlayIcon className="size-4 fill-current" />Continuar
-								</Button>
+							<div className="ml-auto flex items-center gap-3">
+								{siguiente && (
+									<Button
+										disabled={ocupado}
+										onClick={continuar}
+										// Lo siguiente va en la descripción emergente: la referencia no lleva la línea «Sigue con».
+										title={`Sigue con «${partirTitulo(siguiente.elemento.titulo).titulo}»`}
+										data-continuar={siguiente.tipo}
+										className="h-9 gap-2.5 rounded-[10px] px-6 text-base"
+									>
+										<PlayIcon className="size-4 fill-current" />{siguiente.tipo === "trabajar" ? "Empezar" : "Continuar"}
+									</Button>
+								)}
 								<MenuMas etiqueta="Más acciones del plan" variante="contorno" className="size-9" disabled={ocupado}>
 									{acciones.alternarFavorito && (
 										<DropdownMenuItem onSelect={acciones.alternarFavorito} data-testid="alternar-favorito">
@@ -313,20 +336,20 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 					</section>
 				)}
 
-				<div className="mt-7">
-					<PestanasPlan actual={pestana} elegir={elegirPestana} />
-				</div>
+				{/* Un plan sin elementos no enseña pestañas vacías: solo su vacío. */}
+				{!vacio && (
+					<div className="mt-7">
+						<PestanasPlan actual={pestana} elegir={elegirPestana} />
+					</div>
+				)}
 
-				<div role="tabpanel" id={`panel-plan-${pestana}`} aria-labelledby={`pestana-plan-${pestana}`} className="pt-8" data-pestana={pestana}>
+				<div role={vacio ? undefined : "tabpanel"} id={`panel-plan-${pestana}`} aria-labelledby={vacio ? undefined : `pestana-plan-${pestana}`} className={vacio ? "pt-10" : "pt-8"} data-pestana={pestana}>
 					{pestana === "itinerario" && (
-						<section aria-labelledby="titulo-itinerario">
-							<div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-								<div className="mr-auto min-w-0">
-									<h2 id="titulo-itinerario" className="font-title text-xl font-semibold leading-tight tracking-tight">Itinerario de aprendizaje</h2>
-									<p className="mt-1 text-base text-muted-foreground">Secuencia de temas, tareas e hitos del plan.</p>
-								</div>
-								<div className="flex flex-wrap items-center gap-3">
-									{p.elementos.length > 0 && (
+						<section aria-label="Itinerario del plan">
+							{!vacio && (
+								<div className="flex flex-wrap items-center justify-end gap-3">
+									{/* Los filtros no sirven con pocos elementos: aparecen al pasar de diez. */}
+									{p.elementos.length > MIN_PARA_FILTRAR && (
 										<>
 											<Filtro
 												etiqueta="Filtrar por tipo"
@@ -358,14 +381,19 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 										</DropdownMenuContent>
 									</DropdownMenu>
 								</div>
-							</div>
+							)}
 
-							{p.elementos.length === 0 && !anadiendo ? (
-								<Vacio className="mt-5" accion={<Button size="sm" variant="secondary" disabled={ocupado} onClick={() => setAnadiendo("tema")}><PlusIcon className="size-4" />Añadir un tema</Button>}>
-									El plan aún no tiene elementos. Añade el primero o pídeselo al tutor.
-								</Vacio>
+							{vacio && !anadiendo ? (
+								<div className="max-w-xl" data-testid="plan-vacio">
+									<h2 className="font-title text-xl font-semibold leading-tight tracking-tight">Este plan todavía no tiene temas</h2>
+									<p className="mt-2 text-base text-muted-foreground">Un plan es tu objetivo dividido en temas, tareas e hitos.</p>
+									<div className="mt-5 flex flex-wrap items-center gap-3">
+										<Button disabled={ocupado} onClick={() => setAnadiendo("tema")} className="h-9 gap-2.5 rounded-[10px] px-5 text-base"><PlusIcon className="size-4" />Añadir un tema</Button>
+										{!propuesto && <Button variant="outline" disabled={ocupado} onClick={acciones.pedirAlTutor} className="h-9 rounded-[10px] px-5 text-base">Pedírselo al tutor</Button>}
+									</div>
+								</div>
 							) : (
-								<ol className="mt-5 overflow-hidden rounded-[14px] border border-border bg-background" aria-label="Itinerario del plan" data-testid="itinerario">
+								<ol className={cn(!vacio && "mt-5", vacio && "max-w-3xl", "overflow-hidden rounded-[14px] border border-border bg-background")} aria-label="Itinerario del plan" data-testid="itinerario">
 									{visibles.map(({ e, indice }, i) => (
 										<FilaItinerario
 											key={e.id}
@@ -376,6 +404,7 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 											ocupado={ocupado}
 											propuesto={propuesto}
 											senalado={senalado === e.id}
+											siguienteTema={siguienteTema === e.id}
 											acciones={acciones}
 											mover={mover}
 											quitar={quitar}
@@ -407,11 +436,6 @@ export function PaginaPlanEstudio({ plan: p, espacios = null, favorito = false, 
 					{pestana === "calendario" && <Calendario plan={p} ahora={ahora ?? new Date()} />}
 					{pestana === "progreso" && <ProgresoDelPlan plan={p} acciones={acciones} />}
 					{pestana === "recursos" && <Recursos plan={p} acciones={acciones} />}
-					{pestana === "configuracion" && (
-						<Configuracion
-							plan={p} propuesto={propuesto} favorito={favorito} espacios={espacios} ocupado={ocupado} acciones={acciones} pedirArchivar={pedirArchivar}
-						/>
-					)}
 				</div>
 
 				<p className="sr-only" aria-live="polite">{aviso}</p>
@@ -515,9 +539,9 @@ function Filtro({ etiqueta, icono: Icono, valor, opciones, cambiar }: {
  * El título se parte en dos con `partirTitulo` («Vectores: suma, producto…»): la línea principal es la parte corta y,
  * debajo, el resto; sin «:», el estado real del elemento. Renombrar edita el título entero.
  */
-function FilaItinerario({ elemento: e, indice, anterior, siguiente, ocupado, propuesto, senalado, acciones, mover, quitar, soltar }: {
+function FilaItinerario({ elemento: e, indice, anterior, siguiente, ocupado, propuesto, senalado, siguienteTema, acciones, mover, quitar, soltar }: {
 	elemento: ElementoPlan; indice: number; anterior: number | null; siguiente: number | null;
-	ocupado: boolean; propuesto: boolean; senalado: boolean; acciones: AccionesPlan;
+	ocupado: boolean; propuesto: boolean; senalado: boolean; /** El siguiente tema por trabajar: su botón se ve siempre. */ siguienteTema: boolean; acciones: AccionesPlan;
 	mover(e: ElementoPlan, destino: number): void; quitar(e: ElementoPlan): void; soltar(id: string, destino: number): void;
 }) {
 	const { nombre, icono: Icono } = TIPO_ELEMENTO[e.tipo];
@@ -525,11 +549,12 @@ function FilaItinerario({ elemento: e, indice, anterior, siguiente, ocupado, pro
 	const [fechando, setFechando] = useState(false);
 	const [encima, setEncima] = useState(false);
 	const unidad = e.unidad;
-	const puedeTrabajar = e.tipo === "tema" && !unidad;
 	const partido = partirTitulo(e.titulo);
-	const estadoReal = lineaDeEstado(e);
-	const linea = partido.subtitulo ?? estadoReal ?? (e.tipo === "hito" ? (e.fecha ? fechaHito(e.fecha) : nombre) : nombre);
+	// La acción única del tema: «Empezar» sin unidad, «Continuar» con ella (una archivada ya no se continúa).
+	const accion = e.tipo !== "tema" ? null : !unidad ? "Empezar" : unidad.estado === "archivada" ? null : "Continuar";
+	const linea = partido.subtitulo ?? (unidad?.estado === "propuesta" ? "Unidad propuesta por el tutor" : unidad?.estado === "archivada" ? "Unidad archivada" : null);
 	const abrir = () => { if (unidad) acciones.navegar(rutaUnidad(unidad.id)); else setRenombrando(true); };
+	const hacer = () => { if (unidad) acciones.navegar(rutaUnidad(unidad.id)); else acciones.empezar(e.id); };
 
 	return (
 		<li
@@ -537,8 +562,6 @@ function FilaItinerario({ elemento: e, indice, anterior, siguiente, ocupado, pro
 			tabIndex={-1}
 			data-elemento={e.tipo}
 			data-elemento-id={e.id}
-			// El estado del ciclo no se pierde cuando la segunda línea es el subtítulo.
-			title={partido.subtitulo && estadoReal ? `${e.titulo}. ${estadoReal}` : undefined}
 			draggable={!ocupado && !renombrando && !fechando}
 			onDragStart={(ev) => { ev.dataTransfer.setData("text/x-elemento", e.id); ev.dataTransfer.effectAllowed = "move"; }}
 			onDragOver={(ev) => { if (ev.dataTransfer.types.includes("text/x-elemento")) { ev.preventDefault(); setEncima(true); } }}
@@ -588,58 +611,52 @@ function FilaItinerario({ elemento: e, indice, anterior, siguiente, ocupado, pro
 						className={cn("anillo-foco block rounded-sm text-left text-base font-semibold leading-snug", e.hecho && "text-muted-foreground line-through")}
 					>{partido.titulo}</button>
 				)}
-				{!renombrando && <p className="mt-0.5 truncate text-base text-muted-foreground" data-linea-estado>{linea}</p>}
+				{!renombrando && linea && <p className="mt-0.5 truncate text-base text-muted-foreground" data-linea-estado>{linea}</p>}
 			</div>
 			{/* Lo que va por encima del enlace estirado de la fila: metadatos y controles, en columnas fijas. */}
 			<div className="relative z-10 flex shrink-0 items-center gap-4">
-				{puedeTrabajar && (
+				{accion && (
 					<Button
 						size="sm"
-						variant="outline"
-						disabled={ocupado || propuesto}
-						title={propuesto ? "Acepta primero el plan" : undefined}
-						onClick={() => acciones.trabajar(e.id)}
-						className="pointer-events-none absolute right-full mr-2 opacity-0 transition-opacity focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+						variant={siguienteTema ? "default" : "outline"}
+						disabled={ocupado || (propuesto && !unidad)}
+						title={propuesto && !unidad ? "Acepta primero el plan" : undefined}
+						onClick={hacer}
+						data-accion-tema={accion}
+						className={cn(
+							"w-28 gap-2",
+							!siguienteTema && "pointer-events-none opacity-0 transition-opacity focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
+						)}
 					>
-						Trabajar<ArrowRightIcon className="size-3.5" />
+						<PlayIcon aria-hidden="true" className="size-3.5 fill-current" />{accion}
 					</Button>
 				)}
-				<span className="w-[68px] rounded-full bg-foreground/[0.06] py-1 text-center text-base text-foreground/80" data-tipo-fila>{nombre}</span>
-				<span className="flex justify-start lg:w-32">
-					{e.tipo === "hito" && fechando ? (
-						<input
-							type="date"
-							autoFocus
-							aria-label={`Fecha de «${e.titulo}»`}
-							defaultValue={e.fecha ?? ""}
-							disabled={ocupado}
-							onChange={(ev) => acciones.cambiar({ op: "edit", elementoId: e.id, fecha: ev.target.value || null })}
-							onBlur={() => setFechando(false)}
-							onKeyDown={(ev) => { if (ev.key === "Escape" || ev.key === "Enter") setFechando(false); }}
-							className="lh-input rounded-md border border-border bg-background px-1.5 py-0.5 text-sm text-foreground"
-						/>
-					) : e.tipo === "hito" ? (
-						<button
-							type="button"
-							disabled={ocupado}
-							onClick={() => setFechando(true)}
-							aria-label={e.fecha ? `Fecha de «${e.titulo}»: ${fechaHito(e.fecha)}. Cambiar` : `Poner fecha a «${e.titulo}»`}
-							className="anillo-foco flex items-center gap-2.5 rounded-md px-1.5 py-0.5 text-base tabular-nums text-foreground/80 hover:bg-accent hover:text-foreground"
-						><CalendarIcon aria-hidden="true" strokeWidth={1.5} className="size-5" />{e.fecha ? fechaHitoCorta(e.fecha) : "—"}</button>
-					) : (
-						<span className="flex items-center gap-2.5 px-1.5 py-0.5 text-base text-muted-foreground" data-sin-fecha>
-							<CalendarIcon aria-hidden="true" strokeWidth={1.5} className="size-5" />
-							<span aria-hidden="true">—</span><span className="sr-only">Sin fecha</span>
-						</span>
-					)}
-				</span>
+				{e.tipo === "hito" && (fechando ? (
+					<input
+						type="date"
+						autoFocus
+						aria-label={`Fecha de «${e.titulo}»`}
+						defaultValue={e.fecha ?? ""}
+						disabled={ocupado}
+						onChange={(ev) => acciones.cambiar({ op: "edit", elementoId: e.id, fecha: ev.target.value || null })}
+						onBlur={() => setFechando(false)}
+						onKeyDown={(ev) => { if (ev.key === "Escape" || ev.key === "Enter") setFechando(false); }}
+						className="lh-input rounded-md border border-border bg-background px-1.5 py-0.5 text-sm text-foreground"
+					/>
+				) : e.fecha ? (
+					<button
+						type="button"
+						disabled={ocupado}
+						onClick={() => setFechando(true)}
+						aria-label={`Fecha de «${e.titulo}»: ${fechaHito(e.fecha)}. Cambiar`}
+						className="anillo-foco flex items-center gap-2.5 rounded-md px-1.5 py-0.5 text-base tabular-nums text-foreground/80 hover:bg-accent hover:text-foreground"
+					><CalendarIcon aria-hidden="true" strokeWidth={1.5} className="size-5" />{fechaHitoCorta(e.fecha)}</button>
+				) : null)}
 				<MenuMas
 					etiqueta={`Acciones de «${e.titulo}»`}
 					disabled={ocupado}
 					className="text-foreground/70"
 				>
-					{unidad && <DropdownMenuItem onSelect={abrir}><ChevronRightIcon />Abrir la unidad</DropdownMenuItem>}
-					{puedeTrabajar && <DropdownMenuItem disabled={propuesto} onSelect={() => acciones.trabajar(e.id)}><ArrowRightIcon />Trabajar este tema</DropdownMenuItem>}
 					<DropdownMenuItem onSelect={() => setRenombrando(true)}><PencilIcon />Renombrar<span className="ml-auto text-xs text-muted-foreground">F2</span></DropdownMenuItem>
 					{e.tipo === "hito" && <DropdownMenuItem onSelect={() => setFechando(true)}><CalendarIcon />{e.fecha ? "Cambiar la fecha" : "Poner fecha"}</DropdownMenuItem>}
 					{e.tipo === "hito" && e.fecha && <DropdownMenuItem onSelect={() => acciones.cambiar({ op: "edit", elementoId: e.id, fecha: null })}>Quitar la fecha</DropdownMenuItem>}
@@ -822,7 +839,7 @@ export function ProgresoDelPlan({ plan: p, acciones }: { plan: PlanLeido; accion
 			</dl>
 			<h3 className="mb-2 mt-8 text-base font-semibold">Ciclo de cada tema con unidad</h3>
 			{temas.length === 0 ? (
-				<Vacio>Ningún tema tiene unidad todavía. Trabaja un tema desde el itinerario para ver aquí su ciclo.</Vacio>
+				<Vacio>Ningún tema tiene unidad todavía. Empieza un tema desde el itinerario para ver aquí su ciclo.</Vacio>
 			) : (
 				<ul className="divide-y divide-border overflow-hidden rounded-[14px] border border-border" data-testid="ciclos-plan">
 					{temas.map(e => {
@@ -887,7 +904,7 @@ export function Recursos({ plan: p, acciones }: { plan: PlanLeido; acciones: Acc
 				<p className="mt-1 text-base text-muted-foreground">Fuentes y cuadernos vinculados a las unidades de este plan.</p>
 			</div>
 			{unidades.length === 0 ? (
-				<Vacio>Ningún tema tiene unidad todavía, así que no hay fuentes ni cuadernos que mostrar. Trabaja un tema desde el itinerario.</Vacio>
+				<Vacio>Ningún tema tiene unidad todavía, así que no hay fuentes ni cuadernos que mostrar. Empieza un tema desde el itinerario.</Vacio>
 			) : (
 				<div className="space-y-6">
 					{cargando.length > 0 && <p role="status" className="text-sm text-muted-foreground">Cargando recursos…</p>}
@@ -937,85 +954,6 @@ export function Recursos({ plan: p, acciones }: { plan: PlanLeido; acciones: Acc
 }
 
 /** Configuración: el objetivo, el espacio, los favoritos y archivar; lo mismo que el menú «…», con sitio para explicarlo. */
-function Configuracion({ plan: p, propuesto, favorito, espacios, ocupado, acciones, pedirArchivar }: {
-	plan: PlanLeido; propuesto: boolean; favorito: boolean; espacios: { id: string; name: string }[] | null; ocupado: boolean;
-	acciones: AccionesPlan; pedirArchivar(): void;
-}) {
-	const [objetivo, setObjetivo] = useState(p.objetivo);
-	const [espacio, setEspacio] = useState("");
-	const cambiado = objetivo.trim() !== "" && objetivo.trim() !== p.objetivo;
-	const fila = "flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4";
-	return (
-		<section aria-labelledby="titulo-configuracion">
-			<div className="mb-5">
-				<h2 id="titulo-configuracion" className="font-title text-xl font-semibold leading-tight tracking-tight">Configuración</h2>
-				<p className="mt-1 text-base text-muted-foreground">Ajustes del plan.</p>
-			</div>
-			<div className="divide-y divide-border overflow-hidden rounded-[14px] border border-border" data-testid="configuracion-plan">
-				<form
-					className={fila}
-					onSubmit={(ev) => { ev.preventDefault(); if (cambiado) acciones.editarObjetivo(objetivo.trim()); }}
-				>
-					<div className="min-w-0 flex-1 basis-80">
-						<label htmlFor="config-objetivo" className="block text-base font-semibold">Objetivo</label>
-						<p className="text-base text-muted-foreground">Es el título del plan.</p>
-					</div>
-					<input
-						id="config-objetivo"
-						value={objetivo}
-						disabled={ocupado}
-						onChange={(ev) => setObjetivo(ev.target.value)}
-						className="lh-input h-9 min-w-72 flex-1 basis-96 rounded-[10px] border border-border bg-background px-3 text-base text-foreground"
-					/>
-					<Button type="submit" variant="outline" disabled={ocupado || !cambiado} className="h-9 rounded-[10px] px-5">Guardar</Button>
-				</form>
-				{!propuesto && (
-					<>
-						{espacios && espacios.length > 0 && (
-							<div className={fila}>
-								<div className="min-w-0 flex-1 basis-80">
-									<label htmlFor="config-espacio" className="block text-base font-semibold">Espacio</label>
-									<p className="text-base text-muted-foreground">Lleva el plan, con las unidades de sus temas, a otro espacio.</p>
-								</div>
-								<Select value={espacio} disabled={ocupado} onValueChange={setEspacio}>
-									<SelectTrigger id="config-espacio" className="w-auto min-w-56"><SelectValue placeholder="Elige un espacio" /></SelectTrigger>
-									<SelectContent>
-										{espacios.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
-										<SelectItem value="__ninguno">Sin espacio</SelectItem>
-									</SelectContent>
-								</Select>
-								<Button
-									variant="outline" disabled={ocupado || espacio === ""} className="h-9 rounded-[10px] px-5"
-									onClick={() => { acciones.moverAEspacio(espacio === "__ninguno" ? null : espacio); setEspacio(""); }}
-								>Llevar</Button>
-							</div>
-						)}
-						{acciones.alternarFavorito && (
-							<div className={fila}>
-								<div className="min-w-0 flex-1 basis-80">
-									<p className="text-base font-semibold">Favoritos</p>
-									<p className="text-base text-muted-foreground">Los favoritos aparecen en la barra lateral.</p>
-								</div>
-								<Button variant="outline" disabled={ocupado} aria-pressed={favorito} onClick={acciones.alternarFavorito} className="h-9 rounded-[10px] px-5" data-testid="config-favorito">
-									{favorito ? "Quitar de favoritos" : "Añadir a favoritos"}
-								</Button>
-							</div>
-						)}
-						<div className={fila}>
-							<div className="min-w-0 flex-1 basis-80">
-								<p className="text-base font-semibold">Archivar el plan</p>
-								<p className="text-base text-muted-foreground">Deja de aparecer en la barra lateral y en Inicio. Sus unidades y lo que hayas trabajado en ellas se conservan.</p>
-							</div>
-							<Button variant="outline" disabled={ocupado} onClick={pedirArchivar} className="h-9 rounded-[10px] px-5 text-destructive" data-testid="config-archivar">Archivar el plan…</Button>
-						</div>
-					</>
-				)}
-			</div>
-			{propuesto && <p className="mt-3 text-base text-muted-foreground">Espacio, favoritos y archivar están disponibles cuando aceptes el plan.</p>}
-		</section>
-	);
-}
-
 /** Lee `?tema=` de la URL y lo pasa a la página; con la barra lateral, el parámetro cambia sin recargar la página. */
 function TemaPedido({ alLeer }: { alLeer: (tema: string | null) => void }) {
 	const pedido = useSearchParams().get("tema");
@@ -1024,8 +962,9 @@ function TemaPedido({ alLeer }: { alLeer: (tema: string | null) => void }) {
 }
 
 /** La página conectada: lee el plan entre los del espacio activo y se refresca con los avisos de Estudio. */
-export function PaginaPlan({ id }: { id: string }) {
+export function PaginaPlan({ id, initialConfigured }: { id: string; initialConfigured: boolean }) {
 	const router = useRouter();
+	const conversacion = useAbrirConversacion(initialConfigured);
 	const [plan, setPlan] = useState<PlanLeido | null>(null);
 	const [falta, setFalta] = useState(false);
 	const [ocupado, setOcupado] = useState(false);
@@ -1111,8 +1050,8 @@ export function PaginaPlan({ id }: { id: string }) {
 					plan={plan}
 					espacios={espacios?.filter(a => !a.archived && a.id !== activo) ?? null}
 					favorito={esFavorito(favoritos.favoritos, "plan", plan.id)}
-					ocupado={ocupado}
-					error={error}
+					ocupado={ocupado || conversacion.abriendo}
+					error={error ?? conversacion.error}
 					pestana={pestana}
 					alCambiarPestana={cambiarPestana}
 					tema={tema}
@@ -1121,7 +1060,8 @@ export function PaginaPlan({ id }: { id: string }) {
 						cambiar: (...ops) => void operar(p => cambiarPlan(p, ...ops)),
 						editarObjetivo: (goal) => void operar(p => llamarEstudio("editar-plan", { id: p.id, expectedRevision: p.revision, goal })),
 						archivar: () => void operar(p => llamarEstudio("editar-plan", { id: p.id, expectedRevision: p.revision, estado: "archivado" }), () => router.push("/")),
-						trabajar: (elementoId) => void operar(p => llamarEstudio<{ id: string }>("trabajar-tema", { planId: p.id, elementoId }), (u) => router.push(rutaUnidad((u as { id: string }).id))),
+						empezar: (elementoId) => void operar(p => empezarTema(conversacion, p.id, elementoId)),
+						pedirAlTutor: () => void conversacion.preguntar(plan.objetivo, `Añade a mi plan «${plan.objetivo}» los temas, tareas e hitos que hagan falta.`),
 						moverAEspacio: (areaId) => void operar(p => llamarEstudio("mover-a-espacio", { kind: "plan", id: p.id, areaId })),
 						navegar: (ruta) => router.push(ruta),
 						alternarFavorito: () => favoritos.alternar({ tipo: "plan", id: plan.id, titulo: plan.objetivo }),
@@ -1142,6 +1082,7 @@ export function PaginaPlan({ id }: { id: string }) {
 					)}
 				</>
 			)}
+			{conversacion.dialogo}
 		</div>
 	);
 }

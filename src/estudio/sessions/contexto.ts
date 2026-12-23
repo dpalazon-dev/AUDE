@@ -29,6 +29,9 @@ export interface ContextoConversacion {
 export const INTENCIONES = ['entender', 'contrastar', 'contradiccion'] as const;
 export type Intencion = typeof INTENCIONES[number];
 
+/** La intención con la que se abre la conversación de una unidad desde «Empezar» en un tema del plan: ya está dicha por el clic. */
+export const INTENCION_EMPEZAR = 'aprender';
+
 /** Lo que el tutor debe hacer en cada intención, y la variante cuando falta lo que la intención necesita. */
 const INSTRUCCION = {
   entender: 'He wants to understand this passage. Explain the specific point it makes, state the assumptions it rests on and close by checking his understanding with one short question. Cite the page when you use it.',
@@ -73,7 +76,7 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
     return unit;
   }
 
-  function deUnidad(unitId: string): ContextoConversacion {
+  function deUnidad(unitId: string, empezar = false): ContextoConversacion {
     unidadActiva(unitId);
     const u = deps.lecturas.unidad(unitId, null);
     const hoy = deps.lecturas.hoy();
@@ -91,6 +94,7 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
     const propuestos = (u.propuestaRequisito?.requiere ?? []).filter(r => r.estado !== 'archivada');
     const content = [
       `[Study context] — the learner opened this conversation from the unit «${u.titulo}» to study it with you.`,
+      ...(empezar ? ['He opened it with «Empezar»: his intent is already known, to learn something new.'] : []),
       ...(u.capacidad ? [`What he wants to be able to do: ${u.capacidad}`] : []),
       ...(u.criterio ? [`How he will know he can: ${u.criterio}`] : []),
       ...(requisito.length ? [`He declared that it is worth working on these first (it never blocks anything): ${requisito.map(r => `«${r.titulo}»`).join(', ')}.`] : []),
@@ -324,12 +328,13 @@ export function createContextos(deps: DepsContexto): (input: unknown) => Context
 
   return input => {
     const r = fields(input, ['chatId', 'tipo', 'unitId', 'documentId', 'page', 'lines', 'quote', 'intencion', 'nota', 'attemptId', 'recomendacionId'], 'input');
-    if (r.tipo !== 'pasaje' && (r.intencion !== undefined || r.nota !== undefined)) throw new StudyError('INVALID_INPUT', 'input.intencion and input.nota only apply to a passage');
+    const empezar = r.tipo === 'unidad' && r.intencion === INTENCION_EMPEZAR;
+    if (r.tipo !== 'pasaje' && !empezar && (r.intencion !== undefined || r.nota !== undefined)) throw new StudyError('INVALID_INPUT', 'input.intencion and input.nota only apply to a passage (a unit only takes «aprender»)');
     const chatId = id(r.chatId, 'input.chatId');
     let contexto: ContextoConversacion;
     let areaId: string | null;
     if (r.tipo === 'unidad') {
-      contexto = deUnidad(id(r.unitId, 'input.unitId'));
+      contexto = deUnidad(id(r.unitId, 'input.unitId'), empezar);
       areaId = store.getUnit(contexto.details.unidadId!)!.areaId;
     } else if (r.tipo === 'pasaje') {
       ({ areaId, ...contexto } = dePasaje(r));

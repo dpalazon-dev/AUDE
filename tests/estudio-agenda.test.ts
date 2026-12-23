@@ -212,7 +212,7 @@ test('responde a un solo día y a varias semanas que cruzan hoy, con lo hecho at
   assert.deepEqual(unDia.dias.map(d => d.dia), [haceDosSemanas]);
 });
 
-test('una unidad sin Capacidad o Criterio entra en lo pendiente de hoy como paso «definir»', async t => {
+test('una unidad nueva sin Capacidad ni Criterio entra en lo pendiente de hoy como paso «volcado»; definir llega tras su primera conversación', async t => {
   const f = await fixture(t);
   await espacio(f, 'Grafos');
   const plan = await f.call<{ id: string }>('crear-plan', { goal: 'Dominar grafos' });
@@ -220,7 +220,7 @@ test('una unidad sin Capacidad o Criterio entra en lo pendiente de hoy como paso
   const nacida = await f.call<Unit>('trabajar-tema', { planId: plan.id, elementoId: f.store.getPlan(plan.id)!.elementos[0]!.id });
   const hoy = HOY();
   const pendientes = async () => (await f.call<Agenda>('agenda', { desde: hoy, hasta: hoy })).dias.flatMap(d => d.pendientes.map(p => [p.tipo, (p.paso as { tipo: string }).tipo, p.unitId]));
-  assert.deepEqual(await pendientes(), [['paso', 'definir', nacida.id]]);
+  assert.deepEqual(await pendientes(), [['paso', 'volcado', nacida.id]]);
   await f.call('editar-unidad', { id: nacida.id, expectedRevision: nacida.revision, capability: 'Explicar Flujo', criterion: 'Lo explico sin mirar' });
   assert.deepEqual(await pendientes(), [['paso', 'volcado', nacida.id]]);
 });

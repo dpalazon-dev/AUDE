@@ -134,10 +134,11 @@ describe("Continuar aprendiendo", () => {
 		assert.match(html, />Vectores<\/h3>/);
 	});
 
-	it("sin paso y con un tema sin unidad: «Trabajar este tema», sin stepper; con un hito o tarea: «Abrir el plan»", () => {
+	it("sin paso y con un tema sin unidad: «Empezar», sin stepper; con un hito o tarea: «Abrir el plan»", () => {
 		const trabajar = plan("p3", "Otro", [tema("t1", "Sin unidad")]);
 		const html = region(inicio({ lectura: VACIA, planes: { planes: [trabajar], sinPlan: [] } }), "inicio-continuar-titulo");
-		assert.match(html, /Sin empezar[\s\S]*>.*Trabajar este tema<\/button>/);
+		assert.match(html, /Sin empezar[\s\S]*>.*Empezar<\/button>/);
+		assert.doesNotMatch(html, /Trabajar este tema/);
 		assert.doesNotMatch(html, /Fases del ciclo/);
 		const senalar = plan("p4", "Otro", [hito("t2", "Parcial", "2026-12-01")]);
 		assert.match(region(inicio({ lectura: VACIA, planes: { planes: [senalar], sinPlan: [] } }), "inicio-continuar-titulo"), />.*Abrir el plan<\/button>/);

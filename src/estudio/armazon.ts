@@ -142,12 +142,14 @@ export const faltaDefinir = (capacidad: string, criterio: string) => capacidad.t
 /** Por qué se propone definir. La Rúbrica del modelo sigue siendo posible: el paso no bloquea la práctica. */
 const motivoDefinir = () => 'Esta unidad no dice qué persigues ni cómo lo reconocerías. Puedes practicar igualmente; el modelo deducirá la rúbrica del título.';
 
-/** El paso propuesto de una unidad, con la prioridad de la spec (variante A del prototipo): propuesta, sin definir,
- * sin volcado, fuente capturada sin reconstruir, repaso vencido, sin fuentes. Nunca bloquea otras acciones: solo las
- * ordena. `sugerenciaPendiente`: la unidad tiene una Propuesta de Capacidad y Criterio sin decidir (la decide quien estudia).
+/** El paso propuesto de una unidad: propuesta, sin volcado, sin definir (solo tras su primera conversación), fuente
+ * capturada sin reconstruir, repaso vencido, sin fuentes. El volcado va antes que definir porque la meta se concreta en
+ * el sondeo (docs/teaching-methodology.md §1, §10.1): no se le pide a quien estudia que la escriba antes de hablar con el
+ * tutor. Nunca bloquea otras acciones: solo las ordena. `sugerenciaPendiente`: la unidad tiene una Propuesta de Capacidad
+ * y Criterio sin decidir (la decide quien estudia).
  * Si la unidad tiene un Requisito y aún no tiene Intentos, el motivo de cualquier paso lo menciona: nada más cambia (ADR 0012). */
 export function pasoDe(
-  u: Pick<LecturaUnidad, 'estado' | 'capacidad' | 'criterio' | 'volcado' | 'fuentes' | 'proximoRepaso' | 'etapa' | 'requiere' | 'intentos'> & { sugerenciaPendiente: boolean },
+  u: Pick<LecturaUnidad, 'estado' | 'capacidad' | 'criterio' | 'volcado' | 'fuentes' | 'proximoRepaso' | 'etapa' | 'requiere' | 'intentos' | 'conversaciones'> & { sugerenciaPendiente: boolean },
   hoy: string,
 ): Paso | null {
   const paso = pasoBase(u, hoy);
@@ -161,8 +163,8 @@ const motivoRequisito = (antes: readonly UnidadRequerida[]) => ` Conviene antes:
 function pasoBase(u: Parameters<typeof pasoDe>[0], hoy: string): Paso | null {
   if (u.estado === 'archivada') return null;
   if (u.estado === 'propuesta') return { tipo: 'decidir', accion: 'Decide si entra en tu plan', motivo: 'El tutor la propuso; no cambia nada hasta que la confirmes.', boton: 'Revisar propuesta' };
-  if (faltaDefinir(u.capacidad, u.criterio) && !u.sugerenciaPendiente) return { tipo: 'definir', accion: 'Define qué quieres poder hacer y cómo lo comprobarás', motivo: motivoDefinir(), boton: 'Definir' };
   if (!u.volcado) return { tipo: 'volcado', accion: 'Escribe lo que ya sabes', motivo: 'Sin volcado inicial no podrás ver después qué cambió.', boton: 'Escribir volcado' };
+  if (u.conversaciones.length > 0 && faltaDefinir(u.capacidad, u.criterio) && !u.sugerenciaPendiente) return { tipo: 'definir', accion: 'Define qué quieres poder hacer y cómo lo comprobarás', motivo: motivoDefinir(), boton: 'Definir' };
   const pendiente = u.fuentes.find(f => f.capturas > 0 && !f.reconstruida);
   if (pendiente) return { tipo: 'reconstruir', accion: 'Reconstruye sin mirar', motivo: `Capturaste ${notas(pendiente.capturas)} de «${pendiente.titulo}» y aún no lo has reconstruido.`, boton: 'Empezar reconstrucción' };
   if (u.proximoRepaso && u.proximoRepaso <= hoy) {
