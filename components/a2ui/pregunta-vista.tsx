@@ -8,7 +8,8 @@
  *   tienes?», `1`–`6` fijan y envían a la vez); `0` es «No lo sé» y envía sin seguridad. En sondeo la resuelta dice
  *   solo lo elegido, sin veredicto ni solución.
  * - preguntar (`ask_user_question`): sin seguridad ni «No lo sé»; «Otra…» es la última fila (con campo en línea) y,
- *   sin opciones, solo hay un campo de texto. `Enter` envía.
+ *   sin opciones, solo hay un campo de texto. Elegir una opción la envía si la pregunta es de una sola respuesta y no
+ *   hay razonamiento ni respuesta propia a medias; si no, `Enter` envía.
  *
  * Además, «Razonar» (`R`) despliega el campo de razonamiento, «Descartar» (`Esc`) descarta la pregunta, y una
  * comprobación de fase teach llega plegada tras «Comprobar lo entendido». Resuelta, se pliega a una línea que se
@@ -370,7 +371,18 @@ function PreguntaPendiente(v: PreguntaVistaProps & { razon: Razon }) {
 		if (libre && v.activa && !document.activeElement?.closest?.("input, textarea, [contenteditable]")) libreRef.current?.focus({ preventScroll: true });
 	}, [libre, v.activa]);
 
+	// En una pregunta sin nota (ask), de una sola respuesta y sin nada escrito, elegir ES responder (dos clics de la spec de
+	// progresión). El envío sale en el efecto, con la selección ya puesta en el modelo de datos de la superficie.
+	const directa = ask && !v.multiple && !v.bloqueo && !razonando && razonamiento.trim() === "" && textoLibre === "";
+	const [porEnviar, setPorEnviar] = useState<string | null>(null);
+	useEffect(() => {
+		if (porEnviar === null || v.seleccion[0] !== porEnviar) return;
+		setPorEnviar(null);
+		if (!v.enviando) v.enviar({ razonamiento: "" });
+	}, [porEnviar, v]);
+
 	const elegir = (value: string) => {
+		if (directa) setPorEnviar(value);
 		const ya = v.seleccion.includes(value);
 		if (v.multiple) v.fijarSeleccion(ya ? v.seleccion.filter((s) => s !== value) : [...v.seleccion, value]);
 		else {
