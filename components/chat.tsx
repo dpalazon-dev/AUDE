@@ -243,9 +243,9 @@ function SystemLine({ children, testId }: { children: React.ReactNode; testId?: 
 }
 
 /** One immediate optimistic placeholder while the model starts thinking. */
-function VacioDeLaConversacion({ onDuda }: { onDuda: () => void }) {
-	const sugerencias = useSugerenciasDeConversacionVacia();
-	return <ConversacionVacia sugerencias={sugerencias} onDuda={onDuda} />;
+function VacioDeLaConversacion({ onDuda, initialConfigured }: { onDuda: () => void; initialConfigured: boolean }) {
+	const { sugerencias, empezar, error, dialogo } = useSugerenciasDeConversacionVacia(initialConfigured);
+	return <><ConversacionVacia sugerencias={sugerencias} onDuda={onDuda} onEmpezar={(tema) => void empezar(tema)} error={error} />{dialogo}</>;
 }
 
 export function PendingTurnIndicator() {
@@ -1647,7 +1647,7 @@ ${m.texto}` : m.texto);
 								onIr={irAMensaje}
 							/>
 							{messages.length === 0 && !busy && (
-							<VacioDeLaConversacion onDuda={() => composerInputRef.current?.focus()} />
+							<VacioDeLaConversacion initialConfigured={initialConfigured} onDuda={() => composerInputRef.current?.focus()} />
 							)}
 
 							{messages.map((m, mi) =>

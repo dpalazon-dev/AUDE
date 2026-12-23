@@ -19,9 +19,9 @@ describe("sugerencias de la conversación vacía", () => {
 		assert.equal(PREGUNTA_VACIA, "¿Qué quieres aprender hoy?");
 	});
 
-	it("con plan y un tema pendiente, la primera es «Empezar: <tema>» y enlaza al tema resaltado en el plan", () => {
+	it("con plan y un tema pendiente, la primera es «Empezar: <tema>» y lleva el tema para empezarlo de verdad, sin enlazar al plan", () => {
 		const [primera] = sugerenciasDeConversacionVacia(planes(plan()), inicio());
-		assert.deepEqual(primera, { id: "empezar", texto: "Empezar: Límites", ruta: "/plan/p1?tema=t1" });
+		assert.deepEqual(primera, { id: "empezar", texto: "Empezar: Límites", tema: { planId: "p1", elementoId: "t1" } });
 	});
 
 	it("salta los temas hechos y las tareas e hitos; ignora planes sin activar y archivados", () => {
@@ -33,9 +33,12 @@ describe("sugerencias de la conversación vacía", () => {
 		assert.ok(!sugerenciasDeConversacionVacia(todoHecho, inicio()).some((s) => s.id === "empezar"));
 	});
 
-	it("el tema se codifica en la URL", () => {
-		const p = plan({ elementos: [tema("t 1/a", "Límites")] });
-		assert.equal(sugerenciasDeConversacionVacia(planes(p), inicio())[0]!.ruta, "/plan/p1?tema=t%201%2Fa");
+	it("un tema que ya tiene unidad se continúa en ella; con la unidad archivada se pasa al siguiente", () => {
+		const con = (estado: string) => ({ ...tema("t1", "Límites"), unidad: { id: "u1", estado, ciclo } }) as unknown as ElementoPlan;
+		const [primera] = sugerenciasDeConversacionVacia(planes(plan({ elementos: [con("activa")] })), inicio());
+		assert.deepEqual(primera, { id: "empezar", texto: "Continuar: Límites", ruta: "/unidad/u1" });
+		const archivada = plan({ elementos: [con("archivada"), tema("t2", "Derivadas")] });
+		assert.equal(sugerenciasDeConversacionVacia(planes(archivada), inicio())[0]!.texto, "Empezar: Derivadas");
 	});
 
 	it("«Repasar lo que vence hoy» solo si hay repasos, y lleva a practicar el primero", () => {
@@ -69,11 +72,16 @@ describe("ConversacionVacia", () => {
 		const html = renderToStaticMarkup(<ConversacionVacia sugerencias={sugerencias} onDuda={() => {}}><div data-testid="composer-hueco" /></ConversacionVacia>);
 		assert.match(html, /<h1[^>]*>¿Qué quieres aprender hoy\?<\/h1>/);
 		assert.ok(html.indexOf("<h1") < html.indexOf("composer-hueco") && html.indexOf("composer-hueco") < html.indexOf("Empezar: Límites"), "pregunta, compositor, sugerencias");
-		assert.match(html, /<a[^>]*href="\/plan\/p1\?tema=t1"[^>]*>[\s\S]*Empezar: Límites/);
+		assert.match(html, /<button[^>]*data-testid="sugerencia-empezar"[^>]*>[\s\S]*Empezar: Límites/, "«Empezar» es un botón que lo hace, no un enlace al plan");
+		assert.doesNotMatch(html, /href="\/plan/);
 		assert.match(html, /<button[^>]*>[\s\S]*Preguntar una duda/);
 		assert.doesNotMatch(html, /rounded-full border/, "filas de texto con icono, no fichas redondas");
 		assert.doesNotMatch(html, /Diseñar plan|Bifurcar|New session|teacher|What do you want/);
 		assert.match(html, /<svg/);
+	});
+	it("un fallo al empezar se enseña en un aviso", () => {
+		const html = renderToStaticMarkup(<ConversacionVacia sugerencias={sugerencias} onDuda={() => {}} error="El plan no existe" />);
+		assert.match(html, /role="alert"[\s\S]*No se pudo empezar el tema[\s\S]*El plan no existe/);
 	});
 	it("sin sugerencias no pinta la lista", () => {
 		const html = renderToStaticMarkup(<ConversacionVacia sugerencias={[]} onDuda={() => {}}><span /></ConversacionVacia>);

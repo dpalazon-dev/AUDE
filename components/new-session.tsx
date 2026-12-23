@@ -85,6 +85,8 @@ export function DraftShell({
 	onClearPicks,
 	overlay,
 	sugerencias = [],
+	onEmpezar,
+	errorEmpezar,
 }: {
 	busy: boolean;
 	text: string;
@@ -112,6 +114,8 @@ export function DraftShell({
 	overlay?: ReactNode;
 	/** Hasta tres sugerencias bajo el compositor (`useSugerenciasDeConversacionVacia`). */
 	sugerencias?: readonly Sugerencia[];
+	onEmpezar?: (tema: NonNullable<Sugerencia["tema"]>) => void;
+	errorEmpezar?: string | null;
 }) {
 	const controller = useOptionalInteractionLayers();
 	const bodyRef = useRef<HTMLDivElement>(null);
@@ -174,6 +178,8 @@ export function DraftShell({
 						pregunta={practica ? "¿Qué quieres practicar?" : PREGUNTA_VACIA}
 						sugerencias={practica ? [] : sugerencias}
 						onDuda={() => composerInputRef.current?.focus()}
+						onEmpezar={onEmpezar}
+						error={errorEmpezar}
 					>
 						<div>
 							<ComposerActions
@@ -276,7 +282,7 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 	// the learner sends the draft themselves.
 	const { catalog, configured, zeroKeys } = useModelSetup(initialConfigured);
 	const [setupOpen, setSetupOpen] = useState(false);
-	const sugerencias = useSugerenciasDeConversacionVacia();
+	const vacia = useSugerenciasDeConversacionVacia(initialConfigured);
 
 	const send = useCallback(() => {
 		const draft = textRef.current.trim();
@@ -325,7 +331,9 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 				onChange={applyText}
 				onSend={send}
 				mode={mode}
-				sugerencias={sugerencias}
+				sugerencias={vacia.sugerencias}
+				onEmpezar={(tema) => void vacia.empezar(tema)}
+				errorEmpezar={vacia.error}
 				picks={picks}
 				onOpenPicker={openPicker}
 				onClearPicks={() => applyPicks([])}
@@ -371,6 +379,7 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 					)
 				}
 			/>
+			{vacia.dialogo}
 			{/* First-run setup: the send interception's landing surface — stage
 			    1 is the self-contained first-key screen (zero-keys wave). */}
 			<SetupDialog
