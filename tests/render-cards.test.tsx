@@ -226,10 +226,10 @@ describe("render smoke tests", () => {
 		assert.match(html, /Somewhat/);
 	});
 
-	it("AnsweredCard renders dismissal as skipped", () => {
+	it("AnsweredCard no deja rastro de una pregunta saltada (ni tarjeta ni «(saltada)»)", () => {
 		const answer = { ...buildAnswer(quizQD(), { dontKnow: true }), dismissed: true };
 		const html = renderToStaticMarkup(<AnsweredCard answer={answer} />);
-		assert.match(html, /saltada/);
+		assert.equal(html, "");
 	});
 });
 

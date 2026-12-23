@@ -1,5 +1,5 @@
 /**
- * Cómo se presenta el tutor (23-nov-2026): la etiqueta del agente en cada respuesta, el botón «Empezar» de la fase de
+ * Cómo se presenta el tutor (23-nov-2026): lo que envía un botón, el botón «Empezar» de la fase de
  * charla, las fichas en español de las instrucciones y lo que aporta Estudio.
  */
 import React from "react";
@@ -8,22 +8,25 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { agenteDelMensaje, empezarDisponible } from "../components/estudio/presentacion.ts";
+import { empezarDisponible, eventoDeBoton, MENSAJE_EMPEZAR } from "../components/estudio/presentacion.ts";
+import { plantillaDe } from "../components/estudio/abrir-conversacion.tsx";
+import { PEDIR_PROPUESTA } from "../components/estudio/unidad.tsx";
 import { cadenaDeAgente, FICHAS_INSTRUCCIONES, fichaInstruccion } from "../components/estudio/instrucciones-sistema.ts";
 import { ListaAportacion, type Aportacion } from "../components/estudio/aportacion.tsx";
-import type { Phase } from "../src/core/phases.ts";
 import { listSourceSegments } from "../src/agent/prompt-segments.ts";
 
-describe("la etiqueta del agente", () => {
-	it("cuenta la fase de antes del mensaje: el que cierra la charla es del Tutor y el que cierra el sondeo, del Sondeador", () => {
-		const fases: Phase[] = ["chat", "probe", "probe", "plan", "plan", "teach"];
-		assert.deepEqual([0, 1, 2, 3, 4, 5].map((mi) => agenteDelMensaje(fases, mi)), ["Tutor", "Tutor", "Sondeador", "Sondeador", "Tutor", "Tutor"]);
+describe("los mensajes de un botón", () => {
+	it("lo que envía un botón se dice como un evento discreto, no como una burbuja de quien estudia", () => {
+		assert.equal(eventoDeBoton(MENSAJE_EMPEZAR), "Empezar");
+		assert.equal(eventoDeBoton("Empezar con el plan"), "Empezar con el plan");
+		assert.equal(eventoDeBoton(PEDIR_PROPUESTA), "Pedir una propuesta para la unidad");
+		assert.equal(eventoDeBoton("  Empezar \n"), "Empezar", "los espacios no engañan");
 	});
-	it("en conversación todo es del Tutor", () => {
-		assert.deepEqual([0, 1, 2].map((mi) => agenteDelMensaje(["chat", "chat", "chat"], mi)), ["Tutor", "Tutor", "Tutor"]);
+	it("la plantilla de «Estudiar con el tutor» también: nombra el tema, no repite la frase", () => {
+		assert.equal(eventoDeBoton(plantillaDe("Error aleatorio", { tipo: "unidad", unitId: "u1" })!), "Estudiar «Error aleatorio»");
 	});
-	it("en una sesión de práctica siempre es Práctica", () => {
-		assert.equal(agenteDelMensaje(["chat"], 0, "practice"), "Práctica");
+	it("lo que escribe la persona sigue siendo suyo", () => {
+		for (const texto of ["Empezar por la parte difícil", "Explícame el error aleatorio", "empezar ya", ""]) assert.equal(eventoDeBoton(texto), null, texto);
 	});
 });
 

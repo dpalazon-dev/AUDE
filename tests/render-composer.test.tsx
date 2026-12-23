@@ -13,6 +13,10 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Composer, enterAction } from "../components/composer.tsx";
 
+import type { Dictation } from "../components/dictation.tsx";
+
+const dictado = () => ({ phase: "idle", destinationId: "main", error: null, levelRef: { current: 0 }, active: false, toggle() {}, stop() {}, finish: async () => {}, cancel() {}, clearError() {}, toggleFor() {}, finishFor: async () => {} }) as unknown as Dictation;
+
 function render(
 	opts: { busy?: boolean; canSend?: boolean; placeholder?: string; nextProblem?: boolean } = {},
 ) {
@@ -37,9 +41,9 @@ describe("Composer", () => {
 		assert.ok(html.includes('aria-label="Enviar"'), "send button present");
 	});
 
-	it("placeholder is overridable — the new-session page asks the graph view's question", () => {
-		const html = render({ placeholder: "What do you want to learn?" });
-		assert.match(html, /What do you want to learn\?/);
+	it("placeholder is overridable — the new-session page asks its own question", () => {
+		const html = render({ placeholder: "¿Qué quieres aprender hoy?" });
+		assert.match(html, /¿Qué quieres aprender hoy\?/);
 		assert.ok(!html.includes("Pregunta, responde"), "the session placeholder must not ride along");
 	});
 
@@ -51,10 +55,28 @@ describe("Composer", () => {
 		assert.ok(idleStop.includes('aria-label="Detener"'), "empty composer: stop replaces send while streaming");
 	});
 
-	it("send button radius is 10px = 25% of the 40px button (concentric with the shell)", () => {
+	it("one pill, one row: «+», the text, the model label, the mic and Send, in that order", () => {
+		const html = renderToStaticMarkup(
+			<Composer busy={false} value="" onChange={() => {}} onSend={() => {}} onStop={() => {}} canSend
+				modelo={<span data-testid="modelo-etiqueta">opus · medio</span>} dictation={dictado()} />,
+		);
+		const orden = ['data-testid="attach-files"', "data-file-path-input", 'data-testid="modelo-etiqueta"', 'data-testid="dictation-toggle"', 'aria-label="Enviar"'].map((marca) => html.indexOf(marca));
+		assert.ok(orden.every((i) => i >= 0), `todas las piezas: ${orden}`);
+		assert.deepEqual([...orden].sort((a, b) => a - b), orden, "orden: + · texto · modelo · micrófono · enviar");
+		assert.doesNotMatch(html, />Dictar</, "no wide «Dictar» bar");
+		assert.match(html, /aria-label="Adjuntar"/);
+	});
+
+	it("without a dictation or a model slot the pill is just «+», text and Send", () => {
 		const html = render();
-		assert.ok(html.includes("rounded-[10px]"), "send radius = shell radius − row padding");
-		assert.ok(html.includes("size-10"), "40px send button (10px = 25%)");
+		assert.ok(!html.includes('data-testid="dictation-toggle"'));
+		assert.ok(html.includes('data-testid="attach-files"'));
+	});
+
+	it("the Send button is a round 36 px control", () => {
+		const html = render();
+		assert.match(html, /aria-label="Enviar"[^>]*rounded-full|rounded-full[^>]*aria-label="Enviar"/);
+		assert.ok(html.includes("size-9"));
 	});
 
 	it("disabled when nothing to send", () => {

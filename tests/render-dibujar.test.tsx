@@ -24,9 +24,10 @@ const compositor = (d?: Dibujo) => renderToStaticMarkup(
 );
 
 describe("«Dibujar»", () => {
-	it("el compositor ofrece el botón con nombre accesible, y sin lienzo abierto no pinta el panel", () => {
+	it("«Dibujar» vive dentro del menú «+» (sin icono propio), y sin lienzo abierto no pinta el panel", () => {
 		const html = compositor(dibujo());
-		assert.match(html, /aria-label="Dibujar"/);
+		assert.doesNotMatch(html, /aria-label="Dibujar"/);
+		assert.match(html, /data-testid="attach-files"/);
 		assert.doesNotMatch(html, /data-testid="dibujar-panel"/);
 		assert.doesNotMatch(html, /data-testid="dibujo-adjunto"/);
 	});
@@ -41,7 +42,7 @@ describe("«Dibujar»", () => {
 		for (const nombre of ["Lápiz", "Goma", "Mano", "Deshacer", "Borrar", "Cerrar"]) assert.match(html, new RegExp(`aria-label="${nombre}"`), nombre);
 	});
 
-	it("con un dibujo hecho y el lienzo cerrado, un punto avisa de que se adjuntará", () => {
+	it("con un dibujo hecho y el lienzo cerrado, un punto en el «+» avisa de que se adjuntará", () => {
 		assert.match(compositor(dibujo({ tiene: true })), /data-testid="dibujo-adjunto"/);
 	});
 

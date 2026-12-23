@@ -473,14 +473,7 @@ export function AppearanceSection({
 					onChange={(on) => onSectionChange({ ...appearance, codeLigatures: on })}
 				/>
 			</SettingsRow>
-			<SettingsRow label="Mostrar el razonamiento del tutor" hint="Una línea plegable antes de cada respuesta" testid="row-show-reasoning">
-				<Toggle
-					checked={resolved.showReasoning}
-					label="Mostrar el razonamiento del tutor"
-					onChange={(on) => onSectionChange({ ...appearance, showReasoning: on })}
-				/>
-			</SettingsRow>
-			<SettingsRow label="Mostrar detalles técnicos" hint="Entradas y salidas de las herramientas y el razonamiento del modelo, tal cual. Si no, una línea legible" testid="row-show-technical-details">
+			<SettingsRow label="Mostrar detalles técnicos" hint="El razonamiento del modelo, las entradas y salidas de las herramientas, y el contexto y el gasto bajo la caja de texto. Si no, una línea legible" testid="row-show-technical-details">
 				<Toggle
 					checked={resolved.showTechnicalDetails}
 					label="Mostrar detalles técnicos"

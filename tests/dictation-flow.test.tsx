@@ -302,16 +302,30 @@ test("joinPcmFrames keeps frame order and bytes", () => {
 	assert.deepEqual([...new Int16Array(joinPcmFrames([a, b]).buffer)], [1, 2, 3]);
 });
 
-test("the dictation bar shows a no-text notice in plain words, with a way to Settings only when audio was heard", async () => {
+test("the dictation notice says a no-text run in plain words, with a way to Settings only when audio was heard", async () => {
 	const { renderToStaticMarkup } = await import("react-dom/server");
-	const { DictationBar } = await import("../components/dictation.tsx");
+	const { DictationNotice } = await import("../components/dictation.tsx");
 	const { AVISOS_SIN_TEXTO } = await import("../src/core/dictado-senal.ts");
 	const base = { phase: "idle", destinationId: "main", error: null, levelRef: { current: 0 }, active: false, toggle() {}, stop() {}, finish: async () => {}, cancel() {}, clearError() {}, toggleFor() {}, finishFor: async () => {} } as unknown as Dictation;
-	const sinSenal = renderToStaticMarkup(<DictationBar dictation={{ ...base, aviso: { motivo: "sin-senal", ...AVISOS_SIN_TEXTO["sin-senal"] } }} />);
+	const sinSenal = renderToStaticMarkup(<DictationNotice dictation={{ ...base, aviso: { motivo: "sin-senal", ...AVISOS_SIN_TEXTO["sin-senal"] } }} />);
 	assert.match(sinSenal, /No llega señal del micrófono/);
 	assert.doesNotMatch(sinSenal, /data-abrir-ajustes/);
-	const sinTexto = renderToStaticMarkup(<DictationBar dictation={{ ...base, aviso: { motivo: "sin-texto", ...AVISOS_SIN_TEXTO["sin-texto"] } }} />);
+	const sinTexto = renderToStaticMarkup(<DictationNotice dictation={{ ...base, aviso: { motivo: "sin-texto", ...AVISOS_SIN_TEXTO["sin-texto"] } }} />);
 	assert.match(sinTexto, /Se oyó audio, pero no se entendió/);
 	assert.match(sinTexto, /data-abrir-ajustes/);
-	assert.match(renderToStaticMarkup(<DictationBar dictation={base} />), /Dictar/);
+	assert.equal(renderToStaticMarkup(<DictationNotice dictation={base} />), "", "nothing to say, nothing drawn");
+	assert.match(renderToStaticMarkup(<DictationNotice dictation={{ ...base, error: "Sin permiso para el micrófono" }} />), /Sin permiso para el micrófono/);
+});
+
+test("the dictation button is a mic icon with a name; recording turns it into stop", async () => {
+	const { renderToStaticMarkup } = await import("react-dom/server");
+	const { DictationButton } = await import("../components/dictation.tsx");
+	const base = { phase: "idle", destinationId: "main", error: null, levelRef: { current: 0 }, active: false, toggle() {}, stop() {}, finish: async () => {}, cancel() {}, clearError() {}, toggleFor() {}, finishFor: async () => {} } as unknown as Dictation;
+	const idle = renderToStaticMarkup(<DictationButton dictation={base} />);
+	assert.match(idle, /aria-label="Iniciar dictado"/);
+	assert.match(idle, /data-testid="dictation-toggle"/);
+	assert.doesNotMatch(idle, />Dictar</, "no wide labelled bar: the icon speaks");
+	const recording = renderToStaticMarkup(<DictationButton dictation={{ ...base, phase: "recording", active: true }} />);
+	assert.match(recording, /aria-label="Detener dictado"/);
+	assert.match(recording, /data-testid="dictation-meter"/);
 });

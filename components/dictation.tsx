@@ -94,8 +94,8 @@ export { isDictationActive } from "@/components/dictation-state";
 const METER_FLOOR_DB = -50;
 const METER_CEILING_DB = -10;
 export const METER_TICK_MS = 60;
-/** Rolling history: 48 cells × 60ms ≈ 2.9s of recent loudness. */
-export const METER_CELLS = 48;
+/** Rolling history of the compact meter: 12 cells × 60ms ≈ 0.7s of recent loudness. */
+const METER_CELLS_COMPACT = 12;
 
 /** 128ms frames (pcm-capture.js); 4688 frames ≈ 10 minutes, the server's cap. */
 const MAX_AUDIO_FRAMES = 4688;
@@ -600,31 +600,18 @@ export function useDictation({ append, destination = "primary", disabled = false
 }
 
 /**
- * The stats-bar dictation slot (owner placement, round 1): the row's middle
- * is one strip that is always the full free width —
- *
- *   idle      a wide, quiet "Dictate" button (mic + label, grayed out — the
- *             whole middle is the affordance, per the owner).
- *   active    optimistic from the CLICK: red stop pill + the fixed-width
- *             meter (no interim text ever shifts it). Spinner while
- *             the local engine transcribes the recording.
- *   error     the wide button again, label swapped for the failure reason
- *             (full text in the tooltip), cleared on the next click.
+ * The dictation control of the composer pill: a mic icon (named, with the shortcut in its hint).
+ * Recording turns it into a stop button with the live meter beside it; transcribing shows a spinner.
+ * What a run that produced no text says lives in <DictationNotice>, a line above the pill.
  */
-export function DictationBar({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
-	const { phase, error, aviso, levelRef, toggle, active, blocked } = dictation;
-	const [levels, setLevels] = useState<number[]>(() => new Array(METER_CELLS).fill(0));
-	/** Adaptive cell count (owner round 2): derived from the meter's
-	 *  measured width — narrow rows show fewer bars instead of
-	 *  overflowing under neighbors. */
-	const [cellCount, setCellCount] = useState(METER_CELLS);
-	const meterRef = useRef<HTMLDivElement | null>(null);
+export function DictationButton({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
+	const { phase, error, levelRef, toggle, active, blocked } = dictation;
+	const [levels, setLevels] = useState<number[]>(() => new Array(METER_CELLS_COMPACT).fill(0));
 
-	// The meter's own heartbeat — 60ms samples of the level ref into a
-	// rolling ring. Only THIS strip re-renders; the page never does.
+	// The meter's own heartbeat — 60ms samples of the level ref into a rolling ring. Only THIS control re-renders.
 	useEffect(() => {
 		if (!active) return;
-		setLevels(new Array(METER_CELLS).fill(0));
+		setLevels(new Array(METER_CELLS_COMPACT).fill(0));
 		const id = setInterval(() => {
 			setLevels((ring) => {
 				const next = ring.slice(1);
@@ -635,59 +622,9 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 		return () => clearInterval(id);
 	}, [active, levelRef]);
 
-	// Fit the cell count to the available width (4px pitch per cell:
-	// 2px bar + 2px gap, clamped 8..48). The meter div's width is set by
-	// the row's free space — cells carry no minimum width — so measuring
-	// it once per activation + on resize keeps the strip honest in the
-	// draft/home rows where the slider leaves little middle.
-	useEffect(() => {
-		if (!active) return;
-		const el = meterRef.current;
-		if (!el) return;
-		const fit = () => {
-			const w = el.clientWidth;
-			setCellCount(Math.max(8, Math.min(METER_CELLS, Math.floor(w / 4))));
-		};
-		fit();
-		const ro = new ResizeObserver(fit);
-		ro.observe(el);
-		return () => ro.disconnect();
-	}, [active]);
-
-	if (!active && aviso && !error) {
-		// Ended with no text: say why in plain words, right where the dictation is (the button still retries).
-		return (
-			<div className="flex w-full min-w-0 items-center gap-1.5" data-testid="dictation-aviso" data-motivo={aviso.motivo}>
-				<Hint label={aviso.detalle} side="top">
-					<button
-						type="button"
-						onClick={toggle}
-						disabled={disabled || blocked}
-						aria-label={`Dictado sin texto: ${aviso.detalle} Pulsa para intentarlo de nuevo`}
-						data-testid="dictation-toggle"
-						className="flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs text-muted-foreground shadow-lg backdrop-blur transition-colors hover:border-border hover:text-foreground"
-					>
-						<MicIcon className="size-3.5 shrink-0" />
-						<span role="status" className="min-w-0 truncate">{aviso.corto}</span>
-					</button>
-				</Hint>
-				{aviso.motivo === "sin-texto" && (
-					<button type="button" data-abrir-ajustes onClick={abrirAjustesDelDictado} className="h-7 shrink-0 rounded-md px-1.5 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
-						Ajustes
-					</button>
-				)}
-			</div>
-		);
-	}
-
 	if (!active) {
 		return (
-			<Hint
-				// The error line truncates in the button; its tooltip reveals it.
-				label={error ?? "Dictar"}
-				action={error ? undefined : "toggle-dictation"}
-				side="top"
-			>
+			<Hint label={error ?? "Dictar"} action={error ? undefined : "toggle-dictation"} side="top">
 				<button
 					type="button"
 					// An error click is a retry; the next start clears it.
@@ -695,17 +632,21 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 					disabled={disabled || blocked}
 					aria-label={error ? `Falló el dictado: ${error}` : "Iniciar dictado"}
 					data-testid="dictation-toggle"
-					className="flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs text-muted-foreground shadow-lg backdrop-blur transition-colors hover:border-border hover:text-foreground"
+					className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40"
 				>
-					<MicIcon className="size-3.5" />
-					<span className="max-w-full truncate">{error ?? "Dictar"}</span>
+					<MicIcon className="size-4" />
 				</button>
 			</Hint>
 		);
 	}
 
 	return (
-		<div className="flex w-full min-w-0 items-center gap-2" data-testid="dictation-bar">
+		<div className="flex shrink-0 items-center gap-1.5" data-testid="dictation-bar">
+			<div className="flex h-4 w-12 items-center gap-[2px]" data-testid="dictation-meter" aria-hidden>
+				{levels.map((v, i) => (
+					<span key={i} className="min-w-0 flex-1 rounded-full bg-foreground/40" style={{ height: `${2 + Math.round(v * 14)}px` }} />
+				))}
+			</div>
 			<Hint label="Detener dictado (Esc)" side="top">
 				<button
 					type="button"
@@ -713,22 +654,30 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 					disabled={phase === "stopping"}
 					aria-label="Detener dictado"
 					data-testid="dictation-toggle"
-					className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-destructive/10 px-2 text-xs text-destructive transition-colors hover:bg-destructive/20"
+					className="flex size-9 items-center justify-center rounded-full bg-destructive/10 text-destructive transition-colors hover:bg-destructive/20"
 				>
-					{phase === "stopping" ? <Loader2Icon className="size-3.5 animate-spin" /> : <MicIcon className="size-3.5" />}
-					Detener
+					{phase === "stopping" ? <Loader2Icon className="size-4 animate-spin" /> : <MicIcon className="size-4" />}
 				</button>
 			</Hint>
-			<span className="size-1.5 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden />
-			<div ref={meterRef} className="flex h-4 min-w-0 flex-1 items-center gap-[2px]" data-testid="dictation-meter">
-				{levels.slice(-cellCount).map((v, i) => (
-					<span
-						key={i}
-						className="min-w-0 flex-1 rounded-full bg-foreground/40"
-						style={{ height: `${2 + Math.round(v * 14)}px` }}
-					/>
-				))}
-			</div>
 		</div>
 	);
+}
+
+/** A run that ended with no text, or a failure, in plain words, right above the composer. Nothing otherwise. */
+export function DictationNotice({ dictation }: { dictation: Dictation }) {
+	const { error, aviso, active, toggle, blocked } = dictation;
+	if (active) return null;
+	if (aviso && !error) {
+		return (
+			<div className="flex items-center gap-2 px-3 pb-2 text-sm text-muted-foreground" data-testid="dictation-aviso" data-motivo={aviso.motivo}>
+				<span role="status" className="min-w-0 truncate" title={aviso.detalle}>{aviso.corto}</span>
+				<button type="button" onClick={toggle} disabled={blocked} className="shrink-0 underline underline-offset-2 hover:text-foreground">Intentarlo de nuevo</button>
+				{aviso.motivo === "sin-texto" && (
+					<button type="button" data-abrir-ajustes onClick={abrirAjustesDelDictado} className="shrink-0 underline underline-offset-2 hover:text-foreground">Ajustes</button>
+				)}
+			</div>
+		);
+	}
+	if (error) return <p role="status" className="px-3 pb-2 text-sm text-error" data-testid="dictation-error">{error}</p>;
+	return null;
 }

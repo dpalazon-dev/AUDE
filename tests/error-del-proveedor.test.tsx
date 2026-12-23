@@ -8,7 +8,8 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { errorDelChat } from "../components/chat.tsx";
+import { avisoDelChat } from "../components/chat.tsx";
+import { AvisoDelChat } from "../components/aviso-del-chat.tsx";
 import { PantallaConfianzaEstudio } from "../components/estudio/intento.tsx";
 import { errorVisible } from "../components/estudio/error-visible.tsx";
 import { ErrorDeEstudio } from "../components/estudio/llamar.ts";
@@ -38,26 +39,54 @@ describe("explicarErrorDelProveedor", () => {
 	}
 });
 
-describe("el chat", () => {
-	it("explica el error guardado de un proveedor con clave y pliega el original", () => {
-		assert.deepEqual(errorDelChat({ message: GEMINI_429, provider: "google", model: MODELO}), {
-			texto: `Algo salió mal: Se ha agotado la cuota de ${MODELO}. Espera a que se renueve o elige otro modelo.`,
+describe("el aviso del chat", () => {
+	it("un modelo retirado dice qué falló, por qué y ofrece elegir otro, sin «Reintentar»", () => {
+		const aviso = avisoDelChat({ message: GEMINI_404, provider: "google", model: MODELO });
+		assert.equal(aviso.titulo, `No se pudo contestar con ${MODELO}`);
+		assert.equal(aviso.causa, "Ese modelo ya no está disponible. Elige otro y vuelve a intentarlo.");
+		assert.equal(aviso.accion, "elegir-modelo");
+		assert.equal(aviso.detalle, GEMINI_404);
+	});
+	it("explica el error guardado de un proveedor con clave y pliega el original; reintentar es la acción", () => {
+		assert.deepEqual(avisoDelChat({ message: GEMINI_429, provider: "google", model: MODELO }), {
+			titulo: "No se pudo contestar",
+			causa: `Se ha agotado la cuota de ${MODELO}. Espera a que se renueve o elige otro modelo.`,
+			accion: "reintentar",
 			detalle: GEMINI_429,
 		});
 	});
 	it("un error de texto libre sale como «Otro», con el detalle", () => {
-		assert.deepEqual(errorDelChat({ message: "fetch failed", provider: "google", model: MODELO}), { texto: "Algo salió mal: El proveedor devolvió un error.", detalle: "fetch failed" });
+		assert.deepEqual(avisoDelChat({ message: "fetch failed", provider: "google", model: MODELO }), { titulo: "No se pudo contestar", causa: "El proveedor devolvió un error.", accion: "reintentar", detalle: "fetch failed" });
 	});
 	it("ChatGPT y las suscripciones conservan su mensaje", () => {
 		for (const provider of ["chatgpt", "xai-subscription"]) {
-			assert.deepEqual(errorDelChat({ message: "Tu sesión de ChatGPT ha caducado.", provider, model: MODELO}), { texto: "Algo salió mal: Tu sesión de ChatGPT ha caducado." });
+			assert.deepEqual(avisoDelChat({ message: "Tu sesión de ChatGPT ha caducado.", provider, model: MODELO }), { titulo: "No se pudo contestar", causa: "Tu sesión de ChatGPT ha caducado.", accion: "reintentar" });
 		}
 	});
 	it("un error que no es de una respuesta del modelo se deja como está", () => {
-		assert.deepEqual(errorDelChat({ message: "Boom" }), { texto: "Algo salió mal: Boom" });
+		assert.deepEqual(avisoDelChat({ message: "Boom" }), { titulo: "No se pudo contestar", causa: "Boom", accion: "reintentar" });
 	});
 	it("la falta de actividad se explica también en ChatGPT", () => {
-		assert.match(errorDelChat({ message: IDLE_TIMEOUT_MESSAGE, provider: "chatgpt", model: MODELO}).texto, /El modelo dejó de responder durante 90 s/);
+		assert.match(avisoDelChat({ message: IDLE_TIMEOUT_MESSAGE, provider: "chatgpt", model: MODELO }).causa, /El modelo dejó de responder durante 90 s/);
+	});
+});
+
+describe("AvisoDelChat (vista)", () => {
+	const aviso = (accion: "reintentar" | "elegir-modelo") => ({ titulo: "No se pudo contestar con modelo-de-prueba", causa: "Ese modelo ya no está disponible.", accion, detalle: "404 original" });
+	it("modelo retirado: una sola acción, «Elegir otro modelo»; los detalles, plegados", () => {
+		const html = renderToStaticMarkup(<AvisoDelChat aviso={aviso("elegir-modelo")} puedeReintentar onReintentar={() => {}} onElegirModelo={() => {}} />);
+		assert.match(html, /role="alert"/);
+		assert.match(html, /No se pudo contestar con modelo-de-prueba/);
+		assert.match(html, /data-testid="elegir-otro-modelo"[^>]*>Elegir otro modelo</);
+		assert.doesNotMatch(html, /Reintentar/);
+		assert.match(html, /<details[^>]*><summary[^>]*>Detalles<\/summary>/);
+	});
+	it("otros errores: «Reintentar» solo cuando se puede reintentar", () => {
+		const con = renderToStaticMarkup(<AvisoDelChat aviso={aviso("reintentar")} puedeReintentar onReintentar={() => {}} onElegirModelo={() => {}} />);
+		assert.match(con, /data-testid="retry-failed-turn"[^>]*>Reintentar</);
+		assert.doesNotMatch(con, /Elegir otro modelo/);
+		const sin = renderToStaticMarkup(<AvisoDelChat aviso={aviso("reintentar")} puedeReintentar={false} onReintentar={() => {}} onElegirModelo={() => {}} />);
+		assert.doesNotMatch(sin, /Reintentar/);
 	});
 });
 

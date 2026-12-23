@@ -424,9 +424,7 @@ export interface AppearanceSettings {
 	proseFontSize?: number;
 	/** Permit normal font ligatures in code (including inline code and code editors). Default false; prose is unaffected. */
 	codeLigatures?: boolean;
-	/** Show the agent's reasoning rows in the Conversación (default true). Display only. */
-	showReasoning?: boolean;
-	/** Show the tutor's work as it is (tool inputs and outputs, the model's own reasoning) instead of one readable line (default false). Display only. */
+	/** «Mostrar detalles técnicos»: the tutor's work as it is (tool inputs and outputs, the model's own reasoning) and the context and cost under the composer, instead of one readable line (default false). Display only. It absorbed the old `showReasoning` (16-dic-2026): a stored `showReasoning` is ignored and dropped on the next write. */
 	showTechnicalDetails?: boolean;
 	/** Session names in CMU Serif (default true — today's look). Since
 	 *  titleFont (Aude): only read while titleFont is unset —
@@ -539,7 +537,6 @@ export interface FactorySettings {
 		fontFamily: string | null;
 		proseFontSize: number;
 		codeLigatures: boolean;
-		showReasoning: boolean;
 		showTechnicalDetails: boolean;
 		sessionNameSerif: boolean;
 		titleFont: string | null;
@@ -565,7 +562,6 @@ export const FACTORY_SETTINGS: FactorySettings = {
 		fontFamily: null, // Atkinson Hyperlegible Next (Aude)
 		proseFontSize: 14, // Aude (guía de diseño, `prosa`): 14 px, interlineado 1,7
 		codeLigatures: false,
-		showReasoning: true,
 		showTechnicalDetails: false,
 		sessionNameSerif: true,
 		titleFont: null, // Computer Modern (or the reading font, toggle off)
@@ -830,8 +826,6 @@ function sanitizeAppearance(raw: Record<string, unknown>): AppearanceSettings {
 	}
 	const codeLigatures = boolOrDrop(raw.codeLigatures);
 	if (codeLigatures !== undefined) out.codeLigatures = codeLigatures;
-	const showReasoning = boolOrDrop(raw.showReasoning);
-	if (showReasoning !== undefined) out.showReasoning = showReasoning;
 	const showTechnicalDetails = boolOrDrop(raw.showTechnicalDetails);
 	if (showTechnicalDetails !== undefined) out.showTechnicalDetails = showTechnicalDetails;
 	const sessionNameSerif = boolOrDrop(raw.sessionNameSerif);

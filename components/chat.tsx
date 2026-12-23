@@ -21,8 +21,7 @@ import { useStickToBottomContext, type StickToBottomContext } from "use-stick-to
 import {
 	Conversation,
 	ConversationContent,
-	ConversationEmptyState,
-	ConversationScrollButton,
+		ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { PathText } from "@/components/file-path-chip";
@@ -45,7 +44,12 @@ import { clearOpeningPrompt, readOpeningPromptEntry, stashOpeningPrompt, OPENING
 import { forwardDockWheel, useDockHeight } from "@/components/dock-height";
 import { createDockMorph } from "@/components/dock-morph";
 import { QueuedSteersBody, type QueuedSteerLine } from "@/components/queued-steers";
-import { DictationBar, finishDictation, joinDictation, useDictation, type Dictation } from "@/components/dictation";
+import { finishDictation, joinDictation, useDictation, type Dictation } from "@/components/dictation";
+import { ModelControl } from "@/components/model-picker";
+import { CabeceraDeConversacion } from "@/components/cabecera-de-conversacion";
+import { downloadChatMarkdown } from "@/components/sidebar";
+import { ConversacionVacia } from "@/components/conversacion-vacia";
+import { useSugerenciasDeConversacionVacia } from "@/components/estudio/sugerencias-vacia";
 import { useFieldCycle } from "@/components/field-cycle";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./interaction-scope";
@@ -73,7 +77,7 @@ import { AbortTurnDialog, type AbortMode } from "@/components/abort-turn-dialog"
 // Harness conversacional (Aude): cola de mensajes, acciones del mensaje y bifurcar.
 import { AccionesMensaje, AvisoRama, FijadosConversacion, textoDeMensaje } from "@/components/acciones-mensaje";
 import { ColaMensajes, colaLista, encolar, quitar, textoDeCola, type MensajeEnCola } from "@/components/cola-mensajes";
-import { ArrowRightIcon, DumbbellIcon, MessageCircleQuestionIcon, WaypointsIcon } from "lucide-react";
+import { ArrowRightIcon, MessageCircleQuestionIcon } from "lucide-react";
 import type { PlanBlockData } from "@/src/core";
 import { SessionFind } from "@/components/session-find";
 import { SessionMessageNavigation } from "@/components/session-navigation";
@@ -96,8 +100,8 @@ import type { StudyContextDetails, UnitPracticeDetails } from "@/src/core";
 import { TopBar } from "@/components/top-bar";
 import type { JobRecord, QuestionAnswerData, TurnUsage, SessionPricing } from "@/src/core";
 import type { LhViewMessage } from "@/src/core";
-import { PhaseChip, PhaseDivider } from "@/components/phase-divider";
-import { ACCIONES_FUTURAS, agenteDelMensaje, empezarDisponible, MENSAJE_EMPEZAR } from "@/components/estudio/presentacion";
+import { PhaseDivider } from "@/components/phase-divider";
+import { empezarDisponible, eventoDeBoton, MENSAJE_EMPEZAR } from "@/components/estudio/presentacion";
 import {
 	CompactionCutDivider,
 	CompactionMomentDivider,
@@ -123,7 +127,8 @@ import {
 import { AnfitrionDeSuperficies } from "@/components/a2ui/anfitrion-de-superficies";
 import { PreguntaRota } from "@/components/a2ui/pregunta-rota";
 import { SuperficieDeRegistro } from "@/components/a2ui/superficie-de-registro";
-import { DetallesDelError } from "@/components/detalles-del-error";
+import { AvisoDelChat, type AvisoDelChatDatos } from "@/components/aviso-del-chat";
+import { prettyModel } from "@/components/usage-format";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { ImageCard } from "@/components/artifacts/image-card";
 import { currentUserThinkingOpen, setAllUserThinkingOpen } from "@/components/thinking-block";
@@ -238,6 +243,11 @@ function SystemLine({ children, testId }: { children: React.ReactNode; testId?: 
 }
 
 /** One immediate optimistic placeholder while the model starts thinking. */
+function VacioDeLaConversacion({ onDuda }: { onDuda: () => void }) {
+	const sugerencias = useSugerenciasDeConversacionVacia();
+	return <ConversacionVacia sugerencias={sugerencias} onDuda={onDuda} />;
+}
+
 export function PendingTurnIndicator() {
 	return (
 		<span className="flex items-center gap-2 font-ui rotulo text-muted-foreground">
@@ -258,15 +268,20 @@ export function localizeFixedNotice(message: string): string {
 		.replaceAll("Your input has been kept.", "Se ha conservado lo que habías escrito.");
 }
 
-/** Lo que el chat muestra de un error: la frase y, plegado, el texto original. El error guardado de un modelo de
- *  proveedor con clave se explica por su código; ChatGPT y las suscripciones ya traen su mensaje en español, y un
- *  error que no viene de una respuesta del modelo se deja como está. */
-export function errorDelChat(error: { message: string; provider?: string; model?: string }): { texto: string; detalle?: string } {
+/** Lo que el chat avisa de un error: título, causa, la única acción y, plegado, el texto original. El error guardado de un
+ *  modelo de proveedor con clave se explica por su código; ChatGPT y las suscripciones ya traen su mensaje en español, y un
+ *  error que no viene de una respuesta del modelo se deja como está. Con el modelo retirado, repetir falla igual: la
+ *  acción es elegir otro (decisión de David, 16-dic-2026). */
+export function avisoDelChat(error: { message: string; provider?: string; model?: string }): AvisoDelChatDatos {
 	const { provider, model } = error;
 	const conMensajePropio = provider === undefined || provider === "chatgpt" || NATIVE_SUBSCRIPTIONS.some((s) => s.logicalId === provider);
-	if (conMensajePropio && !error.message.includes(IDLE_TIMEOUT_MESSAGE)) return { texto: `Algo salió mal: ${localizeFixedNotice(error.message)}` };
-	const { frase } = explicarErrorDelProveedor(error.message, model ?? "");
-	return { texto: `Algo salió mal: ${frase}`, ...(error.message.trim() !== frase ? { detalle: error.message } : {}) };
+	if (conMensajePropio && !error.message.includes(IDLE_TIMEOUT_MESSAGE)) return { titulo: "No se pudo contestar", causa: localizeFixedNotice(error.message), accion: "reintentar" };
+	const { tipo, frase } = explicarErrorDelProveedor(error.message, model ?? "");
+	const detalle = error.message.trim() !== frase ? { detalle: error.message } : {};
+	if (tipo === "modelo-no-disponible") {
+		return { titulo: model ? `No se pudo contestar con ${prettyModel(model)}` : "No se pudo contestar", causa: "Ese modelo ya no está disponible. Elige otro y vuelve a intentarlo.", accion: "elegir-modelo", ...detalle };
+	}
+	return { titulo: "No se pudo contestar", causa: frase, accion: "reintentar", ...detalle };
 }
 
 function isSubagentSteer(m: LhViewMessage): boolean {
@@ -976,7 +991,7 @@ export function Chat({
 	const renderSideEntry = (sourceMessageId?: string) => {
 		if (!sourceMessageId) return null;
 		const hasHistory = sideThread.threads.some((thread) => thread.anchor.messageId === sourceMessageId && thread.messages.length > 0);
-		return <div className="mt-1 flex justify-end">
+		return <div className={`mt-1 flex justify-end transition-opacity focus-within:opacity-100 ${hasHistory ? "" : "opacity-0 group-hover/mensaje:opacity-100"}`}>
 			<Button type="button" variant="ghost" size="icon-xs" data-testid="side-conversation-button" data-side-segment-id={sourceMessageId}
 				data-has-history={hasHistory} aria-label={hasHistory ? "Abrir la conversación al margen" : "Hacer una pregunta al margen"}
 				title={hasHistory ? "Abrir la conversación al margen" : "Hacer una pregunta al margen"}
@@ -1573,7 +1588,10 @@ ${m.texto}` : m.texto);
 				    60px is an ALIGNMENT, not just a size: it equals the sidebar's
 				    LH wordmark band, so the header's border-b continues that
 				    band's bottom edge as one line across the app (owner, round 6). */}
+				{/* Cabecera fina (rediseño del chat, 16-dic-2026): a la altura de los controles de la ventana, con el título
+				    pequeño y su menú ▾ en la columna de lectura y la fase a su lado. */}
 				<TopBar
+					fina
 					// While renaming the bar is NOT a drag surface: app-region:drag
 					// would eat the mousedown, so click-to-escape (below) could
 					// never fire. Rename mode is interactive mode (owner ask) —
@@ -1583,112 +1601,43 @@ ${m.texto}` : m.texto);
 						// Escape hitbox: any mousedown outside the input itself blurs
 						// it, running the existing onBlur commit path. The input is
 						// shrink-to-fit (field-sizing), so the rest of the bar is
-						// this spacer + inert chips — all click-to-exit (owner ask).
+						// this spacer — all click-to-exit (owner ask).
 						if (renaming && e.target !== titleInputRef.current) titleInputRef.current?.blur();
 					}}
 				>
-					{/* The header content sits in the same 47rem column as the messages and the composer, so the title
-					    lines up with the column's left edge and the chips stay beside it. The header's own right
-					    padding (the window-controls gutter) still keeps everything clear of the Windows overlay. */}
-					<div className="mx-auto flex min-w-0 w-full max-w-[47rem] items-center gap-3 px-6">
-					{renaming ? (
-						<>
-							<input
-								ref={titleInputRef}
-								value={titleDraft}
-								onChange={(e) => setTitleDraft(e.target.value)}
-								onKeyDown={(e) => {
-									if (!isInteractionScopeEligible(e.currentTarget, controller)) return;
-									if (e.key === "Enter") void commitRename(titleDraft);
-									// stopPropagation claims the Esc (keyboard wave A):
-									// closing rename must not also abort a turn.
-									else if (e.key === "Escape") {
-										controller?.claimEscape(e);
-										e.stopPropagation();
-										setRenaming(false);
-									}
-								}}
-								onBlur={() => void commitRename(titleDraft)}
-								spellCheck={false}
-																aria-label="Título de la conversación"
-								title="Renombrar esta conversación"
-								className="lh-no-drag min-w-[8ch] max-w-[70%] shrink-0 bg-transparent font-title text-xl tracking-tight caret-current outline-none [field-sizing:content]"
-							/>
-						</>
-					) : (
-					<>
-						<Hint
-							// F2 renames (registry) — surfaced on the hover.
-							label="Renombrar la conversación"
-							action="rename-session"
-							side="bottom"
-						>
-<button
-							type="button"
-														onClick={() => {
-								setTitleDraft(titleText);
-								setRenaming(true);
-							}}
-														className="lh-no-drag -mx-1.5 min-w-4 shrink cursor-text truncate rounded-md px-1.5 text-left font-title text-xl tracking-tight transition-colors hover:bg-accent"
-						>
-							{titleText}
-							</button>
-						</Hint>
-					</>
-					)}
-					{/* The plan chip (owner, plan-placement round): session-level
-					    structure beside the phase chip — access to the full-DAG popup
-					    at every width; the marginalia is the wide-screen glance view. */}
-					{planTree && (
-						<Hint label="Abrir el mapa de la lección" side="bottom">
-<button
-							type="button"
-							data-testid="plan-chip"
-							onClick={(e) => {
-								blurAfterPointerClick(e);
-								setPlanOpen(true);
-							}}
-							className="lh-no-drag flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border/80 px-2 py-0.5 rotulo text-muted-foreground transition-colors hover:border-border hover:text-foreground"
-						>
-							<WaypointsIcon className="size-3.5 text-primary" aria-hidden />
-							Mapa
-						</button>
-</Hint>
-					)}
-					{/* The extraction ring (owner-locked redesign, 2026-09-24): fills
-					    with uncovered vs the chunk threshold, pulses while a run is in
-					    flight, vanishes when the graph is off. Click → the exact
-					    numbers. Before the phase label — the chips cluster right. */}
-					{/* Practice (owner, 2026-10-04): the coverage ring hides —
-				    practice never extracts, so an ever-filling ring with no
-				    run behind it would lie. */}
-					{kind !== "practice" && <CoverageRing chatId={chatId} refreshKey={coverageTick} />}
-					{/* Practice sessions: no phase arc — a quiet Practice tag
-					    instead of the phase chip. */}
-					{kind === "practice" ? (
-						<span
-							data-testid="phase-chip"
-							data-phase="practice"
-							aria-hidden="true"
-							className="pointer-events-none flex shrink-0 select-none items-center gap-1 rotulo text-muted-foreground"
-						>
-							<DumbbellIcon className="size-3" />
-							Practice
-						</span>
-					) : (
-						<PhaseChip phase={phases.at(-1) ?? "chat"} />
-					)}
-					{/* flex-1 spacer after the chips: they follow the title, and the free part of the bar stays a
-					    drag surface (during rename, clicks here commit via the header mousedown handler). */}
-					<div className="min-w-4 flex-1" aria-hidden="true" />
-					</div>
+					<CabeceraDeConversacion
+						titulo={titleText}
+						fase={phases.at(-1) ?? "chat"}
+						practica={kind === "practice"}
+						renombrando={renaming}
+						borrador={titleDraft}
+						inputRef={titleInputRef}
+						onBorrador={setTitleDraft}
+						onConfirmar={() => void commitRename(titleDraft)}
+						onTeclaDelCampo={(e) => {
+							if (!isInteractionScopeEligible(e.currentTarget, controller)) return;
+							if (e.key === "Enter") void commitRename(titleDraft);
+							// stopPropagation claims the Esc (keyboard wave A):
+							// closing rename must not also abort a turn.
+							else if (e.key === "Escape") {
+								controller?.claimEscape(e);
+								e.stopPropagation();
+								setRenaming(false);
+							}
+						}}
+						onRenombrar={() => { setTitleDraft(titleText); setRenaming(true); }}
+						onExportar={() => downloadChatMarkdown(chatId)}
+						onMapa={planTree ? () => setPlanOpen(true) : undefined}
+						// El anillo de cobertura de la extracción es un detalle técnico; practice nunca extrae.
+						extra={detallesTecnicos && kind !== "practice" ? <CoverageRing chatId={chatId} refreshKey={coverageTick} /> : undefined}
+					/>
 				</TopBar>
 
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
 				<div ref={sessionFindScopeRef} className="relative flex min-h-0 flex-1">
 				<Conversation className="h-full min-w-0 flex-1" initial="instant" contextRef={scrollContextRef}>
 					<SessionMessageNavigation />
-					<NavegacionMensajes visible={messages.length > 1} />
+					<NavegacionMensajes />
 					<TranscriptElementReporter onElement={setTranscriptElement} />
 					<ConversationContent className="min-h-full gap-0 p-0">
 						<div data-session-find-root="" className={`${COLUMN} flex flex-1 flex-col gap-4 pt-4`}>
@@ -1698,10 +1647,7 @@ ${m.texto}` : m.texto);
 								onIr={irAMensaje}
 							/>
 							{messages.length === 0 && !busy && (
-								<ConversationEmptyState
-									title="Conversación nueva"
-									description="Charla con el tutor. Cuando quieras, pulsa «Empezar» o pídele que empiece."
-								/>
+							<VacioDeLaConversacion onDuda={() => composerInputRef.current?.focus()} />
 							)}
 
 							{messages.map((m, mi) =>
@@ -1836,13 +1782,7 @@ ${m.texto}` : m.texto);
 									) : (
 									<Message from="assistant" className="group/mensaje max-w-full" data-parada-mensaje="" data-mensaje-id={m.id}>
 									<MessageContent className="w-full">
-											{/* Aude: el agente que atiende esta respuesta, en el registro de «Tú». */}
-											<div>
-												<span data-testid="agent-label" className="inline-block rounded-full border border-border/80 px-2.5 py-0.5 font-ui rotulo text-muted-foreground">
-													{agenteDelMensaje(phases, mi, kind)}
-												</span>
-											</div>
-											{(() => {
+{(() => {
 											// La actividad del tutor (razonamiento y herramientas sin presentación propia) en una sola línea
 											// legible; con los detalles técnicos activados no se agrupa y cada parte se pinta como siempre.
 											const grupos = agruparActividad(m.parts, detallesTecnicos);
@@ -2116,36 +2056,16 @@ ${m.texto}` : m.texto);
 							{(status === "submitted" || turnInFlight) && (
 								<PendingTurnIndicator />
 							)}
-							{/* Aude: la charla de una conversación libre termina con «Empezar» (o pidiéndolo con palabras). */}
-							{empezarListo && (
-								<div className="flex flex-wrap justify-start gap-2" data-testid="acciones-charla">
-									<Button variant="outline" size="xs" data-testid="empezar" onClick={() => { void prepareText(MENSAJE_EMPEZAR); }}>
-										{MENSAJE_EMPEZAR}
-									</Button>
-									{ACCIONES_FUTURAS.map((accion) => (
-										<Button key={accion} variant="outline" size="xs" disabled title="Llegará con el rediseño de planes">
-											{accion}
-										</Button>
-									))}
-								</div>
+							{/* Aude: la charla de una conversación libre termina con «Empezar» (o pidiéndolo con palabras). Sin mensajes, las sugerencias de la conversación vacía ocupan su sitio. */}
+							{empezarListo && messages.length > 0 && (
+							<div className="flex flex-wrap justify-start gap-2" data-testid="acciones-charla">
+								<Button variant="outline" size="sm" data-testid="empezar" onClick={() => { void prepareText(MENSAJE_EMPEZAR); }}>
+									{MENSAJE_EMPEZAR}
+								</Button>
+							</div>
 							)}
 							{openingError && <p role="alert" className="text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
-							{error && (() => {
-								const { texto, detalle } = errorDelChat(error);
-								return (
-									<div className="rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
-										<div className="flex items-center justify-between gap-3">
-											<span>{texto}</span>
-											{retryable && (
-												<Button variant="outline" size="xs" data-testid="retry-failed-turn" onClick={retryFailedTurn}>
-													Reintentar
-												</Button>
-											)}
-										</div>
-										{detalle && <DetallesDelError detalle={detalle} />}
-									</div>
-								);
-							})()}
+							{error && <AvisoDelChat aviso={avisoDelChat(error)} puedeReintentar={retryable} onReintentar={retryFailedTurn} onElegirModelo={openModelPicker} />}
 						</div>
 
 						{/* The dock's reserved tail (DockOverlay reports its height):
@@ -2170,7 +2090,7 @@ ${m.texto}` : m.texto);
 					onRetrySync={() => { void reconcile(); }}
 					practice={activeProblem}
 					chatId={chatId}
-					onModelChange={recordSelectedModel}
+					model={selectedModel}
 					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
 					onOpenPlan={() => setPlanOpen(true)}
 					turns={turns}
@@ -2178,7 +2098,6 @@ ${m.texto}` : m.texto);
 					cliContextWindow={cliContextWindowOf(nativeMessages)}
 					pricing={pricing}
 					onReserve={setDockReserve}
-					dictationSlot={<DictationBar dictation={dictation} />}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
 					cola={<ColaMensajes cola={cola} onEditar={editarDeCola} onQuitar={(m) => setCola(c => quitar(c, m.id))} />}
 					setupCta={
@@ -2215,6 +2134,8 @@ ${m.texto}` : m.texto);
 							onSend={onSend}
 							onStop={abortInFlightTurn}
 							sendAllowed={sendAllowed}
+							dictation={dictation}
+							modelo={<ModelControl chatId={chatId} onModelChange={recordSelectedModel} />}
 							dictationActive={dictation.active}
 							onEscape={dictation.active ? dictation.cancel : undefined}
 							// The pause affordance (owner round 16): the placeholder
@@ -2422,11 +2343,10 @@ export function DockOverlay({
 	pricing,
 	composer,
 	chatId,
-	onModelChange,
+	model,
 	onReserve,
 	plan,
 	onOpenPlan,
-	dictationSlot,
 	setupCta,
 	queuedSteers,
 	cola,
@@ -2446,9 +2366,9 @@ export function DockOverlay({
 	cliContextWindow: ReturnType<typeof cliContextWindowOf>;
 	pricing?: SessionPricing;
 	composer: React.ReactNode;
-	/** The model control's pass-through (the stats bar hosts it). */
 	chatId: string;
-	onModelChange: (model: string | undefined) => void;
+	/** The model the composer's control reports: the stats row's context limit follows it. */
+	model: string | undefined;
 	/** Reports the dock's settled height (block + gradient) — ChatView's
 	 *  dockReserve state feeds the transcript's spacer from it. */
 	onReserve: (h: number) => void;
@@ -2457,9 +2377,6 @@ export function DockOverlay({
 	plan?: React.ReactNode;
 	/** Opens the full-DAG popup (the marginalia + chip share it). */
 	onOpenPlan: () => void;
-	/** The dictation strip (STT wave): rendered in the stats bar's middle
-	 *  slot — the mic button + live meter (components/dictation.tsx). */
-	dictationSlot?: React.ReactNode;
 	/** The queued-steer indicator's lines (composer steering, 2026-10-03):
 	 *  already filtered by visibleQueuedSteers — only undrained steers. */
 	queuedSteers: QueuedSteerLine[];
@@ -2470,6 +2387,7 @@ export function DockOverlay({
 	setupCta?: React.ReactNode;
 }) {
 	const { scrollRef } = useStickToBottomContext();
+	const detallesTecnicos = useAppearance().appearance.showTechnicalDetails;
 	// Las preguntas y los problemas se responden en el hilo: el dock solo deja una línea de estado y no se pliega por scroll.
 	const ownsDock = !!pending || !!practice;
 	// Dock ownership (the reserve immunity, the arrival states): a pending question OR an active practice problem —
@@ -2621,15 +2539,16 @@ export function DockOverlay({
 					{/* The stats row: beneath the composer/question shell, not
 					    flush to the screen bottom — static height, outside the
 					    morphing shell so it never joins a height animation. */}
-					<StatsBar
-						turns={turns}
-						contextTokens={contextTokens}
-						cliContextWindow={cliContextWindow}
-						pricing={pricing}
-						dictationSlot={dictationSlot}
-						chatId={chatId}
-						onModelChange={onModelChange}
-					/>
+					{detallesTecnicos && (
+						<StatsBar
+							turns={turns}
+							contextTokens={contextTokens}
+							cliContextWindow={cliContextWindow}
+							pricing={pricing}
+							chatId={chatId}
+							model={model}
+						/>
+					)}
 					{/* The scroll-down disc (moved here from the Conversation,
 					    owner refinement round 2026-09-24): anchored to the BLOCK's
 					    top edge — above the composer shell AND the stats row, in

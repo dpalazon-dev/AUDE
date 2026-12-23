@@ -28,25 +28,17 @@ function turn(over: Partial<TurnUsage> = {}): TurnUsage {
 }
 
 describe("stats bar", () => {
-	it("renders NOTHING on the left when there are no turns yet (owner, wave 7 sweep)", () => {
-		const html = renderToStaticMarkup(
-			<StatsBar turns={[]} />,
-		);
+	it("renders nothing at all before a conversation exists (no \"— · —\" theater)", () => {
+		const html = renderToStaticMarkup(<StatsBar turns={[]} />);
+		assert.equal(html, "");
+	});
+
+	it("is a technical-details row only: no model pills, no dictation slot", () => {
+		const html = renderToStaticMarkup(<StatsBar chatId="fixture" turns={[turn()]} contextTokens={11_000} />);
 		assert.match(html, /data-testid="stats-bar"/);
-		// pre-chat: no summary button, no "—" theater (the knowledge-context
-		// slider died with the injection — the left side is simply empty)
-		assert.ok(!html.includes('data-testid="stats-summary"'), "no summary button pre-chat");
-		assert.ok(!html.includes('data-testid="stats-context"'), "no context figure pre-chat");
-		assert.ok(!html.includes('data-testid="stats-cost"'), "no cost figure pre-chat");
-		// no turns, no settings, catalog not loaded → both control labels
-		// "—" (the thinking button shows just the level, like the model
-		// button shows just the model name — no prefix, no dot separator)
-		assert.match(html, /data-testid="stats-model"[^>]*>\s*<span[^>]*>—<\/span>/);
-		assert.match(html, /data-testid="stats-thinking"[^>]*>\s*<span[^>]*>—<\/span>/);
-		assert.ok(!html.includes("aria-hidden>·"), "no dot between the controls");
-		// the control reads as a button: pill border + dropdown chevron
-		assert.match(html, /data-testid="stats-model"[^>]*rounded-full[^>]*>/);
-		assert.match(html, /▾/);
+		assert.ok(!html.includes('data-testid="stats-model"'));
+		assert.ok(!html.includes('data-testid="model-selector"'));
+		assert.ok(!html.includes('data-testid="dictation-toggle"'));
 	});
 
 	it("folds context + cost from the turns log (core/prices, no local math)", () => {
@@ -61,10 +53,6 @@ describe("stats bar", () => {
 		// pi catalog price 0.15/0.5 per 1M (drifted in pi-ai 0.87.1):
 		// each turn 10k×0.15 + 1k×0.5 = $0.002 → two = $0.0040
 		assert.match(html, /data-testid="stats-cost">\$0\.0040</);
-		// model button label: SSR (record fetch not run yet) reads "—" —
-		// the strong slot arrives client-side via GET /api/settings; the
-		// turn log below still folds the ACTUAL models billed
-		assert.match(html, /data-testid="stats-model"[^>]*>\s*<span[^>]*>—<\/span>/);
 	});
 
 	it("shows — for cost when every turn is unpriceable, never a fake $0", () => {

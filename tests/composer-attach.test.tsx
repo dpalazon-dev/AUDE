@@ -16,13 +16,15 @@ import { attachmentPopupPlacement } from "../components/attach-files-button.tsx"
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
 import { restorePathSelection } from "../components/path-input-dom.ts";
 import { quoteFilePath } from "../src/core/file-paths.ts";
+import { ESTADO_INICIAL } from "../components/dibujar/estado.ts";
+import type { Dibujo } from "../components/dibujar/use-dibujo.ts";
 import { InteractionLayersProvider, useInteractionLayers, type InteractionLayersController } from "../components/interaction-layers.tsx";
 
 let cleanup: (() => Promise<void>) | undefined;
 afterEach(async () => { await cleanup?.(); cleanup = undefined; });
 
 interface FetchCall { url: string; method: string; body: unknown }
-async function fixture({ desktop = true, chatId = null as string | null } = {}) {
+async function fixture({ desktop = true, chatId = null as string | null, dibujo = undefined as Dibujo | undefined } = {}) {
 	const { window: win, document: doc } = parseHTML("<html><body><div id='root'></div></body></html>");
 	let active: Element = doc.body;
 	Object.defineProperty(doc, "activeElement", { get: () => active });
@@ -75,7 +77,7 @@ async function fixture({ desktop = true, chatId = null as string | null } = {}) 
 	let controller!: InteractionLayersController;
 	function Harness() {
 		controller = useInteractionLayers();
-		return <div data-testid="clipping-dock" data-attachment-composer="" style={{ overflow: "hidden" }}><Composer busy={false} value={value} onChange={(next) => { value = next; draw(); }} onSend={() => { sends++; }} onStop={() => {}} canSend /></div>;
+		return <div data-testid="clipping-dock" data-attachment-composer="" style={{ overflow: "hidden" }}><Composer busy={false} value={value} onChange={(next) => { value = next; draw(); }} onSend={() => { sends++; }} onStop={() => {}} canSend {...(dibujo ? { dibujo } : {})} /></div>;
 	}
 	function draw() { root.render(<PathnameContext.Provider value={chatId ? `/chat/${chatId}` : "/chat/new"}><InteractionLayersProvider><Harness /></InteractionLayersProvider></PathnameContext.Provider>); }
 	await act(async () => { draw(); });
@@ -178,14 +180,26 @@ describe("composer attach button", () => {
 		modal.remove();
 	});
 
-	it("server render is the browser case: a disabled-looking paperclip between the input and Send", () => {
+	it("server render is the browser case: a disabled-looking «+» before the input", () => {
 		const html = renderToStaticMarkup(<Composer busy={false} value="" onChange={() => {}} onSend={() => {}} onStop={() => {}} canSend={false} />);
-		assert.match(html, /aria-label="Adjuntar archivos"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*aria-label="Adjuntar archivos"/);
+		assert.match(html, /aria-label="Adjuntar"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*aria-label="Adjuntar"/);
 		const editor = html.indexOf("data-file-path-input");
 		const attach = html.indexOf('data-testid="attach-files"');
 		const send = html.indexOf('aria-label="Enviar"');
-		assert.ok(editor >= 0 && editor < attach && attach < send, "the paperclip follows the input and precedes Send");
+		assert.ok(editor >= 0 && attach >= 0 && attach < editor && editor < send, "the «+» leads the pill, before the input; Send closes it");
 		assert.ok(html.includes('type="file"') && !html.includes("accept="), "any file type");
+	});
+
+	it("con el lienzo disponible, el mismo «+» ofrece Dibujar y lo abre", async () => {
+		let alternado = 0;
+		const dibujo: Dibujo = { abierto: false, estado: ESTADO_INICIAL, tiene: false, botonRef: { current: null }, alternar() { alternado++; }, cerrar() {}, despachar() {},
+			instantanea: () => [], descartarSiIgual() {}, tieneAhora: () => false, exportar: () => { throw new Error("sin dibujo"); } };
+		const f = await fixture({ dibujo });
+		await act(async () => { f.button.click(); });
+		assert.deepEqual(Array.from(f.doc.querySelectorAll('[role="menuitem"]')).map((item) => item.textContent), ["Archivos", "Carpeta", "Dibujar"]);
+		await f.choice("Dibujar");
+		assert.equal(alternado, 1);
+		assert.equal(f.doc.querySelector('[role="menu"]'), null, "choosing closes the menu");
 	});
 
 	it("desktop: the button offers Files/Folder, and Files keeps multi-file any-type chips at the caret", async () => {

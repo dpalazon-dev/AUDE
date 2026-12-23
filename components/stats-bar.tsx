@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState } from "react";
 import { CLAUDE_CODE_PROVIDER, sessionCacheHitRate, subscriptionLabels, subscriptionLabel, type cliContextWindowOf, type SessionPricing, type TurnUsage } from "@/src/core";
 import { formatTokens, formatUsd, planCostLabel, prettyModel } from "@/components/usage-format";
-import { ModelControl, catalogLimits, useModelCatalog } from "@/components/model-picker";
+import { catalogLimits, useModelCatalog } from "@/components/model-picker";
 import { usePopoverDismiss } from "@/components/popover-dismiss";
 import { INTERACTION_LAYER_Z_BASE } from "@/components/host-dialog";
 
@@ -22,20 +22,15 @@ export function contextLimitForModel(model: string | undefined, limits: Readonly
 }
 
 /**
- * The below-composer stats bar (wave 4 observability): the session's
- * money/context footprint as one quiet row beneath the composer —
- * LEFT-aligned: context window + session cost; RIGHT-aligned: model +
- * thinking level. Clicking the left side opens the per-turn detail popover.
- *
- *  Pre-chat views (home, /chat/new) render NO left side at all (owner,
- *  wave 7 sweep: the knowledge-context budget slider that used to live
- *  there died with the injection; a "— · —" summary over an empty
- *  popover is pure noise) — the dictation strip's middle simply widens.
+ * The below-composer technical row (wave 4 observability): the session's money/context footprint as one quiet line
+ * under the composer. It is a TECHNICAL DETAIL: the chat draws it only with «Mostrar detalles técnicos»
+ * (rediseño del chat, 16-dic-2026); the model and level moved into the composer pill and dictation into its mic.
+ * Clicking it opens the per-turn detail popover. Nothing is drawn before a conversation exists.
  *
  * Spending arrives already priced by the server through Pi's catalog and
  * calculator. Missing cost stays "—", never fake zero. Context is a separate
  * completed-conversation measurement, never a money-log/summarizer fold or
- * transcript estimate. Its denominator follows the selected model, from the
+ * transcript estimate. Its denominator follows the selected model (`model`, from the composer's control), from the
  * catalog or the session's CLI report; model changes preserve the numerator.
  * Successful compaction clears the numerator and any old CLI report.
  */
@@ -44,48 +39,30 @@ export function StatsBar({
 	contextTokens = null,
 	cliContextWindow = null,
 	pricing,
-	dictationSlot,
 	chatId,
-	leadingSlot,
-	onModelChange,
+	model,
 }: {
 	turns: TurnUsage[];
 	contextTokens?: number | null;
 	cliContextWindow?: ReturnType<typeof cliContextWindowOf>;
 	pricing?: SessionPricing;
-	/** The bound session (per-session models, owner 2026-09-28): present
-	 *  on the in-session bar — the model control binds THE SESSION'S own
-	 *  record; absent on the draft surfaces, where it binds the strong
-	 *  slot (the new-session default). */
+	/** The bound session; absent on the draft surfaces, which draw nothing. */
 	chatId?: string;
-	/** The same effective identity the visible model control owns. */
-	onModelChange?: (model: string | undefined) => void;
-	/** The dictation strip (STT wave, 2026-09-17): the row's middle is dead
-	 *  space between the session data and the model control — the mic
-	 *  button lives there, and while recording the meter unfurls to fill
-	 *  whatever width the row has (owner placement). */
-	dictationSlot?: ReactNode;
-	/** The row's LEFT edge (practice sessions, 2026-10-04): the home
-	 *  composer's teach | practice switch rides here — before the session
-	 *  data (which renders nothing pre-chat on that surface). */
-	leadingSlot?: ReactNode;
+	/** The model the composer's control reports (`provider:id`): the context limit follows it. */
+	model?: string;
 }) {
 	const [open, setOpen] = useState(false);
-	const [selectedModel, setSelectedModel] = useState<string | undefined>();
-	const modelChanged = useCallback((model: string | undefined) => {
-		setSelectedModel(model);
-		onModelChange?.(model);
-	}, [onModelChange]);
 	// Same dropdown discipline as the model control (owner, df4433f treatment,
 	// stats round 1): close on any pointerdown outside the bar or on Escape.
 	const barRef = useRef<HTMLDivElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
-	const popupLayer = usePopoverDismiss(barRef, open && !!(chatId || turns.length), () => setOpen(false), { layerRootRef: panelRef });
+	const visible = Boolean(chatId) || turns.length > 0;
+	const popupLayer = usePopoverDismiss(barRef, open && visible, () => setOpen(false), { layerRootRef: panelRef });
 	// The picker reports its effective selection. CLI windows are session-
 	// scoped; unknown metadata always means usage-only, never a guessed maximum.
 	const { catalog } = useModelCatalog();
 	const limits = useMemo(() => (catalog ? catalogLimits(catalog) : undefined), [catalog]);
-	const limit = contextLimitForModel(selectedModel, limits, cliContextWindow);
+	const limit = contextLimitForModel(model, limits, cliContextWindow);
 	const contextLabel = formatContextMeasurement(contextTokens, limit);
 	const cacheHitRate = useMemo(() => sessionCacheHitRate({ turns }), [turns]);
 	const { cost = 0, unpriced = turns.length, subscription = 0 } = pricing ?? {};
@@ -96,6 +73,8 @@ export function StatsBar({
 	const cliBilled = turns.some((turn) => turn.model.startsWith(`${CLAUDE_CODE_PROVIDER}:`));
 	const costLabel = planCostLabel(pricedCount > 0 ? cost : null, cliBilled ? [...providers, "CLI"] : providers);
 
+	if (!visible) return null;
+
 	return (
 		<div
 			data-testid="stats-bar"
@@ -103,20 +82,11 @@ export function StatsBar({
 			// (so its transparent gradient area never blocks scrolling) — this row
 			// must re-enable events or every control on it is dead (the model-
 			// control wave caught this live: buttons rendered, clicks never landed).
-			className="pointer-events-auto relative flex items-center justify-between gap-3 px-3 pt-2 text-xs text-muted-foreground"
+			className="pointer-events-auto relative flex items-center gap-3 px-3 pt-2 text-xs text-muted-foreground"
 		>
 			{/* The summary button + its popover: the popover anchors to this
 			    wrapper, CENTERED over the button itself (owner, stats round 2)
-			    — not over the whole bar row, which made it line up oddly. The
-			    outside-close ref anchors HERE too (owner, round 3): on the whole
-			    bar it wrapped the model control, so clicking model/thinking never
-			    counted as outside — the asymmetry the owner observed. */}
-			{/* The leading slot (2026-10-04): the leftmost control surface —
-			    the home composer's mode switch. */}
-			{leadingSlot}
-			{/* The left side: the session-data summary — only once a session
-			    exists (turns). Pre-chat renders nothing (see the header). */}
-			{(chatId || turns.length > 0) && (
+			    — not over the whole bar row, which made it line up oddly. */}
 			<div ref={barRef} className="relative">
 				{/* No tooltip — the numbers describe themselves and the popover
 			    speaks on click (owner, subtlety round 2026-09-25). */}
@@ -150,7 +120,7 @@ export function StatsBar({
 									{contextLabel}
 								</span>
 							</div>
-							{selectedModel?.startsWith(`${CLAUDE_CODE_PROVIDER}:`) && (
+							{model?.startsWith(`${CLAUDE_CODE_PROVIDER}:`) && (
 								<p>Ventana indicada por Claude Code; puede ser menor por la compactación automática.</p>
 							)}
 							<div className="flex justify-between gap-2">
@@ -197,17 +167,6 @@ export function StatsBar({
 					</div>
 				)}
 			</div>
-			)}
-			{/* The middle slot: dictation (owner, 2026-09-17). flex-1 lets the
-			    meter expand into the row's free width; justify-center keeps the
-			    lone idle mic button visually centered. */}
-			{dictationSlot && (
-				<div className="flex min-w-0 flex-1 items-center justify-center">{dictationSlot}</div>
-			)}
-			{/* The model + thinking control — one controller for the conversation
-			    agents (prober/teacher); the record's `turns` above still folds
-			    the ACTUAL models billed, regardless of what the picker says. */}
-			<ModelControl chatId={chatId} onModelChange={modelChanged} />
 		</div>
 	);
 }
