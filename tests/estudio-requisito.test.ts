@@ -1,7 +1,7 @@
 /**
  * El Requisito entre Unidades (ticket 27, ADR 0011 y 0012): quien estudia deja anotado qué conviene trabajar antes. Es
  * un campo opcional `requiere` de la Unidad; el tutor puede proponerlo y solo se aplica al confirmarlo; los ciclos se
- * rechazan al guardar. Informa solo como motivo del Paso propuesto y como contexto del tutor: nunca bloquea una
+ * rechazan al guardar. Informa solo como motivo del Paso propuesto (sin Intentos o tras un fallo) y como contexto del tutor: nunca bloquea una
  * operación ni reordena nada. Se prueba en la fachada de Estudio, con el modelo simulado.
  */
 import assert from 'node:assert/strict';
@@ -144,11 +144,61 @@ test('el Paso propuesto de una Unidad con Requisito y sin Intentos lo menciona c
   await f.call('archivar-unidad', { id: recorridos, expectedRevision: (await leer(f, recorridos)).revision });
   assert.equal((await leer(f, caminos)).paso!.motivo, `${sin.motivo} Conviene antes: «Grafos».`);
 
-  // Con Intentos ya no se menciona: la ausencia de práctica es lo único que lo dispara.
+  // Con Intentos y sin un fallo ya no se menciona.
   await f.call('empezar', { unitId: caminos, confidence: 50 });
   const practicada = await leer(f, caminos);
   assert.deepEqual(practicada.requiere.map(r => r.titulo), ['Grafos', 'Recorridos'], 'el Requisito sigue declarado');
   assert.doesNotMatch(practicada.paso?.motivo ?? '', /Conviene antes/);
+});
+
+interface Practicado { id: string; taskKind: string }
+/** Quien estudia valora un intento; un caso aplicado pide además valorar el uso. */
+const valorar = (f: F, a: Practicado, failureType: string | null) =>
+  f.call('autoevaluar', { attemptId: a.id, fidelity: failureType === null ? 3 : 2, failureType, ...(a.taskKind === 'aplicada' ? { use: 1 } : {}) });
+/** Un intento valorado de principio a fin. Con `failureType`, quien estudia declara que falló; sin él, un éxito sin pistas. */
+async function practicar(f: F, unitId: string, failureType: string | null): Promise<Practicado> {
+  const abierto = await f.call<{ attempt: Practicado }>('empezar', { unitId, confidence: 50 });
+  await f.call('guardar-respuesta', { attemptId: abierto.attempt.id, answer: 'Porque fija distancias.' });
+  await f.call('congelar', { attemptId: abierto.attempt.id });
+  await valorar(f, abierto.attempt, failureType);
+  return abierto.attempt;
+}
+
+test('tras un fallo, el Paso propuesto nombra solo los requisitos flojos y dice por qué, sin cambiar la acción', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-01T10:00:00Z') });
+  const f = await fixture(t);
+  const [grafos, recorridos, arboles, caminos] = [await unidad(f, 'Grafos'), await unidad(f, 'Recorridos'), await unidad(f, 'Árboles'), await unidad(f, 'Caminos mínimos')];
+  await requiere(f, caminos, [grafos, recorridos, arboles]);
+  await practicar(f, grafos, 'precision');
+  await practicar(f, recorridos, null);
+
+  // Un intento sin fallo no lo dispara, aunque haya requisitos flojos.
+  await practicar(f, caminos, null);
+  const sin = (await leer(f, caminos)).paso!;
+  assert.doesNotMatch(sin.motivo, /Conviene antes/);
+
+  t.mock.timers.setTime(Date.parse('2026-12-01T11:00:00Z'));
+  const fallado = await practicar(f, caminos, 'precision');
+  const con = (await leer(f, caminos)).paso!;
+  assert.deepEqual([con.tipo, con.accion, con.boton], [sin.tipo, sin.accion, sin.boton], 'la acción que se sugiere es la misma');
+  assert.equal(con.motivo, `${sin.motivo} Conviene antes: «Grafos» (su último intento falló), «Árboles» (aún sin intentos).`, 'Recorridos está al día y no se nombra');
+
+  // El repaso de Recorridos vence dos días después de su éxito.
+  t.mock.timers.setTime(Date.parse('2026-12-03T11:00:00Z'));
+  assert.match((await leer(f, caminos)).paso!.motivo, /«Recorridos» \(le toca repaso\)/);
+
+  // Una unidad archivada o que no se practica (localizar) no se recomienda.
+  await f.call('archivar-unidad', { id: grafos, expectedRevision: (await leer(f, grafos)).revision });
+  await f.call('editar-unidad', { id: arboles, expectedRevision: (await leer(f, arboles)).revision, policy: 'localizar' });
+  await practicar(f, recorridos, null);
+  assert.equal((await leer(f, caminos)).paso!.motivo, sin.motivo, 'sin requisitos flojos no se dice nada');
+
+  // Corregir la autoevaluación retira el fallo y, con él, el aviso.
+  t.mock.timers.setTime(Date.parse('2026-12-03T12:00:00Z'));
+  await practicar(f, recorridos, 'acceso');
+  assert.match((await leer(f, caminos)).paso!.motivo, /«Recorridos» \(su último intento falló\)/);
+  await valorar(f, fallado, null);
+  assert.equal((await leer(f, caminos)).paso!.motivo, sin.motivo);
 });
 
 test('un Requisito nunca bloquea una operación de la Unidad ni reordena la cola diaria', async t => {
@@ -161,10 +211,15 @@ test('un Requisito nunca bloquea una operación de la Unidad ni reordena la cola
     await f.call('congelar', { attemptId: abierto.attempt.id });
     await f.call('autoevaluar', { attemptId: abierto.attempt.id, fidelity: 2, failureType: 'precision' });
   }
-  const cola = async () => ({
-    hoy: await f.call('hoy'), ruta: await f.call('ruta'), planes: await f.call('planes'),
-    inicio: (await f.call<{ repasos: unknown; proximos: unknown }>('inicio')),
-  });
+  // Las dos fallaron, así que el Requisito sí se nombra en el motivo de su paso: es lo único que puede cambiar.
+  const sinRequisito = <P extends { motivo: string } | null>(p: P) => p && { ...p, motivo: p.motivo.replace(/ Conviene antes: .*$/, '') };
+  const cola = async () => {
+    const inicio = await f.call<{ paso: { motivo: string } | null; pasos: { motivo: string }[] }>('inicio');
+    return {
+      hoy: await f.call('hoy'), ruta: await f.call('ruta'), planes: await f.call('planes'),
+      inicio: { ...inicio, paso: sinRequisito(inicio.paso), pasos: inicio.pasos.map(sinRequisito) },
+    };
+  };
   const antes = await cola();
 
   await requiere(f, caminos, [grafos]);

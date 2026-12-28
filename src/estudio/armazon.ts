@@ -69,6 +69,8 @@ export interface ConversacionUnidad {
 }
 
 export interface UnidadRequerida { id: string; titulo: string; estado: UnitStatus }
+/** Un requisito con un motivo comprobable para volver a él. */
+export interface RequisitoFlojo { titulo: string; motivo: 'su último intento falló' | 'le toca repaso' | 'aún sin intentos' }
 
 export interface LecturaUnidad {
   id: string;
@@ -147,18 +149,18 @@ const motivoDefinir = () => 'Esta unidad no dice qué persigues ni cómo lo reco
  * el sondeo (docs/teaching-methodology.md §1, §10.1): no se le pide a quien estudia que la escriba antes de hablar con el
  * tutor. Nunca bloquea otras acciones: solo las ordena. `sugerenciaPendiente`: la unidad tiene una Propuesta de Capacidad
  * y Criterio sin decidir (la decide quien estudia).
- * Si la unidad tiene un Requisito y aún no tiene Intentos, el motivo de cualquier paso lo menciona: nada más cambia (ADR 0012). */
+ * Si la unidad tiene un Requisito, el motivo de cualquier paso lo menciona en dos casos: sin Intentos, entero; tras un
+ * fallo, solo lo flojo y por qué (`requisitosFlojos`). Nada más cambia, y nunca se dice que sea la causa (ADR 0012). */
 export function pasoDe(
-  u: Pick<LecturaUnidad, 'estado' | 'capacidad' | 'criterio' | 'volcado' | 'fuentes' | 'proximoRepaso' | 'etapa' | 'requiere' | 'intentos' | 'conversaciones'> & { sugerenciaPendiente: boolean },
+  u: Pick<LecturaUnidad, 'estado' | 'capacidad' | 'criterio' | 'volcado' | 'fuentes' | 'proximoRepaso' | 'etapa' | 'requiere' | 'intentos' | 'conversaciones'> & { sugerenciaPendiente: boolean; requisitosFlojos: readonly RequisitoFlojo[] },
   hoy: string,
 ): Paso | null {
   const paso = pasoBase(u, hoy);
-  const antes = u.intentos.length === 0 ? u.requiere.filter(r => r.estado !== 'archivada') : [];
-  return paso && antes.length > 0 ? { ...paso, motivo: paso.motivo + motivoRequisito(antes) } : paso;
+  const antes = u.intentos.length === 0
+    ? u.requiere.filter(r => r.estado !== 'archivada').map(r => `«${r.titulo}»`)
+    : u.requisitosFlojos.map(r => `«${r.titulo}» (${r.motivo})`);
+  return paso && antes.length > 0 ? { ...paso, motivo: `${paso.motivo} Conviene antes: ${antes.join(', ')}.` } : paso;
 }
-
-/** Lo que conviene trabajar antes, dicho como motivo. Solo lo que sigue vivo: una unidad archivada ya no es una recomendación. */
-const motivoRequisito = (antes: readonly UnidadRequerida[]) => ` Conviene antes: ${antes.map(r => `«${r.titulo}»`).join(', ')}.`;
 
 function pasoBase(u: Parameters<typeof pasoDe>[0], hoy: string): Paso | null {
   if (u.estado === 'archivada') return null;
@@ -292,6 +294,20 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
     });
   }
 
+  /** Por qué convendría volver a un requisito, o null si está al día, archivado o no se practica. Un intento sin terminar o
+   * sin valorar no dice nada. */
+  function motivoDeRequisito(unit: StudyUnit, vivos: readonly StudyPlan[], hoy: string): RequisitoFlojo['motivo'] | null {
+    if (unit.status === 'archivada' || unit.policy === 'localizar') return null;
+    const attempts = store.listAttempts(unit.id);
+    if (!attempts.some(vigente)) return 'aún sin intentos';
+    const trace: TraceEntry[] = [];
+    const { dueDate } = regulate(unit, attempts, store.getExposures(unit.id)?.instants ?? [], now(), timeZone, trace, milestoneOf(unit.id, vivos));
+    const ultimo = trace.at(-1);
+    if (!ultimo) return null;
+    if (ultimo.failureType !== null) return 'su último intento falló';
+    return dueDate !== null && dueDate <= hoy ? 'le toca repaso' : null;
+  }
+
   /** Con `completa` falso basta el ciclo: la barra lateral no necesita conversaciones. `vivos` son los planes del almacén, leídos una
    * sola vez por quien lee muchas unidades. */
   function leer(unit: StudyUnit, cuadernosTodos: Notebook[], vivos: readonly StudyPlan[], filter: AreaFilter, completa: boolean): LecturaUnidad {
@@ -332,6 +348,12 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
 
     const requerida = (id: string): UnidadRequerida[] => { const u = store.getUnit(id); return u ? [{ id: u.id, titulo: u.title, estado: u.status }] : []; };
     const requiere = (unit.requiere ?? []).flatMap(requerida);
+    // Solo tras un fallo que quien estudia declaró en su último intento valorado.
+    const requisitosFlojos = !trace.at(-1)?.failureType ? [] : (unit.requiere ?? []).flatMap((id): RequisitoFlojo[] => {
+      const requisito = store.getUnit(id);
+      const motivo = requisito && motivoDeRequisito(requisito, vivos, hoy);
+      return motivo ? [{ titulo: requisito.title, motivo }] : [];
+    });
     const propuesta = unit.sugerenciaRequisito?.estado === 'pendiente' && unit.status !== 'archivada' ? unit.sugerenciaRequisito : null;
     // Las que se pueden añadir sin cerrar un ciclo: solo las pide la página de la unidad.
     const todas = completa ? store.listUnits() : [];
@@ -364,7 +386,7 @@ export function createLecturas(store: StudyStore, options: OpcionesLecturas): Le
       requiere, candidatas, propuestaRequisito: propuesta && { requiere: propuesta.requiere.flatMap(requerida), motivo: propuesta.motivo },
       paso: null,
     };
-    lectura.paso = pasoDe({ ...lectura, sugerenciaPendiente: unit.sugerencia?.estado === 'pendiente' }, hoy);
+    lectura.paso = pasoDe({ ...lectura, requisitosFlojos, sugerenciaPendiente: unit.sugerencia?.estado === 'pendiente' }, hoy);
     return lectura;
   }
 

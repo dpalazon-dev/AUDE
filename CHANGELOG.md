@@ -11,6 +11,7 @@ All notable changes to Aude (formerly HarnessAcademico). The format follows [Kee
 - *Por decidir* and *Recomendaciones* are now one entry, *Pendiente* ("Pending"), shown only while something waits for you.
 - The days you studied this week move from the home page to *Progreso*, and show once you have studied on at least seven days.
 - *Repetir el tutorial* and *Recorrer la app* are no longer in the palette (Ctrl+K); they stay in Settings and in the *Ayuda* menu.
+- After an attempt you marked as a failure, the suggested step of a Unit also names the Requirements that need work and says why: their last attempt failed, their review is due or they have no attempts yet. Requirements that are up to date are not named, and the suggested action stays the same.
 
 ## [0.9.0] - 2026-12-28
 
