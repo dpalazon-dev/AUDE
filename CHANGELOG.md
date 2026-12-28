@@ -2,6 +2,12 @@
 
 All notable changes to Aude (formerly HarnessAcademico). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
 
+## [Unreleased]
+
+### Changed
+
+- After an attempt you marked as a failure, the suggested step of a Unit also names the Requirements that need work and says why: their last attempt failed, their review is due or they have no attempts yet. Requirements that are up to date are not named, and the suggested action stays the same.
+
 ## [0.9.0] - 2026-12-28
 
 A calmer chat: one pill to write in, nothing on screen until it is needed.
