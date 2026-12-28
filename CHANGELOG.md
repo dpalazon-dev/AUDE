@@ -2,6 +2,12 @@
 
 All notable changes to Aude (formerly HarnessAcademico). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
 
+## [Unreleased]
+
+### Changed
+
+- The tutor now searches your study with key terms in Spanish and in English in the same query. The search matches exact words, so a question in one language used to miss sources written in the other.
+
 ## [0.9.0] - 2026-12-28
 
 A calmer chat: one pill to write in, nothing on screen until it is needed.

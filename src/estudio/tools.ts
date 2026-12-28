@@ -100,7 +100,7 @@ export function createStudyTools(ops: StudyOperations, lecturas: Pick<LecturasAr
   const guard = (signal?: AbortSignal) => { if (signal?.aborted) throw new Error('Cancelled'); active(); };
   const searchTools: AgentTool[] = searchKb ? [{
     name: 'estudio_buscar', label: 'Search study knowledge',
-    description: "Search the learner's knowledge base (confirmed claims, entities, questions, syntheses) and the text of incorporated documents. Returns hits with their page locator, related records one hop away, and what was covered. Use it before teaching or proposing claims about a document.",
+    description: "Search the learner's knowledge base (confirmed claims, entities, questions, syntheses) and the text of incorporated documents. Returns hits with their page locator, related records one hop away, and what was covered. Use it before teaching or proposing claims about a document. Matching is by exact words, not meaning, and sources may be in Spanish or English: put 3-8 key terms in Spanish and the same terms in English together in one `consulta`, keeping identifiers and proper names as they are.",
     parameters: { type: 'object', properties: { consulta: { type: 'string', maxLength: 1000 }, entidad: { type: 'string', description: 'Entity id to restrict to.' }, tipos: { type: 'array', items: { type: 'string' } }, k: { type: 'integer', minimum: 1, maximum: 20 } }, additionalProperties: false } as never,
     execute: async (_id, input, signal) => {
       guard(signal);
