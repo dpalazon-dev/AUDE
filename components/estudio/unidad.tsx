@@ -35,6 +35,7 @@ import {
 	StickyNoteIcon, StrikethroughIcon, UnderlineIcon, Undo2Icon, ZapIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
 	DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub,
 	DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
@@ -48,6 +49,7 @@ import { llamarEstudio } from "./llamar";
 import { fechaDeSesion, textosDeSesion } from "./conversaciones";
 import { rutaPlan } from "./plan";
 import { useAbrirConversacion } from "./abrir-conversacion";
+import { TextoDelCriterio } from "./criterio";
 import { FIDELIDAD, TAREA, rutaIntento, rutaPracticar } from "./intento";
 import { DefinirUnidad } from "./definir";
 import { RequisitoUnidad } from "./requisito";
@@ -200,8 +202,10 @@ export function PaginaUnidadEstudio({
 	// Una sola acción principal (D4): el paso propuesto hasta que se hace; después, el tutor (o practicar, en las partes de práctica).
 	// El paso de hablar con el tutor es el botón de la cabecera, no una tarjeta más; el del volcado, en su editor, ya tiene el suyo.
 	const hayPaso = activa && u.paso !== null && u.paso.tipo !== "decidir";
+	// Con una propuesta del tutor sin decidir, la acción principal es «Aceptar», en su recuadro.
+	const porDecidir = u.sugerencia !== null && editable;
 	const pasoVisible = hayPaso && u.paso!.tipo !== "tutor" && !(u.paso!.tipo === "volcado" && pestana === "orientar");
-	const principal: "tutor" | "practicar" | null = !activa ? null
+	const principal: "tutor" | "practicar" | null = !activa || porDecidir ? null
 		: hayPaso ? (u.paso!.tipo === "tutor" ? "tutor" : null)
 		: pestana === "reconstruir" || pestana === "mantener" ? "practicar" : "tutor";
 	const conPanel = panelAbierto && !sinAyudas;
@@ -294,16 +298,16 @@ export function PaginaUnidadEstudio({
 						</div>
 						{/* «Objetivo» es del Plan: la Unidad dice qué podrás hacer y cómo lo sabrás, y no pinta lo que aún no está escrito. */}
 						{(u.capacidad || u.criterio) && (
-							<div className="mt-4 max-w-[60rem] space-y-1">
+							<div className="mt-4 max-w-[47rem] space-y-2">
 								{u.capacidad && <p className="text-base leading-relaxed"><b className="font-semibold">Qué podrás hacer:</b> {u.capacidad}</p>}
-								{u.criterio && <p className="text-base leading-relaxed text-muted-foreground"><b className="font-semibold text-foreground">Cómo lo sabrás:</b> {u.criterio}</p>}
+								{u.criterio && <ComoLoSabras criterio={u.criterio} />}
 							</div>
 						)}
 					</header>
 
 					<div className="mt-6 flex items-start gap-8">
-						<div className="min-w-0 flex-1">
-							{error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
+						<div className="flex min-w-0 flex-1 flex-col gap-8">
+							{error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
 							{u.estado === "propuesta" && (
 								<Aviso>
@@ -313,12 +317,12 @@ export function PaginaUnidadEstudio({
 									<Button size="sm" variant="ghost" disabled={ocupado} onClick={acciones.archivar}>Archivar</Button>
 								</Aviso>
 							)}
-							{u.sugerencia && u.estado !== "archivada" && (
-								<Aviso testid="sugerencia">
-									{/* La capacidad propuesta es el componente de A2UI, el mismo que en el chat y en «Por decidir» (ticket 23). */}
-									<div className="min-w-0 flex-1 text-sm"><SuperficieDeRegistro componente="PropuestaDeCapacidad" id={u.id} /></div>
-									<Origen origen="lectura-del-modelo" autoria="del tutor" />
-								</Aviso>
+							{porDecidir && (
+								// La capacidad propuesta es el componente de A2UI, el mismo que en el chat y en «Por decidir» (ticket 23), sobre el
+								// fondo de lo que el tutor propone y espera respuesta. Se lee en la columna de lectura.
+								<div className="max-w-[47rem] rounded-xl bg-[var(--lh-prusia-suave)] p-5" data-testid="sugerencia">
+									<SuperficieDeRegistro componente="PropuestaDeCapacidad" id={u.id} />
+								</div>
 							)}
 
 							{/* Lo que conviene trabajar antes: una anotación de quien estudia; no bloquea ni cambia el paso. */}
@@ -333,7 +337,7 @@ export function PaginaUnidadEstudio({
 							{/* Una propuesta ya se decide en su recuadro de arriba: su paso no se repite. Escribir el volcado tampoco
 							    se repite cuando su editor ya está a la vista. */}
 							{pasoVisible && u.paso && (
-								<div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-border bg-card px-4 py-3" data-paso={u.paso.tipo}>
+								<div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-border bg-card px-4 py-3" data-paso={u.paso.tipo}>
 									<ArrowRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
 									<div className="min-w-0 flex-1">
 										<p className="font-semibold">{u.paso.accion}</p>
@@ -347,7 +351,7 @@ export function PaginaUnidadEstudio({
 
 							<PartesDelCiclo ciclo={u.ciclo} actual={pestana} elegir={irA} verTodas={verPartes} alternar={() => setVerPartes(v => !v)} />
 
-							<div role="tabpanel" id={`panel-${pestana}`} aria-labelledby={verPartes ? `pestana-${pestana}` : `parte-${pestana}`} className="pt-10" data-pestana={pestana}>
+							<div role="tabpanel" id={`panel-${pestana}`} aria-labelledby={verPartes ? `pestana-${pestana}` : `parte-${pestana}`} data-pestana={pestana}>
 								{pestana === "orientar" && (
 									<Orientar
 										unidad={u} ocupado={ocupado} editable={editable}
@@ -374,8 +378,21 @@ export function PaginaUnidadEstudio({
 	);
 }
 
-function Aviso({ children, testid }: { children: ReactNode; testid?: string }) {
-	return <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4" data-testid={testid}>{children}</div>;
+function Aviso({ children }: { children: ReactNode }) {
+	return <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">{children}</div>;
+}
+
+/** El criterio ya aceptado: si es corto va seguido; si es largo se pliega, para que la cabecera no tape el trabajo. */
+function ComoLoSabras({ criterio }: { criterio: string }) {
+	if (criterio.length <= 160) return <p className="text-base leading-relaxed text-muted-foreground"><b className="font-semibold text-foreground">Cómo lo sabrás:</b> {criterio}</p>;
+	return (
+		<Collapsible>
+			<CollapsibleTrigger className="anillo-foco group flex items-center gap-1 rounded-sm text-base font-semibold">
+				Cómo lo sabrás<ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+			</CollapsibleTrigger>
+			<CollapsibleContent><div className="pt-2 text-base text-muted-foreground"><TextoDelCriterio criterio={criterio} /></div></CollapsibleContent>
+		</Collapsible>
+	);
 }
 
 /** La parte del ciclo en curso, con su nombre, y «Ver otras partes de la unidad» para desplegar las cuatro (R6: solo la fase
@@ -657,10 +674,10 @@ function ListaFuentes({ unidad: u, acciones, soloPendientes = false, ocupado = f
 function Exponer({ unidad: u, ocupado, generando, acciones }: { unidad: LecturaUnidad; ocupado: boolean; generando: string | null; acciones: AccionesUnidad }) {
 	return (
 		<>
-			<Seccion titulo="Fuentes" accion={<Button size="sm" variant="ghost" onClick={() => acciones.navegar(RUTA_BIBLIOTECA)}><LibraryIcon className="size-4" />Biblioteca</Button>}>
+			<Seccion titulo="Fuentes" accion={u.fuentes.length > 0 && <Button size="sm" variant="ghost" onClick={() => acciones.navegar(RUTA_BIBLIOTECA)}><LibraryIcon className="size-4" />Biblioteca</Button>}>
 				{u.fuentes.length === 0 ? (
 					<Vacio accion={<Button size="sm" variant="secondary" onClick={() => acciones.navegar(RUTA_BIBLIOTECA)}>Ir a la Biblioteca</Button>}>
-						Ninguna fuente todavía. Vincula un documento a esta unidad desde la Biblioteca para exponerte a él.
+						Aún no hay fuentes. Vincula un documento desde la Biblioteca para leerlo dentro de esta unidad.
 					</Vacio>
 				) : (
 					<>
@@ -682,7 +699,7 @@ function Exponer({ unidad: u, ocupado, generando, acciones }: { unidad: LecturaU
 								<NotebookPenIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
 								<span className="min-w-0 flex-1 truncate text-base">{c.titulo}</span>
 								<span className="shrink-0 text-sm text-muted-foreground">
-									{[notas(c.notas), c.preguntas ? preguntas(c.preguntas) : ""].filter(Boolean).join(", ")}
+									{[c.notas ? notas(c.notas) : "", c.preguntas ? preguntas(c.preguntas) : ""].filter(Boolean).join(", ")}
 								</span>
 							</a>
 						</li>

@@ -153,13 +153,13 @@ describe("plantillas", () => {
 describe("vistas", () => {
 	it("PropuestaDeCapacidad pendiente: capacidad y criterio, Aceptar como botón y Descartar como enlace; «Abrir la unidad» solo con a dónde ir", () => {
 		const html = renderToStaticMarkup(<PropuestaDeCapacidadVista estado="pendiente" {...CAPACIDAD} aceptar={() => {}} descartar={() => {}} abrir={() => {}} />);
-		assert.match(html, /Capacidad y criterio · Regla de la cadena[\s\S]*Derivar con la regla de la cadena[\s\S]*Sabrás que puedes cuando: Sin mirar, a la semana[\s\S]*>Aceptar<[\s\S]*>Descartar<[\s\S]*>Abrir la unidad</);
+		assert.match(html, /Propuesta del tutor[\s\S]*Regla de la cadena[\s\S]*Qué podrás hacer[\s\S]*Derivar con la regla de la cadena[\s\S]*Cómo lo sabrás[\s\S]*Sin mirar, a la semana[\s\S]*>Aceptar<[\s\S]*>Descartar<[\s\S]*>Abrir la unidad</);
 		assert.doesNotMatch(renderToStaticMarkup(<PropuestaDeCapacidadVista estado="pendiente" {...CAPACIDAD} aceptar={() => {}} descartar={() => {}} />), /Abrir la unidad/);
 	});
 
 	it("PropuestaDeUnidad pendiente: título, capacidad, criterio y plan, Aceptar como botón y Descartar como enlace; resuelta, una línea con el estado", () => {
 		const html = renderToStaticMarkup(<PropuestaDeUnidadVista estado="pendiente" {...UNIDAD} aceptar={() => {}} descartar={() => {}} abrir={() => {}} />);
-		assert.match(html, /Unidad propuesta · Regla de la cadena[\s\S]*Derivar con la regla de la cadena[\s\S]*Sabrás que puedes cuando: Sin mirar, a la semana[\s\S]*Plan: Dominar derivadas[\s\S]*>Aceptar<[\s\S]*>Descartar<[\s\S]*>Abrir la unidad</);
+		assert.match(html, /Propuesta del tutor[\s\S]*Regla de la cadena[\s\S]*Qué podrás hacer[\s\S]*Derivar con la regla de la cadena[\s\S]*Cómo lo sabrás[\s\S]*Sin mirar, a la semana[\s\S]*Plan: Dominar derivadas[\s\S]*>Aceptar<[\s\S]*>Descartar<[\s\S]*>Abrir la unidad</);
 		assert.doesNotMatch(renderToStaticMarkup(<PropuestaDeUnidadVista estado="pendiente" {...CAPACIDAD} aceptar={() => {}} descartar={() => {}} />), /Plan:|Abrir la unidad/);
 		for (const estado of ["aceptada", "descartada"] as const) {
 			const resuelta = renderToStaticMarkup(<PropuestaDeUnidadVista estado={estado} {...UNIDAD} />);

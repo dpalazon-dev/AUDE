@@ -7,6 +7,7 @@
  * el chat, en la página de la unidad y en «Por decidir». Vista pura: la implementación del catálogo conecta las funciones.
  */
 
+import { TextoDelCriterio } from "@/components/estudio/criterio";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,12 @@ export interface PropuestaDeCapacidadVistaProps {
 	descartar?: () => unknown;
 }
 
-const Criterio = ({ criterio }: { criterio: string }) => <p className="text-sm text-muted-foreground">Sabrás que puedes cuando: {criterio}</p>;
+const Criterio = ({ criterio }: { criterio: string }) => (
+	<div>
+		<div className="etiqueta mb-1 text-muted-foreground">Cómo lo sabrás</div>
+		<TextoDelCriterio criterio={criterio} />
+	</div>
+);
 
 export function PropuestaDeCapacidadVista(v: PropuestaDeCapacidadVistaProps) {
 	if (v.estado !== "pendiente") {
@@ -36,15 +42,22 @@ export function PropuestaDeCapacidadVista(v: PropuestaDeCapacidadVistaProps) {
 					<span className="shrink-0">{v.estado}:</span>
 					<span className="min-w-0 flex-1 truncate text-muted-foreground group-data-[state=open]:whitespace-normal">{v.capacidad}</span>
 				</CollapsibleTrigger>
-				<CollapsibleContent><div className="pt-2"><Criterio criterio={v.criterio} /></div></CollapsibleContent>
+				<CollapsibleContent><div className="pt-2 text-sm"><Criterio criterio={v.criterio} /></div></CollapsibleContent>
 			</Collapsible>
 		);
 	}
 	const ocupado = v.ocupado === true;
 	return (
-		<div className="flex flex-col gap-2" data-estado="pendiente">
-			<div className="cuerpo-ui-fuerte text-foreground">Capacidad y criterio · {v.unidad}</div>
-			<div className="font-semibold">{v.capacidad}</div>
+		<div className="flex flex-col gap-4 text-sm" data-estado="pendiente">
+			<div>
+				<div className="rotulo text-[var(--lh-accent)]">Propuesta del tutor</div>
+				{/* En la página de la unidad su nombre ya es el título: solo se dice fuera de ella. */}
+				{v.abrir && <div className="cuerpo-ui-fuerte mt-1 text-foreground">{v.unidad}</div>}
+			</div>
+			<div>
+				<div className="etiqueta mb-1 text-muted-foreground">Qué podrás hacer</div>
+				<p className="text-base leading-relaxed text-foreground">{v.capacidad}</p>
+			</div>
 			<Criterio criterio={v.criterio} />
 			{v.error && <p role="alert" className="text-sm text-destructive">{v.error}</p>}
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
