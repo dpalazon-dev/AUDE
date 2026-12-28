@@ -16,6 +16,9 @@ A calmer chat: one pill to write in, nothing on screen until it is needed.
 - If the model of a conversation has been retired, the error says so and offers *Elegir otro modelo* instead of *Reintentar*.
 - The two fixed message-navigation arrows are gone (Alt+↑ and Alt+↓ still work); only the "go to the end" arrow remains.
 - Tables in the tutor's answers have no box and no column lines.
+- The parts of one tutor turn (activity, plan change, text) sit together without divider lines; the large gap is only between turns.
+- A block closing reads in plain words (*Qué ha cambiado*, *Te queda la duda*) instead of "Δ" and "?", and says nothing about doubts when there are none.
+- The "+" menu always lists *Archivos* and *Carpeta*; in the browser they are disabled and it says why.
 - *Mostrar razonamiento* is merged into *Mostrar detalles técnicos*, which now includes the model's reasoning. A stored value of the old setting is ignored.
 
 ### Fixed

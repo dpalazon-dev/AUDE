@@ -33,7 +33,6 @@ import { agruparActividad, type ParteDeActividad } from "@/components/actividad"
 import { ResumenDeActividad } from "@/components/resumen-de-actividad";
 import { useAppearance } from "@/components/settings/appearance";
 import { PreguntaDeCodigoRetirada } from "@/components/artifacts/pregunta-de-codigo-retirada";
-import { Separator } from "@/components/ui/separator";
 import { AnsweredCard } from "@/components/answered-card";
 import { MalformedQuestion } from "@/components/malformed-question";
 import { SubagentSteerCard } from "@/components/artifacts/steer-card";
@@ -1643,6 +1642,8 @@ ${m.texto}` : m.texto);
 				<div ref={sessionFindScopeRef} className="relative flex min-h-0 flex-1">
 				<Conversation className="h-full min-w-0 flex-1" initial="instant" contextRef={scrollContextRef}>
 					<SessionMessageNavigation />
+					{/* Lo que sube al desplazarse se apaga bajo la cabecera: no asoman restos de línea. */}
+					<div aria-hidden data-testid="corte-bajo-cabecera" className="pointer-events-none absolute left-0 right-3 top-0 z-10 h-4 bg-gradient-to-b from-background from-35% to-transparent" />
 					<NavegacionMensajes />
 					<TranscriptElementReporter onElement={setTranscriptElement} />
 					<ConversationContent className="min-h-full gap-0 p-0">
@@ -1789,7 +1790,8 @@ ${m.texto}` : m.texto);
 											</div>
 									) : (
 									<Message from="assistant" className="group/mensaje max-w-full" data-parada-mensaje="" data-mensaje-id={m.id}>
-									<MessageContent className="w-full">
+									{/* Las partes de un mismo turno van juntas y sin filetes: el aire grande separa turnos, no partes. */}
+									<MessageContent className="w-full [&_[data-a2ui-surface]]:my-1">
 {(() => {
 											// La actividad del tutor (razonamiento y herramientas sin presentación propia) en una sola línea
 											// legible; con los detalles técnicos activados no se agrupa y cada parte se pinta como siempre.
@@ -1851,7 +1853,7 @@ ${m.texto}` : m.texto);
 													case "step-start":
 														return <Fragment key={`step-${pi}`}>
 															{renderSideEntry(sideEntries.get(m.id)?.get(pi))}
-															{teachBoundary ? <PhaseDivider phase="teach" /> : pi > 0 ? <Separator className="my-3" /> : null}
+															{teachBoundary ? <PhaseDivider phase="teach" /> : null}
 														</Fragment>;
 													case "data-plan-block":
 														// The plan in the chat (wave 4): a frozen snapshot

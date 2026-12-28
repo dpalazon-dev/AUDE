@@ -28,6 +28,8 @@ export function attachmentPopupPlacement(button: { left: number; right: number }
 	};
 }
 
+const ELEMENTO = "block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:opacity-60 aria-disabled:hover:bg-transparent";
+
 const noSubscribe = () => () => {};
 /** The bridge is fixed for the window's life; the server render is always
  *  the browser case, so hydration never mismatches. */
@@ -65,9 +67,8 @@ function AttachmentPopup({ anchorRef, rootRef, open, close, children }: {
  * what it can. Attaching is also the user's grant (H1/H3): the native bridge
  * returns one signed token per path, redeemed for THIS conversation before the
  * path enters the draft (or kept with the draft until the conversation exists). Desktop only: a browser File has no local path, so there the
- * button explains instead (the drop zone's notice). The separate native
- * folder choice returns the directory itself, including an empty directory.
- * aria-disabled, not disabled, so the tooltip still shows.
+ * menu lists Archivos and Carpeta disabled and says why (the drop zone's notice): they are never silently left out. The
+ * separate native folder choice returns the directory itself, including an empty directory.
  */
 export function AttachFilesButton({ editorRef, extras = [], marca = false }: {
 	editorRef: React.RefObject<HTMLDivElement | null>;
@@ -79,8 +80,6 @@ export function AttachFilesButton({ editorRef, extras = [], marca = false }: {
 	const controller = useOptionalInteractionLayers();
 	const pickerRef = useRef<HTMLInputElement>(null);
 	const desktop = useDesktopPaths();
-	// Sin puente nativo no hay rutas que adjuntar, pero lo demás del «+» (Dibujar) sigue valiendo.
-	const usable = desktop || extras.length > 0;
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const popupRef = useRef<HTMLDivElement>(null);
 	const choosingFolder = useRef(false);
@@ -179,17 +178,16 @@ export function AttachFilesButton({ editorRef, extras = [], marca = false }: {
 					void alElegirArchivos(files);
 				}}
 			/>
-			<Hint label={usable ? "Adjuntar" : BROWSER_NOTICE}>
+			<Hint label="Adjuntar">
 				<button
 					ref={buttonRef}
 					type="button"
 					aria-label="Adjuntar"
-					aria-disabled={!usable}
 					aria-haspopup="menu"
 					aria-expanded={open}
 					data-testid="attach-files"
-					onClick={() => { if (usable) { setNotice(""); setOpen(!open); } }}
-					className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground"
+					onClick={() => { setNotice(""); setOpen(!open); }}
+					className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 				>
 					<PlusIcon className="size-5" />
 					{marca && <span aria-hidden data-testid="dibujo-adjunto" className="absolute right-1 top-1 size-2 rounded-full bg-primary" />}
@@ -207,13 +205,12 @@ export function AttachFilesButton({ editorRef, extras = [], marca = false }: {
 					if (next >= 0) { event.preventDefault(); buttons[next]?.focus(); }
 				}}>
 				{open ? <>
-					{desktop && <>
-						<button type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
-							onClick={() => { setOpen(false); pickerRef.current?.click(); }}>Archivos</button>
-						<button type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
-							onClick={() => { void chooseFolder(); }}>Carpeta</button>
-					</>}
-					{extras.map((extra) => <button key={extra.label} type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
+					<button type="button" role="menuitem" aria-disabled={desktop ? undefined : true} className={ELEMENTO}
+						onClick={() => { if (desktop) { setOpen(false); pickerRef.current?.click(); } }}>Archivos</button>
+					<button type="button" role="menuitem" aria-disabled={desktop ? undefined : true} className={ELEMENTO}
+						onClick={() => { if (desktop) void chooseFolder(); }}>Carpeta</button>
+					{!desktop && <p className="max-w-60 px-2 pb-1 text-xs text-muted-foreground">{BROWSER_NOTICE}</p>}
+					{extras.map((extra) => <button key={extra.label} type="button" role="menuitem" className={ELEMENTO}
 						onClick={() => { setOpen(false); extra.onSelect(); }}>{extra.label}</button>)}
 					{concesiones.length > 0 && <div role="group" aria-label="Archivos permitidos en esta conversación" className="mt-1 border-t pt-1">
 						<div className="px-2 py-1 text-xs text-muted-foreground">Archivos permitidos en esta conversación</div>

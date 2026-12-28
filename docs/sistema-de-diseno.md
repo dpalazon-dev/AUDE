@@ -188,8 +188,9 @@ Columna limpia, una sola pastilla para escribir y nada más a la vista hasta que
 - Columna centrada de **47 rem** con la prosa a **14 px**; la caja de texto, del mismo ancho y fija abajo.
 - **Tus mensajes**, en burbuja a la derecha sobre `--lh-realce` (`rounded-3xl px-5 py-2.5`, hasta el 80 % del ancho), en `tinta`. **Las respuestas del tutor**, sin burbuja, sin rótulo y a todo el ancho. Lo que envía un botón («Empezar», «Pedir una propuesta») no es una burbuja: es una línea discreta y centrada. Una pregunta saltada no deja rastro.
 - **Acciones de un mensaje** al pasar el ratón o con el foco; ningún icono fijo sin rótulo.
-- **Caja de texto**: una pastilla `rounded-3xl` con «+» (archivos, carpeta, dibujo), el texto, el modelo y el nivel en una etiqueta que abre el selector, el micrófono y enviar; mientras el tutor responde, el mismo botón detiene. El contexto y el coste solo con «Mostrar detalles técnicos».
+- **Caja de texto**: una pastilla `rounded-3xl` con «+» (archivos, carpeta, dibujo; lo que no se pueda usar aquí aparece desactivado y dice por qué), el texto, el modelo y el nivel en una etiqueta que abre el selector, el micrófono y enviar; mientras el tutor responde, el mismo botón detiene. El contexto y el coste solo con «Mostrar detalles técnicos».
 - **Conversación vacía**: la pregunta «¿Qué quieres aprender hoy?», la caja y hasta tres sugerencias en filas de texto con icono.
+- Las partes de un mismo turno del tutor van juntas, sin filetes; el aire grande separa turnos.
 - Una sola flecha ↓ flotante, cuando no se está al final.
 - Herramientas como una línea de actividad plegada; razonamiento solo con detalles técnicos; ecuaciones con KaTeX; tablas sin cajas, con líneas finas.
 - **Preguntas**: en las de una sola respuesta que no se califican, elegir una opción la envía.

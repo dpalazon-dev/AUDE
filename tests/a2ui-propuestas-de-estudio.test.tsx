@@ -220,12 +220,17 @@ describe("vistas", () => {
 		assert.doesNotMatch(html, /<button[^>]*>(Confirmar|Descartar)</);
 	});
 
-	it("CierreDeBloque: «Cierre · unidad · Δ … · ? …», la unidad es enlace solo con a dónde ir; sin Δ ni dudas, la fecha", () => {
+	it("CierreDeBloque: en llano («Qué ha cambiado», «Te queda la duda»), la unidad es enlace solo con a dónde ir; sin nada, la fecha", () => {
 		const con = renderToStaticMarkup(<CierreDeBloqueVista unidad="Regla de la cadena" fecha="2026-11-20" delta="Distingo la cadena" dudas="¿Y tres?" abrir={() => {}} />);
-		assert.match(con, /Cierre ·[\s\S]*<button[^>]*>Regla de la cadena<\/button>[\s\S]*· Δ Distingo la cadena[\s\S]*· \? ¿Y tres\?/);
+		assert.match(con, /Cierre ·[\s\S]*<button[^>]*>Regla de la cadena<\/button>[\s\S]*Qué ha cambiado: Distingo la cadena[\s\S]*Te queda la duda: ¿Y tres\?/);
+		assert.doesNotMatch(con, /Δ|· \?/, "sin símbolos");
+		for (const vacia of ["ninguna", "Ninguna.", "  ", "no"]) {
+			const html = renderToStaticMarkup(<CierreDeBloqueVista unidad="Regla de la cadena" fecha="2026-11-20" delta="Distingo la cadena" dudas={vacia} />);
+			assert.doesNotMatch(html, /duda/, `«${vacia}» no es una duda`);
+		}
 		const sin = renderToStaticMarkup(<CierreDeBloqueVista unidad="Regla de la cadena" fecha="2026-11-20" />);
 		assert.match(sin, /Cierre ·[\s\S]*Regla de la cadena[\s\S]*· 20 nov 2026/);
-		assert.doesNotMatch(sin, /<button|Δ/);
+		assert.doesNotMatch(sin, /<button|Δ|Qué ha cambiado|duda/);
 	});
 });
 
@@ -281,7 +286,7 @@ describe("las acciones son funciones locales que llaman a Estudio sin abrir turn
 	it("la unidad del cierre se abre sin llamar a Estudio ni enviar nada al agente", async () => {
 		const llamadas = estudioFalso(() => ({ body: { result: null } }));
 		const m = await montarSuperficie(cierreDeBloque(CIERRE));
-		assert.match(m.host.textContent ?? "", /Cierre · Regla de la cadena · Δ Distingo la cadena del producto · \? ¿Y con tres funciones\?/);
+		assert.match(m.host.textContent ?? "", /Cierre · Regla de la cadena[\s\S]*Qué ha cambiado: Distingo la cadena del producto[\s\S]*Te queda la duda: ¿Y con tres funciones\?/);
 		await m.pulsar(m.boton(/Regla de la cadena/));
 		assert.deepEqual([llamadas, m.haciaElAgente], [[], []]);
 	});

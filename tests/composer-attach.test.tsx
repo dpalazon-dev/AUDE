@@ -180,9 +180,9 @@ describe("composer attach button", () => {
 		modal.remove();
 	});
 
-	it("server render is the browser case: a disabled-looking «+» before the input", () => {
+	it("server render is the browser case: a «+» before the input, never greyed out", () => {
 		const html = renderToStaticMarkup(<Composer busy={false} value="" onChange={() => {}} onSend={() => {}} onStop={() => {}} canSend={false} />);
-		assert.match(html, /aria-label="Adjuntar"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*aria-label="Adjuntar"/);
+		assert.doesNotMatch(html.match(/<button[^>]*data-testid="attach-files"[^>]*>/)![0], /aria-disabled/);
 		const editor = html.indexOf("data-file-path-input");
 		const attach = html.indexOf('data-testid="attach-files"');
 		const send = html.indexOf('aria-label="Enviar"');
@@ -204,7 +204,7 @@ describe("composer attach button", () => {
 
 	it("desktop: the button offers Files/Folder, and Files keeps multi-file any-type chips at the caret", async () => {
 		const f = await fixture();
-		assert.equal(f.button.getAttribute("aria-disabled"), "false");
+		assert.equal(f.button.getAttribute("aria-disabled"), null);
 		f.caret(4);
 		await act(async () => { f.button.click(); });
 		assert.equal(f.pickerClicks, 0);
@@ -392,10 +392,15 @@ describe("composer attach button", () => {
 		assert.equal(f.sends, 0);
 	});
 
-	it("browser: the button stays inert and the picker never opens", async () => {
+	it("browser: the menu still lists Archivos and Carpeta, disabled and saying why; the picker never opens", async () => {
 		const f = await fixture({ desktop: false });
-		assert.equal(f.button.getAttribute("aria-disabled"), "true");
 		await act(async () => { f.button.click(); });
+		const items = Array.from(f.doc.querySelectorAll('[role="menuitem"]'));
+		assert.deepEqual(items.map((item) => [item.textContent, item.getAttribute("aria-disabled")]), [["Archivos", "true"], ["Carpeta", "true"]]);
+		assert.match(f.doc.querySelector('[role="menu"]')!.textContent!, /solo se pueden adjuntar en la aplicación de escritorio/);
+		await f.choice("Archivos");
+		await f.choice("Carpeta");
+		assert.equal(f.folderCalls, 0);
 		assert.equal(f.pickerClicks, 0);
 		await f.pick([f.file("a.pdf", "/a.pdf")]);
 		assert.equal(f.value, "readthis");
