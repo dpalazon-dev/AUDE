@@ -63,6 +63,6 @@ export function createClaudeLauncher({
 			if (!(await supported)) launchArgs = withoutThinkingDisplay(args);
 		}
 		if (options.signal?.aborted) throw new ClaudeLaunchError("Request was aborted");
-		return spawnProcess(binary, launchArgs, { cwd: options.cwd, env: options.env, stdio: "pipe" });
+		return spawnProcess(binary, launchArgs, { cwd: options.cwd, env: options.env, stdio: "pipe", windowsHide: true });
 	};
 }
