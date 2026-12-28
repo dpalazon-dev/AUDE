@@ -25,7 +25,7 @@ export function RequisitoUnidad({ requiere, candidatas, propuesta, ocupado, guar
 }) {
 	const ids = requiere.map(r => r.id);
 	return (
-		<section aria-label="Requisito de la unidad" data-testid="requisito" className="mt-6 grid gap-3 rounded-xl border border-border bg-card p-4">
+		<section aria-label="Requisito de la unidad" data-testid="requisito" className="grid gap-3 rounded-xl border border-border bg-card p-4">
 			{requiere.length > 0 && <p className="text-sm font-semibold">Conviene trabajar antes</p>}
 			{requiere.length > 0 && (
 				<ul className="flex flex-wrap gap-2">
