@@ -1791,7 +1791,7 @@ ${m.texto}` : m.texto);
 									) : (
 									<Message from="assistant" className="group/mensaje max-w-full" data-parada-mensaje="" data-mensaje-id={m.id}>
 									{/* Las partes de un mismo turno van juntas y sin filetes: el aire grande separa turnos, no partes. */}
-									<MessageContent className="w-full [&_[data-a2ui-surface]]:my-1">
+									<MessageContent className="w-full [&_[data-a2ui-surface]]:my-1 [&_[data-a2ui-esqueleto]]:my-1">
 {(() => {
 											// La actividad del tutor (razonamiento y herramientas sin presentación propia) en una sola línea
 											// legible; con los detalles técnicos activados no se agrupa y cada parte se pinta como siempre.
