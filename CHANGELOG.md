@@ -4,6 +4,12 @@ All notable changes to Aude (formerly HarnessAcademico). The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- After an attempt you marked as a failure, the suggested step of a Unit also names the Requirements that need work and says why: their last attempt failed, their review is due or they have no attempts yet. Requirements that are up to date are not named, and the suggested action stays the same.
+
+## [0.9.0] - 2026-12-28
+
 A calmer chat: one pill to write in, nothing on screen until it is needed.
 
 ### Changed
@@ -20,13 +26,16 @@ A calmer chat: one pill to write in, nothing on screen until it is needed.
 - A block closing reads in plain words (*Qué ha cambiado*, *Te queda la duda*) instead of "Δ" and "?", and says nothing about doubts when there are none.
 - The "+" menu always lists *Archivos* and *Carpeta*; in the browser they are disabled and it says why.
 - *Mostrar razonamiento* is merged into *Mostrar detalles técnicos*, which now includes the model's reasoning. A stored value of the old setting is ignored.
-- After an attempt you marked as a failure, the suggested step of a Unit also names the Requirements that need work and says why: their last attempt failed, their review is due or they have no attempts yet. Requirements that are up to date are not named, and the suggested action stays the same.
 - A goal the tutor proposes for a Unit now stands out as a proposal waiting for your answer: it says who wrote it, uses *Qué podrás hacer* and *Cómo lo sabrás*, shows a criterion with numbered parts as a list, and *Aceptar* is the only primary action on the page. A Unit the tutor proposes in the chat looks the same.
 - Once accepted, a long criterion stays folded under *Cómo lo sabrás* in the Unit page. Its sections are evenly spaced, the empty *Fuentes* section offers a single way to the library, and a notebook without notes no longer says "0 notas".
 
 ### Fixed
 
 - Starting a probe no longer shows as "Usó una herramienta", and the chat no longer names a separate "Sondeador".
+- Scanned PDF pages are no longer blank when the tutor looks at them. This does not add text recognition (OCR).
+- Conversations with Claude Code no longer inherit the permission mode set in your own Claude Code settings, and starting it no longer opens a console window on Windows.
+- When a Claude Code conversation is resumed from its history, earlier tool calls carry the names the model can actually call.
+- Compacting a long conversation no longer keeps a failed or stopped answer as the start of the recent part.
 
 ## [0.8.0] - 2026-12-22
 
