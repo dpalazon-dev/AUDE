@@ -113,3 +113,14 @@ describe("resumen de actividad — lo que se pinta", () => {
 		assert.match(on, /consulta/);
 	});
 });
+
+describe("start_probe", () => {
+	it("no dice «Usó una herramienta»: el separador de fase ya cuenta que empieza el sondeo", () => {
+		assert.equal(resumenDeActividad([{ type: "tool-start_probe", state: "output-available", output: {} }]), "");
+		assert.equal(resumenDeActividad([{ type: "tool-start_probe", state: "input-available" }]), "");
+		assert.equal(resumenDeActividad([{ type: "tool-estudio_estado", state: "output-available" }, { type: "tool-start_probe", state: "output-available" }]), "Consultó tu plan");
+	});
+	it("si falla, sí se dice", () => {
+		assert.equal(resumenDeActividad([{ type: "tool-start_probe", state: "output-error", errorText: "x" }]), "No pudo empezar el sondeo");
+	});
+});

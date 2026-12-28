@@ -138,13 +138,37 @@ describe("comprobar y sondear: dos pasos", () => {
 });
 
 describe("preguntar: sin seguridad", () => {
-	it("elegir y «Enviar» envía directo, sin escala", async () => {
+	it("elegir una opción la envía, sin pulsar además «Enviar» y sin escala", async () => {
 		const m = await montar({ modo: "preguntar", etiqueta: "Pregunta" });
 		await m.pulsar(m.boton(/Alfa/));
-		await m.pulsar(m.boton(/Enviar/));
 		assert.deepEqual(m.envios, [{ razonamiento: "" }]);
 		assert.equal(m.host.querySelector("[data-confianza]"), null);
 		assert.equal(m.boton(/No lo sé/), undefined);
+	});
+
+	it("no envía sola si admite varias, si se está razonando o si se escribe una respuesta propia", async () => {
+		const varias = await montar({ modo: "preguntar", multiple: true });
+		await varias.pulsar(varias.boton(/Alfa/));
+		assert.equal(varias.envios.length, 0);
+		await varias.pulsar(varias.boton(/Enviar/));
+		assert.equal(varias.envios.length, 1);
+
+		const razona = await montar({ modo: "preguntar" });
+		await razona.pulsar(razona.boton(/Razonar/));
+		await razona.pulsar(razona.boton(/Alfa/));
+		assert.equal(razona.envios.length, 0);
+
+		const otra = await montar({ modo: "preguntar", borrador: { otra: "la mía" } });
+		await otra.pulsar(otra.boton(/Alfa/));
+		assert.equal(otra.envios.length, 0);
+		await otra.pulsar(otra.boton(/Enviar/));
+		assert.equal(otra.envios.length, 1);
+	});
+
+	it("con el envío bloqueado (compactación) elegir no envía", async () => {
+		const m = await montar({ modo: "preguntar", bloqueo: "Compactando la sesión…" });
+		await m.pulsar(m.boton(/Alfa/));
+		assert.equal(m.envios.length, 0);
 	});
 
 	it("«Otra…» sola no envía hasta que tiene texto; sin opciones solo hay campo", async () => {

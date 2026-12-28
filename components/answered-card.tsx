@@ -25,13 +25,8 @@ import { answerForPresentation, parseAskInput, parseQuizInput } from "@/src/core
 export function AnsweredCard({ answer: savedAnswer, input }: { answer: QuestionAnswerData; input?: unknown }) {
 	const answer = answerForPresentation(savedAnswer, input);
 	const [whyOpen, setWhyOpen] = useState(false); // the tucked explanation (predictions, owner 2026-10-03)
-	if (answer.dismissed) {
-		return (
-			<div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
-				<span>{answer.questionText}</span> (saltada)
-			</div>
-		);
-	}
+	// Una pregunta saltada no deja rastro en la conversación (rediseño del chat, 16-dic-2026): ni tarjeta ni «(saltada)».
+	if (answer.dismissed) return null;
 
 	const isQuiz = answer.kind === "quiz";
 	const isExplain = answer.kind === "explain";

@@ -304,12 +304,6 @@ export function parseAppearanceSettingsBody(body: unknown): SettingsBodyResult<A
 		}
 		settings.codeLigatures = raw.codeLigatures;
 	}
-	if (raw.showReasoning !== undefined) {
-		if (typeof raw.showReasoning !== "boolean") {
-			return { ok: false, error: "showReasoning must be a boolean" };
-		}
-		settings.showReasoning = raw.showReasoning;
-	}
 	if (raw.showTechnicalDetails !== undefined) {
 		if (typeof raw.showTechnicalDetails !== "boolean") {
 			return { ok: false, error: "showTechnicalDetails must be a boolean" };

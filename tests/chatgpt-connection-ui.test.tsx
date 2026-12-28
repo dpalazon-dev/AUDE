@@ -567,6 +567,6 @@ test("browser-only sign-in is disabled; foreground toolbar has no plan badge or 
   if (input === "/api/settings") return Response.json({ settings: { models: { strong: { model: { provider: "chatgpt", id: "gpt-5" } } } } });
   throw new Error(`unexpected fixture request ${input}`);
  };
- fixture(connected(false)); await mount(<ModelControl />); assert.match(byTest("stats-model").textContent!, /gpt/i);
+ fixture(connected(false)); await mount(<ModelControl />); assert.match(byTest("model-selector").textContent!, /gpt/i);
  assert(!document.body.textContent?.includes("Using ChatGPT plan")); assert(!document.body.textContent?.includes("Permitir el uso en segundo plano"));
 });

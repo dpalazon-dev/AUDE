@@ -26,7 +26,7 @@ afterEach(() => {
  * opens the draft — NOTHING is created until the first message is sent, and
  * that message becomes the session's title. These pins hold the two seams:
  * startDraftSession (the create-on-send contract) and DraftShell (the
- * visible surface: composer blob + stats bar + the fresh-chat empty state).
+ * visible surface: the question, the composer pill and the suggestions).
  */
 
 /** A fetch double: records calls, answers /api/chats with a canned id. */
@@ -108,7 +108,7 @@ describe("DraftShell — the sessionless surface", () => {
 		assert.equal(html.includes(OPENING_PROMPT_FAILURE), false);
 		assert.ok(html.includes("/curso/a.pdf"));
 	});
-	it("renders the composer blob, the stats bar, and the fresh-chat empty state", () => {
+	it("one centred question, the composer pill with the model label inside, and nothing in English", () => {
 		const html = renderToStaticMarkup(
 			<DraftShell
 				busy={false}
@@ -119,20 +119,34 @@ describe("DraftShell — the sessionless surface", () => {
 		);
 		// The chat composer, ready for the first message.
 		assert.ok(html.includes('data-testid="composer"'));
-		// The draft's model control binds the strong slot — the
-		// new-session default (per-session models, owner 2026-09-28).
-		assert.ok(html.includes('data-testid="stats-model"'));
+		// D1 (decisión de David, 16-dic-2026): la misma pregunta que Inicio, sin segunda línea.
+		assert.match(html, /<h1[^>]*>¿Qué quieres aprender hoy\?<\/h1>/);
+		assert.match(html, /Pregunta o cuéntame qué quieres estudiar/);
+		for (const ingles of ["New session", "The teacher will open", "What do you want to learn", "probing"]) assert.ok(!html.includes(ingles), ingles);
+		// The draft's model control binds the strong slot — one quiet label inside the pill.
+		assert.ok(html.includes('data-testid="model-selector"'));
+		assert.ok(html.indexOf('data-testid="composer"') < html.indexOf('data-testid="model-selector"'));
+		// No stats row, no wide dictation bar, no token counter.
+		for (const fuera of ['data-testid="stats-bar"', 'data-testid="stats-model"', "Dictar</span>"]) assert.ok(!html.includes(fuera), fuera);
+		// A mic icon, not a bar.
+		assert.ok(html.includes('aria-label="Iniciar dictado"'));
 		// No CTA by default: a configured surface stays quiet.
 		assert.ok(!html.includes('data-testid="setup-cta"'));
-		// The same empty state a fresh chat shows.
-		assert.ok(html.includes("The teacher will open by probing what you already know."));
-		// The pointer-events pattern (953b22b): the wrapper stays inert…
-		assert.ok(html.includes("pointer-events-none"));
-		// …and the blob re-enables it.
-		assert.ok(/rounded-2xl[^>]*pointer-events-auto|pointer-events-auto[^>]*rounded-2xl/.test(html));
+		// The composer shell is a single pill.
+		assert.ok(/rounded-3xl[^>]*data-attachment-composer|data-attachment-composer[^>]*rounded-3xl/.test(html));
 	});
 
-	it("renders the setup CTA above the composer blob when passed (fix wave chunk B: /chat/new mirrors home)", () => {
+	it("shows the suggestions in rows under the composer", () => {
+		const html = renderToStaticMarkup(
+			<DraftShell busy={false} text="" onChange={() => {}} onSend={() => {}}
+				sugerencias={[{ id: "empezar", texto: "Empezar: Límites", ruta: "/plan/p1?tema=t1" }, { id: "duda", texto: "Preguntar una duda" }]} />,
+		);
+		assert.ok(html.indexOf('data-testid="composer"') < html.indexOf("Empezar: Límites"));
+		assert.match(html, /href="\/plan\/p1\?tema=t1"/);
+		assert.match(html, /Preguntar una duda/);
+	});
+
+	it("renders the setup CTA above the composer pill when passed (fix wave chunk B: /chat/new mirrors home)", () => {
 		const html = renderToStaticMarkup(
 			<DraftShell
 				busy={false}
@@ -141,19 +155,18 @@ describe("DraftShell — the sessionless surface", () => {
 				onSend={() => {}}
 				setupCta={
 					<button type="button" data-testid="setup-cta">
-						Set up your models
+						Configura tus modelos
 					</button>
 				}
 			/>,
 		);
-		// The same affordance home carries, above the draft shell's blob.
+		// The same affordance home carries, above the draft shell's pill.
 		assert.ok(html.includes('data-testid="setup-cta"'));
-		assert.match(html, />Set up your models<\/button>/);
-		assert.doesNotMatch(html, /chats start after/);
-		// Above the composer: the CTA's markup precedes the blob's.
+		assert.match(html, />Configura tus modelos<\/button>/);
+		// Above the composer: the CTA's markup precedes the pill's.
 		const cta = html.indexOf('data-testid="setup-cta"');
-		const blob = html.search(/rounded-2xl[^>]*pointer-events-auto|pointer-events-auto[^>]*rounded-2xl/);
-		assert.ok(cta !== -1 && blob !== -1 && cta < blob, "CTA above the blob");
+		const pill = html.indexOf("data-attachment-composer");
+		assert.ok(cta !== -1 && pill !== -1 && cta < pill, "CTA above the pill");
 	});
 
 	it("no chat id anywhere — nothing in the markup references a session", () => {
@@ -169,7 +182,7 @@ describe("DraftShell — the sessionless surface", () => {
 	});
 });
 describe("the practice draft (?mode=practice, 2026-10-04)", () => {
-	it("the shell swaps copy: practice title, empty state, placeholder", () => {
+	it("the shell swaps copy: practice question and placeholder, in Spanish", () => {
 		const html = renderToStaticMarkup(
 			<DraftShell
 				busy={false}
@@ -179,9 +192,9 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 				mode="practice"
 			/>,
 		);
-		assert.match(html, /New practice session/);
-		assert.ok(html.includes("Pick nodes from your knowledge graph, describe what you want to practice, or bring your own problem."));
-		assert.match(html, /What do you want to practice\?/);
+		assert.match(html, /<h1[^>]*>¿Qué quieres practicar\?<\/h1>/);
+		assert.match(html, /Cuéntame qué quieres practicar/);
+		for (const ingles of ["New practice session", "Pick nodes", "What do you want to practice"]) assert.ok(!html.includes(ingles), ingles);
 	});
 
 	it("THE PICK BAR (owner round 10): the practice draft carries the same pill above its composer", () => {

@@ -39,6 +39,7 @@ const NOMBRES: Record<string, Nombre> = {
 	estudio_proponer_plan: { hecho: "Proponer un plan", enCurso: "Proponiendo un plan", pasado: "Propuso un plan" },
 	estudio_cambiar_plan: { hecho: "Proponer un cambio en el plan", enCurso: "Proponiendo un cambio en el plan", pasado: "Propuso un cambio en el plan" },
 	estudio_cerrar_bloque: { hecho: "Cerrar el bloque", enCurso: "Cerrando el bloque", pasado: "Cerró el bloque" },
+	start_probe: { hecho: "Empezar el sondeo", enCurso: "Empezando el sondeo", pasado: "Empezó el sondeo" },
 };
 
 /** Nombre en español de una herramienta; las desconocidas, con su nombre legible. */
@@ -170,6 +171,8 @@ export function resumenDeActividad(partes: readonly ParteDeActividad[]): string 
 			if (e) e.veces++; else entradas.set(frase, { frase, veces: 1 });
 			continue;
 		}
+		// El separador de fase ya cuenta que empieza el sondeo: aquí solo se dice si falló.
+		if (tool === "start_probe") continue;
 		if (enMarcha(parte)) {
 			enCurso.push(n ? `${n.enCurso}…` : "Usando una herramienta…");
 			continue;

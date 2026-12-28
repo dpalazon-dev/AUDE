@@ -4,8 +4,22 @@ All notable changes to Aude (formerly HarnessAcademico). The format follows [Kee
 
 ## [Unreleased]
 
+A calmer chat: one pill to write in, nothing on screen until it is needed.
+
 ### Changed
 
+- The conversation header is a thin bar: a small title with a ▾ menu (rename, export as Markdown, lesson map) and the phase next to it.
+- Messages no longer carry a "Tutor" label: yours sit in a bubble on the right, the tutor's run across the column without a box. Messages sent by a button (*Empezar*, asking for a proposal) show as a discreet line, and skipped questions leave no trace.
+- The composer is a single pill: "+" to attach files, a folder or a drawing, the text, one label with the model and level, a microphone icon and send. The context and cost figures now show only with *Mostrar detalles técnicos*.
+- An empty conversation asks "¿Qué quieres aprender hoy?" (the English texts are gone) and offers up to three suggestions: *Empezar* or *Continuar* the next topic of your plan, review what is due today, or ask a question.
+- In a single-answer question that is not graded, choosing an option sends it; you no longer press *Enviar* as well. Questions that allow several answers, or where you are writing your own answer or reasoning, work as before.
+- If the model of a conversation has been retired, the error says so and offers *Elegir otro modelo* instead of *Reintentar*.
+- The two fixed message-navigation arrows are gone (Alt+↑ and Alt+↓ still work); only the "go to the end" arrow remains.
+- Tables in the tutor's answers have no box and no column lines.
+- The parts of one tutor turn (activity, plan change, text) sit together without divider lines; the large gap is only between turns.
+- A block closing reads in plain words (*Qué ha cambiado*, *Te queda la duda*) instead of "Δ" and "?", and says nothing about doubts when there are none.
+- The "+" menu always lists *Archivos* and *Carpeta*; in the browser they are disabled and it says why.
+- *Mostrar razonamiento* is merged into *Mostrar detalles técnicos*, which now includes the model's reasoning. A stored value of the old setting is ignored.
 - A goal the tutor proposes for a Unit now stands out as a proposal waiting for your answer: it says who wrote it, uses *Qué podrás hacer* and *Cómo lo sabrás*, shows a criterion with numbered parts as a list, and *Aceptar* is the only primary action on the page. A Unit the tutor proposes in the chat looks the same.
 - Once accepted, a long criterion stays folded under *Cómo lo sabrás* in the Unit page. Its sections are evenly spaced, the empty *Fuentes* section offers a single way to the library, and a notebook without notes no longer says "0 notas".
 - The home page asks one question, *¿Qué quieres aprender hoy?* ("What do you want to learn today?"), with *Continuar aprendiendo* and up to three suggestions. The greeting, the date picker, *Acciones rápidas*, *Plan en curso* and *Actividad reciente* are gone, and the side cards only show when they have something to say.
@@ -13,6 +27,10 @@ All notable changes to Aude (formerly HarnessAcademico). The format follows [Kee
 - *Por decidir* and *Recomendaciones* are now one entry, *Pendiente* ("Pending"), shown only while something waits for you.
 - The days you studied this week move from the home page to *Progreso*, and show once you have studied on at least seven days.
 - *Repetir el tutorial* and *Recorrer la app* are no longer in the palette (Ctrl+K); they stay in Settings and in the *Ayuda* menu.
+
+### Fixed
+
+- Starting a probe no longer shows as "Usó una herramienta", and the chat no longer names a separate "Sondeador".
 
 ## [0.8.0] - 2026-12-22
 

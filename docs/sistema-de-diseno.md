@@ -9,7 +9,7 @@ La marca es **Aude** («El criterio es tuyo.»). Esta guía recoge del sistema d
 Todo el sistema sirve a una regla: **lo que es de la persona y lo que viene del tutor se distinguen siempre, por el sitio que ocupan, por un rótulo y por el color.** No se separan por tipografía: toda la app va en Inter.
 
 - **La persona escribe a tinta.** Sus textos (cuadernos, respuestas de práctica, reconstrucciones) van en `text` (`tinta`), en el cuerpo de la página o en su burbuja del chat. El botón primario es de `tinta` con texto `--lh-sobre-tinta`: decidir es suyo.
-- **El tutor habla desde fuera de lo tuyo.** En el cuaderno solo escribe en el margen, en una nota con el rótulo «Tutor». En la conversación, su respuesta va sin burbuja, a todo el ancho, bajo el rótulo «Tutor».
+- **El tutor habla desde fuera de lo tuyo.** En el cuaderno solo escribe en el margen, en una nota con el rótulo «Tutor». En la conversación, su respuesta va sin burbuja y sin rótulo, a todo el ancho de la columna: el sitio y la caja bastan para saber quién habla (decisión de David, 16-dic-2026). El rótulo «Tutor» se mantiene donde el tutor entra en lo de la persona: las notas al margen del cuaderno y las Propuestas.
 - **El azul (`prusia`, el `accent` de los temas Aude) solo en lo breve**: notas al margen, propuestas que esperan respuesta (sobre `--lh-prusia-suave`), el rótulo «Tutor» y sus botones. La prosa larga del tutor va en `tinta`, porque un párrafo azul cansa y se lee como un enlace. `prusia` es también la selección, los enlaces y el foco: lo que la herramienta te ofrece, no lo que tú decides.
 - **Lo que la persona marca, a la luz.** Su resaltado es `--lh-lumbre-resaltado` detrás de texto en `tinta`. `lumbre` nunca es texto, borde ni icono.
 - Nada del tutor entra en las notas de la persona sin que lo acepte; mientras tanto sigue en el margen, en `prusia`. Al aceptarlo pasa al cuerpo y a `tinta`: ya es suyo.
@@ -77,7 +77,7 @@ No se migra a otra librería de componentes. Lo que falte se añade a `component
 | Etiqueta de estado o recuento, no interactiva | `Badge` | **A crear** (cva) | Absorbe `StatusBadge`. El color de un estado viene de los tokens `--lh-error/success/warning` o de `--lh-accent` |
 | Ficha de acción (sugerencias del inicio) | `Button variant="outline" size="sm"` con `rounded-full` | Existe | Es un botón, no una etiqueta: la forma redonda se reserva a acciones sugeridas |
 | Sección plegable | `Collapsible` | Existe | Con chevron que gira y `aria-controls` |
-| Aviso, error o información en la página | `Alert` | **A crear** (cva) | Ver «Estados» |
+| Aviso, error o información en la página | `Alert` | Existe (`components/ui/alert.tsx`, cva: `error`, `warning`, `info`) | Título con qué no se pudo hacer, una frase con la causa y una sola acción. Ejemplo: si el modelo de la conversación se retiró, la acción es «Elegir otro modelo», no «Reintentar». Ver «Estados» |
 | Carga de contenido con forma conocida | `Skeleton` | Existe | Ver «Estados» |
 | Tecla o atajo | `Kbd` | Existe | Texto del atajo con `formatBinding` («Ctrl+K» en Windows, nunca «⌘K») |
 
@@ -183,11 +183,17 @@ Corto y solo cuando explica un cambio: 120 ms con `cubic-bezier(0.2, 0.8, 0.2, 1
 
 ## Chat (estilo assistant-ui)
 
-Variante B, sobre el chat de [assistant-ui](https://www.assistant-ui.com/), con las dos voces de arriba:
-- Columna centrada de **47 rem** con la prosa a **14 px** (algo más ancha que assistant-ui, para fórmulas y tablas); la caja de texto, del mismo ancho y fija abajo.
-- **Tus mensajes**, en burbuja a la derecha sobre `--lh-realce` (`rounded-3xl px-5 py-2.5`, hasta el 80 % del ancho), en `tinta` y sin etiqueta visible. **Las respuestas del tutor**, sin burbuja, a todo el ancho y bajo el rótulo «Tutor», con sus acciones debajo al pasar el ratón.
-- **Caja de texto**: muy redondeada (`rounded-3xl`), con `sombra-flotante` y botón de enviar con flecha hacia arriba; mientras el tutor responde, el mismo botón detiene.
-- Herramientas como líneas con su estado; razonamiento plegado; ecuaciones con KaTeX.
+Columna limpia, una sola pastilla para escribir y nada más a la vista hasta que hace falta (rediseño del 16-dic-2026):
+- **Cabecera** fina: el título (`cuerpo-ui-fuerte`) alineado con la columna, con menú ▾ (renombrar, exportar, mapa de la lección), y la fase al lado.
+- Columna centrada de **47 rem** con la prosa a **14 px**; la caja de texto, del mismo ancho y fija abajo.
+- **Tus mensajes**, en burbuja a la derecha sobre `--lh-realce` (`rounded-3xl px-5 py-2.5`, hasta el 80 % del ancho), en `tinta`. **Las respuestas del tutor**, sin burbuja, sin rótulo y a todo el ancho. Lo que envía un botón («Empezar», «Pedir una propuesta») no es una burbuja: es una línea discreta y centrada. Una pregunta saltada no deja rastro.
+- **Acciones de un mensaje** al pasar el ratón o con el foco; ningún icono fijo sin rótulo.
+- **Caja de texto**: una pastilla `rounded-3xl` con «+» (archivos, carpeta, dibujo; lo que no se pueda usar aquí aparece desactivado y dice por qué), el texto, el modelo y el nivel en una etiqueta que abre el selector, el micrófono y enviar; mientras el tutor responde, el mismo botón detiene. El contexto y el coste solo con «Mostrar detalles técnicos».
+- **Conversación vacía**: la pregunta «¿Qué quieres aprender hoy?», la caja y hasta tres sugerencias en filas de texto con icono.
+- Las partes de un mismo turno del tutor van juntas, sin filetes; el aire grande separa turnos.
+- Una sola flecha ↓ flotante, cuando no se está al final.
+- Herramientas como una línea de actividad plegada; razonamiento solo con detalles técnicos; ecuaciones con KaTeX; tablas sin cajas, con líneas finas.
+- **Preguntas**: en las de una sola respuesta que no se califican, elegir una opción la envía.
 
 ## Inicio
 
