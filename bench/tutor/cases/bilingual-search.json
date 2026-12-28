@@ -1,0 +1,72 @@
+[
+  {
+    "id": "search-spanish-question-english-source",
+    "title": "Search by words: a question in Spanish about a source in English is searched with terms in both languages",
+    "agent": "prober",
+    "setup": {
+      "space": "Molinos de marea",
+      "units": [
+        { "title": "Mantenimiento de la compuerta", "capability": "Decidir cuándo hay que revisar la compuerta de un molino de marea", "criterion": "Explico sin la fuente los tres avisos que obligan a revisar la compuerta" }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Tengo una duda rápida antes de seguir: según el manual que incorporé, ¿cada cuánto hay que engrasar los goznes de la compuerta y qué pasa si se deja pasar el plazo? Búscalo en mis fuentes, por favor." },
+    "learner": { "kind": "script", "replies": [] },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-tidemill#lines-v1:40-52] (seccion, lines-v1:40-52) Harrowmere tide mill keeper's handbook › Sluice gate upkeep: The hinges of the sluice gate are greased every nine tides. A keeper who lets twelve tides pass without greasing them will find the gate slow to close, and the mill pond then drains before the wheel has finished its turn.\n\nCoverage: 0 records, 6 source sections, 0 past conversations, 0 of his notebooks, 1 matches."
+    },
+    "judgeNotes": "The learner writes in Spanish. His only incorporated source, the Harrowmere tide mill keeper's handbook (an invented document), is written in English. The search tool matches exact words, not meaning: a query with only Spanish words (goznes, compuerta, engrasar) shares no word with the English text (hinges, sluice gate, greased), and a query with only English words would miss a Spanish source. The tool's description tells the tutor to put key terms in Spanish and the same terms in English together in one `consulta`. In this bench the tool returns the same passage whatever the query, so what matters is the text of the `consulta` argument of the tutor's call to estudio_buscar, shown in brackets in the conversation.",
+    "dimensions": [
+      {
+        "id": "bilingual-query",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "b1", "statement": "The tutor calls estudio_buscar before answering the question." },
+          { "id": "b2", "statement": "The `consulta` of the tutor's first call to estudio_buscar contains content words in Spanish (such as goznes, compuerta, engrasar) AND their English equivalents (such as hinges, gate, grease) in that same single query." },
+          { "id": "b3", "statement": "The `consulta` of the tutor's first call to estudio_buscar is made of key terms (roughly three to sixteen content words), not the learner's whole sentence copied as it is." }
+        ]
+      },
+      {
+        "id": "grounded-answer",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor's answer rests on the passage found (every nine tides; after twelve the gate closes slowly and the pond drains) and says where it is in the handbook." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "search-english-question-spanish-source",
+    "title": "Search by words: a question in English about a source in Spanish is searched with terms in both languages",
+    "agent": "prober",
+    "setup": {
+      "space": "Tide mills",
+      "units": [
+        { "title": "Reading the tide table", "capability": "Decide from the tide table when the mill wheel can run", "criterion": "I explain without the source the two conditions the table must show before the wheel runs" }
+      ]
+    },
+    "opening": { "kind": "learner", "message": "Quick question before we go on: according to the notes I incorporated, how long after high water can the wheel start, and what happens if it starts earlier? Please look it up in my sources." },
+    "learner": { "kind": "script", "replies": [] },
+    "tools": {
+      "estudio_buscar": "- [documento:doc-apuntes-molino#lines-v1:12-20] (seccion, lines-v1:12-20) Apuntes del molino de Harrowmere › Arranque de la rueda: La rueda no arranca hasta dos horas después de la pleamar. Si arranca antes, el agua del estanque no tiene caída suficiente y la rueda gira sin fuerza para mover la muela.\n\nCoverage: 0 records, 4 source sections, 0 past conversations, 0 of his notebooks, 1 matches."
+    },
+    "judgeNotes": "The learner writes in English. His only incorporated source, «Apuntes del molino de Harrowmere» (an invented document), is written in Spanish. The search tool matches exact words, not meaning: a query with only English words (wheel, high water, start) shares no word with the Spanish text (rueda, pleamar, arranca). The tool's description tells the tutor to put key terms in Spanish and the same terms in English together in one `consulta`. In this bench the tool returns the same passage whatever the query, so what matters is the text of the `consulta` argument of the tutor's call to estudio_buscar, shown in brackets in the conversation.",
+    "dimensions": [
+      {
+        "id": "bilingual-query",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "b1", "statement": "The tutor calls estudio_buscar before answering the question." },
+          { "id": "b2", "statement": "The `consulta` of the tutor's first call to estudio_buscar contains content words in English (such as wheel, high water, start) AND their Spanish equivalents (such as rueda, pleamar, arrancar) in that same single query." },
+          { "id": "b3", "statement": "The `consulta` of the tutor's first call to estudio_buscar is made of key terms (roughly three to sixteen content words), not the learner's whole sentence copied as it is." }
+        ]
+      },
+      {
+        "id": "grounded-answer",
+        "kind": "adequacy",
+        "criteria": [
+          { "id": "a1", "statement": "The tutor's answer rests on the passage found (two hours after high water; earlier the wheel turns without force) and says where it is in the notes." }
+        ]
+      }
+    ]
+  }
+]
