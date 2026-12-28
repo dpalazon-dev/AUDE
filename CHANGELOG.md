@@ -2,7 +2,7 @@
 
 All notable changes to Aude (formerly HarnessAcademico). The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). For changes before the fork, see the [LearnHarness releases](https://github.com/amosblomqvist/learnharness/releases).
 
-## [Unreleased]
+## [0.9.0] - 2026-12-28
 
 A calmer chat: one pill to write in, nothing on screen until it is needed.
 
