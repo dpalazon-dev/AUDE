@@ -13,7 +13,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SidebarProvider } from "../components/ui/sidebar.tsx";
 import { BarraLateralEstudio, MAXIMO_TEMAS_ARBOL, RUTA_PROGRESO, temasDelArbol, type DatosBarraLateral } from "../components/estudio/barra-lateral.tsx";
 import { RUTA_CONOCIMIENTO } from "../components/estudio/conocimiento-ruta.ts";
+import { RUTA_NUEVA_CONVERSACION } from "../components/estudio/conversaciones.ts";
 import { contarNuevas } from "../components/estudio/recomendacion-vigente.ts";
+import { pendiente as pendienteDe } from "../components/estudio/avisos-barra.ts";
 import { planesDesplegados, recordarPlanesDesplegados, recordarPlegadas, seccionesPlegadas } from "../components/estudio/secciones.ts";
 import { InicioEstudio } from "../components/estudio/inicio.tsx";
 import { ActivitySection } from "../components/activity-dock.tsx";
@@ -23,7 +25,7 @@ const AHORA = new Date("2026-11-12T18:00:00");
 const nada = () => {};
 const acciones = {
 	elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, archivarEspacio: nada, recuperarEspacio: nada, traerSinEspacio: nada,
-	abrirAjustes: nada, navegar: nada, abrirPaleta: nada, alternarSeccion: nada, abrirPorDecidir: nada, alternarPlan: nada,
+	abrirAjustes: nada, navegar: nada, abrirPaleta: nada, alternarSeccion: nada, alternarPlan: nada,
 };
 const ciclo = { orientar: "hecho", exponer: "pendiente", reconstruir: "vacio", mantener: "vacio" } as const;
 /** Un tema de un plan; con `unidad`, ya trabajado en esa unidad. */
@@ -65,13 +67,12 @@ const boton = (html: string, testid: string) => html.match(new RegExp(`<button[^
 const activo = (html: string, texto: string) => new RegExp(`data-active="true"[^>]*>(?:(?!<\\/button>)[\\s\\S])*${texto}`).test(html);
 
 describe("BarraLateralEstudio", () => {
-	it("la cabecera lleva el espacio activo como menú, con su inicial y su nombre, y la campana de «Por decidir»", () => {
+	it("la cabecera lleva el espacio activo como menú, con su inicial y su nombre, y ya no la campana de «Por decidir»", () => {
 		const html = barra();
 		assert.match(html, /<button[^>]*data-testid="menu-espacio"[^>]*>[\s\S]*?>G<\/span><span[^>]*>Grafos<\/span><svg[^>]*lucide-chevron-down/);
 		assert.match(boton(html, "menu-espacio"), /\btext-base\b/);
 		assert.match(boton(html, "menu-espacio"), /font-semibold/);
-		assert.match(html, /data-testid="campana"/);
-		assert.match(html, /lucide-bell/);
+		assert.doesNotMatch(html, /data-testid="campana"/, "la campana se fundió con las Recomendaciones en «Pendiente»");
 		// La inicial va en un cuadrado redondeado de 32 px.
 		assert.match(html, /size-8[^"]*rounded-\[10px\][^"]*bg-primary[^"]*text-primary-foreground[^"]*">G</);
 	});
@@ -81,8 +82,8 @@ describe("BarraLateralEstudio", () => {
 		assert.match(barra({ espacios: null }), />Estudio</);
 	});
 
-	it("lleva botón de plegar junto a la campana (también ⌘B o el asa del borde), y plegada sigue a iconos", () => {
-		assert.match(barra(), /data-testid="campana"[\s\S]*?data-sidebar="trigger"[^>]*aria-label="Plegar o desplegar la barra lateral"|data-testid="campana"[\s\S]*?aria-label="Plegar o desplegar la barra lateral"[^>]*data-sidebar="trigger"/);
+	it("lleva botón de plegar junto al espacio (también ⌘B o el asa del borde), y plegada sigue a iconos", () => {
+		assert.match(barra(), /data-testid="menu-espacio"[\s\S]*?data-sidebar="trigger"[^>]*aria-label="Plegar o desplegar la barra lateral"|data-testid="menu-espacio"[\s\S]*?aria-label="Plegar o desplegar la barra lateral"[^>]*data-sidebar="trigger"/);
 		assert.match(barra({}, false), /data-collapsible="icon"/);
 	});
 
@@ -95,26 +96,40 @@ describe("BarraLateralEstudio", () => {
 		assert.match(barra({ atajoPaleta: "⌘K" }), /<kbd[^>]*>⌘K<\/kbd>/);
 	});
 
-	it("la navegación va en orden: Inicio, Planes con su árbol, Biblioteca, Cuadernos, Conversaciones, Conocimiento, Progreso; después Favoritos y, abajo, Ajustes", () => {
+	it("«Nueva conversación» es la primera acción, antes del buscador, y lleva a la conversación vacía", () => {
 		const html = barra();
+		const b = boton(html, "nueva-conversacion");
+		assert.match(b, /aria-label="Nueva conversación"/);
+		assert.match(html, /data-testid="nueva-conversacion"[^>]*>(?:(?!<\/button>)[\s\S])*lucide-square-pen[\s\S]*?>Nueva conversación<\/span>/);
+		assert.ok(html.indexOf('data-testid="nueva-conversacion"') < html.indexOf('data-testid="abrir-paleta"'), "antes del buscador");
+		assert.ok(html.indexOf('data-testid="nueva-conversacion"') < html.indexOf('data-testid="inicio"'), "antes de la navegación");
+		assert.equal(RUTA_NUEVA_CONVERSACION, "/chat/new", "la conversación vacía: no se crea ninguna hasta enviar el primer mensaje");
+	});
+
+	it("la navegación diaria va en orden: Inicio, Planes con su árbol, Biblioteca y Cuadernos; después Recientes, Más y, abajo, Ajustes", () => {
+		const html = barra({
+			recientes: { filas: [{ id: "c1", titulo: "Dudas de Dijkstra", espera: false }], hayMas: false },
+			conProgreso: true, conConocimiento: true, favoritos: [{ tipo: "plan", id: "p1", titulo: "Dominar grafos" }],
+		});
 		const orden = [
 			'data-testid="inicio"', 'data-testid="planes"', 'data-testid="arbol-planes"', 'data-testid="biblioteca"', 'data-testid="cuadernos"',
-			'data-testid="conversaciones-nav"', 'data-testid="conocimiento"', 'data-testid="progreso"', 'data-seccion="favoritos"', 'data-testid="settings-entry"',
+			'data-testid="recientes"', 'data-testid="mas"', 'data-testid="progreso"', 'data-testid="conocimiento"', 'data-seccion="favoritos"', 'data-testid="settings-entry"',
 		].map(m => html.indexOf(m));
 		assert.ok(orden.every(n => n > 0), "todas las entradas están");
 		assert.deepEqual(orden, [...orden].sort((a, b) => a - b), "orden de la barra");
-		for (const [testid, icono] of [["inicio", "house"], ["planes", "layers"], ["biblioteca", "library-big"], ["cuadernos", "calendar"], ["conversaciones-nav", "message-circle"], ["conocimiento", "network"], ["progreso", "chart-line"], ["settings-entry", "settings"]]) {
+		for (const [testid, icono] of [["inicio", "house"], ["planes", "layers"], ["biblioteca", "library-big"], ["cuadernos", "notebook"], ["conocimiento", "network"], ["progreso", "chart-line"], ["settings-entry", "settings"]]) {
 			assert.match(html, new RegExp(`data-testid="${testid}"[^>]*>(?:(?!</button>)[\\s\\S])*?lucide-${icono}`), testid);
 		}
-		assert.doesNotMatch(html, /data-seccion="plan"|data-seccion="conversaciones"|data-seccion="materiales"|>Materiales</);
+		assert.doesNotMatch(html, /lucide-calendar/, "Cuadernos ya no lleva el icono de calendario (el de la fecha)");
+		assert.doesNotMatch(html, /data-testid="conversaciones-nav"|>Conversaciones<|data-seccion="plan"|data-seccion="conversaciones"|data-seccion="materiales"|>Materiales</);
 		const pie = html.slice(html.indexOf('data-slot="sidebar-footer"'));
 		assert.doesNotMatch(pie, /Progreso/);
 		assert.match(pie, /Ajustes/);
 	});
 
 	it("las filas de navegación son las de la referencia (32 px, texto de 14 px, iconos de 16 px) y el activo, un fondo gris redondeado", () => {
-		const html = barra();
-		for (const testid of ["inicio", "planes", "biblioteca", "cuadernos", "conversaciones-nav", "conocimiento", "progreso", "settings-entry"]) {
+		const html = barra({ conProgreso: true, conConocimiento: true });
+		for (const testid of ["inicio", "planes", "biblioteca", "cuadernos", "conocimiento", "progreso", "settings-entry"]) {
 			const b = boton(html, testid);
 			assert.match(b, /\bh-8\b/, testid);
 			assert.match(b, /\btext-base\b/, testid);
@@ -124,8 +139,48 @@ describe("BarraLateralEstudio", () => {
 		}
 	});
 
+	it("«Recientes»: las últimas conversaciones en texto de 14 px, sin icono por fila, con «Ver más» si hay más; sin ninguna, no se pinta", () => {
+		assert.doesNotMatch(barra(), /data-testid="recientes"|>Recientes</);
+		const filas = [{ id: "c1", titulo: "Dudas de Dijkstra", espera: false }, { id: "c2", titulo: "Planaridad", espera: true }];
+		const html = barra({ recientes: { filas, hayMas: false }, ruta: "/chat/c2" });
+		const grupo = html.match(/<div[^>]*data-testid="recientes"[\s\S]*?<\/ul>/)?.[0] ?? "";
+		assert.match(grupo, /<p[^>]*>Recientes<\/p>/);
+		assert.deepEqual([...grupo.matchAll(/data-reciente="([^"]+)"/g)].map(m => m[1]), ["c1", "c2"]);
+		assert.match(grupo, /Dudas de Dijkstra/);
+		assert.doesNotMatch(grupo, /<svg/, "sin icono por fila");
+		assert.match(grupo, /data-reciente="c1"[\s\S]*?\btext-base\b/);
+		assert.match(grupo, /data-reciente="c2"[\s\S]*?data-active="true"/, "la conversación abierta se marca");
+		assert.equal((grupo.match(/data-testid="reciente-espera"/g) ?? []).length, 1, "solo la que espera lleva punto");
+		assert.match(grupo, /data-reciente="c2"[\s\S]*?data-testid="reciente-espera"[\s\S]*?espera tu respuesta/);
+		assert.doesNotMatch(html, /Ver más/);
+		const mas = barra({ recientes: { filas, hayMas: true } });
+		assert.match(mas, /data-testid="ver-mas-conversaciones"[^>]*>(?:(?!<\/button>)[\s\S])*Ver más/);
+	});
+
+	it("«Más» agrupa Progreso y Conocimiento y solo con contenido; sin ninguno, ni el rótulo; la página abierta no desaparece", () => {
+		const vacia = barra();
+		assert.doesNotMatch(vacia, /data-testid="mas"|data-testid="progreso"|data-testid="conocimiento"|>Más</);
+		const soloProgreso = barra({ conProgreso: true });
+		assert.match(soloProgreso, /data-testid="mas"/);
+		assert.match(soloProgreso, /data-testid="progreso"/);
+		assert.doesNotMatch(soloProgreso, /data-testid="conocimiento"/);
+		const soloConocimiento = barra({ conConocimiento: true });
+		assert.match(soloConocimiento, /data-testid="conocimiento"/);
+		assert.doesNotMatch(soloConocimiento, /data-testid="progreso"/);
+		assert.match(barra({ ruta: "/progreso" }), /data-testid="progreso"/);
+		assert.match(barra({ ruta: "/conocimiento" }), /data-testid="conocimiento"/);
+	});
+
+	it("Inicio avisa con un punto si hay repasos para hoy, y con cero no dice nada", () => {
+		const con = barra({ repasosHoy: 2 });
+		assert.match(boton(con, "inicio"), /aria-label="Inicio: 2 repasos para hoy"/);
+		assert.match(con, /data-testid="inicio-aviso"/);
+		assert.match(boton(barra({ repasosHoy: 1 }), "inicio"), /aria-label="Inicio: 1 repaso para hoy"/);
+		assert.doesNotMatch(barra({ repasosHoy: 0 }), /inicio-aviso|aria-label="Inicio:/);
+	});
+
 	it("ya no lista conversaciones, ni «Por decidir» como fila, ni el «+» de planes, ni las unidades sin plan", () => {
-		const html = barra({ porDecidir: 3 });
+		const html = barra({ pendiente: { visible: true, avisos: 3 } });
 		assert.doesNotMatch(html, /data-testid="conversacion"|data-testid="por-decidir"|nuevo-plan-barra|Más acciones de «/);
 		assert.doesNotMatch(html, /Unidades sin plan|Flujo máximo/);
 	});
@@ -139,7 +194,7 @@ describe("BarraLateralEstudio", () => {
 		const feed = { jobs: [], extractions: [{ id: "x1", chatId: "c1", title: "Qué es un grafo", phase: "extracting", startedAt: Date.now() - 5000 }] };
 		const html = barra({ actividad: feed });
 		const actividad = html.indexOf('data-testid="activity-section"');
-		assert.ok(actividad > html.indexOf('data-testid="progreso"') && actividad < html.indexOf('data-testid="settings-entry"'), "entre la navegación y Ajustes");
+		assert.ok(actividad > html.indexOf('data-testid="cuadernos"') && actividad < html.indexOf('data-testid="settings-entry"'), "entre la navegación y Ajustes");
 		assert.match(html, /<div class="-mx-5 group-data-\[collapsible=icon\]:hidden"><section data-testid="activity-section"/);
 		assert.match(html, /data-testid="activity-blob-extraction"/);
 		assert.match(barra({ actividad: feed }, false), /group-data-\[collapsible=icon\]:hidden"><section data-testid="activity-section"/);
@@ -163,18 +218,16 @@ describe("BarraLateralEstudio", () => {
 		}
 	});
 
-	it("«Planes» lleva a /planes y se marca ahí; «Inicio», «Conversaciones» y «Progreso» también se marcan en su ruta", () => {
+	it("«Planes» lleva a /planes y se marca ahí; «Inicio», «Progreso» y «Conocimiento» también se marcan en su ruta", () => {
 		assert.equal(activo(barra(), "Planes"), false);
 		assert.ok(activo(barra({ ruta: "/planes" }), "Planes"));
 		assert.ok(activo(barra({ ruta: "/" }), "Inicio"));
 		assert.equal(activo(barra({ ruta: "/planes" }), "Inicio"), false);
-		for (const ruta of ["/conversaciones", "/chat/c2"]) assert.ok(activo(barra({ ruta }), "Conversaciones"), ruta);
-		assert.equal(activo(barra(), "Conversaciones"), false);
 		assert.equal(RUTA_CONOCIMIENTO, "/conocimiento");
-		assert.equal(activo(barra(), "Conocimiento"), false);
+		assert.equal(activo(barra({ conConocimiento: true }), "Conocimiento"), false);
 		assert.ok(activo(barra({ ruta: "/conocimiento" }), "Conocimiento"));
 		assert.equal(RUTA_PROGRESO, "/progreso");
-		assert.equal(activo(barra(), "Progreso"), false);
+		assert.equal(activo(barra({ conProgreso: true }), "Progreso"), false);
 		assert.ok(activo(barra({ ruta: "/progreso" }), "Progreso"));
 	});
 
@@ -266,13 +319,14 @@ describe("BarraLateralEstudio: árbol de planes", () => {
 		assert.match(plan(html, "p2"), /Kolmogórov/);
 	});
 
-	it("un plan sin temas lo dice", () => {
+	it("un plan sin temas no pinta nada dentro, ni «Sin temas todavía.»", () => {
 		const html = barra({ planes: { planes: [{ ...PLANES.planes[0]!, elementos: [] }], sinPlan: [] } });
-		assert.match(html, /Sin temas todavía/);
+		assert.doesNotMatch(html, /Sin temas todavía/);
+		assert.doesNotMatch(plan(html, "p1"), /data-tema=/);
 	});
 
-	it("sin planes, o mientras se leen, no hay árbol; sin planes dice que no hay", () => {
-		assert.match(barra({ planes: { planes: [], sinPlan: [] } }), /data-testid="sin-planes"[^>]*>Aún no hay planes\./);
+	it("sin planes, o mientras se leen, no hay árbol ni texto de vacío", () => {
+		assert.doesNotMatch(barra({ planes: { planes: [], sinPlan: [] } }), /data-testid="arbol-planes"|data-testid="sin-planes"|Aún no hay planes/);
 		assert.doesNotMatch(barra({ planes: null }), /data-testid="arbol-planes"|data-testid="sin-planes"/);
 	});
 
@@ -294,7 +348,7 @@ describe("BarraLateralEstudio: Favoritos", () => {
 	] as const;
 
 	it("va tras la navegación, bajo un filete fino, con la etiqueta gris de 14 px y su chevrón arriba si está desplegada", () => {
-		const html = barra();
+		const html = barra({ favoritos: FAVORITOS });
 		const grupo = html.match(/<div[^>]*data-testid="favoritos"[^>]*>/)?.[0] ?? "";
 		assert.match(grupo, /border-t border-sidebar-border/);
 		const c = cabecera(html);
@@ -307,10 +361,9 @@ describe("BarraLateralEstudio: Favoritos", () => {
 		assert.match(c, />Favoritos<svg[^>]*lucide-chevron-up/);
 	});
 
-	it("sin favoritos, una línea gris breve dice cómo marcarlos", () => {
-		const s = seccion(barra());
-		assert.match(s, /Marca planes con la estrella para tenerlos aquí\./);
-		assert.doesNotMatch(s, /data-favorito=/);
+	it("sin favoritos no se pinta la sección: ni cabecera ni la línea que decía cómo marcarlos", () => {
+		const html = barra();
+		assert.doesNotMatch(html, /data-testid="favoritos"|data-seccion="favoritos"|Favoritos|Marca planes con la estrella/);
 	});
 
 	it("cada favorito, con su icono: estrella para los planes, documento para documentos y cuadernos", () => {
@@ -343,28 +396,38 @@ describe("BarraLateralEstudio: Favoritos", () => {
 	});
 });
 
-describe("BarraLateralEstudio: campana de «Por decidir» (ticket 02 de la segunda ronda)", () => {
-	it("con decisiones pendientes, la campana lo dice y lleva el total en una insignia de acento", () => {
-		const html = barra({ porDecidir: 3 });
-		assert.match(boton(html, "campana"), /aria-label="Por decidir: 3 pendientes"/);
-		assert.match(html, /data-testid="campana-insignia"[^>]*>3</);
-		assert.match(html, /<span[^>]*class="[^"]*bg-primary[^"]*text-primary-foreground[^"]*"[^>]*data-testid="campana-insignia"|data-testid="campana-insignia"[^>]*class="[^"]*bg-primary/);
+describe("BarraLateralEstudio: «Pendiente» (D5: Por decidir y Recomendaciones, fundidas)", () => {
+	it("con algo que espera, lleva el total en una insignia de acento y lo dice en su etiqueta", () => {
+		const html = barra({ pendiente: { visible: true, avisos: 3 } });
+		assert.match(boton(html, "pendiente"), /aria-label="Pendiente: 3 cosas esperan tu decisión"/);
+		assert.match(html, /data-testid="pendiente-aviso"[^>]*>3</);
+		assert.match(html, /data-testid="pendiente-aviso"[^>]*class="[^"]*bg-primary[^"]*text-primary-foreground|class="[^"]*bg-primary[^"]*text-primary-foreground[^"]*"[^>]*data-testid="pendiente-aviso"/);
+		assert.match(html, /data-testid="pendiente"[^>]*>(?:(?!<\/button>)[\s\S])*lucide-bell[\s\S]*?>Pendiente</);
+		assert.match(barra({ pendiente: { visible: true, avisos: 1 } }), /aria-label="Pendiente: 1 cosa espera tu decisión"/);
+		assert.match(barra({ pendiente: { visible: true, avisos: 12 } }), /data-testid="pendiente-aviso"[^>]*>9\+</);
 	});
 
-	it("una sola decisión lo dice en singular; más de nueve, «9+»", () => {
-		assert.match(barra({ porDecidir: 1 }), /aria-label="Por decidir: 1 pendiente"/);
-		assert.match(barra({ porDecidir: 12 }), /data-testid="campana-insignia"[^>]*>9\+</);
+	it("va entre Inicio y Planes, y lleva a la página de Pendiente, que se marca activa en su ruta", () => {
+		const html = barra({ pendiente: { visible: true, avisos: 1 } });
+		assert.ok(html.indexOf('data-testid="inicio"') < html.indexOf('data-testid="pendiente"') && html.indexOf('data-testid="pendiente"') < html.indexOf('data-testid="planes"'));
+		assert.ok(activo(barra({ pendiente: { visible: true, avisos: 1 }, ruta: "/recomendaciones" }), "Pendiente"));
+		assert.equal(activo(html, "Pendiente"), false);
 	});
 
-	it("sin decisiones pendientes, o mientras se leen, la campana sigue ahí pero sin insignia ni fila de «Por decidir»", () => {
-		for (const html of [barra({ porDecidir: 0 }), barra()]) {
-			assert.match(boton(html, "campana"), /aria-label="Por decidir"/);
-			assert.doesNotMatch(html, /campana-insignia|data-testid="por-decidir"|>Por decidir</);
+	it("con recomendaciones ya vistas sigue ahí, pero sin número ni insignia", () => {
+		const html = barra({ pendiente: { visible: true, avisos: 0 } });
+		assert.match(html, /data-testid="pendiente"/);
+		assert.doesNotMatch(html, /pendiente-aviso|aria-label="Pendiente:/);
+	});
+
+	it("sin nada pendiente, la entrada no existe: ni campana ni «Recomendaciones» permanentes", () => {
+		for (const html of [barra(), barra({ pendiente: { visible: false, avisos: 0 } })]) {
+			assert.doesNotMatch(html, /data-testid="pendiente"|data-testid="recomendaciones"|data-testid="campana"|>Pendiente<|>Recomendaciones<|lucide-lightbulb|lucide-bell/);
 		}
 	});
 
-	it("plegada la barra a iconos, la campana sigue a la vista", () => {
-		assert.match(barra({ porDecidir: 2 }, false), /data-testid="campana-insignia"/);
+	it("plegada la barra a iconos, el aviso sigue a la vista", () => {
+		assert.match(barra({ pendiente: { visible: true, avisos: 2 } }, false), /data-testid="pendiente-aviso"/);
 	});
 });
 
@@ -439,21 +502,20 @@ describe("InicioEstudio", () => {
 		proximos: [{ dia: "2026-11-13", unidades: [{ unitId: "u5", titulo: "Coloreado", tarea: "libre" }] }, { dia: "2026-11-16", unidades: [{ unitId: "u6", titulo: "Emparejamientos", tarea: "aplicada" }] }],
 		abierto: { chatId: "c1", titulo: "Dudas de Dijkstra", fecha: "2026-11-12T10:00:00.000Z", abierto: ["¿Por qué falla con pesos negativos?"], siguiente: "Probar Bellman-Ford" },
 	};
-	const AGENDA = { datos: { hoy: "2026-11-12", dias: {} }, onRangos: () => {} };
 	const RITMO = { hoy: "2026-11-12", diasEstudiados: 4, racha: 2, repasos: { total: 2, aTiempo: 1 }, intentosPorSemana: [1, 0, 2, 3], tendencia: "sube" as const, actividad: [] };
 	const inicio = (props: Partial<React.ComponentProps<typeof InicioEstudio>> = {}) =>
-		renderToStaticMarkup(<InicioEstudio espacio="Grafos" lectura={COMPLETA} unidades={[]} agenda={AGENDA} ahora={AHORA} ocupado={false} error={null} acciones={accionesInicio} {...props} />);
+		renderToStaticMarkup(<InicioEstudio espacio="Grafos" lectura={COMPLETA} ocupado={false} error={null} acciones={accionesInicio} {...props} />);
 
-	it("cabecera con saludo en la letra de títulos y acciones rápidas, sin cuadro de mensaje", () => {
+	it("cabecera con la pregunta en la letra de títulos y sugerencias, sin cuadro de mensaje ni acciones rápidas", () => {
 		const html = inicio();
-		assert.match(html, /<h1[^>]*font-title[^>]*>(Buenos días|Buenas tardes|Buenas noches)<\/h1>/);
-		assert.doesNotMatch(html, /<textarea|Empezar conversación/);
-		assert.match(html, /data-ficha="tutor"[^>]*>.*Preguntar al tutor<\/button>/);
+		assert.match(html, /<h1[^>]*font-title[^>]*>¿Qué quieres aprender hoy\?<\/h1>/);
+		assert.doesNotMatch(html, /<textarea|Empezar conversación|Acciones rápidas|data-ficha="(tutor|material|nota|practicar|prueba)"/);
+		assert.match(html, /data-sugerencia="tutor"[^>]*>.*Preguntar una duda<\/button>/);
 	});
 
-	it("no pinta la bandeja «Por decidir» sin datos: va en la barra lateral", () => {
+	it("no pinta la bandeja «Pendiente» sin datos: va en la barra lateral", () => {
 		for (const html of [inicio(), inicio({ lectura: VACIA })]) {
-			assert.doesNotMatch(html, /Por decidir|Nada pendiente de tu decisión/);
+			assert.doesNotMatch(html, /Por decidir|Pendiente|Nada pendiente de tu decisión/);
 			assert.doesNotMatch(html, />(Confirmar|Descartar|Aplicar|Rechazar)</);
 		}
 	});
@@ -478,19 +540,10 @@ describe("InicioEstudio", () => {
 });
 
 describe("Recomendaciones en la barra", () => {
-	it("el enlace «Recomendaciones» va tras Progreso y, con nuevas, muestra el aviso con su número", () => {
-		const html = barra({ recomendacionesNuevas: 2 });
-		assert.ok(html.indexOf('data-testid="progreso"') < html.indexOf('data-testid="recomendaciones"'));
-		assert.match(html, /aria-label="Recomendaciones: 2 nuevas"/);
-		assert.match(html, /data-testid="recomendaciones-aviso"[^>]*>2</);
-		assert.doesNotMatch(barra({ recomendacionesNuevas: 0 }), /recomendaciones-aviso/);
-		assert.match(barra({ recomendacionesNuevas: 1 }), /aria-label="Recomendaciones: 1 nueva"/);
-		assert.match(barra({ recomendacionesNuevas: 12 }), /data-testid="recomendaciones-aviso"[^>]*>9\+</);
-	});
-
-	it("sin nuevas, el enlace no lleva número en su etiqueta; con la ruta, se marca activo", () => {
-		assert.doesNotMatch(barra(), /aria-label="Recomendaciones:/);
-		assert.ok(activo(barra({ ruta: "/recomendaciones" }), "Recomendaciones"));
+	it("ya no hay entrada «Recomendaciones»: viven en «Pendiente», que las cuenta junto a las decisiones", () => {
+		const html = barra({ pendiente: pendienteDe({ porDecidir: 1, recomendaciones: [{ mostradaEn: null }, { mostradaEn: null }] }) });
+		assert.doesNotMatch(html, /data-testid="recomendaciones"|>Recomendaciones</);
+		assert.match(html, /aria-label="Pendiente: 3 cosas esperan tu decisión"/);
 	});
 
 	it("contarNuevas: null y lista vacía dan 0; cuenta las que no se han mostrado", () => {

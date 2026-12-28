@@ -716,7 +716,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 		assert.equal(tarjeta.querySelectorAll("[data-aceptar-propuesta]").length, 2, "la conexión no se acepta");
 		assert.equal(tarjeta.querySelectorAll("[data-descartar-propuesta]").length, 3);
 		assert.match(tarjeta.querySelector('[data-campo-propuesta="respuesta"]')!.textContent!, /Porque es el primero/);
-		assert.match(tarjeta.textContent!, /Quedará en «Por decidir»/);
+		assert.match(tarjeta.textContent!, /Quedará en «Pendiente»/);
 		assert.deepEqual(p.vistos(), ["uno"]);
 		assert.equal(s.llamadas.filter(l => /propuesta/.test(l.op)).length, 0, "nada se acepta solo");
 	});
@@ -805,7 +805,7 @@ describe("propuestas del tutor en el margen (12d)", () => {
 		const p = await conOfertas(s);
 		await pulsar(p, '[data-propuesta="hecho"] [data-aceptar-propuesta]');
 		await p.esperar(50);
-		assert.match(p.doc.querySelector('[data-propuesta="hecho"][data-estado="aceptada"]')!.textContent!, /Por decidir/);
+		assert.match(p.doc.querySelector('[data-propuesta="hecho"][data-estado="aceptada"]')!.textContent!, /Pendiente/);
 		assert.deepEqual(textos(s), ["|uno"]);
 	});
 

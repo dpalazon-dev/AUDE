@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { GRUPOS } from "./ciclo";
 import { llamarEstudio } from "./llamar";
 import { FALLO, TAREA } from "./intento";
-import { GraficoActividad } from "./ritmo";
+import { DIAS_PARA_LA_SEMANA, diasDeEstaSemana, diasEstudiados, GraficoActividad } from "./ritmo";
 import { useAtajoPaleta } from "./atajo-paleta";
 import { rutaPlan } from "./plan";
 import { RUTA_CONOCIMIENTO } from "./conocimiento-ruta";
@@ -228,7 +228,7 @@ function Planes({ planes, navegar }: { planes: Carga<LecturaPlanes>; navegar(rut
 				})}
 			</ul>
 			<Subseccion titulo="Ciclo de las unidades" origen="calculado" nota={unidades === 0 ? undefined : "En qué estado está cada grupo del ciclo en las unidades del espacio, según lo que has hecho en ellas."}>
-				{unidades === 0 ? <p className="text-sm text-muted-foreground">Ningún tema tiene unidad todavía. Pulsa «Trabajar» en un tema para empezar.</p> : (
+				{unidades === 0 ? <p className="text-sm text-muted-foreground">Ningún tema tiene unidad todavía. Pulsa «Empezar» en uno de tus temas.</p> : (
 					<ul className="space-y-3" data-testid="ciclo-unidades">
 						{GRUPOS.map(g => {
 							const n = ciclo[g.id], total = n.hecho + n.pendiente + n.vacio;
@@ -437,7 +437,11 @@ export function ProgresoEstudio({ progreso, actividad, planes = "cargando", inic
 					<Subseccion titulo="Actividad del año" origen="calculado">
 						{actividad === "cargando" ? <p className="text-sm text-muted-foreground">Cargando…</p>
 							: actividad === "fallo" ? <p className="text-sm text-muted-foreground">No se pudo leer la actividad. Se volverá a intentar con el próximo cambio.</p>
-							: <GraficoActividad actividad={actividad} />}
+							: <>
+								{/* La frecuencia de la semana salió de Inicio (D6 del 16-dic-2026): aquí, y solo con datos que la hagan útil. */}
+								{diasEstudiados(actividad) >= DIAS_PARA_LA_SEMANA && <p data-testid="esta-semana" className="mb-2 text-sm">Esta semana has estudiado {diasDeEstaSemana(actividad)} de 7 días.</p>}
+								<GraficoActividad actividad={actividad} />
+							</>}
 					</Subseccion>
 					<div>
 						<div className="mb-3 flex items-center gap-2">

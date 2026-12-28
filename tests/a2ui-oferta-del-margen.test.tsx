@@ -114,7 +114,7 @@ describe("vista", () => {
 
 	it("el hecho: la afirmación, la cita con su página y lo que pasará al aceptar", () => {
 		const html = renderToStaticMarkup(<OfertaDelMargenVista estado="pendiente" tipo="hecho" afirmacion="Uno es el primero." cita="uno es el primero" pagina={2} aceptar={() => {}} descartar={() => {}} />);
-		assert.match(html, /Propone un hecho para tu base[\s\S]*Uno es el primero\.[\s\S]*«uno es el primero»[\s\S]*\(p\. 2\)[\s\S]*Quedará en «Por decidir»[\s\S]*>Guardar en Por decidir<[\s\S]*>Descartar</);
+		assert.match(html, /Propone un hecho para tu base[\s\S]*Uno es el primero\.[\s\S]*«uno es el primero»[\s\S]*\(p\. 2\)[\s\S]*Quedará en «Pendiente»[\s\S]*>Guardar en Pendiente<[\s\S]*>Descartar</);
 	});
 
 	it("la conexión es un enlace al destino, sin botón de aceptar", () => {
@@ -133,7 +133,7 @@ describe("vista", () => {
 	it("resuelta: una línea que dice dónde quedó, sin botones", () => {
 		const pregunta = renderToStaticMarkup(<OfertaDelMargenVista estado="aceptada" tipo="recuperacion" pregunta="¿Por qué?" respuesta="Sí." />);
 		assert.match(pregunta, /Pregunta añadida tras el párrafo/);
-		assert.match(renderToStaticMarkup(<OfertaDelMargenVista estado="aceptada" tipo="hecho" afirmacion="A" cita="a" pagina={1} />), /Guardado como borrador: míralo en «Por decidir»/);
+		assert.match(renderToStaticMarkup(<OfertaDelMargenVista estado="aceptada" tipo="hecho" afirmacion="A" cita="a" pagina={1} />), /Guardado como borrador: míralo en «Pendiente»/);
 		assert.doesNotMatch(pregunta, /<button[^>]*data-(aceptar|descartar)/);
 	});
 });
@@ -185,9 +185,9 @@ describe("las acciones son funciones locales que llaman a Estudio sin abrir turn
 		window.addEventListener(EVENTO_DECISION, despues);
 		try {
 			const m = await montarSuperficie(ofertaDelMargen(HECHO));
-			await m.pulsar(m.boton(/Guardar en Por decidir/));
+			await m.pulsar(m.boton(/Guardar en Pendiente/));
 			assert.match(m.host.querySelector('[role="alert"]')?.textContent ?? "", /La cita no se verifica/);
-			assert.equal(m.boton(/Guardar en Por decidir/)?.hasAttribute("disabled"), false);
+			assert.equal(m.boton(/Guardar en Pendiente/)?.hasAttribute("disabled"), false);
 		} finally {
 			window.removeEventListener(EVENTO_DECISION, despues);
 		}

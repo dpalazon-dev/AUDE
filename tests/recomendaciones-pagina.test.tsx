@@ -34,6 +34,7 @@ beforeEach(() => {
 		if (operation === "recomendaciones") return Response.json({ result: lista });
 		if (operation === "superficie") return Response.json({ result: { surface: recomendacionDelTutor({ id: input.id!, estado: "vigente", tipo: "planificar-tarea", titulo: `Tarea ${input.id}`, consejo: `Plantea «Tarea ${input.id}» antes de empezar`, porque: "Sigue pendiente.", visto: "Visto.", recomendado: "Recomendado." }) } });
 		if (operation === "mostrada-recomendacion" && mostradaFalla) return Response.json({ error: "Esta recomendación ya no está vigente." }, { status: 409 });
+		if (operation === "por-decidir") return Response.json({ result: { planes: [], cambios: [], sugerencias: [], borradores: [] } });
 		return Response.json({ result: {} });
 	}) as typeof fetch;
 });

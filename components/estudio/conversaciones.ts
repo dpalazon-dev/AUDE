@@ -4,6 +4,9 @@ import { unidadesEnOrden } from "./planes";
 /** La página con la lista de conversaciones del espacio activo. */
 export const RUTA_CONVERSACIONES = "/conversaciones";
 
+/** La conversación vacía: no se crea ninguna hasta enviar el primer mensaje. */
+export const RUTA_NUEVA_CONVERSACION = "/chat/new";
+
 /** De dónde se abrió una conversación (ticket 03 de la segunda ronda); las antiguas sin registro, por su unidad. */
 export type OrigenConversacion = "unidad" | "pasaje" | "intento" | "libre";
 

@@ -65,6 +65,18 @@ const FILAS = ["L", "", "X", "", "V", "", ""];
 
 type Celda = { dia: string; n: number } | null;
 
+/** Los días estudiados a partir de los que Progreso enseña la frecuencia de la semana (D6 del 16-dic-2026). */
+export const DIAS_PARA_LA_SEMANA = 7;
+
+/** Cuántos días de la serie tienen actividad. */
+export const diasEstudiados = (actividad: LecturaRitmo["actividad"]): number => actividad.filter(d => d.n > 0).length;
+
+/** Cuántos días con actividad lleva la semana en curso (de lunes al último día de la serie, que es hoy). */
+export function diasDeEstaSemana(actividad: LecturaRitmo["actividad"]): number {
+	const hoy = actividad.at(-1);
+	return hoy ? diasEstudiados(actividad.slice(-(diaDeSemana(hoy.dia) + 1))) : 0;
+}
+
 /** Las columnas de semana, de lunes a domingo: huecos antes del primer día y después del último. */
 function semanas(actividad: LecturaRitmo["actividad"]): Celda[][] {
 	if (!actividad.length) return [];
@@ -75,7 +87,7 @@ function semanas(actividad: LecturaRitmo["actividad"]): Celda[][] {
 
 /** Un año de actividad en una rejilla de semanas, con las intensidades de la agenda y un resumen para quien no la ve. */
 export function GraficoActividad({ actividad }: { actividad: LecturaRitmo["actividad"] }) {
-	const estudiados = actividad.filter(d => d.n > 0).length;
+	const estudiados = diasEstudiados(actividad);
 	const columnas = semanas(actividad);
 	const resumen = estudiados === 0 ? "Ningún día estudiado en el último año." : `${dias(estudiados)} ${estudiados === 1 ? "estudiado" : "estudiados"} en el último año.`;
 	return (

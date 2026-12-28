@@ -4,7 +4,7 @@
 
 From the installer to your first practice attempt, in five steps. The animations show the interface translated into English for illustration: the app itself is currently in Spanish only. The data is made up. Installation, folders and settings are covered in [First run](first-run.md).
 
-> **In-app tutorial.** The first time you open Aude, a guided tutorial highlights the real interface and asks you to do each step (connect a model, optionally prepare PDF reading and voice dictation, create a space and a plan, write in a notebook, practise); it moves on when you actually do it. After you create your plan, a "Conoce la app" tour walks you through every section of the sidebar (spaces, search, Por decidir, Inicio, Planes, Biblioteca, Cuadernos, Conversaciones, Conocimiento (five steps: what the base holds, where it comes from, where you confirm what enters, how to read the graph and a node's detail), Progreso, Recomendaciones and Ajustes), highlights what matters in each one and moves on with **Siguiente**; **Anterior** goes back and **Saltar el recorrido** skips the whole block. Anything you have already done is skipped. To repeat it: **Settings → General → Repetir el tutorial**, or **Ayuda → Repetir el tutorial** in the app menu. To see only the tour of the sections, without doing anything: **Settings → General → Recorrer la app**, or **Recorrer la app** in the palette (Ctrl+K) or in **Ayuda** in the app menu. Esc closes it, with a confirmation.
+> **In-app tutorial.** The first time you open Aude, a guided tutorial highlights the real interface and asks you to do each step (connect a model, optionally prepare PDF reading and voice dictation, create a space and a plan, write in a notebook, practise); it moves on when you actually do it. After you create your plan, a "Conoce la app" tour walks you through every section of the sidebar (spaces, search, Pendiente, Inicio, Planes, Biblioteca, Cuadernos, Conversaciones, Conocimiento (five steps: what the base holds, where it comes from, where you confirm what enters, how to read the graph and a node's detail), Progreso, Recomendaciones and Ajustes), highlights what matters in each one and moves on with **Siguiente**; **Anterior** goes back and **Saltar el recorrido** skips the whole block. Anything you have already done is skipped. To repeat it: **Settings → General → Repetir el tutorial**, or **Ayuda → Repetir el tutorial** in the app menu. To see only the tour of the sections, without doing anything: **Settings → General → Recorrer la app**, or **Recorrer la app** in **Ayuda** in the app menu. Esc closes it, with a confirmation.
 
 ## 1. Choose where your data lives
 
@@ -29,9 +29,9 @@ If you use [Claude Code](claude-code.md), turn it on in **Ajustes**. Then pick a
 
 ## 3. Create a space and its plan
 
-![A new space from the space menu, "Create plan" with the goal, and the topics the tutor proposes, applied from "To decide"](assets/first-steps/3-plan.gif)
+![A new space from the space menu, "Create plan" with the goal, and the topics the tutor proposes, applied from "Pending"](assets/first-steps/3-plan.gif)
 
-Create one space per subject from the sidebar's space menu. In Inicio, press **Crear plan** and write what you want to be able to do in the end. Then ask the tutor for a route: its units arrive as proposals and only enter the plan once you confirm them in **Por decidir**.
+Create one space per subject from the sidebar's space menu. In Inicio, press **Crear plan** and write what you want to be able to do in the end. Then ask the tutor for a route: its units arrive as proposals and only enter the plan once you confirm them in **Pendiente**.
 
 ## 4. Write in your own words
 

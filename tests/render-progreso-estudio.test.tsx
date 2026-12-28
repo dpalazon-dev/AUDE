@@ -213,6 +213,13 @@ describe("ProgresoEstudio", () => {
 		assert.equal([...html.matchAll(/data-dia="/g)].length, 365);
 	});
 
+	it("la frecuencia de la semana solo aparece con 7 días estudiados o más", () => {
+		const seis = { "2026-11-02": 1, "2026-11-03": 1, "2026-11-04": 1, "2026-11-05": 1, "2026-11-09": 1, "2026-11-10": 1 };
+		assert.doesNotMatch(pintar({ actividad: actividad(seis) }), /data-testid="esta-semana"/);
+		// El 15 de nov de 2026 es domingo: su semana va del 9 al 15.
+		assert.match(pintar({ actividad: actividad({ ...seis, "2026-11-12": 1 }) }).replace(/<!-- -->/g, ""), /Esta semana has estudiado 3 de 7 días\./);
+	});
+
 	it("el año de actividad se lee aparte: mientras carga o si falla, el resto de Progreso no espera", () => {
 		const cargando = pintar({ actividad: "cargando" });
 		assert.match(cargando, /Unidades por etapa/);
