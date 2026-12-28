@@ -144,7 +144,7 @@ describe("Sugerencias", () => {
 		const html = inicio();
 		const ul = html.match(/<ul aria-label="Sugerencias"[\s\S]*?<\/ul>/)![0];
 		assert.match(ul, /data-sugerencia="repasar"[^>]*>(?:(?!<\/button>)[\s\S])*<svg[\s\S]*?Repasar «Recorridos BFS y DFS»<\/button>/);
-		assert.match(ul, /data-sugerencia="tutor"[^>]*>(?:(?!<\/button>)[\s\S])*<svg[\s\S]*?Preguntar una duda al tutor<\/button>/);
+		assert.match(ul, /data-sugerencia="tutor"[^>]*>(?:(?!<\/button>)[\s\S])*<svg[\s\S]*?Preguntar una duda<\/button>/);
 		assert.match(ul, /data-sugerencia="material"[^>]*>(?:(?!<\/button>)[\s\S])*<svg[\s\S]*?Añadir un material para estudiar<\/button>/);
 		assert.doesNotMatch(html, /<textarea|Mensaje al tutor|Empezar conversación/);
 		for (const fuera of ["Acciones rápidas", "Plan en curso", "Actividad reciente", "Ver toda la actividad", "inicio-acciones", "inicio-plan", "inicio-actividad"]) assert.doesNotMatch(html, new RegExp(fuera), fuera);
@@ -163,7 +163,7 @@ describe("Sugerencias", () => {
 	});
 
 	it("están también con el inicio todavía leyéndose", () => {
-		assert.match(inicio({ lectura: null }), /Preguntar una duda al tutor/);
+		assert.match(inicio({ lectura: null }), /Preguntar una duda/);
 	});
 
 	it("cada una llama a su acción; la duda lleva la unidad de contexto del paso", () => {

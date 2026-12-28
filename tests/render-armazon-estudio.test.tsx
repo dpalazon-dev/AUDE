@@ -510,7 +510,7 @@ describe("InicioEstudio", () => {
 		const html = inicio();
 		assert.match(html, /<h1[^>]*font-title[^>]*>¿Qué quieres aprender hoy\?<\/h1>/);
 		assert.doesNotMatch(html, /<textarea|Empezar conversación|Acciones rápidas|data-ficha="(tutor|material|nota|practicar|prueba)"/);
-		assert.match(html, /data-sugerencia="tutor"[^>]*>.*Preguntar una duda al tutor<\/button>/);
+		assert.match(html, /data-sugerencia="tutor"[^>]*>.*Preguntar una duda<\/button>/);
 	});
 
 	it("no pinta la bandeja «Pendiente» sin datos: va en la barra lateral", () => {

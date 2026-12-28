@@ -31,6 +31,7 @@ import { useServerEvent, useServerResync } from "@/components/server-events";
 import { cambiarPlan, llamarEstudio } from "./llamar";
 import { useAbrirConversacion } from "./abrir-conversacion";
 import { empezarTema } from "./empezar-tema";
+import { PREGUNTA_VACIA } from "./sugerencias-vacia";
 import { rutaIntento, rutaPracticar } from "./intento";
 import { usePorDecidir } from "./por-decidir";
 import { isoLocal } from "./agenda";
@@ -114,7 +115,7 @@ export function InicioEstudio({ lectura, sinModelos = false, sinPlanes = false, 
 				<div className="mx-auto grid max-w-[1320px] gap-8 xl:gap-10 xl:has-[aside_section]:grid-cols-[minmax(0,1fr)_360px]">
 					<div className="flex min-w-0 flex-col gap-8">
 						<header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-							<h1 className="font-title titulo-pagina min-w-0 font-semibold leading-tight tracking-tight">¿Qué quieres aprender hoy?</h1>
+							<h1 className="font-title titulo-pagina min-w-0 font-semibold leading-tight tracking-tight">{PREGUNTA_VACIA}</h1>
 						</header>
 						{error && <p role="alert" className="-mt-4 text-sm text-destructive">{error}</p>}
 						{sinModelos && acciones.configurarModelos && (
@@ -323,7 +324,7 @@ export function sugerenciasDeInicio(lectura: LecturaInicio | null, contexto: Uni
 	const repaso = lectura ? repasosFijados(lectura)[0] : undefined;
 	const todas: SugerenciaDeInicio[] = [
 		...(repaso ? [{ id: "repasar" as const, texto: `Repasar «${partirTitulo(repaso.titulo).titulo}»`, icono: RotateCwIcon, hacer: () => acciones.repasar(repaso) }] : []),
-		{ id: "tutor", texto: "Preguntar una duda al tutor", icono: MessageCircleIcon, hacer: () => acciones.preguntarTutor(contexto) },
+		{ id: "tutor", texto: "Preguntar una duda", icono: MessageCircleIcon, hacer: () => acciones.preguntarTutor(contexto) },
 		{ id: "material", texto: "Añadir un material para estudiar", icono: PlusIcon, hacer: acciones.anadirMaterial },
 		...(acciones.abrirNotas ? [{ id: "nota" as const, texto: "Escribir una nota", icono: NotebookPenIcon, hacer: acciones.abrirNotas }] : []),
 	];

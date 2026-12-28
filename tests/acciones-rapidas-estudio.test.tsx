@@ -158,13 +158,13 @@ it("«Retomar» abre la conversación con algo abierto", async () => {
 	assert.deepEqual(m.llamadas, ["retomar c1"]);
 });
 
-it("«Preguntar una duda al tutor» abre una conversación nueva con la unidad del paso como contexto", async () => {
+it("«Preguntar una duda» abre una conversación nueva con la unidad del paso como contexto", async () => {
 	const m = await montar(CON_PLAN);
 	await m.sugerir("tutor");
 	assert.deepEqual(m.llamadas, ["tutor u2"]);
 });
 
-it("«Preguntar una duda al tutor» sin unidad de contexto abre la conversación sin unidad", async () => {
+it("«Preguntar una duda» sin unidad de contexto abre la conversación sin unidad", async () => {
 	const m = await montar(SIN_PLAN);
 	await m.sugerir("tutor");
 	assert.deepEqual(m.llamadas, ["tutor -"]);
