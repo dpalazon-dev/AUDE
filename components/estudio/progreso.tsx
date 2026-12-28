@@ -228,7 +228,7 @@ function Planes({ planes, navegar }: { planes: Carga<LecturaPlanes>; navegar(rut
 				})}
 			</ul>
 			<Subseccion titulo="Ciclo de las unidades" origen="calculado" nota={unidades === 0 ? undefined : "En qué estado está cada grupo del ciclo en las unidades del espacio, según lo que has hecho en ellas."}>
-				{unidades === 0 ? <p className="text-sm text-muted-foreground">Ningún tema tiene unidad todavía. Pulsa «Trabajar» en un tema para empezar.</p> : (
+				{unidades === 0 ? <p className="text-sm text-muted-foreground">Ningún tema tiene unidad todavía. Pulsa «Empezar» en uno de tus temas.</p> : (
 					<ul className="space-y-3" data-testid="ciclo-unidades">
 						{GRUPOS.map(g => {
 							const n = ciclo[g.id], total = n.hecho + n.pendiente + n.vacio;
