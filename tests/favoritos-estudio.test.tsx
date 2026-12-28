@@ -291,7 +291,7 @@ describe("la barra lateral montada", () => {
 		const acciones = {
 			elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, archivarEspacio: nada, recuperarEspacio: nada, traerSinEspacio: nada,
 			abrirAjustes: llamar("ajustes"), navegar: llamar("navegar"), abrirPaleta: llamar("paleta"), alternarSeccion: llamar("seccion"),
-			abrirPorDecidir: llamar("por-decidir"), alternarPlan: llamar("plan"),
+			alternarPlan: llamar("plan"),
 		};
 		await act(async () => {
 			root!.render(
@@ -312,18 +312,25 @@ describe("la barra lateral montada", () => {
 		return { ...m, llamadas, q, pulsar };
 	}
 
-	it("la campana abre el panel de «Por decidir» y el buscador, la paleta", async () => {
+	it("«Nueva conversación» abre la conversación vacía y el buscador, la paleta", async () => {
 		const p = await pintar();
-		await p.pulsar('[data-testid="campana"]');
+		await p.pulsar('[data-testid="nueva-conversacion"]');
 		await p.pulsar('[data-testid="abrir-paleta"]');
-		assert.deepEqual(p.llamadas, ["por-decidir", "paleta"]);
+		assert.deepEqual(p.llamadas, ["navegar /chat/new", "paleta"]);
 	});
 
-	it("cada fila de la navegación lleva a su página", async () => {
-		const p = await pintar();
-		for (const testid of ["inicio", "planes", "biblioteca", "cuadernos", "conversaciones-nav", "progreso"]) await p.pulsar(`[data-testid="${testid}"]`);
+	it("cada fila de la navegación lleva a su página, también Pendiente, Recientes y «Ver más»", async () => {
+		const p = await pintar({
+			pendiente: { visible: true, avisos: 1 }, conProgreso: true, conConocimiento: true,
+			recientes: { filas: [{ id: "c1", titulo: "Dudas de Dijkstra", espera: false }], hayMas: true },
+		});
+		for (const testid of ["inicio", "pendiente", "planes", "biblioteca", "cuadernos", "progreso", "conocimiento", "ver-mas-conversaciones"]) await p.pulsar(`[data-testid="${testid}"]`);
+		await p.pulsar('[data-reciente="c1"] button');
 		await p.pulsar('[data-testid="settings-entry"]');
-		assert.deepEqual(p.llamadas, ["navegar /", "navegar /planes", "navegar /biblioteca", "navegar /cuadernos", "navegar /conversaciones", "navegar /progreso", "ajustes"]);
+		assert.deepEqual(p.llamadas, [
+			"navegar /", "navegar /recomendaciones", "navegar /planes", "navegar /biblioteca", "navegar /cuadernos", "navegar /progreso", "navegar /conocimiento",
+			"navegar /conversaciones", "navegar /chat/c1", "ajustes",
+		]);
 	});
 
 	it("el título de un plan abre su página; «Ver todo», también; un tema, su unidad o el plan desplazado a ese tema", async () => {

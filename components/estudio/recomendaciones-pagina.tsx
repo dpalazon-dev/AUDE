@@ -1,9 +1,11 @@
 "use client";
 
 /**
- * La página de recomendaciones (`/recomendaciones`): lo que el tutor sugiere ahora en el espacio activo, una tarjeta por
- * Recomendación vigente (la superficie `RecomendacionDelTutor`, con sus acciones). Abrirla las da por vistas: cada una sin
- * ver se anota «mostrada» una sola vez, y la barra lateral deja de avisar.
+ * «Pendiente» (`/recomendaciones`): lo que espera a quien estudia en el espacio activo, en un solo sitio (decisión D5 del
+ * 16-dic-2026). Primero lo que el tutor propone y necesita su visto bueno (la lista de `por-decidir.tsx`: planes, cambios,
+ * unidades y borradores) y después una tarjeta por Recomendación vigente (la superficie `RecomendacionDelTutor`, con sus
+ * acciones). Abrirla da las recomendaciones por vistas: cada una sin ver se anota «mostrada» una sola vez, y la barra
+ * lateral deja de avisar.
  *
  * `RecomendacionesEstudio` es pura (datos dentro, marcado fuera); `PaginaRecomendaciones` la conecta con Estudio y el router.
  */
@@ -13,6 +15,8 @@ import { SuperficieDeRegistro } from "@/components/a2ui/superficie-de-registro";
 import { llamarEstudio } from "./llamar";
 import { BandaSuperior, CabeceraPagina, MARCO_LISTA, Vacio } from "./marco";
 import { useRecomendaciones, type RecomendacionVigente } from "./recomendacion-vigente";
+import { ListaPorDecidir, totalPorDecidir, usePorDecidir, type AccionesPorDecidir } from "./por-decidir";
+import type { LecturaPorDecidir } from "./tipos";
 
 /** Los dos bloques de la página: lo que toca al plan y lo que son detalles; un bloque sin tarjetas no se muestra. */
 export const BLOQUES = [
@@ -20,18 +24,30 @@ export const BLOQUES = [
 	{ titulo: "Detalles", tipos: ["cambiar-enfoque", "preparar-hito", "planificar-tarea"] },
 ] as const;
 
-export function RecomendacionesEstudio({ recomendaciones, navegar }: {
+export function RecomendacionesEstudio({ recomendaciones, navegar, porDecidir }: {
 	/** null mientras se leen. */
 	recomendaciones: RecomendacionVigente[] | null;
 	navegar(ruta: string): void;
+	/** Lo que espera una decisión; sin ello (o mientras se lee), la página solo trae las recomendaciones. */
+	porDecidir?: { lectura: LecturaPorDecidir | null; errorLectura?: boolean; reintentar?(): void; acciones: AccionesPorDecidir };
 }) {
+	const porConfirmar = porDecidir ? totalPorDecidir(porDecidir.lectura) : 0;
+	// El vacío es de la pantalla entera: solo cuando ya se leyó todo y no hay nada de las dos clases.
+	const vacia = recomendaciones?.length === 0 && (porDecidir === undefined || (porDecidir.lectura !== null && porConfirmar === 0));
 	return (
 		<>
 			<BandaSuperior />
 			<div className={MARCO_LISTA}>
-				<CabeceraPagina titulo="Recomendaciones" descripcion="Lo que el tutor te sugiere ahora para tu plan y tu estudio." />
+				<CabeceraPagina titulo="Pendiente" descripcion="Lo que el tutor te propone y lo que te aconseja ahora." />
 				<div className="mt-6 space-y-6">
-					{recomendaciones?.length === 0 && <div data-tutorial="recomendaciones-vacio"><Vacio>Todo en orden. Si veo algo que merezca tu atención, te lo diré aquí.</Vacio></div>}
+					{vacia && <div data-tutorial="recomendaciones-vacio"><Vacio>No tienes nada pendiente de confirmar.</Vacio></div>}
+					{porDecidir && (porConfirmar > 0 || porDecidir.errorLectura) && (
+						<section aria-label="Para confirmar" className="space-y-3" data-testid="para-confirmar">
+							<h2 className="text-sm font-semibold text-muted-foreground">Para confirmar</h2>
+							<p className="text-sm text-muted-foreground">Nada cambia en tu plan ni en tu base de conocimiento sin que lo confirmes.</p>
+							<ListaPorDecidir lectura={porDecidir.lectura} errorLectura={porDecidir.errorLectura} reintentar={porDecidir.reintentar} acciones={porDecidir.acciones} />
+						</section>
+					)}
 					{BLOQUES.map(({ titulo, tipos }) => {
 						const delBloque = recomendaciones?.filter(r => (tipos as readonly string[]).includes(r.tipo)) ?? [];
 						return delBloque.length > 0 && (
@@ -54,6 +70,7 @@ export function RecomendacionesEstudio({ recomendaciones, navegar }: {
 export function PaginaRecomendaciones() {
 	const router = useRouter();
 	const recomendaciones = useRecomendaciones();
+	const { lectura, errorLectura, reintentar, acciones } = usePorDecidir();
 	const anotadas = useRef(new Set<string>());
 	useEffect(() => {
 		for (const r of recomendaciones ?? []) {
@@ -63,5 +80,5 @@ export function PaginaRecomendaciones() {
 			llamarEstudio("mostrada-recomendacion", { id: r.id }).catch(() => {});
 		}
 	}, [recomendaciones]);
-	return <RecomendacionesEstudio recomendaciones={recomendaciones} navegar={(ruta) => router.push(ruta)} />;
+	return <RecomendacionesEstudio recomendaciones={recomendaciones} navegar={(ruta) => router.push(ruta)} porDecidir={{ lectura, errorLectura, reintentar, acciones }} />;
 }

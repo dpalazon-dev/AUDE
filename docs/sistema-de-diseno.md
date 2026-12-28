@@ -191,11 +191,15 @@ Variante B, sobre el chat de [assistant-ui](https://www.assistant-ui.com/), con 
 
 ## Inicio
 
-Panel de hoy: título «Hoy en <espacio>» con el objetivo del plan; la caja de texto como en el chat; debajo, **dos columnas**. A la izquierda, «Siguiente paso» (la acción, su motivo a la vista, un solo botón principal y «Otra cosa», que despliega los demás pasos propuestos) y «Para hoy» (repasos, retomar y el resto de acciones, cada una con su motivo). A la derecha, «Esta semana» (ritmo y agenda) y «Por decidir», si hay algo, con «Revisar».
+Una pregunta, «¿Qué quieres aprender hoy?», sin saludo ni segunda línea. Debajo, «Continuar aprendiendo» (la única acción primaria) y hasta tres sugerencias en filas de texto con icono. A la derecha, tarjetas de seguimiento, solo las que tienen algo que decir: el avance del plan, los próximos hitos, los repasos y «Pendiente». Nada a cero, y cada hecho en un solo sitio: la actividad y la frecuencia de estudio están en Progreso.
 
-## Recomendaciones
+## Barra lateral
 
-Las recomendaciones del tutor tienen su propia página (`/recomendaciones`), en la barra lateral tras Progreso. Es una lista de tarjetas con el marco de las páginas de lista (`MARCO_LISTA`): cabecera «Recomendaciones» con una línea que dice para qué sirve, y una tarjeta por recomendación vigente del espacio activo (la superficie `RecomendacionDelTutor`: lo que el tutor vio, lo que recomienda y una acción principal). Sin ninguna, el estado vacío «El tutor no tiene recomendaciones ahora.». No hay personaje, penumbra, diálogo ni tarjeta en el margen del cuaderno o en la conversación: el tutor no interrumpe. El único aviso es un número en el enlace de la barra, con el estilo de la insignia de la campana (`9+` por encima de nueve), que cuenta las que quien estudia aún no ha visto; abrir la página las da por vistas.
+«Nueva conversación» y el buscador; después Inicio, «Pendiente» (solo mientras hay algo), Planes con su árbol, Biblioteca y Cuadernos; «Recientes», con las últimas seis conversaciones y «Ver más»; «Más», con Progreso y Conocimiento cuando tienen contenido; y Favoritos, si hay alguno. Lo que espera a quien estudia lo dice un punto o un número junto a su entrada; sin nada, no hay nada.
+
+## Pendiente
+
+«Pendiente» (`/recomendaciones`) reúne lo que espera a quien estudia en el espacio activo, con el marco de las páginas de lista (`MARCO_LISTA`). Primero, «Para confirmar»: planes, cambios, unidades y borradores que propone el tutor. Después, una tarjeta por recomendación vigente (la superficie `RecomendacionDelTutor`: lo que el tutor vio, lo que recomienda y una acción principal). Sin nada, «No tienes nada pendiente de confirmar.». No hay personaje, penumbra, diálogo ni tarjeta en el margen del cuaderno o en la conversación: el tutor no interrumpe. El único aviso es un número en la entrada de la barra (`9+` por encima de nueve), que suma las decisiones por tomar y las recomendaciones sin ver; abrir la página da las recomendaciones por vistas.
 
 ## Textos
 

@@ -64,7 +64,7 @@ async function abrirMenu(datos: Partial<DatosBarraLateral> = {}) {
 	const llamadas: string[] = [];
 	const nada = () => {};
 	const acciones = {
-		elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, abrirAjustes: nada, navegar: nada, abrirPaleta: nada, alternarSeccion: nada, abrirPorDecidir: nada,
+		elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, abrirAjustes: nada, navegar: nada, abrirPaleta: nada, alternarSeccion: nada,
 		archivarEspacio: (id: string) => { llamadas.push(`archivar ${id}`); },
 		recuperarEspacio: (id: string) => { llamadas.push(`recuperar ${id}`); },
 		traerSinEspacio: () => { llamadas.push("traer"); },

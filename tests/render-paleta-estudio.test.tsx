@@ -70,8 +70,7 @@ describe("ContenidoPaleta", () => {
 		assert.match(html, /Preguntar al tutor</);
 		assert.match(html, /Nueva unidad/);
 		assert.match(html, /Nuevo cuaderno</, "ticket 09");
-		assert.match(html, /Repetir el tutorial</, "el tutorial se repite desde la paleta");
-		assert.match(html, /Recorrer la app</, "y el recorrido por las secciones, solo");
+		assert.doesNotMatch(html, /Repetir el tutorial|Recorrer la app/, "el tutorial y el recorrido viven en Ajustes, no en la paleta");
 		assert.equal((html.match(/>Documento \d</g) ?? []).length, 5, "sin consulta, solo las primeras fuentes");
 		assert.match(html, /italic[^"]*">Planaridad/, "la unidad propuesta se distingue");
 	});
@@ -164,7 +163,7 @@ describe("⌘K en el armazón", () => {
 			<SidebarProvider open onOpenChange={nada}>
 				<BarraLateralEstudio
 					espacios={{ areas: [], activeAreaId: null }} planes={{ planes: [], sinPlan: [] }} ruta="/" atajoPaleta="Ctrl+K"
-					acciones={{ elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, archivarEspacio: nada, recuperarEspacio: nada, traerSinEspacio: nada, abrirAjustes: nada, navegar: nada, abrirPaleta: nada, alternarSeccion: nada, abrirPorDecidir: nada }}
+					acciones={{ elegirEspacio: nada, crearEspacio: nada, renombrarEspacio: nada, archivarEspacio: nada, recuperarEspacio: nada, traerSinEspacio: nada, abrirAjustes: nada, navegar: nada, abrirPaleta: nada, alternarSeccion: nada }}
 				/>
 			</SidebarProvider>,
 		);

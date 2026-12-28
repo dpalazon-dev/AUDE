@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * La columna de seguimiento del Inicio: tarjetas apiladas junto al contenido (no un panel a toda altura) con lo que
- * Quien estudia ha hecho esta semana (frecuencia, no progreso), las marcas de su plan en curso (marcas, no dominio), los
- * próximos hitos, los próximos repasos y lo que espera decisión. El análisis detallado está en /progreso.
+ * La columna de seguimiento del Inicio: tarjetas apiladas junto al contenido (no un panel a toda altura) con las marcas de
+ * su plan en curso (marcas, no dominio), los próximos hitos, los próximos repasos y lo que espera decisión. Solo se
+ * pintan las que tienen algo que decir (nada a cero). La frecuencia de estudio de la semana pasó a Progreso. El análisis
+ * detallado está en /progreso.
  */
 import type { ReactNode } from "react";
-import { ArrowRightIcon, BoxIcon, ChartColumnIcon, CheckIcon, FlagIcon, LayersIcon, TargetIcon } from "lucide-react";
+import { ArrowRightIcon, BoxIcon, FlagIcon, LayersIcon, TargetIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { sumar, type DatosAgenda } from "./agenda";
+import { sumar } from "./agenda";
 import { ListaPorDecidirHoy } from "./panel-hoy";
 import { BarraProgreso } from "./marco";
 import { contarPlanes } from "./progreso";
@@ -41,8 +42,6 @@ const etiquetaDia = (dia: string, hoy: string) => {
 	return capitalizar(DIA_SEMANA_CORTO.format(new Date(`${dia}T00:00:00Z`)).replace(".", ""));
 };
 
-const LETRAS = ["L", "M", "X", "J", "V", "S", "D"] as const;
-
 /** Un enlace que navega con el router si hay, y es un enlace normal si no. */
 export function Enlace({ ruta, navegar, children, className }: { ruta: string; navegar?(ruta: string): void; children: ReactNode; className?: string }) {
 	return (
@@ -69,11 +68,9 @@ function Tarjeta({ id, titulo, Icono, derecha, children }: { id: string; titulo:
 
 const ENLACE_VER = "inline-flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline underline-offset-2";
 
-export function PanelSeguimiento({ lectura, planes, agenda, lunes, hoy, porDecidir, navegar, abrirUnidad, marcarHito }: {
+export function PanelSeguimiento({ lectura, planes, hoy, porDecidir, navegar, abrirUnidad, marcarHito }: {
 	lectura: LecturaInicio | null;
 	planes: LecturaPlanes | null;
-	agenda: DatosAgenda | null;
-	lunes: string;
 	hoy: string;
 	porDecidir?: { total: number; abrir(): void; lectura: LecturaPorDecidir | null };
 	navegar?(ruta: string): void;
@@ -81,8 +78,6 @@ export function PanelSeguimiento({ lectura, planes, agenda, lunes, hoy, porDecid
 	/** Marca un hito como hecho; sin ella, las casillas son de solo lectura. */
 	marcarHito?(planId: string, elementoId: string): void;
 }) {
-	const dias = Array.from({ length: 7 }, (_, i) => sumar(lunes, i));
-	const estudiados = dias.filter(d => (agenda?.dias[d]?.hecho.length ?? 0) > 0).length;
 	const plan = planEnCurso(planes);
 	const cuenta = plan ? contarPlanes({ planes: [plan], sinPlan: [] }) : null;
 	const filasCuenta = cuenta ? ([
@@ -97,30 +92,7 @@ export function PanelSeguimiento({ lectura, planes, agenda, lunes, hoy, porDecid
 		<aside aria-labelledby="inicio-seguimiento" data-testid="panel-seguimiento" className="flex flex-col gap-4">
 			<h2 id="inicio-seguimiento" className="sr-only">Seguimiento</h2>
 
-			<Tarjeta id="seg-semana" titulo="Esta semana" Icono={ChartColumnIcon}>
-				<div className="mt-1 flex items-baseline justify-between gap-3 pl-[30px] text-sm text-muted-foreground">
-					<span>Frecuencia de estudio</span>
-					<span className="tabular-nums">{agenda ? `${estudiados} de 7 días` : "Leyendo la agenda…"}</span>
-				</div>
-				<ol className="mt-4 grid grid-cols-7 gap-1" data-tira-semana="">
-					{LETRAS.map((letra, i) => {
-						const dia = dias[i]!;
-						const hecho = (agenda?.dias[dia]?.hecho.length ?? 0) > 0;
-						const esHoy = dia === hoy;
-						return (
-							<li key={dia} data-dia={dia} data-hoy={esHoy || undefined} aria-current={esHoy ? "date" : undefined} className={cn("flex flex-col items-center gap-2 rounded-xl py-1.5 text-sm", esHoy && "bg-foreground/[0.04]")}>
-								<span className={cn("text-sm", esHoy ? "font-semibold text-foreground" : "text-muted-foreground")}>{letra}</span>
-								<span className={cn("grid size-6 place-items-center rounded-full border", hecho ? "border-foreground bg-foreground text-background" : esHoy ? "border-foreground" : "border-border")}>
-									{hecho && <CheckIcon className="size-3.5" aria-hidden />}
-									<span className="sr-only">{hecho ? "Estudiado" : "Sin estudio"}, día {Number(dia.slice(8))}</span>
-								</span>
-							</li>
-						);
-					})}
-				</ol>
-			</Tarjeta>
-
-			{plan && (
+			{plan && plan.total > 0 && (
 				<Tarjeta
 					id="seg-plan" titulo="Tu progreso en el plan" Icono={TargetIcon}
 					derecha={<Enlace ruta="/progreso" navegar={navegar} className={ENLACE_VER}>Ver detalle<ArrowRightIcon className="size-4" aria-hidden /></Enlace>}
@@ -140,14 +112,13 @@ export function PanelSeguimiento({ lectura, planes, agenda, lunes, hoy, porDecid
 								</div>
 							))}
 						</dl>
-					) : <p className="mt-4 text-sm text-muted-foreground">El plan aún no tiene elementos.</p>}
+					) : null}
 				</Tarjeta>
 			)}
 
-			{planes && plan && (
+			{hitos.length > 0 && (
 				<Tarjeta id="seg-hitos" titulo="Próximos hitos" Icono={FlagIcon}>
-					{hitos.length > 0 ? (
-						<ul className="mt-3 flex flex-col divide-y divide-border">
+					<ul className="mt-3 flex flex-col divide-y divide-border">
 							{hitos.map(h => (
 								<li key={h.id} data-hito={h.id} className="flex items-center gap-3 py-2.5 text-base">
 									{marcarHito ? (
@@ -157,8 +128,7 @@ export function PanelSeguimiento({ lectura, planes, agenda, lunes, hoy, porDecid
 									<span className="shrink-0 text-sm text-muted-foreground">{capitalizar(enDias(h.fecha, hoy))}</span>
 								</li>
 							))}
-						</ul>
-					) : <p className="mt-3 text-sm text-muted-foreground">Sin hitos con fecha</p>}
+					</ul>
 				</Tarjeta>
 			)}
 
@@ -178,7 +148,7 @@ export function PanelSeguimiento({ lectura, planes, agenda, lunes, hoy, porDecid
 			)}
 
 			{porDecidir && porDecidir.total > 0 && (
-				<Tarjeta id="seg-decidir" titulo={`Por decidir (${porDecidir.total})`} Icono={FlagIcon}>
+				<Tarjeta id="seg-decidir" titulo={`Pendiente (${porDecidir.total})`} Icono={FlagIcon}>
 					<div className="mt-2"><ListaPorDecidirHoy compacta lectura={porDecidir.lectura} abrir={porDecidir.abrir} /></div>
 				</Tarjeta>
 			)}

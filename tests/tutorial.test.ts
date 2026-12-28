@@ -165,9 +165,9 @@ describe("textos y anclas", () => {
 		const todo = (id: (typeof ids)[number]) => PASOS[id].texto;
 		assert.ok(/carpeta/.test(todo("recorrido-conocimiento")) && /historial/.test(todo("recorrido-conocimiento")), "es local y con historial");
 		assert.ok(PASOS["recorrido-conocimiento-origen"].anclas![0]!.selector.includes("elegir-archivos") && /página/.test(todo("recorrido-conocimiento-origen")), "sale de la Biblioteca y cita la página");
-		assert.ok(PASOS["recorrido-conocimiento-confirmar"].anclas![0]!.selector.includes("campana") && /Confirmar/.test(todo("recorrido-conocimiento-confirmar")), "se confirma en Por decidir");
+		assert.ok(PASOS["recorrido-conocimiento-confirmar"].anclas![0]!.selector.includes("pendiente") && /Confirmar/.test(todo("recorrido-conocimiento-confirmar")), "se confirma en Pendiente");
 		assert.ok(PASOS["recorrido-conocimiento-nodo"].anclas![0]!.selector.includes("tarjeta-nodo") && /cita/.test(todo("recorrido-conocimiento-nodo")), "el detalle de un nodo lleva la cita");
-		for (const id of ids) assert.ok(PASOS[id].anclas!.some(a => a.selector.includes("conocimiento-vacio") || a.selector.includes("zona-subida") || a.selector.includes("campana")), `${id}: algo que ver con la app vacía`);
+		for (const id of ids) assert.ok(PASOS[id].anclas!.some(a => a.selector.includes("conocimiento-vacio") || a.selector.includes("zona-subida") || a.selector.includes("pendiente")), `${id}: algo que ver con la app vacía`);
 		assert.ok(!/git|kbol/i.test(ids.map(todo).join(" ")), "sin jerga");
 	});
 

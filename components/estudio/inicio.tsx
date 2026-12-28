@@ -4,10 +4,11 @@
  * El inicio del armazón de estudio: responde a «¿qué debo hacer ahora?». Es el centro de operaciones del día, no un
  * panel de análisis (ese está en /progreso).
  *
- * Columna principal: cabecera con el saludo y el día consultado, «Continuar aprendiendo» (la única acción primaria: el
+ * Columna principal: la pregunta «¿Qué quieres aprender hoy?», «Continuar aprendiendo» (la única acción primaria: el
  * paso que propone Estudio según la fase del ciclo de la unidad o, sin paso, la continuación del plan; su menú «…»
- * guarda los repasos de hoy, la conversación por retomar y «Añadir contexto»), «Acciones rápidas», «Plan en curso» y
- * «Actividad reciente». A la derecha, tarjetas de seguimiento (`inicio-seguimiento.tsx`); bajo 1280 px van debajo.
+ * guarda los repasos de hoy, la conversación por retomar y «Añadir contexto») y hasta tres sugerencias de trabajo.
+ * Sin «Acciones rápidas», «Plan en curso», «Actividad reciente» ni día navegable (poda del 16-dic-2026: cada hecho en un
+ * solo sitio). A la derecha, tarjetas de seguimiento (`inicio-seguimiento.tsx`); bajo 1280 px van debajo.
  * Sin grafo, sin cadenas, sin coste, sin importación de notas y sin el conmutador entre enseñar y practicar (ADR 0005).
  *
  * `InicioEstudio` es pura; `Inicio` la conecta con Estudio, con la configuración de modelos y con la creación de
@@ -16,12 +17,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-	ArrowRightIcon, BoxIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, CircleCheckIcon, ClockIcon, FileTextIcon, FlaskConicalIcon, LinkIcon,
-	MessageCircleIcon, NotebookPenIcon, PlayIcon, PlusIcon, RotateCwIcon, SparklesIcon, TargetIcon, Undo2Icon,
+	BoxIcon, MessageCircleIcon, NotebookPenIcon, PlayIcon, PlusIcon, RotateCwIcon, SparklesIcon, Undo2Icon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { SetupDialog } from "@/components/setup-dialog";
 import { openModelPicker, selectedModelUnavailable, useModelSetup } from "@/components/setup-cta";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
@@ -33,17 +33,16 @@ import { useAbrirConversacion } from "./abrir-conversacion";
 import { empezarTema } from "./empezar-tema";
 import { rutaIntento, rutaPracticar } from "./intento";
 import { usePorDecidir } from "./por-decidir";
-import { isoLocal, lunesDe, sumar, useDatosAgenda, type DatosAgenda, type Rango } from "./agenda";
+import { isoLocal } from "./agenda";
 import { RUTA_CUADERNOS } from "./cuadernos";
 import { destinoDelPaso, rutaVolcado } from "./paso";
 import { ANCLA_SUBIR, RUTA_BIBLIOTECA } from "./documentos";
-import type { CicloUnidad, HechoAgenda, LecturaInicio, LecturaPlanes, LecturaPorDecidir, PasoDeUnidad, PlanLeido } from "./tipos";
-import { unidadesEnOrden } from "./planes";
+import type { CicloUnidad, LecturaInicio, LecturaPlanes, LecturaPorDecidir, PasoDeUnidad, PlanLeido } from "./tipos";
 import { continuacionDelPlan, lineaDeEstado, rutaPlan, TIPO_ELEMENTO } from "./plan";
 import { GRUPOS, TEXTO_ESTADO } from "./ciclo";
-import { BandaSuperior, BarraProgreso, MenuMas } from "./marco";
+import { BandaSuperior, MenuMas } from "./marco";
 import { partirTitulo, pestanaInicial } from "./unidad";
-import { Enlace, PanelSeguimiento, planEnCurso, TARJETA, TITULO_TARJETA } from "./inicio-seguimiento";
+import { PanelSeguimiento, planEnCurso, TITULO_TARJETA } from "./inicio-seguimiento";
 
 /** Un repaso de hoy: el intento a medias, si lo hay, o la unidad. */
 type Repaso = { unitId: string; intentoId: string | null };
@@ -79,28 +78,18 @@ export interface AccionesInicio {
 	configurarModelos?(): void;
 }
 
-/** Los elementos del plan desde el actual, en el orden del plan: el actual es el primero sin marcar. */
-function proximosDelPlan(plan: PlanLeido, max = 5) {
-	const i = plan.elementos.findIndex(e => !e.hecho);
-	const desde = Math.max(0, i);
-	return { actual: i >= 0 ? plan.elementos[i]! : null, lista: plan.elementos.slice(desde, desde + max) };
-}
-
-export function InicioEstudio({ lectura, unidades, sinModelos = false, sinPlanes = false, planes = null, agenda, ahora = new Date(), ocupado, error, acciones, porDecidir }: {
+export function InicioEstudio({ lectura, sinModelos = false, sinPlanes = false, planes = null, ahora = new Date(), ocupado, error, acciones, porDecidir }: {
 	/** Nombre del espacio activo; null con «Todos». Lo reciben todas las vistas del armazón; el inicio no lo pinta. */
 	espacio?: string | null;
 	/** null mientras se lee. */
 	lectura: LecturaInicio | null;
-	/** Las unidades activas de los planes, en su orden. */
-	unidades: UnidadActiva[];
 	/** Faltan modelos o claves: el inicio ofrece configurarlos, porque sin ellos el tutor no puede responder. */
 	sinModelos?: boolean;
 	/** El espacio activo no tiene ningún plan vivo: el inicio ofrece crear uno. */
 	sinPlanes?: boolean;
 	/** La lectura `planes`; null mientras se lee. De ella salen el plan en curso, el ciclo y los hitos. */
 	planes?: LecturaPlanes | null;
-	/** Lo leído de la agenda y a quién avisar de los rangos que pide. */
-	agenda: { datos: DatosAgenda | null; error?: string | null; refrescar?(): void; onRangos(r: { visible: Rango; seleccion: Rango }): void };
+	/** El momento «de ahora», para los hitos y repasos próximos; por defecto, el reloj. */
 	ahora?: Date;
 	ocupado: boolean;
 	error: string | null;
@@ -115,18 +104,8 @@ export function InicioEstudio({ lectura, unidades, sinModelos = false, sinPlanes
 	const contexto: UnidadDeContexto | null = paso ? { unitId: paso.unitId, titulo: paso.titulo }
 		: continuacion?.tipo === "abrir" && continuacion.elemento.unidad ? { unitId: continuacion.unidadId, titulo: continuacion.elemento.unidad.titulo } : null;
 
-	// El día consultado: hoy, o uno anterior con las flechas. La agenda trae las dos últimas semanas hasta ese día.
-	const hoy = agenda.datos?.hoy ?? isoLocal(ahora);
-	const [consultado, setConsultado] = useState<string | null>(null);
-	const dia = consultado && consultado < hoy ? consultado : hoy;
-	const lunes = lunesDe(hoy);
-	const pedirRangos = useRef(agenda.onRangos);
-	pedirRangos.current = agenda.onRangos;
-	useEffect(() => {
-		const desde = sumar(dia, -13);
-		const semana = { desde: desde < lunes ? desde : lunes, hasta: sumar(lunes, 6) };
-		pedirRangos.current({ visible: semana, seleccion: semana });
-	}, [lunes, dia]);
+	const hoy = isoLocal(ahora);
+	const sugerencias = sugerenciasDeInicio(lectura, contexto, acciones);
 
 	return (
 		<div className="relative flex h-dvh flex-col font-prose">
@@ -135,11 +114,7 @@ export function InicioEstudio({ lectura, unidades, sinModelos = false, sinPlanes
 				<div className="mx-auto grid max-w-[1320px] gap-8 xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-10">
 					<div className="flex min-w-0 flex-col gap-8">
 						<header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-							<div className="min-w-0">
-								<h1 className="font-title titulo-pagina font-semibold leading-tight tracking-tight" suppressHydrationWarning>{saludo(ahora)}</h1>
-								<p className="mt-1 text-lg text-muted-foreground">¿Qué vas a aprender hoy?</p>
-							</div>
-							<SelectorDeDia dia={dia} hoy={hoy} cambiar={(d) => setConsultado(d === hoy ? null : d)} />
+							<h1 className="font-title titulo-pagina min-w-0 font-semibold leading-tight tracking-tight">¿Qué quieres aprender hoy?</h1>
 						</header>
 						{error && <p role="alert" className="-mt-4 text-sm text-destructive">{error}</p>}
 						{sinModelos && acciones.configurarModelos && (
@@ -150,15 +125,11 @@ export function InicioEstudio({ lectura, unidades, sinModelos = false, sinPlanes
 						)}
 
 						{lectura && <Continuar lectura={lectura} planes={planes} plan={plan} sinPlanes={sinPlanes} ocupado={ocupado} acciones={acciones} contexto={contexto} />}
-						<AccionesRapidas unidades={unidades} contexto={contexto} ocupado={ocupado} acciones={acciones} />
-						{lectura && plan && <PlanEnCurso plan={plan} acciones={acciones} />}
-						<ActividadReciente datos={agenda.datos} dia={dia} hoy={hoy} error={agenda.error} reintentar={agenda.refrescar} acciones={acciones} />
+						<Sugerencias sugerencias={sugerencias} ocupado={ocupado} />
 					</div>
 					<PanelSeguimiento
 						lectura={lectura}
 						planes={planes}
-						agenda={agenda.datos}
-						lunes={lunes}
 						hoy={hoy}
 						porDecidir={porDecidir}
 						navegar={acciones.navegar}
@@ -171,42 +142,11 @@ export function InicioEstudio({ lectura, unidades, sinModelos = false, sinPlanes
 	);
 }
 
-const DIA_SEMANA = new Intl.DateTimeFormat("es-ES", { weekday: "short" });
-const DIA_MES = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" });
-const DIA_MES_CORTO = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
-export const fechaDe = (dia: string) => { const [a, m, d] = dia.split("-").map(Number); return new Date(a!, m! - 1, d!); };
-/** «Vie, 27 de noviembre». */
-export function fechaDelSelector(dia: string): string {
-	const f = fechaDe(dia);
-	const semana = DIA_SEMANA.format(f).replace(".", "");
-	return `${semana.charAt(0).toLocaleUpperCase("es-ES")}${semana.slice(1)}, ${DIA_MES.format(f)}`;
-}
-/** El saludo según la hora. */
-export function saludo(ahora: Date): string {
-	const h = ahora.getHours();
-	return h >= 6 && h < 14 ? "Buenos días" : h >= 14 && h < 21 ? "Buenas tardes" : "Buenas noches";
-}
-/** Una unidad activa de un plan, para «Crear ejercicio». */
-export interface UnidadActiva { id: string; titulo: string }
-
 /** Los repasos fijados por el regulador (de hoy o vencidos); los intentos a medias, sin fecha, no cuentan. */
 const repasosFijados = (lectura: LecturaInicio) => lectura.repasos.filter(r => r.intentoId === null);
 
 /** El mensaje que «Pedir un siguiente paso» manda al tutor en una conversación nueva. */
 export const PEDIR_PASO = "¿Qué me propones hacer ahora?";
-
-/** El día consultado, con flechas: no se puede pasar de hoy. */
-function SelectorDeDia({ dia, hoy, cambiar }: { dia: string; hoy: string; cambiar(dia: string): void }) {
-	const flecha = "anillo-foco grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground disabled:pointer-events-none disabled:opacity-40";
-	return (
-		<div role="group" aria-label="Día consultado" data-selector-dia="" className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-border pl-4 pr-1.5 text-base">
-			<CalendarIcon className="size-4" aria-hidden />
-			<span className="ml-2 mr-3 tabular-nums" aria-live="polite" suppressHydrationWarning>{fechaDelSelector(dia)}</span>
-			<button type="button" aria-label="Día anterior" className={flecha} onClick={() => cambiar(sumar(dia, -1))}><ChevronLeftIcon className="size-4" aria-hidden /></button>
-			<button type="button" aria-label="Día siguiente" className={flecha} disabled={dia >= hoy} onClick={() => cambiar(sumar(dia, 1))}><ChevronRightIcon className="size-4" aria-hidden /></button>
-		</div>
-	);
-}
 
 /** El plan y el ciclo de una unidad, buscada en los elementos de los planes (los activos primero). */
 function ubicarUnidad(planes: LecturaPlanes | null, unitId: string): { plan: PlanLeido; ciclo: CicloUnidad } | null {
@@ -367,129 +307,41 @@ function Continuar({ lectura, planes, plan, sinPlanes, ocupado, acciones, contex
 	);
 }
 
-/** «Acciones rápidas»: cinco botones con contorno. */
-function AccionesRapidas({ unidades, contexto, ocupado, acciones }: { unidades: UnidadActiva[]; contexto: UnidadDeContexto | null; ocupado: boolean; acciones: AccionesInicio }) {
-	const BOTON = "h-9 gap-2.5 rounded-xl px-4 text-base font-normal";
-	const practicable = contexto?.unitId ?? unidades[0]?.id ?? null;
-	return (
-		<section aria-labelledby="inicio-acciones">
-			<h2 id="inicio-acciones" className="font-title text-xl font-semibold leading-tight tracking-tight">Acciones rápidas</h2>
-			<div className="mt-4 flex flex-wrap gap-3">
-				<Button variant="outline" data-ficha="tutor" className={BOTON} onClick={() => acciones.preguntarTutor(contexto)} disabled={ocupado}><MessageCircleIcon aria-hidden />Preguntar al tutor</Button>
-				<Button variant="outline" data-ficha="material" className={BOTON} onClick={acciones.anadirMaterial} disabled={ocupado}><PlusIcon aria-hidden />Añadir material</Button>
-				{acciones.abrirNotas && <Button variant="outline" data-ficha="nota" className={BOTON} onClick={acciones.abrirNotas} disabled={ocupado}><NotebookPenIcon aria-hidden />Nueva nota</Button>}
-				{practicable && <Button variant="outline" data-ficha="practicar" className={BOTON} onClick={() => acciones.ponerAPrueba(practicable)} disabled={ocupado}><FlaskConicalIcon aria-hidden />Practicar</Button>}
-				{unidades.length > 0 && (
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild disabled={ocupado}>
-							<Button variant="outline" data-ficha="prueba" className={BOTON}><TargetIcon aria-hidden />Crear ejercicio</Button>
-						</DropdownMenuTrigger>
-						<DropdownMenuContent align="start" className="max-h-72 max-w-xs font-prose">
-							<DropdownMenuLabel className="text-xs text-muted-foreground">Practicar una unidad</DropdownMenuLabel>
-							{unidades.map(u => (
-								<DropdownMenuItem key={u.id} onSelect={() => acciones.ponerAPrueba(u.id)}><span className="truncate">{u.titulo}</span></DropdownMenuItem>
-							))}
-						</DropdownMenuContent>
-					</DropdownMenu>
-				)}
-			</div>
-		</section>
-	);
+const SUGERENCIA = "anillo-foco flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left text-base text-foreground hover:bg-foreground/[0.04] disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground";
+
+export interface SugerenciaDeInicio {
+	id: "repasar" | "tutor" | "material" | "nota";
+	texto: string;
+	icono: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+	hacer(): void;
 }
 
-const FILA_PLAN = "anillo-foco flex w-full min-w-0 items-center gap-4 rounded-lg px-3 py-2.5 text-left text-base hover:bg-foreground/[0.04]";
-const PILDORA = "shrink-0 rounded-md px-2.5 py-0.5 text-sm";
-
-/** «Plan en curso»: el primer plan activo con su avance (marcas, no dominio) y los siguientes cinco elementos desde el actual. */
-function PlanEnCurso({ plan, acciones }: { plan: PlanLeido; acciones: AccionesInicio }) {
-	const { actual, lista } = proximosDelPlan(plan);
-	const verPlan = rutaPlan(plan.id);
-	const pct = plan.total > 0 ? Math.round((plan.hechos / plan.total) * 100) : 0;
-	return (
-		<section aria-labelledby="inicio-plan" className={TARJETA}>
-			<div className="flex items-start justify-between gap-4">
-				<div className="min-w-0">
-					<h2 id="inicio-plan" className={TITULO_TARJETA}>Plan en curso</h2>
-					<p className="mt-1 truncate text-base text-muted-foreground" title={plan.objetivo}>{plan.objetivo}</p>
-				</div>
-				<Enlace ruta={verPlan} navegar={acciones.navegar} className="inline-flex shrink-0 items-center gap-1.5 text-base underline-offset-2 hover:underline">Ver plan<ArrowRightIcon className="size-4" aria-hidden /></Enlace>
-			</div>
-			<div className="mt-2 flex items-center justify-end gap-3 text-sm text-muted-foreground">
-				<span className="tabular-nums">{plan.hechos} de {plan.total}{" · "}{pct}{" "}%</span>
-				<BarraProgreso valor={plan.hechos} total={plan.total} etiqueta="Elementos del plan hechos" className="h-2 w-32" />
-			</div>
-			{lista.length > 0 ? (
-				<ul className="mt-3 flex flex-col divide-y divide-border" aria-label="Siguientes elementos del plan">
-					{lista.map(e => {
-						const esActual = e === actual;
-						const Icono = esActual ? PlayIcon : TIPO_ELEMENTO[e.tipo].icono;
-						return (
-							<li key={e.id} data-estado={esActual ? "en-curso" : e.hecho ? "hecho" : "pendiente"} className={cn(esActual && "rounded-lg bg-foreground/[0.04]")}>
-								<Enlace ruta={e.unidad ? `/unidad/${e.unidad.id}` : verPlan} navegar={acciones.navegar} className={FILA_PLAN}>
-									<Icono className="size-4 shrink-0" aria-hidden />
-									<span className="min-w-0 flex-1 truncate" title={e.titulo}>{e.titulo}</span>
-									<span className={cn(PILDORA, esActual ? "bg-foreground/[0.1] font-semibold text-foreground" : e.hecho ? "bg-foreground/[0.05] text-foreground" : "bg-foreground/[0.05] text-muted-foreground")}>{esActual ? "En curso" : e.hecho ? "Hecho" : "Pendiente"}</span>
-									<ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-								</Enlace>
-							</li>
-						);
-					})}
-				</ul>
-			) : <p className="mt-3 text-muted-foreground">El plan aún no tiene elementos.</p>}
-		</section>
-	);
+/** Hasta tres sugerencias de trabajo bajo la pregunta, como las de la conversación vacía: repasar lo que vence hoy (si hay),
+ * preguntar una duda, añadir material y escribir una nota. Son lo que antes eran las «Acciones rápidas», reducido a lo que
+ * lleva a producir algo; «Practicar» y «Crear ejercicio» viven en la unidad y en Ctrl+K. */
+export function sugerenciasDeInicio(lectura: LecturaInicio | null, contexto: UnidadDeContexto | null, acciones: AccionesInicio): SugerenciaDeInicio[] {
+	const repaso = lectura ? repasosFijados(lectura)[0] : undefined;
+	const todas: SugerenciaDeInicio[] = [
+		...(repaso ? [{ id: "repasar" as const, texto: `Repasar «${partirTitulo(repaso.titulo).titulo}»`, icono: RotateCwIcon, hacer: () => acciones.repasar(repaso) }] : []),
+		{ id: "tutor", texto: "Preguntar una duda al tutor", icono: MessageCircleIcon, hacer: () => acciones.preguntarTutor(contexto) },
+		{ id: "material", texto: "Añadir un material para estudiar", icono: PlusIcon, hacer: acciones.anadirMaterial },
+		...(acciones.abrirNotas ? [{ id: "nota" as const, texto: "Escribir una nota", icono: NotebookPenIcon, hacer: acciones.abrirNotas }] : []),
+	];
+	return todas.slice(0, 3);
 }
 
-const HECHO: Record<HechoAgenda["tipo"], { Icono: React.ComponentType<{ className?: string }>; texto(titulo: string): string }> = {
-	intento: { Icono: CircleCheckIcon, texto: t => `Completaste una práctica: ${t}` },
-	"cierre-bloque": { Icono: CircleCheckIcon, texto: t => `Cerraste un bloque: ${t}` },
-	volcado: { Icono: FileTextIcon, texto: t => `Escribiste tu volcado en ${t}` },
-	"fuente-trabajada": { Icono: LinkIcon, texto: t => `Trabajaste una fuente: ${t}` },
-	conversacion: { Icono: MessageCircleIcon, texto: t => `Conversaste con el tutor: ${t}` },
-};
-
-/** El día de un hecho: «Hoy», «Ayer» o la fecha corta. La app no guarda horas: no se inventan. */
-function diaDicho(dia: string, hoy: string): string {
-	if (dia === hoy) return "Hoy";
-	if (dia === sumar(hoy, -1)) return "Ayer";
-	return DIA_MES_CORTO.format(fechaDe(dia)).replace(".", "");
-}
-
-/** «Actividad reciente»: lo hecho hasta el día consultado, lo más reciente primero. */
-function ActividadReciente({ datos, dia, hoy, error, reintentar, acciones }: {
-	datos: DatosAgenda | null; dia: string; hoy: string; error?: string | null; reintentar?(): void; acciones: AccionesInicio;
-}) {
-	const lista = Object.values(datos?.dias ?? {})
-		.filter(d => d.dia <= dia)
-		.sort((a, b) => b.dia.localeCompare(a.dia))
-		.flatMap(d => [...d.hecho].reverse().map(h => ({ dia: d.dia, h })))
-		.slice(0, 5);
+/** Las sugerencias, en filas de texto con icono (no fichas). */
+function Sugerencias({ sugerencias, ocupado }: { sugerencias: SugerenciaDeInicio[]; ocupado: boolean }) {
 	return (
-		<section aria-labelledby="inicio-actividad" className={TARJETA}>
-			<div className="flex items-center justify-between gap-4">
-				<h2 id="inicio-actividad" className={cn(TITULO_TARJETA, "flex items-center gap-2.5")}><ClockIcon className="size-5" aria-hidden />Actividad reciente</h2>
-				<Enlace ruta="/progreso#actividad" navegar={acciones.navegar} className="inline-flex shrink-0 items-center gap-1.5 text-base underline-offset-2 hover:underline">Ver toda la actividad<ArrowRightIcon className="size-4" aria-hidden /></Enlace>
-			</div>
-			{lista.length > 0 ? (
-				<ul className="mt-3 flex flex-col divide-y divide-border">
-					{lista.map(({ dia: d, h }, i) => {
-						const { Icono, texto } = HECHO[h.tipo];
-						const ir = h.tipo === "conversacion" ? () => acciones.retomar(h.chatId) : () => acciones.abrirUnidad(h.unitId);
-						return (
-							<li key={`${d}-${i}`} data-hecho="">
-								<button type="button" onClick={ir} className="anillo-foco flex w-full min-w-0 items-center gap-4 rounded-lg px-1 py-2.5 text-left text-base hover:bg-foreground/[0.04]">
-									<Icono className="size-4 shrink-0" aria-hidden />
-									<span className="min-w-0 flex-1 truncate" title={texto(h.titulo)}>{texto(h.titulo)}</span>
-									<span className="shrink-0 text-sm text-muted-foreground">{diaDicho(d, hoy)}</span>
-								</button>
-							</li>
-						);
-					})}
-				</ul>
-			) : error ? (
-				<p role="alert" data-error-lectura="" className="mt-3 text-sm text-error">No se pudo leer la agenda. {reintentar && <button type="button" onClick={reintentar} className="anillo-foco rounded-sm underline underline-offset-2">Reintentar</button>}</p>
-			) : <p className="mt-3 text-sm text-muted-foreground">{datos ? "Sin actividad registrada hasta este día." : "Leyendo la agenda…"}</p>}
-		</section>
+		<ul aria-label="Sugerencias" data-sugerencias="" className="-mt-2 flex flex-col">
+			{sugerencias.map(s => (
+				<li key={s.id}>
+					<button type="button" data-sugerencia={s.id} className={SUGERENCIA} disabled={ocupado} onClick={s.hacer}>
+						<s.icono aria-hidden />{s.texto}
+					</button>
+				</li>
+			))}
+		</ul>
 	);
 }
 
@@ -524,15 +376,12 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 	const [espacio, setEspacio] = useState<string | null>(null);
 	const [lectura, setLectura] = useState<LecturaInicio | null>(null);
 	const [planes, setPlanes] = useState<LecturaPlanes | null>(null);
-	const [unidades, setUnidades] = useState<UnidadActiva[]>([]);
 	const [sinPlanes, setSinPlanes] = useState(false);
 	const [ocupado, setOcupado] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [configurar, setConfigurar] = useState(false);
 	const starter = useRef(new SessionStarter());
-	const agenda = useDatosAgenda();
 	const porDecidir = usePorDecidir();
-	const refrescarAgenda = agenda.refrescar;
 	const { catalog, configured, zeroKeys } = useModelSetup(initialConfigured);
 
 	/** Solo pinta la lectura más reciente: los avisos de Estudio y las operaciones leen a la vez. */
@@ -547,15 +396,13 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 			.then(p => {
 				if (esta !== ultima.current) return;
 				setPlanes(p);
-				setUnidades(unidadesEnOrden(p).filter(u => !u.propuesta && u.enPlan).map(u => ({ id: u.id, titulo: u.titulo })));
 				setSinPlanes(p.planes.length === 0);
 			})
-			.catch(() => { if (esta === ultima.current) { setPlanes(null); setUnidades([]); setSinPlanes(false); } });
+			.catch(() => { if (esta === ultima.current) { setPlanes(null); setSinPlanes(false); } });
 		llamarEstudio<LecturaInicio>("inicio")
 			.then(l => { if (esta === ultima.current) setLectura(l); })
 			.catch((e: unknown) => { if (esta === ultima.current) setError(e instanceof Error ? e.message : "No se pudo leer el inicio."); });
-		refrescarAgenda();
-	}, [refrescarAgenda]);
+	}, []);
 	useEffect(leer, [leer]);
 	// Cambiar de espacio en la barra lateral, o cualquier cambio en Estudio, avisa por el canal de Estudio.
 	useServerEvent("estudio-changed", () => { leer(); });
@@ -645,11 +492,9 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 			<InicioEstudio
 				espacio={espacio}
 				lectura={lectura}
-				unidades={unidades}
 				sinModelos={!configured || zeroKeys}
 				sinPlanes={sinPlanes}
 				planes={planes}
-				agenda={agenda}
 				ocupado={ocupado || conversacion.abriendo}
 				error={error ?? conversacion.error}
 				porDecidir={{ total: porDecidir.total, abrir: porDecidir.abrir, lectura: porDecidir.lectura }}
@@ -675,7 +520,6 @@ export function Inicio({ initialConfigured }: { initialConfigured: boolean }) {
 					configurarModelos: () => setConfigurar(true),
 				}}
 			/>
-			{porDecidir.panel}
 			<SetupDialog open={configurar} onClose={() => setConfigurar(false)} onDone={() => setConfigurar(false)} />
 			{conversacion.dialogo}
 		</>

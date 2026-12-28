@@ -9,7 +9,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { GraficoActividad, LineaRitmo } from "../components/estudio/ritmo.tsx";
+import { GraficoActividad, LineaRitmo, diasEstudiados, diasDeEstaSemana } from "../components/estudio/ritmo.tsx";
 import type { LecturaRitmo } from "../components/estudio/tipos.ts";
 
 /** 365 días que acaban el domingo 15 de noviembre de 2026, con actividad donde diga `n`. */
@@ -66,8 +66,26 @@ describe("LineaRitmo", () => {
 	});
 });
 
+const celdas = (html: string) => [...html.matchAll(/data-dia="(\d{4}-\d{2}-\d{2})"[^>]*data-nivel="(\d)"/g)].map(m => [m[1], Number(m[2])] as const);
+
+describe("días estudiados", () => {
+	it("cuenta los días con actividad y, aparte, los de la semana en curso (de lunes a hoy)", () => {
+		// El 15 de nov de 2026 es domingo: su semana va del 9 al 15.
+		const a = actividad({ "2026-11-08": 1, "2026-11-09": 2, "2026-11-15": 1, "2026-03-02": 2 });
+		assert.equal(diasEstudiados(a), 4);
+		assert.equal(diasDeEstaSemana(a), 2, "el domingo anterior no es de esta semana");
+		assert.equal(diasEstudiados([]), 0);
+		assert.equal(diasDeEstaSemana([]), 0);
+	});
+	it("si hoy es lunes, la semana en curso es solo hoy", () => {
+		const a = actividad({ "2026-11-08": 1, "2026-11-09": 1 }).slice(0, -6);
+		assert.equal(a.at(-1)!.dia, "2026-11-09");
+		assert.equal(diasDeEstaSemana(a), 1);
+	});
+});
+
 describe("GraficoActividad", () => {
-	const celdas = (html: string) => [...html.matchAll(/data-dia="(\d{4}-\d{2}-\d{2})"[^>]*data-nivel="(\d)"/g)].map(m => [m[1], Number(m[2])] as const);
+
 
 	it("una celda por día del año, en columnas de semana de lunes a domingo, hasta hoy", () => {
 		const html = renderToStaticMarkup(<GraficoActividad actividad={actividad()} />);

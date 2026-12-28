@@ -1,6 +1,6 @@
 /**
- * Las acciones rápidas del inicio (ticket 04 de la segunda ronda), montadas de
- * verdad: lo que hace cada ficha al pulsarla. El menú de «Ponerme a prueba» es
+ * Las acciones del inicio (ticket 04 de la segunda ronda; tras la poda del 16-dic-2026, «Continuar» y sus sugerencias),
+ * montadas de verdad: lo que hace cada una al pulsarla. El menú de «Ponerme a prueba» es
  * de Radix y solo existe abierto y en un portal, y el campo del plan y el foco
  * de la caja dependen del estado: el render estático no los ve. Mismo arreglo
  * de DOM que menu-espacio-estudio.
@@ -13,7 +13,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { installModalDom } from "./modal-dom.ts";
 import type { LecturaInicio } from "../components/estudio/tipos.ts";
-import type { UnidadActiva } from "../components/estudio/inicio.tsx";
 
 // Radix elige sus efectos al importarse: se carga con un DOM, como en el navegador.
 const bootstrap = parseHTML("<html><body></body></html>");
@@ -44,9 +43,7 @@ const CON_PLAN: LecturaInicio = {
 	],
 	abierto: { chatId: "c1", titulo: "Dudas de Dijkstra", fecha: "2026-11-12T10:00:00.000Z", abierto: ["¿Por qué falla con pesos negativos?"], siguiente: "" },
 };
-const UNIDADES: UnidadActiva[] = [{ id: "u1", titulo: "Recorridos BFS y DFS" }, { id: "u2", titulo: "Árboles de expansión" }];
-
-async function montar(lectura: LecturaInicio, unidades: UnidadActiva[] = [], sinPlanes = lectura.paso === null) {
+async function montar(lectura: LecturaInicio, sinPlanes = lectura.paso === null) {
 	const dom = parseHTML("<html><head></head><body><div id='root'></div></body></html>");
 	const globals: Record<string, unknown> = {
 		window: dom.window, document: dom.document, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element,
@@ -84,7 +81,7 @@ async function montar(lectura: LecturaInicio, unidades: UnidadActiva[] = [], sin
 	/** Pinta el inicio con una lectura; volver a llamarla es la relectura tras una operación. */
 	const pintar = async (l: LecturaInicio, sinPl = sinPlanes) => {
 		await act(async () => {
-			root!.render(<InicioEstudio espacio="Grafos" lectura={l} unidades={unidades} sinPlanes={sinPl} agenda={{ datos: null, onRangos: () => {} }} ocupado={false} error={null} acciones={acciones} />);
+			root!.render(<InicioEstudio espacio="Grafos" lectura={l} sinPlanes={sinPl} ocupado={false} error={null} acciones={acciones} />);
 		});
 	};
 	await pintar(lectura);
@@ -94,13 +91,20 @@ async function montar(lectura: LecturaInicio, unidades: UnidadActiva[] = [], sin
 		assert.ok(el, `ficha «${nombre}»`);
 		await act(async () => { el.click(); });
 	};
+	/** Una sugerencia de trabajo bajo la pregunta. */
+	const sugerencia = (nombre: string) => dom.document.querySelector<HTMLElement>(`[data-sugerencia="${nombre}"]`);
+	const sugerir = async (nombre: string) => {
+		const el = sugerencia(nombre);
+		assert.ok(el, `sugerencia «${nombre}»`);
+		await act(async () => { el.click(); });
+	};
 	/** linkedom no tiene KeyboardEvent: un evento con las propiedades que leen React y Radix. */
 	const teclear = (el: Element, key: string) => act(async () => {
 		el.dispatchEvent(Object.assign(new dom.window.Event("keydown", { bubbles: true, cancelable: true }), { key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false }));
 	});
 	/** Abre el menú «Más acciones» de «Continuar aprendiendo»: sus fichas solo existen abierto y en un portal. */
 	const abrirMenu = async () => { await teclear(dom.document.querySelector('button[aria-label="Más acciones"]')!, "Enter"); };
-	return { dom, llamadas, ficha, pulsar, pintar, teclear, abrirMenu };
+	return { dom, llamadas, ficha, pulsar, sugerencia, sugerir, pintar, teclear, abrirMenu };
 }
 
 it("«Crear plan» despliega el campo del objetivo, que crea el plan con lo escrito", async () => {
@@ -154,43 +158,40 @@ it("«Retomar» abre la conversación con algo abierto", async () => {
 	assert.deepEqual(m.llamadas, ["retomar c1"]);
 });
 
-it("«Preguntar al tutor» abre una conversación nueva con la unidad del paso como contexto", async () => {
+it("«Preguntar una duda al tutor» abre una conversación nueva con la unidad del paso como contexto", async () => {
 	const m = await montar(CON_PLAN);
-	await m.pulsar("tutor");
+	await m.sugerir("tutor");
 	assert.deepEqual(m.llamadas, ["tutor u2"]);
 });
 
-it("«Preguntar al tutor» sin unidad de contexto abre la conversación sin unidad", async () => {
+it("«Preguntar una duda al tutor» sin unidad de contexto abre la conversación sin unidad", async () => {
 	const m = await montar(SIN_PLAN);
-	await m.pulsar("tutor");
+	await m.sugerir("tutor");
 	assert.deepEqual(m.llamadas, ["tutor -"]);
 });
 
-it("«Practicar» abre la práctica de la unidad actual", async () => {
+it("«Repasar» (sugerencia) abre el repaso fijado para hoy, no un intento a medias", async () => {
 	const m = await montar(CON_PLAN);
-	await m.pulsar("practicar");
-	assert.deepEqual(m.llamadas, ["prueba u2"]);
+	await m.sugerir("repasar");
+	assert.deepEqual(m.llamadas, ["repasar u1 null"]);
 });
 
-it("«Nueva nota» abre Cuadernos", async () => {
+it("«Escribir una nota» abre Cuadernos", async () => {
 	const m = await montar(SIN_PLAN);
-	await m.pulsar("nota");
+	await m.sugerir("nota");
 	assert.deepEqual(m.llamadas, ["nota"]);
 });
 
-it("«Crear ejercicio» lista las unidades activas del plan y abre la práctica de la elegida", async () => {
-	const m = await montar(CON_PLAN, UNIDADES);
-	await m.teclear(m.ficha("prueba")!, "Enter");
-	const opciones = [...m.dom.document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-	assert.deepEqual(opciones.map(o => o.textContent), ["Recorridos BFS y DFS", "Árboles de expansión"]);
-	await act(async () => { opciones[1]!.click(); });
-	assert.deepEqual(m.llamadas, ["prueba u2"]);
+it("«Añadir un material para estudiar» lleva a Biblioteca", async () => {
+	const m = await montar(SIN_PLAN);
+	await m.sugerir("material");
+	assert.deepEqual(m.llamadas, ["material"]);
 });
 
-it("«Añadir material» lleva a Biblioteca", async () => {
-	const m = await montar(SIN_PLAN);
-	await m.pulsar("material");
-	assert.deepEqual(m.llamadas, ["material"]);
+it("«Practicar» y «Crear ejercicio» ya no están en Inicio: viven en la unidad y en la paleta", async () => {
+	const m = await montar(CON_PLAN);
+	assert.equal(m.ficha("practicar"), null);
+	assert.equal(m.ficha("prueba"), null);
 });
 
 it("«Añadir contexto» (en el menú «…») abre el volcado de la unidad de contexto si aún no lo tiene", async () => {
@@ -209,18 +210,4 @@ it("«Añadir contexto» sin volcado pendiente o sin unidad abre la conversació
 	await n.abrirMenu();
 	await n.pulsar("contexto");
 	assert.deepEqual(n.llamadas, ["tutor u2"]);
-});
-
-it("las flechas del día consultado retroceden y no pasan de hoy; cada cambio pide la agenda de ese día", async () => {
-	const m = await montar(CON_PLAN);
-	const boton = (nombre: string) => m.dom.document.querySelector<HTMLButtonElement>(`button[aria-label="${nombre}"]`)!;
-	const dia = () => m.dom.document.querySelector('[data-selector-dia]')!.textContent;
-	const hoy = dia();
-	assert.equal(boton("Día siguiente").disabled, true);
-	await act(async () => { boton("Día anterior").click(); });
-	assert.notEqual(dia(), hoy);
-	assert.equal(boton("Día siguiente").disabled, false);
-	await act(async () => { boton("Día siguiente").click(); });
-	assert.equal(dia(), hoy);
-	assert.equal(boton("Día siguiente").disabled, true);
 });

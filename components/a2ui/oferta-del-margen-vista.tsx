@@ -57,7 +57,7 @@ function Contenido(v: OfertaDelMargenVistaProps) {
 }
 
 /** Qué quedó hecho con lo aceptado, en una línea. */
-const HECHO = { recuperacion: "Pregunta añadida tras el párrafo", hecho: "Guardado como borrador: míralo en «Por decidir»", conexion: "Conexión" } as const;
+const HECHO = { recuperacion: "Pregunta añadida tras el párrafo", hecho: "Guardado como borrador: míralo en «Pendiente»", conexion: "Conexión" } as const;
 
 function Resuelta(v: OfertaDelMargenVistaProps) {
 	const linea = v.estado === "aceptada" ? HECHO[v.tipo] : `${ETIQUETA[v.tipo]} · descartada`;
@@ -85,13 +85,13 @@ export function OfertaDelMargenVista(v: OfertaDelMargenVistaProps) {
 				>{v.titulo}</a>
 			)}
 			<Contenido {...v} />
-			{v.tipo === "hecho" && !v.caducada && <p className="text-xs text-muted-foreground">Quedará en «Por decidir»; no entra en la base hasta que lo confirmes.</p>}
+			{v.tipo === "hecho" && !v.caducada && <p className="text-xs text-muted-foreground">Quedará en «Pendiente»; no entra en la base hasta que lo confirmes.</p>}
 			{v.caducada && <p data-caducada className="text-xs text-muted-foreground">Ya no se puede aceptar: {v.caducada}</p>}
 			{v.error && <p role="alert" className="text-xs text-destructive">{v.error}</p>}
 			<div className="flex items-center gap-3">
 				{v.aceptar && (
 					<Button size="xs" data-recorrido data-aceptar-propuesta disabled={ocupado} onClick={() => void v.aceptar?.()}>
-						{ocupado ? "Guardando…" : v.tipo === "recuperacion" ? "Añadir a la página" : "Guardar en Por decidir"}
+						{ocupado ? "Guardando…" : v.tipo === "recuperacion" ? "Añadir a la página" : "Guardar en Pendiente"}
 					</Button>
 				)}
 				<Button variant="link" size="xs" data-recorrido data-descartar-propuesta className="h-auto px-0 text-muted-foreground" disabled={ocupado || !v.descartar} onClick={() => void v.descartar?.()}>Descartar</Button>

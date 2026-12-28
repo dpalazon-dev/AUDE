@@ -1,9 +1,8 @@
 /**
- * El inicio del armazón de estudio, calcado de la referencia de diseño: cabecera con el día consultado, «Continuar
- * aprendiendo» con su stepper numerado, «Acciones rápidas», «Plan en curso», «Actividad reciente» y, a la derecha,
- * tarjetas de seguimiento. `InicioEstudio` es pura: el render estático fija qué aparece (los menús de Radix, con sus
- * repasos y su conversación por retomar, se prueban montados en acciones-rapidas-estudio). Mismo arreglo de JSX clásico
- * que render-armazon.
+ * El inicio del armazón de estudio tras la poda del 16-dic-2026: la pregunta «¿Qué quieres aprender hoy?», «Continuar
+ * aprendiendo» con su stepper numerado, hasta tres sugerencias y, a la derecha, tarjetas de seguimiento que solo se pintan
+ * con algo que decir. `InicioEstudio` es pura: el render estático fija qué aparece (los menús de Radix, con sus repasos y
+ * su conversación por retomar, se prueban montados en acciones-rapidas-estudio). Mismo arreglo de JSX clásico que render-armazon.
  */
 import React from "react";
 (globalThis as Record<string, unknown>).React = React;
@@ -11,7 +10,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { fechaDelSelector, InicioEstudio } from "../components/estudio/inicio.tsx";
+import { InicioEstudio, sugerenciasDeInicio } from "../components/estudio/inicio.tsx";
 import { enDias, hitosProximos } from "../components/estudio/inicio-seguimiento.tsx";
 import type { CicloUnidad, ElementoPlan, LecturaInicio, LecturaPlanes, PlanLeido } from "../components/estudio/tipos.ts";
 
@@ -54,20 +53,8 @@ const COMPLETA: LecturaInicio = {
 	proximos: [{ dia: "2026-11-13", unidades: [{ unitId: "u5", titulo: "Coloreado", tarea: "libre" }] }, { dia: "2026-11-16", unidades: [{ unitId: "u6", titulo: "Emparejamientos", tarea: "aplicada" }] }],
 	abierto: { chatId: "c1", titulo: "Dudas de Dijkstra", fecha: "2026-11-12T10:00:00.000Z", abierto: ["¿Por qué falla con pesos negativos?"], siguiente: "Probar Bellman-Ford" },
 };
-const AGENDA = {
-	datos: {
-		hoy: "2026-11-12",
-		dias: {
-			"2026-11-10": { dia: "2026-11-10", pendientes: [], hecho: [{ tipo: "volcado" as const, unitId: "u2", titulo: "Árboles de expansión" }] },
-			"2026-11-12": { dia: "2026-11-12", pendientes: [], hecho: [{ tipo: "conversacion" as const, chatId: "c9", titulo: "Duda de grafos", unitId: null }, { tipo: "fuente-trabajada" as const, unitId: "u1", titulo: "Cormen, cap. 22" }] },
-		},
-	},
-	onRangos: () => {},
-};
-const UNIDADES = [{ id: "u1", titulo: "Recorridos BFS y DFS" }];
-
 const inicio = (props: Partial<React.ComponentProps<typeof InicioEstudio>> = {}) =>
-	renderToStaticMarkup(<InicioEstudio espacio="Grafos" lectura={COMPLETA} unidades={[]} planes={PLANES} agenda={AGENDA} ahora={AHORA} ocupado={false} error={null} acciones={acciones} {...props} />);
+	renderToStaticMarkup(<InicioEstudio espacio="Grafos" lectura={COMPLETA} planes={PLANES} ahora={AHORA} ocupado={false} error={null} acciones={acciones} {...props} />);
 const fichas = (html: string) => [...html.matchAll(/data-ficha="([^"]+)"/g)].map(m => m[1]);
 /** El marcado de una región por su `aria-labelledby`. */
 const region = (html: string, id: string) => html.match(new RegExp(`<(section|aside) aria-labelledby="${id}"[\\s\\S]*?</\\1>`))?.[0] ?? "";
@@ -84,17 +71,12 @@ describe("aviso de modelos (ancla del tutorial)", () => {
 });
 
 describe("cabecera", () => {
-	it("saludo en la letra de títulos, pregunta en gris y el día consultado con sus flechas", () => {
+	it("la pregunta, sin segunda línea, ni saludo, ni día consultado con flechas", () => {
 		const html = inicio();
-		assert.match(html, /<h1[^>]*font-title[^>]*>(Buenos días|Buenas tardes|Buenas noches)<\/h1>/);
-		assert.doesNotMatch(html, /<h1[^>]*>[^<]*,/, "sin nombre inventado");
-		assert.match(html, /¿Qué vas a aprender hoy\?/);
-		const selector = html.match(/<div role="group" aria-label="Día consultado"[\s\S]*?<\/div>/)![0];
-		assert.match(selector, /Jue, 12 de noviembre/);
-		assert.match(selector, /<button[^>]*aria-label="Día anterior"/);
-		assert.match(selector, /<button(?=[^>]*aria-label="Día siguiente")[^>]*disabled/, "no se pasa de hoy");
+		assert.match(html, /<h1[^>]*font-title[^>]*>¿Qué quieres aprender hoy\?<\/h1>/);
+		assert.doesNotMatch(html, /Buenos días|Buenas tardes|Buenas noches|¿Qué vas a aprender hoy\?/);
+		assert.doesNotMatch(html, /Día consultado|Día anterior|Día siguiente|data-selector-dia/, "la fecha navegable ya no está");
 		assert.doesNotMatch(html, /Abrir el panel de seguimiento|Cerrar el panel de seguimiento/, "ya no hay panel a toda altura");
-		assert.equal(fechaDelSelector("2026-11-27"), "Vie, 27 de noviembre");
 	});
 });
 
@@ -155,92 +137,48 @@ describe("Continuar aprendiendo", () => {
 	});
 });
 
-describe("Acciones rápidas", () => {
-	it("cinco botones en su orden, con sus fichas, y ya no hay caja de mensaje", () => {
-		const html = inicio({ unidades: UNIDADES });
-		const rapidas = region(html, "inicio-acciones");
-		assert.match(rapidas, /<h2[^>]*font-title[^>]*>Acciones rápidas<\/h2>/);
-		assert.deepEqual(fichas(rapidas), ["tutor", "material", "nota", "practicar", "prueba"]);
-		assert.match(rapidas, /data-ficha="tutor"[^>]*>.*Preguntar al tutor<\/button>/);
-		assert.match(rapidas, /data-ficha="material"[^>]*>.*Añadir material<\/button>/);
-		assert.match(rapidas, /data-ficha="nota"[^>]*>.*Nueva nota<\/button>/);
-		assert.match(rapidas, /data-ficha="practicar"[^>]*>.*Practicar<\/button>/);
-		assert.match(rapidas, /<button(?=[^>]*aria-haspopup="menu")[^>]*data-ficha="prueba"[^>]*>.*Crear ejercicio<\/button>/);
-		assert.doesNotMatch(html, /<textarea|Mensaje al tutor|Empezar conversación|data-elegir-unidad|data-sugerencia/);
-		assert.doesNotMatch(html, /Añadir contexto<\/button>/, "«Añadir contexto» está en el menú de Continuar");
+describe("Sugerencias", () => {
+	const lista = (html: string) => [...html.matchAll(/data-sugerencia="([^"]+)"/g)].map(m => m[1]);
+
+	it("filas de texto con icono (no fichas), como las de la conversación vacía, y sin «Acciones rápidas», «Plan en curso» ni «Actividad reciente»", () => {
+		const html = inicio();
+		const ul = html.match(/<ul aria-label="Sugerencias"[\s\S]*?<\/ul>/)![0];
+		assert.match(ul, /data-sugerencia="repasar"[^>]*>(?:(?!<\/button>)[\s\S])*<svg[\s\S]*?Repasar «Recorridos BFS y DFS»<\/button>/);
+		assert.match(ul, /data-sugerencia="tutor"[^>]*>(?:(?!<\/button>)[\s\S])*<svg[\s\S]*?Preguntar una duda al tutor<\/button>/);
+		assert.match(ul, /data-sugerencia="material"[^>]*>(?:(?!<\/button>)[\s\S])*<svg[\s\S]*?Añadir un material para estudiar<\/button>/);
+		assert.doesNotMatch(html, /<textarea|Mensaje al tutor|Empezar conversación/);
+		for (const fuera of ["Acciones rápidas", "Plan en curso", "Actividad reciente", "Ver toda la actividad", "inicio-acciones", "inicio-plan", "inicio-actividad"]) assert.doesNotMatch(html, new RegExp(fuera), fuera);
 	});
 
-	it("sin unidades activas no se ofrece «Crear ejercicio»; sin abrirNotas, tampoco «Nueva nota»", () => {
-		assert.doesNotMatch(inicio({ unidades: [] }), /data-ficha="prueba"/);
-		assert.doesNotMatch(inicio({ unidades: UNIDADES, acciones: { ...acciones, abrirNotas: undefined } }), /data-ficha="nota"/);
+	it("hasta tres: con un repaso para hoy, repasar, preguntar y añadir material; sin él, también la nota", () => {
+		assert.deepEqual(lista(inicio()), ["repasar", "tutor", "material"]);
+		assert.deepEqual(lista(inicio({ lectura: VACIA })), ["tutor", "material", "nota"]);
+		assert.deepEqual(lista(inicio({ lectura: VACIA, acciones: { ...acciones, abrirNotas: undefined } })), ["tutor", "material"]);
+		assert.ok(lista(inicio()).length <= 3);
 	});
 
-	it("«Practicar» necesita una unidad: la del paso o la primera activa; sin ninguna, no se ofrece", () => {
-		const sinUnidad = { lectura: VACIA, planes: { planes: [PLAN_B], sinPlan: [] } };
-		assert.match(inicio(sinUnidad), /data-ficha="tutor"/);
-		assert.doesNotMatch(inicio(sinUnidad), /data-ficha="practicar"/);
-		assert.match(inicio({ ...sinUnidad, unidades: UNIDADES }), /data-ficha="practicar"/);
-		assert.match(inicio(), /data-ficha="practicar"/, "con el paso propuesto, la unidad del paso");
+	it("los intentos a medias no cuentan como repaso para hoy", () => {
+		const soloMedio: LecturaInicio = { ...VACIA, repasos: [{ unitId: "u4", titulo: "Flujo máximo", tarea: "libre", intentoId: "a1", fecha: null }] };
+		assert.deepEqual(lista(inicio({ lectura: soloMedio })), ["tutor", "material", "nota"]);
 	});
 
 	it("están también con el inicio todavía leyéndose", () => {
-		assert.match(inicio({ lectura: null }), /Preguntar al tutor/);
-	});
-});
-
-describe("Plan en curso", () => {
-	it("el primer plan activo: objetivo, avance y cinco elementos desde el actual, con sus estados", () => {
-		const html = region(inicio(), "inicio-plan");
-		assert.match(html, /<h2[^>]*font-title[^>]*>Plan en curso<\/h2>/);
-		assert.match(html, /Dominar grafos/);
-		assert.doesNotMatch(html, /Planaridad/, "solo el primero");
-		assert.match(html, /role="progressbar"[^>]*aria-valuenow="3"[^>]*/);
-		assert.match(texto(html), /3 de 12 · 25 %/);
-		const lista = html.match(/<ul[^>]*aria-label="Siguientes elementos del plan"[\s\S]*?<\/ul>/)![0];
-		assert.equal([...lista.matchAll(/<li /g)].length, 5);
-		assert.doesNotMatch(lista, /Recorridos BFS y DFS|Leer el Cormen/, "empieza por el actual: lo anterior no sale");
-		assert.deepEqual([...lista.matchAll(/data-estado="([^"]+)"/g)].map(m => m[1]), ["en-curso", "pendiente", "pendiente", "pendiente", "pendiente"]);
-		assert.match(lista, /data-estado="en-curso" class="[^"]*bg-foreground\/\[0\.04\][^"]*"[\s\S]*href="\/unidad\/u2"[\s\S]*Árboles de expansión[\s\S]*>En curso<\/span>/, "con unidad, a la unidad");
-		assert.match(lista, /href="\/plan\/p1"[\s\S]*Caminos mínimos[\s\S]*>Pendiente<\/span>/, "sin unidad, al plan");
-		assert.match(lista, /Resolver la hoja 3[\s\S]*Parcial[\s\S]*Entrega del proyecto/, "en el orden del plan, hitos incluidos");
-		assert.match(html, /<a[^>]*href="\/plan\/p1"[^>]*>Ver plan<svg/);
+		assert.match(inicio({ lectura: null }), /Preguntar una duda al tutor/);
 	});
 
-	it("lo marcado después del actual sale como «Hecho»", () => {
-		const p = plan("p7", "Mezcla", [tema("a", "Primero"), tema("b", "Segundo", null, true)]);
-		const html = region(inicio({ planes: { planes: [p], sinPlan: [] } }), "inicio-plan");
-		assert.match(html, /Primero[\s\S]*>En curso<[\s\S]*Segundo[\s\S]*>Hecho</);
-	});
-
-	it("sin plan activo o sin lectura de planes, no hay sección", () => {
-		assert.equal(region(inicio({ planes: { planes: [{ ...PLAN, estado: "propuesto" }], sinPlan: [] } }), "inicio-plan"), "");
-		assert.equal(region(inicio({ planes: null }), "inicio-plan"), "");
-	});
-});
-
-describe("Actividad reciente", () => {
-	it("lo hecho, lo más reciente primero, en segunda persona, con el día y sin horas", () => {
-		const html = region(inicio(), "inicio-actividad");
-		assert.match(html, /<h2[^>]*font-title[^>]*>.*Actividad reciente<\/h2>/);
-		assert.match(html, /<a[^>]*href="\/progreso#actividad"[^>]*>Ver toda la actividad<svg/);
-		assert.match(texto(html), /Trabajaste una fuente: Cormen, cap\. 22 Hoy .*Conversaste con el tutor: Duda de grafos Hoy .*Escribiste tu volcado en Árboles de expansión 10 nov/);
-		assert.equal([...html.matchAll(/data-hecho=""/g)].length, 3);
-		assert.doesNotMatch(html, /\d{1,2}:\d{2}/);
-	});
-
-	it("«Ayer» y la fecha corta se dicen respecto de hoy; máximo cinco", () => {
-		const hecho = Array.from({ length: 7 }, (_, i) => ({ tipo: "volcado" as const, unitId: `u${i}`, titulo: `T${i}` }));
-		const dias = { "2026-11-11": { dia: "2026-11-11", pendientes: [], hecho } };
-		const html = region(inicio({ agenda: { datos: { hoy: "2026-11-12", dias }, onRangos: nada } }), "inicio-actividad");
-		assert.equal([...html.matchAll(/data-hecho=""/g)].length, 5);
-		assert.match(html, />Ayer</);
-	});
-
-	it("vacío o sin leer, lo dice; con error, ofrece «Reintentar»", () => {
-		assert.match(region(inicio({ agenda: { datos: { hoy: "2026-11-12", dias: {} }, onRangos: nada } }), "inicio-actividad"), /Sin actividad registrada/);
-		const html = region(inicio({ agenda: { datos: null, error: "Estudio no respondió (500)", refrescar: nada, onRangos: nada } }), "inicio-actividad");
-		assert.match(html, /data-error-lectura[^>]*>No se pudo leer la agenda\.[\s\S]*>Reintentar<\/button>/);
-		assert.doesNotMatch(html, /Estudio no respondió/);
+	it("cada una llama a su acción; la duda lleva la unidad de contexto del paso", () => {
+		const llamadas: string[] = [];
+		const a = {
+			...acciones,
+			repasar: (r: { unitId: string }) => llamadas.push(`repasar ${r.unitId}`),
+			preguntarTutor: (u: { unitId: string } | null) => llamadas.push(`tutor ${u?.unitId ?? "-"}`),
+			anadirMaterial: () => llamadas.push("material"),
+			abrirNotas: () => llamadas.push("nota"),
+		};
+		const contexto = { unitId: "u2", titulo: "Árboles de expansión" };
+		for (const s of sugerenciasDeInicio(COMPLETA, contexto, a)) s.hacer();
+		for (const s of sugerenciasDeInicio(VACIA, null, a)) s.hacer();
+		assert.deepEqual(llamadas, ["repasar u1", "tutor u2", "material", "tutor -", "material", "nota"]);
 	});
 });
 
@@ -253,14 +191,9 @@ describe("columna de seguimiento", () => {
 		assert.doesNotMatch(html, /h-full w-80|border-l/);
 	});
 
-	it("«Esta semana»: frecuencia, siete días con hoy marcado y «N de 7 días», sin racha ni porcentaje", () => {
+	it("«Esta semana» ya no está aquí (vuelve en Progreso con siete días o más de datos)", () => {
 		const html = inicio();
-		const semana = region(region(html, "inicio-seguimiento"), "seg-semana");
-		assert.match(texto(semana), /Esta semana Frecuencia de estudio 2 de 7 días/);
-		assert.equal([...semana.matchAll(/data-dia="/g)].length, 7);
-		assert.match(semana, /data-dia="2026-11-12" data-hoy="true" aria-current="date"[^>]*class="[^"]*bg-foreground\/\[0\.04\]/, "hoy, con la columna tintada");
-		assert.match(semana, /Estudiado, día 10[\s\S]*Estudiado, día 12/);
-		assert.match(semana, /size-6[^>]*border-foreground bg-foreground text-background/, "estudiado: círculo relleno con check");
+		assert.doesNotMatch(html, /Esta semana|Frecuencia de estudio|seg-semana|data-tira-semana/);
 		assert.doesNotMatch(html, /Racha|Récord|Enfoque de la semana|Progreso semanal|violet|--lh-accent|--lh-success/);
 	});
 
@@ -288,10 +221,17 @@ describe("columna de seguimiento", () => {
 		assert.match(hitos, /aria-label="Marcar como hecho: Parcial"/);
 	});
 
-	it("sin hitos con fecha, la tarjeta lo dice en gris; sin lectura de planes, no hay tarjeta", () => {
-		const hitos = region(inicio({ planes: { planes: [PLAN_B], sinPlan: [] } }), "seg-hitos");
-		assert.match(hitos, /text-muted-foreground[^>]*>Sin hitos con fecha</);
+	it("sin hitos con fecha o sin lectura de planes, no hay tarjeta ni «Sin hitos con fecha»", () => {
+		const html = inicio({ planes: { planes: [PLAN_B], sinPlan: [] } });
+		assert.equal(region(html, "seg-hitos"), "");
+		assert.doesNotMatch(html, /Sin hitos con fecha/);
 		assert.equal(region(inicio({ planes: null }), "seg-hitos"), "");
+	});
+
+	it("«Tu progreso en el plan» no se pinta con el plan vacío: ni «0 de 0» ni «El plan aún no tiene elementos»", () => {
+		const html = inicio({ planes: { planes: [plan("pv", "Plan vacío", [])], sinPlan: [] } });
+		assert.equal(region(html, "seg-plan"), "");
+		assert.doesNotMatch(html, /El plan aún no tiene elementos|0 de 0/);
 	});
 
 	it("la lógica de hitos y días", () => {
@@ -303,13 +243,13 @@ describe("columna de seguimiento", () => {
 		assert.equal(enDias("2026-12-12", "2026-11-12"), "en 30 días");
 	});
 
-	it("«Próximos repasos» son los próximos, sin los de hoy, y «Por decidir» solo si hay", () => {
+	it("«Próximos repasos» son los próximos, sin los de hoy, y «Pendiente» solo si hay", () => {
 		const aside = region(inicio(), "inicio-seguimiento");
 		const repasos = region(aside, "seg-repasos");
 		assert.match(repasos, /Coloreado[\s\S]*Mañana[\s\S]*Emparejamientos/);
 		assert.doesNotMatch(repasos, /Recorridos BFS y DFS|Flujo máximo/);
-		assert.doesNotMatch(aside, /Por decidir/);
+		assert.doesNotMatch(aside, /Por decidir|Pendiente/);
 		const con = inicio({ porDecidir: { total: 2, abrir: nada, lectura: { planes: [{ id: "p9", revision: 1, objetivo: "Nuevo plan", elementos: 3 }], cambios: [], sugerencias: [], borradores: [] } } });
-		assert.match(region(region(con, "inicio-seguimiento"), "seg-decidir"), /Por decidir \(2\)[\s\S]*Nuevo plan/);
+		assert.match(region(region(con, "inicio-seguimiento"), "seg-decidir"), /Pendiente \(2\)[\s\S]*Nuevo plan/);
 	});
 });

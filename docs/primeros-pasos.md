@@ -4,7 +4,7 @@
 
 Del instalador a tu primera práctica, en cinco pasos. Las animaciones están hechas a partir de la interfaz real; los datos son de ejemplo. Los detalles de instalación, carpetas y ajustes están en [Primer uso](first-run.md).
 
-> **Tutorial dentro de la app.** La primera vez que abres Aude, un tutorial guiado resalta la interfaz real y te pide que hagas cada paso (conectar un modelo, preparar opcionalmente la lectura de PDF y el dictado por voz, crear un espacio y un plan, escribir en un cuaderno, practicar); avanza cuando lo haces de verdad. Tras crear tu plan, un recorrido «Conoce la app» te lleva por cada sección de la barra lateral (espacios, búsqueda, Por decidir, Inicio, Planes, Biblioteca, Cuadernos, Conversaciones, Conocimiento (en cinco pasos: qué guarda la base, de dónde sale, dónde confirmas lo que entra, cómo se lee el grafo y el detalle de un nodo), Progreso, Recomendaciones y Ajustes), resalta lo importante de cada una y avanza con **Siguiente**; puedes volver con **Anterior** o saltarlo entero con **Saltar el recorrido**. Lo que ya tengas hecho se salta. Para repetirlo: **Ajustes → General → Repetir el tutorial**, o **Ayuda → Repetir el tutorial** en el menú de la app. Para ver solo el recorrido por las secciones, sin hacer nada: **Ajustes → General → Recorrer la app**, o **Recorrer la app** en la paleta (Ctrl+K) o en **Ayuda** del menú de la app. Esc lo cierra, con confirmación.
+> **Tutorial dentro de la app.** La primera vez que abres Aude, un tutorial guiado resalta la interfaz real y te pide que hagas cada paso (conectar un modelo, preparar opcionalmente la lectura de PDF y el dictado por voz, crear un espacio y un plan, escribir en un cuaderno, practicar); avanza cuando lo haces de verdad. Tras crear tu plan, un recorrido «Conoce la app» te lleva por cada sección de la barra lateral (espacios, búsqueda, Pendiente, Inicio, Planes, Biblioteca, Cuadernos, Conversaciones, Conocimiento (en cinco pasos: qué guarda la base, de dónde sale, dónde confirmas lo que entra, cómo se lee el grafo y el detalle de un nodo), Progreso, Recomendaciones y Ajustes), resalta lo importante de cada una y avanza con **Siguiente**; puedes volver con **Anterior** o saltarlo entero con **Saltar el recorrido**. Lo que ya tengas hecho se salta. Para repetirlo: **Ajustes → General → Repetir el tutorial**, o **Ayuda → Repetir el tutorial** en el menú de la app. Para ver solo el recorrido por las secciones, sin hacer nada: **Ajustes → General → Recorrer la app**, o **Recorrer la app** en **Ayuda** del menú de la app. Esc lo cierra, con confirmación.
 
 ## 1. Elige dónde guardar tus datos
 
@@ -29,9 +29,9 @@ Si usas [Claude Code](claude-code.md), actívalo en **Ajustes**. Después elige 
 
 ## 3. Crea un espacio y su plan
 
-![Un espacio nuevo desde el menú de espacios, «Crear plan» con el objetivo y los temas que propone el tutor, aplicados desde «Por decidir»](assets/primeros-pasos/3-plan.gif)
+![Un espacio nuevo desde el menú de espacios, «Crear plan» con el objetivo y los temas que propone el tutor, aplicados desde «Pendiente»](assets/primeros-pasos/3-plan.gif)
 
-Crea un espacio por materia desde el menú de la barra lateral. En Inicio, pulsa **Crear plan** y escribe qué quieres poder hacer al final. Después pide al tutor una ruta: sus unidades llegan como propuestas y no entran en el plan hasta que las confirmas en **Por decidir**.
+Crea un espacio por materia desde el menú de la barra lateral. En Inicio, pulsa **Crear plan** y escribe qué quieres poder hacer al final. Después pide al tutor una ruta: sus unidades llegan como propuestas y no entran en el plan hasta que las confirmas en **Pendiente**.
 
 ## 4. Escribe con tus palabras
 

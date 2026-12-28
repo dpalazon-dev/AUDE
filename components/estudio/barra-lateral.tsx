@@ -3,18 +3,21 @@
 /**
  * La barra lateral del armazón de estudio (ADR 0001, ticket 01), con el diseño de la referencia de quien estudia:
  *
- * - Cabecera: el espacio activo (inicial en un cuadrado, nombre y chevrón) como menú de espacios, y la campana de
- *   «Por decidir» (ticket 02 de la segunda ronda), que abre su panel y avisa si hay decisiones pendientes.
- * - El buscador de la paleta de búsqueda y acciones, con su atajo (⌘K, ticket 08).
- * - La navegación: Inicio, Planes (con el árbol de cada plan: sus temas en orden, hasta cuatro y «Ver todo»),
- *   Biblioteca (ticket 05), Cuadernos (ticket 09), Conversaciones, Conocimiento, Progreso y Recomendaciones
- *   (con un aviso con las que aún no se han visto).
- * - Favoritos: planes, documentos y cuadernos marcados (`favoritos.ts`), plegable.
+ * Poda del 16-dic-2026 (D3 y D5, «Mínima interfaz, máxima claridad»; spec del rediseño del chat, puntos 11 y 12):
+ *
+ * - Cabecera: el espacio activo (inicial en un cuadrado, nombre y chevrón) como menú de espacios.
+ * - «Nueva conversación», la primera acción, y el buscador de la paleta con su atajo (⌘K, ticket 08).
+ * - La navegación diaria: Inicio, Pendiente (solo mientras hay algo: funde «Por decidir» y las Recomendaciones),
+ *   Planes (con el árbol de cada plan: sus temas en orden, hasta cuatro y «Ver todo»), Biblioteca y Cuadernos.
+ * - «Recientes»: las últimas conversaciones, sin icono por fila, con «Ver más» hacia la página de Conversaciones.
+ * - «Más»: Progreso y Conocimiento, solo cuando tienen contenido.
+ * - Favoritos: planes, documentos y cuadernos marcados (`favoritos.ts`), plegable; sin ninguno, no se pinta.
  * - Abajo, Ajustes; la actividad en segundo plano solo aparece mientras hay procesos en marcha.
  *
- * Las conversaciones ya no se listan aquí: viven en su página (`conversaciones-pagina.tsx`), y los planes con todo
- * su detalle, en `planes-pagina.tsx`. Plegable a iconos con ⌘B (el núcleo despacha el atajo) o con un clic en el asa
- * de su borde derecho, que también cambia el ancho (asa-barra.tsx), o con su botón junto a la campana.
+ * Lo que espera a quien estudia lo dice un punto o un número junto a su entrada (repasos de hoy en Inicio,
+ * decisiones y recomendaciones por ver en Pendiente, una conversación que espera respuesta); sin nada, no hay nada.
+ * Plegable a iconos con ⌘B (el núcleo despacha el atajo) o con un clic en el asa de su borde derecho, que también
+ * cambia el ancho (asa-barra.tsx), o con su botón junto al espacio.
  *
  * `BarraLateralEstudio` es pura (datos dentro, marcado fuera) para que el render estático la fije; `BarraLateral` la
  * conecta con Estudio y el router.
@@ -22,8 +25,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-	BellIcon, CalendarIcon, ChartLineIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, FileTextIcon, HomeIcon, LayersIcon, LibraryBigIcon, LightbulbIcon,
-	MessageCircleIcon, MoreHorizontalIcon, NetworkIcon, SearchIcon, SettingsIcon, StarIcon,
+	BellIcon, ChartLineIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, FileTextIcon, HomeIcon, LayersIcon, LibraryBigIcon,
+	MoreHorizontalIcon, NetworkIcon, NotebookIcon, SearchIcon, SettingsIcon, SquarePenIcon, StarIcon,
 } from "lucide-react";
 import {
 	DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -40,12 +43,15 @@ import { useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { cn } from "@/lib/utils";
 import { partirTitulo } from "./unidad";
 import { llamarEstudio } from "./llamar";
-import type { ElementoPlan, LecturaPlanes, PlanLeido } from "./tipos";
+import type { ElementoPlan, LecturaGrafo, LecturaInicio, LecturaPlanes, PlanLeido } from "./tipos";
 import { rutaPlan } from "./plan";
 import { RUTA_PLANES } from "./planes";
-import { RUTA_CONVERSACIONES } from "./conversaciones";
+import { RUTA_CONVERSACIONES, RUTA_NUEVA_CONVERSACION } from "./conversaciones";
 import { usePorDecidir } from "./por-decidir";
-import { contarNuevas, RUTA_RECOMENDACIONES, useRecomendaciones } from "./recomendacion-vigente";
+import { RUTA_RECOMENDACIONES, useRecomendaciones } from "./recomendacion-vigente";
+import { conProgreso, pendiente as pendienteDe, recientes as recientesDe, repasosDeHoy, type FilaReciente } from "./avisos-barra";
+import { useMetaConversaciones } from "./estado-conversaciones";
+import type { ConversacionLista } from "./conversaciones";
 import { RUTA_BIBLIOTECA } from "./documentos";
 import { RUTA_CUADERNOS } from "./cuadernos";
 import { RUTA_CONOCIMIENTO } from "./conocimiento-ruta";
@@ -72,10 +78,15 @@ export interface DatosBarraLateral {
 	atajoPaleta?: string;
 	/** Las secciones plegadas; las demás, desplegadas. */
 	plegadas?: readonly IdSeccion[];
-	/** Cuántas decisiones esperan a quien estudia en el espacio activo; sin ninguna, o mientras se leen, la campana no avisa. */
-	porDecidir?: number;
-	/** Cuántas recomendaciones vigentes del tutor aún no se han visto; sin ninguna, el enlace no avisa. */
-	recomendacionesNuevas?: number;
+	/** «Pendiente»: se enseña mientras haya decisiones por tomar o recomendaciones vigentes, y avisa con cuántas esperan. */
+	pendiente?: { visible: boolean; avisos: number };
+	/** Las últimas conversaciones del espacio; sin ninguna, no se pinta «Recientes». */
+	recientes?: { filas: readonly FilaReciente[]; hayMas: boolean };
+	/** Cuántos repasos vencen hoy: un punto junto a Inicio; con cero, nada. */
+	repasosHoy?: number;
+	/** Progreso y Conocimiento viven bajo «Más» y solo se enseñan con contenido (o si es la página abierta). */
+	conProgreso?: boolean;
+	conConocimiento?: boolean;
 	/** Los favoritos marcados, en el orden en que se marcaron. */
 	favoritos?: readonly Favorito[];
 	/** Los planes del árbol que quien estudia desplegó o plegó a mano; el resto, por defecto (el primero, desplegado). */
@@ -98,13 +109,12 @@ export interface AccionesBarraLateral {
 	abrirPaleta(): void;
 	/** Pliega una sección desplegada o despliega una plegada. */
 	alternarSeccion(seccion: IdSeccion): void;
-	/** Abre el panel con las decisiones pendientes. */
-	abrirPorDecidir(): void;
 	/** Despliega (`true`) o pliega (`false`) un plan del árbol. */
 	alternarPlan?(id: string, desplegar: boolean): void;
 }
 
 export const RUTA_PROGRESO = "/progreso";
+export { RUTA_NUEVA_CONVERSACION };
 /** Cuántos temas de un plan enseña su árbol antes de «Ver todo». */
 export const MAXIMO_TEMAS_ARBOL = 4;
 
@@ -132,13 +142,18 @@ type Edicion = { modo: "crear" } | { modo: "renombrar"; id: string; nombre: stri
 const FILA = "h-8 hover:bg-foreground/[0.04] data-[active=true]:bg-foreground/[0.06] gap-2.5 rounded-md px-2.5 text-base [&>svg]:size-4 group-data-[collapsible=icon]:justify-center";
 /** Las filas del árbol de un plan: un escalón por debajo, 32 px y texto de 13 px. */
 const FILA_TEMA = "h-8 hover:bg-foreground/[0.04] data-[active=true]:bg-foreground/[0.06] gap-2.5 rounded-md px-3 text-sm [&>svg]:size-3.5";
+/** Una fila de «Recientes»: 14 px y sin icono. */
+const FILA_RECIENTE = "h-8 hover:bg-foreground/[0.04] data-[active=true]:bg-foreground/[0.06] gap-2 rounded-md px-2.5 text-base";
+/** El rótulo de un grupo de la barra («Recientes», «Más»). */
+const ROTULO_GRUPO = "truncate px-2.5 pb-1 text-sm text-muted-foreground group-data-[collapsible=icon]:hidden";
 /** Las filas de favoritos. */
 const FILA_FAVORITO = "h-8 hover:bg-foreground/[0.04] data-[active=true]:bg-foreground/[0.06] gap-2.5 rounded-md px-2.5 text-base [&>svg]:size-4 group-data-[collapsible=icon]:justify-center";
 /** El texto de una fila se esconde con la barra plegada a iconos. */
 const ETIQUETA = "truncate group-data-[collapsible=icon]:hidden";
 
 export function BarraLateralEstudio({
-	espacios, planes, ruta, error, atajoPaleta = "Ctrl+K", plegadas = [], porDecidir = 0, recomendacionesNuevas = 0, favoritos = [], desplegados = {}, actividad, acciones,
+	espacios, planes, ruta, error, atajoPaleta = "Ctrl+K", plegadas = [], pendiente = { visible: false, avisos: 0 }, recientes = { filas: [], hayMas: false },
+	repasosHoy = 0, conProgreso: hayProgreso = false, conConocimiento = false, favoritos = [], desplegados = {}, actividad, acciones,
 }: DatosBarraLateral & { acciones: AccionesBarraLateral }) {
 	const [edicion, setEdicion] = useState<Edicion>(null);
 	/** Al elegir «Nuevo» o «Renombrar», el menú no devuelve el foco a su botón: va al campo. */
@@ -151,7 +166,11 @@ export function BarraLateralEstudio({
 	const feed = actividad ?? feedNucleo;
 	const hayActividad = toBlobs(feed).length > 0;
 	const favoritosPlegados = plegadas.includes("favoritos");
-	const etiquetaCampana = porDecidir > 0 ? `Por decidir: ${porDecidir} ${porDecidir === 1 ? "pendiente" : "pendientes"}` : "Por decidir";
+	const enProgreso = ruta.startsWith(RUTA_PROGRESO);
+	const enConocimiento = ruta.startsWith(RUTA_CONOCIMIENTO);
+	const verProgreso = hayProgreso || enProgreso;
+	const verConocimiento = conConocimiento || enConocimiento;
+	const enPendiente = ruta.startsWith(RUTA_RECOMENDACIONES);
 
 	return (
 		<Sidebar collapsible="icon" className="border-r border-sidebar-border font-prose [&_[data-slot=sidebar-inner]]:bg-[color-mix(in_oklab,var(--foreground)_2.5%,var(--background))]">
@@ -226,21 +245,6 @@ export function BarraLateralEstudio({
 								</>}
 							</DropdownMenuContent>
 						</DropdownMenu>
-						<button
-							type="button"
-							onClick={acciones.abrirPorDecidir}
-							aria-label={etiquetaCampana}
-							title={etiquetaCampana}
-							data-testid="campana"
-							className="relative -mr-2 flex size-8 shrink-0 items-center justify-center rounded-[10px] text-foreground outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-						>
-							<BellIcon aria-hidden className="size-4" />
-							{porDecidir > 0 && (
-								<span aria-hidden data-testid="campana-insignia" className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs leading-none text-primary-foreground tabular-nums">
-									{porDecidir > 9 ? "9+" : porDecidir}
-								</span>
-							)}
-						</button>
 						{/* Plegar a iconos (también con ⌘B o con un clic en el borde). */}
 						<SidebarTrigger
 							aria-label="Plegar o desplegar la barra lateral"
@@ -251,6 +255,7 @@ export function BarraLateralEstudio({
 					</div>
 				)}
 				{error && <p role="alert" className="mt-2 px-2 text-xs text-destructive group-data-[collapsible=icon]:hidden">{error}</p>}
+				<BotonNuevaConversacion onAbrir={() => acciones.navegar(RUTA_NUEVA_CONVERSACION)} />
 				<BotonPaleta atajo={atajoPaleta} onAbrir={acciones.abrirPaleta} />
 			</SidebarHeader>
 
@@ -258,10 +263,39 @@ export function BarraLateralEstudio({
 				<SidebarGroup className="p-0">
 					<SidebarMenu className="gap-0">
 						<SidebarMenuItem>
-							<SidebarMenuButton isActive={ruta === "/"} aria-current={ruta === "/" ? "page" : undefined} onClick={() => acciones.navegar("/")} tooltip="Inicio" data-testid="inicio" className={FILA}>
+							<SidebarMenuButton
+								isActive={ruta === "/"}
+								aria-current={ruta === "/" ? "page" : undefined}
+								aria-label={repasosHoy > 0 ? `Inicio: ${repasosHoy} ${repasosHoy === 1 ? "repaso" : "repasos"} para hoy` : undefined}
+								onClick={() => acciones.navegar("/")}
+								tooltip="Inicio"
+								data-testid="inicio"
+								className={FILA}
+							>
 								<HomeIcon /><span className={ETIQUETA}>Inicio</span>
+								{repasosHoy > 0 && <Punto testid="inicio-aviso" />}
 							</SidebarMenuButton>
 						</SidebarMenuItem>
+						{(pendiente.visible || enPendiente) && (
+							<SidebarMenuItem>
+								<SidebarMenuButton
+									isActive={enPendiente}
+									aria-current={enPendiente ? "page" : undefined}
+									aria-label={pendiente.avisos > 0 ? `Pendiente: ${pendiente.avisos} ${pendiente.avisos === 1 ? "cosa espera" : "cosas esperan"} tu decisión` : undefined}
+									onClick={() => acciones.navegar(RUTA_RECOMENDACIONES)}
+									tooltip="Pendiente"
+									data-testid="pendiente"
+									className={FILA}
+								>
+									<BellIcon /><span className={ETIQUETA}>Pendiente</span>
+									{pendiente.avisos > 0 && (
+										<span aria-hidden data-testid="pendiente-aviso" className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs leading-none text-primary-foreground tabular-nums group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:right-0.5 group-data-[collapsible=icon]:top-0.5 group-data-[collapsible=icon]:ml-0">
+											{pendiente.avisos > 9 ? "9+" : pendiente.avisos}
+										</span>
+									)}
+								</SidebarMenuButton>
+							</SidebarMenuItem>
+						)}
 						<SidebarMenuItem data-elementos="planes">
 							<SidebarMenuButton
 								isActive={ruta === RUTA_PLANES}
@@ -294,69 +328,81 @@ export function BarraLateralEstudio({
 								data-testid="cuadernos"
 								className={FILA}
 							>
-								<CalendarIcon /><span className={ETIQUETA}>Cuadernos</span>
-							</SidebarMenuButton>
-						</SidebarMenuItem>
-						<SidebarMenuItem>
-							<SidebarMenuButton
-								isActive={ruta === RUTA_CONVERSACIONES || ruta.startsWith("/chat/")}
-								onClick={() => acciones.navegar(RUTA_CONVERSACIONES)}
-								tooltip="Conversaciones"
-								data-testid="conversaciones-nav"
-								className={FILA}
-							>
-								<MessageCircleIcon /><span className={ETIQUETA}>Conversaciones</span>
-							</SidebarMenuButton>
-						</SidebarMenuItem>
-						<SidebarMenuItem>
-							<SidebarMenuButton isActive={ruta.startsWith(RUTA_CONOCIMIENTO)} onClick={() => acciones.navegar(RUTA_CONOCIMIENTO)} tooltip="Conocimiento" data-testid="conocimiento" className={FILA}>
-								<NetworkIcon /><span className={ETIQUETA}>Conocimiento</span>
-							</SidebarMenuButton>
-						</SidebarMenuItem>
-						<SidebarMenuItem>
-							<SidebarMenuButton isActive={ruta.startsWith(RUTA_PROGRESO)} onClick={() => acciones.navegar(RUTA_PROGRESO)} tooltip="Progreso" data-testid="progreso" className={FILA}>
-								<ChartLineIcon /><span className={ETIQUETA}>Progreso</span>
-							</SidebarMenuButton>
-						</SidebarMenuItem>
-						<SidebarMenuItem>
-							<SidebarMenuButton
-								isActive={ruta.startsWith(RUTA_RECOMENDACIONES)}
-								onClick={() => acciones.navegar(RUTA_RECOMENDACIONES)}
-								tooltip="Recomendaciones"
-								aria-label={recomendacionesNuevas > 0 ? `Recomendaciones: ${recomendacionesNuevas} ${recomendacionesNuevas === 1 ? "nueva" : "nuevas"}` : undefined}
-								data-testid="recomendaciones"
-								className={FILA}
-							>
-								<LightbulbIcon /><span className={ETIQUETA}>Recomendaciones</span>
-								{recomendacionesNuevas > 0 && (
-									<span aria-hidden data-testid="recomendaciones-aviso" className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs leading-none text-primary-foreground tabular-nums group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:right-0.5 group-data-[collapsible=icon]:top-0.5 group-data-[collapsible=icon]:ml-0">
-										{recomendacionesNuevas > 9 ? "9+" : recomendacionesNuevas}
-									</span>
-								)}
+								<NotebookIcon /><span className={ETIQUETA}>Cuadernos</span>
 							</SidebarMenuButton>
 						</SidebarMenuItem>
 					</SidebarMenu>
 				</SidebarGroup>
 
-				<SidebarGroup className="mt-[18px] border-t border-sidebar-border p-0 pt-2.5" data-testid="favoritos">
-					<button
-						type="button"
-						aria-expanded={!favoritosPlegados}
-						aria-controls="seccion-favoritos"
-						onClick={() => acciones.alternarSeccion("favoritos")}
-						data-seccion="favoritos"
-						className="flex h-9 w-full items-center justify-between rounded-[10px] px-2.5 text-left text-base font-normal text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:hidden"
-					>
-						Favoritos
-						{favoritosPlegados ? <ChevronDownIcon aria-hidden className="size-4 shrink-0" /> : <ChevronUpIcon aria-hidden className="size-4 shrink-0" />}
-					</button>
-					{/* Plegada la sección, sus elementos siguen en la barra de iconos. */}
-					<div id="seccion-favoritos" data-elementos="favoritos" className={cn(favoritosPlegados && "hidden group-data-[collapsible=icon]:block")}>
-						{favoritos.length === 0 ? (
-							<p className="px-2.5 py-1.5 text-base leading-snug text-muted-foreground group-data-[collapsible=icon]:hidden">
-								Marca planes con la estrella para tenerlos aquí.
-							</p>
-						) : (
+				{recientes.filas.length > 0 && (
+					<SidebarGroup className="mt-[18px] p-0 group-data-[collapsible=icon]:hidden" data-testid="recientes">
+						<p className={ROTULO_GRUPO}>Recientes</p>
+						<SidebarMenu className="gap-0">
+							{recientes.filas.map(f => {
+								const destino = `/chat/${f.id}`;
+								const activa = ruta === destino;
+								return (
+									<SidebarMenuItem key={f.id} data-reciente={f.id}>
+										<SidebarMenuButton isActive={activa} aria-current={activa ? "page" : undefined} onClick={() => acciones.navegar(destino)} title={f.titulo} className={FILA_RECIENTE}>
+											<span className="truncate">{f.titulo}</span>
+											{f.espera && <Punto testid="reciente-espera" etiqueta="espera tu respuesta" />}
+										</SidebarMenuButton>
+									</SidebarMenuItem>
+								);
+							})}
+							{recientes.hayMas && (
+								<SidebarMenuItem>
+									<SidebarMenuButton
+										isActive={ruta === RUTA_CONVERSACIONES}
+										onClick={() => acciones.navegar(RUTA_CONVERSACIONES)}
+										data-testid="ver-mas-conversaciones"
+										className={cn(FILA_RECIENTE, "text-muted-foreground")}
+									>
+										<span className="truncate">Ver más</span>
+									</SidebarMenuButton>
+								</SidebarMenuItem>
+							)}
+						</SidebarMenu>
+					</SidebarGroup>
+				)}
+
+				{(verProgreso || verConocimiento) && (
+					<SidebarGroup className="mt-[18px] p-0" data-testid="mas">
+						<p className={ROTULO_GRUPO}>Más</p>
+						<SidebarMenu className="gap-0">
+							{verProgreso && (
+								<SidebarMenuItem>
+									<SidebarMenuButton isActive={enProgreso} onClick={() => acciones.navegar(RUTA_PROGRESO)} tooltip="Progreso" data-testid="progreso" className={FILA}>
+										<ChartLineIcon /><span className={ETIQUETA}>Progreso</span>
+									</SidebarMenuButton>
+								</SidebarMenuItem>
+							)}
+							{verConocimiento && (
+								<SidebarMenuItem>
+									<SidebarMenuButton isActive={enConocimiento} onClick={() => acciones.navegar(RUTA_CONOCIMIENTO)} tooltip="Conocimiento" data-testid="conocimiento" className={FILA}>
+										<NetworkIcon /><span className={ETIQUETA}>Conocimiento</span>
+									</SidebarMenuButton>
+								</SidebarMenuItem>
+							)}
+						</SidebarMenu>
+					</SidebarGroup>
+				)}
+
+				{favoritos.length > 0 && (
+					<SidebarGroup className="mt-[18px] border-t border-sidebar-border p-0 pt-2.5" data-testid="favoritos">
+						<button
+							type="button"
+							aria-expanded={!favoritosPlegados}
+							aria-controls="seccion-favoritos"
+							onClick={() => acciones.alternarSeccion("favoritos")}
+							data-seccion="favoritos"
+							className="flex h-9 w-full items-center justify-between rounded-[10px] px-2.5 text-left text-base font-normal text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:hidden"
+						>
+							Favoritos
+							{favoritosPlegados ? <ChevronDownIcon aria-hidden className="size-4 shrink-0" /> : <ChevronUpIcon aria-hidden className="size-4 shrink-0" />}
+						</button>
+						{/* Plegada la sección, sus elementos siguen en la barra de iconos. */}
+						<div id="seccion-favoritos" data-elementos="favoritos" className={cn(favoritosPlegados && "hidden group-data-[collapsible=icon]:block")}>
 							<SidebarMenu className="gap-0">
 								{favoritos.map(f => {
 									const destino = rutaFavorito(f);
@@ -371,9 +417,9 @@ export function BarraLateralEstudio({
 									);
 								})}
 							</SidebarMenu>
-						)}
-					</div>
-				</SidebarGroup>
+						</div>
+					</SidebarGroup>
+				)}
 			</SidebarContent>
 
 			<SidebarFooter className="gap-0 px-5 pb-[34px] pt-2 group-data-[collapsible=icon]:px-1.5">
@@ -405,9 +451,7 @@ function ArbolPlanes({ planes, ruta, desplegados, acciones }: {
 	acciones: Pick<AccionesBarraLateral, "navegar" | "alternarPlan">;
 }) {
 	if (planes === null) return null;
-	if (planes.planes.length === 0) {
-		return <p data-testid="sin-planes" className="px-9 py-1.5 text-base text-muted-foreground group-data-[collapsible=icon]:hidden">Aún no hay planes.</p>;
-	}
+	if (planes.planes.length === 0) return null;
 	return (
 		<ul data-testid="arbol-planes" className="mb-3.5 ml-7 flex flex-col group-data-[collapsible=icon]:hidden">
 			{planes.planes.map((p, indice) => {
@@ -454,7 +498,6 @@ function ArbolPlanes({ planes, ruta, desplegados, acciones }: {
 											</li>
 										);
 									})}
-									{visibles.length === 0 && <li className="px-3 py-1.5 text-base text-muted-foreground">Sin temas todavía.</li>}
 									{masTemas && (
 										<li>
 											<SidebarMenuButton onClick={() => acciones.navegar(rutaPlan(p.id))} data-testid="ver-todo" className={cn(FILA_TEMA, "text-sidebar-foreground")}>
@@ -472,6 +515,32 @@ function ArbolPlanes({ planes, ruta, desplegados, acciones }: {
 	);
 }
 
+/** El punto discreto junto a lo que espera a quien estudia. Plegada la barra a iconos, sobre la esquina del icono. */
+function Punto({ testid, etiqueta }: { testid: string; etiqueta?: string }) {
+	return (
+		<span data-testid={testid} className="ml-auto size-2 shrink-0 rounded-full bg-primary group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:right-1.5 group-data-[collapsible=icon]:top-1.5 group-data-[collapsible=icon]:ml-0">
+			{etiqueta ? <span className="sr-only">{etiqueta}</span> : null}
+		</span>
+	);
+}
+
+/** «Nueva conversación», la primera acción de la barra: una conversación vacía, que no se crea hasta enviar el primer mensaje. */
+function BotonNuevaConversacion({ onAbrir }: { onAbrir(): void }) {
+	return (
+		<button
+			type="button"
+			onClick={onAbrir}
+			title="Nueva conversación"
+			aria-label="Nueva conversación"
+			data-testid="nueva-conversacion"
+			className="mt-[23px] flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-base text-foreground outline-none hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+		>
+			<SquarePenIcon aria-hidden className="size-4 shrink-0" />
+			<span className="truncate group-data-[collapsible=icon]:hidden">Nueva conversación</span>
+		</button>
+	);
+}
+
 /** El buscador que abre la paleta (ticket 08), con su atajo; plegada la barra, solo la lupa. */
 function BotonPaleta({ atajo, onAbrir }: { atajo: string; onAbrir(): void }) {
 	return (
@@ -481,7 +550,7 @@ function BotonPaleta({ atajo, onAbrir }: { atajo: string; onAbrir(): void }) {
 			aria-label={`Buscar o hacer (${atajo})`}
 			title={`Buscar o hacer (${atajo})`}
 			data-testid="abrir-paleta"
-			className="mt-[23px] flex h-8 w-full items-center gap-2.5 rounded-[10px] border border-sidebar-border bg-background pl-3.5 pr-3 text-base text-muted-foreground outline-none transition-colors hover:border-border hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:mt-3 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+			className="mt-3 flex h-8 w-full items-center gap-2.5 rounded-[10px] border border-sidebar-border bg-background pl-3.5 pr-3 text-base text-muted-foreground outline-none transition-colors hover:border-border hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:mt-3 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
 		>
 			<SearchIcon aria-hidden className="size-4 shrink-0 text-foreground" />
 			<span className="flex-1 truncate text-left group-data-[collapsible=icon]:hidden">Buscar...</span>
@@ -558,14 +627,18 @@ export function ProveedorBarraLateral({ open, onToggle, children }: { open: bool
 	);
 }
 
-/** La barra conectada: lee espacios y planes de Estudio y se refresca con los avisos del servidor; lo pendiente de
- * decidir y su panel, con `usePorDecidir`; los favoritos, de `useFavoritos`. */
+/** La barra conectada: lee espacios, planes, conversaciones, repasos y conocimiento de Estudio y se refresca con los
+ * avisos del servidor; lo pendiente de decidir, con `usePorDecidir`; los favoritos, de `useFavoritos`. */
 export function BarraLateral() {
 	const ruta = usePathname();
 	const router = useRouter();
 	const { open: abrirAjustes } = useSettingsDialog();
 	const [espacios, setEspacios] = useState<DatosBarraLateral["espacios"]>(null);
 	const [planes, setPlanes] = useState<LecturaPlanes | null>(null);
+	const [conversaciones, setConversaciones] = useState<ConversacionLista[] | null>(null);
+	const [inicio, setInicio] = useState<LecturaInicio | null>(null);
+	const [conConocimiento, setConConocimiento] = useState(false);
+	const meta = useMetaConversaciones();
 	const porDecidir = usePorDecidir();
 	const recomendaciones = useRecomendaciones();
 	const [error, setError] = useState<string | null>(null);
@@ -588,7 +661,12 @@ export function BarraLateral() {
 	const leer = useCallback(async () => {
 		try {
 			// Los planes van aparte: si su lectura falla, el menú de espacios sigue.
-			const plan = llamarEstudio<LecturaPlanes>("planes").then(setPlanes, () => setPlanes(null));
+			const plan = Promise.all([
+					llamarEstudio<LecturaPlanes>("planes").then(setPlanes, () => setPlanes(null)),
+					llamarEstudio<ConversacionLista[]>("conversaciones").then(setConversaciones, () => setConversaciones(null)),
+					llamarEstudio<LecturaInicio>("inicio").then(setInicio, () => setInicio(null)),
+					llamarEstudio<LecturaGrafo>("kb-grafo").then(g => setConConocimiento(g.nodos.length > 0), () => setConConocimiento(false)),
+				]);
 			setEspacios(await llamarEstudio<NonNullable<DatosBarraLateral["espacios"]>>("espacios"));
 			await plan;
 		} catch {
@@ -633,8 +711,11 @@ export function BarraLateral() {
 			error={error}
 			atajoPaleta={atajoPaleta}
 			plegadas={plegadas}
-			porDecidir={porDecidir.total}
-			recomendacionesNuevas={contarNuevas(recomendaciones)}
+			pendiente={pendienteDe({ porDecidir: porDecidir.total, recomendaciones })}
+			recientes={recientesDe(conversaciones, meta)}
+			repasosHoy={repasosDeHoy(inicio)}
+			conProgreso={conProgreso(planes)}
+			conConocimiento={conConocimiento}
 			favoritos={favoritos}
 			desplegados={desplegados}
 			acciones={{
@@ -648,10 +729,8 @@ export function BarraLateral() {
 				navegar: (destino) => router.push(destino),
 				abrirPaleta: () => window.dispatchEvent(new CustomEvent(kbdEventForAction("command-palette"))),
 				alternarSeccion,
-				abrirPorDecidir: porDecidir.abrir,
 				alternarPlan,
 			}}
 		/>
-		{porDecidir.panel}
 	</>);
 }

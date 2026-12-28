@@ -53,7 +53,7 @@ export function createAceptacion(store: StudyStore, { kb, now, newId }: Aceptaci
       const { comment, propuesta } = buscar(nb, commentId, propuestaId);
       if (accion === 'descartar') {
         if (propuesta.estado === 'descartada') return nb;
-        if (propuesta.estado === 'aceptada') throw new StudyError('INVALID_INPUT', 'La propuesta ya se aceptó: lo que creó se decide donde está (la página o «Por decidir»)');
+        if (propuesta.estado === 'aceptada') throw new StudyError('INVALID_INPUT', 'La propuesta ya se aceptó: lo que creó se decide donde está (la página o «Pendiente»)');
         return con(nb, comment, { ...propuesta, estado: 'descartada' });
       }
       if (comment.state === 'descartado') throw new StudyError('INVALID_INPUT', 'El comentario está descartado');

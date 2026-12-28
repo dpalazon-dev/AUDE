@@ -2,22 +2,18 @@
 
 /**
  * «Por decidir» (ticket 02 de la segunda ronda; spec, historia 17): lo que espera la decisión de quien estudia, fuera del
- * inicio. La barra lateral lo cuenta y abre este panel desde cualquier pantalla del armazón; sus tarjetas son las que
- * pintaba la bandeja del inicio, con las mismas operaciones de Estudio, que ejecuta `BarraLateral`.
+ * inicio. Desde la poda del 16-dic-2026 no tiene panel propio: se funde con las Recomendaciones en la entrada «Pendiente»
+ * de la barra lateral, cuya página (`recomendaciones-pagina.tsx`) pinta esta lista; la barra solo la cuenta.
  *
- * `ListaPorDecidir` es pura, para el render estático; `PanelPorDecidir` la pone en el panel lateral del núcleo
- * (`Sheet`, sobre el diálogo de Radix), que se cierra con Escape, con su botón o pulsando fuera. `usePorDecidir`
- * conecta ambos con Estudio para la barra.
+ * `ListaPorDecidir` es pura, para el render estático; `usePorDecidir` la conecta con Estudio.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { XIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import { SuperficieDeRegistro } from "@/components/a2ui/superficie-de-registro";
 import { llamarEstudio } from "./llamar";
 import { rutaPlan } from "./plan";
+import { RUTA_RECOMENDACIONES } from "./recomendacion-vigente";
 import { ErrorDeLectura } from "./error-lectura";
 import type { LecturaPorDecidir } from "./tipos";
 
@@ -67,51 +63,12 @@ export function ListaPorDecidir({ lectura, errorLectura = false, reintentar, acc
 	);
 }
 
-/** El panel lateral, a la derecha, con la lista. */
-export function PanelPorDecidir({ abierto, onAbierto, ...lista }: React.ComponentProps<typeof ListaPorDecidir> & {
-	abierto: boolean;
-	onAbierto(abierto: boolean): void;
-}) {
-	return (
-		<Sheet open={abierto} onOpenChange={onAbierto}>
-			<SheetContent
-				side="right"
-				showCloseButton={false}
-				className="gap-0 font-prose sm:max-w-md"
-				data-testid="panel-por-decidir"
-				onCloseAutoFocus={(e) => {
-					// Sin nada pendiente, el elemento que lo abrió ya no está en la barra: el foco va a Inicio, justo encima.
-					if (document.querySelector("[data-testid='por-decidir']")) return;
-					e.preventDefault();
-					document.querySelector<HTMLElement>("[data-testid='inicio']")?.focus();
-				}}
-			>
-				<SheetHeader className="flex-row items-start justify-between gap-2 border-b border-border">
-					<div className="space-y-1">
-						<SheetTitle className="font-title text-xl font-normal">Por decidir</SheetTitle>
-						<SheetDescription>Nada cambia en tu plan ni en tu base de conocimiento sin que lo confirmes.</SheetDescription>
-					</div>
-					<SheetClose asChild>
-						<Button size="icon" variant="ghost" className="size-7 shrink-0" aria-label="Cerrar">
-							<XIcon className="size-4" />
-						</Button>
-					</SheetClose>
-				</SheetHeader>
-				<div className="flex-1 overflow-y-auto p-4">
-					<ListaPorDecidir {...lista} />
-				</div>
-			</SheetContent>
-		</Sheet>
-	);
-}
-
 /** Lo pendiente conectado con Estudio: lo lee al montar, al cambiar de pantalla y con cada aviso de Estudio,
  * descarta las lecturas que llegan tarde; las decisiones son de las propias superficies. */
 export function usePorDecidir() {
 	const ruta = usePathname();
 	const router = useRouter();
 	const [lectura, setLectura] = useState<LecturaPorDecidir | null>(null);
-	const [abierto, setAbierto] = useState(false);
 	const [errorLectura, setErrorLectura] = useState(false);
 	const ultima = useRef(0);
 
@@ -133,14 +90,17 @@ export function usePorDecidir() {
 	useServerResync(() => void leer());
 
 	const acciones: AccionesPorDecidir = {
-		abrirUnidad: (id) => { setAbierto(false); router.push(`/unidad/${id}`); },
-		abrirPlan: (id) => { setAbierto(false); router.push(rutaPlan(id)); },
+		abrirUnidad: (id) => router.push(`/unidad/${id}`),
+		abrirPlan: (id) => router.push(rutaPlan(id)),
 	};
 	return {
 		total: totalPorDecidir(lectura),
-		/** Para listar las propuestas en el panel de hoy del inicio. */
+		/** Para listar las propuestas en la página de Pendiente y en la tarjeta del inicio. */
 		lectura,
-		abrir: () => { if (errorLectura) reintentar(); setAbierto(true); },
-		panel: <PanelPorDecidir abierto={abierto} onAbierto={setAbierto} lectura={lectura} errorLectura={errorLectura} reintentar={reintentar} acciones={acciones} />,
+		errorLectura,
+		reintentar,
+		acciones,
+		/** Lleva a Pendiente, donde se decide. */
+		abrir: () => router.push(RUTA_RECOMENDACIONES),
 	};
 }
