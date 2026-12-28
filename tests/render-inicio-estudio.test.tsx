@@ -187,7 +187,7 @@ describe("columna de seguimiento", () => {
 		const html = inicio();
 		const aside = region(html, "inicio-seguimiento");
 		assert.match(aside, /<h2[^>]*class="sr-only"[^>]*>Seguimiento<\/h2>/);
-		assert.match(html, /xl:grid-cols-\[minmax\(0,1fr\)_420px\]/);
+		assert.match(html, /xl:has-\[aside_section\]:grid-cols-\[minmax\(0,1fr\)_360px\]/);
 		assert.doesNotMatch(html, /h-full w-80|border-l/);
 	});
 

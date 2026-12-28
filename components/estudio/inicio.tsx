@@ -111,7 +111,7 @@ export function InicioEstudio({ lectura, sinModelos = false, sinPlanes = false, 
 		<div className="relative flex h-dvh flex-col font-prose">
 			<BandaSuperior />
 			<main className="min-w-0 flex-1 overflow-y-auto px-6 pb-16 pt-4 sm:px-10">
-				<div className="mx-auto grid max-w-[1320px] gap-8 xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-10">
+				<div className="mx-auto grid max-w-[1320px] gap-8 xl:gap-10 xl:has-[aside_section]:grid-cols-[minmax(0,1fr)_360px]">
 					<div className="flex min-w-0 flex-col gap-8">
 						<header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
 							<h1 className="font-title titulo-pagina min-w-0 font-semibold leading-tight tracking-tight">¿Qué quieres aprender hoy?</h1>
@@ -167,14 +167,14 @@ const nombreDeFase = (id: keyof CicloUnidad) => nombreCorto(GRUPOS.find(g => g.i
  * El número no impone un orden: el ciclo no es lineal (ADR 0002). */
 function Stepper({ ciclo, actual }: { ciclo: CicloUnidad; actual: keyof CicloUnidad }) {
 	return (
-		<ol aria-label="Fases del ciclo de la unidad" data-ciclo="fases" className="mt-5 flex items-center">
+		<ol aria-label="Fases del ciclo de la unidad" data-ciclo="fases" className="mt-5 flex flex-wrap items-center gap-y-2">
 			{GRUPOS.map((g, i) => {
 				const e = ciclo[g.id];
 				const esActual = g.id === actual;
 				return (
-					<li key={g.id} data-estado={e} data-fase={g.id} aria-current={esActual ? "step" : undefined} title={g.nombre} className={cn("flex items-center", i > 0 && "min-w-0 flex-1")}>
-						{i > 0 && <span aria-hidden className="mx-3 h-px min-w-3 flex-1 bg-border" />}
-						<span className={cn("inline-flex shrink-0 items-center gap-2.5 rounded-full py-1 text-base", esActual ? "bg-foreground/[0.06] pl-1 pr-4" : "pr-1")}>
+					<li key={g.id} data-estado={e} data-fase={g.id} aria-current={esActual ? "step" : undefined} title={g.nombre} className={cn("flex items-center", i > 0 && "grow")}>
+						{i > 0 && <span aria-hidden className="mx-1.5 h-px min-w-2 flex-1 bg-border" />}
+						<span className={cn("inline-flex shrink-0 items-center gap-2 rounded-full py-1 text-base", esActual && "bg-foreground/[0.06] pl-1 pr-3")}>
 							<span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-sm", esActual ? "bg-foreground text-background" : "border border-foreground/30 bg-background")}>{i + 1}</span>
 							<span className={cn(esActual ? "font-semibold" : e === "vacio" && "text-muted-foreground")}>{nombreCorto(g.nombre)}</span>
 							<span className="sr-only">: {TEXTO_ESTADO[e]}</span>
