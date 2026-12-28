@@ -2,8 +2,8 @@
 
 /**
  * Ir al mensaje anterior o al siguiente de una conversación (petición del proyecto del 23-nov-2026): con Alt+↑ y
- * Alt+↓ (acciones `message-prev` y `message-next` del registro, reasignables) y con dos botones en el borde
- * derecho de la conversación. Las paradas son los mensajes de quien estudia y las respuestas del tutor, que el chat
+ * Alt+↓ (acciones `message-prev` y `message-next` del registro, reasignables), sin botones fijos: la única flecha
+ * visible de la conversación es la de «ir al final». Las paradas son los mensajes de quien estudia y las respuestas del tutor, que el chat
  * marca con `data-parada-mensaje`; tarjetas de contexto y separadores no cuentan. El inicio de la parada
  * queda arriba de la vista, con el mismo margen que los enlaces a un mensaje.
  *
@@ -12,9 +12,7 @@
  */
 import { useCallback, useEffect, useRef } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
-import { Hint } from "@/components/ui/hint";
-import { kbdEventForAction, type KeyAction } from "@/src/core";
+import { kbdEventForAction } from "@/src/core";
 
 export type Direccion = "anterior" | "siguiente";
 
@@ -23,8 +21,6 @@ export const ATRIBUTO_PARADA = "data-parada-mensaje";
 export const MARGEN_PARADA = 16;
 /** Una parada a menos de esto de la posición actual es la actual, no la siguiente. */
 const TOLERANCIA = 8;
-
-const ACCION: Record<Direccion, KeyAction> = { anterior: "message-prev", siguiente: "message-next" };
 
 /** El índice de la parada a la que ir, o null si no hay más en esa dirección. `cimas` va en orden de documento
  * (de arriba abajo), en coordenadas del contenido; `posicion` es la línea de lectura (scroll + margen). La
@@ -53,7 +49,7 @@ export function irAParada(contenedor: HTMLElement, direccion: Direccion): boolea
 	return true;
 }
 
-export function NavegacionMensajes({ visible }: { visible: boolean }) {
+export function NavegacionMensajes() {
 	const contexto = useStickToBottomContext();
 	// El contexto cambia de identidad mientras se asienta el primer desplazamiento (session-navigation.tsx):
 	// por referencia, los oyentes se ponen una vez.
@@ -78,23 +74,5 @@ export function NavegacionMensajes({ visible }: { visible: boolean }) {
 		};
 	}, [ir]);
 
-	if (!visible) return null;
-	return (
-		<div data-testid="navegacion-mensajes" className="absolute right-4 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-1">
-			{(["anterior", "siguiente"] as const).map(direccion => (
-				<Hint key={direccion} label={direccion === "anterior" ? "Mensaje anterior" : "Mensaje siguiente"} action={ACCION[direccion]} side="left">
-					<button
-						type="button"
-						aria-label={direccion === "anterior" ? "Mensaje anterior" : "Mensaje siguiente"}
-						// Sin robar el foco: quien escribía sigue en el campo.
-						onPointerDown={e => e.preventDefault()}
-						onClick={() => ir(direccion)}
-						className="flex size-7 cursor-pointer items-center justify-center rounded-md border border-border/60 bg-background/80 text-muted-foreground backdrop-blur-sm transition-colors hover:bg-accent hover:text-foreground"
-					>
-						{direccion === "anterior" ? <ChevronUpIcon className="size-4" /> : <ChevronDownIcon className="size-4" />}
-					</button>
-				</Hint>
-			))}
-		</div>
-	);
+	return null;
 }

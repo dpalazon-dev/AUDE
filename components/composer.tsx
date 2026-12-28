@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRightIcon, ArrowUpIcon, SquareIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PathInput } from "@/components/path-input";
 import { AttachFilesButton } from "@/components/attach-files-button";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./interaction-scope";
-import { BotonDibujar, PanelDibujo } from "./dibujar/lienzo";
+import { PanelDibujo } from "./dibujar/lienzo";
+import { DictationButton, DictationNotice, type Dictation } from "@/components/dictation";
 import type { Dibujo } from "./dibujar/use-dibujo";
 
 /**
@@ -15,8 +16,10 @@ import type { Dibujo } from "./dibujar/use-dibujo";
  * the chat view's overlay, so the shell can later morph chat → question
  * without remounting).
  *
- * Corner-radius math (concentric with the shell): shell rounded-2xl (16px) −
- * row padding p-1.5 (6px) = button rounded-[10px] = 25% of the 40px button.
+ * One pill, one row (rediseño del chat, 16-dic-2026): «+» (attach, with its
+ * menu), the text, the quiet model label (`modelo`), the mic icon and Send.
+ * Nothing else is on view: tokens and cost live under «Mostrar detalles
+ * técnicos»; dictation notices appear above the pill only when there is one.
  */
 /** What one Enter press does, in precedence order: stop a busy stream,
  *  otherwise send the message, otherwise — practice sessions only — fire
@@ -64,6 +67,8 @@ export function ChatSessionComposer({
 	onNext,
 	pendingInput = false,
 	dibujo,
+	dictation,
+	modelo,
 }: {
 	busy: boolean;
 	value: string;
@@ -82,6 +87,9 @@ export function ChatSessionComposer({
 	pendingInput?: boolean;
 	/** El lienzo «Dibujar»: su PNG se adjunta como imagen del siguiente mensaje. */
 	dibujo?: Dibujo;
+	dictation?: Dictation;
+	/** The model and level label (a `ModelControl`), between the text and the mic. */
+	modelo?: ReactNode;
 }) {
 	const [draft, setDraft] = useState(value);
 	useLayoutEffect(() => { setDraft(value); }, [revision, value]);
@@ -106,6 +114,8 @@ export function ChatSessionComposer({
 			nextProblem={nextProblem}
 			onNext={onNext}
 			dibujo={dibujo}
+			dictation={dictation}
+			modelo={modelo}
 		/>
 	);
 }
@@ -126,6 +136,8 @@ export function Composer({
 	defaultDropTarget = true,
 	fileInsertion = true,
 	dibujo,
+	dictation,
+	modelo,
 }: {
 	busy: boolean;
 	value: string;
@@ -155,6 +167,10 @@ export function Composer({
 	defaultDropTarget?: boolean;
 	fileInsertion?: boolean;
 	dibujo?: Dibujo;
+	/** The mic icon, and above the pill what a run that ended with no text has to say. */
+	dictation?: Dictation;
+	/** The model and level label (a `ModelControl`), between the text and the mic. */
+	modelo?: ReactNode;
 }) {
 	const controller = useOptionalInteractionLayers();
 	const act = () => {
@@ -168,14 +184,22 @@ export function Composer({
 	return (
 		<>
 		{dibujo?.abierto && <div className="p-1.5 pb-0"><PanelDibujo dibujo={dibujo} /></div>}
+		{dictation && <DictationNotice dictation={dictation} />}
+		<div className="@container">
 		<form
 			data-testid="composer"
-			className="flex items-end gap-1.5 p-1.5"
+			// En una columna estrecha el texto toma su propia fila y los controles quedan debajo: nunca se aplasta.
+			className="flex flex-wrap items-end gap-1 p-1.5 @lg:flex-nowrap"
 			onSubmit={(e) => {
 				e.preventDefault();
 				act();
 			}}
 		>
+			<AttachFilesButton
+				editorRef={editorRef}
+				extras={dibujo ? [{ label: "Dibujar", onSelect: dibujo.alternar }] : []}
+				marca={Boolean(dibujo?.tiene && !dibujo.abierto)}
+			/>
 			<PathInput
 				ref={editorRef}
 				value={value}
@@ -205,10 +229,10 @@ export function Composer({
 				}}
 				placeholder={placeholder}
 				autoFocus={autoFocus}
-				className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
+				className="field-sizing-content lh-input order-first max-h-48 min-h-9 min-w-0 basis-full resize-none bg-transparent px-2.5 py-[0.5625rem] outline-none placeholder:text-muted-foreground @lg:order-none @lg:basis-0 @lg:flex-1 @lg:px-1.5"
 			/>
-			<AttachFilesButton editorRef={editorRef} />
-			{dibujo && <BotonDibujar dibujo={dibujo} />}
+			<div className="ml-auto flex h-9 min-w-0 items-center @lg:ml-0">{modelo}</div>
+			{dictation && <DictationButton dictation={dictation} />}
 			{/* The button follows the text (owner report 2026-10-03): while
 				 a turn runs WITH text typed it stays the SEND affordance
 				 (click = steer — steering must be clickable, not Enter-only);
@@ -228,7 +252,7 @@ export function Composer({
 						type="submit"
 						data-testid="next-problem-button"
 						aria-label="Siguiente problema"
-						className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-success px-4 font-ui rotulo text-background transition-colors hover:bg-success/85"
+						className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-success px-4 font-ui rotulo text-background transition-colors hover:bg-success/85"
 					>
 						Siguiente problema
 						<ArrowRightIcon className="size-4" />
@@ -240,16 +264,17 @@ export function Composer({
 						disabled={!busy && !canSend}
 						className={cn(
 							// Aude (estilo assistant-ui): botón circular.
-							"flex size-10 shrink-0 items-center justify-center rounded-full transition-colors",
+							"flex size-9 shrink-0 items-center justify-center rounded-full transition-colors",
 							busy && !canSend
 								? "bg-secondary text-foreground hover:bg-accent"
 								: "bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40",
 						)}
 					>
-						{busy && !canSend ? <SquareIcon className="size-4" /> : <ArrowUpIcon className="size-5" />}
+						{busy && !canSend ? <SquareIcon className="size-4" /> : <ArrowUpIcon className="size-4" />}
 					</button>
 				)}
 		</form>
+		</div>
 		</>
 	);
 }

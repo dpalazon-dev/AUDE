@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatSettings, ModelCatalogEntry, ModelCatalogResponse, ModelsSettings, UserSettings } from "@/src/core";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { prettyModel } from "@/components/usage-format";
-import { ModelMenuList, ThinkingMenuList } from "@/components/settings/model-menu";
+import { ModelMenuList, ThinkingMenuList, thinkingLevelLabel } from "@/components/settings/model-menu";
 import { composeSlotModel } from "@/components/settings/agent-section";
 import { MenuShell } from "@/components/menu-shell";
 import { useInteractionLayers } from "@/components/interaction-layers";
@@ -14,7 +14,7 @@ import { Hint } from "@/components/ui/hint";
 import { notifySettingsSaved, useSettingsSaved } from "@/components/settings-signal";
 import { useModelCatalog } from "@/components/model-catalog";
 export { useModelCatalog } from "@/components/model-catalog";
-import { defaultOrderLevel, populateLevel, THINKING_LABEL } from "@/components/thinking-default";
+import { defaultOrderLevel, populateLevel } from "@/components/thinking-default";
 
 /** provider:id → known contextWindow over the cached catalog, mirroring
  * the server's catalogContextLimits join. CLI aliases have no global
@@ -22,6 +22,12 @@ import { defaultOrderLevel, populateLevel, THINKING_LABEL } from "@/components/t
  * Missing limits always render usage-only, without a hardcoded fallback. */
 export function catalogLimits(catalog: Pick<ModelCatalogResponse, "models">): Map<string, number> {
 	return new Map(catalog.models.flatMap((m) => m.contextWindow === null ? [] : [[`${m.provider}:${m.id}`, m.contextWindow] as const]));
+}
+
+/** La etiqueta única del compositor: «opus · medio». Sin modelo, «—»; sin nivel, solo el modelo. */
+export function etiquetaDeModelo(modelId: string | undefined, level: string | undefined): string {
+	if (!modelId) return "—";
+	return level === undefined ? prettyModel(modelId) : `${prettyModel(modelId)} · ${thinkingLevelLabel(level)}`;
 }
 
 /**
@@ -46,7 +52,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 	// A successful read with no settings is a legacy session; undefined
 	// means no session record is known yet, not permission to inherit Strong.
 	const [session, setSession] = useState<{ settings?: ChatSettings }>();
-	const [open, setOpen] = useState<"model" | "thinking" | null>(null);
+	const [open, setOpen] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const interactions = useInteractionLayers();
@@ -123,14 +129,14 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 	// it a row's pointerdown counts as outside and eats the pick —
 	// live-caught in the fix wave, broken since the MenuShell migration).
 	useEffect(() => {
-		if (open === null) return;
+		if (!open) return;
 		const onPointerDown = (e: PointerEvent) => {
 			const popup = interactions.getTopLayer();
 			if (popup?.kind !== "popup" || !containerRef.current?.contains(popup.anchorRef?.current ?? null) || !interactions.isElementEligible(popup.rootRef.current)) return;
 			const t = e.target as Element;
 			if (t instanceof Element && t.closest("[data-lh-menu]")) return;
 			if (containerRef.current && !containerRef.current.contains(t)) {
-				setOpen(null);
+				setOpen(false);
 			}
 		};
 		document.addEventListener("pointerdown", onPointerDown);
@@ -163,7 +169,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 					(await res.json().catch(() => null)) as { settings?: UserSettings } | null
 				)?.settings?.models;
 				setModels(stored ?? next);
-				setOpen(null);
+				setOpen(false);
 				notifySettingsSaved("models");
 			} catch {
 				setError("No se pudo contactar con el servidor. Inténtalo de nuevo.");
@@ -193,7 +199,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 				}
 				const stored = (await res.json().catch(() => null)) as { settings?: ChatSettings } | null;
 				setSession({ settings: stored?.settings ?? next });
-				setOpen(null);
+				setOpen(false);
 			} catch {
 				setError("No se pudo contactar con el servidor. Inténtalo de nuevo.");
 			}
@@ -224,7 +230,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 	useEffect(() => {
 		const onOpenPicker = () => {
 			if (!isInputShortcutScopeEligible(containerRef.current, interactions)) return;
-			setOpen("model");
+			setOpen(true);
 			setError(null);
 			refresh(); // mid-session key changes widen the menu (cache fix)
 		};
@@ -264,50 +270,35 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 	// Stale-while-revalidate on manual open too (⌘K covers the keyboard
 	// path above): the cached list shows instantly, the fresh federation
 	// swaps in when it lands.
-	const openMenu = (kind: "model" | "thinking") => {
-		setOpen((o) => (o === kind ? null : kind));
+	const alternarMenu = () => {
+		setOpen((o) => !o);
 		setError(null);
-		if (kind === "model") refresh();
+		refresh();
 	};
 
 	return (
-		<div ref={containerRef} className="relative flex items-center gap-1.5" data-testid="model-control">
+		<div ref={containerRef} className="relative flex min-w-0 items-center" data-testid="model-control">
 			<Hint
-				label={effectiveId ? `${effectiveProvider ? `${effectiveProvider}:` : ""}${effectiveId}` : "Selector de modelo"}
+				label={effectiveId ? `${effectiveProvider ? `${effectiveProvider}:` : ""}${effectiveId}` : "Elegir modelo y nivel"}
 				action="open-model-picker"
-				side="bottom"
+				side="top"
 			>
 				<ModelPickerPill
-					data-testid="stats-model"
-					onClick={() => openMenu("model")}
-					aria-expanded={open === "model"}
-				>{effectiveId ? prettyModel(effectiveId) : "—"}</ModelPickerPill>
-			</Hint>
-			<Hint
-				// "Thinking" + its real shortcut via the registry (owner interlude
-				// 2026-09-25): ⇧⇥ cycles the level, so "Thinking (⇧⇥)" —
-				// rebind-live like every Hint suffix.
-				label="Razonamiento"
-				action="cycle-thinking"
-				side="bottom"
-			>
-				<ModelPickerPill
-					data-testid="stats-thinking"
-					onClick={() => {
-						if (entry === undefined) return;
-						openMenu("thinking");
-					}}
-					aria-expanded={open === "thinking"}
-				>{effectiveLevel === undefined ? "—" : (THINKING_LABEL[effectiveLevel] ?? effectiveLevel)}</ModelPickerPill>
+					data-testid="model-selector"
+					aria-label={`Modelo y nivel de razonamiento: ${etiquetaDeModelo(effectiveId, effectiveLevel)}`}
+					aria-haspopup="menu"
+					onClick={alternarMenu}
+					aria-expanded={open}
+				>{etiquetaDeModelo(effectiveId, effectiveLevel)}</ModelPickerPill>
 			</Hint>
 
 			{/* The shared dropdown body (extracted 2026-09-20): the agent
 			    settings' slot selects and the setup dialog use the exact same
-			    one. */}
-			{open === "model" && (
+			    list. One menu, two sections: the model, then its level. */}
+			{open && (
 				<MenuShell
 					anchorRef={containerRef}
-					testid="model-menu" onClose={() => { setOpen(null); return "closed"; }}
+					testid="model-menu" onClose={() => { setOpen(false); return "closed"; }}
 					preferredSide="up"
 					menuClass="flex w-[22rem] flex-col rounded-xl border bg-card p-2 text-xs shadow-xl"
 				>
@@ -317,34 +308,18 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 						effectiveId={effectiveId}
 						effectiveProvider={effectiveProvider}
 						onPick={pickModel}
-						footer={
-							catalog && catalog.models.length === 0
-								? "No hay modelos: añade una clave de proveedor en Proveedores"
-								: chatId
-									? "Modelo de esta conversación"
-									: "Nivel principal: el predeterminado para las conversaciones nuevas"
-						}
 					/>
-				</MenuShell>
-			)}
-
-			{open === "thinking" && (
-				<MenuShell
-					anchorRef={containerRef}
-					testid="thinking-menu" onClose={() => { setOpen(null); return "closed"; }}
-					preferredSide="up"
-					menuClass="flex w-44 flex-col gap-0.5 rounded-xl border bg-card p-2 text-xs shadow-xl"
-				>
-					<ThinkingMenuList
-						levels={catalog ? levels : []}
-						effectiveLevel={effectiveLevel}
-						onPick={(level) => apply(effectiveProvider ?? "", effectiveId ?? "", level as ThinkingLevel)}
-						empty={catalog ? (effectiveId ? `${prettyModel(effectiveId)} no tiene niveles de razonamiento.` : "Elige primero un modelo.") : "Cargando…"}
-						footer="Niveles que admite este modelo"
-					/>
-					{error && <div className="mt-1 text-destructive">{error}</div>}
+					<div className="mt-2 border-t pt-2" data-testid="thinking-menu">
+						<div className="px-2 pb-1 text-muted-foreground">Nivel de razonamiento</div>
+						<ThinkingMenuList
+							levels={catalog ? levels : []}
+							effectiveLevel={effectiveLevel}
+							onPick={(level) => apply(effectiveProvider ?? "", effectiveId ?? "", level as ThinkingLevel)}
+							empty={catalog ? (effectiveId ? `${prettyModel(effectiveId)} no tiene niveles de razonamiento.` : "Elige primero un modelo.") : "Cargando…"}
+							footer={chatId ? "Modelo y nivel de esta conversación" : "Predeterminado para las conversaciones nuevas"}
+						/>
+					</div>
 				</MenuShell>
 			)}
 		</div>
-	);
-}
+	);}

@@ -108,11 +108,10 @@ for (const kind of ["ask", "explain"] as const) {
 	});
 }
 
-it("AnsweredCard keeps dismissed questions as a skipped line without a badge", () => {
+it("AnsweredCard paints nothing for a dismissed question", () => {
 	const answer = { ...buildAnswer(question(), { dontKnow: true }), dismissed: true };
 	const html = renderToStaticMarkup(<AnsweredCard answer={answer} />);
-	assert.match(html, /saltada/);
-	assert.equal(parseHTML(html).document.querySelector(badgeSelector), null);
+	assert.equal(html, "");
 });
 
 function conclude(outcome?: string) {

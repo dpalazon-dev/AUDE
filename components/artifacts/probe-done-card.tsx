@@ -46,7 +46,7 @@ export function ProbeDoneCard({ part }: { part: { input?: unknown; output?: unkn
 		<span className="min-w-0 truncate">Evaluación del sondeo</span>
 	</>;
 	const note = output && !output.ok ? <>
-		El sondeador lo ha reintentado: {output.error}
+		El tutor lo ha reintentado: {output.error}
 	</> : state === "output-error" ? "La evaluación estaba mal formada: el sondeador la ha reintentado corregida."
 		: !strands ? "Escribiendo la evaluación…" : null;
 

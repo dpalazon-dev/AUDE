@@ -2,7 +2,7 @@
 
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactElement, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { PaperclipIcon, XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "lucide-react";
 import { directoryReferencePath } from "@/src/core";
 import { Hint } from "@/components/ui/hint";
 import { INSERT_FILE_PATHS_EVENT } from "@/components/path-input";
@@ -27,6 +27,8 @@ export function attachmentPopupPlacement(button: { left: number; right: number }
 		maxHeight: Math.max(0, Math.min(viewport.height * 0.6, composer.top - gap - edge)),
 	};
 }
+
+const ELEMENTO = "block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:opacity-60 aria-disabled:hover:bg-transparent";
 
 const noSubscribe = () => () => {};
 /** The bridge is fixed for the window's life; the server render is always
@@ -65,11 +67,16 @@ function AttachmentPopup({ anchorRef, rootRef, open, close, children }: {
  * what it can. Attaching is also the user's grant (H1/H3): the native bridge
  * returns one signed token per path, redeemed for THIS conversation before the
  * path enters the draft (or kept with the draft until the conversation exists). Desktop only: a browser File has no local path, so there the
- * button explains instead (the drop zone's notice). The separate native
- * folder choice returns the directory itself, including an empty directory.
- * aria-disabled, not disabled, so the tooltip still shows.
+ * menu lists Archivos and Carpeta disabled and says why (the drop zone's notice): they are never silently left out. The
+ * separate native folder choice returns the directory itself, including an empty directory.
  */
-export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HTMLDivElement | null> }) {
+export function AttachFilesButton({ editorRef, extras = [], marca = false }: {
+	editorRef: React.RefObject<HTMLDivElement | null>;
+	/** Otras cosas que se adjuntan desde el mismo «+» (hoy, «Dibujar»). Cada una cierra el menú al elegirse. */
+	extras?: readonly { label: string; onSelect: () => void }[];
+	/** Algo está listo para adjuntarse sin haberlo elegido en este menú (un dibujo): un punto en el «+». */
+	marca?: boolean;
+}) {
 	const controller = useOptionalInteractionLayers();
 	const pickerRef = useRef<HTMLInputElement>(null);
 	const desktop = useDesktopPaths();
@@ -171,23 +178,23 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 					void alElegirArchivos(files);
 				}}
 			/>
-			<Hint label={desktop ? "Adjuntar archivos o una carpeta" : BROWSER_NOTICE}>
+			<Hint label="Adjuntar">
 				<button
 					ref={buttonRef}
 					type="button"
-					aria-label="Adjuntar archivos"
-					aria-disabled={!desktop}
+					aria-label="Adjuntar"
 					aria-haspopup="menu"
 					aria-expanded={open}
 					data-testid="attach-files"
-					onClick={() => { if (desktop) { setNotice(""); setOpen(!open); } }}
-					className="flex size-10 shrink-0 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground"
+					onClick={() => { setNotice(""); setOpen(!open); }}
+					className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 				>
-					<PaperclipIcon className="size-4" />
+					<PlusIcon className="size-5" />
+					{marca && <span aria-hidden data-testid="dibujo-adjunto" className="absolute right-1 top-1 size-2 rounded-full bg-primary" />}
 				</button>
 			</Hint>
 			{(open || notice) && <AttachmentPopup anchorRef={buttonRef} rootRef={popupRef} open={open} close={() => setOpen(false)}><div ref={popupRef} role={open ? "menu" : "status"}
-				aria-label={open ? "Adjuntar archivos o una carpeta" : undefined}
+				aria-label={open ? "Adjuntar" : undefined}
 				data-testid="attachment-popup"
 				style={{ position: "fixed", zIndex: 60, ...(placement ?? { left: 0, top: 0, visibility: "hidden" }), overflowY: "auto" }}
 				className={open ? "w-max rounded-lg border bg-card p-1 shadow-lg" : "w-64 rounded-lg border bg-card p-2 text-xs text-muted-foreground shadow-lg"}
@@ -198,10 +205,13 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 					if (next >= 0) { event.preventDefault(); buttons[next]?.focus(); }
 				}}>
 				{open ? <>
-					<button type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
-						onClick={() => { setOpen(false); pickerRef.current?.click(); }}>Archivos</button>
-					<button type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left text-xs hover:bg-accent"
-						onClick={() => { void chooseFolder(); }}>Carpeta</button>
+					<button type="button" role="menuitem" aria-disabled={desktop ? undefined : true} className={ELEMENTO}
+						onClick={() => { if (desktop) { setOpen(false); pickerRef.current?.click(); } }}>Archivos</button>
+					<button type="button" role="menuitem" aria-disabled={desktop ? undefined : true} className={ELEMENTO}
+						onClick={() => { if (desktop) void chooseFolder(); }}>Carpeta</button>
+					{!desktop && <p className="max-w-60 px-2 pb-1 text-xs text-muted-foreground">{BROWSER_NOTICE}</p>}
+					{extras.map((extra) => <button key={extra.label} type="button" role="menuitem" className={ELEMENTO}
+						onClick={() => { setOpen(false); extra.onSelect(); }}>{extra.label}</button>)}
 					{concesiones.length > 0 && <div role="group" aria-label="Archivos permitidos en esta conversación" className="mt-1 border-t pt-1">
 						<div className="px-2 py-1 text-xs text-muted-foreground">Archivos permitidos en esta conversación</div>
 						{concesiones.map((c) => <div key={c.ruta} className="flex items-center gap-1 px-2 py-0.5 text-xs">

@@ -52,7 +52,6 @@ export function resolveAppearance(delta: AppearanceSettings | undefined) {
 		fontFamily: delta?.fontFamily ?? f.fontFamily,
 		proseFontSize: delta?.proseFontSize ?? f.proseFontSize,
 		codeLigatures: delta?.codeLigatures ?? f.codeLigatures,
-		showReasoning: delta?.showReasoning ?? f.showReasoning,
 		showTechnicalDetails: delta?.showTechnicalDetails ?? f.showTechnicalDetails,
 		sessionNameSerif: delta?.sessionNameSerif ?? f.sessionNameSerif,
 		titleFont: delta?.titleFont ?? f.titleFont,
