@@ -5,3 +5,6 @@ public/vendor/** -text
 
 # git hooks are POSIX shell scripts: never CRLF
 .githooks/* text eol=lf
+
+# Binary fixture that git detects as text: a CRLF conversion would corrupt its image stream
+tests/fixtures/scanned-ccitt.pdf -text

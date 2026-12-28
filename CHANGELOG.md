@@ -4,6 +4,16 @@ All notable changes to Aude (formerly HarnessAcademico). The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The home page asks one question, *¿Qué quieres aprender hoy?* ("What do you want to learn today?"), with *Continuar aprendiendo* and up to three suggestions. The greeting, the date picker, *Acciones rápidas*, *Plan en curso* and *Actividad reciente* are gone, and the side cards only show when they have something to say.
+- The sidebar starts with *Nueva conversación* and lists your latest conversations under *Recientes*. *Progreso* and *Conocimiento* move under *Más* and show once they have content, and an empty *Favoritos* no longer takes space.
+- *Por decidir* and *Recomendaciones* are now one entry, *Pendiente* ("Pending"), shown only while something waits for you.
+- The days you studied this week move from the home page to *Progreso*, and show once you have studied on at least seven days.
+- *Repetir el tutorial* and *Recorrer la app* are no longer in the palette (Ctrl+K); they stay in Settings and in the *Ayuda* menu.
+
+## [0.9.0] - 2026-12-28
+
 A calmer chat: one pill to write in, nothing on screen until it is needed.
 
 ### Changed
@@ -22,15 +32,14 @@ A calmer chat: one pill to write in, nothing on screen until it is needed.
 - *Mostrar razonamiento* is merged into *Mostrar detalles técnicos*, which now includes the model's reasoning. A stored value of the old setting is ignored.
 - A goal the tutor proposes for a Unit now stands out as a proposal waiting for your answer: it says who wrote it, uses *Qué podrás hacer* and *Cómo lo sabrás*, shows a criterion with numbered parts as a list, and *Aceptar* is the only primary action on the page. A Unit the tutor proposes in the chat looks the same.
 - Once accepted, a long criterion stays folded under *Cómo lo sabrás* in the Unit page. Its sections are evenly spaced, the empty *Fuentes* section offers a single way to the library, and a notebook without notes no longer says "0 notas".
-- The home page asks one question, *¿Qué quieres aprender hoy?* ("What do you want to learn today?"), with *Continuar aprendiendo* and up to three suggestions. The greeting, the date picker, *Acciones rápidas*, *Plan en curso* and *Actividad reciente* are gone, and the side cards only show when they have something to say.
-- The sidebar starts with *Nueva conversación* and lists your latest conversations under *Recientes*. *Progreso* and *Conocimiento* move under *Más* and show once they have content, and an empty *Favoritos* no longer takes space.
-- *Por decidir* and *Recomendaciones* are now one entry, *Pendiente* ("Pending"), shown only while something waits for you.
-- The days you studied this week move from the home page to *Progreso*, and show once you have studied on at least seven days.
-- *Repetir el tutorial* and *Recorrer la app* are no longer in the palette (Ctrl+K); they stay in Settings and in the *Ayuda* menu.
 
 ### Fixed
 
 - Starting a probe no longer shows as "Usó una herramienta", and the chat no longer names a separate "Sondeador".
+- Scanned PDF pages are no longer blank when the tutor looks at them. This does not add text recognition (OCR).
+- Conversations with Claude Code no longer inherit the permission mode set in your own Claude Code settings, and starting it no longer opens a console window on Windows.
+- When a Claude Code conversation is resumed from its history, earlier tool calls carry the names the model can actually call.
+- Compacting a long conversation no longer keeps a failed or stopped answer as the start of the recent part.
 
 ## [0.8.0] - 2026-12-22
 
